@@ -2669,6 +2669,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_save_digest"]
 
 [[harness]]
+name = "corpus-harness-exit-selftest"
+template = "unittest"
+path = "tests/integration/corpus"
+gates = "a corpus run fails on the harness's own exit checks: a render read of the model, a value the records would play otherwise than the engine"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_harness_exit"]
+
+[[harness]]
 name = "layers-selftest"
 template = "unittest"
 path = "scripts"

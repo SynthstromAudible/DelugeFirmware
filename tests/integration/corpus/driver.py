@@ -37,6 +37,19 @@ import golden_update
 EXIT = re.compile(r"^DRV-EXIT code=(-?\d+)$", re.MULTILINE)
 # The golden harness's line for reads the render made of a lane or store in the model (lane_publication.h).
 RENDER_MODEL_READ = re.compile(r"^RENDER-MODEL-READ n=(\d+)$", re.MULTILINE)
+# A value the song's records would play otherwise than the engine (model/topology/track_plays.h)
+PLAYS_MISMATCH = re.compile(
+    r"^PLAYS-RECORD-AUDIT \S+ mismatch=([1-9]\d*)", re.MULTILINE
+)
+
+
+def harness_exit(stdout: str, code: int) -> int:
+    """@p code, a run's DRV-EXIT, as the harness's own exit checks leave it: 3 where an otherwise passing run reported
+    a render read of the model or a value its records would play otherwise than the engine."""
+    model_reads = any(int(n) > 0 for n in RENDER_MODEL_READ.findall(stdout))
+    if code == 0 and (model_reads or PLAYS_MISMATCH.search(stdout)):
+        return 3
+    return code
 
 
 @dataclass
@@ -156,11 +169,12 @@ def run(
         except subprocess.TimeoutExpired:
             return Result(-1, "", "TIMEOUT")
         found = EXIT.findall(proc.stdout)
-        # The harness's own exit check: the render reached a lane or store in the model. The driver's code does not
-        # carry it, so the run fails on it here.
+        # The harness's own exit checks (the render reached a lane or store in the model; the records would play a
+        # value otherwise than the engine): the driver's code does not carry them, so the run fails on them here.
         model_reads = RENDER_MODEL_READ.findall(proc.stdout)
-        if found and model_reads and int(found[-1]) == 0:
-            found.append("3")
+        plays_mismatches = PLAYS_MISMATCH.findall(proc.stdout)
+        if found:
+            found.append(str(harness_exit(proc.stdout, int(found[-1]))))
         if direct:
             code = int(found[-1]) if found else -2
             return Result(code, proc.stdout, proc.stderr)
@@ -179,6 +193,10 @@ def run(
         err = read(err_path)
         if model_reads:
             err += "".join(f"\nRENDER-MODEL-READ n={n}" for n in model_reads)
+        if plays_mismatches:
+            err += "".join(
+                f"\nPLAYS-RECORD-AUDIT mismatch={n}" for n in plays_mismatches
+            )
         return Result(int(found[-1]), read(out_path), err)
 
 
