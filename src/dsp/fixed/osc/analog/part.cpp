@@ -23,6 +23,7 @@
 #include "dsp/fixed/osc/analog/warps/sync.h"
 #include <algorithm>
 #include <argon.hpp>
+#include <type_traits>
 
 namespace deluge::dsp::fixed::analog {
 // Named rather than anonymous: the DSP library is a unity build
@@ -54,6 +55,10 @@ template <OscillatorCore C, class Source>
 	                          setup.band_limit, source, *setup.state, onto);
 }
 
+/// The core a synced oscillator of core @p C is rendered with
+template <OscillatorCore C>
+using SyncedCore = std::conditional_t<std::is_same_v<C, SineCore>, SyncedSineCore, C>;
+
 /// Oscillator @p setup into @p out, added onto @p onto as write_unit()'s is, hard synced by @p warper (SyncWarp): its
 /// phase restarted wherever the warper, the master, wraps (SyncedPhase, made here so that it too lives in registers
 /// through the loop), and the master moved on
@@ -63,8 +68,8 @@ template <OscillatorCore C>
 	const uint32_t master = SyncWarp::increment(setup.increment, warper.ratio);
 	const uint32_t slave = SyncWarp::oscillator_increment(setup.increment, warper.ratio);
 	SyncedPhase source{n, *warper.state, master, setup.state->phase, slave};
-	render_unit_into<C, true>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n), setup.band_limit,
-	                          source, *setup.state, onto);
+	render_unit_into<SyncedCore<C>, true>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n),
+	                                      setup.band_limit, source, *setup.state, onto);
 	source.finish(n, *warper.state);
 }
 

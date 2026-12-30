@@ -76,7 +76,9 @@ inline constexpr std::array<float, 3> kColourLevel{0.248125836f, 0.0423747227f, 
 
 /// The fed back sine at @p phase, by the coefficients in @p rows (coefficients(), and whatever else in lanes 1 to 3 of
 /// the second row, left in @p second for the caller)
-template <class V>
+/// @tparam kFewRegisters For a loop with little room left in NEON's registers (SyncedSineCore): a longer chain that
+/// keeps fewer values at once
+template <class V, bool kFewRegisters = false>
 [[gnu::always_inline]] inline V fed_back_sine(const ConstantRows<2>& rows, UintOf<V> phase, Argon<float>& second) {
 	// Half a cycle less the phase, as a signed half cycle: 1 to 0 to −1 across the cycle
 	const V v = (UintOf<V>{0x80000000u} - phase).template As<int32_t>().template ConvertTo<float, 31>();
@@ -86,7 +88,13 @@ template <class V>
 	const V z = v * v;
 	const V z2 = z * z;
 	const V z4 = z2 * z2;
-	const V low = V{c.GetLane<0>()}.MultiplyAdd(z, c.GetLane<1>()).MultiplyAdd(z2, c.GetLane<2>());
+	V low{c.GetLane<0>()};
+	if constexpr (kFewRegisters) {
+		low = low.MultiplyAdd(z, V{c.GetLane<1>()}.MultiplyAdd(z, c.GetLane<2>()));
+	}
+	else {
+		low = low.MultiplyAdd(z, c.GetLane<1>()).MultiplyAdd(z2, c.GetLane<2>());
+	}
 	const V high = V{c.GetLane<3>()}.MultiplyAdd(z4, second.GetLane<0>());
 	// v (1 − z) · (low + z⁴ · high), multiplied out: the same work, and GCC orders the ring warper's loop better
 	const V ends = v.MultiplySubtract(v, z);
@@ -158,10 +166,10 @@ struct SineCore {
 		return coeffs;
 	}
 
-	template <class V>
+	template <class V, bool kFewRegisters = false>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
 		Argon<float> second{0.f};
-		const V y = sine_internal::fed_back_sine<V>(coeffs.rows, x.phase, second);
+		const V y = sine_internal::fed_back_sine<V, kFewRegisters>(coeffs.rows, x.phase, second);
 		return y * V{second.GetLane<1>()}.MultiplyAdd(y * y, second.GetLane<2>());
 	}
 
@@ -171,5 +179,16 @@ struct SineCore {
 	}
 };
 static_assert(OscillatorCore<SineCore>);
+
+/// SineCore for a synced loop, whose restarts leave it short of registers: the same wave to a rounding, worked out so
+/// that fewer values are held at once. Worked out SineCore's way there, GCC spills, and finishes one 4 of the 8 samples
+/// before the other rather than side by side. The other loops have the room, and are quicker SineCore's way
+struct SyncedSineCore : SineCore {
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
+		return SineCore::evaluate<V, true>(coeffs, x);
+	}
+};
+static_assert(OscillatorCore<SyncedSineCore>);
 
 } // namespace deluge::dsp::fixed::analog
