@@ -22,9 +22,12 @@ import deluge.project.transaction;
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
+#include "project/baselines.h"
 #include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
+#include "project/shared.h"
 #include "util/exceptions.h"
 
 namespace deluge::edits {
@@ -286,6 +289,28 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured,
 }
 
 } // namespace
+
+void hold_baseline_overflow(Action& step, ::Song& song, const BaselineOverflow& overflow) {
+	RecordPairs* const held = lane_record_of(step);
+	project::CapturedVersions added;
+	for (const project::ParamAddress& address :
+	     project::lanes_of_baseline(song.project, overflow.owner, overflow.space, overflow.id)) {
+		if (held != nullptr && held->shift_lane_before(address, overflow.rest)) {
+			continue;
+		}
+		const project::Shared<project::DocAutoParam> live = project::ParamLaneRecords::live(song.project, address);
+		if (!live) {
+			continue;
+		}
+		project::DocAutoParam back = *live;
+		back.clip_offset = project::add_saturating(back.clip_offset, overflow.rest);
+		added.of<project::ParamLaneRecords>().push_back(
+		    {.key = address, .before = project::Shared<project::DocAutoParam>::make(std::move(back)), .after = live});
+	}
+	if (!added.empty()) {
+		record_pairs(step, song, std::move(added));
+	}
+}
 
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run,
                   FoldRule rule) {

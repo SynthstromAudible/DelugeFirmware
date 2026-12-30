@@ -18,6 +18,7 @@
 #include "model/preset_rebase.h"
 #include "base/error.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_tree.h"
@@ -149,11 +150,13 @@ project::DocParamManager* set_of(project::Song& model, const project::OwnerKey& 
 
 /// @brief What an edit's undo or redo record holds of each kept set takes the set's move (a reset's restore holds the
 /// set's offsets), and what it holds of each moved owner's baselines the owner's move.
-void keep_edit(const project::Song& model, const project::PresetRebase& rebase, std::span<const project::OwnerKey> kept,
-               ConsequenceEdit& record) {
+/// @return What the baselines it gives back, so moved, cannot hold in an int32.
+std::vector<deluge::edits::BaselineOverflow> keep_edit(const project::Song& model, const project::PresetRebase& rebase,
+                                                       std::span<const project::OwnerKey> kept,
+                                                       ConsequenceEdit& record) {
 	deluge::edits::ReversibleEdit* edit = record.inverse();
 	if (edit == nullptr) {
-		return;
+		return {};
 	}
 	for (const project::OwnerKey& key : kept) {
 		const std::optional<project::OwnerId> owner = project::baseline_owner_of(model, key);
@@ -163,24 +166,42 @@ void keep_edit(const project::Song& model, const project::PresetRebase& rebase, 
 		}
 	}
 	// A baseline the record holds moves with its owner's, whichever of the owner's sets the save kept
-	for (const project::OwnerMove& move : rebase.moves) {
-		edit->keep_baselines(move.owner, move.before, move.after);
+	std::vector<deluge::edits::BaselineOverflow> overflow;
+	if (edit->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
+		auto& pairs = static_cast<deluge::edits::RecordPairs&>(*edit);
+		for (const project::OwnerMove& move : rebase.moves) {
+			std::ranges::move(pairs.keep_baselines(move.owner, move.before, move.after), std::back_inserter(overflow));
+		}
 	}
+	return overflow;
 }
+
+/// @brief A step's baselines given back past what an int32 holds (keep_records).
+struct StepOverflow {
+	Action* step;
+	deluge::edits::BaselineOverflow rest;
+};
 
 /// @brief Each undo and redo record of a kept set's lanes holds its offset over the baseline it moves from: it takes
 /// the same difference as the lane, so undoing it gives back the value it held (#5425's records hold values).
-void keep_records(const project::Song& model, const project::PresetRebase& rebase,
-                  std::span<const project::OwnerKey> kept) {
+/// @return Each step's baselines that, so moved, an int32 cannot hold: the step's lanes of each take the rest once the
+///         save has moved them (hold_baseline_overflow).
+std::vector<StepOverflow> keep_records(const project::Song& model, const project::PresetRebase& rebase,
+                                       std::span<const project::OwnerKey> kept) {
+	std::vector<StepOverflow> overflow;
 	for (Action* first : actionLogger.firstAction) {
 		for (Action* action = first; action != nullptr; action = action->nextAction) {
 			for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
 				if (c->type == Consequence::CONSEQUENCE_EDIT) {
-					keep_edit(model, rebase, kept, *static_cast<ConsequenceEdit*>(c));
+					for (const deluge::edits::BaselineOverflow& rest :
+					     keep_edit(model, rebase, kept, *static_cast<ConsequenceEdit*>(c))) {
+						overflow.push_back({.step = action, .rest = rest});
+					}
 				}
 			}
 		}
 	}
+	return overflow;
 }
 
 } // namespace
@@ -194,7 +215,7 @@ Error rebase_to_preset(::Song& song, const save::WrittenValues& written) {
 	if (!rebase) {
 		return Error::TooManyPatchCables;
 	}
-	keep_records(song.project, *rebase, kept);
+	const std::vector<StepOverflow> overflow = keep_records(song.project, *rebase, kept);
 	// The sets whose lanes change under their offsets, or whose cables or CCs come or go, as they were
 	std::vector<std::pair<project::OwnerKey, project::DocParamManager>> changed;
 	std::vector<project::OwnerId> owners;
@@ -215,6 +236,10 @@ Error rebase_to_preset(::Song& song, const save::WrittenValues& written) {
 	}
 	for (const auto& [key, before] : changed) {
 		edits::follow_param_set(song, key, before);
+	}
+	// What a step's baselines could not take, its lanes take, from the lanes as the save left them
+	for (const auto& [step, rest] : overflow) {
+		deluge::edits::hold_baseline_overflow(*step, song, rest);
 	}
 	return Error::NONE;
 }
