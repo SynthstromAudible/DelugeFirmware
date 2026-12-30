@@ -20,6 +20,7 @@ module;
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
 #include "project/recorder.h"
+#include "project/shared.h"
 
 module deluge.project.transaction;
 
@@ -43,21 +44,36 @@ Sinks Transaction::make_sinks() noexcept {
 	return sinks;
 }
 
+namespace {
+
+/// @return Whether a record noted at @p before and holding @p after now changed: not the same version, nor a copy of
+///         it (same_record()).
+template <class S>
+bool changed(const Shared<typename S::Record>& before, const Shared<typename S::Record>& after) {
+	return before != after && !(before && after && same_record<S>(*before, *after));
+}
+
+} // namespace
+
 bool Transaction::empty() const {
-	return pairs().empty();
+	bool none = true;
+	for_each_store(CapturedStores{}, [&]<class S>(S /*store*/) {
+		none = none && std::ranges::none_of(noted_.template of<S>(), [&](const auto& pair) {
+			       return changed<S>(pair.before, S::live(model_, pair.key));
+		       });
+	});
+	return none;
 }
 
 CapturedVersions Transaction::pairs() const {
-	CapturedVersions pairs = noted_;
+	CapturedVersions pairs;
 	for_each_store(CapturedStores{}, [&]<class S>(S /*store*/) {
-		PairsOf<S>& of = pairs.template of<S>();
-		for (auto& pair : of) {
-			pair.after = S::live(model_, pair.key);
+		for (const auto& noted : noted_.template of<S>()) {
+			Shared<typename S::Record> after = S::live(model_, noted.key);
+			if (changed<S>(noted.before, after)) {
+				pairs.template of<S>().push_back({.key = noted.key, .before = noted.before, .after = std::move(after)});
+			}
 		}
-		std::erase_if(of, [](const auto& pair) {
-			return pair.before == pair.after
-			       || (pair.before && pair.after && same_record<S>(*pair.before, *pair.after));
-		});
 	});
 	return pairs;
 }
