@@ -44,6 +44,7 @@
 #include "project/topology/topology.h"
 
 import std.compat;
+import deluge.project.clip_places;
 
 namespace deluge::project {
 
@@ -94,6 +95,16 @@ struct TrackOrderRecord {
 	using Key = std::monostate;
 	using Record = TrackOrder;
 	using Noted = Topology::OrderNoted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
+};
+
+/// @brief Each clip's place (its list, order, track and launch slots), by clip id. A clip a version brings back is
+///        made by the engine's clips stage, at the restore's operation end; one with no version is taken out there.
+struct ClipPlaceRecords {
+	using Key = ClipId;
+	using Record = ClipPlace;
+	using Noted = ClipPlaces::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 };
@@ -228,13 +239,14 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
+/// clips' places after the tracks they name and before every record of a clip, the
 /// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
 /// lanes, so a row a step brings back is there when its lanes are, the lanes after the managers that hold them, a
 /// clip's mode before its records, a clip's fields before its rows (a length put back after them would trim what they
 /// put back), and the song's settings after the clips their sync scaling names.
 using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
-	          AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords,
+    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, ClipPlaceRecords, DrumRecords,
+	          ClipModeRecords, AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords,
 	          ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

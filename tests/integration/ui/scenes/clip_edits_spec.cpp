@@ -21,7 +21,6 @@
 #include "project/arrangement.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
-#include "project/topology/topology.h"
 
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -85,7 +84,7 @@ Clip* add_clone(spec::SongFixture& f) {
 		spec::add_note(f.clip, 60, pos, 12);
 	}
 	Context ctx{*f.song, f.song->project};
-	AddClip add{track_of(f), deluge::model::ClipList::SESSION, 1, ClipId{f.clip->id()}};
+	AddClip add{track_of(f), deluge::model::ClipList::Session, 1, ClipId{f.clip->id()}};
 	(void)applied(ctx, add);
 	return f.song->live.clips.session_clips[1];
 }
@@ -142,7 +141,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 0, 12);
 		spec::add_note(f.clip, 64, 24, 12);
 		Context ctx{*f.song, f.song->project};
-		AddClip add{track_of(f), deluge::model::ClipList::SESSION, 0, ClipId{f.clip->id()}};
+		AddClip add{track_of(f), deluge::model::ClipList::Session, 0, ClipId{f.clip->id()}};
 		Inverse undo = applied(ctx, add);
 		expect(undo.get()).not_().to_be_null();
 		expect(add.id().has_value()).to_equal(true);
@@ -151,7 +150,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		Clip* clone = f.song->live.clips.session_clips[0];
 		expect(clone->loopLength()).to_equal(f.clip->loopLength());
 		expect(notes_of(clone)).to_equal(size_t{2});
-		expect(std::to_underlying(f.song->project.topology.track_of(ClipId{id}).value_or(TrackId{0})))
+		expect(std::to_underlying(f.song->project.track_of(ClipId{id}).value_or(TrackId{0})))
 		    .to_equal(std::to_underlying(track_of(f)));
 		Inverse redo = applied(ctx, *undo);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
@@ -174,7 +173,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.song->live.clips.session_clips[1]).to_equal(clip);
 		expect(notes_of(clip)).to_equal(size_t{3});
 		expect(clip->output).to_equal(static_cast<Output*>(f.instrument));
-		expect(std::to_underlying(f.song->project.topology.track_of(id).value_or(TrackId{0})))
+		expect(std::to_underlying(f.song->project.track_of(id).value_or(TrackId{0})))
 		    .to_equal(std::to_underlying(track_of(f)));
 	});
 
@@ -277,7 +276,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		const ClipId id{made->id()};
 		f.song->live.unlisted_clips.keep_made(id, made);
 		Context ctx{*f.song, f.song->project};
-		AddClip add{track_of(f), deluge::model::ClipList::ARRANGEMENT_ONLY, 0, std::nullopt, id};
+		AddClip add{track_of(f), deluge::model::ClipList::ArrangementOnly, 0, std::nullopt, id};
 		Inverse undo = applied(ctx, add);
 		expect(undo.get()).not_().to_be_null();
 		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{made->id()});
@@ -297,7 +296,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		Clip* made = made_clip(f);
 		Context ctx{*f.song, f.song->project};
 		const auto handed =
-		    deluge::edits::hand_in(ctx, *made, deluge::model::ClipList::ARRANGEMENT_ONLY, 0, static_cast<Action*>(nullptr));
+		    deluge::edits::hand_in(ctx, *made, deluge::model::ClipList::ArrangementOnly, 0, static_cast<Action*>(nullptr));
 		expect(handed.has_value()).to_equal(true);
 		expect(std::to_underlying(handed.value_or(ClipId{0}))).to_equal(made->id());
 		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{made->id()});
@@ -326,7 +325,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 	it("refuses to add a clip from nothing: no source and no unlisted clip under its id", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Context ctx{*f.song, f.song->project};
-		AddClip add{track_of(f), deluge::model::ClipList::SESSION, 0, std::nullopt, ClipId{0xFFFF}};
+		AddClip add{track_of(f), deluge::model::ClipList::Session, 0, std::nullopt, ClipId{0xFFFF}};
 		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		expect(add.apply(ctx).error()).to_equal(Error::BUG);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
@@ -360,11 +359,11 @@ describe clip_edits("the clip Edits and their inverses", ${
 		SetClipTrack move{ClipId{f.clip->id()}, track_of(*other)};
 		Inverse undo = applied(ctx, move);
 		expect(f.clip->output).to_equal(static_cast<Output*>(other));
-		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*other)});
+		expect(f.song->project.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*other)});
 		expect(f.output->getActiveClip()).to_be_null();
 		Inverse redo = applied(ctx, *undo);
 		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));
-		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
+		expect(f.song->project.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 		expect(static_cast<const ParamSet*>(f.clip->paramManager.getUnpatchedParamSet())).to_equal(params);
 		expect(deluge::players::shownValue(*f.clip->paramManager.getUnpatchedParamSet(),
 		                                   deluge::modulation::params::UNPATCHED_VOLUME))
@@ -375,7 +374,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		AudioOutput* other = second_audio_output(f);
 		Context ctx{*f.song, f.song->project};
-		AddClip copy{track_of(*f.output), deluge::model::ClipList::SESSION, 1, ClipId{f.clip->id()}};
+		AddClip copy{track_of(*f.output), deluge::model::ClipList::Session, 1, ClipId{f.clip->id()}};
 		(void)applied(ctx, copy);
 		Clip* stays = f.song->live.clips.session_clips[1];
 		SetClipTrack move{ClipId{f.clip->id()}, track_of(*other)};
@@ -400,7 +399,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(refusal(unknown_clip)).to_equal(Error::BUG);
 		SetClipTrack unknown_track{ClipId{f.clip->id()}, TrackId{999999}};
 		expect(refusal(unknown_track)).to_equal(Error::BUG);
-		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
+		expect(f.song->project.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 		spec::SongFixture synth_song{.song = f.song};
 		SoundInstrument* synth = spec::add_session_synth(synth_song, "S"); // a synth track with a clip of its own
 		f.song->setCurrentClip(f.clip);
@@ -411,7 +410,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		deluge::bridge::refresh_topology(*f.song);
 		SetClipTrack to_synth{ClipId{f.clip->id()}, track_of(*synth)};
 		expect(refusal(to_synth)).to_equal(Error::UNSPECIFIED);
-		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
+		expect(f.song->project.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 		Clip* synth_clip = session_clip_on(*f.song, *synth);
 		expect(synth_clip).not_().to_be_null();
 		if (synth_clip != nullptr) {
@@ -420,7 +419,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 			expect(synth_clip->output).to_equal(static_cast<Output*>(synth));
 		}
 		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));
-		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
+		expect(f.song->project.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 	});
 
 	it("refuses an audio clip recording linearly, changing nothing", _ {

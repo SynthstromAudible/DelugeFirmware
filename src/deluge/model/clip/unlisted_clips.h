@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/clip/clip_writes.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -44,9 +45,10 @@ public:
 	UnlistedClips& operator=(const UnlistedClips&) = delete;
 	~UnlistedClips() = default;
 
-	/// @brief Keep @p clip, which an Edit removed, for the id @p id (it is owned here until it is taken or let go
-	///        of). Its keeper has already stopped it, taken it out of its list and detached it from its output.
-	void keep(project::ClipId id, ::Clip* clip);
+	/// @brief Keep @p clip, which an Edit or a restore removed, for the id @p id (it is owned here until it is taken or
+	///        let go of). Its keeper has already stopped it, taken it out of its list and detached it from its output.
+	/// @param launch_at_removal How it played in the session as it was removed, for code that hands its launch on.
+	void keep(project::ClipId id, ::Clip* clip, std::optional<ClipLaunch> launch_at_removal = std::nullopt);
 	/// @brief Keep @p clip, made with its own recipe and in no list, for its id @p id, until an AddClip lists it. It
 	///        stays on its output.
 	void keep_made(project::ClipId id, ::Clip* clip);
@@ -54,6 +56,9 @@ public:
 	[[nodiscard]] UnlistedClip take(project::ClipId id);
 	/// @brief Whether a clip is kept for @p id.
 	[[nodiscard]] bool holds(project::ClipId id) const;
+	/// @return How the clip kept for @p id played in the session as it was removed; nullopt for a made clip, or when
+	///         none is kept.
+	[[nodiscard]] std::optional<ClipLaunch> launch_at_removal(project::ClipId id) const;
 	/// @brief Let go of the clip kept for @p id: its backed-up params and its mappings go, and it is retired (its
 	///        record goes when it is freed). Nothing when none is kept. Runs outside any record write: the retire may
 	///        wait on the render.
@@ -67,6 +72,7 @@ private:
 	struct Entry {
 		project::ClipId id;
 		UnlistedClip kept;
+		std::optional<ClipLaunch> launch_at_removal;
 	};
 	std::vector<Entry> clips_;
 };

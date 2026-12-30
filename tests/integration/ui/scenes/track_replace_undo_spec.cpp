@@ -348,7 +348,7 @@ spec::SongFixture& kit_song(spec::SongFixture& f, int32_t notes_per_row = 3) {
 InstrumentClip* two_clip_synth() {
 	auto* const clip = static_cast<InstrumentClip*>(currentSong->live.clips.session_clips[0]);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::AddClip copy{TrackId{clip->output->id().value_or(0)}, deluge::model::ClipList::SESSION, 1,
+	deluge::edits::AddClip copy{TrackId{clip->output->id().value_or(0)}, deluge::model::ClipList::Session, 1,
 	                            ClipId{clip->id()}};
 	(void)deluge::edits::apply(ctx, copy, nullptr);
 	actionLogger.deleteAllLogs();

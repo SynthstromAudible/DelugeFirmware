@@ -145,7 +145,7 @@ std::expected<Inverse, Error> SetClipsTrack::apply(Context& ctx) {
 	std::vector<project::ClipId> moving;
 	std::optional<project::TrackId> from;
 	for (const project::ClipId clip : clips_) {
-		if (const std::optional<project::TrackId> track = ctx.model.topology.track_of(clip)) {
+		if (const std::optional<project::TrackId> track = ctx.model.track_of(clip)) {
 			from = from.value_or(*track);
 			moving.push_back(clip);
 		}
@@ -181,8 +181,8 @@ struct Original {
 [[nodiscard]] std::vector<Original> originals_of(Context& ctx, const ::Output& old) {
 	std::vector<Original> originals;
 	for (const auto [array, list] :
-	     {std::pair{&ctx.song.live.clips.session_clips, model::ClipList::SESSION},
-	      std::pair{&ctx.song.live.clips.arrangement_only_clips, model::ClipList::ARRANGEMENT_ONLY}}) {
+	     {std::pair{&ctx.song.live.clips.session_clips, model::ClipList::Session},
+	      std::pair{&ctx.song.live.clips.arrangement_only_clips, model::ClipList::ArrangementOnly}}) {
 		for (int32_t i = 0; i < std::ssize(*array); ++i) {
 			const ::Clip* clip = (*array)[i];
 			if (clip->output == &old) {
@@ -543,10 +543,10 @@ std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& ol
 
 std::optional<ClipPlace> place_of(const ::Song& song, const ::Clip& clip) {
 	if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
-		return ClipPlace{.list = model::ClipList::SESSION, .index = at};
+		return ClipPlace{.list = model::ClipList::Session, .index = at};
 	}
 	if (const int32_t at = song.live.clips.arrangement_only_clips.getIndexForClip(&clip); at >= 0) {
-		return ClipPlace{.list = model::ClipList::ARRANGEMENT_ONLY, .index = at};
+		return ClipPlace{.list = model::ClipList::ArrangementOnly, .index = at};
 	}
 	return std::nullopt;
 }
@@ -555,7 +555,7 @@ std::optional<ClipPlace> place_of(const ::Song& song, const ::Clip& clip) {
 	if (!place) {
 		return nullptr;
 	}
-	const ClipArray& clips = place->list == model::ClipList::SESSION ? song.live.clips.session_clips
+	const ClipArray& clips = place->list == model::ClipList::Session ? song.live.clips.session_clips
 	                                                                 : song.live.clips.arrangement_only_clips;
 	return place->index >= 0 && place->index < std::ssize(clips) ? clips[place->index] : nullptr;
 }

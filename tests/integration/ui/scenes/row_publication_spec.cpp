@@ -403,7 +403,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 			expect(f.clip->clone(stack, false)).to_equal(Error::NONE);
 		}
 		auto* clone = static_cast<InstrumentClip*>(stack->getTimelineCounter());
-		expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ArrangementOnly, 0,
 		                                       deluge::channel::MadeKind::TAKE))
 		    .to_equal(true);
 		deluge::channel::hand_in_made_clips(*f.song);
@@ -469,7 +469,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 		InstrumentClip* clone = clone_of(f);
 		expect(clone).not_().to_be_null();
 		if (clone != nullptr) {
-			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ArrangementOnly, 0,
 			                                       deluge::channel::MadeKind::TAKE))
 			    .to_equal(true);
 			settled(f);
@@ -491,7 +491,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 		expect(clone).not_().to_be_null();
 		const uint32_t before = f.song->live.rows.retired_while_played();
 		if (clone != nullptr) {
-			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ArrangementOnly, 0,
 			                                       deluge::channel::MadeKind::TAKE))
 			    .to_equal(true);
 			f.song->live.rows.gone(*clone); // its mark withdrawn: nothing publishes it

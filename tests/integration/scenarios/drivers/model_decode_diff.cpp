@@ -493,7 +493,8 @@ int compare_slots(const char* label, const deluge::project::Song& project, const
 /// reload kept.
 /// 0 when the loaded topology's order is the saved file's: its outputs (the tracks), each kit's drums (its rows), and
 /// the session and arrangement-only clips; else 5 after printing the first difference.
-int compare_topology_order(const deluge::project::Topology& topology, const SongDocument& file) {
+int compare_topology_order(const deluge::project::Topology& topology, const deluge::project::ClipPlaces& places,
+                           const SongDocument& file) {
 	auto differ = [](const std::string& what) {
 		std::fprintf(io.err, "FAIL topology order: %s\n", what.c_str());
 		return 5;
@@ -523,15 +524,15 @@ int compare_topology_order(const deluge::project::Topology& topology, const Song
 	for (const SongDocument::ClipEntry& clip : file.clip_order) {
 		(clip.arrangement_only ? arrangement_only : session).push_back(deluge::project::ClipId{clip.id});
 	}
-	if (!std::ranges::equal(session, topology.session_clips)) {
+	if (!std::ranges::equal(session, places.session())) {
 		return differ("the session clips");
 	}
-	if (!std::ranges::equal(arrangement_only, topology.arrangement_only_clips)) {
+	if (!std::ranges::equal(arrangement_only, places.arrangement_only())) {
 		return differ("the arrangement-only clips");
 	}
 	for (const SongDocument::ClipEntry& clip : file.clip_order) {
 		const deluge::project::ClipId id{clip.id};
-		if (topology.track_of(id) != file.track_of(id)) {
+		if (places.track_of(id) != file.track_of(id)) {
 			return differ("clip " + std::to_string(clip.id) + "'s track");
 		}
 	}
@@ -1118,7 +1119,7 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 			return r;
 		}
 	}
-	if (int r = compare_topology_order(m.topology, d)) {
+	if (int r = compare_topology_order(m.topology, m.clip_places, d)) {
 		return r;
 	}
 

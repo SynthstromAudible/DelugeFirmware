@@ -86,17 +86,11 @@ struct Track {
 
 static_assert(parts_cover<Track>(), "every member of Track is in its parts()");
 
-/// @brief A clip's place: the track it belongs to.
-struct TopologyClip {
-	ClipId id{};
-	TrackId track{};
-	bool operator==(const TopologyClip&) const = default;
-};
-
 /// @brief The song's tracks' order, by id.
 using TrackOrder = model_vector<TrackId>;
 
-/// @brief The song's topology: its tracks in order, its session and arrangement-only clip lists, and each clip's track.
+/// @brief The song's topology: its tracks in order, and the ids it mints. Each clip's list, place and track are the
+///        clip places' (clip_places.cppm).
 class Topology {
 public:
 	/// @brief What runs before a track is written or restored, with the version it holds (none for a track not yet
@@ -111,10 +105,6 @@ public:
 		void (*note)(const std::monostate& key, const Shared<TrackOrder>& before, void* context){nullptr};
 		void* context{nullptr};
 	};
-
-	model_vector<ClipId> session_clips;          ///< in order
-	model_vector<ClipId> arrangement_only_clips; ///< in order
-	model_map<ClipId, TopologyClip> clips;       ///< every clip of either list
 
 	/// @brief The track @p id, to read.
 	/// @param id A track's id.
@@ -182,11 +172,6 @@ public:
 	/// The order is noted by @p order_by.
 	void move_track(TrackId id, std::size_t place, const OrderNoted& order_by);
 
-	/// @brief The track a clip belongs to.
-	/// @param clip A clip's id.
-	/// @return The track's id, or nullopt for a clip the topology does not hold.
-	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const;
-
 	/// @brief A new instance id, never handed out before by this topology.
 	/// @return The id.
 	[[nodiscard]] InstanceId mint_instance();
@@ -203,13 +188,13 @@ public:
 	/// @param id A clip's id.
 	void note_clip_id(ClipId id);
 
-	/// @brief Takes @p other's tracks, their order, clip lists and clips, unnoted; a track of @p other's equal to the
-	///        one this topology holds keeps the version held. This topology keeps minting above every instance, note
-	///        row and clip id it has held, @p other's included.
-	/// @param other The lists to take.
-	void assign_lists(Topology&& other);
+	/// @brief Takes @p other's tracks and their order, unnoted; a track of @p other's equal to the one this topology
+	///        holds keeps the version held. This topology keeps minting above every instance, note row and clip id it
+	///        has held, @p other's included.
+	/// @param other The tracks to take.
+	void assign_tracks(Topology other);
 
-	/// @brief Whether two topologies hold the same tracks, clip lists and clips.
+	/// @brief Whether two topologies hold the same tracks.
 	/// @param other The topology to compare with.
 	/// @return True when they are the same.
 	[[nodiscard]] bool operator==(const Topology& other) const;

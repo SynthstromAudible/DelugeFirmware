@@ -3064,6 +3064,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/clip_launch_service_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_launch_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_notices_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/clip_place_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_quantize_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_reconciler_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_rows_spec.cpp" = ["ui-scenes-spec"]

@@ -27,6 +27,8 @@
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/recording.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -36,8 +38,10 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/arrangement.h"
+#include "project/capture_stores.h"
+#include "project/containers.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
-#include "project/topology/topology.h"
 #include "util/notify.h"
 
 import std.compat;
@@ -49,7 +53,7 @@ namespace deluge::model {
 namespace {
 
 using project::ClipId;
-using project::Topology;
+using project::ClipPlaces;
 
 /// Every clip of @p song's runtime lists.
 [[nodiscard]] std::vector<::Clip*> runtime_clips(::Song& song) {
@@ -65,15 +69,11 @@ using project::Topology;
 	return at != clips.end() ? *at : nullptr;
 }
 
-[[nodiscard]] bool held(const Topology& topology, ClipId id) {
-	return std::ranges::contains(topology.session_clips, id)
-	       || std::ranges::contains(topology.arrangement_only_clips, id);
-}
-
 /// Takes the clip kept for @p id, its engine following its record (a restore while no list held it wrote only the
 /// record): one its removal detached goes back onto its output, stopped; a made clip comes as its maker left it (a
 /// take's plays on). nullptr when none is kept or it cannot go back.
 ::Clip* take_back(::Song& song, ClipId id) {
+	const std::optional<ClipLaunch> launch = song.live.unlisted_clips.launch_at_removal(id);
 	const auto [clip, detached] = song.live.unlisted_clips.take(id);
 	if (clip != nullptr) {
 		bridge::project_clip_fields(song, *clip);
@@ -83,7 +83,7 @@ using project::Topology;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (clip->undoDetachmentFromOutput(setupModelStackWithTimelineCounter(memory, &song, clip)) != Error::NONE) {
-		song.live.unlisted_clips.keep(id, clip);
+		song.live.unlisted_clips.keep(id, clip, launch);
 		return nullptr;
 	}
 	clip->activeIfNoSolo = false;
@@ -129,6 +129,19 @@ void stop(::Song& song, ::Clip& clip) {
 	leave_session(song, clip);
 }
 
+/// A clip whose place went, stopped and still to be kept unlisted, with how it played as it went.
+struct Dropped {
+	::Clip* clip;
+	std::optional<ClipLaunch> launch;
+};
+
+/// Stops @p clip, whose place is gone, and adds it to @p dropped with how it played until now.
+void stop_removed(::Song& song, ::Clip& clip, std::vector<Dropped>& dropped) {
+	std::optional<ClipLaunch> launch = clip_writes::launch_of(song, ClipId{clip.id()});
+	stop(song, clip);
+	dropped.push_back({.clip = &clip, .launch = launch});
+}
+
 /// Detaches @p clip, out of the lists, from its output, keeping the output and its rows' drums named so it can go back;
 /// the output then picks its active clip among the clips still listed.
 void detach(::Song& song, ::Clip& clip) {
@@ -164,14 +177,16 @@ void clone_source(::Song& song, ClipId clip, ClipId source) {
 
 namespace {
 
-/// Makes the runtime lists match the model's, after an Edit wrote them.
-void match_lists(::Song& song, ClipStagePending& pending, std::vector<ClipMove>& moves) {
+/// Makes the runtime lists match the places, after a write or a restore changed those of @p written: a clip placed
+/// that the runtime lacks is taken back or made, one of @p written the runtime lists with no place is stopped and kept
+/// unlisted, and both lists take the places' order. A copy made on another track than its source's joins @p moves.
+void match_lists(::Song& song, ClipStagePending& pending, std::span<const ClipId> written,
+                 std::vector<ClipMove>& moves) {
 	const auto sources = std::exchange(pending.clone_sources, {});
-	const auto removed = std::exchange(pending.removed, {});
-	Topology& topology = song.project.topology;
+	ClipPlaces& places = song.project.clip_places;
 	// Room first, so nothing below is left half done: with none, the records go back to what the runtime holds
-	if (!room_for(song.live.clips.session_clips, topology.session_clips.size())
-	    || !room_for(song.live.clips.arrangement_only_clips, topology.arrangement_only_clips.size())) {
+	if (!room_for(song.live.clips.session_clips, places.session().size())
+	    || !room_for(song.live.clips.arrangement_only_clips, places.arrangement_only().size())) {
 		clip_writes::adopt_all(song);
 		return;
 	}
@@ -193,40 +208,49 @@ void match_lists(::Song& song, ClipStagePending& pending, std::vector<ClipMove>&
 		if (clip != nullptr) {
 			brought.push_back(clip);
 			// A copy on another track than its source's moves there once listed
-			const std::optional<project::TrackId> track = topology.track_of(id);
+			const std::optional<project::TrackId> track = places.track_of(id);
 			if (track && clip->output != nullptr && clip->output->id() != std::to_underlying(*track)) {
 				moves.push_back({.clip = id, .copy = true});
 			}
 		}
 		return clip;
 	};
-	const auto wanted = [&](project::model_vector<ClipId>& ids) {
+	// The places' clips in order, each found or made; one there is nothing to make from leaves the model, which follows
+	// what the runtime can hold
+	std::vector<ClipId> unmade;
+	const auto wanted = [&](std::span<const ClipId> ids) {
 		std::vector<::Clip*> clips;
-		for (auto id = ids.begin(); id != ids.end();) {
-			::Clip* clip = find(before, *id);
-			clip = clip != nullptr ? clip : make(*id);
+		for (const ClipId id : ids) {
+			::Clip* clip = find(before, id);
+			clip = clip != nullptr ? clip : make(id);
 			if (clip == nullptr) {
-				topology.clips.erase(*id); // nothing to make it from: the model follows what the runtime can hold
-				id = ids.erase(id);
+				unmade.push_back(id);
 				continue;
 			}
 			clips.push_back(clip);
-			++id;
 		}
 		return clips;
 	};
-	const std::vector<::Clip*> session_list = wanted(topology.session_clips);
-	const std::vector<::Clip*> arrangement_list = wanted(topology.arrangement_only_clips);
+	const std::vector<::Clip*> session_list = wanted(places.session());
+	const std::vector<::Clip*> arrangement_list = wanted(places.arrangement_only());
+	if (!unmade.empty()) {
+		const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};  // the model follows the runtime
+		const deluge::edits::Shield<project::ClipPlaceRecords> shield{song.project}; // no step holds the follow
+		for (const ClipId id : unmade) {
+			places.erase(id, deluge::edits::sink<project::ClipPlaceRecords>(song.project));
+		}
+	}
+	(void)places.take_written(); // those erases leave the lists as they are matched here
 
-	std::vector<::Clip*> dropped;
+	std::vector<Dropped> dropped;
 	for (::Clip* clip : before) {
 		const ClipId id{clip->id()};
-		if (std::ranges::contains(removed, id) && !held(topology, id)) {
-			stop(song, *clip);
-			dropped.push_back(clip);
+		const project::ClipPlace* place = places.find(id);
+		if (place == nullptr && std::ranges::contains(written, id)) {
+			stop_removed(song, *clip, dropped);
 		}
-		else if (song.live.clips.session_clips.getIndexForClip(clip) >= 0
-		         && std::ranges::contains(topology.arrangement_only_clips, id)) {
+		else if (place != nullptr && place->list == project::ClipList::ArrangementOnly
+		         && song.live.clips.session_clips.getIndexForClip(clip) >= 0) {
 			leave_session(song, *clip); // a deleted session clip its arrangement instances still play
 		}
 	}
@@ -237,9 +261,9 @@ void match_lists(::Song& song, ClipStagePending& pending, std::vector<ClipMove>&
 		set_list(song.live.clips.session_clips, session_list);
 		set_list(song.live.clips.arrangement_only_clips, arrangement_list);
 	}
-	for (::Clip* clip : dropped) {
+	for (const auto& [clip, launch] : dropped) {
 		detach(song, *clip);
-		song.live.unlisted_clips.keep(ClipId{clip->id()}, clip);
+		song.live.unlisted_clips.keep(ClipId{clip->id()}, clip, launch);
 	}
 
 	for (::Clip* clip : brought) {
@@ -257,7 +281,7 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 	for (const ClipMove& move : moved) {
 		const ClipId id = move.clip;
 		::Clip* clip = song.clipForId(std::to_underlying(id));
-		const std::optional<project::TrackId> track = song.project.topology.track_of(id);
+		const std::optional<project::TrackId> track = song.project.clip_places.track_of(id);
 		Output* target = track ? song.outputForId(std::to_underlying(*track)) : nullptr;
 		Output* left = clip != nullptr ? clip->output : nullptr;
 		if (left == nullptr || target == nullptr || left == target
@@ -313,9 +337,8 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 void reconcile_clips(::Song& song) {
 	ClipStagePending& pending = song.live.clip_stage;
 	std::vector<ClipMove> moved = std::exchange(pending.moved, {});
-	if (pending.lists_written) {
-		pending.lists_written = false;
-		match_lists(song, pending, moved);
+	if (const project::model_vector<ClipId> written = song.project.clip_places.take_written(); !written.empty()) {
+		match_lists(song, pending, written, moved);
 	}
 	move_clips(song, moved);
 }

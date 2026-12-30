@@ -104,7 +104,7 @@ spec::SongFixture long_row(int32_t count) {
 InstrumentClip* clone_of(spec::SongFixture& f) {
 	deluge::edits::Context ctx{*f.song, f.song->project};
 	const project::LaneWriteScope fresh{project::LaneWrite::Fresh};
-	deluge::edits::AddClip add{project::TrackId{f.instrument->id().value_or(0)}, deluge::model::ClipList::SESSION, 1,
+	deluge::edits::AddClip add{project::TrackId{f.instrument->id().value_or(0)}, deluge::model::ClipList::Session, 1,
 	                           project::ClipId{f.clip->id()}};
 	(void)add.apply(ctx);
 	return static_cast<InstrumentClip*>(f.song->live.clips.session_clips[1]);

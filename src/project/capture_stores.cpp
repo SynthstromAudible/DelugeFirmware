@@ -69,6 +69,13 @@ void TrackOrderRecord::restore(Song& song, const Key& /*key*/, Shared<Record> ve
 	song.topology.restore_order(std::move(version), by);
 }
 
+Shared<ClipPlace> ClipPlaceRecords::live(const Song& song, const Key& key) {
+	return song.clip_places.version(key);
+}
+void ClipPlaceRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.clip_places.restore(key, std::move(version), by);
+}
+
 Shared<DocDrum> DrumRecords::live(const Song& song, const Key& key) {
 	return song.drum_structure.version(key);
 }

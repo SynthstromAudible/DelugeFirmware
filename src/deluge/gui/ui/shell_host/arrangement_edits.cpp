@@ -398,7 +398,7 @@ public:
 		edits::Context ctx{*currentSong, currentSong->project};
 		Action* action = nullptr;
 		const std::expected<project::ClipId, Error> handed =
-		    edits::hand_in(ctx, *made, model::ClipList::ARRANGEMENT_ONLY, 0,
+		    edits::hand_in(ctx, *made, model::ClipList::ArrangementOnly, 0,
 			               edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
 			                                  .addition = ActionAddition::NOT_ALLOWED,
 			                                  .break_history_without_step = true},

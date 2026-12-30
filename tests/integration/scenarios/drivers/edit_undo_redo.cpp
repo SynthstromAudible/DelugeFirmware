@@ -405,8 +405,7 @@ void check_topology(const char* when) {
 		failures++;
 	}
 	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
-	const std::optional<deluge::model::TopologySnapshot> records =
-	    deluge::model::build_topology_snapshot(currentSong->project.topology, *currentSong);
+	const std::optional<deluge::model::TopologySnapshot> records = deluge::model::build_topology_snapshot(*currentSong);
 	if (published == nullptr || !records || !(*published == *records)) {
 		std::fprintf(io.err, "SNAPSHOT FAIL after %s: the published snapshot is not the records'\n", when);
 		failures++;
@@ -414,7 +413,8 @@ void check_topology(const char* when) {
 	// Equivalence: the incremental publication equals a rebuild from the runtime
 	deluge::project::Topology scratch_ids = currentSong->project.topology;
 	const std::optional<deluge::model::TopologySnapshot> rebuilt =
-	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids), *currentSong);
+	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids),
+		                                       deluge::bridge::read_clip_places(*currentSong), *currentSong);
 	if (published == nullptr || !rebuilt || !(*published == *rebuilt)) {
 		std::fprintf(io.err, "EQUIVALENCE FAIL after %s: the published snapshot is not one rebuilt from scratch\n",
 		             when);
@@ -3225,7 +3225,7 @@ InstrumentClip* start_take(Song* song, int16_t early_note = -1, bool begin = tru
 	}
 	deluge::edits::Context ctx{*song, song->project};
 	deluge::edits::AddClip add{deluge::project::TrackId{source->output->id().value_or(0)},
-	                           deluge::model::ClipList::SESSION, at + 1, deluge::project::ClipId{source->id()}};
+	                           deluge::model::ClipList::Session, at + 1, deluge::project::ClipId{source->id()}};
 	if (deluge::edits::apply(ctx, add, nullptr) != Error::NONE || !add.id()) {
 		return nullptr;
 	}
@@ -6533,7 +6533,7 @@ void recordingStartTarget(Song* song) {
 			std::fprintf(io.err, "\n");
 		}
 		revert_checked(BEFORE, false, false);
-		check(song->clipForId(id) == nullptr && !song->project.topology.clips.contains(deluge::project::ClipId{id}),
+		check(song->clipForId(id) == nullptr && !song->project.clip_places.holds(deluge::project::ClipId{id}),
 		      "recording-start: undone, the overdub is gone");
 		// What the undo does to the session's play state is session-overdub's to judge, against the fork's
 		revert_checked(AFTER, false, false);
@@ -6546,7 +6546,7 @@ void recordingStartTarget(Song* song) {
 	// An empty clip on the source's track, playing
 	deluge::edits::Context ctx{*song, song->project};
 	deluge::edits::AddClip add{deluge::project::TrackId{source->output->id().value_or(0)},
-	                           deluge::model::ClipList::SESSION, at + 1, deluge::project::ClipId{source->id()}};
+	                           deluge::model::ClipList::Session, at + 1, deluge::project::ClipId{source->id()}};
 	if (deluge::edits::apply(ctx, add, nullptr) == Error::NONE && add.id()) {
 		Clip* empty = song->clipForId(std::to_underlying(*add.id()));
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -6736,7 +6736,7 @@ void arrangementEditsTarget(Song* song) {
 	};
 	const auto arrangement_only = [&](Clip* clip) {
 		return clip != nullptr && song->live.clips.arrangement_only_clips.getIndexForClip(clip) >= 0
-		       && std::ranges::contains(song->project.topology.arrangement_only_clips,
+		       && std::ranges::contains(song->project.clip_places.arrangement_only(),
 		                                deluge::project::ClipId{clip->id()});
 	};
 	const auto one_step_of_edits = [](const char* what) {

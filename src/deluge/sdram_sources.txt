@@ -13,6 +13,8 @@ storage/make_folder.cpp
 storage/save/
 storage/browse/
 storage/song_preview.cpp
+model/clip/clip_reconciler.cpp
+model/clip/clip_writes.cpp
 model/session/
 model/edits/add_note.cpp
 model/edits/attach_recorded_sample.cpp

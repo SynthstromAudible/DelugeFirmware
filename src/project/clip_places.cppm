@@ -109,14 +109,14 @@ public:
 		contract::ensures(at.has_value());
 		*places_.write(clip, by) =
 		    ClipPlace{.list = list, .rank = at.value_or(0), .track = track, .launch_macros = launch_macros};
-		changed();
+		changed(clip);
 	}
 
 	/// @brief @p clip's track is @p track; nothing for a clip the model does not hold. Noted by @p by.
 	void set_track(ClipId clip, TrackId track, const Noted& by) {
 		if (ClipPlace* place = places_.writable(clip, by); place != nullptr) {
 			place->track = track;
-			written_ = true;
+			note_written(clip);
 		}
 	}
 
@@ -125,7 +125,7 @@ public:
 	void set_launch_macros(ClipId clip, std::uint8_t macros, const Noted& by) {
 		if (ClipPlace* place = places_.writable(clip, by); place != nullptr) {
 			place->launch_macros = macros;
-			written_ = true;
+			note_written(clip);
 		}
 	}
 
@@ -135,13 +135,13 @@ public:
 			return;
 		}
 		places_.erase(clip, by);
-		changed();
+		changed(clip);
 	}
 
 	/// @brief @p clip's place is @p version; none takes the clip out of the model. Noted by @p by.
 	void restore(ClipId clip, Shared<ClipPlace> version, const Noted& by) {
 		places_.restore(clip, std::move(version), by);
-		changed();
+		changed(clip);
 	}
 
 	/// @brief A load's lists, whole: every place replaced, the lists' clips ranked kRankSpacing apart in order, each
@@ -151,6 +151,9 @@ public:
 	         && std::convertible_to<std::invoke_result_t<Macros&, ClipId>, std::uint8_t>
 	void adopt_loaded(std::span<const ClipId> session, std::span<const ClipId> arrangement_only, Track track,
 	                  Macros macros, Unrecorded /*unrecorded*/) {
+		for (const auto& [clip, place] : places_) {
+			note_written(clip);
+		}
 		places_ = Store{};
 		const auto adopt = [&](std::span<const ClipId> clips, ClipList list) {
 			ClipRank rank = 0;
@@ -158,16 +161,22 @@ public:
 				rank += kRankSpacing;
 				*places_.write(clip, kUnrecorded) =
 				    ClipPlace{.list = list, .rank = rank, .track = track(clip), .launch_macros = macros(clip)};
+				note_written(clip);
 			}
 		};
 		adopt(session, ClipList::Session);
 		adopt(arrangement_only, ClipList::ArrangementOnly);
-		changed();
+		rebuild_lists();
 	}
 
-	/// @return Whether a write or a restore changed a place since this was last asked; it then reads false until the
-	///         next. The engine's lists follow when it is true.
-	[[nodiscard]] bool take_written() noexcept { return std::exchange(written_, false); }
+	/// @return Each clip whose place a write or a restore changed (made, moved, erased or put back) since this was last
+	///         asked, once each, in id order; none until the next. The engine's lists follow those clips.
+	[[nodiscard]] model_vector<ClipId> take_written() {
+		std::ranges::sort(written_);
+		const auto [end, last] = std::ranges::unique(written_);
+		written_.erase(end, last);
+		return std::exchange(written_, {});
+	}
 
 	/// @return How many times a list was respaced: a measure of how often two clips were placed with no rank between.
 	[[nodiscard]] std::uint32_t respaced() const noexcept { return respaced_; }
@@ -215,11 +224,19 @@ private:
 			}
 		}
 		++respaced_;
-		changed();
+		rebuild_lists();
 	}
 
-	/// @brief The lists are rebuilt from the places, and the change is noted for take_written().
-	void changed() {
+	/// @brief @p clip's place changed: the lists are rebuilt, and the clip noted for take_written().
+	void changed(ClipId clip) {
+		rebuild_lists();
+		note_written(clip);
+	}
+
+	void note_written(ClipId clip) { written_.push_back(clip); }
+
+	/// @brief The lists are rebuilt from the places.
+	void rebuild_lists() {
 		struct Entry {
 			ClipList list;
 			ClipRank rank;
@@ -237,13 +254,12 @@ private:
 		for (const Entry& entry : entries) {
 			(entry.list == ClipList::Session ? session_ : arrangement_only_).push_back(entry.clip);
 		}
-		written_ = true;
 	}
 
 	Store places_;
 	model_vector<ClipId> session_;          ///< the session list, in order
 	model_vector<ClipId> arrangement_only_; ///< the arrangement-only list, in order
-	bool written_{false};
+	model_vector<ClipId> written_;          ///< the clips take_written() names next, repeats allowed
 	std::uint32_t respaced_{0};
 };
 

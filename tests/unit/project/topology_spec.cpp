@@ -48,14 +48,11 @@ std::vector<uint32_t> order_ids(const Shared<TrackOrder>& order) {
 
 // clang-format off
 describe topology("the song's topology records", ${
-	it("finds a track by id and a clip's track", _ {
+	it("finds a track by id", _ {
 		Topology t;
 		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
-		t.clips.emplace(ClipId{3}, TopologyClip{.id = ClipId{3}, .track = TrackId{7}});
 		expect(t.track(TrackId{7}) != nullptr).to_equal(true);
 		expect(t.track(TrackId{8}) == nullptr).to_equal(true);
-		expect(t.track_of(ClipId{3}) == std::optional{TrackId{7}}).to_equal(true);
-		expect(t.track_of(ClipId{4}).has_value()).to_equal(false);
 	});
 
 	it("a re-read equal to the records keeps every track's version", _ {
@@ -68,7 +65,7 @@ describe topology("the song's topology records", ${
 		Topology read;
 		(void)read.add_track(*t.track(TrackId{7}), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		(void)read.add_track(*t.track(TrackId{9}), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
-		t.assign_lists(std::move(read));
+		t.assign_tracks(std::move(read));
 		expect(t.track_version(TrackId{7}).get()).to_equal(seven.get());
 		expect(t.track_version(TrackId{9}).get()).to_equal(nine.get());
 	});
@@ -82,7 +79,7 @@ describe topology("the song's topology records", ${
 		Topology read;
 		(void)read.add_track(*t.track(TrackId{7}), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		(void)read.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::MIDI_OUT}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
-		t.assign_lists(std::move(read));
+		t.assign_tracks(std::move(read));
 		expect(t.track_version(TrackId{7}).get()).to_equal(seven.get());
 		expect(t.track_version(TrackId{9}).get()).not_().to_equal(nine.get());
 		expect(static_cast<int>(t.track(TrackId{9})->device.kind)).to_equal(static_cast<int>(DeviceKind::MIDI_OUT));
@@ -132,7 +129,7 @@ describe topology("the song's topology records", ${
 		expect(a != b).to_equal(true);
 	});
 
-	it("mints note-row ids above every one it has held, across assign_lists", _ {
+	it("mints note-row ids above every one it has held, across assign_tracks", _ {
 		Topology t;
 		const NoteRowId a = t.mint_note_row();
 		const NoteRowId b = t.mint_note_row();
@@ -141,11 +138,11 @@ describe topology("the song's topology records", ${
 		for (int32_t i = 0; i < 10; i++) {
 			(void)other.mint_note_row();
 		}
-		t.assign_lists(std::move(other));
+		t.assign_tracks(std::move(other));
 		expect(std::to_underlying(t.mint_note_row()) > 10U).to_equal(true); // above the ten other minted
 	});
 
-	it("mints clip ids above every one it has held, noted or across assign_lists", _ {
+	it("mints clip ids above every one it has held, noted or across assign_tracks", _ {
 		Topology t;
 		expect(std::to_underlying(t.mint_clip())).to_equal(1U);
 		expect(std::to_underlying(t.mint_clip())).to_equal(2U);
@@ -154,19 +151,18 @@ describe topology("the song's topology records", ${
 		t.note_clip_id(ClipId{3}); // below the counter: no effect
 		expect(std::to_underlying(t.mint_clip())).to_equal(9U);
 		Topology other;
-		other.session_clips.push_back(ClipId{12});
-		other.clips.emplace(ClipId{12}, TopologyClip{.id = ClipId{12}, .track = TrackId{1}});
+		other.note_clip_id(ClipId{12});
 		Topology fresh;
-		fresh.assign_lists(std::move(other));
+		fresh.assign_tracks(std::move(other));
 		expect(std::to_underlying(fresh.mint_clip())).to_equal(13U);
 	});
 
-	it("compares equal whatever its instance counter, and differs by any list", _ {
+	it("compares equal whatever its instance counter, and differs by any track", _ {
 		Topology a;
 		Topology b;
 		(void)b.mint_instance();
 		expect(a == b).to_equal(true);
-		a.session_clips.push_back(ClipId{1});
+		(void)a.add_track(Track{.id = TrackId{1}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		expect(a == b).to_equal(false);
 	});
 

@@ -97,8 +97,8 @@ void fill_as_read(Holder& holder) {
 deluge::project::Song song_as_read() {
 	deluge::project::Song song;
 	fill_as_read(song);
-	song.topology.clips[deluge::project::ClipId{kAudioClip}] = {.id = deluge::project::ClipId{kAudioClip},
-	                                                            .track = deluge::project::TrackId{kAudioTrack}};
+	song.clip_places.place(deluge::project::ClipId{kAudioClip}, deluge::project::ClipList::Session, 0,
+	                       deluge::project::TrackId{kAudioTrack}, 0, deluge::project::kUnrecorded);
 	return song;
 }
 

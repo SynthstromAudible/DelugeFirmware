@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/clip/clip_writes.h"
 #include "project/topology/ids.h"
 
 import std;
@@ -35,17 +36,12 @@ struct ClipMove {
 	bool operator==(const ClipMove&) const = default;
 };
 
-/// @brief What the clips stage has still to do: whether an Edit wrote the clip lists since it last ran, the clips those
-///        writes added as clones or removed, and the clips Edits moved to another track. Writes that record a change
-///        the runtime already made (a load, a take) leave it alone, so the stage never acts on a list a gesture is part
-///        way through changing.
+/// @brief What the clips stage has still to do beyond what the clip places say: the clips Edits added as clones, with
+///        their sources, and the clips Edits moved to another track, with how each goes. Which clips the lists gained,
+///        lost or reordered the places tell (ClipPlaces::take_written).
 struct ClipStagePending {
-	/// Whether an Edit wrote the clip lists since the stage last ran.
-	bool lists_written{false};
 	/// Each clip an Edit added as a clone, with its source.
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
-	/// The clips Edits took out of the model: the only runtime clips the stage stops and keeps unlisted.
-	std::vector<project::ClipId> removed;
 	/// The clips Edits moved to another track: the stage moves each runtime clip its records' track no longer matches.
 	std::vector<ClipMove> moved;
 };
@@ -58,11 +54,11 @@ struct ClipStagePending {
 /// @param source The clip to clone.
 void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
 
-/// @brief [interaction] The clips stage: after an Edit wrote the clip lists, makes the runtime lists match the
-///        model's. A clip the model holds and the runtime lacks is taken from the unlisted clips (a removed one back on
-///        its output, stopped; a made one as its maker left it), or cloned from its noted source; a clip an Edit
-///        removed is stopped, detached from its output with its links kept among the unlisted clips; both lists take
-///        the model's order. A clip an Edit moved to another track is moved onto that track's output.
+/// @brief [interaction] The clips stage: after a write or a restore changed the clip places, makes the runtime lists
+///        match them. A clip placed that the runtime lacks is taken from the unlisted clips (a removed one back on its
+///        output, stopped; a made one as its maker left it), or cloned from its noted source; a clip whose place went
+///        is stopped, detached from its output with its links kept among the unlisted clips; both lists take the
+///        places' order. A clip an Edit moved to another track is moved onto that track's output.
 /// @param song The song.
 void reconcile_clips(::Song& song);
 

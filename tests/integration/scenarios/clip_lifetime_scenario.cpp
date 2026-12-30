@@ -872,8 +872,8 @@ void deleteLeg() {
 		arrangerDeleteGesture(clip, false);
 		break;
 	case Leg::SwapType:
-		// The session view's change-to-audio gesture: Song::replaceInstrumentClipWithAudioClip() -> swapClips(), then
-		// the view is pointed at the new clip -- after the old one is gone.
+		// The session view's change-to-audio gesture: session_model::convert_to_audio() ->
+		// edits::convert_to_audio(), then the view is pointed at the new clip -- after the old one is gone.
 		g_step = "replaceInstrumentClipWithAudioClip";
 		scenario_session::convert_to_audio(clip);
 		break;

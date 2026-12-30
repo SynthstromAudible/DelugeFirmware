@@ -101,7 +101,7 @@ struct RowVisit {
 		if (second_clip) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			deluge::edits::AddClip copy{project::TrackId{song.instrument->id().value_or(0)},
-			                            deluge::model::ClipList::SESSION, 1, project::ClipId{song.clip->id()}};
+			                            deluge::model::ClipList::Session, 1, project::ClipId{song.clip->id()}};
 			(void)deluge::edits::apply(ctx, copy, nullptr);
 		}
 		actionLogger.deleteAllLogs();

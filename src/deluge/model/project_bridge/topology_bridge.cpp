@@ -18,9 +18,10 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/clip_array.h"
+#include "model/edits/recording.h"
+#include "model/edits/write_recorder.h"
 #include "model/song/settings_publication.h"
 #include "model/topology/topology_generation.h"
-#include "project/containers.h"
 #include "project/lane_write_scope.h"
 
 #include "libdeluge/system.h"
@@ -34,6 +35,8 @@
 #include "model/song/track_reconciler.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "project/arrangement.h"
+#include "project/capture_stores.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/unrecorded.h"
@@ -51,7 +54,6 @@ using project::Kit;
 using project::KitRow;
 using project::KitRowId;
 using project::Topology;
-using project::TopologyClip;
 using project::Track;
 using project::TrackId;
 
@@ -84,14 +86,21 @@ uint32_t incoming_generation = 0;
 	return Device{.kind = device_kind(output.type)};
 }
 
-void read_clips(const ClipArray& clips, project::model_vector<ClipId>& order, Topology& topology) {
-	for (size_t i = 0; i < clips.size(); ++i) {
-		const Clip* clip = clips[i];
-		const ClipId id{clip->id()};
-		order.push_back(id);
-		const std::optional<uint32_t> output = clip->output != nullptr ? clip->output->id() : std::nullopt;
-		topology.clips.insert_or_assign(id, TopologyClip{.id = id, .track = TrackId{output.value_or(0)}});
+/// The session macro slots that launch @p clip in @p song, a bit each.
+[[nodiscard]] uint8_t launch_macros_of(const ::Song& song, ClipId clip) {
+	uint8_t macros = 0;
+	const auto& slots = song.project.arrangement.session_macros;
+	for (std::size_t i = 0; i < slots.size(); ++i) {
+		if (slots[i].kind == project::SessionMacroKind::CLIP_LAUNCH && slots[i].clip_id == std::to_underlying(clip)) {
+			macros |= static_cast<uint8_t>(1U << i);
+		}
 	}
+	return macros;
+}
+
+[[nodiscard]] TrackId track_of_clip(const Clip& clip) {
+	const std::optional<uint32_t> output = clip.output != nullptr ? clip.output->id() : std::nullopt;
+	return TrackId{output.value_or(0)};
 }
 
 } // namespace
@@ -119,25 +128,51 @@ Topology read_topology(::Song& song, Topology& ids) {
 		}
 		(void)read.add_track(std::move(track), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 	}
-	read_clips(song.live.clips.session_clips, read.session_clips, read);
-	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
 	return read;
+}
+
+project::ClipPlaces read_clip_places(::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // places of no song's: no history holds them
+	std::vector<ClipId> session;
+	std::vector<ClipId> arrangement_only;
+	for (const auto& [array, ids] : {std::pair{&song.live.clips.session_clips, &session},
+	                                 std::pair{&song.live.clips.arrangement_only_clips, &arrangement_only}}) {
+		for (const Clip* clip : *array) {
+			ids->push_back(ClipId{clip->id()});
+		}
+	}
+	project::ClipPlaces places;
+	places.adopt_loaded(
+	    session, arrangement_only,
+	    [&](ClipId id) {
+		    const Clip* clip = song.clipForId(std::to_underlying(id));
+		    return clip != nullptr ? track_of_clip(*clip) : TrackId{0};
+	    },
+	    [&](ClipId id) { return launch_macros_of(song, id); }, deluge::project::kUnrecorded);
+	return places;
 }
 
 namespace {
 
-/// @brief Takes @p read's clips into @p records' clip lists: the lists are the records' own, a clip's track is read
-///        from its output (device replace moves a clip to another output without an Edit; the arranger's audio drag is
-///        `SetClipTrack`).
-void keep_clip_lists(const Topology& records, Topology& read) {
-	read.session_clips = records.session_clips;
-	read.arrangement_only_clips = records.arrangement_only_clips;
-	decltype(read.clips) clips;
-	for (const auto& [id, held] : records.clips) {
-		const auto at = read.clips.find(id);
-		clips.emplace(id, at != read.clips.end() ? at->second : held);
+/// @brief Each clip place's track becomes its runtime clip's output's: the places are the records' own, but device
+///        replace moves a clip to another output without an Edit (the arranger's audio drag is `SetClipTrack`).
+void follow_clip_tracks(::Song& song) {
+	project::ClipPlaces& places = song.project.clip_places;
+	// The runtime moved the clip first: no step holds the record following it
+	const deluge::edits::Shield<project::ClipPlaceRecords> shield{song.project};
+	for (const project::ClipList list : {project::ClipList::Session, project::ClipList::ArrangementOnly}) {
+		const std::vector<ClipId> clips{places.list(list).begin(), places.list(list).end()};
+		for (const ClipId id : clips) {
+			const Clip* clip = song.clipForId(std::to_underlying(id));
+			if (clip == nullptr) {
+				continue;
+			}
+			if (const TrackId track = track_of_clip(*clip); places.track_of(id) != track) {
+				places.set_track(id, track, deluge::edits::sink<project::ClipPlaceRecords>(song.project));
+			}
+		}
 	}
-	read.clips = std::move(clips);
 }
 
 /// [interaction] Refreshes @p song's records from its runtime: devices and clips, the tracks and their order kept.
@@ -152,12 +187,10 @@ void refresh_topology_records(::Song& song) {
 		(void)read.add_track(now != nullptr ? *now : track, deluge::project::kUnrecorded,
 		                     deluge::project::kUnrecorded); // a track whose output is off the list keeps its record
 	}
-	read_clips(song.live.clips.session_clips, read.session_clips, read);
-	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
-	keep_clip_lists(records, read);
+	follow_clip_tracks(song);
 	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
 	AudioExcludedSection section;
-	records.assign_lists(std::move(read));
+	records.assign_tracks(std::move(read));
 }
 
 } // namespace
@@ -167,10 +200,10 @@ void seed_tracks_from_list(::Song& song) {
 	    deluge::project::LaneWrite::Load}; // a read's tracks: no history holds them
 	Topology& records = song.project.topology;
 	Topology read = read_topology(song, records);
-	keep_clip_lists(records, read);
+	follow_clip_tracks(song);
 	{
 		AudioExcludedSection section;
-		records.assign_lists(std::move(read));
+		records.assign_tracks(std::move(read));
 	}
 	model::note_list_built(song);
 }

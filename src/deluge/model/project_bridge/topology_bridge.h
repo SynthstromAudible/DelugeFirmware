@@ -20,6 +20,7 @@
 #include "model/topology/topology_generation.h"
 
 import std;
+import deluge.project.clip_places;
 
 class Output;
 class Song;
@@ -38,6 +39,10 @@ namespace deluge::bridge {
 /// @param ids  The records whose counter mints new instance ids.
 /// @return The topology.
 [[nodiscard]] project::Topology read_topology(::Song& song, project::Topology& ids);
+
+/// @brief The clip places @p song's runtime lists make: each listed clip in its list's order, on its output's track,
+///        launched by the session macro slots that name it. Unnoted.
+[[nodiscard]] project::ClipPlaces read_clip_places(::Song& song);
 
 /// @brief Refreshes @p song's topology records from its runtime: each listed track's device (its kind, and a kit's
 ///        rows: the record's, else the kit's own), the track of each clip the records hold (its output's), and each

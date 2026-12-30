@@ -121,7 +121,7 @@ std::vector<Added> g_added;
 /// A clip made with its own recipe, until a commit hands it to the model.
 struct MadeClip {
 	Clip* clip = nullptr;
-	model::ClipList list = model::ClipList::ARRANGEMENT_ONLY;
+	model::ClipList list = model::ClipList::ArrangementOnly;
 	int32_t index = 0;
 	MadeKind kind = MadeKind::TAKE;
 	bool by_render = false;
@@ -347,7 +347,7 @@ void commit_instance_copies(::Song& song) {
 	}
 	edits::Context ctx{song, song.project};
 	const auto handed_in = [&](const Clip* clip) {
-		return clip == nullptr || song.project.topology.clips.contains(project::ClipId{clip->id()});
+		return clip == nullptr || song.project.clip_places.holds(project::ClipId{clip->id()});
 	};
 	for (Table::Slot& slot : g_table.slots()) {
 		if (!slot.payload.holds_copy()) {
@@ -620,7 +620,7 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 		if (start.pass != pass) {
 			continue;
 		}
-		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.topology.clips.contains(start.clip)) {
+		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.clip_places.holds(start.clip)) {
 			actionLogger.note_record_failed();
 			continue;
 		}
@@ -715,6 +715,8 @@ void remove_dropped_clips(::Song& song) {
 		std::copy_n(g_dropped.begin(), count, going.begin());
 		g_dropped_count.store(0, std::memory_order_release);
 	}
+	// A dropped clip leaves with no undo, the history kept, where no scope says otherwise
+	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *going[i];
 		if (drop_made_clip(clip)) {
@@ -759,7 +761,7 @@ PendingMadeClips pending_made_clips(const ::Song& song) {
 	for (uint8_t i = 0; i < count; i++) {
 		// One the commit has listed and not yet forgotten here is the lists' to visit
 		const MadeClip& made = g_made[i];
-		const ClipArray& list = made.list == model::ClipList::SESSION ? song.live.clips.session_clips
+		const ClipArray& list = made.list == model::ClipList::Session ? song.live.clips.session_clips
 		                                                              : song.live.clips.arrangement_only_clips;
 		if (!std::ranges::contains(list, made.clip)) {
 			pending.clips[pending.count] = made.clip;
@@ -782,6 +784,8 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		count = g_made_count.load(std::memory_order_relaxed);
 		std::copy_n(g_made.begin(), count, made.begin());
 	}
+	// A made clip is handed in behind the runtime, its take's facts undoing it, where no scope says otherwise
+	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};
 	edits::Context ctx{song, song.project};
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *made[i].clip;
@@ -799,7 +803,11 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		song.live.rows.mark(id, std::nullopt); // its rows, made where the song was not told of them
 		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
 		                   made[i].index, std::nullopt, id};
-		std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
+		std::expected<edits::Inverse, Error> inverse = [&] {
+			// Its take's facts undo it (Action::add_fact): no step holds the place it writes
+			const edits::RecordNothing recording{song.project};
+			return add.apply(ctx);
+		}();
 		if (!inverse) {
 			(void)song.live.unlisted_clips.take(id); // still the render's: the next commit tries again
 			continue;

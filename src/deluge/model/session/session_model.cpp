@@ -262,8 +262,8 @@ void resync_new_clip(Clip& clip, ModelStackWithTimelineCounter* stack) {
 bool hand_in_clip(Clip& clip, int32_t index, Action* step) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	const std::expected<project::ClipId, Error> handed =
-	    step != nullptr ? edits::hand_in(ctx, clip, model::ClipList::SESSION, index, step)
-		                : edits::hand_in(ctx, clip, model::ClipList::SESSION, index,
+	    step != nullptr ? edits::hand_in(ctx, clip, model::ClipList::Session, index, step)
+		                : edits::hand_in(ctx, clip, model::ClipList::Session, index,
 		                                 edits::StepOpening{.type = ActionType::CLIP_EDIT,
 		                                                    .addition = ActionAddition::NOT_ALLOWED,
 		                                                    .break_history_without_step = true},
@@ -398,7 +398,7 @@ std::expected<Clip*, EditRefusal> clone_rows(Clip& source, int32_t index, bool a
 	index = std::clamp<int32_t>(index, 0, static_cast<int32_t>(std::ssize(clips)));
 	// One undo step: the clips stage makes the clone, under the id the Edit minted.
 	edits::Context ctx{*currentSong, currentSong->project};
-	edits::AddClip clone{project::TrackId{source.output->id().value_or(0)}, model::ClipList::SESSION, index,
+	edits::AddClip clone{project::TrackId{source.output->id().value_or(0)}, model::ClipList::Session, index,
 	                     project::ClipId{source.id()}};
 	const Error error =
 	    edits::apply(ctx, clone, edits::StepOpening{ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED});
@@ -823,7 +823,7 @@ private:
 std::expected<Clip*, EditRefusal> copy_onto_track(Clip& clip, Clip& source, Output& target) {
 	edits::Context ctx{*currentSong, currentSong->project};
 	Action* step = nullptr;
-	if (!edits::hand_in(ctx, clip, model::ClipList::SESSION, 0,
+	if (!edits::hand_in(ctx, clip, model::ClipList::Session, 0,
 	                    edits::StepOpening{.type = ActionType::CLIP_EDIT,
 	                                       .addition = ActionAddition::NOT_ALLOWED,
 	                                       .break_history_without_step = true},

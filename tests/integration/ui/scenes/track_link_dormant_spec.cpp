@@ -190,7 +190,7 @@ bool plays_controller(const Loaded& loaded, Clip* clip) {
 /// A clone of @p clip added to the session; its id.
 std::optional<uint32_t> clone(const Loaded& loaded, const Clip* clip) {
 	deluge::edits::Context ctx{*loaded.song, loaded.song->project};
-	deluge::edits::AddClip add{project::TrackId{*loaded.synth->id()}, deluge::model::ClipList::SESSION, 0,
+	deluge::edits::AddClip add{project::TrackId{*loaded.synth->id()}, deluge::model::ClipList::Session, 0,
 	                           project::ClipId{clip->id()}};
 	const deluge::project::LaneWriteScope scope{
 	    deluge::project::LaneWrite::Unrecorded}; // applied with no step, as edits::apply() with none does

@@ -16,6 +16,7 @@
  */
 
 #include "model/clip/unlisted_clips.h"
+#include "model/clip/clip_writes.h"
 
 #include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
@@ -31,12 +32,12 @@ import std.compat;
 
 namespace deluge::model {
 
-void UnlistedClips::keep(project::ClipId id, ::Clip* clip) {
-	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = true}});
+void UnlistedClips::keep(project::ClipId id, ::Clip* clip, std::optional<ClipLaunch> launch_at_removal) {
+	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = true}, .launch_at_removal = launch_at_removal});
 }
 
 void UnlistedClips::keep_made(project::ClipId id, ::Clip* clip) {
-	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = false}});
+	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = false}, .launch_at_removal = std::nullopt});
 }
 
 UnlistedClip UnlistedClips::take(project::ClipId id) {
@@ -51,6 +52,11 @@ UnlistedClip UnlistedClips::take(project::ClipId id) {
 
 bool UnlistedClips::holds(project::ClipId id) const {
 	return std::ranges::contains(clips_, id, &Entry::id);
+}
+
+std::optional<ClipLaunch> UnlistedClips::launch_at_removal(project::ClipId id) const {
+	const auto at = std::ranges::find(clips_, id, &Entry::id);
+	return at != clips_.end() ? at->launch_at_removal : std::nullopt;
 }
 
 void UnlistedClips::let_go(::Song& song, project::ClipId id) {

@@ -31,8 +31,8 @@
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
-#include "project/containers.h"
 #include "project/doc_clip.h"
 #include "project/doc_clip_fields.h"
 #include "project/song.h"
@@ -45,13 +45,13 @@ namespace deluge::edits {
 namespace {
 
 using project::ClipId;
-using project::model_vector;
+using project::ClipPlaces;
 using project::Topology;
 
-/// The place of @p clip in @p list, or nullopt.
-[[nodiscard]] std::optional<int32_t> place_in(const model_vector<ClipId>& list, ClipId clip) {
-	const auto at = std::ranges::find(list, clip);
-	return at != list.end() ? std::optional{static_cast<int32_t>(at - list.begin())} : std::nullopt;
+/// The index of @p clip in @p list, or nullopt where its place is in the other list or there is none.
+[[nodiscard]] std::optional<int32_t> place_in(const ClipPlaces& places, project::ClipList list, ClipId clip) {
+	const project::ClipPlace* place = places.find(clip);
+	return place != nullptr && place->list == list ? places.index_of(clip) : std::nullopt;
 }
 
 /// The record of @p clip's structure, whose section a move between the lists writes.
@@ -92,7 +92,7 @@ void point_launch_macros(project::Song& model, ClipId clip, uint8_t slots) {
 /// Room in the runtime list @p list for one clip more, made before any record is written so a clip the stage adds
 /// always has a place.
 [[nodiscard]] bool room_in(Context& ctx, model::ClipList list) {
-	ClipArray& array = list == model::ClipList::SESSION ? ctx.song.live.clips.session_clips
+	ClipArray& array = list == model::ClipList::Session ? ctx.song.live.clips.session_clips
 	                                                    : ctx.song.live.clips.arrangement_only_clips;
 	return array.reserveExtra(1).has_value();
 }
@@ -132,7 +132,8 @@ AddClip::~AddClip() {
 
 std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	Topology& topology = ctx.model.topology;
-	const bool clones = source_ && topology.clips.contains(*source_);
+	const ClipPlaces& places = ctx.model.clip_places;
+	const bool clones = source_ && places.holds(*source_);
 	const bool takes_back = !source_ && id_ && ctx.song.live.unlisted_clips.holds(*id_);
 	if ((!clones && !takes_back) || topology.track(track_) == nullptr) {
 		return std::unexpected(Error::BUG);
@@ -145,17 +146,13 @@ std::expected<Inverse, Error> AddClip::apply(Context& ctx) {
 	if (clones) {
 		model::clone_source(ctx.song, id, *source_);
 	}
-	if (list_ == model::ClipList::SESSION) {
-		model::clip_writes::insert_session(ctx.song, id, track_, index_);
-	}
-	else {
-		model::clip_writes::insert_arrangement(ctx.song, id, track_, index_);
-	}
-	if (!topology.clips.contains(id)) {
+	model::clip_writes::insert(ctx.song, id, list_, track_, index_,
+	                           list_ == model::ClipList::Session ? launch_macros_ : uint8_t{0});
+	if (!places.holds(id)) {
 		return std::unexpected(
 		    Error::INSUFFICIENT_RAM); // the stage had nothing to make it from: the records dropped it
 	}
-	if (list_ == model::ClipList::SESSION) {
+	if (list_ == model::ClipList::Session) {
 		point_launch_macros(ctx.model, id, launch_macros_);
 	}
 	id_ = id;
@@ -171,15 +168,16 @@ std::size_t AddClip::memory_bytes() const noexcept {
 
 std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 	const Topology& topology = ctx.model.topology;
-	const std::optional<int32_t> at = place_in(topology.session_clips, clip_);
-	const std::optional<int32_t> arrangement_at = place_in(topology.arrangement_only_clips, clip_);
-	const std::optional<project::TrackId> track = topology.track_of(clip_);
+	const ClipPlaces& places = ctx.model.clip_places;
+	const std::optional<int32_t> at = place_in(places, model::ClipList::Session, clip_);
+	const std::optional<int32_t> arrangement_at = place_in(places, model::ClipList::ArrangementOnly, clip_);
+	const std::optional<project::TrackId> track = places.track_of(clip_);
 	if ((!at && !arrangement_at) || !track) {
 		return std::unexpected(Error::BUG);
 	}
 	if (!at) {
-		Inverse inverse = make_inverse<AddClip>(*track, model::ClipList::ARRANGEMENT_ONLY, *arrangement_at,
-		                                        std::nullopt, std::optional{clip_});
+		Inverse inverse = make_inverse<AddClip>(*track, model::ClipList::ArrangementOnly, *arrangement_at, std::nullopt,
+		                                        std::optional{clip_});
 		if (inverse) {
 			static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
 		}
@@ -198,7 +196,7 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 		return inverse;
 	}
 	Inverse inverse =
-	    make_inverse<AddClip>(*track, model::ClipList::SESSION, *at, std::nullopt, std::optional{clip_}, launch_macros);
+	    make_inverse<AddClip>(*track, model::ClipList::Session, *at, std::nullopt, std::optional{clip_}, launch_macros);
 	if (inverse) {
 		static_cast<AddClip*>(inverse.get())->lets_go_of_unlisted(ctx.song);
 	}
@@ -216,7 +214,7 @@ std::expected<ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList
 }
 
 std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
-	const std::optional<int32_t> at = place_in(ctx.model.topology.session_clips, clip_);
+	const std::optional<int32_t> at = place_in(ctx.model.clip_places, model::ClipList::Session, clip_);
 	if (!at) {
 		return std::unexpected(Error::BUG);
 	}
@@ -227,7 +225,7 @@ std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
 
 std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
 	const Topology& topology = ctx.model.topology;
-	const std::optional<project::TrackId> from = topology.track_of(clip_);
+	const std::optional<project::TrackId> from = ctx.model.track_of(clip_);
 	const project::Track* to = topology.track(track_);
 	::Clip* clip = ctx.song.clipForId(std::to_underlying(clip_));
 	if (!from || to == nullptr || clip == nullptr) {
@@ -254,12 +252,12 @@ std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
-	const std::optional<int32_t> at = place_in(ctx.model.topology.arrangement_only_clips, clip_);
+	const std::optional<int32_t> at = place_in(ctx.model.clip_places, model::ClipList::ArrangementOnly, clip_);
 	project::DocClip* record = record_of(ctx, clip_);
 	if (!at || record == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	if (!room_in(ctx, model::ClipList::SESSION)) {
+	if (!room_in(ctx, model::ClipList::Session)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->fields.section);

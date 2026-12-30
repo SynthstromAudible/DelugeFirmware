@@ -33,7 +33,7 @@ after it:
                     CLIP_INSTANCE_EDIT action, the instance's existence change, Song::deletingClipInstanceForClip()'s
                     logged branch), then destroyed by discarding the logs.
     CL-SWAPTYPE     the current, selected clip changed to an audio clip
-                    (SessionView::replaceInstrumentClipWithAudioClip() -> Song::swapClips()).
+                    (session_model::convert_to_audio() -> edits::convert_to_audio()).
     CL-UNDODELETE   the same arranger delete, undone (restored=), redone, and then destroyed by discarding the logs
                     (the dropped AddClip letting go of the unlisted clip). The only logged clip deletion the firmware
                     records: the session view's delete discards the logs and records nothing.
@@ -160,7 +160,7 @@ Gate clip-lifetime:
     and reports how far the two counters and Sound::soundsDestroyedWithLiveVoices() moved: CL-SESSIONDELETE (the
     selected current clip, SessionView::removeClip -> Song::removeSessionClip), CL-ARRANGERDELETE (an arrangement-only
     current clip, the arranger's delete gesture step for step with a real logged action, destroyed when the logs are
-    discarded), CL-SWAPTYPE (the selected clip changed to audio, Song::swapClips), CL-UNDODELETE (the same logged
+    discarded), CL-SWAPTYPE (the selected clip changed to audio, edits::convert_to_audio), CL-UNDODELETE (the same logged
     arranger delete, undone with restored=, redone, then destroyed by discarding the logs), CL-ARRANGERNOUNDO (the same
     arranger delete with the null action the gesture passes when the action logger has none to give, so the clip is
     deleted at once with the song's currentClip still on it), CL-RECORDSOURCE (the clip another clip's

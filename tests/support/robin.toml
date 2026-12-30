@@ -85,6 +85,7 @@ deps = [
     "synth_voice",
     "instruments_classic_public",
     "note_devices_arp",
+    "project",
 ]
 private_deps = ["test_paths"]
 

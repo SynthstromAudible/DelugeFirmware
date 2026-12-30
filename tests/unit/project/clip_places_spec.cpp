@@ -146,14 +146,16 @@ describe clip_places("a clip's place as a record of its own", ${
 		expect(noted.clips).to_equal(std::vector{clip(1)});
 	});
 
-	it("tells a write once, and a restore, through take_written", _ {
+	it("names each clip written once, and a restore's, through take_written", _ {
 		ClipPlaces places;
-		expect(places.take_written()).to_be_false();
+		expect(places.take_written().empty()).to_be_true();
+		places.place(clip(2), ClipList::Session, 0, kTrack, 0, kUnrecorded);
 		places.place(clip(1), ClipList::Session, 0, kTrack, 0, kUnrecorded);
-		expect(places.take_written()).to_be_true();
-		expect(places.take_written()).to_be_false();
+		places.set_track(clip(2), TrackId{9}, kUnrecorded);
+		expect(std::vector(std::from_range, places.take_written())).to_equal(std::vector{clip(1), clip(2)});
+		expect(places.take_written().empty()).to_be_true();
 		places.restore(clip(1), Shared<ClipPlace>{}, kUnrecorded);
-		expect(places.take_written()).to_be_true();
+		expect(std::vector(std::from_range, places.take_written())).to_equal(std::vector{clip(1)});
 	});
 
 	it("finds a clip's track and its index in its list", _ {

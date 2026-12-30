@@ -5830,8 +5830,11 @@ mergedAll:
 	// A pending overdub leaves by id, its inverse dropped: kept unlisted by the clips stage, then let go of as the
 	// inverse goes (callers run outside any record write, so the stage has run by then). One the model does not hold
 	// leaves as any other clip does
-	else if (clip->isPendingOverdub
-	         && deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value()) {}
+	else if (clip->isPendingOverdub && [&] {
+		         // No step holds its leaving, where no scope says otherwise: the history stays
+		         const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+		         return deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value();
+	         }()) {}
 
 	// Otherwise, delete as usual
 	else {
@@ -5942,7 +5945,7 @@ int32_t Song::getYScrollSongViewWithoutPendingOverdubs() {
 	}
 	const deluge::channel::PendingMadeClips pending = deluge::channel::pending_made_clips(*this);
 	for (std::size_t i = 0; i < pending.count; i++) {
-		if (pending.lists[i] == deluge::model::ClipList::SESSION && pending.indexes[i] < numToSearch
+		if (pending.lists[i] == deluge::model::ClipList::Session && pending.indexes[i] < numToSearch
 		    && pending.clips[i]->isPendingOverdub && !deluge::channel::dropped(*pending.clips[i])) {
 			outputValue--;
 		}
@@ -6102,7 +6105,7 @@ Clip* Song::createPendingNextOverdubBelowClip(Clip* clip, int32_t clipIndex, Ove
 		if (newClip && newClip != clip) {
 			newClip->overdubNature = newOverdubNature;
 			// Below its source, by id: the render notes it for the next commit; a gesture hands it in at once
-			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::SESSION, clipIndex,
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::Session, clipIndex,
 			                                     deluge::channel::MadeKind::OVERDUB)) {
 				if (deluge::memory::onRenderTier()) {
 					clip->overdubSpare.store(newClip, std::memory_order_release); // the render frees no clip
@@ -6202,50 +6205,6 @@ void Song::cullAudioClipVoice() {
 		bestClip->unassignVoiceSample(false);
 		model_log::debug("audio clip voice culled!"_f);
 	}
-}
-
-void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
-	live.clips.session_clips[clipIndex] = newClip;
-	deluge::markMappingIndexStale(); // the index offers the new clip's mute command at this place
-	deluge::bridge::mark_topology_dirty();
-	deluge::model::clip_writes::forget(*this, deluge::project::ClipId{oldClip->id()});
-	deluge::model::clip_writes::adopt(*this, *newClip);
-
-	if (oldClip == getSyncScalingClip()) {
-		setSyncScalingClipRaw(newClip);
-	}
-
-	if (oldClip == runtimeView.currentClip) {
-		runtimeView.currentClip = newClip;
-	}
-
-	// A clip-launch macro launches the clip that replaces its clip (main #5377).
-	for (auto& macro : project.arrangement.session_macros) {
-		if (macro.kind == SessionMacroKind::CLIP_LAUNCH && macro.clip_id == oldClip->id()) {
-			macro.clip_id = newClip->id();
-		}
-	}
-
-	deleteClipObject(oldClip);
-}
-
-Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
-	AudioOutput* newOutput = createNewAudioOutput();
-	if (!newOutput) {
-		return nullptr;
-	}
-	AudioClip* newClip = makeAudioClipFrom(*oldClip, *newOutput);
-	if (newClip == nullptr) {
-		return nullptr;
-	}
-	// Must unsolo the Clip before we delete it, in case its play-pos needs to be grabbed for another Clip
-	if (playbackHandler.playbackState && isClipActive(oldClip) && oldClip->soloingInSessionMode) {
-		session.unsoloClip(oldClip);
-	}
-	swapClips(newClip, oldClip, clipIndex);
-	return newClip;
 }
 
 AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copyMute) {
