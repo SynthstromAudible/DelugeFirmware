@@ -19,6 +19,7 @@
 #include "dsp/core/buffer_view.h"
 #include "dsp/fixed/osc/analog/driver.h"
 #include "dsp/fixed/osc/analog/warps/fm.h"
+#include "dsp/fixed/osc/analog/warps/phase_distortion.h"
 #include "dsp/fixed/osc/analog/warps/ring.h"
 #include "dsp/fixed/osc/analog/warps/sync.h"
 #include <algorithm>
@@ -82,13 +83,8 @@ template <OscillatorCore C>
 	// The oscillator, of core C, read where `source` says
 	const auto write = [&]<class C>(auto source)
 	                       __attribute__((always_inline)) { write_unit<C>(out, n, setup, per_n, onto, source); };
-	switch (warper.state != nullptr ? warper.type : WarpType::OFF) {
-	case WarpType::OFF:
-		with_core(setup.model, [&]<class C>() { write.template operator()<C>(PlainRamp{}); });
-		return;
-	case WarpType::FM: {
-		const uint32_t increment = FmWarp::increment(setup.increment, warper.ratio);
-		FmWarp::render(warper.params, increment, n, per_n, *warper.state, scratch.offsets.data());
+	// Read at the phase offsets in the scratch block
+	const auto write_offset = [&]() __attribute__((always_inline)) {
 		with_core(setup.model, [&]<class C>() {
 			if constexpr (kSmoothCore<C>) {
 				write.template operator()<C>(StoredOffsets{scratch.offsets.data()});
@@ -98,6 +94,25 @@ template <OscillatorCore C>
 				write.template operator()<C>(RecordedOffsets{scratch.offsets.data()});
 			}
 		});
+	};
+	switch (warper.state != nullptr ? warper.type : WarpType::OFF) {
+	case WarpType::PHASE_DISTORTION:
+		if (!PhaseDistortionWarp::is_off(warper.params)) {
+			PhaseDistortionWarp::render(warper, setup.model, setup.state->phase, setup.increment, n, per_n,
+			                            scratch.offsets.data());
+			write_offset();
+			return;
+		}
+		// Its bends move on, in step with the oscillator for when it's back
+		PhaseDistortionWarp::advance(*warper.state, PhaseDistortionWarp::increment(setup.increment, warper.ratio), n);
+		[[fallthrough]];
+	case WarpType::OFF:
+		with_core(setup.model, [&]<class C>() { write.template operator()<C>(PlainRamp{}); });
+		return;
+	case WarpType::FM: {
+		const uint32_t increment = FmWarp::increment(setup.increment, warper.ratio);
+		FmWarp::render(warper.params, increment, n, per_n, *warper.state, scratch.offsets.data());
+		write_offset();
 		return;
 	}
 	case WarpType::RING:
@@ -115,6 +130,9 @@ template <OscillatorCore C>
 /// Warper @p warper (on) over a block its oscillator isn't heard in: moved on as if it had rendered, so it's where it
 /// should be when the oscillator's heard again. @p pitch is the oscillator's increment (0 if there's none)
 [[gnu::noinline]] void advance_unheard(const WarperSetup& warper, uint32_t pitch, int32_t n) {
+	if (warper.type == WarpType::PHASE_DISTORTION) {
+		return; // its bends are in step with its oscillator, which waits too
+	}
 	UnitState& state = *warper.state;
 	if (warper.type == WarpType::SYNC) {
 		state.phase += SyncWarp::increment(pitch, warper.ratio) * static_cast<uint32_t>(n);

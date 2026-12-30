@@ -1565,7 +1565,10 @@ PatchCableAcceptance Sound::modulatorCableAcceptance(int32_t modulator, WarperCo
 	    !synth_mode::usesAnalogOscillators(synthMode) || warpUses(analogWarpTypes[modulator], WarperControl::LEVEL);
 	const bool levelUp =
 	    !levelMatters || paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME + modulator, paramManager);
-	const bool feedbackUp = control != WarperControl::FEEDBACK
+	// (Phase distortion's is how sharp its bends are, which are there at the bottom of it too)
+	const bool distorts =
+	    synth_mode::usesAnalogOscillators(synthMode) && analogWarpTypes[modulator] == AnalogWarpType::PHASE_DISTORTION;
+	const bool feedbackUp = control != WarperControl::FEEDBACK || distorts
 	                        || paramEverAboveMinimum(params::LOCAL_MODULATOR_0_FEEDBACK + modulator, paramManager);
 	return (levelUp && feedbackUp) ? PatchCableAcceptance::ALLOWED : PatchCableAcceptance::EDITABLE;
 }

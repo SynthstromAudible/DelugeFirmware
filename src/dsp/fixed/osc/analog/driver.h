@@ -393,23 +393,27 @@ template <bool kTwo>
 } // namespace driver_internal
 
 /// A value ramped across a block, handed out a vector at a time as a unit streams (a warper's depth): sample k's is
-/// start + (k + 1) · (end − start) / n
+/// start + (k + 1) · (end − start) / n. In float, or in 32 bit integers for one that wraps (a phase)
+template <class T = float>
 struct StreamedRamp {
 	/// From where it starts and ends, @p ends' lanes 0 and 1 (a warp's, worked out in NEON, so the ramp is too)
 	/// @param per_n 1 / the block's length
-	StreamedRamp(Argon<float> ends, float per_n) {
-		const Argon<float> start{ends.GetLane<0>()};
-		const Argon<float> per_sample = (Argon<float>{ends.GetLane<1>()} - start) * per_n;
-		lanes = start.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-		Argon<uint32_t> bits = (per_sample * 4.f).As<uint32_t>(); // (not const: GetLane() needs it so)
+	StreamedRamp(Argon<float> ends, float per_n)
+	requires(std::is_same_v<T, float>)
+	    : StreamedRamp{Argon<float>{ends.GetLane<0>()},
+	                   (Argon<float>{ends.GetLane<1>()} - Argon<float>{ends.GetLane<0>()}) * per_n} {}
+	/// From its value before the block and its step a sample, each in every lane
+	StreamedRamp(Argon<T> start, Argon<T> per_sample)
+	    : lanes{start.MultiplyAdd(Argon<T>{T{1}, T{2}, T{3}, T{4}}, per_sample)} {
+		Argon<uint32_t> bits = (per_sample * T{4}).template As<uint32_t>(); // (not const: GetLane() needs it so)
 		step = bits.GetLane<0>();
 	}
 	/// The values for the next 4 or 8 samples (@p V), and on past them. (The step broadcast where it's used,
 	/// splat_here(), so the loop holds no register for it)
-	template <class V>
+	template <class V = Vec8<T>>
 	[[gnu::always_inline]] V next() {
-		const Argon<float> by = splat_here(step).As<float>(); // once: each splat_here() is an instruction
-		if constexpr (std::is_same_v<V, Argon<float>>) {
+		const Argon<T> by = splat_here(step).template As<T>(); // once: each splat_here() is an instruction
+		if constexpr (std::is_same_v<V, Argon<T>>) {
 			const V now = lanes;
 			lanes = lanes + by;
 			return now;
@@ -420,7 +424,7 @@ struct StreamedRamp {
 			return now;
 		}
 	}
-	Argon<float> lanes;
+	Argon<T> lanes;
 	/// The step a vector, as its bits in a core register for splat_here(), moved there once: each move from a VFP or
 	/// NEON register stalls the A9. Held as a float, GCC kept it in a VFP register as well and moved it again after the
 	/// loop

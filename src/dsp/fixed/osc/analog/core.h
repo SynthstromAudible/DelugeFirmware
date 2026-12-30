@@ -113,6 +113,10 @@ struct Pair {
 	[[nodiscard]] Pair Multiply(C c) const {
 		return {a.Multiply(c), b.Multiply(c)};
 	}
+	/// The product of two shares of a whole (Q31 for int32_t), rounded
+	[[nodiscard]] Pair MultiplyRoundFixedQMax(Pair y) const {
+		return {a.MultiplyRoundFixedQMax(y.a), b.MultiplyRoundFixedQMax(y.b)};
+	}
 	[[nodiscard]] Pair Min(Pair y) const { return {a.Min(y.a), b.Min(y.b)}; }
 	[[nodiscard]] Pair Max(Pair y) const { return {a.Max(y.a), b.Max(y.b)}; }
 
@@ -320,12 +324,19 @@ template <class U>
 /// keeps @p value in a core register (a float as its bits, so it's never moved over from a VFP register, which stalls
 /// the A9) and makes it a vdup in the loop: one instruction, no vector register held
 template <class T>
-requires(sizeof(T) == 4)
+requires(sizeof(T) == 4 || sizeof(T) == 2)
 [[gnu::always_inline]] inline Argon<T> splat_here(T value) {
 #if defined(__arm__)
-	uint32x4_t lanes;
-	asm volatile("vdup.32 %q0, %1" : "=w"(lanes) : "r"(std::bit_cast<uint32_t>(value))); // volatile: stays here
-	return Argon<uint32_t>{lanes}.As<T>();
+	if constexpr (sizeof(T) == 2) {
+		uint16x8_t lanes;
+		asm volatile("vdup.16 %q0, %1" : "=w"(lanes) : "r"(value)); // volatile: stays here
+		return Argon<uint16_t>{lanes}.As<T>();
+	}
+	else {
+		uint32x4_t lanes;
+		asm volatile("vdup.32 %q0, %1" : "=w"(lanes) : "r"(std::bit_cast<uint32_t>(value)));
+		return Argon<uint32_t>{lanes}.As<T>();
+	}
 #else // (a host build: the compiler's own choice)
 	return Argon<T>{value};
 #endif

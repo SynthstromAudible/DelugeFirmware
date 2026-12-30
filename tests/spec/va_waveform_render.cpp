@@ -8,9 +8,9 @@
 /// Usage: VaWaveformRender [samples per period] [periods] < jobs > samples
 ///
 /// Each line of jobs is one render: a name, then oscillator 1's type (sine, saw, square), its timbre, colour and shape,
-/// then its warper's type (off, fm, sync, ring), ratio, colour and shape, all in the engine's units (see
-/// voice_virtual_analog.cpp for how the menus map to them). Each output line is the name and the oscillator's samples
-/// for that many periods of the pitch heard, full scale ±1, starting where its cycle starts.
+/// then its warper's type (off, fm, sync, ring, phasedist), ratio, colour, shape and timbre, all in the engine's units
+/// (see voice_virtual_analog.cpp for how the menus map to them). Each output line is the name and the oscillator's
+/// samples for that many periods of the pitch heard, full scale ±1, starting where its cycle starts.
 ///
 /// tests/spec/va_waveform_svg.py writes the jobs, builds and runs this, and turns its output into the docs' SVGs.
 
@@ -64,6 +64,9 @@ bool parse_warp(const std::string& name, WarpType& type) {
 	}
 	else if (name == "ring") {
 		type = WarpType::RING;
+	}
+	else if (name == "phasedist") {
+		type = WarpType::PHASE_DISTORTION;
 	}
 	else {
 		return false;
@@ -138,9 +141,9 @@ int main(int argc, char** argv) {
 		std::string warp_name;
 		BlockParams oscillator{};
 		BlockParams warper{};
-		float values[6];
+		float values[7];
 		fields >> name >> model_name >> values[0] >> values[1] >> values[2] >> warp_name >> values[3] >> values[4]
-		    >> values[5];
+		    >> values[5] >> values[6];
 		Model model;
 		WarpType type;
 		if (!fields || !parse_model(model_name, model) || !parse_warp(warp_name, type)) {
@@ -148,7 +151,7 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 		oscillator = {.timbre = held(values[0]), .colour = held(values[1]), .shape = held(values[2])};
-		warper = {.timbre = held(0), .colour = held(values[4]), .shape = held(values[5])};
+		warper = {.timbre = held(values[6]), .colour = held(values[4]), .shape = held(values[5])};
 		const std::vector<float> samples = render(model, oscillator, type, values[3], warper, period, periods);
 		std::printf("%s", name.c_str());
 		for (const float sample : samples) {
