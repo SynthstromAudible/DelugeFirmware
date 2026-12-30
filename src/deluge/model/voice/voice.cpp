@@ -452,7 +452,17 @@ activenessDetermined:
 			for (int32_t s = 0; s < kNumSources; s++) {
 				deluge::dsp::AnalogUnits& units = unisonParts[u].sources[s].oscAux.analog;
 				const uint32_t oscPhase = unisonParts[u].sources[s].oscPos;
-				const uint32_t warperPhase = unisonParts[u].modulatorPhase[s];
+				uint32_t warperPhase = unisonParts[u].modulatorPhase[s];
+				if (sound.analogWarpTypes[s] == AnalogWarpType::PHASE_DISTORTION
+				    && sound.modulatorRetriggerPhase[s] != 0xFFFFFFFF) {
+					// Its bends go by where the oscillator is, which may be running on
+					const bool startsHere = resetEnvelopes || sound.oscRetriggerPhase[s] != 0xFFFFFFFF;
+					warperPhase = bendsInStep(startsHere ? oscPhase : units.oscillator.phase,
+					                          warpRatioHundredths(sound.analogWarpRatios[s],
+					                                              sound.modulatorTranspose[s], sound.modulatorCents[s]),
+					                          paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST + s],
+					                          sound.modulatorRetriggerPhase[s]);
+				}
 				if (resetEnvelopes) {
 					units = {.oscillator = UnitState::starting_at(oscPhase),
 					         .warper = UnitState::starting_at(warperPhase)};

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <random>
 
 // A virtual analog voice hands its params to the engine four at a time (paired_source_setup.h). These check that
@@ -284,6 +285,7 @@ describe va_glue(
 		        for (const Row r :
 		             {Row{T::OFF, false, false, false, false, false}, Row{T::FM, true, true, true, false, true},
 		              Row{T::RING, true, true, true, false, true}, Row{T::SYNC, true, false, false, false, true},
+		              Row{T::PHASE_DISTORTION, true, true, true, true, true},
 		              Row{T::STRING, true, true, true, true, false}, Row{T::BAR, true, true, true, true, false},
 		              Row{T::BELL, true, true, true, true, false}, Row{T::DRUM, true, true, true, true, false}}) {
 			        expect(warpUses(r.type, RATIO)).to_equal(r.ratio);
@@ -390,10 +392,33 @@ describe va_glue(
 	        });
 
 	    it(
+	        "takes a phase distortion warper's amount as a ring warper's depth", _ {
+		        for (const int32_t menu : {0, 10, 25, 50}) {
+			        expect(warper_colour(level_final(menu), AnalogWarpType::PHASE_DISTORTION))
+			            .to_equal(warper_colour(level_final(menu), AnalogWarpType::RING));
+		        }
+	        });
+
+	    it(
+	        "starts a phase distortion warper's bends in step with its oscillator, wherever that is", _ {
+		        constexpr int32_t kUnpatched = 1 << 24;
+		        expect(bendsInStep(0u, 137, kUnpatched, 5u)).to_equal(5u);
+		        expect(bendsInStep(0x40000000u, 100, kUnpatched, 0u)).to_equal(0x40000000u);
+		        expect(bendsInStep(0x40000000u, 300, kUnpatched, 0u)).to_equal(0xC0000000u);
+		        expect(bendsInStep(0x40000000u, 500, kUnpatched, 0x10000000u)).to_equal(0x50000000u); // a cycle past
+		        expect(bendsInStep(0x80000000u, 50, kUnpatched, 0u)).to_equal(0x40000000u);
+		        expect(bendsInStep(0xFFFFFFFFu, 3200, kUnpatched, 0u)).to_equal(0xFFFFFFE0u);
+		        // Patched up an octave, and as far as it goes: no more than 32 bends, as they're rendered
+		        expect(bendsInStep(0x30000000u, 100, 2 * kUnpatched, 0u)).to_equal(0x60000000u);
+		        expect(bendsInStep(0x01000001u, 3200, std::numeric_limits<int32_t>::max(), 0u)).to_equal(0x20000020u);
+	        });
+
+	    it(
 	        "saves and loads every warp type by its word, and a word it doesn't know as FM", _ {
 		        for (const AnalogWarpType type :
 		             {AnalogWarpType::OFF, AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::RING,
-		              AnalogWarpType::STRING, AnalogWarpType::BAR, AnalogWarpType::BELL, AnalogWarpType::DRUM}) {
+		              AnalogWarpType::PHASE_DISTORTION, AnalogWarpType::STRING, AnalogWarpType::BAR,
+		              AnalogWarpType::BELL, AnalogWarpType::DRUM}) {
 			        expect(stringToWarpType(warpTypeToString(type)) == type).to_be_true();
 		        }
 		        // "modal" was a draft's: draft files aren't kept working

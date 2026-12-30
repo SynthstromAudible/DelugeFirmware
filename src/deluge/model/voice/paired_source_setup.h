@@ -54,8 +54,15 @@ inline constexpr float kFullLevel = 134205440.f;
 ///   is that over FmWarp::kMaxDepth, so 0 to 2 across the menu, the same swing as that mode's
 /// - ring: colour is the depth, which RingWarp takes no further than 1: 0 to 1 across the menu, the same square law,
 ///   full exactly at its top, and past it (patched there) still full
+/// - phase distortion: as ring, colour being the amount (PhaseDistortionWarp)
 constexpr float warperLevelScale(AnalogWarpType type) {
-	return type == AnalogWarpType::RING ? 1.f / kFullLevel : 0x1p-26f;
+	switch (type) {
+	case AnalogWarpType::RING:
+	case AnalogWarpType::PHASE_DISTORTION:
+		return 1.f / kFullLevel;
+	default:
+		return 0x1p-26f;
+	}
 }
 
 /// Where a voice's final values of the params the engine reads are. Each is the first of a run: one for each unit, and

@@ -12,6 +12,7 @@
 #include "model/voice/physical_pool.h"
 #include "model/voice/voice.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/engines/audio_engine.h"
 #include "render_values.h"
 
 namespace deluge::gui {
@@ -98,7 +99,26 @@ TEST(WarperControlTests, AnFmOrRingWarpersCablesWaitForItsLevel) {
 		CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_VOLUME));
 		CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_FEEDBACK));
 		CHECK_TRUE(allowed(world, LOCAL_MODULATOR_1_FEEDBACK));
-		CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH)); // no warp reads its timbre yet
+		CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH)); // they don't read its timbre
+	}
+}
+
+// Phase distortion reads everything a modulator has. Its cables wait for its level, but not for its feedback: that's
+// how sharp its bends are, and they're there at the bottom of it
+TEST(WarperControlTests, APhaseDistortionWarpersCablesWaitForItsLevelAlone) {
+	Instruments world;
+	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kLow);
+	for (const int32_t p :
+	     {LOCAL_MODULATOR_0_PITCH_ADJUST, LOCAL_MODULATOR_0_FEEDBACK, LOCAL_MODULATOR_0_PHASE_WIDTH}) {
+		CHECK_TRUE(acceptance(world, p) == PatchCableAcceptance::EDITABLE);
+	}
+	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kUp);
+	world.synth_clip->paramManager.getPatchedParamSet()
+	    ->params[LOCAL_MODULATOR_0_FEEDBACK]
+	    .setCurrentValueBasicForSetup(kLow);
+	for (const int32_t p : {LOCAL_MODULATOR_0_PITCH_ADJUST, LOCAL_MODULATOR_0_VOLUME, LOCAL_MODULATOR_0_FEEDBACK,
+	                        LOCAL_MODULATOR_0_PHASE_WIDTH, LOCAL_MODULATOR_1_FEEDBACK}) {
+		CHECK_TRUE(allowed(world, p));
 	}
 }
 
@@ -271,6 +291,35 @@ TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeLeavesTheResonatorsUndamp
 		CHECK_EQUAL(static_cast<int32_t>(paired_source_setup::kFullLevel),
 		            render_values::patched(*world.synth, world.synth_clip->paramManager, p));
 	}
+}
+
+// A phase distortion warper's bends start in step with an oscillator that starts anywhere, at the ratio they're
+// rendered at: its modulator's pitch param counts
+TEST(PhysicalRoutingTests, PhaseDistortionsBendsStartInStepAtTheirPatchedRatio) {
+	Instruments world;
+	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kUp);
+	Sound& sound = *world.synth;
+	sound.oscRetriggerPhase.fill(0xFFFFFFFF);
+	sound.modulatorRetriggerPhase.fill(0);
+	sound.analogWarpRatios.fill(100);
+	ParamManagerForTimeline& params = world.synth_clip->paramManager;
+	params.getPatchedParamSet()->params[LOCAL_MODULATOR_0_PITCH_ADJUST].setCurrentValueBasicForSetup(0x20000000);
+	sound.setupPatchingForAllParamManagers(world.song);
+	sound.patcher.performInitialPatching(sound, params);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	std::array<int16_t, kNumExpressionDimensions> mpe{};
+	sound.noteOnPostArpeggiator(synthStack(world, memory)->addSoundFlags(), 57, 57, 100, mpe.data(), 0, 0, 0);
+	CHECK_EQUAL(1, sound.numActiveVoices());
+	const Voice& voice = *sound.voices()[0];
+	const int32_t pitch = voice.paramFinalValues[LOCAL_MODULATOR_0_PITCH_ADJUST];
+	const auto& units = voice.unisonParts[0].sources[0].oscAux.analog;
+	const uint32_t oscillator = units.oscillator.phase;
+	const uint32_t bends = units.warper.phase;
+	sound.killAllVoices();
+	AudioEngine::VoicePool::get().clear(); // Its storage is made with its first voice, and kept
+	CHECK(pitch > kMaxSampleValue);
+	CHECK(oscillator != 0);
+	CHECK_EQUAL(static_cast<uint32_t>((uint64_t{oscillator} * static_cast<uint32_t>(pitch)) >> 24), bends);
 }
 
 // A sound switched into the physical mode starts in Pairs, whatever routing it had when it last left it
