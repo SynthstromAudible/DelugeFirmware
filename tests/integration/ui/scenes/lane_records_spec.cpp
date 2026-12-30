@@ -359,7 +359,7 @@ void note_at(spec::SongFixture& f, int32_t pitch, int32_t pos, int32_t length) {
 /// The MPE lane (dimension 0) of @p f's clip's row at @p pitch, made with the row's set; null for no row.
 project::DocAutoParam* mpe_lane(spec::SongFixture& f, int32_t pitch) {
 	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
-	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+	ExpressionParamSet* mpe = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
 	return mpe != nullptr ? mpe->docForParam(0) : nullptr;
 }
 
@@ -383,14 +383,14 @@ void mpe_nodes(spec::SongFixture& f, int32_t pitch, std::initializer_list<int32_
 		}
 	}
 	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
-	row->paramManager.getExpressionParamSet()->refreshAutomationFlags(
-	    *row->paramManager.getExpressionParamSetSummary()); // as a write flags it
+	row->params().getExpressionParamSet()->refreshAutomationFlags(
+	    *row->params().getExpressionParamSetSummary()); // as a write flags it
 }
 
 /// What undo and redo must give back of the MPE lane of @p f's clip's row at @p pitch: none for no row.
 LaneSeen mpe_seen(spec::SongFixture& f, int32_t pitch) {
 	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
-	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+	ExpressionParamSet* mpe = row != nullptr ? row->params().getExpressionParamSet() : nullptr;
 	return mpe != nullptr ? seen_lane(*mpe->docForParam(0)) : LaneSeen{.nodes = {}, .clip_offset = -1};
 }
 
@@ -1043,7 +1043,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		ModelStackWithNoteRow* stack =
 		    f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip));
 		NoteRow* row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
-		ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+		ExpressionParamSet* mpe = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
 		expect(mpe).not_().to_be_null();
 		if (mpe != nullptr) {
 			project::DocAutoParam& lane = *mpe->docForParam(0);
@@ -1052,7 +1052,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 				std::ignore = lane.write_nodes().insertSorted(0);
 				std::ignore = lane.write_nodes().insertSorted(24);
 			}
-			mpe->refreshAutomationFlags(*row->paramManager.getExpressionParamSetSummary()); // as a write flags it
+			mpe->refreshAutomationFlags(*row->params().getExpressionParamSetSummary()); // as a write flags it
 			const LaneSeen before = seen_lane(lane);
 			const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*f.clip, *row);
 			expect(address.has_value()).to_equal(true);

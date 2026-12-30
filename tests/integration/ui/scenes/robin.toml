@@ -9,6 +9,7 @@ deps = [
     "deluge_app",
     "scenes",
     "project",
+    "commands",
     "contract",
     "containers",
     "concurrency",

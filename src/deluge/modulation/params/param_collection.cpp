@@ -189,6 +189,15 @@ ParamCollection::~ParamCollection() {
 	deluge::modulation::LanePublication::gone(*this);
 }
 
+void ParamCollection::mark_gone() noexcept {
+	if (binding_ != nullptr) {
+		binding_->sourceGone(*this);
+		binding_ = nullptr;
+	}
+	gone_.store(true, std::memory_order_release);
+	noteSetChanged();
+}
+
 void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
                                                    const deluge::model::LaneChange& change) {
 	deluge::model::onLaneChanged(lane, change);

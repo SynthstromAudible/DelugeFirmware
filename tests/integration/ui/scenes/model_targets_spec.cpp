@@ -274,7 +274,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		auto* drum = spec::add_drum<SoundDrum>(kit);
 		const MenuContext row = clip_root(*kit.song, kit.clip);
 		// The row's envelope never sustains, so it holds no tails.
-		PatchedParamSet* patched = kit.clip->getNoteRowForDrum(drum)->paramManager.getPatchedParamSet();
+		PatchedParamSet* patched = kit.clip->getNoteRowForDrum(drum)->params().getPatchedParamSet();
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_SUSTAIN].setBase(
 		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), patched->baselineOf(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_RELEASE].setBase(

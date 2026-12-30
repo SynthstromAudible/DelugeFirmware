@@ -21,6 +21,8 @@
 /// fails when the file's entry returned non-zero. `SCENES_SPEC=--list` prints every id as `SCENES-SPEC-ID <id>` and
 /// exits.
 
+#include "processing/players/clip_player.h"
+#include "processing/players/row_player.h"
 #include "scenarios/support/scenario_declare.h"
 
 #include "entries.h"
@@ -178,6 +180,11 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
 	// The render reads a row only as its clip published it (model/note/row_publication.h)
 	const uint32_t render_row_reads = deluge::render_row_read_faults();
+	const uint32_t render_row_list_reads = deluge::render_row_list_read_faults();
+	const uint32_t row_play_unheld = deluge::players::rowPlayWritesUnheld();
+	const uint32_t row_reads_unheld = deluge::players::rowPlayReadsUnheld();
+	const uint32_t row_room_misses = deluge::players::rowPlayerRoomMisses;
+	const uint32_t unobserved_rows = deluge::players::unobservedRowReads;
 	const deluge::RenderReads render_reads = deluge::render_reads();
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
@@ -281,6 +288,22 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	std::printf("RENDER-SETTINGS-READ %s n=%u\n", id, static_cast<unsigned>(settings_reads));
 	print_sites(settings_read_sites(), "RENDER-SETTINGS-READ-SITE");
 	if (settings_reads != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// Nor does it walk a clip's row list, but a kit's or a take's (players::render_walks_rows())
+	const uint32_t row_lists = deluge::render_row_list_read_faults() - render_row_list_reads;
+	std::printf("RENDER-ROW-LIST-READ %s n=%u\n", id, static_cast<unsigned>(row_lists));
+	if (row_lists != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// A row's play state is the render's: written off it only with the render held (processing/players/row_player.h)
+	const uint32_t play_unheld = deluge::players::rowPlayWritesUnheld() - row_play_unheld;
+	const uint32_t reads_unheld = deluge::players::rowPlayReadsUnheld() - row_reads_unheld;
+	std::printf("ROW-PLAY-AUDIT %s unheld=%u reads_unheld=%u room_misses=%u unobserved=%u\n", id,
+	            static_cast<unsigned>(play_unheld), static_cast<unsigned>(reads_unheld),
+	            static_cast<unsigned>(deluge::players::rowPlayerRoomMisses - row_room_misses),
+	            static_cast<unsigned>(deluge::players::unobservedRowReads - unobserved_rows));
+	if ((play_unheld != 0 || reads_unheld != 0) && g_exit == 0) {
 		g_exit = 1;
 	}
 	// The render plays each clip's rows as published: settled, every clip's table matches its records

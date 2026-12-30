@@ -940,8 +940,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		NoteRow* row = f.clip->getNoteRowForDrum(drum);
 		expect(row).not_().to_be_null("the drum's note row");
 		if (row != nullptr) {
-			seed_params(row->paramManager, 0);
-			const std::vector<int32_t> before = param_snapshot(row->paramManager);
+			seed_params(row->params(), 0);
+			const std::vector<int32_t> before = param_snapshot(row->params());
 			f.clip->affectEntire = false;
 
 			kit->select_drum(drum);
@@ -952,7 +952,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			DirectCtx c{1000};
 			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
 
-			const std::vector<int32_t> after = param_snapshot(row->paramManager);
+			const std::vector<int32_t> after = param_snapshot(row->params());
 			// Recorded from `View::modEncoderAction` on a kit row, the same turn.
 			expect(sole_change(before, after)).to_equal("11=167772160");
 		}
@@ -1712,7 +1712,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		kit->select_drum(drum);
 		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*kit->id()}, 6); // the stutter mode
 		const auto rate = [&] {
-			return deluge::players::shownValue(*row->paramManager.getUnpatchedParamSet(),
+			return deluge::players::shownValue(*row->params().getUnpatchedParamSet(),
 			                                   deluge::modulation::params::UNPATCHED_STUTTER_RATE);
 		};
 		KnobRig rig;
@@ -1755,7 +1755,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_target_with_timeline(f.clip, false);
 		rig.knobs.set_mod_region();
 		const int32_t before =
-		    deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
+		    deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->params().getUnpatchedParamSet(),
 		                                deluge::modulation::params::UNPATCHED_STUTTER_RATE);
 		const auto recording = playbackHandler.recording;
 		const auto state = playbackHandler.playbackState;
@@ -1786,7 +1786,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			    deluge::bridge::frame_of(*lane), *record, static_cast<uint32_t>(record->nodes()[0].pos),
 			    f.clip->loopLength());
 			expect(recorded).not_().to_equal(before);
-			expect(deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->paramManager.getUnpatchedParamSet(),
+			expect(deluge::players::shownValue(*f.clip->getNoteRowForDrum(drum)->params().getUnpatchedParamSet(),
 			                                   deluge::modulation::params::UNPATCHED_STUTTER_RATE))
 			    .to_equal(before);
 		}

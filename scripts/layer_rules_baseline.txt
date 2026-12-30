@@ -1,5 +1,6 @@
 # Layer-rule baseline: file<TAB>rule<TAB>count. May only shrink.
 src/deluge/bench/mod_matrix_workload.h	no-param-kind-outside-runtime	24
+src/deluge/bench/note_cases.cpp	clip-list-writes	1
 src/deluge/bench/stutter_cases.cpp	no-param-kind-outside-runtime	1
 src/deluge/deluge.cpp	notices-outside-ui	1
 src/deluge/io/midi/midi_engine.cpp	interaction-model-stacks	2
@@ -25,22 +26,21 @@ src/deluge/model/clip/clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/clip.h	interaction-model-stacks	34
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
 src/deluge/model/clip/clip_reconciler.cpp	notices-outside-ui	1
-src/deluge/model/clip/instrument_clip.cpp	interaction-cc-set-writes	2
-src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	164
-src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	44
+src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	141
+src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	32
 src/deluge/model/clip/instrument_clip.cpp	notices-outside-ui	4
-src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	65
+src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	64
 src/deluge/model/clip/instrument_clip.h	note-row-stacks	2
+src/deluge/model/clip/instrument_clip_changes.cpp	interaction-model-stacks	7
+src/deluge/model/clip/instrument_clip_changes.cpp	note-row-stacks	2
+src/deluge/model/clip/instrument_clip_storage.cpp	interaction-cc-set-writes	2
+src/deluge/model/clip/instrument_clip_storage.cpp	interaction-model-stacks	3
 src/deluge/model/clip/note_regrouper.cpp	interaction-model-stacks	4
 src/deluge/model/clip/note_regrouper.cpp	note-row-stacks	4
 src/deluge/model/clip/note_regrouper.h	interaction-model-stacks	3
 src/deluge/model/consequence/consequence.h	interaction-model-stacks	2
 src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_instrument_delta.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_instrument_delta.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_output_existence.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_output_existence.h	interaction-model-stacks	1
 src/deluge/model/control_write.cpp	notices-outside-ui	1
 src/deluge/model/drum/drum.cpp	interaction-model-stacks	2
 src/deluge/model/drum/drum.h	interaction-model-stacks	7
@@ -58,7 +58,6 @@ src/deluge/model/edits/clip_length.cpp	interaction-model-stacks	2
 src/deluge/model/edits/edit_cable.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/kit_row_edits.cpp	interaction-model-stacks	3
 src/deluge/model/edits/move_notes.cpp	interaction-model-stacks	9
-src/deluge/model/edits/multiply_clip.cpp	interaction-model-stacks	2
 src/deluge/model/edits/note_address_for.cpp	interaction-model-stacks	1
 src/deluge/model/edits/note_address_for.h	interaction-model-stacks	2
 src/deluge/model/edits/note_params.cpp	interaction-model-stacks	4
@@ -74,7 +73,6 @@ src/deluge/model/edits/record_note.h	interaction-model-stacks	2
 src/deluge/model/edits/remove_note.cpp	interaction-model-stacks	2
 src/deluge/model/edits/repeat_note_edit.cpp	interaction-model-stacks	2
 src/deluge/model/edits/row_mute.cpp	interaction-model-stacks	4
-src/deluge/model/edits/row_notes.cpp	interaction-model-stacks	4
 src/deluge/model/edits/runtime_follow_ups.cpp	interaction-model-stacks	4
 src/deluge/model/edits/scale_snapshot.cpp	interaction-model-stacks	4
 src/deluge/model/edits/set_euclidean_events.cpp	interaction-model-stacks	3
@@ -111,10 +109,10 @@ src/deluge/model/instrument/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/model/instrument/sound_target.h	interaction-model-stacks	2
 src/deluge/model/mod_controllable/delay_type.cpp	lane-target-engine-manager	2
 src/deluge/model/note/note_row.cpp	interaction-cc-set-writes	1
-src/deluge/model/note/note_row.cpp	interaction-model-stacks	68
-src/deluge/model/note/note_row.cpp	notices-outside-ui	2
-src/deluge/model/note/note_row.h	interaction-model-stacks	42
-src/deluge/model/output.cpp	interaction-model-stacks	13
+src/deluge/model/note/note_row.cpp	interaction-model-stacks	45
+src/deluge/model/note/note_row.cpp	notices-outside-ui	1
+src/deluge/model/note/note_row.h	interaction-model-stacks	30
+src/deluge/model/output.cpp	interaction-model-stacks	11
 src/deluge/model/output.h	interaction-model-stacks	16
 src/deluge/model/project_bridge/cable_bridge.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/cable_bridge.cpp	notices-outside-ui	1
@@ -219,6 +217,8 @@ src/deluge/ports/undo_navigation.cpp	host-drives-clip-root	1
 src/deluge/ports/velocity_edits.cpp	interaction-model-stacks	1
 src/deluge/ports/view_actions.cpp	host-drives-clip-root	2
 src/deluge/processing/engines/audio_engine.cpp	notices-outside-ui	2
+src/deluge/processing/players/row_playing.cpp	note-row-stacks	6
+src/deluge/processing/players/row_playing.cpp	notices-outside-ui	1
 src/deluge/processing/players/unplayed_reactions.cpp	lane-target-engine-manager	1
 src/deluge/processing/recording/foreground_recording.cpp	notices-outside-ui	3
 src/deluge/processing/sound/sound.cpp	interaction-cable-set-writes	6

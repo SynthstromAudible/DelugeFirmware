@@ -68,6 +68,17 @@ and hands the tempo to its interaction side, which writes the record. A settings
 displaces the one before it, which the interaction tier retires (`AudioEngine::RenderRetire`, room reserved before the
 batch is staged): the render frees nothing either.
 
+## Room for row players (P5-5 plan B-iii-b-ii-b-ii)
+
+The render's take of a row batch rebinds each clip's row players (`players::ClipPlayer::take_rows`) and allocates
+nothing: the publish pass that builds a clip's table makes room for a player per row first
+(`ClipPlayer::reserve_rows`), and for the instrument's row blocks likewise (`ActiveClipSets::reserve_rows`), with the
+render held off. A row the interaction tier makes between tables gets a pending player only where room is left
+(`ClipPlayer::claim`); a miss is counted in host builds (`ROW-PLAY-AUDIT room_misses=`) and the row plays from the next
+table. A deleted row's expression set is not freed on the render: it waits, linked through itself, in its song's
+publishing until the render's current batch is past it (`RowPublishing::reclaim_sets`), and is freed on the
+interaction tier.
+
 ## Consequences for the Phase 2 plan
 
 - The "slab pool of uniform 32 KB slots" covers **Family 1 only**. Families 2 and 3 need their own

@@ -3506,3 +3506,7 @@ void PlaybackHandler::follow_swing_interval() {
 		scheduleTriggerClockOutTick();
 	}
 }
+
+extern "C" bool deluge_model_row_lists_walked() noexcept {
+	return playbackHandler.recording != RecordingMode::OFF;
+}

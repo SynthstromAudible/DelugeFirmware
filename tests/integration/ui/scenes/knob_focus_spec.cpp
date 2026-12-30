@@ -1129,7 +1129,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 				alignas(ModelStackWithAutoParam) char lane_memory[MODEL_STACK_MAX_SIZE];
 				int32_t at = 0;
 				NoteRow* lane_row = f.clip->getNoteRowForYNote(note, &at);
-				ParamCollectionSummary* summary = lane_row->paramManager.getExpressionParamSetSummary();
+				ParamCollectionSummary* summary = lane_row->params().getExpressionParamSetSummary();
 				auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
 				if (params == nullptr) {
 					return 0;

@@ -304,7 +304,7 @@ inline std::string selection_text(const std::optional<deluge::project::PluginPar
 		if (clip->type == ClipType::INSTRUMENT) {
 			auto& rows = static_cast<InstrumentClip*>(clip)->noteRows;
 			for (int32_t r = 0; r < std::ssize(rows); ++r) {
-				detail::append_lanes(out, std::format("c{}r{}", i, r), rows[r].paramManager);
+				detail::append_lanes(out, std::format("c{}r{}", i, r), rows[r].params());
 			}
 		}
 	}

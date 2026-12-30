@@ -1808,7 +1808,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, fixture.song, fixture.clip);
 			row->setDrum(nullptr, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
 			row->setDrum(drum, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
-			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
+			const ExpressionParamSet* expression = row->params().getExpressionParamSet();
 			const int32_t finger =
 			    expression != nullptr ? static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)) : -1;
 			expect(finger).not_().to_equal(9);
@@ -1912,7 +1912,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		NoteRow* row = fixture.clip->getNoteRowForDrum(drum);
 		expect(row).not_().to_be_null();
-		(void)row->paramManager.getOrCreateExpressionParamSet(true); // a played bend made it, as a note would
+		(void)row->params().getOrCreateExpressionParamSet(true); // a played bend made it, as a note would
 		const deluge::project::ParamAddress bend{.owner = deluge::project::OwnerId::drum(*drum->id()),
 		                                         .space = deluge::project::ParamSpace::EXPRESSION,
 		                                         .id = deluge::plugin::ParamId{0},

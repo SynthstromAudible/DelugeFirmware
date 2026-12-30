@@ -12,6 +12,7 @@
 #include "model/note/note.h"
 #include "support/held_gestures.h"
 #include "support/midi_live_group.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 
 #include "io/midi/midi_device_manager.h"
@@ -120,7 +121,7 @@ spec::SongFixture fresh(const Setup& s) {
 		alignas(ModelStackWithAutoParam) char row_memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(row_memory, f.song, f.clip);
 		NoteRow* row = s.kit ? &f.clip->noteRows[0] : f.clip->getOrCreateNoteRowForYNote(kNote, stack)->getNoteRow();
-		row->sequenced = true;
+		deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).set_sounding(true);
 	}
 	return f;
 }

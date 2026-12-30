@@ -436,6 +436,8 @@ const char* kindName(StructuralContainer kind) {
 		return "rowrecord";
 	case StructuralContainer::SETTINGS_RECORD:
 		return "settingsrecord";
+	case StructuralContainer::ROW_LIST:
+		return "rowlist";
 	case StructuralContainer::COUNT_:
 		break;
 	}
@@ -966,7 +968,7 @@ bool setupLeg() {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		turnParam(setupModelStackWithTimelineCounter(memory, currentSong, g_clip)
 		              ->addNoteRow(g_rowIndex, g_row)
-		              ->addOtherTwoThings(g_drum, &g_row->paramManager),
+		              ->addOtherTwoThings(g_drum, &g_row->params()),
 		          deluge::modulation::params::LOCAL_VOLUME, 0x20000000);
 		return (backedStoresOf(deluge::project::OwnerId::drum(g_drum->id().value_or(0))) > 0)
 		           ? true
@@ -1389,7 +1391,7 @@ void editLeg() {
 		}
 		alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithThreeMainThings* ms =
-		    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->paramManager);
+		    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->params());
 		drum->Sound::noteOn(ms, &drum->arpeggiator, kRowNote, zeroMPEValues);
 		break;
 	}
@@ -1406,8 +1408,8 @@ void editLeg() {
 		for (int32_t n = 0; n < 40; n++) {
 			SoundDrum* drum = (n % 2 == 0) ? first : g_drum;
 			alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
-			    drumMemory, currentSong, drum, g_clip, &row->paramManager);
+			ModelStackWithThreeMainThings* ms =
+			    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->params());
 			drum->noteOn(ms, kVelocity, zeroMPEValues);
 			renderBlocks(10);
 		}
@@ -1415,8 +1417,8 @@ void editLeg() {
 		// block
 		auto sound = [&](SoundDrum* drum) {
 			alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
-			    drumMemory, currentSong, drum, g_clip, &row->paramManager);
+			ModelStackWithThreeMainThings* ms =
+			    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->params());
 			drum->noteOn(ms, kVelocity, zeroMPEValues);
 		};
 		sound(first);
@@ -1481,7 +1483,7 @@ void editLeg() {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			turnParam(setupModelStackWithTimelineCounter(memory, currentSong, g_clip)
 			              ->addNoteRow(g_rowIndex, g_row)
-			              ->addOtherTwoThings(drum, &g_row->paramManager),
+			              ->addOtherTwoThings(drum, &g_row->params()),
 			          id, value);
 		};
 		setDelayType(drum, deluge::effects::DelayType::Digital);

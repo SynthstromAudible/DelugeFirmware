@@ -774,7 +774,7 @@ public:
 		int32_t index = 0;
 		if (NoteRow* row = ic->getNoteRowForDrum(removed, &index); row != nullptr && row->row_id()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			row->stopCurrentlyPlayingNote(deluge::bridge::row_stack_of(memory, *currentSong, *ic, *row));
+			ic->player().stop_row(*deluge::bridge::row_stack_of(memory, *currentSong, *ic, *row), *row);
 			const project::NoteRowId row_id = *row->row_id();
 			deluge::edits::SetNoteRowKitRow relink{project::ClipId{ic->id()}, row_id,
 			                                       kit_row_of(kit.getFirstUnassignedDrum(ic))};

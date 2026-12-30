@@ -7,6 +7,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/action/step_views.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -547,17 +548,19 @@ void send_step_gates() {
 	const std::optional<RootKind> root = deluge::ports::view::root_kind();
 	const bool no_mode = deluge::ports::view::none_held();
 	ActionLogger::StepGates gates;
-	const auto made_here = [&](const Action& step) {
-		const UndoView* const view = undo_view(step);
+	// The record is the frontend's, keyed by the steps' ids: a step it holds was made on its root
+	const auto made_here = [&](commands::StepId step) {
+		const UndoView* const view = navigation().record().find(step);
 		return view != nullptr && view->root == root;
 	};
-	if (const Action* const newest = actionLogger.firstAction[BEFORE]; newest != nullptr && made_here(*newest)) {
-		gates.joinable = newest->id;
+	commands::History& steps = ::deluge::model::history();
+	const std::optional<commands::StepId> heads[2] = {steps.next_undo(), steps.next_redo()};
+	if (heads[BEFORE] && made_here(*heads[BEFORE])) {
+		gates.joinable = *heads[BEFORE];
 	}
 	for (const TimeType time : {BEFORE, AFTER}) {
-		if (const Action* const head = actionLogger.firstAction[time];
-		    head != nullptr && (no_mode || made_here(*head))) {
-			gates.revertible[time] = head->id;
+		if (heads[time] && (no_mode || made_here(*heads[time]))) {
+			gates.revertible[time] = *heads[time];
 		}
 	}
 	actionLogger.set_step_gates(gates);

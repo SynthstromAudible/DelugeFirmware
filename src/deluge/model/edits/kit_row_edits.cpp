@@ -179,7 +179,7 @@ namespace {
 /// The heap a held row's notes and expression set hold: the notes, the set and its lanes' nodes.
 [[nodiscard]] std::size_t held_row_bytes(NoteRow& row) noexcept {
 	std::size_t bytes = sizeof(NoteRow) + row.notes().memory_bytes();
-	if (ExpressionParamSet* set = row.paramManager.getExpressionParamSet(); set != nullptr) {
+	if (ExpressionParamSet* set = row.params().getExpressionParamSet(); set != nullptr) {
 		bytes += sizeof(ExpressionParamSet) + kNumExpressionDimensions * sizeof(AutoParam);
 		if (const project::DocParamSet* store = set->domStore(); store != nullptr) {
 			for (const project::DocAutoParam& lane : store->params) {
@@ -413,7 +413,7 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	model::RecordOperation operation{ctx.song};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row_stack = bridge::row_stack_at(memory, ctx.song, {.clip = clip_, .row = id_});
-	row.stopCurrentlyPlayingNote(row_stack);
+	clip->player().stop_row(*row_stack, row);
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
 	// The held row takes its notes back, and the record comes out of the pool holding none: nothing is copied

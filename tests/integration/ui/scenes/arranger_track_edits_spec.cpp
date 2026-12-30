@@ -22,6 +22,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "ports/arrangement_edits.h"
 #include "ports/arrangement_rows.h"
 #include "ports/knob_focus.h"
@@ -505,6 +506,22 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		}
 		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::TRACK_EDIT);
 		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(older);
+		deluge::app::take_down_uis();
+	});
+
+	it("breaks the history of a held track's move while the arrangement records, the track still moved", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
+		const auto kit = ar::track(1);
+		const RecordingMode outer = playbackHandler.recording;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		const bool moved = deluge::ports::track_edits().move_track(kit, 1);
+		deluge::ports::track_edits().end_track_moves(kit);
+		playbackHandler.recording = outer;
+		expect(moved).to_equal(true);
+		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
+		expect(ar::undo_depth()).to_equal(0);
+		expect(actionLogger.history_broken()).to_be_true();
 		deluge::app::take_down_uis();
 	});
 

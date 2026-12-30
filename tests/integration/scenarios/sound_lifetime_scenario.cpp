@@ -284,7 +284,7 @@ bool setupLeg() {
 			return setupFailed("the kit's clip has no row for the drum");
 		}
 		g_sound = g_drum;
-		return sound(*g_drum, g_drum, &g_drum->arpeggiator, clip, &row->paramManager);
+		return sound(*g_drum, g_drum, &g_drum->arpeggiator, clip, &row->params());
 	}
 	case Leg::Opportunistic:
 	case Leg::Burst:
@@ -354,7 +354,7 @@ void deleteLeg() {
 		ModelStackWithNoteRow* modelStackWithNoteRow =
 		    (noteRow != nullptr) ? modelStack->addNoteRow(noteRowIndex, noteRow) : nullptr;
 		if (noteRow != nullptr) {
-			noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+			g_clip->player().stop_row(*modelStackWithNoteRow, *noteRow);
 		}
 		g_kit->renderingDrums.remove(g_drum);
 

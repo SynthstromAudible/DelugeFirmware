@@ -93,7 +93,7 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 				expect(row->drum).to_equal(drum);
 				expect(drum->id().has_value()).to_be_true();
 			}
-			expect(row->paramManager.containsAnyMainParamCollections()).to_be_true();
+			expect(row->params().containsAnyMainParamCollections()).to_be_true();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
 	});

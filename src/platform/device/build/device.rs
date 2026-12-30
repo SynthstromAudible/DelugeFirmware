@@ -154,10 +154,12 @@ fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
 }
 
 /// Sets `cfg(dsp_bench)` when the C++ was built with the DSP bench, so a normal image carries none
-/// of the bench's boot path.
+/// of the bench's boot path. A DSP bench image spawns neither the USB nor the OLED task, so the link drops their task
+/// pools: `__sdram_app_tasks_absent` tells `linker/sdram_sections.x` not to require them in SDRAM.
 fn emit_bench_cfg(dsp_bench: bool) {
     if dsp_bench {
         println!("cargo::rustc-cfg=dsp_bench");
+        println!("cargo:rustc-link-arg=-Wl,--defsym=__sdram_app_tasks_absent=1");
     }
 }
 

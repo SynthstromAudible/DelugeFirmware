@@ -30,6 +30,7 @@
 #include "ports/shell_guest_note_session.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
@@ -195,12 +196,14 @@ public:
 		Drum* drum = kit ? row->drum : nullptr;
 		out.drum_changed = kit && static_cast<Kit*>(instrument)->selected_drum() != drum;
 		NoteRow* on_active = row;
+		::InstrumentClip* on_clip = clip;
 		if (!active) {
 			auto* active_clip = static_cast<::InstrumentClip*>(instrument->getActiveClip());
 			on_active = kit ? active_clip->getNoteRowForDrum(drum)
 			                : active_clip->getNoteRowForYNote(clip->getYNoteFromYDisplay(y, currentSong));
+			on_clip = active_clip;
 		}
-		out.sequenced = on_active != nullptr && on_active->sequenced;
+		out.sequenced = on_active != nullptr && deluge::players::row_sounding(*on_clip, *on_active);
 		out.droning = out.sequenced && on_active->isDroning(with_row->getLoopLength());
 		return out;
 	}

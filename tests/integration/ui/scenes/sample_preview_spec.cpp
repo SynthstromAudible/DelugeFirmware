@@ -140,7 +140,7 @@ describe sample_preview_spec_body("the sample previewer", ${
 	it("folds a kit's output stage in after the song's", _ {
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
-		ParamManagerForTimeline* manager = &fx.clip->getNoteRowForDrum(drum)->paramManager;
+		ParamManagerForTimeline* manager = &fx.clip->getNoteRowForDrum(drum)->params();
 		const int32_t local =
 		    deluge::players::shownValue(*manager->getPatchedParamSet(), deluge::modulation::params::LOCAL_VOLUME);
 		const int32_t kitVolume =

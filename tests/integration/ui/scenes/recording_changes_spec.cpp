@@ -45,6 +45,8 @@
 #include "ports/session_root.h"
 #include "ports/undo_navigation.h"
 #include "ports/undo_record.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/played_row.h"
 #include "processing/sound/sound_drum.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
@@ -61,6 +63,7 @@
 #include "support/live_notes.h"
 #include "support/pattern_card.h"
 #include "support/resident_sample.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
@@ -301,12 +304,13 @@ InstrumentClip* take_of(spec::SongFixture& f) {
 /// @brief Plays @p take's row at y 60 on the render from @p pos, its loop end: the row grows there.
 void grow_at_loop_end(spec::SongFixture& f, InstrumentClip& take, int32_t pos) {
 	NoteRow& row = *take.getNoteRowForYNote(60);
-	row.lastProcessedPosIfIndependent = pos;
+	deluge::ui::scenes::spec::row_playing::player_of(take, row).set_pos(pos);
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &take);
 	ModelStackWithNoteRow* rowStack = take.getNoteRowForYNote(60, stack);
 	deluge::memory::noteRenderBlock(true);
-	(void)row.processCurrentPos(rowStack, 0, nullptr);
+	deluge::players::PendingNoteOnList pending{};
+	(void)take.player().play_row(*rowStack, row, 0, pending);
 	deluge::memory::noteRenderBlock(false);
 }
 
@@ -564,14 +568,17 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
 		melodic.earlyNotes[60] = {.velocity = 90, .still_active = false};
 		melodic.earlyNotes[64] = {.velocity = 80, .still_active = false};
+		f.song->live.rows.settle(*f.song); // the render plays the rows as published
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		playbackHandler.recording = RecordingMode::NORMAL; // as a launch begins one: the song records
 		deluge::memory::noteRenderBlock(true);
 		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
 		deluge::memory::noteRenderBlock(false);
-		expect(f.clip->getNoteRowForYNote(60)->ignoreNoteOnsBefore_).to_equal(1U);
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *f.clip->getNoteRowForYNote(60)).ignore_note_ons_before()).to_equal(1U);
 		deluge::channel::record_recording_changes(*f.song);
-		expect(f.clip->getNoteRowForYNote(64)->ignoreNoteOnsBefore_).to_equal(1U);
+		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *f.clip->getNoteRowForYNote(64)).ignore_note_ons_before()).to_equal(1U);
 		fresh(*f.song);
 	});
 
@@ -811,7 +818,8 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(24);
 		NoteRow* moved = next->getNoteRowForYNote(64);
 		expect(moved != nullptr ? moved->notes().size() : 0UZ).to_equal(1UZ);
-		expect(moved != nullptr ? moved->ignoreNoteOnsBefore_ : 0U).to_equal(1U); // it sounds on from the take
+		expect(moved != nullptr ? deluge::ui::scenes::spec::row_playing::player_of(*next, *moved).ignore_note_ons_before() : 0U)
+		    .to_equal(1U); // it sounds on from the take
 		const Action* take = actionLogger.firstAction[BEFORE];
 		expect(take != nullptr ? take->nextAction : nullptr).to_be_null();
 		expect(records_in_newest_step()).to_equal(pairs_in(take).size());
@@ -1638,7 +1646,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 			const uint32_t writes = deluge_render_note_row_writes();
 			take->lastProcessedPos = 10;
 			deluge::memory::noteRenderBlock(true);
-			rowStack->getNoteRow()->silentlyResumePlayback(rowStack);
+			take->player().silently_resume(*rowStack, *rowStack->getNoteRow());
 			deluge::memory::noteRenderBlock(false);
 			expect(deluge_render_note_row_writes()).to_equal(writes);
 			stop_recording(*take);

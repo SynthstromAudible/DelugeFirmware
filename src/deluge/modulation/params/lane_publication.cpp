@@ -130,7 +130,7 @@ void forEachPlayedCollection(Song& song,
 		visitManager(clip->paramManager);
 		if (clip->type == ClipType::INSTRUMENT) {
 			for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-				visitManager(row.paramManager);
+				visitManager(row.params());
 			}
 		}
 	};

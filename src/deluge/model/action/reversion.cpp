@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/action/rebuilt_sample_loads.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
@@ -126,10 +127,10 @@ bool Reversion::stepRevert() {
 	// Card-free: every file the consequences want is in memory, so `AudioFileHolder::loadFile()` inside them binds
 	// what is already there.
 	if (direction_ == Direction::Undo) {
-		actionLogger.undo();
+		(void)history().undo(); // nothing to undo, or a refused revert: nothing changed
 	}
 	else {
-		actionLogger.redo();
+		(void)history().redo();
 	}
 	reversions_++;
 	releaseHeld();

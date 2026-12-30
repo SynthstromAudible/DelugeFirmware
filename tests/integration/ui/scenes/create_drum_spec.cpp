@@ -89,7 +89,7 @@ describe create_drum("model/instrument create_drum", ${
 				expect(drum->nameIsDiscardable).to_be_true();
 				expect(drum->oscType(0)).to_equal(OscType::Sample);
 			}
-			expect(row->paramManager.containsAnyMainParamCollections()).to_be_true();
+			expect(row->params().containsAnyMainParamCollections()).to_be_true();
 		}
 		spec::make_current(saved);
 	});

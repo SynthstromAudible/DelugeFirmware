@@ -74,7 +74,7 @@ int32_t expression_at(project::NoteRowAddress row, int32_t dimension, int32_t po
 	if (note_row == nullptr) {
 		return 0;
 	}
-	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* summary = note_row->params().getExpressionParamSetSummary();
 	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
 	if (params == nullptr) {
 		return 0;

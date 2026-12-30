@@ -25,6 +25,7 @@
 #include "project/track_kind.h"
 #include "support/feature_setting.h"
 #include "support/midi_live_group.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -143,9 +144,10 @@ describe keyboard_ports("the host's keyboard ports", $ {
 	it("does not sound a pad whose row plays its sequence", _ {
 		spec::SongFixture f = fresh();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip))
-		    ->getNoteRow()
-		    ->sequenced = true;
+		NoteRow* row =
+		    f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip))
+		        ->getNoteRow();
+		deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).set_sounding(true);
 		expect(host::clip_notes().note_on({.clip = address(f), .note = 60}, 100, {}, NoteOnCause::Press).sounded)
 		    .to_be_false();
 		expect(static_cast<MelodicInstrument*>(f.instrument)->notesAuditioned.contains(60)).to_equal(false);

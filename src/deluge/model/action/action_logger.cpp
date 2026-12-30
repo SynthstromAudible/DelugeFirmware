@@ -17,6 +17,7 @@
 #include "model/action/action_logger.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: the history's commits, interaction tier only
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
@@ -590,6 +591,63 @@ void ActionLogger::drop_newest_step_if_empty() {
 	}
 }
 
+PLACE_SDRAM_TEXT Action* ActionLogger::open_step_for_commit() {
+#if ALPHA_OR_BETA_VERSION
+	if (deluge::memory::onRenderTier()) {
+		++deluge::modulation::renderUndoCalls;
+	}
+#endif
+	deluge::playback::noteActionBegun();
+	deleteLog(AFTER);
+	Action* const step = open_step(ActionType::MISC, /*keep_newest_open=*/false);
+	if (step != nullptr) {
+		updateAction(step);
+	}
+	return step;
+}
+
+PLACE_SDRAM_TEXT Action* ActionLogger::step_of(uint32_t id) const noexcept {
+	for (Action* list : firstAction) {
+		for (Action* step = list; step != nullptr; step = step->nextAction) {
+			if (step->id == id) {
+				return step;
+			}
+		}
+	}
+	return nullptr;
+}
+
+PLACE_SDRAM_TEXT void ActionLogger::label_step(uint32_t id, ActionType type) noexcept {
+	if (Action* const step = step_of(id); step != nullptr) {
+		step->type = type;
+	}
+}
+
+PLACE_SDRAM_TEXT void ActionLogger::close_step(uint32_t id) {
+	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->id == id) {
+		firstAction[BEFORE]->openForAdditions = false;
+	}
+	enforce_budget();
+}
+
+PLACE_SDRAM_TEXT void ActionLogger::close_pass(deluge::playback::RecordingPass pass) {
+	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		if (step->owner == StepOwner{pass}) {
+			step->openForAdditions = false;
+		}
+	}
+	enforce_budget(); // a closed pass step is the budget's to drop
+}
+
+PLACE_SDRAM_TEXT bool ActionLogger::visit_refuses_reversion() const noexcept {
+	for (const deluge::edits::VersionVisit* visit = open_visits_; visit != nullptr; visit = visit->next_open_) {
+		if (visit->refuses_reversion()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 uint32_t ActionLogger::newest_serial() const noexcept {
 	return firstAction[BEFORE] != nullptr ? firstAction[BEFORE]->serial : 0;
 }
@@ -751,10 +809,8 @@ bool ActionLogger::allowedToDoReversion() {
 	if (preview_open()) {
 		return false; // a browser's preview is open: its cancel is its undo
 	}
-	for (const deluge::edits::VersionVisit* visit = open_visits_; visit != nullptr; visit = visit->next_open_) {
-		if (visit->refuses_reversion()) {
-			return false; // a running take's: its sound, source and range stay as it began on them
-		}
+	if (visit_refuses_reversion()) {
+		return false; // a running take's: its sound, source and range stay as it began on them
 	}
 	if (reversion_gate_ != nullptr && !reversion_gate_()) {
 		return false;

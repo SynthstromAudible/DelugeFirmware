@@ -144,7 +144,7 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 	if (bend != 0 && current != nullptr && current->type == ClipType::INSTRUMENT && current->output == &kit) {
 		auto* clip = static_cast<::InstrumentClip*>(current);
 		if (::NoteRow* row = clip->getNoteRowForDrum(&drum);
-		    row != nullptr && !bendAutomated(row->paramManager, /*forDrum=*/true)) {
+		    row != nullptr && !bendAutomated(row->params(), /*forDrum=*/true)) {
 			bendRangeFor(kit, clip, row, BEND_RANGE_FINGER_LEVEL, bend);
 		}
 	}

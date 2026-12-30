@@ -2034,7 +2034,7 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(std::get<Sound*>(entry::sound_menu_owner())).to_equal(static_cast<Sound*>(drum));
-		expect(entry::soundMenuStackParams()).to_equal(&row->paramManager);
+		expect(entry::soundMenuStackParams()).to_equal(&row->params());
 		const std::optional<deluge::project::OwnerKey> owner = entry::soundMenuOwner();
 		expect(owner.has_value()).to_be_true();
 		expect(owner.value_or(deluge::project::OwnerKey{}).owner.id).to_equal(*drum->id());

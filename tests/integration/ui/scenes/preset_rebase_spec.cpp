@@ -469,7 +469,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		save::DocumentJob job{.kind = save::DocumentKind::KitRow,
 		                      .output_type = OutputType::SYNTH,
 		                      .drum = saved,
-		                      .params = &clip->getNoteRowForDrum(saved)->paramManager};
+		                      .params = &clip->getNoteRowForDrum(saved)->params()};
 		(void)write(job);
 		written(job);
 		expect(std::pair{song->project.baselines.param(drum, ip::kLpfFrequency),

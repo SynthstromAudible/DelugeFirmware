@@ -21,6 +21,7 @@ ALLOWED_TREE = {
     "deluge/storage/load/song_actions.cpp": "actionLogger.deleteAllLogs();\n",
     "deluge/model/action/action_logger.cpp": "void ActionLogger::deleteAllLogs() {}\n\tdeleteAllLogs();\n\tdeleteAllLogs();\n",
     "deluge/model/action/action_logger.h": "\tvoid deleteAllLogs();\n",
+    "deluge/model/action/logger_steps.cpp": "\tactionLogger.deleteAllLogs();\n",
 }
 
 
@@ -58,6 +59,21 @@ class Census(unittest.TestCase):
             {"deluge/model/song/song.cpp": "\t\tactionLogger.deleteAllLogs();\n"}
         )
         self.assertEqual(len(found), 1)
+
+    def test_a_wipe_through_the_history_api_is_found(self):
+        found = self.findings(
+            {
+                "deluge/gui/views/session_view.cpp": "\tdeluge::model::history().clear();\n"
+            }
+        )
+        self.assertEqual(len(found), 1)
+        self.assertIn("session_view.cpp:1", found[0])
+
+    def test_a_load_clearing_through_the_history_api_counts(self):
+        tree = {
+            "deluge/storage/load/song_actions.cpp": "\thistory().clear();\n",
+        }
+        self.assertEqual(self.findings(tree), [])
 
     def test_a_comment_naming_the_wipe_is_not_a_call(self):
         self.assertEqual(

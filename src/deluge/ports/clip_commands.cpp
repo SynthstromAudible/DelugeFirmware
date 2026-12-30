@@ -116,7 +116,7 @@ public:
 			return false;
 		}
 		deluge::gui::ui::sharedGlobalControls().end_save_hold();
-		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(kit_row->drum), kit_row->paramManager);
+		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(kit_row->drum), kit_row->params());
 	}
 
 	void learn_mute_pad(project::RowAddress row, bool on) override {

@@ -2887,7 +2887,7 @@ requires = ["llvm-cxxfilt", "llvm-objcopy", "llvm-readelf"]
 name = "placement-selftest"
 template = "unittest"
 path = "tools"
-gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report"
+gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, vtables hot code loads, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 
@@ -3129,9 +3129,9 @@ paths = ["tests/harness/*.*", "tests/harness/golden_vt_render/**", "tests/harnes
 paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/unit/storage/**",
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
-paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
+paths = ["src/deluge/model/**", "src/project/**", "src/commands/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/host/midi/**",
-         "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
+         "tests/unit/project/**", "tests/unit/commands/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/host/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
@@ -3172,7 +3172,7 @@ paths = ["tests/component/stress/**"]
 # The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
 # shape gate checks.
 [area.libraries]
-paths = ["src/base/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/note_devices/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
+paths = ["src/base/**", "src/commands/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/note_devices/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
 
 # What clang-tidy and the shape gate read besides the code: the tidy configuration (src/.clang-tidy inherits the root's),
 # the scope, the layer table and the baseline.

@@ -210,7 +210,7 @@ describe document_saver("the document saver", $ {
 		const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                         .output_type = OutputType::SYNTH,
 		                                         .drum = drum,
-		                                         .params = row != nullptr ? &row->paramManager : nullptr};
+		                                         .params = row != nullptr ? &row->params() : nullptr};
 		expect(documentSaver.beginSave(request_for("ROWSOUND", false), job, &heard)).to_be_true();
 		run_out();
 		expect(g_events.size()).to_equal(std::size_t{1});
@@ -411,7 +411,7 @@ describe document_saver("the document saver", $ {
 		const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                         .output_type = OutputType::SYNTH,
 		                                         .drum = drum,
-		                                         .params = row != nullptr ? &row->paramManager : nullptr};
+		                                         .params = row != nullptr ? &row->params() : nullptr};
 		expect(documentSaver.beginSave(request_for("TAKEN", false), job, &heard)).to_be_true();
 		expect(g_events.size()).to_equal(std::size_t{1});
 		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Refused));

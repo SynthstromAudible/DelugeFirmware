@@ -550,6 +550,7 @@ deps = [
     "site",
     "midi",
     "project",
+    "commands",
     "host_midi",
     "controls",
     "plugin_types",
