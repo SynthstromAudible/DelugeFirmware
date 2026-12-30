@@ -47,34 +47,9 @@ enum class ArpType : uint8_t {
 	KIT,
 };
 
-class ArpeggiatorSettings {
-public:
-	ArpeggiatorSettings();
-
-	void cloneFrom(ArpeggiatorSettings const* other);
-
-	bool readCommonTagsFromFile(Deserializer& reader, char const* tagName, Song* songToConvertSyncLevel);
-
-	bool readNonAudioTagsFromFile(Deserializer& reader, char const* tagName);
-
-	/// @brief Write what the arp generated as it played: the randomizer's locked values and the note pattern. Its
-	/// settings are written from its record (deluge::bridge::writeArpAttributes).
-	void writeGeneratedToFile(Serializer& writer) const;
-
-	void generateNewNotePattern();
-
-	void updatePresetFromCurrentSettings();
-
-	void updateSettingsFromCurrentPreset();
-
-	/// @brief The arp's phase increment per sample at @p arpRate, or the tempo's while it syncs.
-	/// @param arpRate The rate param's final value: 1 is the base rate.
-	uint32_t getPhaseIncrement(deluge::dsp::Q<24> arpRate);
-
-	/// @brief An unpatched arp rate knob's final value: its exponential curve around the rate's neutral.
-	/// @param knob The rate param's stored word.
-	[[nodiscard]] static deluge::dsp::Q<24> rate_from_knob(deluge::dsp::Q<31> knob);
-
+/// @brief An arp's settings: what its record holds, and the value a render plays. What the arp generates as it plays
+///        is ArpGeneratedState's.
+struct ArpSettings {
 	// Main settings
 	ArpPreset preset{ArpPreset::OFF};
 	ArpMode mode{ArpMode::OFF};
@@ -95,8 +70,8 @@ public:
 	uint8_t chordTypeIndex{0};
 
 	// Sync settings
-	SyncLevel syncLevel;
-	SyncType syncType;
+	SyncLevel syncLevel{SYNC_LEVEL_NONE};
+	SyncType syncType{SYNC_TYPE_EVEN};
 
 	// Arp randomizer lock
 	bool randomizerLock{false};
@@ -104,6 +79,22 @@ public:
 	// MPE settings
 	ArpMpeModSource mpeVelocity{ArpMpeModSource::OFF};
 
+	/// The arp's host values (rate, gate, rhythm, …: deluge.note_devices.arp.params) as settings, for an owner whose
+	/// host values are settings (a MIDI or CV clip's arp, a MIDI or gate kit row's): what its file held or a setting
+	/// edit wrote. They seed the owner's arp set; what the arp plays each block is its arpeggiator's
+	/// (ArpeggiatorBase::play_by()).
+	deluge::note_devices::arp::params::Values host_values =
+	    deluge::note_devices::arp::params::Values::defaults(deluge::note_devices::arp::params::Owner::Clip);
+
+	/// @brief The arp's phase increment per sample at @p arpRate, or the tempo's while it syncs.
+	/// @param arpRate The rate param's final value: 1 is the base rate.
+	[[nodiscard]] uint32_t getPhaseIncrement(deluge::dsp::Q<24> arpRate) const;
+
+	bool operator==(const ArpSettings&) const = default;
+};
+
+/// @brief What an arp generates as it plays: its randomizer's locked values and its note pattern.
+struct ArpGeneratedState {
 	// Spread last lock
 	uint32_t lastLockedNoteProbabilityParameterValue{0};
 	uint32_t lastLockedBassProbabilityParameterValue{0};
@@ -134,15 +125,37 @@ public:
 	/// otherwise the arp made its own, and its record holds none.
 	bool generated_read{false};
 
+	bool operator==(const ArpGeneratedState&) const = default;
+};
+
+/// @brief An arp in place: its settings, what it generated, and the restart its next render takes.
+class ArpeggiatorSettings : public ArpSettings, public ArpGeneratedState {
+public:
+	ArpeggiatorSettings();
+
+	/// @brief Take @p other's settings; what this arp generated stays.
+	void cloneFrom(ArpeggiatorSettings const* other);
+
+	bool readCommonTagsFromFile(Deserializer& reader, char const* tagName, Song* songToConvertSyncLevel);
+
+	bool readNonAudioTagsFromFile(Deserializer& reader, char const* tagName);
+
+	/// @brief Write what the arp generated as it played: the randomizer's locked values and the note pattern. Its
+	/// settings are written from its record (deluge::bridge::writeArpAttributes).
+	void writeGeneratedToFile(Serializer& writer) const;
+
+	void generateNewNotePattern();
+
+	void updatePresetFromCurrentSettings();
+
+	void updateSettingsFromCurrentPreset();
+
+	/// @brief An unpatched arp rate knob's final value: its exponential curve around the rate's neutral.
+	/// @param knob The rate param's stored word.
+	[[nodiscard]] static deluge::dsp::Q<24> rate_from_knob(deluge::dsp::Q<31> knob);
+
 	// Temporary flags
 	bool flagForceArpRestart{false};
-
-	/// The arp's host values (rate, gate, rhythm, …: deluge.note_devices.arp.params) as settings, for an owner whose
-	/// host values are settings (a MIDI or CV clip's arp, a MIDI or gate kit row's): what its file held or a setting
-	/// edit wrote. They seed the owner's arp set; what the arp plays each block is its arpeggiator's
-	/// (ArpeggiatorBase::play_by()).
-	deluge::note_devices::arp::params::Values host_values =
-	    deluge::note_devices::arp::params::Values::defaults(deluge::note_devices::arp::params::Owner::Clip);
 };
 enum class ArpNoteStatus : uint8_t {
 	OFF,

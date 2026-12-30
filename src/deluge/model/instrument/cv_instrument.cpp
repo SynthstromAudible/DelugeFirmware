@@ -26,6 +26,7 @@
 #include "modulation/params/param_set.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/playing_value.h"
+#include "project/cv_mode.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
 import std.compat;
@@ -47,12 +48,11 @@ void CVInstrument::seedDocOutputIdentity() {
 void CVInstrument::projectRecord(Song& song) {
 	NonAudioInstrument::projectRecord(song);
 	if (doc() != nullptr) {
-		setMode(static_cast<CVInstrumentMode>(getChannel() <= both ? getChannel() : 0));
-		cvmode[1] = doc()->device->cv2_source;
+		modes_ = deluge::project::cv_play_modes(getChannel() <= both ? getChannel() : 0, doc()->device->cv2_source);
 	}
 }
 
-// setMode (called below) mutates cvmode[1] (= cv2_source) as a side effect of a channel change, so reseed
+// setMode (called below) mutates modes_.cv[1] (= cv2_source) as a side effect of a channel change, so reseed
 // cv2_source here too — not just channel — after delegating to the base setter.
 void CVInstrument::setChannel(int channel) {
 	if (channel <= both) {
@@ -76,7 +76,7 @@ void CVInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int3
 	arpNote->outputMemberChannel[noteIndex] = channel;
 
 	cvEngine.sendNote(true, channel, noteCodePostArp);
-	if (cvmode[1] == CVMode::VELOCITY) {
+	if (modes_.cv[1] == CVMode::VELOCITY) {
 		cvEngine.sendVoltageOut(1, arpNote->velocity << 8);
 	}
 }
@@ -143,7 +143,7 @@ bool CVInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutput
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 	// Read the identity record's cv2_source when bound (rebuild-at-save); fall back to the native field when
 	// unbound.
-	writer.writeAttribute("cv2Source", std::to_underlying(doc() != nullptr ? doc()->device->cv2_source : cvmode[1]));
+	writer.writeAttribute("cv2Source", std::to_underlying(doc() != nullptr ? doc()->device->cv2_source : modes_.cv[1]));
 	if (clipForSavingOutputOnly || !midiInput.containsSomething()) {
 		return false; // If we don't need to write a "device" tag, opt not to end the opening tag
 	}
@@ -158,7 +158,7 @@ bool CVInstrument::readTagFromFile(Deserializer& reader, char const* tagName) {
 		return true;
 	}
 	else if (!strcmp(tagName, "cv2Source")) {
-		cvmode[1] = static_cast<CVMode>(reader.readTagOrAttributeValueInt());
+		modes_.cv[1] = static_cast<CVMode>(reader.readTagOrAttributeValueInt());
 	}
 	else {
 		return false;
@@ -209,7 +209,7 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 	    as_floor<deluge::dsp::Q<15>>(add_sat(deluge::dsp::Q<31>::from_raw(lastCombinedPolyExpression[dimension]),
 		                                     deluge::dsp::Q<31>::from_raw(lastMonoExpression[dimension])))
 	        .raw();
-	switch (cvmode[1]) {
+	switch (modes_.cv[1]) {
 
 	case CVMode::OFF:
 		break;
@@ -230,7 +230,7 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 	}
 }
 void CVInstrument::setCV2Mode(CVMode mode) {
-	cvmode[1] = mode;
+	modes_.cv[1] = mode;
 	if (doc() != nullptr) {
 		writeDoc()->device.write().cv2_source = mode;
 	}

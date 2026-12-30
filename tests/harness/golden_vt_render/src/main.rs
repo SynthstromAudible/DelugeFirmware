@@ -272,6 +272,7 @@ unsafe extern "C" {
     fn deluge_render_clip_list_reads() -> u32;
     fn deluge_render_output_list_reads() -> u32;
     fn deluge_render_settings_read_faults() -> u32;
+    fn deluge_plays_record_audit(scene: *const std::ffi::c_char) -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -946,6 +947,18 @@ fn hard_exit(mut code: i32) -> ! {
     if render_row_lists != 0 {
         println!("RENDER-ROW-LIST-READ n={render_row_lists}");
         if code == 0 {
+            code = 3;
+        }
+    }
+    // What the render plays from each track and kit row, built from the song's records, against the engine
+    // (`model/topology/track_plays.h`), audited only on an otherwise passing run, which ends between operations: a
+    // value the records would play otherwise fails it (exit 3, as above). The line names the run's scenario.
+    if code == 0 {
+        let scenario = std::ffi::CString::new(std::env::var("GOLDEN_SCENARIO").unwrap_or_default())
+            .unwrap_or_default();
+        // SAFETY: a host C-ABI call on the app loop; the scenario name is a NUL-terminated string that outlives it.
+        let plays_mismatches = unsafe { deluge_plays_record_audit(scenario.as_ptr()) };
+        if plays_mismatches != 0 {
             code = 3;
         }
     }

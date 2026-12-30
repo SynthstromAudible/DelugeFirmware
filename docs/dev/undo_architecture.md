@@ -229,6 +229,19 @@ events become writes to the note records, and an undo applies a transaction's in
       list, a take's and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
       (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
       stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
+    - **What a track plays, from its records (P5-5 plan W6a-i).** Every value the render plays from a MIDI, CV or
+      audio track and from a kit row (`model/topology/track_plays.h`: `OutputPlays`, `DrumPlays`) is built from the
+      records alone (`plays_from_records`): a MIDI track's channel and MPE settings, a CV track's modes
+      (`project::cv_play_modes`, the one rule the engine plays too), an audio track's input, mode and source, and a
+      kit row's channel, note and arp settings (`ArpSettings`, apart from what the arp generates). Every kit row's
+      record holds its arp: a decoded row's from its element (a new row's where it holds none), a row joining the song
+      seeded from the arp its type constructs (`Song::adoptDrum`). An audio track monitors its source while it records
+      it in a sampler or looper mode; the records say a source is monitored while any track does. A host audit
+      (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
+      passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
+      play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
+      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
+      moves it onto the records.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
