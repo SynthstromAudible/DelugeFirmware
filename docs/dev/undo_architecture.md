@@ -41,7 +41,8 @@ engine as one `project::Change` (`change_feed.cppm`): the versions before and af
 `Cause`. The song's `ChangeFeed` (`SongLive::feed`) delivers a change to one follower per store, in store order, and
 skips a store the change did not write.
 - **Who delivers.**
-  - A committed write: `record_pairs()` and `follow_held_lanes()` as a step takes the transaction's pairs, and
+  - A committed write: `record_pairs()` and `follow_held_lanes()` as a step takes the transaction's pairs (every
+    `commands::History` commit and visit reaches one), and
     `fold_into_newest` where it opens no step (a preview, or a history with no newest step), each with
     `Cause::Write`.
   - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
@@ -49,9 +50,9 @@ skips a store the change did not write.
   what a restore put back. Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy
   itself, at the write. Each lane moves its own forward follow-ups onto the feed as it converts its writes (the
   forward-mirror census), and `Cause` goes with the last one: then every change is followed the same way.
-- **Writes the feed does not see yet.** An apply with no step (no transaction), a recording's instance copy with no
-  RECORD step, a structure write with no structure step, and a take's made or dropped rows (erased from the pairs
-  before delivery). A lane moving a follow-up onto the feed adds the delivery there first.
+- **Writes the feed does not see yet.** An apply with no step (no transaction), a commit no step takes that breaks the
+  history (`commands::NoStep::BreakHistory`), a recording's instance copy with no RECORD step, a structure write with
+  no structure step, and a take's made or dropped rows (erased from the pairs before delivery). A lane moving a follow-up onto the feed adds the delivery there first.
 - **Two hooks stay immediate.** `drum_structure.by_id.on_written` (a drum write, restore or erase projects the drum)
   and `on_rows_changed` (the row publication's marking) fire on every write, loads and unrecorded writes included.
   The feed would delay them to the transaction's end and miss writes made in none. They retire when every drum write
