@@ -9,6 +9,11 @@
 // chunk a share holds is a race, which TSan reports. With STRESS_WALK_MODEL defined the walker reads the model's
 // sequence instead, the red case for the harness itself.
 //
+// With the argument "rows" it runs the row-list leg instead: the editor inserts, erases and swaps the rows of a list
+// the render does not walk (a melodic clip's, whose edits report ModelEdit::RowListUnwalked) and stages a copy of its
+// records each round, as a clip publishes its row table; the walker plays each table it takes, never the list. With
+// STRESS_WALK_MODEL the walker reads the list instead.
+//
 // Built and run in the ThreadSanitizer tree (tests/trees/tsan) beside the other stress binaries.
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -17,6 +22,7 @@
 #include "project/chunked_pos_vector.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
+#include "project/ordered_pos_vector.h"
 #include "util/structural_edit_probe.h"
 
 #include <atomic>
@@ -25,7 +31,10 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <string_view>
 #include <thread>
+#include <utility>
+#include <vector>
 
 import deluge.base.concurrency.publication;
 
@@ -43,6 +52,9 @@ extern "C" bool deluge_in_audio_context() noexcept {
 	return false;
 }
 // The model's retire hook: every thread here is the storage tier, whose payloads go at once.
+extern "C" bool deluge_model_row_lists_walked() noexcept {
+	return false; // no recording: a list's own flag decides
+}
 extern "C" DelugeTier deluge_tier_current() noexcept {
 	return DELUGE_TIER_STORAGE;
 }
@@ -109,14 +121,39 @@ struct Share {
 
 /// Frees a share at once: the walker takes the waiting share itself, at the start of a block, so it never reads one
 /// displaced.
+template <class T>
 struct FreeAtOnce {
-	static std::size_t room_for(const Share&, const Share*) noexcept { return 0; }
+	static std::size_t room_for(const T&, const T*) noexcept { return 0; }
 	static void reserve(std::size_t) noexcept {}
-	static void retire(Share* old, const Share*) noexcept { delete old; }
+	static void retire(T* old, const T*) noexcept { delete old; }
 };
 
 Sequence g_model;
-deluge::base::concurrency::Publication<Share, FreeAtOnce> g_published;
+deluge::base::concurrency::Publication<Share, FreeAtOnce<Share>> g_published;
+
+/// A row's shape: a row list's element, so its list's edits are ModelEdit::RowList's.
+struct StressRow {
+	static constexpr bool kRowListElement = true;
+	int32_t pos = 0;
+	int32_t notes = 0;
+	uint32_t magic = kMagic;
+};
+
+/// A list the render does not walk, as a melodic clip's rows: its edits hold nothing.
+class RowList : public deluge::project::OrderedPosVector<StressRow> {
+public:
+	RowList() { set_walks(false); }
+	using OrderedPosVector::walks;
+};
+static_assert(!deluge::holdsRender(deluge::StructuralContainer::ROW_LIST));
+
+/// A clip's published row table: its rows' records, copied.
+struct Table {
+	std::vector<StressRow> rows;
+};
+
+RowList g_rows;
+deluge::base::concurrency::Publication<Table, FreeAtOnce<Table>> g_tables;
 std::atomic<bool> g_done{false};
 
 void editor() {
@@ -163,11 +200,58 @@ void walker() {
 	std::fprintf(stderr, "row_record_stress: %llu\n", static_cast<unsigned long long>(sum));
 }
 
+void row_editor() {
+	for (int32_t round = 0; round < kRounds; ++round) {
+		const int32_t key = (round * 37) % 4096;
+		if (const auto at = g_rows.insertSorted(key)) {
+			g_rows[static_cast<std::size_t>(*at)] = {.pos = key, .notes = round, .magic = kMagic};
+		}
+		if (g_rows.size() > 1) {
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::RowList, g_rows.walks()};
+			std::swap(g_rows[0], g_rows[g_rows.size() - 1]); // a row drag
+		}
+		while (g_rows.size() > 128) {
+			g_rows.erase(g_rows.begin() + static_cast<std::ptrdiff_t>(g_rows.size() / 2));
+		}
+		auto table = std::make_unique<Table>();
+		table->rows.assign(g_rows.begin(), g_rows.end());
+		g_tables.reserve_stage();
+		g_tables.stage(std::move(table));
+	}
+	g_done.store(true, std::memory_order_release);
+}
+
+void row_walker() {
+	uint64_t sum = 0;
+	while (!g_done.load(std::memory_order_acquire)) {
+		const AudioExcludedSection section;
+		(void)g_tables.take_staged([](const Table&) { return true; });
+#ifdef STRESS_WALK_MODEL
+		const RowList& rows = g_rows;
+#else
+		const Table* table = g_tables.current();
+		if (table == nullptr) {
+			continue;
+		}
+		const std::vector<StressRow>& rows = table->rows;
+#endif
+		for (const StressRow& row : rows) {
+			if (row.magic != kMagic) {
+				std::fprintf(stderr, "row_record_stress: a row read mid-edit\n");
+				std::abort();
+			}
+			sum += static_cast<uint64_t>(row.notes);
+		}
+	}
+	std::fprintf(stderr, "row_record_stress rows: %llu\n", static_cast<unsigned long long>(sum));
+}
+
 } // namespace
 
-int main() {
-	std::thread render(walker);
-	std::thread interaction(editor);
+int main(int argc, char** argv) {
+	const bool rows = argc > 1 && std::string_view{argv[1]} == "rows";
+	std::thread render(rows ? row_walker : walker);
+	std::thread interaction(rows ? row_editor : editor);
 	interaction.join();
 	render.join();
 	return 0;

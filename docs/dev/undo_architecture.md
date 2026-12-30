@@ -247,6 +247,12 @@ skips a store the change did not write.
       sidechain's sync type), so a settings write, its undo and its redo swap the record's version with the render
       running (`ModelEdit::Settings`); the render hears it from the block that takes the batch. A render read of
       `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
+    - **Row lists (P5-5 plan B-iii-b-ii-b-ii).** The render plays a melodic clip's rows through its row players, from
+      the published records alone, so an Edit or a restore that adds, drops or reorders a melodic clip's rows runs with
+      the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with the next batch. A kit's row
+      list, a take's and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
+      (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
+      stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
     - **What a track plays, from its records (P5-5 plan W6a-i).** Every value the render plays from a MIDI, CV or
       audio track and from a kit row (`model/topology/track_plays.h`: `OutputPlays`, `DrumPlays`) is built from the
       records alone (`plays_from_records`): a MIDI track's channel and MPE settings, a CV track's modes
