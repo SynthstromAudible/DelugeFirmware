@@ -42,7 +42,8 @@ namespace deluge::model {
 
 /// @brief [interaction] The arp a new kit row of @p type plays before anything is written to it: the arp its type
 ///        constructs (a gate row's kGateRowArpOctaves), whose sync level follows the song being loaded, else the
-///        current song (the ArpeggiatorSettings constructor).
+///        current song (the ArpeggiatorSettings constructor). It draws no note pattern: building plays leaves the
+///        patterns later arps draw as they were.
 [[nodiscard]] ArpeggiatorSettings new_row_arp(DrumType type);
 
 struct TrackTable;

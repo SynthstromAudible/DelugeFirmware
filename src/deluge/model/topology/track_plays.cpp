@@ -77,7 +77,7 @@ bool monitors(::Song& song, const ::Output& audio, const ::Output& output) {
 } // namespace
 
 ArpeggiatorSettings new_row_arp(DrumType type) {
-	ArpeggiatorSettings arp;
+	ArpeggiatorSettings arp{ArpeggiatorSettings::UndrawnPattern{}};
 	if (type == DrumType::GATE) {
 		arp.numOctaves = kGateRowArpOctaves;
 	}

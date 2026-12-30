@@ -70,7 +70,11 @@ int32_t random_amount(uint32_t value, int32_t range) {
 }
 } // namespace
 
-ArpeggiatorSettings::ArpeggiatorSettings() {
+ArpeggiatorSettings::ArpeggiatorSettings() : ArpeggiatorSettings(UndrawnPattern{}) {
+	generateNewNotePattern();
+}
+
+ArpeggiatorSettings::ArpeggiatorSettings(UndrawnPattern) {
 
 	// I'm so sorry, this is incredibly ugly, but in order to decide the default sync level, we have to look at the
 	// current song, or even better the one being preloaded. Default sync level is used obviously for the default synth
@@ -98,8 +102,6 @@ ArpeggiatorSettings::ArpeggiatorSettings() {
 	lockedSpreadVelocityValues.fill(0);
 	lockedSpreadGateValues.fill(0);
 	lockedSpreadOctaveValues.fill(0);
-
-	generateNewNotePattern();
 }
 
 ArpeggiatorForDrum::ArpeggiatorForDrum() {

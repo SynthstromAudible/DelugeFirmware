@@ -26,6 +26,7 @@
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "util/render_model_writes.h"
+#include "util/synth_noise.h"
 
 #include "support/card_access.h"
 #include "support/current_song.h"
@@ -156,6 +157,20 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		const deluge::model::OutputPlays built = plays_from_records(*f.song, midi);
 		expect(std::tuple{built.channel, built.collapse_mpe}).to_equal(std::tuple{6, false});
 		expect(built).to_equal(plays_from_engine(midi));
+	});
+
+	it("builds a kit row's plays without drawing an arp pattern", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		const auto drawn = [] {
+			ArpeggiatorSettings arp;
+			return arp.notePattern;
+		};
+		deluge::seed_pattern_noise(7);
+		const auto alone = drawn();
+		deluge::seed_pattern_noise(7);
+		static_cast<void>(plays_from_records(*gate));
+		expect(drawn()).to_equal(alone);
 	});
 
 	it("derives the CV modes the engine plays", _ {
