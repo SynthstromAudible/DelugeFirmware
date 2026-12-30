@@ -16,8 +16,8 @@ templates (+57.8 KB), against −18.2 KB of exception handling and RTTI and −5
   The heap starts after the C++ constructor list, which ends the image (see [Applied](#applied)), and rza1l-hal
   ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at
   least `__sram_heap_floor` (100 KiB; 80 KiB for an image that is never shipped, `build/device.rs`). The heap fills
-  at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed, not memory: 110,448 B at
-  `6797876da`. The audit below predates that layout: there, the HAL
+  at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed, not memory: 131,248 B on
+  2026-12-30. The audit below predates that layout: there, the HAL
   started the heap at the image end rounded up to 64 KB, the image had to end at or below `0x202E0000`, and headroom
   was `0x202E0000 - __exidx_end`. `./dbt test device-image` builds the shipping image as `dbt build relwithdebinfo`
   does and prints its heap and the margin over the floor; it is a pr-tier gate, so a change that grows SRAM past the
@@ -266,7 +266,8 @@ Rust levers:
   [Applied](#applied)).
 - Move the shared path-walk and directory-entry helpers out of line (`#[inline(never)]` on non-async helpers, or one
   shared future), so the tasks stop each carrying a copy (*not measured*).
-- Make the `.data` tables (`HANDLES`, `TASK_FILES`, `REGISTRY`) zero-initialised or move them to SDRAM.
+- Make the `.data` tables (`HANDLES`, `TASK_FILES`) zero-initialised or move them to SDRAM, as `REGISTRY` is (see
+  [Applied](#applied)).
 - `bench_park` is spawned behind a runtime check (`bench_ran`), so non-bench images carry it (1.9 KB plus its task
   pool). A `cfg` gate drops it.
 
@@ -292,6 +293,17 @@ steps 1 and 2 below except moving the sample-stream `REGISTRY`:
 - `bench_park` compiled only into `DELUGE_DSP_BENCH` images (`cfg(dsp_bench)`, read from the CMake cache).
 - The storage channels' state and the efatfs mount's tables in SDRAM, by v0-mangled module path in
   `linker/sdram_sections.x`. The fragment is passed before rza1-rt's `link.x`, so its patterns win.
+- The sample-stream slot table (`deluge_storage_stream`'s `REGISTRY`, 12,296 B of `.data`) and the futures of the
+  USB host's supervisor, hub and MIDI device tasks, the USB session task and the OLED render task (their embassy task
+  pools, 12,520 B of `.bss`) in SDRAM, by v0-mangled path in `linker/sdram_sections.x`: SRAM heap 106,400 →
+  131,248 B (2026-12-30). Each may move because no interrupt and no audio tier touches it and no DMA reads or writes
+  it: the USB host receives through rza1-hal's static bounce buffers, isochronous audio through its static scratch
+  buffers, bulk MIDI by FIFO reads, and the OLED through an uncached staging copy. The streaming fill looks a
+  handle up in `REGISTRY` once per read, as it does the efatfs tables. Each moved static sits between its own
+  boundary symbols, ASSERTed at about half its size, so a rename that stops a pattern matching fails the link.
+  A Rust static's pattern must name its own path; a crate-wide glob such as `*11usb_classes*` also matches generics
+  of other crates that the crate instantiated first (v0 appends the instantiating crate), such as
+  `log::__private_api::log`, which the boot and the streaming tier call.
 - The SDRAM heap starts at `__sdram_static_end`, the end of all static SDRAM content, whatever the section order.
 - The setting descriptor and name tables (their rows, extras, conditions and choice words) in SDRAM: every C++
   `menu_tables` inline namespace's `.rodata`, matched in `linker/sdram_sections.x`. A menu or an Edit reads them, never

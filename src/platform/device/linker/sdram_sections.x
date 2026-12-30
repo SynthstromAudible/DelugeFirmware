@@ -44,6 +44,27 @@ SECTIONS {
          * SRAM, which shows as lost headroom, never as a fault. */
         *(.bss._RNv*22deluge_platform_device7channel*)
         *(.bss._RNv*22deluge_platform_device7storage6efatfs6device*)
+        /* The USB and OLED tasks' futures (the embassy task pools of the USB host's supervisor, hub and MIDI device
+         * tasks, the USB session task and the OLED render task). Only their own thread-mode tasks touch them: no
+         * interrupt and no audio or streaming tier does, and none is a DMA target (the USB host receives through
+         * rza1-hal's static RX_BOUNCE, isochronous audio through its static IN_SCRATCH and OUT_SCRATCH, bulk MIDI by
+         * FIFO reads, the OLED through an uncached staging copy). As the storage channels' pools above. Matched by
+         * the task's v0-mangled path; the ASSERTs below fail the link if a rename stops a pattern matching. */
+        __sdram_usb_host_supervisor_pool_start = .;
+        *(.bss._RNv*10deluge_bsp3usb4host7runtime19usb_host_supervisor4POOL)
+        __sdram_usb_host_supervisor_pool_end = .;
+        __sdram_usb_hub_pool_start = .;
+        *(.bss._RNv*10deluge_bsp3usb4host7runtime8hub_task4POOL)
+        __sdram_usb_hub_pool_end = .;
+        __sdram_usb_midi_device_pool_start = .;
+        *(.bss._RNv*10deluge_bsp3usb4host7runtime16midi_device_task4POOL)
+        __sdram_usb_midi_device_pool_end = .;
+        __sdram_usb_task_pool_start = .;
+        *(.bss._RNv*22deluge_platform_device11peripherals3usb8usb_task4POOL)
+        __sdram_usb_task_pool_end = .;
+        __sdram_oled_render_pool_start = .;
+        *(.bss._RNv*22deluge_platform_device11peripherals7display11oled_render4POOL)
+        __sdram_oled_render_pool_end = .;
         /* The libraries scripts/layers.toml's [[placement]] table places in SDRAM: their zero-initialised data,
          * which their own tier touches after the boot has zeroed this region. */
         /* BEGIN placement bss */
@@ -198,6 +219,12 @@ SECTIONS {
         *(.sdram_rodata .sdram_rodata*)
         /* The efatfs mount's initialised tables (open handles, the mounted volume); as above. */
         *(.data._RNv*22deluge_platform_device7storage6efatfs6device*)
+        /* The open streams' slot table (deluge_storage_stream's registry, about 12 KB of .data: an empty slot is not
+         * zero). Open, close and the setters run on the main and load tiers, and the streaming fill looks a handle up
+         * once per read, as it does the efatfs tables above; never the audio interrupt, and no DMA reads it. */
+        __sdram_stream_registry_start = .;
+        *(.data._RNv*21deluge_storage_stream8registry8REGISTRY)
+        __sdram_stream_registry_end = .;
         /* The setting descriptor and name tables, with their extras and conditions: every C++
          * `menu_tables` namespace's read-only data. A menu or an Edit reads them, never the audio
          * tier or an interrupt. Matched by the namespace in the mangled name, so a rename returns
@@ -261,6 +288,20 @@ SECTIONS {
      * matches them and they sit in SRAM's .rodata. */
     ASSERT(__menu_tables_end - __menu_tables_start > 8192,
            "sdram_sections.x: the setting tables fell back to SRAM (no menu_tables data in .sdram_init)")
+    /* The Rust statics moved to SDRAM by path, each ASSERTed at about half its size: far less means a rename stopped
+     * its pattern matching and it sits in SRAM again. */
+    ASSERT(__sdram_stream_registry_end - __sdram_stream_registry_start > 8192,
+           "sdram_sections.x: deluge_storage_stream's REGISTRY fell back to SRAM (its .data pattern matches nothing)")
+    ASSERT(__sdram_usb_host_supervisor_pool_end - __sdram_usb_host_supervisor_pool_start > 1536,
+           "sdram_sections.x: the USB host supervisor's task pool fell back to SRAM (its .bss pattern matches nothing)")
+    ASSERT(__sdram_usb_hub_pool_end - __sdram_usb_hub_pool_start > 1536,
+           "sdram_sections.x: the USB hub task's pool fell back to SRAM (its .bss pattern matches nothing)")
+    ASSERT(__sdram_usb_midi_device_pool_end - __sdram_usb_midi_device_pool_start > 1536,
+           "sdram_sections.x: the USB MIDI device task's pool fell back to SRAM (its .bss pattern matches nothing)")
+    ASSERT(__sdram_usb_task_pool_end - __sdram_usb_task_pool_start > 512,
+           "sdram_sections.x: the USB session task's pool fell back to SRAM (its .bss pattern matches nothing)")
+    ASSERT(__sdram_oled_render_pool_end - __sdram_oled_render_pool_start > 384,
+           "sdram_sections.x: the OLED render task's pool fell back to SRAM (its .bss pattern matches nothing)")
 
     /* The placed libraries' minimum sizes (scripts/layers.toml [[placement]]): far less means a rename stopped a
      * pattern matching and the library sits in SRAM. */
