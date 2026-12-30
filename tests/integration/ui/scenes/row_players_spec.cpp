@@ -12,17 +12,21 @@
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/row_mute.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/live_note.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/row_player.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "storage/flash_storage.h"
 #include "util/render_model_writes.h"
 
 #include "support/row_playing.h"
@@ -83,6 +87,48 @@ InstrumentClip& second_clip(spec::SongFixture& f) {
 		}
 	}
 	return *f.clip;
+}
+
+/// @brief @p f's clip active on its instrument and armed, live notes recorded quantized at @p level for the scope.
+class RecordingLive {
+public:
+	RecordingLive(spec::SongFixture& f, uint8_t level) : f_{f}, saved_{FlashStorage::recordQuantizeLevel} {
+		FlashStorage::recordQuantizeLevel = level;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		static_cast<void>(f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+		                                              PgmChangeSend::NEVER));
+		f.clip->armedForRecording = true;
+	}
+	RecordingLive(const RecordingLive&) = delete;
+	RecordingLive& operator=(const RecordingLive&) = delete;
+	~RecordingLive() {
+		f_.clip->armedForRecording = false;
+		FlashStorage::recordQuantizeLevel = saved_;
+	}
+
+	/// @return The ticks between the quantize grid's lines, as recording a note reckons them.
+	[[nodiscard]] int32_t grid() const {
+		const int32_t triplets = f_.song->persistentView.tripletsOn ? 4 : 3;
+		return triplets << (8 + f_.song->getInputTickMagnitude() - FlashStorage::recordQuantizeLevel);
+	}
+
+private:
+	spec::SongFixture& f_;
+	uint8_t saved_;
+};
+
+/// Presses (@p on) or lifts @p y on @p f's instrument as a MIDI keyboard does, recorded where the instrument records.
+void live_note(spec::SongFixture& f, int32_t y, bool on) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+	auto& instrument = *static_cast<MelodicInstrument*>(f.instrument);
+	if (on) {
+		static_cast<void>(deluge::model::live_note::melodic_on(*stack, instrument, y,
+		                                                       deluge::model::live_note::NoteOn{.velocity = 90}, true));
+	}
+	else {
+		deluge::model::live_note::melodic_off(*stack, instrument, y, 64, true);
+	}
 }
 
 } // namespace
@@ -421,6 +467,26 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const AudioExcludedSection held; // the players are read held: the render may be rewriting them
 		const deluge::players::RowPlayer* player = f.clip->player().find(*made);
 		expect(player != nullptr ? player->id : NoteRowId{}).to_equal(*made->heard_row_id());
+	});
+
+	it("tells a playing row to pass over a note recorded live at the next grid line, writing its player held", ${
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(384);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24);
+		settled(f);
+		const RecordingLive recording{f, 5};
+		const int32_t grid = recording.grid();
+		const Playing playing{f};
+		playbackHandler.recording = RecordingMode::NORMAL;
+		play_until(2 * grid + (3 * grid / 4)); // past the grid's middle: the note is placed at the next line
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		live_note(f, 60, true);
+		live_note(f, 60, false); // lifted before the line: the note's end is not recorded there
+		const uint32_t ignored = deluge::players::row_ignore_note_ons_before(*f.clip, *row);
+		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(std::tuple{ignored, writes_unheld}).to_equal(std::tuple{static_cast<uint32_t>(3 * grid + 1), 0u});
 	});
 
 	it("knows a publishing gone with its song from one that lives", _ {
