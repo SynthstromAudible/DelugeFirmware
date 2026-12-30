@@ -270,6 +270,7 @@ unsafe extern "C" {
     fn deluge_render_clip_field_reads() -> u32;
     fn deluge_render_clip_list_reads() -> u32;
     fn deluge_render_output_list_reads() -> u32;
+    fn deluge_render_settings_read_faults() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -927,6 +928,16 @@ fn hard_exit(mut code: i32) -> ! {
     println!("RENDER-CLIP-FIELD-READ n={clip_fields}");
     println!("RENDER-CLIP-LIST-READ n={clip_lists}");
     println!("RENDER-OUTPUT-LIST-READ n={outputs}");
+    // Reads the render made of the song's settings record, which it reads only as the song published them
+    // (`model/song/settings_publication.h`): any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_settings_reads = unsafe { deluge_render_settings_read_faults() };
+    if render_settings_reads != 0 {
+        println!("RENDER-SETTINGS-READ n={render_settings_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
     // Objects retired while the published topology snapshot still named them: one could be freed before the snapshot
     // (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.

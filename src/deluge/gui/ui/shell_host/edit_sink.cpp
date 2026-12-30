@@ -82,7 +82,6 @@
 #include "ui/scenes/bind/target.h"
 
 #include "base/error.h"
-#include "effects/state.h"
 #include "gui/ui_log.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/display_mapping.h"
@@ -479,7 +478,7 @@ void HostEditSink::set_song_threshold_recording(int32_t mode) {
 }
 
 void HostEditSink::set_reverb_sidechain_sync_type(plugin::SyncType type) {
-	AudioEngine::reverbSidechainSettings.sync_type = type;
+	AudioEngine::reverbSidechainSyncType = type; // the next pass's settings part carries it to the render
 }
 
 bool HostEditSink::write(const WriteRequest& request) {

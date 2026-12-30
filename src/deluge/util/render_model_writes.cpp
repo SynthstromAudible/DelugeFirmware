@@ -21,6 +21,38 @@ std::atomic<void (*)()> row_read_hook_{nullptr};
 std::atomic<uint32_t> clip_field_reads_{0};
 std::atomic<uint32_t> clip_list_reads_{0};
 std::atomic<uint32_t> output_list_reads_{0};
+std::atomic<uint32_t> settings_reads_{0};
+std::atomic<uint32_t> settings_read_faults_{0};
+std::atomic<void (*)()> settings_read_hook_{nullptr};
+
+/// @brief A render read counted in @p reads, and in @p faults outside a probe, running @p hook there (@p fail on a
+///        device image).
+/// @return Whether the caller reads the published value.
+template <class Fail>
+bool note_record_read([[maybe_unused]] std::atomic<uint32_t>& reads, [[maybe_unused]] std::atomic<uint32_t>& faults,
+                      [[maybe_unused]] std::atomic<void (*)()>& hook, [[maybe_unused]] Fail fail) {
+	if (!memory::onRenderTier()) {
+		return false;
+	}
+#if ALPHA_OR_BETA_VERSION
+	reads.fetch_add(1, std::memory_order_relaxed);
+	if (read_probes_.load(std::memory_order_relaxed) != 0) {
+		return false; // a read made on purpose: of the model
+	}
+	if (published_probes_.load(std::memory_order_relaxed) != 0) {
+		return true; // a read made on purpose: of what a fault reads
+	}
+	faults.fetch_add(1, std::memory_order_relaxed);
+#if defined(DELUGE_HOST)
+	if (void (*run)() = hook.load(std::memory_order_relaxed); run != nullptr) {
+		run();
+	}
+#else
+	fail();
+#endif
+#endif
+	return true;
+}
 } // namespace
 
 namespace detail {
@@ -50,27 +82,24 @@ RenderReads render_reads() noexcept {
 }
 
 bool note_row_record_read() {
-	if (!memory::onRenderTier()) {
-		return false;
-	}
-#if ALPHA_OR_BETA_VERSION
-	row_reads_.fetch_add(1, std::memory_order_relaxed);
-	if (read_probes_.load(std::memory_order_relaxed) != 0) {
-		return false; // a read made on purpose: of the model
-	}
-	if (published_probes_.load(std::memory_order_relaxed) != 0) {
-		return true; // a read made on purpose: of what a fault reads
-	}
-	row_read_faults_.fetch_add(1, std::memory_order_relaxed);
-#if defined(DELUGE_HOST)
-	if (void (*hook)() = row_read_hook_.load(std::memory_order_relaxed); hook != nullptr) {
-		hook();
-	}
-#else
-	contract::fail("E485"_f);
-#endif
-#endif
-	return true;
+	return note_record_read(row_reads_, row_read_faults_, row_read_hook_, [] { contract::fail("E485"_f); });
+}
+
+bool note_settings_record_read() {
+	return note_record_read(settings_reads_, settings_read_faults_, settings_read_hook_,
+	                        [] { contract::fail("E492"_f); });
+}
+
+uint32_t render_settings_read_faults() {
+	return settings_read_faults_.load(std::memory_order_relaxed);
+}
+
+uint32_t render_settings_reads() {
+	return settings_reads_.load(std::memory_order_relaxed);
+}
+
+void set_settings_read_hook(void (*hook)()) noexcept {
+	settings_read_hook_.store(hook, std::memory_order_relaxed);
 }
 
 uint32_t render_row_read_faults() {
@@ -159,6 +188,10 @@ extern "C" uint32_t deluge_render_output_list_reads(void) {
 
 extern "C" uint32_t deluge_render_row_read_faults(void) {
 	return deluge::render_row_read_faults();
+}
+
+extern "C" uint32_t deluge_render_settings_read_faults(void) {
+	return deluge::render_settings_read_faults();
 }
 
 extern "C" uint32_t deluge_render_note_row_faults(void) {

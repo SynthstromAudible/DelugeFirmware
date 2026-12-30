@@ -145,6 +145,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "harness/streaming_underrun.h"
+#include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -596,6 +597,12 @@ void readReverbSwitches() {
 	}
 }
 
+/// @brief The render plays @p knobs from its next block, as the take of the write's settings part makes it play them.
+void play_knobs(const deluge::project::ReverbSettings& knobs) {
+	AudioExcludedSection section;
+	AudioEngine::playReverbSettings(knobs, AudioEngine::reverbSidechainSyncType);
+}
+
 /// Apply @p switched to the current song's reverb as its menu does, at render block @p block.
 void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	// The record written as the menu's SetSetting writes it; the engine takes it below, as the menu's projection does
@@ -610,23 +617,23 @@ void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	}
 	else if (s == "room") {
 		knobs.room_size = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "damping") {
 		knobs.damping = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "width") {
 		knobs.width = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "hpf") {
 		knobs.hpf = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "lpf") {
 		knobs.lpf = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else {
 		return;

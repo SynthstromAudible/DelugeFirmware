@@ -305,7 +305,8 @@ Song* loadSong(std::string_view text, FILE* err) {
 	}
 	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
-	AudioEngine::getReverbParamsFromSong(song);
+	// Its reverb's knobs came with its settings part at the promote; the model is rebuilt here, as at a swap
+	AudioEngine::setReverbModel(static_cast<deluge::effects::ReverbModel>(song->settings().reverb.model));
 	return song;
 }
 

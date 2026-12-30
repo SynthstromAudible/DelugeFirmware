@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/row_publication.h"
+#include "model/song/settings_publication.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -38,7 +39,7 @@ namespace {
 
 /// The retires staging a batch with its topology snapshot and track table can make: for each slot, its displaced and
 /// its waiting value, and the current value a take may displace first.
-constexpr std::size_t kBatchRetireRoom = 9;
+constexpr std::size_t kBatchRetireRoom = 12;
 
 [[nodiscard]] project::ClipId clip_id_of(const InstrumentClip& clip) {
 	return static_cast<project::ClipId>(clip.id());
@@ -181,6 +182,10 @@ bool RowPublishing::publish(::Song& song) {
 	// Parts held for a song no longer current are never staged with this one's batch
 	drop_held_topology_not_of(song);
 	drop_held_tracks_not_of(song);
+	drop_held_settings_not_of(song);
+	if (&song == currentSong) {
+		hold_settings(song); // a song not yet current gets its part in the incoming slot, at its arm
+	}
 	if (all_marked_) {
 		changed_.clear();
 		for_each_instrument_clip(song, [&](InstrumentClip& clip) { changed_.push_back({.clip = clip_id_of(clip)}); });
@@ -195,7 +200,8 @@ bool RowPublishing::publish(::Song& song) {
 	// stay held for a pass after it
 	const bool topology = held_topology_for(song) && topology_slot_free_for(song);
 	const bool tracks = held_tracks_for(song) && tracks_slot_free_for(song);
-	const bool parts = topology || tracks;
+	const bool settings = held_settings_for(song) && settings_slot_free_for(song);
+	const bool parts = topology || tracks || settings;
 	if (changed_.empty() && !parts) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
@@ -241,6 +247,9 @@ bool RowPublishing::publish(::Song& song) {
 			if (tracks) {
 				reserve_held_tracks();
 			}
+			if (settings) {
+				reserve_held_settings();
+			}
 		}
 	} catch (...) {
 		// Nothing handed over: the tables go with the batch, and every change waits for the next pass
@@ -261,6 +270,9 @@ bool RowPublishing::publish(::Song& song) {
 	}
 	if (tracks) {
 		batch->tracks = stage_held_tracks();
+	}
+	if (settings) {
+		batch->settings = stage_held_settings();
 	}
 	const RowBatch* staged = batch.get();
 	batch_.stage(decltype(batch_)::Owned{batch.release()});
@@ -292,6 +304,7 @@ void RowPublishing::gone(InstrumentClip& clip) {
 	}
 	const bool topology = staged->topology_generation.has_value();
 	const bool tracks = staged->tracks;
+	const bool settings = staged->settings;
 	batch_.reserve_stage();
 	batch_.discard_staged(); // a take that won the race left nothing staged: the clip is still alive for it
 	if (batch_.current() == staged) {
@@ -303,6 +316,9 @@ void RowPublishing::gone(InstrumentClip& clip) {
 	}
 	if (tracks) {
 		discard_staged_tracks();
+	}
+	if (settings) {
+		discard_staged_settings();
 	}
 }
 
@@ -324,10 +340,14 @@ void RowPublishing::settle_staged(::Song& song, const void* leaving) noexcept {
 		if (leaving == nullptr) {
 			drop_held_topology();
 			drop_held_tracks();
+			drop_held_settings();
 		}
 		else {
 			drop_held_topology_naming(leaving);
 			drop_held_tracks_naming(leaving);
+			if (leaving == &song) {
+				drop_held_settings();
+			}
 		}
 	}
 }

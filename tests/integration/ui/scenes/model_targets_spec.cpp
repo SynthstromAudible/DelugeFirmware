@@ -135,7 +135,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		write(song_root(*f.song), SettingGroupId::SONG, "reverb/roomSize", 25);
 		expect(recorded(*f.song, {SettingGroupId::SONG, deluge::project::SongAddress{}}, "reverb/roomSize"))
 		    .to_equal(stored_text(SettingGroupId::SONG, "reverb/roomSize", 25));
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 	});
 
 	it("writes a CV track's second source onto the record and the instrument", _ {

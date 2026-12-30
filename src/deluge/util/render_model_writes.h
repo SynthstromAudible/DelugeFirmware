@@ -74,15 +74,36 @@ uint32_t render_row_read_faults();
 ///        notes its site); null for none.
 void set_row_read_hook(void (*hook)()) noexcept;
 
-/// @brief [task] Marks the render's row-record reads made in its lifetime as deliberate: a check holding the render's
-///        tables to the model, or a spec probing the fault. They count in render_row_reads(), not in
-///        render_row_read_faults(), and run no hook.
+/// @brief [task] [audio] Notes a read of the song's settings record, faulted when the caller is on the render tier: the
+///        render reads the settings only as the song published them (model/song/settings_publication.h). Outside a
+///        RenderReadProbe the fault runs the settings-read hook, and an ALPHA_OR_BETA_VERSION device image fails on it
+///        (E492); every image reads the published settings instead.
+/// @return Whether the read is a fault, so the caller reads the published settings instead (the record where the song
+///         has published none); a read probed for the model reads the model.
+[[nodiscard]] bool note_settings_record_read();
+
+/// @brief [task] The render's reads of the song's settings record since boot outside any RenderReadProbe: each is a
+///        fault.
+/// @return The count.
+uint32_t render_settings_read_faults();
+
+/// @brief [task] The render's reads of the song's settings record since boot, probed ones included.
+/// @return The count.
+uint32_t render_settings_reads();
+
+/// @brief [task] Has @p hook run at each render read of the song's settings record outside a RenderReadProbe (the
+///        scene audit notes its site); null for none.
+void set_settings_read_hook(void (*hook)()) noexcept;
+
+/// @brief [task] Marks the render's row-record and settings-record reads made in its lifetime as deliberate: a check
+///        holding the render's tables to the model, or a spec probing the fault. They count in render_row_reads()
+///        (render_settings_reads()), not in render_row_read_faults() (render_settings_read_faults()), and run no hook.
 class RenderReadProbe {
 public:
 	/// What a probed read reads.
 	enum class Reads : uint8_t {
 		Model,     ///< the model's record, as a check holding the render to the model needs
-		Published, ///< what a faulted read reads: the published row
+		Published, ///< what a faulted read reads: the published row, or the published settings
 	};
 	explicit RenderReadProbe(Reads reads = Reads::Model);
 	~RenderReadProbe();
@@ -165,6 +186,10 @@ extern "C" uint32_t deluge_render_clip_list_reads(void);
 
 /// @brief [task] render_reads().outputs, for the harness: reported, not judged.
 extern "C" uint32_t deluge_render_output_list_reads(void);
+
+/// @brief [task] render_settings_read_faults(), for the harness and the scene audit: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_settings_read_faults(void);
 
 /// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.

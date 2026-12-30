@@ -75,6 +75,8 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 		return StructuralContainer::LANE_NODES;
 	case ModelEdit::RowRecord:
 		return StructuralContainer::ROW_RECORD;
+	case ModelEdit::Settings:
+		return StructuralContainer::SETTINGS_RECORD;
 	case ModelEdit::Nodes:
 	case ModelEdit::Records:
 		break;
@@ -92,7 +94,7 @@ constexpr bool holdsRender(project::ModelEdit kind) {
 static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
-              && !holdsRender(project::ModelEdit::RowRecord));
+              && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings));
 
 } // namespace deluge::bridge
 
@@ -201,6 +203,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::LaneNodes:
 	case ModelEdit::Records:
 	case ModelEdit::RowRecord:
+	case ModelEdit::Settings:
 		break;
 	}
 	deluge::noteStructuralEdit(deluge::bridge::containerOf(edit));

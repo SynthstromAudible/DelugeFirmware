@@ -906,6 +906,10 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/song/output_pool.h" = "all"
 "src/deluge/model/song/reverb_presets.cpp" = ["ui-scenes-spec"]
 "src/deluge/model/song/reverb_presets.h" = ["ui-scenes-spec"]
+"src/deluge/model/song/settings_publication.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/song/settings_publication.h" = "all"
+"src/deluge/model/song/settings_publication_render.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/song/settings_publication_slot.h" = "all"
 "src/deluge/model/song/song.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/song/song.h" = "all"
 "src/deluge/model/song/song_view_state.h" = "all"
@@ -3288,6 +3292,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/setting_descriptors_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/setting_names_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/setting_undo_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/settings_publication_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/shell_root_view_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/shortcuts_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/slicer_behaviour_spec.cpp" = ["ui-scenes-spec"]
