@@ -54,6 +54,37 @@ static int dxNoteToFreq(int note) {
 	return base + step * note;
 }
 
+static const uint8_t op_param_limits[21] = {
+    99, 99, 99, 99, 99, 99, 99, 99, // 0-7: envelope
+    99, 99, 99, 3,  3,              // 8 - 12: curve
+    7,  3,  7,                      // 13-15: scaling and sensivitity
+    99,                             // 16: level
+    1,                              // 17: mode: ratio/fixed
+    31, 99, 14                      // 18-20: tuning
+};
+
+static const uint8_t global_param_limits[] = {
+    // starts at 6*21 = 126
+    99, 99, 99, 99, 99, 99, 99, 99, // 126-133: pitch envelope
+    31,                             // 134: algorithm
+    7,                              // 135: feedback
+    1,                              // 136: sync
+    99, 99, 99, 99,                 // 137-140: LFO speed, delay, pmd, amd
+    1,                              // 141: lfo sync,
+    5,                              // 142: lfo waveform,
+    7,                              // 143: lfo mod sense pitch
+};
+
+uint8_t dxParamLimit(int param) {
+	return param < 6 * 21 ? op_param_limits[param % 21] : global_param_limits[param - 6 * 21];
+}
+
+void limitDxParams(std::span<uint8_t> params) {
+	for (int param = 0; param < 144; param++) {
+		params[param] = min(params[param], dxParamLimit(param));
+	}
+}
+
 DxPatch::DxPatch() {
 	memcpy(params, init_voice, sizeof params);
 	// amp_mod = 0;

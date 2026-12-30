@@ -70,29 +70,6 @@ void DxParam::setValue(int val) {
 	soundEditor.currentSound->sources[0].dxPatchChanged = true;
 }
 
-// inclusive limits, per operator
-static int upper_limit_op_param[21] = {
-    99, 99, 99, 99, 99, 99, 99, 99, // 0-7: envelope
-    99, 99, 99, 3,  3,              // 8 - 12: curve
-    7,  3,  7,                      // 13-15: scaling and sensivitity
-    99,                             // 16: level
-    1,                              // 17: mode: ratio/fixed
-    31, 99, 14                      // 18-20: tuning
-};
-
-static const int kNumGlobalParams = 18;
-static int upper_limit_global_param[kNumGlobalParams] = {
-    // starts at 6*21 = 126
-    99, 99, 99, 99, 99, 99, 99, 99, // 126-133: pitch envelope
-    31,                             // 134: algorithm
-    7,                              // 135: feedback
-    1,                              // 136: sync
-    99, 99, 99, 99,                 // 137-140: LFO speed, delay, pmd, amd
-    1,                              // 141: lfo sync,
-    4,                              // 142: lfo waveform,
-    7,                              // lfo mod sense pitch
-};
-
 void DxParam::readValueAgain() {
 	patch = soundEditor.currentSound->sources[0].ensureDxPatch();
 	displayValue = getValue();
@@ -105,7 +82,7 @@ void DxParam::readValueAgain() {
 	int op = param / 21;
 	int idx = param % 21;
 	if (0 <= param && param < 6 * 21) {
-		upper_limit = upper_limit_op_param[idx];
+		upper_limit = dxParamLimit(param);
 
 		y = 7 - op;
 		if (idx < 8) {
@@ -122,9 +99,9 @@ void DxParam::readValueAgain() {
 		}
 		flash_row = 7 - op;
 	}
-	else if (param >= 6 * 21 && idx < kNumGlobalParams) {
-		// global param
-		upper_limit = upper_limit_global_param[idx];
+	else if (param >= 6 * 21 && param <= MAX_PARAM_IDX) {
+		// global param. The LFO's sample and hold waveform (5) isn't implemented, so it isn't offered.
+		upper_limit = param == 142 ? 4 : dxParamLimit(param);
 	}
 
 	blink_next = false;

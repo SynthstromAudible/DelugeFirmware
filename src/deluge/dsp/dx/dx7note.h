@@ -28,12 +28,19 @@
 #include "fm_core.h"
 #include "pitchenv.h"
 #include <memory>
+#include <span>
 
 struct VoiceStatus {
 	uint32_t amp[6];
 	char ampStep[6];
 	char pitchStep;
 };
+
+/// The highest value of one of a patch's params, 0 to 143
+uint8_t dxParamLimit(int param);
+/// Limits a patch's params to what the engine takes. Whatever loads one from a file calls this: the engine looks things
+/// up in tables by them.
+void limitDxParams(std::span<uint8_t> params);
 
 class DxPatch {
 public:
