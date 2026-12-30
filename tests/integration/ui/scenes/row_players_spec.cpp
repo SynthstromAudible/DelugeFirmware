@@ -11,6 +11,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/row_mute.h"
+#include "model/edits/runtime_follow_ups.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
@@ -18,6 +19,7 @@
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/players/active_clip_sets.h"
@@ -116,6 +118,29 @@ private:
 	spec::SongFixture& f_;
 	uint8_t saved_;
 };
+
+/// @brief CatchNotes as @p on says, for the scope.
+class CatchingNotes {
+public:
+	explicit CatchingNotes(bool on) : saved_{runtimeFeatureSettings.get(RuntimeFeatureSettingType::CatchNotes)} {
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::CatchNotes,
+		                           on ? RuntimeFeatureStateToggle::On : RuntimeFeatureStateToggle::Off);
+	}
+	CatchingNotes(const CatchingNotes&) = delete;
+	CatchingNotes& operator=(const CatchingNotes&) = delete;
+	~CatchingNotes() { runtimeFeatureSettings.set(RuntimeFeatureSettingType::CatchNotes, saved_); }
+
+private:
+	uint32_t saved_;
+};
+
+/// Whether @p row's player sounds a note, read held: the render may be rewriting it, and the observation it leaves
+/// for an unheld reader lags until its next block.
+bool sounding_held(InstrumentClip& clip, const NoteRow& row) {
+	const AudioExcludedSection held;
+	const deluge::players::RowPlayer* player = deluge::players::row_player_of(clip, row);
+	return player != nullptr && player->sounding();
+}
 
 /// Presses (@p on) or lifts @p y on @p f's instrument as a MIDI keyboard does, recorded where the instrument records.
 void live_note(spec::SongFixture& f, int32_t y, bool on) {
@@ -311,6 +336,37 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		play_until(40);
 		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
 		expect(note_ons_sent(60)).to_equal(1);
+	});
+
+	it("ends the note a row sounds when it is muted while its clip plays", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 96);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		static_cast<void>(notes_sent(60)); // its note-on
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
+		const NotesSent sent = notes_sent(60);
+		const bool sounding = sounding_held(*f.clip, *row);
+		expect(std::tuple{sent.ons, sent.offs, sounding, deluge::players::rowPlayWritesUnheld() - unheld})
+		    .to_equal(std::tuple{0, 1, false, 0u});
+	});
+
+	it("late-starts a note placed under the play position, its row sounding it, with CatchNotes on", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 200);
+		settled(f);
+		const CatchingNotes catching{true};
+		const Playing playing{f};
+		play_until(40);
+		add_note(*row, 38, 96); // begun two ticks before: within the lateness a MIDI note may start
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::runtime::note_placed(*f.song, *f.clip, *row, 38);
+		expect(std::tuple{note_ons_sent(60), sounding_held(*f.clip, *row), deluge::players::rowPlayWritesUnheld() - unheld})
+		    .to_equal(std::tuple{1, true, 0u});
 	});
 
 	it("ends a kit row's note on its own drum after the row moves", ${

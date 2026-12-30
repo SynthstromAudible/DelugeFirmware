@@ -22,6 +22,7 @@
 // does (players::render_walks_rows()) or off the render.
 
 #include "definitions.h"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/note/note.h"
 #include "model/note/note_vector.h"
@@ -74,6 +75,23 @@ namespace {
 bool plays_published(const ClipPlayer& player) {
 	return memory::onRenderTier() && !render_walks_rows(player.clip()) && player.reachable();
 }
+
+/// @brief The render held off for the scope where the caller is off it: a row's play state is the render's, and a
+///        claim of its player unheld goes nowhere (ClipPlayer::claim()), leaving the write to a scratch. On the render
+///        it holds nothing.
+class HeldOffRender {
+public:
+	HeldOffRender() {
+		if (!memory::onRenderTier()) {
+			section_.emplace();
+		}
+	}
+	HeldOffRender(const HeldOffRender&) = delete;
+	HeldOffRender& operator=(const HeldOffRender&) = delete;
+
+private:
+	std::optional<AudioExcludedSection> section_;
+};
 
 } // namespace
 
@@ -982,6 +1000,7 @@ void ClipPlayer::stop_row(ModelStackWithNoteRow& modelStack, PlayedRow& row, boo
 }
 
 void ClipPlayer::stop_row(ModelStackWithNoteRow& stack, NoteRow& row, bool sound_change, const Note* note) {
+	const HeldOffRender held;
 	RowPlayer scratch;
 	PlayedRow played = played_row(row, stack.noteRowId, scratch);
 	stop_row(stack, played, sound_change, note);
@@ -1073,6 +1092,7 @@ void ClipPlayer::late_start(ModelStackWithNoteRow& modelStack, PlayedRow& row, c
 }
 
 void ClipPlayer::late_start(ModelStackWithNoteRow& stack, NoteRow& row, const Note& note) {
+	const HeldOffRender held;
 	RowPlayer scratch;
 	PlayedRow played = played_row(row, stack.noteRowId, scratch);
 	late_start(stack, played, &note);
@@ -1159,12 +1179,14 @@ void ClipPlayer::resume_row(ModelStackWithNoteRow& modelStack, PlayedRow& row, b
 }
 
 void ClipPlayer::resume_row(ModelStackWithNoteRow& stack, NoteRow& row, bool may_make_sound) {
+	const HeldOffRender held;
 	RowPlayer scratch;
 	PlayedRow played = played_row(row, stack.noteRowId, scratch);
 	resume_row(stack, played, may_make_sound);
 }
 
 void ClipPlayer::resume_rows(ModelStackWithTimelineCounter& clip_stack, bool may_make_sound) {
+	const HeldOffRender held;
 	for_each_row([&](PlayedRow& row) {
 		if (!row.muted()) {
 			resume_row(*clip_stack.addNoteRow(row.stack_id, row.model), row, may_make_sound);
@@ -1174,6 +1196,7 @@ void ClipPlayer::resume_rows(ModelStackWithTimelineCounter& clip_stack, bool may
 }
 
 void ClipPlayer::stop_rows(ModelStackWithTimelineCounter& clip_stack, bool sound_change) {
+	const HeldOffRender held;
 	for_each_row([&](PlayedRow& row) { stop_row(*clip_stack.addNoteRow(row.stack_id, row.model), row, sound_change); });
 	observe();
 }
@@ -1198,6 +1221,7 @@ void ClipPlayer::advance_rows(int32_t ticks) {
 }
 
 void ClipPlayer::seek_rows(int32_t new_pos) {
+	const HeldOffRender held;
 	for_each_row([&](PlayedRow& row) { seek_row(row, new_pos); });
 	observe();
 }
@@ -1279,6 +1303,7 @@ void ClipPlayer::silently_resume(ModelStackWithNoteRow& /*stack*/, PlayedRow& ro
 }
 
 void ClipPlayer::silently_resume(ModelStackWithNoteRow& stack, NoteRow& row) {
+	const HeldOffRender held;
 	RowPlayer scratch;
 	PlayedRow played = played_row(row, stack.noteRowId, scratch);
 	silently_resume(stack, played);
@@ -1287,6 +1312,7 @@ void ClipPlayer::silently_resume(ModelStackWithNoteRow& stack, NoteRow& row) {
 // This gets called on the "unique" copy of the original NoteRow
 void ClipPlayer::resume_row_from_clone(ModelStackWithNoteRow& original_stack, NoteRow* original_row,
                                        ModelStackWithNoteRow& clone_stack, NoteRow& clone_row) {
+	const HeldOffRender held;
 	ClipPlayer& original = static_cast<InstrumentClip*>(original_stack.getTimelineCounter())->player();
 
 	const RowPlayer* clone_player = find(clone_row);
@@ -1309,6 +1335,7 @@ void ClipPlayer::resume_row_from_clone(ModelStackWithNoteRow& original_stack, No
 
 void ClipPlayer::resume_row_from_clone_at_y(ModelStackWithTimelineCounter& original_stack,
                                             ModelStackWithNoteRow& clone_stack, NoteRow& clone_row) {
+	const HeldOffRender held;
 	auto& original_clip = *static_cast<InstrumentClip*>(original_stack.getTimelineCounter());
 	ClipPlayer& original = original_clip.player();
 	const int32_t y = clone_row.y();
