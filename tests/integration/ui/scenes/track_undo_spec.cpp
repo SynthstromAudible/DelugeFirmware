@@ -408,6 +408,68 @@ describe track_undo("a new track, an undo step", $ {
 		expect(ids(*currentSong)).to_equal(before);
 	});
 
+	it("makes a hold's moves one step", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const std::vector<uint32_t> before = order();
+		expect(hold_and_turn(ar::track(0), 1, 2)).to_equal(2);
+		expect(ar::undo_depth()).to_equal(1);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(before);
+	});
+
+	it("makes a hold's moves after another gesture's step a step of their own", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		deluge::ui::scenes::bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		const TrackId held = ar::track(0);
+		expect(tracks.move_track(held, 1)).to_equal(true);
+		const std::vector<uint32_t> first = order();
+		Output* made = create_at(0);
+		expect(made).not_().to_be_null();
+		const std::vector<uint32_t> made_order = order();
+		expect(tracks.move_track(held, 1)).to_equal(true);
+		tracks.end_track_moves(held);
+		expect(ar::undo_depth()).to_equal(3);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(made_order);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(first);
+	});
+
+	it("makes the next hold's moves a step of its own once released", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		expect(hold_and_turn(ar::track(0), 1, 1)).to_equal(1);
+		const std::vector<uint32_t> first = order();
+		expect(hold_and_turn(ar::track(2), -1, 1)).to_equal(1);
+		expect(ar::undo_depth()).to_equal(2);
+		expect(undo()).to_equal(true);
+		expect(order()).to_equal(first);
+	});
+
+	it("takes the arranger back to its scroll before a hold's first move", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
+		scroll += 2; // a scroll of the hold's own, not the song's first
+		const int32_t before = scroll;
+		expect(hold_and_turn(ar::track(1), 1, 2)).to_equal(2);
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true);
+		expect(scroll).to_equal(before);
+	});
+
+	it("keeps the scroll of a hold's last move for its redo", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
+		expect(hold_and_turn(ar::track(1), 1, 2)).to_equal(2);
+		const int32_t after = scroll;
+		expect(actionLogger.revert(BEFORE, false, true)).to_equal(true);
+		expect(actionLogger.revert(AFTER, false, true)).to_equal(true);
+		expect(scroll).to_equal(after);
+	});
+
 	it("undoes an arranger track delete and the track is back at its place", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		Output* made = made_track();
