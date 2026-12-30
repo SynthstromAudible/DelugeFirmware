@@ -128,6 +128,7 @@ model/project_bridge/topology_bridge.cpp
 playback/tap_tempo.cpp
 hid/encoder_input.cpp
 model/note/row_publication.cpp
+model/note/row_params.cpp
 model/clip/instrument_clip_storage.cpp
 model/clip/instrument_clip_changes.cpp
 model/song/settings_publication.cpp

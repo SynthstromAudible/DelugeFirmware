@@ -21,6 +21,7 @@
 /// rebuilt, which the render takes at the top of a block: a block sees an operation's rows, lists and tracks whole,
 /// or none of them.
 
+#include "model/note/row_params.h"
 #include "processing/engines/render_domain.h"
 #include "project/doc_note_row.h"
 #include "project/shared.h"
@@ -160,10 +161,16 @@ public:
 	void retire_set(ParamCollection& set) noexcept;
 	/// @return How many retired sets wait for their batch.
 	[[nodiscard]] std::size_t sets_retiring() const noexcept;
+	/// @brief [interaction] @p box's row has gone: it is destroyed, its collections with it, once the render has taken
+	///        a batch handed over after now, whose tables name it no longer. It waits linked through itself
+	///        (RowParams::older_retired), so this allocates nothing and cannot fail.
+	void retire_params(RowParams& box) noexcept;
+	/// @return How many retired row params boxes wait for their batch.
+	[[nodiscard]] std::size_t params_retiring() const noexcept;
 
 private:
-	/// @brief [interaction] Destroys each retired set the render can reach no more: a batch handed over after it
-	///        went has been taken.
+	/// @brief [interaction] Destroys each retired set and row params box the render can reach no more: a batch
+	///        handed over after it went has been taken.
 	void reclaim_sets() noexcept;
 	/// @brief [interaction] Marks each row of a list the render does not walk whose expression set was made or dropped
 	///        since its clip's newest table named it: a set rides its row's entry. Walks only when some set changed.
@@ -176,6 +183,8 @@ private:
 	uint32_t sets_seen_{~0u};
 	/// The newest retired set, each linking to the one retired before it (ParamCollection::retire_link()).
 	ParamCollection* retiring_{};
+	/// The newest retired row params box, each linking to the one retired before it (RowParams::older_retired).
+	RowParams* retiring_params_{};
 	/// The publishings live now, each linking to the one made before it (is_live()); changed with the render held.
 	static inline RowPublishing* newest_live_{nullptr};
 	RowPublishing* older_live_{nullptr};

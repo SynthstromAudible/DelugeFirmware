@@ -26,6 +26,7 @@ import std.compat;
 #include "model/note/ahead_repeat.h"
 #include "model/note/note.h"
 #include "model/note/note_vector.h"
+#include "model/note/row_params.h"
 #include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
@@ -341,11 +342,14 @@ public:
 	bool hasIndependentPlayPos();
 
 	/// @return The row's params: its sound's for a kit row, its expression's for a melodic row.
-	[[nodiscard]] ParamManagerForTimeline& params() noexcept { return params_; }
-	[[nodiscard]] const ParamManagerForTimeline& params() const noexcept { return params_; }
+	[[nodiscard]] ParamManagerForTimeline& params() noexcept { return params_->manager; }
+	[[nodiscard]] const ParamManagerForTimeline& params() const noexcept { return params_->manager; }
+	/// @return The box the row's params live in: no row-list edit moves it (model::RowParams).
+	[[nodiscard]] deluge::model::RowParams& params_box() noexcept { return *params_.get(); }
 
 private:
-	ParamManagerForTimeline params_;
+	/// The row's params, in a box of their own: a move of the row hands the box over, and the box stays put.
+	deluge::model::RowParamsHandle params_;
 
 public:
 	/// A take's row with its own length repeats at its own end (deluge::modulation::catchUpArrangementTakes()).

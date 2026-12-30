@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/row_publication.h"
+#include "model/note/row_params.h"
 #include "model/song/settings_publication.h"
 #include "processing/players/clip_player.h"
 
@@ -62,6 +63,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 			continue; // a row bound to no record is published by none
 		}
 		const project::NoteRowId id = *record->row_id;
+		const_cast<NoteRow*>(row)->params_box().tabled_by = &owner; // a table may hold the box: it outlives the row
 		project::Shared<project::DocNoteRow> version;
 		if (!all && previous != nullptr && !std::ranges::contains(changed, id)) {
 			for (const ClipRows::Entry& entry : previous->rows) {
@@ -178,6 +180,17 @@ RowPublishing::~RowPublishing() {
 		ParamCollection* const set = std::exchange(retiring_, retiring_->retire_link().next);
 		destroy_row_set(*set); // the render plays this song no more
 	}
+	while (retiring_params_ != nullptr) {
+		destroy_row_params(*std::exchange(retiring_params_, retiring_params_->older_retired));
+	}
+}
+
+std::size_t RowPublishing::params_retiring() const noexcept {
+	std::size_t count = 0;
+	for (const RowParams* box = retiring_params_; box != nullptr; box = box->older_retired) {
+		++count;
+	}
+	return count;
 }
 
 std::size_t RowPublishing::sets_retiring() const noexcept {
@@ -193,7 +206,17 @@ void RowPublishing::reclaim_sets() noexcept {
 	if (current == nullptr) {
 		return;
 	}
-	// A batch is taken at a block's top: once the interaction tier sees it taken, no block reads a table it displaced
+	// A batch is taken at a block's top: once the interaction tier sees it taken, no block reads a table it displaced.
+	// The boxes go first: a box's expression set retires as its collections are destroyed, and waits for a later batch
+	for (RowParams** link = &retiring_params_; *link != nullptr;) {
+		RowParams* const box = *link;
+		if (current->serial < box->retire_after) {
+			link = &box->older_retired;
+			continue;
+		}
+		*link = box->older_retired;
+		destroy_row_params(*box);
+	}
 	for (ParamCollection** link = &retiring_; *link != nullptr;) {
 		ParamCollection* const set = *link;
 		if (current->serial < set->retire_link().after) {
