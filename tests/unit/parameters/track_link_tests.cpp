@@ -4112,6 +4112,42 @@ TEST(TrackLinkTests, ChangingIntoAnotherModeAddsNoPhysicalCables) {
 	CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
 }
 
+// Leaving the physical mode takes its cables and params with it, with Track Link in every clip sharing the sound, and
+// without it in the edited one: a resonator's full level would be full modulation in FM. The sound's other cables stay.
+TEST(TrackLinkTests, LeavingThePhysicalModeLeavesNoneOfItsPatching) {
+	// Linked on entering and not on leaving is as a preset saved in the physical mode, its cables being the preset's
+	for (const auto [linked_entering, linked_leaving] :
+	     {std::pair{true, true}, std::pair{false, false}, std::pair{true, false}}) {
+		for (const SynthMode next : {SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::VIRTUAL_ANALOG}) {
+			LinkedWorld world;
+			world.output.trackLink = linked_entering;
+			world.addRoute(world.a, kRoute, kStrength);
+			const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
+			std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+			auto* stack = stackForClipA(world, memory);
+			CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, stack->song, stack) == Error::NONE);
+			world.output.trackLink = linked_leaving;
+			stack = stackForClipA(world, memory);
+			CHECK(world.sound.changeSynthMode(next, stack->song, stack) == Error::NONE);
+			CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
+			for (InstrumentClip* clip : world.clips()) {
+				if (clip != &world.a && !linked_leaving) {
+					continue;
+				}
+				for (int32_t id : kPhysicalRoutes) {
+					CHECK_FALSE(LinkedWorld::hasRoute(clip->paramManager, id));
+				}
+				for (const int32_t p : {params::LOCAL_MODULATOR_0_VOLUME, params::LOCAL_MODULATOR_1_VOLUME}) {
+					CHECK_EQUAL(std::numeric_limits<int32_t>::min(), clip->paramManager.getPatchedValueForRender(p));
+				}
+				for (const int32_t p : {params::LOCAL_MODULATOR_0_PHASE_WIDTH, params::LOCAL_MODULATOR_1_PHASE_WIDTH}) {
+					CHECK_EQUAL(0, clip->paramManager.getPatchedValueForRender(p));
+				}
+			}
+		}
+	}
+}
+
 // A physical sound's modulators are its resonators: their level, tone or structure, and pitch act at every value, so
 // they take cables at their defaults, where the virtual analog mode's warpers, silent at a level of 0, only offer them.
 TEST(TrackLinkTests, PhysicalResonatorsTakeCablesAtTheirDefaults) {

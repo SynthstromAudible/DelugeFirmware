@@ -287,8 +287,9 @@ public:
 	/// cables the physical mode wants. You must update mod knob levels after calling this
 	void setSynthMode(SynthMode value, Song* song);
 	/// Switches the sound to `value` the way a user's edit does. It calls setSynthMode(), then, for a sound that wasn't
-	/// in SynthMode::PHYSICAL and now is, setupPhysicalPatching() with `modelStack`. A null `modelStack` means this
-	/// sound has no params here, as for a kit drum with no row in the clip: the mode changes and no cables are added.
+	/// in SynthMode::PHYSICAL and now is, setupPhysicalPatching() with `modelStack`, or for one that was and now isn't,
+	/// puts back what that set. A null `modelStack` means this sound has no params here, as for a kit drum with no row
+	/// in the clip: only the mode changes.
 	/// Returns why the cables didn't go in, or NONE. The mode changes either way. You must update mod knob levels after
 	/// calling this
 	[[nodiscard]] Error changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack);

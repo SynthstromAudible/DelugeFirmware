@@ -3832,9 +3832,38 @@ Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
 Error Sound::changeSynthMode(SynthMode value, Song* song, ModelStackWithThreeMainThings* modelStack) {
 	// Read before setSynthMode() changes it: a sound already in the physical mode keeps the cables it has
 	const bool entering = value == SynthMode::PHYSICAL && synthMode != SynthMode::PHYSICAL;
+	const bool leaving = value != SynthMode::PHYSICAL && synthMode == SynthMode::PHYSICAL;
 	setSynthMode(value, song);
 	if (entering && modelStack != nullptr) {
 		return setupPhysicalPatching(modelStack);
+	}
+	if (leaving && modelStack != nullptr) {
+		// What setupPhysicalPatching() set goes back to a new sound's (initParams()), and its cables go
+		constexpr int32_t off = std::numeric_limits<int32_t>::min();
+		for (const auto [p, reset] : std::initializer_list<std::pair<int32_t, int32_t>>{
+		         {params::LOCAL_CARRIER_0_FEEDBACK, off},
+		         {params::LOCAL_CARRIER_1_FEEDBACK, off},
+		         {params::LOCAL_MODULATOR_0_PHASE_WIDTH, 0},
+		         {params::LOCAL_MODULATOR_1_PHASE_WIDTH, 0},
+		         {params::LOCAL_MODULATOR_0_VOLUME, off},
+		         {params::LOCAL_MODULATOR_1_VOLUME, off},
+		     }) {
+			ModelStackWithAutoParam* param = modelStack->getPatchedAutoParamFromId(p);
+			if (param->autoParam != nullptr) {
+				param->paramCollection->setValueFromControl(reset, param);
+			}
+		}
+		for (const int32_t p : {params::LOCAL_OSC_A_PHASE_WIDTH, params::LOCAL_OSC_B_PHASE_WIDTH,
+		                        params::LOCAL_OSC_A_WAVE_INDEX, params::LOCAL_OSC_B_WAVE_INDEX}) {
+			ParamDescriptor cable;
+			cable.setToHaveParamAndSource(p, PatchSource::VELOCITY);
+			ModelStackWithAutoParam* param = modelStack->getPatchCableAutoParamFromId(static_cast<int32_t>(cable.data));
+			if (param->autoParam != nullptr) {
+				param->paramCollection->setValueFromControl(0, param);
+				// Without Track Link, one the preset has stays at 0
+				modelStack->paramManager->getPatchCableSet()->deleteRoute(param, static_cast<int32_t>(cable.data));
+			}
+		}
 	}
 	return Error::NONE;
 }
