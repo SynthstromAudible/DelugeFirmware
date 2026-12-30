@@ -190,8 +190,9 @@ struct ActiveClipSeed {
 ///
 /// `RealNoteSelectionGuard` (`support/note_edit_rig.h`) seeds, for its reasons -- `currentPlaybackMode`
 /// for `editPadAction`'s audition reassessment, a local OLED as `display` -- plus what the real
-/// handlers here also touch: the held edit pads, the note and row selection, `currentUIMode`, and the
-/// undo log (a process singleton a later example's edit could otherwise join).
+/// handlers here also touch: the held edit pads, the note and row selection,
+/// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and the undo log (a process singleton a later example's edit
+/// could otherwise join).
 struct LegacyViewGuard {
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
 	deluge::ui::scenes::services::NoteEditSession saved_session = deluge::gui::ui::shared_note_edit_session();

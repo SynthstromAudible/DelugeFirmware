@@ -304,7 +304,8 @@ public:
 		const std::pair<uint32_t, int32_t> before{view.xZoom[NAVIGATION_CLIP], view.xScroll[NAVIGATION_CLIP]};
 		inner_.feed(s, at_ms);
 		// The note-editing rig ends a zoom or scroll slide at once; on the device the slide's last frame asks for the
-		// whole grid (`PadLEDs::renderZoom`, `TimelineView::scrollFinished`).
+		// whole grid (`PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`),
+		// `TimelineView::scrollFinished`).
 		const auto& after = currentSong->persistentView;
 		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
 		    && deluge::app::ui_host().root_host().has_value()) {

@@ -32,7 +32,8 @@ void Screensaver::set_idle_ms(uint32_t idle_ms) {
 		stack_.pop(SceneKind::Screensaver);
 		active_ = false;
 	}
-	if (idle_ms_ == 0) { // The OFF early-out, `unsetTimer(TimerName::SCREENSAVER)`.
+	// The OFF early-out, legacy's screensaver timer unset (`origin/main:src/deluge/gui/ui_timer_manager.h`).
+	if (idle_ms_ == 0) {
 		armed_ = false;
 		return;
 	}

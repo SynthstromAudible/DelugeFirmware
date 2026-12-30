@@ -42,8 +42,8 @@ struct UiStackGuard {
 	}
 };
 
-/// @brief Empty the GLOBAL guest's scene stack and unset `TimerName::UI_SPECIFIC`, whichever way the
-///        example ends.
+/// @brief Empty the GLOBAL guest's scene stack and unset
+///        `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`), whichever way the example ends.
 ///
 /// `deluge::app::guest()` is a process singleton, so a menu an example leaves on its stack would still be
 /// there for the next example -- and the note modes would still see it. The timer unset is
@@ -101,11 +101,13 @@ inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Roo
 ///   * `menu::assign_node_ids` has run over that one root alone, replacing any earlier assignment.
 ///   * `deluge::app::guest()`'s initial scene is `{FirstApp, node_id(node)}` and ``Guest::opened()`` has
 ///     run: the guest's stack holds exactly the menu, because `opened()` starts a fresh stack. It also
-///     re-wires the three guest services and arms `TimerName::UI_SPECIFIC` -- hence
-///     `GlobalGuestGuard`. So the note modes answer the root's.
+///     re-wires the three guest services and arms
+///     `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) -- hence `GlobalGuestGuard`. So the
+/// note modes answer the root's.
 ///
 /// **What it does not establish:** the guest's open flag (no `deluge::app::open_guest`, so the current host is whatever
-/// it was), a root view (seat one with `deluge::app::seat_root`, torn down by `UiStackGuard`), or `currentUIMode`.
+/// it was), a root view (seat one with `deluge::app::seat_root`, torn down by `UiStackGuard`), or
+/// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`).
 ///
 /// @return What `opened()` returned: false only if the guest refused to open.
 inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Root root) {

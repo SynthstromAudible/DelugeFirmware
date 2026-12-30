@@ -2,7 +2,8 @@
 
 /// @file
 /// @brief The popups the pad-timing chords raise: the refresh time a CLIP-held select turn left, and the brightness a
-///        SHIFT-and-LEARN-held vertical turn left, each as main's `PadLEDs` showed it.
+///        SHIFT-and-LEARN-held vertical turn left, each as main's
+/// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) showed it.
 
 #include "base/notify/notice_queue.h"
 

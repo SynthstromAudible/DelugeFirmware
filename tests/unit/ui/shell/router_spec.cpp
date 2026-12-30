@@ -253,9 +253,9 @@ describe shell_router("shell::Router", $ {
 
 	// The two examples below prove the chain consults the top scene BEFORE `mod_knobs`. Legacy is
 	// unambiguous about the order.
-	// `interpretEncoders` calls `getCurrentUI()->modEncoderAction(e, offset_accelerated)`
-	// (`origin/main:src/deluge/hid/encoder_input.cpp`) and
-	// `Buttons::buttonAction`'s
+	// `interpretEncoders` calls
+	// `getCurrentUI()->modEncoderAction(e, offset_accelerated)` (`origin/main:src/deluge/gui/ui/ui.h`)
+	// (`origin/main:src/deluge/hid/encoder_input.cpp`) and `Buttons::buttonAction`'s
 	// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`origin/main:src/deluge/hid/buttons.cpp`);
 	// `UI::modEncoderAction` and `UI::modButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) are the BASE-class
 	// implementations, whose whole body is a forward to `view`. So the current UI gets first
@@ -537,14 +537,15 @@ describe shell_router("shell::Router", $ {
 
 	it("ButtonId::ModEnc0/ModEnc1 presses reach the scene first and mod_knobs second, "
 	   "like every other View fallback", _ {
-		// The gold-knob PUSH is the third hook with this shape. `Buttons::buttonAction` handles
-		// `MOD_ENCODER_0`/`MOD_ENCODER_1` in its TAIL (`origin/main:src/deluge/hid/buttons.cpp`), i.e. after
-		// `getCurrentUI()->buttonAction` -- and what it runs there is
-		// `getCurrentUI()->modEncoderButtonAction(n, on)`, whose base implementation (`UI::modEncoderButtonAction`,
-		// `origin/main:src/deluge/gui/ui/ui.cpp`) is another bare forward to `view`, overridden by five UIs
-		// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
-		// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
-		// `origin/main:src/deluge/gui/views/performance_view.h`, `origin/main:src/deluge/gui/views/automation_view.h`).
+		// The gold-knob PUSH is the third hook with this shape.
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in
+		// its TAIL (`origin/main:src/deluge/hid/buttons.cpp`), i.e. after `getCurrentUI()->buttonAction` -- and what it
+		// runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`), whose
+		// base implementation (`UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`) is another bare
+		// forward to `view`, overridden by five UIs (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
+		// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
+		// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
+		// `origin/main:src/deluge/gui/views/automation_view.h`).
 		//
 		// `mod_knobs` must not exclude these two on the observation that legacy reaches them only after the current UI:
 		// with the scene first, "after the UI" and "not a `mod_knobs` event" are different statements, and excluding

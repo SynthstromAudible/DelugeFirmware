@@ -82,12 +82,12 @@ const char* scene_kind_name(SceneKind k);
 /// @brief The whole UI, once per tick: drain what changed, route what was pressed, tick the scene
 ///        stack, render every surface that needs a frame, and derive the LEDs.
 ///
-/// One object replacing the legacy `doAnyPendingUIRendering` / `uiTimerManager.routine` / the UI
-/// half of `readButtonsAndPadsOnce` / `GRAPHICS_ROUTINE` quartet (`origin/main:src/deluge/deluge.cpp`). It owns
-/// the scene stack, the input lowering, the router, the three overlay scenes and the `Notices`
-/// service that drives them; it *borrows* the `SurfaceSet` (the only hardware seam) and the board
-/// profile. Nothing here is global, and nothing on the tick path allocates -- `state_lines()`,
-/// which builds a `std::string`, is the UI test harness's entry point and is never called from a
+/// One object replacing the legacy `doAnyPendingUIRendering` /
+/// `uiTimerManager.routine` (`origin/main:src/deluge/gui/ui_timer_manager.h`) / the UI half of `readButtonsAndPadsOnce`
+/// / `GRAPHICS_ROUTINE` quartet (`origin/main:src/deluge/deluge.cpp`). It owns the scene stack, the input lowering, the
+/// router, the three overlay scenes and the `Notices` service that drives them; it *borrows* the `SurfaceSet` (the only
+/// hardware seam) and the board profile. Nothing here is global, and nothing on the tick path allocates --
+/// `state_lines()`, which builds a `std::string`, is the UI test harness's entry point and is never called from a
 /// tick.
 ///
 /// # The tick window
@@ -519,12 +519,15 @@ public:
 	/// @brief The topmost non-empty `greyout_mask()` on the stack (`SceneStack::topmost_greyout`),
 	///        as re-queried on the last tick the stack changed.
 	widgets::grid::GreyoutMask greyout() const { return greyout_; }
-	/// @return Whether the greyout is fading in or out (`PadLEDs::reassessGreyout`'s fade), not yet at its strength.
+	/// @return Whether the greyout is fading in or out
+	///         (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s fade), not yet at its
+	/// strength.
 	[[nodiscard]] bool greyout_fading() const { return greyout_fade_.has_value(); }
 	/// @return The clock the last tick ran at: a tick there again draws what is current with no time passing.
 	[[nodiscard]] uint32_t last_tick_ms() const { return last_ms_; }
-	/// @brief The greyout fading in or out finished at once, as main's `PadLEDs::skipGreyoutFade`: a view swapped in
-	///        under a fade shows its greyout settled.
+	/// @brief The greyout fading in or out finished at once, as main's
+	///        `PadLEDs::skipGreyoutFade` (`origin/main:src/deluge/hid/led/pad_leds.h`): a view swapped in under a fade
+	/// shows its greyout settled.
 	void skip_greyout_fade();
 	/// @brief How many LED declarations were dropped for naming a board LED past
 	///        `LedFrame::kMaxEntries`.
@@ -532,8 +535,8 @@ public:
 	/// @brief Whether board LED @p led blinked on a shared phase at the last frame's LED derivation (an LED blinking is
 	///        on and off on the board in turn, so its state alone does not say so).
 	/// @brief Restart @p rate's shared blink from @p at_ms, as a `blinkLed` from outside the scenes does
-	///        (`indicator_leds::blinkLed`: every LED blinking on that rate starts its phase again); the next tick
-	///        applies it.
+	///        (`indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`): every LED blinking on
+	///        that rate starts its phase again); the next tick applies it.
 	/// @param rate  The phase to restart.
 	/// @param at_ms When it was asked for, on the shell's clock.
 	void restart_blink(widgets::core::BlinkRate rate, uint32_t at_ms) {
@@ -596,7 +599,8 @@ private:
 	/// @param now_ms The tick's wall clock.
 	void pump_input(uint32_t now_ms);
 	/// @brief Leave the scene over the root once BACK has been held for the long press, once a press, while the shell
-	///        reads the board: legacy's `TimerName::BACK_MENU_EXIT`, which ran the current UI's `exitUI`.
+	///        reads the board: legacy's `TimerName::BACK_MENU_EXIT` (`origin/main:src/deluge/gui/ui_timer_manager.h`),
+	/// which ran the current UI's `exitUI`.
 	/// @param now_ms The tick's wall clock.
 	void leave_on_held_back(uint32_t now_ms);
 	/// @brief When a held BACK is next due to leave a scene, while it may.

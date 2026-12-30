@@ -1759,7 +1759,8 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 	});
 
 	it("neither deletes nor holds backspace while Select is held, as QwertyUI::padAction's mode gate", _ {
-		// `QwertyUI::padAction`: `else if (!currentUIMode)` covers both `processBackspace` and the hold.
+		// `QwertyUI::padAction`: `else if (!currentUIMode)` (`origin/main:src/deluge/gui/ui/ui.h`) covers both
+		// `processBackspace` and the hold.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -2027,8 +2028,9 @@ describe browser_accept("scenes::browser::BrowserScene accepting a file", $ {
 
 		// `SampleBrowser::enterKeyPress`'s file arm is `claimCurrentFile()`, which loads with the browser up under the
 		// working animation and closes it once the file is in. The claim names `soundEditor`, `AudioEngine`, `slicer`,
-		// `PadLEDs` and `instrumentClipView`, behind the `scenes-includes-outside` wall, so the descriptor hands the
-		// path to the host and the browser waits for its answer.
+		// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and `instrumentClipView`, behind the
+		// `scenes-includes-outside` wall, so the descriptor hands the path to the host and the browser waits for its
+		// answer.
 		Error unused = Error::NONE;
 		expect(static_cast<int>(
 		           browser::descriptor(BrowserId::Sample).accept(context_of(f), "SAMPLES/CLAP.WAV", unused)))
@@ -3113,7 +3115,8 @@ deluge::ui::gfx::grid::PadGrid land_waveform(Rig& r) {
 describe browser_scroll("scenes::browser::BrowserScene sliding its main pads sideways", $ {
 	it("slides a moved-to preview's waveform in from the right, a column every 7 ms, then shows it whole", _ {
 		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
-		// move: the waveform scrolls in (`PadLEDs::horizontal::setupScroll`), one column a refresh.
+		// move: the waveform scrolls in
+		// (`PadLEDs::horizontal::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`)), one column a refresh.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3469,7 +3472,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 
 	it("takes no BACK, SELECT, Select turn, key or mute-column press while an audition pad is held", _ {
 		// `Browser::buttonAction`, `Browser::selectEncoderAction`, `QwertyUI::padAction` and `SampleBrowser::padAction`
-		// each test `currentUIMode`, and a held audition pad is `UI_MODE_AUDITIONING`.
+		// each test `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and a held audition pad is
+		// `UI_MODE_AUDITIONING`.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3594,7 +3598,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 	});
 
 	it("takes no BACK, RECORD or Shift+SAVE while Select is held, nor a Select press while X_ENC is", _ {
-		// `currentUIMode` gates all of them in `main`: a Select hold and a held X_ENC are UI modes.
+		// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) gates all of them in `main`: a Select hold and a held
+		// X_ENC are UI modes.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();

@@ -375,7 +375,8 @@ void forgetRootViewOpens() {
 }
 
 // `ports/browser_host.cpp`'s poll: the real one reads `deluge::ui::scenes::browser::browser_scene()` and performs
-// loads that name `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`.
+// loads that name `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and
+// `instrumentClipView`.
 void pollShellBrowserHost() {
 	fakelegacyui::browser_host_polls++;
 }

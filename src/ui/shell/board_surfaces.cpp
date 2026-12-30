@@ -51,7 +51,8 @@ void BoardSurfaceSet::send_columns(uint8_t pair_index, const ColumnPair& pair) {
 void BoardSurfaceSet::flash_pad(uint8_t x, uint8_t y, ui::widgets::grid::FlashColour colour) {
 	// The PIC flashes main pads only: its SET_PAD_FLASHING command is `24 + y + 8 * x`, bytes 24..151
 	// for the 16x8 main grid, and a sidebar index would run into the commands after it and switch
-	// an indicator LED off. Legacy's `PadLEDs::flashMainPad` addresses the main grid alone too.
+	// an indicator LED off. Legacy's `PadLEDs::flashMainPad` (`origin/main:src/deluge/hid/led/pad_leds.h`) addresses
+	// the main grid alone too.
 	const ui::gfx::grid::GridDimensions d = grid().grid().dims();
 	if (x >= d.main_cols || y >= d.rows) {
 		return;

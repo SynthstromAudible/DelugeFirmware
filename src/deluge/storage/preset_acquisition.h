@@ -154,8 +154,8 @@ struct PresetRequest {
 	int32_t clipIndex{};
 	/// @brief SessionNewTrack only: whether SHIFT was held when the pad went down.
 	/// @note Snapshotted like every other input. The completion uses it for `clipWasSelectedWithShift`
-	///       (a colour choice); reading Buttons::isShiftButtonPressed() live from there was faithful to
-	///       the old ordering only while the gap was zero, and the gap is now a storage round-trip.
+	///       (a colour choice); reading SHIFT live from there would read it after a storage round-trip, not as
+	///       the pad went down.
 	bool shiftHeld{};
 	uint32_t targetSection{}; ///< SessionNewTrackClone and SessionNewTrackGrid: the section the clip goes in.
 	/// @brief KeyboardNewInstrument only: whether the new Synth

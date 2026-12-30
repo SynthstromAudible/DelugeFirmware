@@ -643,8 +643,9 @@ describe shell_input_lowering("shell::InputLowering", $ {
 	});
 
 	it("adopts a sticky setting without touching the latch, as main's reset leaves Buttons' latch", _ {
-		// `RuntimeFeatureSettings::factoryReset` changes the setting under `Buttons::commandToggleShift` and calls no
-		// `clearShiftSticky()`: a SHIFT latched before it stays latched, and with sticky off no tap unlatches it.
+		// `RuntimeFeatureSettings::factoryReset` changes the setting under
+		// `Buttons::commandToggleShift` (`origin/main:src/deluge/hid/buttons.h`) and calls no `clearShiftSticky()`: a
+		// SHIFT latched before it stays latched, and with sticky off no tap unlatches it.
 		InputLowering in(uitest::test_profile_input(), LoweringConfig{.shift_is_sticky = true});
 		in.begin_tick(0);
 		in.on_board_event(button_ev(8, 0, true), 0);

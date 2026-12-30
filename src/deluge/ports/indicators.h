@@ -9,7 +9,7 @@ class Indicators;
 
 namespace deluge::ports {
 
-/// @brief The host's Indicators: the pads' tick squares, through `PadLEDs`.
+/// @brief The host's Indicators: an output type change's LEDs, on the shell's knobs.
 [[nodiscard]] deluge::ui::scenes::bind::Indicators& indicators();
 
 } // namespace deluge::ports

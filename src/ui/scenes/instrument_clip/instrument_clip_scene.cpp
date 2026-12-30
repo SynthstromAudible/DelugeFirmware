@@ -567,7 +567,8 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 		}
 	}
 	const views::grid::NoteGrid grid = present_grid(cells_);
-	// A scroll or zoom slides from the pads as they last settled to the new view, as `PadLEDs` slides them
+	// A scroll or zoom slides from the pads as they last settled to the new view, as
+	// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) slides them
 	const gfx::grid::Rect main_rect{.x = 0, .y = 0, .w = kMainColumns, .h = kRows};
 	const auto paint = [&](widgets::grid::GridFrame& main) {
 		views::grid::note_grid(main, grid);

@@ -30,4 +30,4 @@ inline constexpr deluge::ui::controls::Board kDelugeControls{.sections = kNumMod
                                                              .pad_columns = kDisplayWidth,
                                                              .pad_rows = kDisplayHeight,
                                                              .sidebar_columns = kSideBarWidth,
-                                                             .indicator_leds = kNumGoldKnobIndicatorLEDs};
+                                                             .indicator_led_count = kNumGoldKnobIndicatorLEDs};

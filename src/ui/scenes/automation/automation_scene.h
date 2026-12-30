@@ -574,7 +574,8 @@ private:
 	/// @brief The view's mode published again when the record-arming view opened or ended since @p was (the UI mode
 	///        follows it through the shared view's own hook).
 	void arming_follows(bool was);
-	/// @brief The view's mode, as `main`'s `currentUIMode` holds it, to MIDI learn.
+	/// @brief The view's mode, as `main`'s `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) holds it, to MIDI
+	///        learn.
 	void publish_mode() const;
 	/// @brief One frame of the arrangement under the context (`AutomationArrangement::arrangement_frame`); nothing in
 	///        a clip's context. `tick_at` paces it.
@@ -597,10 +598,11 @@ private:
 	void scale_release(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
 	/// @brief The pad row of the one row auditioned; none while no row or several are.
 	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y() const;
-	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
+	/// @brief No note pressed or row auditioned: what legacy's
+	///        `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) asks of the scene.
 	[[nodiscard]] bool idle() const;
-	/// @brief No note pressed and the horizontal encoder's button not held, an audition allowed: what legacy's
-	///        `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING` asks of the scene.
+	/// @brief No note pressed and the horizontal encoder's button not held, an audition allowed: what legacy's UI
+	///        mode none or auditioning (`currentUIMode`, `origin/main:src/deluge/gui/ui/ui.h`) asks of the scene.
 	[[nodiscard]] bool idle_but_auditions() const;
 	/// @brief Whether the arranger's audition of an arrangement row holds the UI's mode, a row with no track included.
 	[[nodiscard]] bool arranger_row_held() const;
@@ -732,7 +734,7 @@ private:
 	/// SCALE held: the default root note's flash (`main`'s `DEFAULT_ROOT_NOTE` timer).
 	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	/// When SCALE pressed on a kit began KIT's alert blink: it blinks for `services::GlobalControls::kAlertMs`, as
-	/// `indicator_leds::indicateAlertOnLed` blinks it.
+	/// `indicator_leds::indicateAlertOnLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) blinks it.
 	std::optional<uint32_t> kit_alert_from_ms_;
 	/// @brief Whether KIT's alert blinks at @p now_ms.
 	[[nodiscard]] bool kit_alerting(uint32_t now_ms) const;

@@ -518,8 +518,9 @@ describe rename_open("scenes::rename::RenameScene opening", $ {
 	});
 
 	it("restarts BACK's blink where it opens, as QwertyUI::opened does: lit 250 ms, then off", _ {
-		// `indicator_leds::blinkLed(IndicatorLED::BACK)`: the normal blink, restarted at the open even when the menu
-		// beneath already blinks BACK. BACK is board LED 16 on the Deluge profile.
+		// `indicator_leds::blinkLed(IndicatorLED::BACK)` (`origin/main:src/deluge/hid/led/indicator_leds.h`): the
+		// normal blink, restarted at the open even when the menu beneath already blinks BACK. BACK is board LED 16 on
+		// the Deluge profile.
 		select_language();
 		spec::SongFixture f = kit_fixture();
 		{

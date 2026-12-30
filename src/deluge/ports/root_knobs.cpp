@@ -60,8 +60,8 @@ using deluge::ui::scenes::services::KnobPresentation;
 using deluge::ui::scenes::services::ModKnobs;
 using deluge::ui::scenes::services::ModTurn;
 
-/// @brief The gold knobs as the root views show them: the shell's notices, `indicator_leds` and `View`, each method
-///        the `View` code it stands for.
+/// @brief The gold knobs as the root views show them: the shell's notices, popups and knob indicators, and the root
+///        view, each method the main `View` code it stands for.
 class RootKnobPresentation final : public KnobPresentation {
 public:
 	/// @brief `knobs_now`'s refresh: the focus told the song and the root view now, and on nothing unless it is in the

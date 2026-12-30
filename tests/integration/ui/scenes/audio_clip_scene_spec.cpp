@@ -13,10 +13,10 @@
 /// @par What is NOT covered here, and why
 ///
 ///   * **The `UI_MODE_HOLDING_SONG_BUTTON` macro arm of `renderSidebar`.** Compared against legacy in
-///   * **The four `PadLEDs` transition modes** (`UI_MODE_INSTRUMENT_CLIP_COLLAPSING`,
-///     `UI_MODE_IMPLODE_ANIMATION`, `UI_MODE_EXPLODE_ANIMATION`, `UI_MODE_AUDIO_CLIP_COLLAPSING`).
-///     The port carries no transitions at all, so those early returns have no counterpart to
-///     compare.
+///   * **The four `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) transition modes**
+///     (`UI_MODE_INSTRUMENT_CLIP_COLLAPSING`, `UI_MODE_IMPLODE_ANIMATION`, `UI_MODE_EXPLODE_ANIMATION`,
+///     `UI_MODE_AUDIO_CLIP_COLLAPSING`). The port carries no transitions at all, so those early returns have no
+///     counterpart to compare.
 ///   * **`AudioClipView::renderOLED` at 64 rows.** `OLED_MAIN_HEIGHT_PIXELS` is a compile-time 48
 ///     (`board_config.h`), so legacy could not be run at the other geometry; the 64-row coverage
 ///     is a golden, exactly as `marker_scene_spec`'s and `browser_scene_spec`'s are.
@@ -213,7 +213,8 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 	// --- the playhead ---------------------------------------------------------------------------
 
 	it("flashes the cursor through the PIC with the flash cursor FAST, once per square, and paints none", _ {
-		// `PadLEDs::setTickSquares`' fast arm: `flashMainPad` for each row whose square moved.
+		// `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`)' fast arm: `flashMainPad` for each
+		// row whose square moved.
 		Rig r;
 		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
@@ -358,7 +359,8 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(main_pads_are_greyed(r, colours, lit)).to_be_true();
 		expect(lit).to_be_greater_than(0);
 
-		// Released, the view draws itself again, and the greyout fades away (`PadLEDs::reassessGreyout`).
+		// Released, the view draws itself again, and the greyout fades away
+		// (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)).
 		press_through_shell(r, ButtonId::Shift, false, 40);
 		expect(audio_clip_scene().overview_shown()).to_be_false();
 		expect(audio_clip_scene().greyout_mask().cols).to_equal(0u);

@@ -80,8 +80,8 @@ bool SceneStack::push(SceneId id) {
 	n_++;
 	if (!scene->on_enter(id)) {
 		// Snapshotted with the refused scene still installed, because that is what it held while
-		// `on_enter` ran. `openUI`'s rollback resumes `getCurrentUI()` unconditionally
-		// (`origin/main:src/deluge/gui/ui/ui.cpp`) and is right to for legacy, where every UI on
+		// `on_enter` ran. `openUI`'s rollback resumes `getCurrentUI()` (`origin/main:src/deluge/gui/ui/ui.h`)
+		// unconditionally (`origin/main:src/deluge/gui/ui/ui.cpp`) and is right to for legacy, where every UI on
 		// `uiNavigationHierarchy` takes input; here a refused `input_transparent()` push covered
 		// nobody, so it hands nothing back.
 		Scene* const before = &input_top();

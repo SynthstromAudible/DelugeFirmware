@@ -223,7 +223,8 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PerformanceView::setCentralLEDStates`: KEYBOARD lit while performing; in an editing mode KEYBOARD and BACK
 	// blink, and SAVE while there are changes to save. Legacy's blinks share one phase, which each `blinkLed`
-	// restarts (`indicator_leds`): the shell's shared phase, restarted where legacy restarted it.
+	// restarts (`indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)): the shell's shared phase,
+	// restarted where legacy restarted it.
 	using deluge::ui::widgets::core::BlinkRate;
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};

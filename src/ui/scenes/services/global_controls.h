@@ -2,11 +2,11 @@
 
 /// @file
 /// @brief `GlobalControls` -- the transport-and-global half of `View`, plus the tail of
-///        `Buttons::buttonAction`, as a `shell::Service`.
+///        `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`), as a `shell::Service`.
 ///
 /// The port of `View::buttonAction`'s global arms (`origin/main:src/deluge/gui/views/view.cpp`) and of the
-/// button tail `Buttons::buttonAction` runs *after* the current UI has declined an event
-/// (`origin/main:src/deluge/hid/buttons.cpp`), together with the LEDs those two decide:
+/// button tail `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) runs *after* the current UI has
+/// declined an event (`origin/main:src/deluge/hid/buttons.cpp`), together with the LEDs those two decide:
 /// `View::setLedStates`, `View::setTimeBaseScaleLedState` and
 /// `PlaybackHandler::setLedStates`. The clip-arm
 /// flash is this service's `tick()` and `next_timer()`.
@@ -34,10 +34,10 @@
 ///
 /// `Router::route`'s chain is **top scene -> `mod_knobs` -> `global_controls`**
 /// (`ui/shell/router.cpp`'s `run_chain`), and this service is deliberately last. That is
-/// `Buttons::buttonAction` exactly: it calls `getCurrentUI()->buttonAction(b, on, inCardRoutine)`
-/// at `origin/main:src/deluge/hid/buttons.cpp`, returns early if the UI dealt with it, and only then
-/// runs the tail. So a scene gets first refusal and this service is the last word,
-/// which is what "routed last" means.
+/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) exactly: it calls
+/// `getCurrentUI()->buttonAction(b, on, inCardRoutine)` (`origin/main:src/deluge/gui/ui/ui.h`) at
+/// `origin/main:src/deluge/hid/buttons.cpp`, returns early if the UI dealt with it, and only then runs the tail. So a
+/// scene gets first refusal and this service is the last word, which is what "routed last" means.
 ///
 /// @par Two legacy fallbacks, two reachability rules, and only one of them is gated
 ///
@@ -66,9 +66,9 @@
 ///          `ButtonId::Back` is claimed unconditionally by the `BACK` arm, so an ungated service
 ///          would fire undo/redo from inside any non-root scene that does not claim `Back` itself.
 ///          What masked it was `ActionLogger::allowedToDoReversion` (`model/action/action_logger.cpp`),
-///          which *itself* tests `getCurrentUI() == getRootUI()` -- an undocumented legacy-global
-///          read that goes stale the moment the shell drives the device and `numUIsOpen` stops
-///          tracking the scene stack. The gate is what makes the port's own answer load-bearing;
+///          which *itself* tests `getCurrentUI() == getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`) -- an
+///          undocumented legacy-global read that goes stale the moment the shell drives the device and `numUIsOpen`
+///          stops tracking the scene stack. The gate is what makes the port's own answer load-bearing;
 ///          do not remove it on the grounds that "the action logger refuses anyway".
 ///
 /// @note The chain runs the scene first and `mod_knobs` after it, which is *why* this service can
@@ -76,14 +76,15 @@
 ///
 /// @par The two halves of `handle()`, in legacy's order
 ///
-/// `handle()` runs `View::buttonAction`'s arms first and the `Buttons::buttonAction` tail second,
-/// because that is the order legacy runs them in and the first can suppress the second: an arm
-/// that reaches `View::buttonAction`'s `return ActionResult::DEALT_WITH` makes `Buttons::buttonAction`
-/// (`origin/main:src/deluge/hid/buttons.cpp`)
+/// `handle()` runs `View::buttonAction`'s arms first and the
+/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) tail second, because that is the order legacy runs
+/// them in and the first can suppress the second: an arm that reaches `View::buttonAction`'s `return
+/// ActionResult::DEALT_WITH` makes `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`)
 /// jump straight to `dealtWith` and the tail never runs. The one place that matters is `PLAY` and
 /// `RECORD`: under MIDI learn `View` claims them (`View::buttonAction`'s PLAY and RECORD arms) and the transport tail
-/// is skipped; outside learn the arm's `&& currentUIMode == UI_MODE_MIDI_LEARN` fails, the chain
-/// falls to `origin/main:src/deluge/gui/views/view.cpp`'s `return ActionResult::NOT_DEALT_WITH`, and the tail runs.
+/// is skipped; outside learn the arm's `&& currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`)
+/// fails, the chain falls to `origin/main:src/deluge/gui/views/view.cpp`'s `return ActionResult::NOT_DEALT_WITH`, and
+/// the tail runs.
 ///
 /// @par The MIDI-learn boundary
 ///
@@ -134,8 +135,9 @@
 ///   * The mod-button loop -- ported, as `Router`'s `is_mod_or_gold` plus `ModKnobs`.
 ///   * The `AFFECT_ENTIRE` -> `display->cancelPopup()` -- ported as this service's `pre_arm`, which the shell asks
 ///     ahead of every UI and cancels at once.
-///   * The `BACK` -> `TimerName::BACK_MENU_EXIT` long-press, whose callback is `getCurrentUI()->exitUI()` -- ported
-///     to the shell, which owns the stack it leaves (`Shell::leave_on_held_back`).
+///   * The `BACK` -> `TimerName::BACK_MENU_EXIT` (`origin/main:src/deluge/gui/ui_timer_manager.h`) long-press, whose
+///     callback is `getCurrentUI()->exitUI()` (`origin/main:src/deluge/gui/ui/ui.h`) -- ported to the shell, which owns
+/// the stack it leaves (`Shell::leave_on_held_back`).
 ///   * The `CROSS_SCREEN_EDIT` arming `considerCrossScreenReleaseForCrossScreenMode` -- ported to `InputLowering`,
 ///     which uses up CROSS_SCREEN's press when another button is pressed; the scenes that toggle on its release read
 ///     it.
@@ -144,7 +146,7 @@
 ///     `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`): `recordButtonPressUsedUp = false`.
 ///
 /// And the tail's `SHIFT` arm (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`,
-/// `Buttons::commandToggleShift`) is already
+/// `Buttons::commandToggleShift` (`origin/main:src/deluge/hid/buttons.h`)) is already
 /// `InputLowering::toggle_shift` (`ui/shell/input_lowering.cpp`),
 /// called from `on_button` *before* the event is ever emitted. `handle()` therefore reports
 /// `ButtonId::Shift` handled -- legacy's tail does deal with it -- and does nothing.
@@ -172,10 +174,10 @@
 ///
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` and `UiContext::now_ms` are the only
 ///          places a clock arrives (`shell-no-clock`). Legacy's sample-timer
-///          press timings (`View::buttonAction`'s SAVE and LOAD arms, `Buttons::buttonAction`) become milliseconds
-///          here; `kShortPressTime` is `kSampleRate / 2` (`definitions_cxx.hpp`), which is
-///          exactly the 500 ms `LoweringConfig::short_press_ms` already carries
-///          (`ui/shell/input_lowering.h`).
+///          press timings (`View::buttonAction`'s SAVE and LOAD arms,
+///          `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)) become milliseconds here;
+///          `kShortPressTime` is `kSampleRate / 2` (`definitions_cxx.hpp`), which is exactly the 500 ms
+///          `LoweringConfig::short_press_ms` already carries (`ui/shell/input_lowering.h`).
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -206,7 +208,7 @@ namespace deluge::ui::scenes::services {
 /// @brief Transport, tempo, sync scaling, undo/redo, load/save holds -- and the LEDs they decide.
 class GlobalControls final : public deluge::ui::shell::Service {
 public:
-	/// @brief The one `currentUIMode` value this service reads.
+	/// @brief The one `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) value this service reads.
 	///
 	/// Legacy has a single `uint32_t currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and this service asks it
 	/// in seven places. The value is assembled: the root scene's `RootFacts::mode` carries its own holds, and
@@ -242,7 +244,8 @@ public:
 	///                 has none (and for a spec that wants a switchable one).
 	///
 	/// @note `lowering` is a **non-const** reference and `UiContext::lowering` is a `const`
-	///       pointer (`ui/shell/scene.h`), so the context cannot serve: `Buttons::buttonAction`'s PLAY and RECORD arms
+	///       pointer (`ui/shell/scene.h`), so the context cannot serve:
+	/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s PLAY and RECORD arms
 	///       *write* the used-up bit. `ModKnobs` takes the same argument for the same kind of
 	///       reason.
 	GlobalControls(deluge::ui::shell::SceneStack& stack, deluge::ui::shell::InputLowering& lowering,
@@ -268,12 +271,12 @@ public:
 	/// @return What was last passed to `set_model`.
 	[[nodiscard]] const deluge::project::Song* model() const { return model_; }
 
-	/// @brief The single `currentUIMode` value, assembled from its three owners.
+	/// @brief The single `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) value, assembled from its three owners.
 	///
 	/// `MidiLearn` outranks everything (it is the mode legacy's own arms test first, in
 	/// `View::buttonAction`), then this service's own two holding modes, then a record count-in or a running stem
 	/// export (each an exclusive mode in `main`, which starts only from none), then whatever the root scene said.
-	/// @return The mode as legacy's `currentUIMode` would read.
+	/// @return The mode as legacy's `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) would read.
 	UiMode effective_ui_mode() const;
 	/// @return Whether the session says a clip is armed to launch or stop; false with no session facts.
 	[[nodiscard]] bool any_clip_armed() const;
@@ -337,12 +340,14 @@ public:
 	/// @name `shell::Service`
 	/// @{
 
-	/// @brief `Buttons::buttonAction`'s work ahead of the current UI: AFFECT ENTIRE's press takes down any popup.
+	/// @brief `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s work ahead of the current UI: AFFECT
+	///        ENTIRE's press takes down any popup.
 	/// @param event The event. @param ctx The world around it.
 	/// @return The popup cancel, for AFFECT ENTIRE's press.
 	PreArm pre_arm(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) override;
 
-	/// @brief `View::buttonAction`'s global arms, then `Buttons::buttonAction`'s tail.
+	/// @brief `View::buttonAction`'s global arms, then
+	///        `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail.
 	/// @param event The routed event.
 	/// @param ctx   The world around it.
 	/// @return Handled exactly where legacy reaches `DEALT_WITH`; see the class doc.
@@ -444,7 +449,8 @@ public:
 	static constexpr uint32_t kShortPressMs = 500;
 	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the clip-arm flash's half-period.
 	static constexpr uint32_t kClipArmFlashMs = 60;
-	/// @brief How long `indicator_leds::indicateAlertOnLed` blinks for.
+	/// @brief How long `indicator_leds::indicateAlertOnLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) blinks
+	///        for.
 	///
 	/// `indicateAlertOnLed` is `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`), which sets
 	/// `blinksLeft = numBlinks * 2` == 6 and then calls `updateBlinkingLedStates` **once, at arm time**, which
@@ -589,8 +595,8 @@ private:
 	bool arming_changed_ = false; ///< `Dirty::ClipArming` came: the next tick runs or stops the flash
 	std::optional<uint32_t> clip_arm_flash_deadline_ms_;
 
-	/// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`), as a
-	/// deadline rather than a blink countdown.
+	/// `indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), from
+	/// `View::buttonAction`, as a deadline rather than a blink countdown.
 	std::optional<uint32_t> clip_view_alert_until_ms_;
 	/// PLAY's, likewise (`alert_play`).
 	std::optional<uint32_t> play_alert_until_ms_;

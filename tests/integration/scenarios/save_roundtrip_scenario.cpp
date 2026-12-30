@@ -230,10 +230,10 @@ bool readWholeFile(const char* path, std::vector<uint8_t>& out) {
 	return true;
 }
 
-/// The song file embeds a hex dump of `PadLEDs::imageStore` as its `preview` attribute -- 144 pads x
-/// 3 colours, the artwork the browser draws (song.cpp writes it right after `previewNumPads`). That
-/// is live DISPLAY state, so it legitimately differs between two saves separated by a load, and a
-/// byte-identity check over the whole file is asserting something the format does not promise.
+/// The song file embeds a hex dump of `PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`) as its
+/// `preview` attribute -- 144 pads x 3 colours, the artwork the browser draws (song.cpp writes it right after
+/// `previewNumPads`). That is live DISPLAY state, so it legitimately differs between two saves separated by a load, and
+/// a byte-identity check over the whole file is asserting something the format does not promise.
 ///
 /// So the round trip compares everything EXCEPT that one attribute's value, and asserts separately
 /// that the attribute is still present and the right length -- skipping a region without checking it

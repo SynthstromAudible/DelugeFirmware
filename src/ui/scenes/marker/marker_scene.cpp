@@ -265,8 +265,8 @@ bool MarkerScene::on_enter(const SceneId& id) {
 void MarkerScene::on_exit() {
 	// Legacy has no `close()` hook of its own -- `exitUI` just calls `close()`. The one
 	// thing worth dropping is the held-marker gesture, which must not survive into the next entry:
-	// `currentUIMode` is a global legacy clears on the way out of every UI, and this scene's copy
-	// of it is a member.
+	// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is a global legacy clears on the way out of every UI, and
+	// this scene's copy of it is a member.
 	press_x_ = -1;
 	press_y_ = -1;
 	forget_modes();
@@ -540,7 +540,8 @@ void MarkerScene::pad_action(int32_t x, int32_t y, bool on) {
 	if (holding_) {
 		// An audio clip has no loop markers, so legacy's whole held-marker arm of `SampleMarkerEditor::padAction` sits
 		// inside `if (getCurrentClip()->type == ClipType::INSTRUMENT)` and simply falls
-		// out of the bottom on an audio clip -- leaving `currentUIMode` set and doing nothing.
+		// out of the bottom on an audio clip -- leaving `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) set and
+		// doing nothing.
 		if (ctx_.is_audio_clip) {
 			return;
 		}
@@ -1035,9 +1036,10 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	const ui::gfx::grid::GridDimensions main_dims{static_cast<uint8_t>(main_cols), 0,
 	                                              static_cast<uint8_t>(f.bounds().h)};
 
-	// The zoom slide (`PadLEDs::renderZoom`), over the main pads alone. It starts from the last settled frame and
-	// slides to the new view's bare waveform (`origin/main`'s `renderFullScreen` into the other `imageStore` half),
-	// drawn here into a grid of its own; the markers and the playhead come back with the settled frame after it.
+	// The zoom slide (`PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`)), over the main pads alone.
+	// It starts from the last settled frame and slides to the new view's bare waveform (`origin/main`'s
+	// `renderFullScreen` into the other `imageStore` half), drawn here into a grid of its own; the markers and the
+	// playhead come back with the settled frame after it.
 	if (zoom_pending_.has_value()) {
 		const ui::gfx::grid::ZoomParams params = *zoom_pending_;
 		zoom_pending_.reset();
@@ -1091,7 +1093,8 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		// this same gate from `next_timer()` itself, so the blink does not depend on this line
 		// -- it is kept as the tighter statement (armed from the frame being drawn, and only
 		// while the marker is on screen). Legacy has no equivalent either way, because
-		// its `timerCallback` paints straight into `PadLEDs::image` itself.
+		// its `timerCallback` paints straight into `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+		// itself.
 		f.gate().request_repaint_after(kBlinkPhaseMs, f.now_ms());
 	}
 

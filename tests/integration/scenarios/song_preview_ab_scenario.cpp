@@ -325,11 +325,11 @@ public:
 	/// that helper isn't what deluge::model::output_swaps::navigate_presets_for_clip() calls for MIDI/CV, so a probe
 	/// built on it would prove nothing about the gesture's own synchronous/dispatch split.
 	static void navigateThroughPresetsForInstrumentClip(InstrumentClip* clip, int32_t offset) {
-		// Unlike changeOutputType(), this gesture gates on currentUIMode (UI_MODE_NONE or
-		// UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) before it will even dispatch -- a real caller only
+		// Unlike changeOutputType(), this gesture gates on currentUIMode (`origin/main:src/deluge/gui/ui/ui.h`)
+		// (UI_MODE_NONE or UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) before it will even dispatch -- a real caller only
 		// reaches it from one of those modes, and an earlier stage in this same process (Listing)
-		// can leave currentUIMode sitting on whatever mode its own simulated browsing left behind.
-		// Forcing it to NONE here reproduces the precondition a real gesture would already have,
+		// can leave currentUIMode (`origin/main:src/deluge/gui/ui/ui.h`) sitting on whatever mode its own simulated
+		// browsing left behind. Forcing it to NONE here reproduces the precondition a real gesture would already have,
 		// rather than either skipping the check or leaving this probe at the mercy of stage order.
 		deluge::ui::scenes::spec::stage({});
 		deluge::model::output_swaps::navigate_presets_for_clip(offset, *clip, deluge::ports::swap_context(), true);
@@ -2056,7 +2056,7 @@ void runAcquireTick() {
 		}
 		// The outcome the snapshot exists to preserve: still holding the clip, NOT transitioned into
 		// it. A completion that re-read gridFirstPressedX/Y would have taken the released branch and
-		// left currentUIMode alone.
+		// left currentUIMode (`origin/main:src/deluge/gui/ui/ui.h`) alone.
 		// Whether the landed clip is held is the session scene's (its pending grid track), which
 		// session_differential_spec checks against legacy's frozen frames.
 		g_acquireStep = AcquireStep::ViewNewInstrument;

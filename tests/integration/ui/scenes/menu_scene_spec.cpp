@@ -1187,9 +1187,10 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 	});
 
 	it("LEARN enters no learn mode with Shift held, a pad held, or on an item that refuses learn", _ {
-		// `SoundEditor::buttonAction`'s LEARN arm: learn mode needs `!currentUIMode` (a held pad is auditioning or
-		// notes-pressed), Shift up (Shift makes it the unlearn) and `allowsLearnMode()`. In each case Select's release
-		// acts: at depth 0 on a leaf it leaves the menu.
+		// `SoundEditor::buttonAction`'s LEARN arm: learn mode needs
+		// `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) (a held pad is auditioning or notes-pressed), Shift
+		// up (Shift makes it the unlearn) and `allowsLearnMode()`. In each case Select's release acts: at depth 0 on a
+		// leaf it leaves the menu.
 		select_language();
 		deluge::base::notify::dirty().drain();
 		{
@@ -1480,7 +1481,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		expect(r.shell.state_lines()).to_contain("app16/" + std::to_string(menu::node_id(nodes::filters_group)));
 
 		// Without shift the pad is not a shortcut (`SoundEditor::potentialShortcutPadAction`'s
-		// `Buttons::isShiftButtonPressed()` gate), and nothing moves.
+		// `Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`) gate), and nothing moves.
 		r.button(kShiftX, kShiftY, false, 40);
 		r.pad(kHpfFreqX, kHpfFreqY, 64, 50);
 		r.shell.tick(60);

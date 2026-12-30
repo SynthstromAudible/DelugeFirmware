@@ -1071,7 +1071,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 	// `SessionView::potentiallyUpdateCompressorLEDs`, which the song view, the arrangement and the performance view run
 	// each graphics routine: every fifth, the song compressor's gain reduction on the upper knob's indicator
-	// (`indicator_leds::setMeterLevel(1, gr)`), while the knobs are on the compressor mode and it is being edited.
+	// (`indicator_leds::setMeterLevel(1, gr)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)), while the knobs are
+	// on the compressor mode and it is being edited.
 	context("the song compressor's meter", _ {
 		/// The song's knobs on the compressor mode, the compressor's view open, over a controls fact that meters
 		/// @p level.
@@ -1145,8 +1146,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(m.upper()).not_().to_equal(meter_of(77));
 		});
 
-		// `indicator_leds::setKnobIndicatorLevel` on the metered knob sets `METER_INDICATOR_BLINK` for 500 ms, and
-		// `setMeterLevel` writes nothing while it runs.
+		// `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`) on the metered
+		// knob sets `METER_INDICATOR_BLINK` for 500 ms, and `setMeterLevel` writes nothing while it runs.
 		it("holds a turned upper knob's own level over the meter for half a second", _ {
 			MeterRig m{77};
 			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
@@ -2554,14 +2555,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 	it("takes a gold turn, a mod button and a gold push only after the scene declines them", _ {
 		// All three of `View`'s base-class-fallback hooks, against the real service event set.
-		// Legacy dispatches every one of them through `getCurrentUI()` and reaches `view` only
-		// through `UI`'s own forwarding bodies: `modEncoderAction` (`interpretEncoders` in
+		// Legacy dispatches every one of them through `getCurrentUI()` (`origin/main:src/deluge/gui/ui/ui.h`) and
+		// reaches `view` only through `UI`'s own forwarding bodies: `modEncoderAction` (`interpretEncoders` in
 		// `origin/main:src/deluge/hid/encoder_input.cpp`,
 		// then `UI::modEncoderAction` in `origin/main:src/deluge/gui/ui/ui.cpp`), `modButtonAction` (`Buttons::buttonAction`,
-		// then `UI::modButtonAction`) and `modEncoderButtonAction` (`Buttons::buttonAction`, then
-		// `UI::modEncoderButtonAction`). The scene gets each first and the service only after it
-		// declines; `tests/unit/ui/shell/router_spec.cpp` holds the ordering proof
-		// with a shared call log; this example pins WHICH events reach the service at all.
+		// then `UI::modButtonAction`) and `modEncoderButtonAction`
+		// (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`), then `UI::modEncoderButtonAction`). The
+		// scene gets each first and the service only after it declines; `tests/unit/ui/shell/router_spec.cpp` holds the
+		// ordering proof with a shared call log; this example pins WHICH events reach the service at all.
 		//
 		// The pushes are built as `UiEvent::Kind::EncoderButton`, which is what `InputLowering`
 		// actually emits for `ButtonId::ModEnc0`/`ModEnc1` (`InputLowering::on_button`). Plain
@@ -2611,9 +2612,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("claims exactly the events it is the View fallback for, and nothing else", _ {
 		// Defence in depth behind the routing example above: what `ModKnobs::handle` reports
 		// `handled` for, called directly. Legacy consumes all three unconditionally -- the mod
-		// button and the push both end in `Buttons::buttonAction`'s `dealtWith`
-		// (`Buttons::buttonAction`) and the turn is the last thing `interpretEncoders` does
-		// with it -- so `handled` is true even on the arms that do nothing.
+		// button and the push both end in `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s
+		// `dealtWith` (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)) and the turn is the last thing
+		// `interpretEncoders` does with it -- so `handled` is true even on the arms that do nothing.
 		spec::SongFixture f = spec::make_synth_song();
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -2706,9 +2707,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
-		// The stack must be non-empty for `declare_indicators` (legacy's `if (!getRootUI()) return`);
-		// the LED half below does not depend on it, but leaving it empty would silently skip the
-		// indicator declarations the next example checks.
+		// The stack must be non-empty for `declare_indicators` (legacy's
+		// `if (!getRootUI()) return` (`origin/main:src/deluge/gui/ui/ui.h`)); the LED half below does not depend on it,
+		// but leaving it empty would silently skip the indicator declarations the next example checks.
 		expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 
 		for (int32_t mode = 0; mode < 8; mode++) {
@@ -2986,7 +2987,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// The indicator half, by identity: all four segment brightnesses of both columns, compared
 		// against what `View::setKnobIndicatorLevel` was recorded handing `deluge_control_set_indicator`. That covers
 		// the whole chain -- the param read, the clamp, the `kKnobPosOffset` shift, the patch-cable fold, and
-		// `indicator_leds`' own brightness arithmetic, which the port re-implements as `ui::knob_indicator_levels`.
+		// `indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)' own brightness arithmetic, which the
+		// port re-implements as `ui::knob_indicator_levels`.
 		//
 		// Driven across all eight mod-knob modes because the mode is what decides WHICH param each
 		// gold knob addresses, and across a turn on each knob so the levels are not all the fixture

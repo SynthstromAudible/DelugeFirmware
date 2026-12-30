@@ -35,7 +35,8 @@ inline std::span<const uint8_t> shell_oled() {
 }
 
 /// @brief Copies the pads as the shell draws them into @p out, rows of `{r, g, b}` cells, with any greyout settled: a
-///        fade still running is finished and the grid drawn again first, as legacy's `PadLEDs::skipGreyoutFade`.
+///        fade still running is finished and the grid drawn again first, as legacy's
+/// `PadLEDs::skipGreyoutFade` (`origin/main:src/deluge/hid/led/pad_leds.h`).
 template <typename Rows>
 void shell_pads(Rows& out) {
 	deluge::app::UiHost& runtime = deluge::app::ui_host();

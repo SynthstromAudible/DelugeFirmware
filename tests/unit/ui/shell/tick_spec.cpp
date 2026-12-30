@@ -1325,8 +1325,9 @@ describe shell_tick("shell::Shell::tick", $ {
 	});
 
 	it("a popup's timeout is a wake: the shell comes back when it expires and takes it down", _ {
-		// Legacy's `TimerName::DISPLAY` fires `OLED::timerRoutine` 800 ms after `OLED::popupText`, whatever else is
-		// armed; with no wake of its own the popup stays up until an unrelated one (a blink, a pad timer).
+		// Legacy's `TimerName::DISPLAY` (`origin/main:src/deluge/gui/ui_timer_manager.h`) fires `OLED::timerRoutine`
+		// 800 ms after `OLED::popupText`, whatever else is armed; with no wake of its own the popup stays up until an
+		// unrelated one (a blink, a pad timer).
 		deluge::base::notify::dirty().drain();
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
@@ -1358,8 +1359,9 @@ describe shell_tick("shell::Shell::tick", $ {
 	});
 
 	it("a console line clears at its time with nothing else waking the shell", _ {
-		// Legacy's `TimerName::OLED_CONSOLE` steps the strip on its own: appended at 100 ms (4410 samples), the line
-		// waits out its 52000 samples, then shrinks a row a step for its nine rows, gone at 58522 samples, 1327.03 ms.
+		// Legacy's `TimerName::OLED_CONSOLE` (`origin/main:src/deluge/gui/ui_timer_manager.h`) steps the strip on its
+		// own: appended at 100 ms (4410 samples), the line waits out its 52000 samples, then shrinks a row a step for
+		// its nine rows, gone at 58522 samples, 1327.03 ms.
 		deluge::base::notify::dirty().drain();
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}

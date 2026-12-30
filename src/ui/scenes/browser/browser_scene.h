@@ -211,11 +211,11 @@ struct Descriptor {
 	/// @note **Every file descriptor answers `DeferAndWait`, and that is a finding rather than a stub.** (The `.syx`
 	///       one's read goes through `loadDxCartridgeFile` into the bank, for the same reason as the two below.)
 	///       `SampleBrowser`'s file arm requests a sample claim (`storage/browse/sample_claim.h`),
-	///       which reaches `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and
-	///       `instrumentClipView`; `LoadMidiDeviceDefinitionUI`'s requests the instrument load
-	///       (`storage/load/instrument_load.h`). Both are `gui/` symbols this layer may not name
-	///       (`scripts/layers.toml`, `scenes-includes-outside`). That is the same wall
-	///       `ui/scenes/menu/action.h` was built for, and the same answer: the scene hands the chosen
+	///       which reaches `soundEditor`, `AudioEngine`, `slicer`,
+	///       `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and `instrumentClipView`;
+	///       `LoadMidiDeviceDefinitionUI`'s requests the instrument load (`storage/load/instrument_load.h`). Both are
+	///       `gui/` symbols this layer may not name (`scripts/layers.toml`, `scenes-includes-outside`). That is the
+	///       same wall `ui/scenes/menu/action.h` was built for, and the same answer: the scene hands the chosen
 	///       path to its `BrowserHost`, and the application's host performs the load.
 	///
 	/// @note **The sample dispatcher owes one more thing than claiming the file.** Legacy pairs the browser with a
@@ -660,7 +660,8 @@ private:
 	bool seam_busy() const { return browse_.busy(); }
 	/// @brief Whether a legacy UI mode is up: Select held for a long press, X_ENC held, a backspace pad held
 	///        (`UI_MODE_HOLDING_BACKSPACE`) or the main pads sliding (`UI_MODE_HORIZONTAL_SCROLL`). The buttons that
-	///        legacy gates on `currentUIMode` (BACK, Select's press, RECORD, Shift+SAVE, X_ENC) do nothing meanwhile.
+	///        legacy gates on `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) (BACK, Select's press, RECORD,
+	/// Shift+SAVE, X_ENC) do nothing meanwhile.
 	[[nodiscard]] bool mode_up() const { return hold_up() || slides_.running(); }
 	/// @brief `mode_up` without the sideways slide: `SampleBrowser::selectEncoderAction` turns through
 	///        `UI_MODE_HORIZONTAL_SCROLL`, though no other UI mode.
@@ -690,8 +691,9 @@ private:
 	/// stay one** -- see `core/file_browse.h`.
 	FileBrowse browse_;
 
-	/// The main pads' sideways slides, `SampleBrowser`'s `PadLEDs::horizontal::setupScroll`: the root view in, the
-	/// pads out into nothing, or a landed waveform in, one column every `kScrollStepMs`.
+	/// The main pads' sideways slides, `SampleBrowser`'s
+	/// `PadLEDs::horizontal::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`): the root view in, the pads out
+	/// into nothing, or a landed waveform in, one column every `kScrollStepMs`.
 	deluge::ui::widgets::grid::Slides slides_;
 	/// The slide asked for goes to black (`currentFileChanged`'s scroll out, while the next preview loads).
 	bool slide_into_nothing_ = false;

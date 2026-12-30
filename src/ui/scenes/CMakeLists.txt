@@ -169,7 +169,7 @@ add_library(deluge_ui_scenes STATIC
     # A sample's full-screen waveform on the main pads, for the marker editor, the slicer and the sample browser.
     services/waveform_paint.cpp
     # the transport-and-global half of legacy's `View`, plus the tail of
-    # `Buttons::buttonAction`. Here for the same reason `mod_knobs.cpp` is. See
+    # `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`). Here for the same reason `mod_knobs.cpp` is. See
     # `services/global_controls.h`.
     services/global_controls.cpp
     # the MIDI-learn half of legacy's `View` -- the mode, the held thing, the learn
@@ -179,7 +179,7 @@ add_library(deluge_ui_scenes STATIC
     # the horizontal scroll and zoom every clip view shares -- the state and pure
     # arithmetic half of legacy's `TimelineView` -> `ClipNavigationTimelineView` -> `ClipView`
     # chain. Not a scene: a plain struct the root scenes own. See `timeline/timeline.h` for the
-    # symbol-by-symbol split between this file, the scene, and the dropped `PadLEDs` animation.
+    # symbol-by-symbol split between this file, the scene, and the dropped `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) animation.
     timeline/timeline.cpp
     # the slicer -- state, render and the three encoder arms. NOT a root scene: legacy's
     # `Slicer` is a plain `UI` opened over the sample browser. See `slicing/slicer_scene.h`.

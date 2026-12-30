@@ -12,7 +12,7 @@ namespace deluge::ui::widgets::grid {
 /// only reads.
 
 // ---------------------------------------------------------------------------------------------
-// Greyout -- PadLEDs::prepareColour (hid/led/pad_leds.cpp)
+// Greyout -- PadLEDs::prepareColour (`origin/main:src/deluge/hid/led/pad_leds.h`) (hid/led/pad_leds.cpp)
 // ---------------------------------------------------------------------------------------------
 
 /// @brief Which pads the greyout covers, in legacy's two bitmask globals `greyoutCols` /
@@ -45,9 +45,9 @@ struct GreyoutMask {
 /// (pad_leds.cpp).
 ///
 /// @warning Call this last, and once. Legacy greys in the *send* path and never mutates
-///          `PadLEDs::image`, so its tint is applied exactly once per frame however many times the
-///          image was drawn. This port has to mutate the grid (an immediate-mode component has no
-///          separate send stage to hook), so it is neither idempotent nor commutative with
+///          `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`), so its tint is applied exactly once per
+///          frame however many times the image was drawn. This port has to mutate the grid (an immediate-mode component
+///          has no separate send stage to hook), so it is neither idempotent nor commutative with
 ///          painting: a second call in the same frame greys an already-greyed pad, and anything
 ///          painted after it is not greyed at all. Not enforced -- an "already greyed this frame"
 ///          flag would be surface-wide state the toolkit deliberately does not have, so the scene
@@ -121,12 +121,12 @@ struct HoldPolicy {
 ///
 /// @note `Hold` itself has no legacy counterpart on that path -- legacy tests the elapsed time once,
 ///       at release. The one place legacy arms a *pad* hold at this threshold is
-///       `QwertyUI::padAction`'s backspace (`currentUIMode = UI_MODE_HOLDING_BACKSPACE; …
-///       setTimer(TimerName::UI_SPECIFIC, 500)`, qwerty_ui.cpp), a one-shot timer whose
-///       callback fires once. This port arms the equivalent with
-///       `gate.request_repaint_after(short_press_ms, now)` at press -- so the shell wakes for the
-///       deadline instead of a timer table -- and latches the single firing in
-///       `Hold::hold_reported` (see ui/widgets/core/state.h).
+///       `QwertyUI::padAction`'s backspace
+///       (`currentUIMode = UI_MODE_HOLDING_BACKSPACE; … (`origin/main:src/deluge/gui/ui/ui.h`)
+///       setTimer(TimerName::UI_SPECIFIC (`origin/main:src/deluge/gui/ui_timer_manager.h`), 500)`, qwerty_ui.cpp), a
+///       one-shot timer whose callback fires once. This port arms the equivalent with
+///       `gate.request_repaint_after(short_press_ms, now)` at press -- so the shell wakes for the deadline instead of a
+///       timer table -- and latches the single firing in `Hold::hold_reported` (see ui/widgets/core/state.h).
 ///
 /// @note Every event in the tick is processed, in order. Legacy calls `padAction` once per event and
 ///       therefore cannot drop one; `local_events()` is rebuilt each frame from `input.pads`

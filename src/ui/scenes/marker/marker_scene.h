@@ -47,24 +47,25 @@
 /// @par What is deliberately not ported
 ///
 ///   * **The collapse/explode animation.** `WaveformRenderer::renderOneColForCollapseAnimation` and
-///     `...ZoomedOut` have exactly one caller each: `PadLEDs::renderAudioClipCollapseAnimation`
-///     (`origin/main:src/deluge/hid/led/pad_leds.cpp`) and `PadLEDs::renderAudioClipExplodeAnimation`, driven
-///     by `sessionView`/`arrangerView` setting `collapseAnimationToWhichRow`
+///     `...ZoomedOut` have exactly one caller each:
+///     `PadLEDs::renderAudioClipCollapseAnimation` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+///     (`origin/main:src/deluge/hid/led/pad_leds.cpp`) and `PadLEDs::renderAudioClipExplodeAnimation`, driven by
+///     `sessionView`/`arrangerView` setting `collapseAnimationToWhichRow`
 ///     (`origin/main:src/deluge/gui/views/session_view.cpp`, several sites). **`SampleMarkerEditor` never reaches
-///     either**, so this is not this scene's to port -- not a judgement call, a call-graph fact.
+/// either**, so this is not this scene's to port -- not a judgement call, a call-graph fact.
 ///
 /// @par The zoom slide and the playhead
 ///
 /// A zoom slides from what the pads showed to the new view's bare waveform over `ui::widgets::grid::kZoomSpeed`, as
-/// `WaveformBasicNavigator::zoom` hands `PadLEDs::renderZoom` the two images (`ui::widgets::grid::ZoomTransition`);
-/// every input is refused while it slides, as legacy's `UI_MODE_HORIZONTAL_ZOOM` refuses it. The playhead is
-/// `SampleMarkerEditor::graphicsRoutine`'s: the column the newest voice plays, on every row, painted with the flash
-/// cursor Slow and flashed by the PIC with it Fast.
+/// `WaveformBasicNavigator::zoom` hands `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`) the two
+/// images (`ui::widgets::grid::ZoomTransition`); every input is refused while it slides, as legacy's
+/// `UI_MODE_HORIZONTAL_ZOOM` refuses it. The playhead is `SampleMarkerEditor::graphicsRoutine`'s: the column the newest
+/// voice plays, on every row, painted with the flash cursor Slow and flashed by the PIC with it Fast.
 ///
 /// @par The blink, and a disagreement inside legacy
 ///
-/// Legacy runs a four-phase blink on `TimerName::UI_SPECIFIC` at `kSampleMarkerBlinkTime`
-/// and **renders it two different ways**. `SampleMarkerEditor::timerCallback` redraws only
+/// Legacy runs a four-phase blink on `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) at
+/// `kSampleMarkerBlinkTime` and **renders it two different ways**. `SampleMarkerEditor::timerCallback` redraws only
 /// the affected columns: phase 1 paints the selected column as one solid marker bar, phase 3
 /// suppresses the selected marker (and, when the loop is locked, its partner), and phases 0 and 2
 /// draw normally. `renderMainPads` -- which runs on a *full* redraw, not on the timer --
@@ -225,7 +226,7 @@ public:
 	/// @brief `SampleMarkerEditor::getGreyoutColsAndRows`: `*cols = 0b10`, rows 0.
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return {0b10, 0}; }
 	/// @brief `SampleMarkerEditor::opened`: over the keyboard screen the greyout is shown at once
-	///        (`PadLEDs::skipGreyoutFade`), elsewhere it fades in.
+	///        (`PadLEDs::skipGreyoutFade` (`origin/main:src/deluge/hid/led/pad_leds.h`)), elsewhere it fades in.
 	[[nodiscard]] bool greyout_changes_instantly() const override { return ctx_.root_view == menu::RootView::Keyboard; }
 
 	/// @name Observable state
@@ -278,13 +279,14 @@ private:
 	deluge::ui::shell::Result horizontal_encoder(int32_t offset, bool zooming, bool shift);
 	/// @brief Whether a note is auditioned: legacy's `UI_MODE_AUDITIONING`, from the host.
 	bool auditioning() const { return ctx_.ports.ui != nullptr && ctx_.ports.ui->auditioning(); }
-	/// @brief Whether any UI mode is up: legacy's `currentUIMode != 0` (a held marker, X_ENC held, a zoom sliding,
-	/// auditioning).
+	/// @brief Whether any UI mode is up: legacy's `currentUIMode != 0` (`origin/main:src/deluge/gui/ui/ui.h`) (a held
+	/// marker, X_ENC held, a zoom sliding, auditioning).
 	bool mode_up() const { return holding_ || xenc_held_ || sliding() || auditioning(); }
 	/// @brief Legacy's `HOLDING_SAMPLE_MARKER | AUDITIONING`, under which a main-pad press and the held pad's release
 	/// are refused.
 	bool holding_and_auditioning() const { return holding_ && auditioning() && !audition_under_hold_; }
-	/// @brief Drop every UI mode and the slide, as legacy's `currentUIMode` is dropped on the way in and out.
+	/// @brief Drop every UI mode and the slide, as legacy's `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is
+	///        dropped on the way in and out.
 	void forget_modes();
 
 	/// @brief `SampleMarkerEditor::shouldAllowExtraScrollRight`.
@@ -379,8 +381,9 @@ private:
 	bool playing_ = false;
 	/// Each row's tick square at the last render: legacy's `slowFlashSquares`, which the fast cursor flashes against.
 	std::array<uint8_t, deluge::ui::gfx::grid::kDelugeGrid.rows> last_ticks_{};
-	/// A note was already auditioning when the held marker went down: legacy's hold assigns `currentUIMode`, so that
-	/// audition's bit is gone and only one begun under the hold makes `HOLDING_SAMPLE_MARKER | AUDITIONING`.
+	/// A note was already auditioning when the held marker went down: legacy's hold assigns
+	/// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), so that audition's bit is gone and only one begun under
+	/// the hold makes `HOLDING_SAMPLE_MARKER | AUDITIONING`.
 	bool audition_under_hold_ = false;
 	/// How often a moving playhead is redrawn: the slicer's period.
 	static constexpr uint32_t kPlayheadMs = 15;

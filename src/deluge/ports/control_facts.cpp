@@ -98,8 +98,9 @@ public:
 		return currentSong != nullptr && currentSong->live.stutter.active();
 	}
 	[[nodiscard]] std::optional<uint8_t> compressor_meter() const override {
-		// `potentiallyUpdateCompressorLEDs` meters only with `currentUIMode == UI_MODE_NONE`: a record count-in or a
-		// running stem export held that mode too.
+		// `potentiallyUpdateCompressorLEDs` meters only with
+		// `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`): a record count-in or a running stem
+		// export held that mode too.
 		if (currentSong == nullptr || !deluge::ports::view::none_held() || deluge::gui::ui::engine_mode_active()) {
 			return std::nullopt;
 		}

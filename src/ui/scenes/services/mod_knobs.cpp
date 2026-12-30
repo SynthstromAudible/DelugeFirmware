@@ -299,7 +299,8 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 	// The root view's gestures run on its focus as it stands now; one on nothing is taken all the same.
 	const auto ready = [&] { return !over_root || out.begin_gesture(); };
 
-	// A mod button: `Buttons::buttonAction`'s mod-button loop ends in `goto dealtWith`, so it is always claimed.
+	// A mod button: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s mod-button loop ends in `goto
+	// dealtWith`, so it is always claimed.
 	if (event.kind == UiEvent::Kind::Button) {
 		const int32_t which = static_cast<int32_t>(event.button) - static_cast<int32_t>(ButtonId::Mod0);
 		if (which >= 0 && event.button <= ButtonId::Mod7) {
@@ -542,8 +543,8 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 	const int32_t centre = ui::controls::centre_of(bind::is_cable(turn.param) ? ui::controls::KnobKind::Cable
 	                                                                          : ui::controls::KnobKind::Param);
 	if (turn.new_knob_pos == centre && turn.should_indicate_middle_value) {
-		// `indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar)`, and the knob held there: its next turn
-		// spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
+		// `blinkKnobIndicator(whichModEncoder, isBipolar)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), and the
+		// knob held there: its next turn spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
 		// Starting it ends the other knob's, which shows its level again.
 		blink_ = IndicatorBlink{.knob = which_encoder, .bipolar = bind::is_bipolar(turn.param), .start_ms = now_ms_};
 		// A knob turned by the board holds there; a turn from elsewhere (a learned MIDI knob) leaves no hold.
@@ -692,8 +693,9 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 	if (&stack_.input_top() == static_cast<const deluge::ui::shell::Scene*>(&menu_scene())) {
 		menu_scene().read_value_again();
 	}
-	// Both indicators re-level, which ends a blink (`indicator_leds`' `actuallySetKnobIndicatorLevel` stops it) and
-	// holds the meter off.
+	// Both indicators re-level, which ends a blink
+	// (`indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)' `actuallySetKnobIndicatorLevel` stops it)
+	// and holds the meter off.
 	blink_.reset();
 	hold_meter();
 	out.indicators_changed();
@@ -753,11 +755,11 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 		// **The `uint8_t` is legacy's, not a narrowing this port introduces**, and the argument is made here at the
 		// code rather than only on `IndicatorLevel::level`. `View::setKnobIndicatorLevel`
 		// (`origin/main:src/deluge/gui/views/view.cpp`) carries `int32_t knobPos` right to its last line and hands it
-		// to `indicator_leds::setKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool)`, so the value is truncated
-		// by an implicit conversion at exactly this point. The `>> 5` and `& 31` of
-		// `indicator_leds::actuallySetKnobIndicatorLevel` run on that already-truncated parameter, not on the `int32_t`
-		// -- there is no wider legacy arithmetic to be faithful to. An explicit cast where legacy has an implicit one
-		// is the same value and a visible one.
+		// to `setKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool)`
+		// (`origin/main:src/deluge/hid/led/indicator_leds.h`), so the value is truncated by an implicit conversion at
+		// exactly this point. The `>> 5` and `& 31` of `actuallySetKnobIndicatorLevel` run on that already-truncated
+		// parameter, not on the `int32_t` -- there is no wider legacy arithmetic to be faithful to. An explicit cast
+		// where legacy has an implicit one is the same value and a visible one.
 		out.level = static_cast<uint8_t>(knob_pos);
 		out.bipolar = info.bipolar;
 		return out;
@@ -783,12 +785,13 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 	//          shipping firmware".** `View::setKnobIndicatorLevel` (`origin/main:src/deluge/gui/views/view.cpp`)
 	//          declares `int32_t knobPos;` with no initialiser (`View::setKnobIndicatorLevel`) and assigns it on three
 	//          of its four paths -- an `autoParam`'s, a non-existent param's and a patch cable's default -- leaving it
-	//          **uninitialised** on this one. It is then passed to `indicator_leds::setKnobIndicatorLevel`, which
+	//          **uninitialised** on this one. It is then passed to
+	//          `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`), which
 	//          truncates it to `uint8_t` and lights the gold knob's four-segment column from it: undefined behaviour
 	//          with a visible symptom. There is no behaviour to preserve, so nothing is declared here and the knob
 	//          keeps whatever it was last showing -- the shell's own rule for an undeclared indicator (`Shell::flush`)
 	//          and the only defined thing to do. Not annotated in `origin/main:src/deluge/gui/views/view.cpp` itself;
-	//          see the sibling @warning above.
+	// see the sibling @warning above.
 	return out;
 }
 
@@ -859,7 +862,7 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	}
 	// A focus the model forgot (a song swap) points at nothing, as legacy's knobs on no current song do.
 	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound() || !focus_kept()) {
-		// `indicator_leds::clearKnobIndicatorLevels()`.
+		// `indicator_leds::clearKnobIndicatorLevels()` (`origin/main:src/deluge/hid/led/indicator_leds.h`).
 		for (int32_t k = 0; k < board_.slots; k++) {
 			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
 			                      deluge::ui::widgets::core::knob_indicator_levels(0, false));
@@ -1101,7 +1104,9 @@ std::optional<uint32_t> ModKnobs::next_timer() const {
 	consider(automation_feedback_ms_);
 	consider(metering() ? std::optional{meter_due_ms_.value_or(now_ms_)} : std::nullopt);
 	// A blinking indicator needs a frame every half-period, and one more when the flash ends and
-	// the ordinary level comes back (`indicator_leds::blinkKnobIndicatorLevelTimeout`'s 20 ms re-arm).
+	// the ordinary level comes back
+	// (`indicator_leds::blinkKnobIndicatorLevelTimeout` (`origin/main:src/deluge/hid/led/indicator_leds.h`)'s 20 ms
+	// re-arm).
 	if (blink_.has_value() && indicator_blinking(blink_->knob)) {
 		const uint32_t elapsed = now_ms_ - blink_->start_ms;
 		const uint32_t to_next_half = deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs

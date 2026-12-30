@@ -919,8 +919,9 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	// `indicator_leds::blinkKnobIndicator`: a turn landing on the middle flashes that knob's column, dark and lit by
-	// turns, for as long as its flash lasts, whichever view the turn reaches.
+	// `indicator_leds::blinkKnobIndicator` (`origin/main:src/deluge/hid/led/indicator_leds.h`): a turn landing on the
+	// middle flashes that knob's column, dark and lit by turns, for as long as its flash lasts, whichever view the turn
+	// reaches.
 	it("flashes a knob's indicator on the board as a root view's turn lands it on the middle", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);

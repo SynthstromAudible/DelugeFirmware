@@ -637,8 +637,9 @@ inline void run_timers_until(uint32_t now) {
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
 ///        current UI, legacy's held-button state set first, the tempo encoder's quantize as the encoder routine
 ///        decides it), ticked through the guest's and hosted roots' timer callbacks and legacy's due UI timers, and
-///        read back through the current UI's render hooks: the root's pads and sidebar under `PadLEDs`' greyout, and
-///        the current UI's OLED (the shell's, for the guest or a hosted root).
+///        read back through the current UI's render hooks: the root's pads and sidebar under
+///        `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`)' greyout, and the current UI's OLED (the shell's, for
+/// the guest or a hosted root).
 class LiveSide final : public diff::Side {
 public:
 	explicit LiveSide(Rig& rig) : rig_(rig), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
@@ -883,8 +884,9 @@ private:
 	}
 
 	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick (their
-	///        input waits for it), the root opens a press asked for, and the scroll and zoom slides ended (`PadLEDs`
-	///        ends them within a frame or two; nothing here runs those frames, and legacy refuses input meanwhile).
+	///        input waits for it), the root opens a press asked for, and the scroll and zoom slides ended
+	///        (`PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) ends them within a frame or two; nothing here
+	/// runs those frames, and legacy refuses input meanwhile).
 	void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
 			follow_cursor_setting();

@@ -1418,8 +1418,9 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 
 	it("slides the waveform in on the guest's own pads, the main columns never held from the browser", _ {
 		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
-		// move: the waveform scrolls in (`PadLEDs::horizontal::setupScroll`). The browser scene draws each step into
-		// the guest's grid, which sends it as it sends any frame.
+		// move: the waveform scrolls in
+		// (`PadLEDs::horizontal::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`)). The browser scene draws
+		// each step into the guest's grid, which sends it as it sends any frame.
 		CleanBrowser clean;
 		ClaimSpy spy;
 		ScratchCard card;

@@ -19,7 +19,8 @@
 /// | tempo turn with its button held             | the same over every row of the clip                                |
 /// | TRIPLETS                                    | the triplets view toggled                                          |
 ///
-/// The scroll and zoom slide from the pads as they were, as `PadLEDs` slides them.
+/// The scroll and zoom slide from the pads as they were, as `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+/// slides them.
 
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_commands.h"

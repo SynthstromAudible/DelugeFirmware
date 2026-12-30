@@ -290,9 +290,10 @@ void on_move_audio_source(const menu::MenuContext& ctx, Selection& selection) {
 	// cursor (the scene does that before calling this, exactly as legacy calls `ContextMenu::selectEncoderAction`
 	// first).
 	//
-	// Not ported: the `if (currentUIMode != 0u) return;` guard at the top of `AudioInputSelector::selectEncoderAction`.
-	// `currentUIMode` is a legacy UI global this layer may not read, and the shell's own input routing is what stands
-	// in for it -- a scene below a modal overlay is not handed the turn at all.
+	// Not ported: the `if (currentUIMode != 0u) return;` (`origin/main:src/deluge/gui/ui/ui.h`) guard at the top of
+	// `AudioInputSelector::selectEncoderAction`. `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is a legacy UI
+	// global this layer may not read, and the shell's own input routing is what stands in for it -- a scene below a
+	// modal overlay is not handed the turn at all.
 	if (!audio_track_of(ctx) || ctx.ports.writes == nullptr) {
 		return;
 	}
@@ -1003,14 +1004,15 @@ void ContextMenuScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::
 }
 
 void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
-	// `ContextMenu::focusRegained`: `indicator_leds::blinkLed(IndicatorLED::BACK)`, then the descriptor's own LEDs
-	// (`ContextMenuForSaving::focusRegained` blinks SAVE and turns LOAD off).
+	// `ContextMenu::focusRegained`:
+	// `indicator_leds::blinkLed(IndicatorLED::BACK)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), then the
+	// descriptor's own LEDs (`ContextMenuForSaving::focusRegained` blinks SAVE and turns LOAD off).
 	//
 	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.h`), imported rather than re-spelled as a literal 110:
-	// `indicator_leds::blinkLed` runs at exactly that constant (`ledBlinkTimeout` in
-	// `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `kFlashTime` in `definitions_cxx.hpp`), and
-	// `rename_scene.cpp` imports it the same way. `blinkLed`'s default blink on the phase every normal blink shares,
-	// restarted at the open (`ContextMenu::focusRegained` in
+	// `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) runs at exactly that constant
+	// (`ledBlinkTimeout` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `kFlashTime` in
+	// `definitions_cxx.hpp`), and `rename_scene.cpp` imports it the same way. `blinkLed`'s default blink on the phase
+	// every normal blink shares, restarted at the open (`ContextMenu::focusRegained` in
 	// `origin/main:src/deluge/gui/context_menu/context_menu.cpp`).
 	if (blink_restart_) {
 		blink_restart_ = false;

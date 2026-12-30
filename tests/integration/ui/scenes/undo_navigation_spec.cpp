@@ -356,7 +356,8 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 	});
 
 	// A menu's own edit opens its step with the menu up; the step is the root's under it, as main's took
-	// `getRootUI()`. A MIDI-made step opens through the same `getNewAction` and takes the root the same way.
+	// `getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`). A MIDI-made step opens through the same `getNewAction` and
+	// takes the root the same way.
 	it("keeps the root under a menu as the view a menu's edit was made in", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};

@@ -36,7 +36,8 @@ public:
 	};
 	/// @brief Asked first for each event while the shell reads the board, before any scene or host arm sees it: the
 	/// work
-	///        main's `Buttons::buttonAction` does ahead of the current UI. It never takes the event.
+	///        main's `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) does ahead of the current UI. It
+	/// never takes the event.
 	/// @param event The event.
 	/// @param ctx   The world around it.
 	/// @return What the shell does before the event goes on.

@@ -60,8 +60,8 @@ static_assert(kBytesPerColumnPair == static_cast<uint32_t>(kLegacyNumBytesInMain
 /// happens to define.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 /// Legacy's backpressure retry interval (`setTimerForSoon`, `origin/main:src/deluge/hid/led/pad_leds.cpp`:
-/// `uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 20)`), independently of `shell.cpp`'s own
-/// (unexported) constant of the same value.
+/// `uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 20)` (`origin/main:src/deluge/gui/ui_timer_manager.h`)),
+/// independently of `shell.cpp`'s own (unexported) constant of the same value.
 constexpr uint32_t kBackpressureRetryMs = 20;
 /// Legacy's `UI_MS_PER_REFRESH` (`board_config.h`), the `Fade` tween's step cadence
 /// (`renderFade`, `origin/main:src/deluge/hid/led/pad_leds.cpp`).

@@ -3,12 +3,12 @@
 ///        set_note_recording_allowed`) and whether an undo step may open (`ActionLogger::set_steps_allowed`).
 ///
 /// Main's two gates read the UI at the moment of the event: `noteRecordingUIModes` against the UI mode, and
-/// `getNewAction`'s `getCurrentUI() != getRootUI()` with its note-editor, note-row-editor, pattern-load and scale-list
-/// exceptions. The engine reads neither now, so the UI sends: what is held at the end of each UI pass
-/// (`send_engine_decisions`, the app's pass's last call), and each change of the UI stack, the shell's scene stack or
-/// the note-edit owner at once. Every example here sets the decision to the answer it must NOT become, makes the one
-/// change, and reads what the engine holds. An example that passes with the sender missing would be a gap; the
-/// neuters are in the ledger.
+/// `getNewAction`'s `getCurrentUI() != getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`) with its note-editor,
+/// note-row-editor, pattern-load and scale-list exceptions. The engine reads neither now, so the UI sends: what is held
+/// at the end of each UI pass (`send_engine_decisions`, the app's pass's last call), and each change of the UI stack,
+/// the shell's scene stack or the note-edit owner at once. Every example here sets the decision to the answer it must
+/// NOT become, makes the one change, and reads what the engine holds. An example that passes with the sender missing
+/// would be a gap; the neuters are in the ledger.
 
 #include "app/composition.h"
 #include "app/guest.h"

@@ -282,8 +282,8 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 	});
 
 	it("closes on a press with no UI mode on, and hands a release or a press under a UI mode nowhere", _ {
-		// The tail's `currentUIMode == UI_MODE_NONE && on`. Load-bearing: a swallowed release leaves legacy's
-		// audition state latched after a handed audition-column press.
+		// The tail's `currentUIMode == UI_MODE_NONE && on` (`origin/main:src/deluge/gui/ui/ui.h`). Load-bearing: a
+		// swallowed release leaves legacy's audition state latched after a handed audition-column press.
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		open_menu_node(*fx.song, fx.clip, no_param_node);
@@ -341,8 +341,9 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 	// ----------------------------------------------
 
 	it("under the note editor over the clip root, hands a main-grid pad to the clip and closes on a sidebar pad", _ {
-		// The note arm tests neither `on` nor `currentUIMode`, and its exit is unconditional -- so a release and a UI
-		// mode take the same arms, and the audition column is the note arm's, not the audition column arm's.
+		// The note arm tests neither `on` nor `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and its exit is
+		// unconditional -- so a release and a UI mode take the same arms, and the audition column is the note arm's,
+		// not the audition column arm's.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
@@ -876,7 +877,8 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::AffectEntire, false);
 		expect(deluge::ports::view::none_held()).to_be_true();
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_false();
-		// The hold starts only with no UI mode up (`currentUIMode == UI_MODE_NONE`).
+		// The hold starts only with no UI mode up
+		// (`currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`)).
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::AffectEntire, true);
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_false();

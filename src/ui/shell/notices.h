@@ -130,7 +130,8 @@ private:
 ///
 /// The strip keeps its own image, as legacy's `console` canvas did, because the animation moves pixels: an item's
 /// text is drawn once and then shifted, never redrawn. Time is legacy's audio-sample clock, derived from the tick's
-/// milliseconds, so the steps fall where `TimerName::OLED_CONSOLE` put them.
+/// milliseconds, so the steps fall where `TimerName::OLED_CONSOLE` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
+/// put them.
 class ConsoleScene final : public Scene {
 public:
 	/// Legacy's `MAX_NUM_CONSOLE_ITEMS`.
@@ -158,7 +159,8 @@ public:
 	/// @return Milliseconds, at least 1; `std::nullopt` when nothing is showing.
 	[[nodiscard]] std::optional<uint32_t> remaining_ms(uint32_t now_ms) const;
 
-	/// @brief The next animation step, legacy's `TimerName::OLED_CONSOLE`; each step repaints.
+	/// @brief The next animation step, legacy's
+	///        `TimerName::OLED_CONSOLE` (`origin/main:src/deluge/gui/ui_timer_manager.h`); each step repaints.
 	/// @return Milliseconds from the last `set_now()` or `append()`, or `std::nullopt` when nothing is showing.
 	std::optional<uint32_t> next_timer() const override { return remaining_ms(now_ms_); }
 
@@ -271,10 +273,11 @@ private:
 ///   * **Position and pixels.** `render_oled` is `ui::widgets::oled::notification`,
 ///     that function's own transcription: the band from `OLED_MAIN_TOPMOST_PIXEL` to
 ///     `+ kTextSpacingY + 1`, inverted (`OLED::displayNotification` in `origin/main:src/deluge/hid/display/oled.cpp`).
-///   * **Lifetime.** `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (in `OLED::displayNotification`), whose
-///     expiry runs `OLED::timerRoutine` (`UITimerManager::routine` in
+///   * **Lifetime.**
+///     `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (`origin/main:src/deluge/gui/ui_timer_manager.h`) (in
+///     `OLED::displayNotification`), whose expiry runs `OLED::timerRoutine` (`UITimerManager::routine` in
 ///     `origin/main:src/deluge/gui/ui_timer_manager.cpp`) and, with no working animation, `removePopup()`.
-///     `kNotificationMs`; `Notices::tick` removes the scene once `expired()` **and** the working animation is not armed
+/// `kNotificationMs`; `Notices::tick` removes the scene once `expired()` **and** the working animation is not armed
 ///     -- while one runs, `timerRoutine` animates instead, and the banner stays until `removeWorkingAnimation` takes it
 ///     down (`origin/main:src/deluge/hid/display/oled.cpp`), which is `Notices::drain`'s `ClearWorking` case.
 ///   * **Replacement.** `setupPopup` overwrites the one slot's `oledPopupWidth`/`popupType` and clears the area
@@ -284,7 +287,8 @@ private:
 ///     See `Notices::drain` for the slot it shares with `PopupScene`.
 class NotificationScene final : public Scene {
 public:
-	/// Legacy's `TimerName::DISPLAY` duration for a notification (`OLED::displayNotification`).
+	/// Legacy's `TimerName::DISPLAY` (`origin/main:src/deluge/gui/ui_timer_manager.h`) duration for a notification
+	/// (`OLED::displayNotification`).
 	static constexpr uint32_t kNotificationMs = 2000;
 
 	SceneKind kind() const override { return SceneKind::Notification; }
@@ -448,17 +452,18 @@ public:
 
 	/// @brief When `tick()` next has a notice to take down: the stacked popup's or banner's expiry.
 	///
-	/// Legacy's `TimerName::DISPLAY` fires `OLED::timerRoutine` at the expiry whatever else is armed, so the shell
-	/// must wake for it too; without this the notice stays up until an unrelated wake. Nothing while the working
-	/// animation runs, which holds both up until `ClearWorking`, itself a notice that wakes the shell.
+	/// Legacy's `TimerName::DISPLAY` (`origin/main:src/deluge/gui/ui_timer_manager.h`) fires `OLED::timerRoutine` at
+	/// the expiry whatever else is armed, so the shell must wake for it too; without this the notice stays up until an
+	/// unrelated wake. Nothing while the working animation runs, which holds both up until `ClearWorking`, itself a
+	/// notice that wakes the shell.
 	/// @return Milliseconds from the last `tick()`'s clock, or `std::nullopt` when nothing is due.
 	std::optional<uint32_t> next_timer() const override;
 
 	/// @brief How long a popup of \p popup_type should stay up before `tick()` pops it.
 	///
 	/// Ported from `OLED::popupText`: every non-persistent popup gets the
-	/// same `TimerName::DISPLAY` timeout, 800ms, regardless of `PopupType`
-	/// (`origin/main:src/deluge/hid/display/oled.cpp`; unset entirely for a persistent popup). Every
+	/// same `TimerName::DISPLAY` (`origin/main:src/deluge/gui/ui_timer_manager.h`) timeout, 800ms, regardless of
+	/// `PopupType` (`origin/main:src/deluge/hid/display/oled.cpp`; unset entirely for a persistent popup). Every
 	/// `Notice`-reachable popup call -- `displayPopup` (used by `Notice::Kind::Error` and
 	/// `Kind::Text` alike, `drain_notifications` (`notify_drain.cpp`)), `popupText`, `popupTextTemporary` --
 	/// funnels through this one routine (`origin/main:src/deluge/hid/display/oled.cpp`), so there is no per-`PopupType`

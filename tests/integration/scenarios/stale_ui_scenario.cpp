@@ -65,9 +65,10 @@
 ///     whole run, both armed swaps and the arranger recording included, no render block may change them (SU-STACK
 ///     renderWrites=0, a host-only probe around every render block). Nor may any render block write the other state a
 ///     swap changes that only the interaction tier owns: MIDI follow's stored clips, the loading animation (an armed
-///     launch's repeat countdown included), the instrument load's notification, currentUIMode, the load's deleted-parts
-///     flag or the outgoing song's auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call
-///     made on the audio tier, the globals are compared across each render block).
+///     launch's repeat countdown included), the instrument load's notification,
+///     currentUIMode (`origin/main:src/deluge/gui/ui/ui.h`), the load's deleted-parts flag or the outgoing song's
+///     auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call made on the audio tier, the
+/// globals are compared across each render block).
 
 #include "app/hosts.h"
 #include "base/notify/outcome.h"

@@ -128,12 +128,12 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 	// ---- the SHORT Back, which is the exit a user actually performs -----------------------------
 	//
-	// `exitUI` above is the LONG press only: `Buttons` arms `TimerName::BACK_MENU_EXIT` on Back
-	// down (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) and the manager calls `exitUI` from
-	// that arm alone
-	// (`UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`). A short Back is fed into the shell like any other
-	// button and routed inside `Shell::tick`, where a scene can take itself off the stack --
-	// `MenuScene`'s `Action::Kind::Remove` at depth 0. If nothing closed the guest
+	// `exitUI` above is the LONG press only: `Buttons` arms
+	// `TimerName::BACK_MENU_EXIT` (`origin/main:src/deluge/gui/ui_timer_manager.h`) on Back down
+	// (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) and the manager calls `exitUI` from that
+	// arm alone (`UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`). A short Back is fed
+	// into the shell like any other button and routed inside `Shell::tick`, where a scene can take itself off the stack
+	// -- `MenuScene`'s `Action::Kind::Remove` at depth 0. If nothing closed the guest
 	// when that emptied the stack, `deluge::app::guest()` would stay current, drawing nothing and swallowing
 	// every later press.
 
@@ -159,7 +159,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(fakelegacyui::closed).to_equal(1);
-		// And no re-arm on the close path: `deluge::app::guest_closed` unsets `TimerName::UI_SPECIFIC` itself
+		// And no re-arm on the close path: `deluge::app::guest_closed` unsets
+		// `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) itself
 		// (`origin/main:src/deluge/gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
 		// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`).

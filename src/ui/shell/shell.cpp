@@ -37,11 +37,12 @@ using base::notify::Dirty;
 /// argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
 /// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000`
 /// (`origin/main:src/deluge/hid/led/pad_leds.cpp`). Every place that greys a whole view outright asks for the full
-/// amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout`'s instant branch, `skipGreyoutFade`, `doGreyoutInstantly`,
-/// and the end of the fade in `timerRoutine`), so the scaled constant is `1 * 6500000`. (The fractional values at
-/// `timerRoutine` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) are a transition ramping the same scale in and out,
-/// which the tween driver owns.) `Color::grey_out` then reads it as `0x808080 - proportion` plus `totalRGB *
-/// (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why the number is this size rather than 0..255.
+/// amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s instant
+/// branch, `skipGreyoutFade`, `doGreyoutInstantly`, and the end of the fade in `timerRoutine`), so the scaled constant
+/// is `1 * 6500000`. (The fractional values at `timerRoutine` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) are a
+/// transition ramping the same scale in and out, which the tween driver owns.) `Color::grey_out` then reads it as
+/// `0x808080 - proportion` plus `totalRGB * (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why
+/// the number is this size rather than 0..255.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 
 /// @brief Does \p f name a surface the shell can invalidate on its own?
@@ -171,8 +172,8 @@ uint16_t tween_progress(uint32_t elapsed_ms, uint32_t duration_ms) {
 uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 	switch (kind) {
 	case ActiveTween::Kind::Fade:
-		// `renderFade` re-arms `TimerName::MATRIX_DRIVER` at `UI_MS_PER_REFRESH`
-		// (`origin/main:src/deluge/hid/led/pad_leds.cpp`; 50 ms, `board_config.h`).
+		// `renderFade` re-arms `TimerName::MATRIX_DRIVER` (`origin/main:src/deluge/gui/ui_timer_manager.h`) at
+		// `UI_MS_PER_REFRESH` (`origin/main:src/deluge/hid/led/pad_leds.cpp`; 50 ms, `board_config.h`).
 		return 50;
 	case ActiveTween::Kind::ScrollH:
 		// `horizontal::renderScroll` re-arms at `UI_MS_PER_REFRESH_SCROLLING`
@@ -997,8 +998,9 @@ void Shell::tick_stack(uint32_t now_ms, uint32_t dt_ms) {
 		const bool pushed_since = std::ranges::find(up_at_last_tick_, scenes[k]) == up_at_last_tick_.end();
 		scenes[k]->tick_at(now_ms, pushed_since ? 0 : dt_ms);
 		// A scene that covers the grid completely is the only thing anyone can see, so nothing
-		// beneath it needs its clock advanced -- legacy's `PadLEDs::renderingLock` era kept every
-		// UI running underneath and paid for it in wasted work.
+		// beneath it needs its clock advanced -- legacy's
+		// `PadLEDs::renderingLock` (`origin/main:src/deluge/hid/led/pad_leds.h`) era kept every UI running underneath
+		// and paid for it in wasted work.
 		if (scenes[k]->occludes_grid()) {
 			break;
 		}
@@ -1387,8 +1389,9 @@ void Shell::derive_leds(uint32_t now_ms) {
 			leds.frame.restart(rate, true, at);
 		}
 	}
-	// One phase per rate, as `indicator_leds::ledBlinkState[blinkingType]`: restarted where a declarer
-	// asks (its `blinkLed` call), and whenever an LED starts blinking on it, since every legacy blink
+	// One phase per rate, as
+	// `indicator_leds::ledBlinkState[blinkingType]` (`origin/main:src/deluge/hid/led/indicator_leds.h`): restarted
+	// where a declarer asks (its `blinkLed` call), and whenever an LED starts blinking on it, since every legacy blink
 	// begins with a `blinkLed`. A rate nothing declares stops, as legacy's timer does.
 	bool declared[2] = {};
 	bool started[2] = {};
@@ -1454,7 +1457,8 @@ void Shell::set_greyout(widgets::grid::GreyoutMask now, uint32_t now_ms) {
 	}
 	greyout_ = now;
 	// From one greyout to another, or where the scene asks (an overview over its own pads, the menu's SHIFT overlay
-	// over every column), the greyout changes at once; into or out of none, it fades, as `PadLEDs::reassessGreyout`.
+	// over every column), the greyout changes at once; into or out of none, it fades, as
+	// `PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`).
 	const Scene& top = stack_.input_top();
 	const bool overlay = now.cols == 0xFFFFFFFFu && &top != stack_.root() && holds(top.pad_regions(), PadRegions::Main);
 	const Scene* const root = stack_.root();

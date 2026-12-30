@@ -95,11 +95,12 @@ describe song_preview_deferral_group("song preview deferral", ${
 
 	/// The re-ask carries the ORIGINAL `toStore`, not a fresh guess at it.
 	///
-	/// `toStore` decides whether the decode lands in `PadLEDs::imageStore` (behind a scroll-in that has
-	/// not started yet) or straight into the live `PadLEDs::image`. The tick surface that re-asks knows
-	/// nothing about the scroll the cursor move set up, so if the target did not carry the flag the
-	/// re-drive would paint the live image while a scroll-in was still waiting on an unfilled store --
-	/// the first-two-columns-are-the-previous-song failure, arriving a few ticks later instead.
+	/// `toStore` decides whether the decode lands in
+	/// `PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`) (behind a scroll-in that has not started
+	/// yet) or straight into the live `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`). The tick surface
+	/// that re-asks knows nothing about the scroll the cursor move set up, so if the target did not carry the flag the
+	/// re-drive would paint the live image while a scroll-in was still waiting on an unfilled store -- the
+	/// first-two-columns-are-the-previous-song failure, arriving a few ticks later instead.
 	it("a re-asked preview keeps the target it was dispatched with", _ {
 		deluge::storage::DeferredLoad<Target> load;
 		expect(load.request(Target{"SONGS/A.XML", /*toStore=*/false})).to_be_true();

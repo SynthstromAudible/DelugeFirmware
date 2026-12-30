@@ -47,10 +47,10 @@ inline constexpr uint32_t kMinDisplayOwnershipMs = 1000; // kSampleRate -> 1s
 inline constexpr uint32_t kDisplayTimeoutMs = 250;       // kSampleRate / 4
 inline constexpr uint32_t kMinUpdateIntervalMs = 45;     // kSampleRate / 22, ~45ms
 
-/// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` -- `View::displayModEncoderValuePopup`'s
-/// refresh-only arm (`origin/main:src/deluge/gui/views/view.cpp`) and `OLED::displayNotification`'s own arm
-/// (`origin/main:src/deluge/hid/display/oled.cpp`, reached whenever this scene's arbitration actually commits a
-/// redraw).
+/// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (`origin/main:src/deluge/gui/ui_timer_manager.h`) --
+/// `View::displayModEncoderValuePopup`'s refresh-only arm (`origin/main:src/deluge/gui/views/view.cpp`) and
+/// `OLED::displayNotification`'s own arm (`origin/main:src/deluge/hid/display/oled.cpp`, reached whenever this scene's
+/// arbitration actually commits a redraw).
 inline constexpr uint32_t kPopupLifetimeMs = 2000;
 
 /// @brief A bounded, no-allocation append target -- `etl::string<40>`'s append-and-truncate

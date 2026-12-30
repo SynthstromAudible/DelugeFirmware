@@ -31,9 +31,10 @@
 ///     service guards it on `!AudioEngine::audioBusy()` (through `bind::AudioFacts::audio_busy`, before
 ///     `bind::DeviceActions::save_settings`), and `spec::QuietAudio` holds the audio tick for the whole
 ///     process -- so the call is skipped. (Driving it would put a spec process's settings on the fixture card.)
-///   * **The grid repaint** main's `midiLearnFlash` asks for (`getRootUI()->midiLearnFlash()`). This layer has no
-///     `Shell`; what is asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's
-///     claim is `tests/unit/ui/shell/flush_spec.cpp`'s.
+///   * **The grid repaint** main's `midiLearnFlash` asks for
+///     (`getRootUI()->midiLearnFlash()` (`origin/main:src/deluge/gui/ui/ui.h`)). This layer has no `Shell`; what is
+///     asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's claim is
+/// `tests/unit/ui/shell/flush_spec.cpp`'s.
 
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/control_surface.h"
@@ -947,8 +948,9 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	});
 
 	it("the LEARN LED blinks at kFastFlashTime while learn is on, and is declared off when it is not", _ {
-		// Main blinks the LEARN LED with `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` on entering learn --
-		// forever, at `blinkingType` 1's period -- and sets it off on leaving
+		// Main blinks the LEARN LED with
+		// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
+		// on entering learn -- forever, at `blinkingType` 1's period -- and sets it off on leaving
 		// (`origin/main:src/deluge/gui/views/view.cpp`).
 		LearnRig rig;
 		deluge::ui::widgets::core::LedFrame off_frame;
@@ -1245,7 +1247,8 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	// -- `startMIDILearn`'s guard ------------------------------------------------------------------
 
 	it("begin() refuses while another UI mode is active", _ {
-		// Main's guard is `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`.
+		// Main's guard is
+		// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`).
 		// The mode lives on the root scene, which tells the service through `set_other_mode_active`.
 		LearnRig rig;
 		rig.ml.set_other_mode_active(true);

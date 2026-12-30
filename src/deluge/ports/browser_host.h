@@ -24,8 +24,8 @@
 /// The browser hands each request to its `BrowserHost` (`ui/scenes/browser/browser_scene.h`) when it decides, and
 /// `wireShellBrowserHost` installs this file's host there. `SampleBrowser::enterKeyPress`'s file arm requests a claim
 /// from `deluge::storage::browse::sampleClaim` (`storage/browse/sample_claim.h`), whose phases reach the sample
-/// browser, `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`: `gui/` and `hid/` symbols the scenes layer may
-/// not name
+/// browser, `AudioEngine`, `slicer`, `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and `instrumentClipView`:
+/// `gui/` and `hid/` symbols the scenes layer may not name
 /// (`scenes-includes-outside`, `scripts/layers.toml`).
 ///
 /// **How answers reach the browser.** An answer produced before the request returns would reach the scene that asked

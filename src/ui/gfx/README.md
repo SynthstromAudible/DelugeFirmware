@@ -100,7 +100,7 @@ dirty-row marking and in-place aliasing, and freezes a golden `.state` per mode
 
 | function | ports | notes |
 |---|---|---|
-| `fade` | `PadLEDs::renderFade` | blend `from`→`to` at `t` (0..65535) |
+| `fade` | `PadLEDs::renderFade` (`origin/main:src/deluge/hid/led/pad_leds.h`) | blend `from`→`to` at `t` (0..65535) |
 | `scroll_horizontal`/`scroll_vertical` | `horizontal::renderScroll`/`vertical::renderScroll` | whole-square shift; vertical moves the sidebar with the rows, horizontal does not |
 | `grey_out` | `Color::grey_out` applied per pad | sidebar untouched |
 | `smear_scroll_horizontal`/`_vertical` | no legacy software routine exists — legacy hands the smooth part to the PIC in hardware, which the host sim and any second display have nothing for | ported from `deluge-grid-toolkit`'s `smear_scroll` animation, with its `blend_static` argument order swapped: the SDK's own code is a whole pixel out of place at a zero offset (verified — an integral `offset_px_16` is byte-identical to `scroll_horizontal`/`_vertical`, the legacy whole-square behaviour, only after the swap) |

@@ -1473,7 +1473,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	});
 });
 
-describe pad_timing_host("the app's pad-timing steps, as main's PadLEDs stepped them", ${
+describe pad_timing_host("the app's pad-timing steps, as main's pad LEDs stepped them", ${
 	it("steps the refresh time within 1 to 255 and the dimmer within its range, answering what it left", _ {
 		bind::DeviceActions& device = deluge::ports::device_actions();
 		namespace pad_timing = deluge::hid::pad_timing;

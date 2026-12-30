@@ -28,7 +28,7 @@
 /// this:
 ///
 /// - `process()`'s loop body, and where each part goes here:
-///   - `uiTimerManager.routine()`, `deluge_display_service()`,
+///   - `uiTimerManager.routine()` (`origin/main:src/deluge/gui/ui_timer_manager.h`), `deluge_display_service()`,
 ///     `deluge_control_flush()`, `readButtonsAndPads()`, `AudioEngine::slowRoutine()` -- the shell's own tick;
 ///     none of it is this scene's.
 ///   - `if (recorder->status >= COMPLETE || hadCardError)` -> attach the sample, `finishRecording()`,
@@ -62,10 +62,10 @@
 ///
 /// @par What this scene is NOT
 ///
-/// The **output recording** -- resampling and stem export, started from `Buttons::buttonAction`,
-/// `StemExport` and the views -- is the engine's foreground recording (`deluge::recording`,
-/// `processing/recording/foreground_recording.h`): `beginOutputRecording` starts it,
-/// `slowRoutine` reaps it, and `isCurrentlyResampling` is read from several places. **None of that
+/// The **output recording** -- resampling and stem export, started from
+/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`), `StemExport` and the views -- is the engine's
+/// foreground recording (`deluge::recording`, `processing/recording/foreground_recording.h`): `beginOutputRecording`
+/// starts it, `slowRoutine` reaps it, and `isCurrentlyResampling` is read from several places. **None of that
 /// is a UI**, none of it is opened from a menu item, and this scene does not touch it. This scene
 /// ports only the menu-driven mic/line capture: `AudioRecorder`'s `opened()`, `process()`,
 /// `renderOLED`, `buttonAction`, `endRecordingSoon`, `finishRecording` and

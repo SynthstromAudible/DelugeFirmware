@@ -453,7 +453,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		expect(r.on_stack()).to_be_false();
 	});
 
-	it("keeps a REGION mute-column press while an audition is held, as SampleBrowser::padAction's !currentUIMode", _ {
+	it("keeps a REGION mute-column press while an audition is held, with no UI mode, as main's SampleBrowser::padAction", _ {
 		Rig r;
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);

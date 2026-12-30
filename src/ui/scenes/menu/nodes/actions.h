@@ -50,7 +50,7 @@
 ///     `origin/main:src/deluge/gui/menu_item/stem_export/start.h`) closes the whole menu before the export starts:
 ///     `MenuScene::perform` leaves with a `Remove` of the menu, as its root-Back does. The port's own ascend before it
 ///     changes nothing anyone sees.
-///   * (**`isRelevant() == (getRootUI() == &sessionView)`** on `song::MidiLearn`
+///   * (**`isRelevant()` is `getRootUI() == &sessionView`** (`origin/main:src/deluge/gui/ui/ui.h`) on `song::MidiLearn`
 ///     (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) and `song::ConfigureMacros`
 ///     (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) is not a divergence.
 ///     `MenuContext::is_song_view` alone would be one, because it is `context_for`'s `session_or_arranger_root`

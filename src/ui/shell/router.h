@@ -26,10 +26,10 @@ struct Services {
 /// @brief The shell's routing chain: the top scene, then the mod-knob bar, then the global
 ///        controls, then MIDI learn.
 ///
-/// The tail half is `Buttons::buttonAction`'s shape exactly -- `getCurrentUI()->buttonAction` at
-/// `origin/main:src/deluge/hid/buttons.cpp`, then its tail. The `mod_knobs` step sits between them because
-/// `mod_knobs` is the port of `View`, and `View` is what `UI`'s **base-class** hooks forward to;
-/// see `route()`.
+/// The tail half is `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s shape exactly --
+/// `getCurrentUI()->buttonAction` (`origin/main:src/deluge/gui/ui/ui.h`) at `origin/main:src/deluge/hid/buttons.cpp`,
+/// then its tail. The `mod_knobs` step sits between them because `mod_knobs` is the port of `View`, and `View` is what
+/// `UI`'s **base-class** hooks forward to; see `route()`.
 ///
 /// The scene step is `SceneStack::input_top()` -- the topmost scene that is not
 /// `Scene::input_transparent()` -- rather than `top()`, so a passive overlay (popup, console,
@@ -94,9 +94,9 @@ public:
 	///
 	/// `mod_knobs` is the port of `View`, and legacy never dispatches to `view` directly for
 	/// either of these two event shapes. `interpretEncoders` calls
-	/// `getCurrentUI()->modEncoderAction(e, offset_accelerated)`
+	/// `getCurrentUI()->modEncoderAction(e, offset_accelerated)` (`origin/main:src/deluge/gui/ui/ui.h`)
 	/// (`origin/main:src/deluge/hid/encoder_input.cpp`) and
-	/// `Buttons::buttonAction`'s
+	/// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s
 	/// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`origin/main:src/deluge/hid/buttons.cpp`).
 	/// main's `UI::modEncoderAction` and `UI::modButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) are the
 	/// **base-class** implementations, and both do nothing but forward to `view`
@@ -115,10 +115,11 @@ public:
 	/// fire -- the service would claim the turn first.
 	///
 	/// A gold knob's own push (`ButtonId::ModEnc0`/`ButtonId::ModEnc1`) is a `mod_knobs` event too, reached from the
-	/// same dispatcher one step lower: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in the tail
-	/// (`origin/main:src/deluge/hid/buttons.cpp`), after the scene's own `buttonAction` call, and what it runs there is
-	/// `getCurrentUI()->modEncoderButtonAction(n, on)` -- main's `UI::modEncoderButtonAction`
-	/// (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view`
+	/// same dispatcher one step lower: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) handles
+	/// `MOD_ENCODER_0`/`MOD_ENCODER_1` in the tail (`origin/main:src/deluge/hid/buttons.cpp`), after the scene's own
+	/// `buttonAction` call, and what it runs there is
+	/// `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`) -- main's
+	/// `UI::modEncoderButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view`
 	/// (`origin/main:src/deluge/gui/ui/ui.cpp`'s calls `root_knobs::push` instead), overridden by five UIs
 	/// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
 	/// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
@@ -130,8 +131,8 @@ public:
 	/// @return True if some step of the chain reported `handled`; false if the event fell off the
 	///         end and was counted by `dropped_events()`. Almost every caller ignores it -- the
 	///         one that does not is `Shell::route_midi`, whose own caller is a legacy `UI` hook
-	///         that must answer legacy's `if (getCurrentUI()->...) {} else { view. ... }` with a
-	///         bool.
+	///         that must answer legacy's
+	///         `if (getCurrentUI()->...) {} else { view. ... }` (`origin/main:src/deluge/gui/ui/ui.h`) with a bool.
 	bool route(const UiEvent& event, const UiContext& ctx);
 
 	/// @brief Apply every action in \p result, in order.

@@ -172,7 +172,7 @@ describe menu_mode_gates_horizontal("the guest's horizontal turn -- the keyboard
 	});
 
 	it("only the audition alone: with the horizontal encoder's button also held, the turn stays with the menu", _ {
-		// `currentUIMode == UI_MODE_AUDITIONING`, an equality.
+		// `currentUIMode == UI_MODE_AUDITIONING` (`origin/main:src/deluge/gui/ui/ui.h`), an equality.
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
@@ -534,7 +534,8 @@ describe menu_mode_gates_buttons("the board's buttons under the menu -- SoundEdi
 	});
 
 	it("two listed modes at once are not one of them: BACK below the root stays", _ {
-		// Legacy compares `currentUIMode ==` each of the five; auditioning with notes pressed is neither.
+		// Legacy compares `currentUIMode ==` (`origin/main:src/deluge/gui/ui/ui.h`) each of the five; auditioning with
+		// notes pressed is neither.
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;

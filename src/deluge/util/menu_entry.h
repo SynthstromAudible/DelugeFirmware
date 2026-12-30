@@ -98,7 +98,8 @@ enum class MenuNode : uint8_t {
 ///
 /// `openMenu` sets `ctx.root` from this after resolving the rest of the context, exactly as
 /// `InstrumentClipView::enterNoteEditor`/`enterNoteRowEditor` pass an explicit item to
-/// `SoundEditor::setup` instead of letting it infer one from main's `currentUIMode`.
+/// `SoundEditor::setup` instead of letting it infer one from main's
+/// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`).
 enum class NoteMode : uint8_t {
 	/// @brief Use whatever root `context_for` resolved -- every caller except the note family.
 	None,
@@ -126,7 +127,7 @@ enum class NoteMode : uint8_t {
 /// @param sourceIndex            `setup()`'s `sourceIndex`.
 /// @param performanceView        `setup()`'s `currentUI == &performanceView && !shift`.
 /// @param sessionOrArrangerRoot  `setup()`'s `!rootUIIsClipMinderScreen()`.
-/// @param sessionViewRoot        `getRootUI() == &sessionView`, the narrower fact two items read.
+/// @param sessionViewRoot        Whether the root view is the song view, the narrower fact two items read.
 /// @param kitGlobalFx            True to edit a kit's own effects: the clip views' SELECT on a kit with
 ///                               affect-entire on, which also sets `setupKitGlobalFXMenu` before its `setup()`. True
 ///                               sets the latch (`menuKitGlobalFx`); false leaves it as it is. The open edits what

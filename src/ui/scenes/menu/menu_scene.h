@@ -166,7 +166,8 @@ public:
 	///        reports outside the five SELECT acts in (`set_host_mode_gates`).
 	bool select_release_blocked() const override { return !select_and_back_act(); }
 	/// @brief Whether LEARN holds the menu in learn mode, legacy's `UI_MODE_MIDI_LEARN`, which the menu keeps itself
-	///        rather than in `currentUIMode`; the guest refuses select turns in it.
+	///        rather than in `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`); the guest refuses select turns in
+	/// it.
 	bool learn_mode() const { return visit_.learn.mode(); }
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 
@@ -264,8 +265,10 @@ public:
 	void set_affect_entire_hold(bool on);
 	/// @brief `SoundEditor::buttonAction`'s two UI-mode gates, as a host's own UI mode answers them at a button.
 	struct HostModeGates {
-		bool learn = true;           ///< `!currentUIMode`: a LEARN press may refuse, unlearn or start learn mode.
-		bool select_and_back = true; ///< `currentUIMode` is exactly one of the five modes SELECT and BACK act in.
+		bool learn = true; ///< `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`): a LEARN press may refuse,
+		                   ///< unlearn or start learn mode.
+		bool select_and_back = true; ///< `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is exactly one of the
+		                             ///< five modes SELECT and BACK act in.
 	};
 	/// @brief Where the gates come from: a host that keeps a UI mode the shell does not see answers them now, each
 	///        time the menu asks -- whether it owns a BACK, whether a press acts -- so every decision about one button

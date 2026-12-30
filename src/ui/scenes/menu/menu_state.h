@@ -87,8 +87,9 @@ struct MenuTick {
 	/// Whether shift was held on this tick's frame: a select press with it on an automation item deletes the item's
 	/// param's automation instead of navigating (`MenuScene::after_render`).
 	bool select_shift = false;
-	/// An item used the current Select press up, as legacy's `Buttons::selectButtonPressUsedUp = true`: the
-	/// cable-strength page's polarity turn under a held Select (`PatchCableStrength::selectEncoderAction`).
+	/// An item used the current Select press up, as legacy's
+	/// `Buttons::selectButtonPressUsedUp = true` (`origin/main:src/deluge/hid/buttons.h`): the cable-strength page's
+	/// polarity turn under a held Select (`PatchCableStrength::selectEncoderAction`).
 	bool use_up_select = false;
 	/// A select turn reached the menu this tick, through the render's frame or, for a bespoke item that takes it as an
 	/// event, through `handle`: `after_render` marks the instrument edited for it, as

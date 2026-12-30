@@ -22,8 +22,8 @@
 ///
 /// Both read `Sample` and its frames through the frame reader, so they stay out of the neutral
 /// `src/ui/views/waveform/`, whose types they answer in. The host's waveforms port and the session, arranger and audio
-/// clip views all read through `waveform_columns`; `WaveformRenderer` draws the answers into a `PadLEDs`-shaped
-/// `Color[][]`.
+/// clip views all read through `waveform_columns`; `WaveformRenderer` draws the answers into a
+/// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`)-shaped `Color[][]`.
 
 #include "ui/views/waveform/peaks.h"
 

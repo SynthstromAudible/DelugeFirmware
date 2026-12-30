@@ -151,8 +151,10 @@ public:
 	[[nodiscard]] virtual std::string cc_label(const LaneOwner& owner, uint8_t cc) const = 0;
 };
 
-/// @brief The gold knobs' indicators as `indicator_leds::setKnobIndicatorLevel` takes them: each a level 0-128 (the
-///        knob position offset by 64; a cable's depth folded about its middle), drawn centred for a bipolar param.
+/// @brief The gold knobs' indicators as
+///        `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`) takes them: each
+/// a level 0-128 (the knob position offset by 64; a cable's depth folded about its middle), drawn centred for a bipolar
+/// param.
 struct KnobIndicators {
 	std::array<uint8_t, 2> levels{}; ///< the left (lower) knob's, then the right (upper) knob's
 	bool bipolar = false;

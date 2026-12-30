@@ -165,8 +165,8 @@ uint32_t GlobalControls::song_opens_total() const {
 }
 
 GlobalControls::UiMode GlobalControls::effective_ui_mode() const {
-	// Legacy has one `currentUIMode`; this reassembles it from its three owners. `MidiLearn` first
-	// because that is the value `View::buttonAction`'s own arms test first, and
+	// Legacy has one `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`); this reassembles it from its three owners.
+	// `MidiLearn` first because that is the value `View::buttonAction`'s own arms test first, and
 	// because `View::startMIDILearn` only enters the mode from `UI_MODE_NONE` or from
 	// itself -- so a learn-active mode can never be one of the others.
 	if (learn_.active()) {
@@ -228,10 +228,11 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 		// Press down: only from a clean mode, and never with shift (which is the
 		// SAVE-as-a-modifier gesture other UIs read).
 		if (effective_ui_mode() == UiMode::None && !ctx.shift) {
-			holding_save_ = true; // `currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON`
+			holding_save_ =
+			    true; // `currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON` (`origin/main:src/deluge/gui/ui/ui.h`)
 			save_pressed_ms_ = ctx.now_ms;
-			// `indicator_leds::setLedState(IndicatorLED::SAVE, true)` -- `leds()` recomputes
-			// it from `holding_save_`.
+			// `setLedState(IndicatorLED::SAVE, true)` (`origin/main:src/deluge/hid/led/indicator_leds.h`) -- `leds()`
+			// recomputes it from `holding_save_`.
 		}
 		return;
 	}
@@ -242,7 +243,7 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 		// every tick. Nothing else happens.
 		return;
 	}
-	holding_save_ = false; // `currentUIMode = UI_MODE_NONE`
+	holding_save_ = false; // `currentUIMode = UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`)
 	if (static_cast<uint32_t>(ctx.now_ms - save_pressed_ms_) >= kShortPressMs) {
 		// A long press just drops the LED, which `leds()` now does.
 		return;
@@ -270,7 +271,7 @@ void GlobalControls::handle_load(bool on, const UiContext& ctx) {
 			open_song_ui(SongOpen::ClearSong);
 			return;
 		}
-		holding_load_ = true;          // `currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON`
+		holding_load_ = true; // `currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON` (`origin/main:src/deluge/gui/ui/ui.h`)
 		save_pressed_ms_ = ctx.now_ms; // Legacy really does reuse `timeSaveButtonPressed`
 		// Sets the LOAD LED; `leds()` recomputes it from `holding_load_`.
 		return;
@@ -322,9 +323,10 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	bind::WriteSink* const writes = bind::port_of(ports_, &bind::Ports::writes);
 	if (!model_->settings.get()->sync_scaling.clip_id) {
 		if (!clip_minder_current()) {
-			// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)`, which is
-			// `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Here that is a deadline
-			// `leds()` declares a fast blink until; see `kAlertMs`.
+			// `indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), which
+			// is `blinkLed(led, 3, 1)`
+			// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Here that is a deadline `leds()` declares a fast
+			// blink until; see `kAlertMs`.
 			clip_view_alert_until_ms_ = ctx.now_ms + kAlertMs;
 			return;
 		}
@@ -369,13 +371,13 @@ void GlobalControls::handle_settings_menu(Result& result) {
 	//
 	// `SoundEditor::setup`'s default `clip` argument is `nullptr` (`origin/main:src/deluge/gui/ui/sound_editor.h`), so
 	// this call always takes the `else` in `SoundEditor::setup`, and both of that branch's
-	// view tests are `&& !Buttons::isShiftButtonPressed()` (the performance-view and song-view ones) -- which is false
-	// here by construction, because this arm's own condition is `b == SELECT_ENC &&
-	// Buttons::isShiftButtonPressed()` (`View::buttonAction`). So the root is `settingsRootMenu`
-	// (its final `else`) whatever view is on screen, and `context_for`'s two matching arguments are passed
-	// false for exactly that reason rather than because the view is unknown here.
-	// The menu binds through the installed set, whose device port the settings root reads; with none installed it
-	// reads every row's default.
+	// view tests are `&& !Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`) (the
+	// performance-view and song-view ones) -- which is false here by construction, because this arm's own condition is
+	// `b == SELECT_ENC && Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`)
+	// (`View::buttonAction`). So the root is `settingsRootMenu` (its final `else`) whatever view is on screen, and
+	// `context_for`'s two matching arguments are passed false for exactly that reason rather than because the view is
+	// unknown here. The menu binds through the installed set, whose device port the settings root reads; with none
+	// installed it reads every row's default.
 	menu::MenuContext menu_ctx = menu::context_for(*model_, ports_, services::MenuView{}, /*source_index=*/0,
 	                                               /*performance_view=*/false,
 	                                               /*session_or_arranger_root=*/false,
@@ -436,9 +438,9 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 		if (mode == UiMode::MidiLearn) {
 			// The PLAY and RECORD arms: under learn these two buttons ARE learn targets and
 			// nothing else. `MidiLearn`'s. Unhandled -- and note that legacy's arms are guarded by
-			// `&& currentUIMode == UI_MODE_MIDI_LEARN`, so outside learn the chain falls to
-			// the final `NOT_DEALT_WITH` return and `Buttons::buttonAction`'s tail runs. That is the
-			// `break` below.
+			// `&& currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`), so outside learn the
+			// chain falls to the final `NOT_DEALT_WITH` return and
+			// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail runs. That is the `break` below.
 			return ViewArm::LearnOwns;
 		}
 		break; // not a `View::buttonAction` arm outside learn -- the tail has them
@@ -538,7 +540,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 		r.handled = true;
 		return r;
 
-	case ButtonId::Record: // `Buttons::buttonAction`'s RECORD arm
+	case ButtonId::Record: // `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s RECORD arm
 		if (on) {
 			// The press is the tail's: its release may toggle recording. A press a scene takes never reaches here.
 			record_press_ms_ = lowering_.last_press_ms(ButtonId::Record);
@@ -609,10 +611,10 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 
 	case ButtonId::ModEnc0:
 	case ButtonId::ModEnc1:
-		// `getCurrentUI()->modEncoderButtonAction(n, on)`. These never reach this service: `Router::route`'s
-		// `is_mod_or_gold` sends them to `services.mod_knobs` one step earlier (`ui/shell/router.cpp`), which is where
-		// `View::modEncoderButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`) is ported. Listed so the tail's
-		// arm census is complete.
+		// `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`). These never reach
+		// this service: `Router::route`'s `is_mod_or_gold` sends them to `services.mod_knobs` one step earlier
+		// (`ui/shell/router.cpp`), which is where `View::modEncoderButtonAction`
+		// (`origin/main:src/deluge/gui/views/view.cpp`) is ported. Listed so the tail's arm census is complete.
 		return r;
 
 	default:
@@ -758,8 +760,8 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 		return {};
 	}
 
-	// `View::buttonAction` first, because `Buttons::buttonAction` calls it first (at
-	// `origin/main:src/deluge/hid/buttons.cpp`) and skips the tail when it dealt with the event.
+	// `View::buttonAction` first, because `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) calls it
+	// first (at `origin/main:src/deluge/hid/buttons.cpp`) and skips the tail when it dealt with the event.
 	//
 	// **Gated on the input-taking scene being a ROOT scene**, because `View::buttonAction` is the
 	// root view's fallback and only the root view's -- see `Scene::is_root`'s doc for the two-line
@@ -960,8 +962,8 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		(void)frame.set(led(ButtonId::SyncScaling), kOn);
 	}
 	else if (blinking_sync_scaling()) {
-		// `indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING)` -- the defaults are
-		// `numBlinks` 255 (forever) on the normal blink every `blinkingType` 0 LED shares.
+		// `indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING)` (`origin/main:src/deluge/hid/led/indicator_leds.h`) --
+		// the defaults are `numBlinks` 255 (forever) on the normal blink every `blinkingType` 0 LED shares.
 		//
 		// A sync-scaling clip must exist: legacy's `getCurrentClip() == getSyncScalingClip()` is also true when both
 		// are null, which the device never reaches (a clip minder always has a clip).
@@ -987,9 +989,9 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
 	}
 
-	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`) =
-	// `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): FIVE half-periods of
-	// `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --
+	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
+	// (`View::buttonAction`) = `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): FIVE
+	// half-periods of `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --
 	// then `setLedState(led, returnToState)`, the state the LED had when the alert began.
 	// Declared only while alerting: then the LED shows whatever the scenes beneath declare (lit over a clip view).
 	if (alerting(clip_view_alert_until_ms_)) {

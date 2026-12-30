@@ -163,7 +163,7 @@ use `remove`, so a scene pushed above a popup survives it.
 ## The tick (`shell.h`)
 
 `Shell::tick(now_ms)` is the whole UI once, in place of legacy's `doAnyPendingUIRendering`,
-`uiTimerManager.routine`, the UI half of `readButtonsAndPadsOnce` and `GRAPHICS_ROUTINE`. Step
+`uiTimerManager.routine` (`origin/main:src/deluge/gui/ui_timer_manager.h`), the UI half of `readButtonsAndPadsOnce` and `GRAPHICS_ROUTINE`. Step
 numbers match the comments in `Shell::tick`:
 
 1. **Model facts.** Drain `notify::dirty()` (`DirtyConsumer::Shell`, its own copy, so legacy's drain
@@ -260,7 +260,7 @@ other; a scene that needs the raw event on both does not own it and reacts in `h
 `LedCompose::compose` declares **services first, then the stack bottom to top**; the last writer
 wins, so the top scene owns every LED it mentions. `led_is_on` is legacy's blinker table as a pure
 function. A `LedState::shared(rate)` blink reads the shell's one phase for that rate (legacy's
-`indicator_leds::ledBlinkState`), restarted by `LedFrame::restart` (legacy's `blinkLed`) and when an
+`indicator_leds::ledBlinkState` (`origin/main:src/deluge/hid/led/indicator_leds.h`)), restarted by `LedFrame::restart` (legacy's `blinkLed`) and when an
 LED starts blinking on it.
 
 ## The firmware host

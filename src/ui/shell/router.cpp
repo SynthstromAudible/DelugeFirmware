@@ -20,15 +20,15 @@ namespace {
 /// doc for the override census.
 ///
 /// A gold knob's own push (`ButtonId::ModEnc0`/`ModEnc1`) is included too, from one step further down the same
-/// dispatcher: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in its *tail*
-/// (`origin/main:src/deluge/hid/buttons.cpp`, reached only past the `getCurrentUI()->buttonAction` call), and the line
-/// it runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
-/// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`;
-/// `origin/main:src/deluge/gui/ui/ui.cpp`'s calls `root_knobs::push`), and which five UIs override
-/// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
-/// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
-/// `origin/main:src/deluge/gui/views/performance_view.h`, `origin/main:src/deluge/gui/views/automation_view.h`). Scene
-/// first, then here.
+/// dispatcher: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) handles `MOD_ENCODER_0`/`MOD_ENCODER_1`
+/// in its *tail* (`origin/main:src/deluge/hid/buttons.cpp`, reached only past the `getCurrentUI()->buttonAction` call),
+/// and the line it runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`)
+/// -- again a hook whose base implementation (main's `UI::modEncoderButtonAction`,
+/// `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `origin/main:src/deluge/gui/ui/ui.cpp`'s calls
+/// `root_knobs::push`), and which five UIs override (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
+/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
+/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
+/// `origin/main:src/deluge/gui/views/automation_view.h`). Scene first, then here.
 ///
 /// @note Legacy reaches the two pushes only *after* the current UI. In a service-first chain that
 ///       would mean "never a `mod_knobs` event", leaving main's `View::modEncoderButtonAction`
@@ -196,7 +196,7 @@ void Router::apply(const Result& result) {
 	}
 	// A scene that acts on Select's release and has just taken the input -- opened, or returned to -- uses the current
 	// press up now, before another event of this tick can release it: legacy's `SoundEditor::opened` and
-	// `focusRegained` set `Buttons::selectButtonPressUsedUp` at that moment
+	// `focusRegained` set `Buttons::selectButtonPressUsedUp` (`origin/main:src/deluge/hid/buttons.h`) at that moment
 	// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 	if (Scene& top = stack_.input_top(); &top != input_top_before && top.select_acts_on_release()) {
 		lowering_.mark_press_used_up(ButtonId::SelectEnc);

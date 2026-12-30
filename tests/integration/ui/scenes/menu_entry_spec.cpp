@@ -1997,8 +1997,8 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 	});
 
 	it("takes the sequence-direction pad whole over the automation view with the menu current, as main swallows it", _ {
-		// `getCurrentUI() == &soundEditor` with the automation view as root and a kind-NONE item: DEALT_WITH, before
-		// the sequence-direction arm.
+		// `getCurrentUI() == &soundEditor` (`origin/main:src/deluge/gui/ui/ui.h`) with the automation view as root and
+		// a kind-NONE item: DEALT_WITH, before the sequence-direction arm.
 		HorizontalMenusGuard horizontal{RuntimeFeatureStateToggle::On};
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;

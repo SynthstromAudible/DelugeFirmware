@@ -14,7 +14,7 @@
 # Boot lands in `InstrumentClipView`, not the session view -- `boot.state` shows `led Clip on`
 # and `led Synth on`, and a `SoundEditor::setup` breakpoint on the SELECT press below stops with
 # `InstrumentClipMinder::buttonAction` one frame up (`origin/main:src/deluge/model/clip/instrument_clip_minder.cpp`: its select-encoder arm
-# gates on `currentUIMode == UI_MODE_NONE` and calls `openMenu`). That is **site 6** of the
+# gates on `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) and calls `openMenu`). That is **site 6** of the
 # fourteen in `ports/menu_entry.cpp`'s table, the site whose root is `soundEditorRootMenu` /
 # `MenuContext::Root::Sound`.
 #
@@ -79,9 +79,9 @@
 # **The timings below are not padding, and three of them are load-bearing.**
 #
 #   * **1700 -> 2900 before the first pad.** `SessionView::padAction`'s clip arm is gated on
-#     `currentUIMode == UI_MODE_NONE` (`SessionView::padAction`), and the clip-view -> song-view
+#     `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) (`SessionView::padAction`), and the clip-view -> song-view
 #     transition holds `UI_MODE_ANIMATION_FADE` (44, `origin/main:src/deluge/gui/ui/ui.h`) for about a second. A pad
-#     pressed inside that window is swallowed silently -- measured: `currentUIMode == 44` at a
+#     pressed inside that window is swallowed silently -- measured: `currentUIMode == 44` (`origin/main:src/deluge/gui/ui/ui.h`) at a
 #     `padAction` breakpoint 400 ms after the SESSION press.
 #   * **pad 0 7, not pad 0 0.** `songViewYScroll` is -7 on a fresh song, so `getClipOnScreen(yDisplay)` is
 #     `sessionClips[yDisplay - 7]`: row 7 is the song's one clip and row 0 is nothing. Pressing row 0 falls into the
@@ -152,7 +152,7 @@
 # confines the MenuAction verb above to one arm of five.
 #
 # **The gesture is legacy's own**: hold an audition pad on a synth clip and press LOAD.
-# `InstrumentClipView::buttonAction`'s arm is `currentUIMode == UI_MODE_AUDITIONING && (b == LOAD ||
+# `InstrumentClipView::buttonAction`'s arm is `currentUIMode == UI_MODE_AUDITIONING && (b == LOAD || (`origin/main:src/deluge/gui/ui/ui.h`)
 # b == KIT)`, whose synth half is the one that opens the file selector. The audition pads are sidebar column
 # `kDisplayWidth + 1` = 17 (`InstrumentClipView::auditionPadAction`).
 #
@@ -258,7 +258,7 @@
 17800  snapshot pad-audition-forwarded
 
 # Released before the next press ON PURPOSE. The audition press latches `UI_MODE_AUDITIONING`, and
-# the tail of `SoundEditor::padAction` is gated on `currentUIMode == UI_MODE_NONE` -- so with the pad still held, the
+# the tail of `SoundEditor::padAction` is gated on `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) -- so with the pad still held, the
 # main-grid press below would not close the menu, and this script would be pinning the wrong
 # reason for the right picture.
 18000  pad 17 4 up

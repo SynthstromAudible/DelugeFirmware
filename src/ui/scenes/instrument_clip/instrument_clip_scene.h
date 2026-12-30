@@ -380,7 +380,8 @@ private:
 	// navigation.cpp
 	/// @brief Legacy's `isNoUIModeActive`: none of the scene's holds, presses, auditions, slides or gestures.
 	[[nodiscard]] bool navigation_idle(const shell::UiContext& ctx) const;
-	/// @brief No mode of the view's but an audition's: `!currentUIMode || currentUIMode == UI_MODE_AUDITIONING`.
+	/// @brief No mode of the view's but an audition's:
+	///        `!currentUIMode || currentUIMode == UI_MODE_AUDITIONING` (`origin/main:src/deluge/gui/ui/ui.h`).
 	/// @param now_ms The clock a row collapse is measured against.
 	[[nodiscard]] bool idle_but_auditions(uint32_t now_ms) const;
 	/// @brief The timeline written to the song, and the slide from @p before_scroll and @p before_zoom asked for.

@@ -497,7 +497,8 @@ bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	return deluge::app::open_guest();
 }
 
-/// @brief Leave `TimerName::UI_SPECIFIC` unset afterwards, whatever an example armed.
+/// @brief Leave `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) unset afterwards, whatever
+///        an example armed.
 ///
 /// Unset rather than restored to its exact deadline: the timer is a shared one-shot whose resting
 /// state between guest sessions is "not armed" (`UiHost::rearm`'s own no-deadline arm
@@ -639,7 +640,8 @@ spec::AudioSongFixture seat_audio_clip_with_sample() {
 
 /// @brief Save and restore the song and button state the view's gestures are reached through:
 ///
-///   * `currentUIMode` -- the CLIP arm tests it (`PerformanceRoot::clip_may_leave`).
+///   * `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) -- the CLIP arm tests it
+///   (`PerformanceRoot::clip_may_leave`).
 ///   * `lastClipInstanceEnteredStartPos` -- picks which root a KEYBOARD exit changes to, and is what lets the CLIP
 ///     arm skip `transitionToViewForClip()`.
 ///   * `sessionLayout` -- the sidebar's grid-mode pads.
@@ -1346,8 +1348,9 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 	//
 	// `SessionView::gridModeActive` and `previousGridModeActive` are private
 	// (`origin/main:src/deluge/gui/views/session_view.h`), so the half of `enterMidiLearnMode`/`enterMacrosConfigMode`
-	// that moves them is asserted only through the state that is reachable -- `currentUIMode` and
-	// `currentSong->persistentView.sessionLayout` -- and the window through the rig's stack.
+	// that moves them is asserted only through the state that is reachable --
+	// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) and `currentSong->persistentView.sessionLayout` -- and the
+	// window through the rig's stack.
 
 	it("SetClipLengthToSampleLength: sets the clip's length from the sample, as legacy's view does", _ {
 		select_language();

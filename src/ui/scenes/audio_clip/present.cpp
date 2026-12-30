@@ -38,8 +38,8 @@ namespace {
 constexpr int32_t kMainCols = deluge::ui::gfx::grid::kDelugeGrid.main_cols;
 constexpr int32_t kRows = deluge::ui::gfx::grid::kDelugeGrid.rows;
 
-/// @brief The colour `PadLEDs::prepareColour` substitutes for a `coloursArray` entry of 2, which is
-///        the only non-zero value `graphicsRoutine` ever fills
+/// @brief The colour `PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`) substitutes for a
+///        `coloursArray` entry of 2, which is the only non-zero value `graphicsRoutine` ever fills
 ///        (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
 ///
 /// `TickColour::Muted` is unreachable from this scene for the same reason, so the `muted_colour`
@@ -185,9 +185,9 @@ AudioClipScene::present_sidebar(bool session_held,
 }
 
 deluge::ui::views::grid::Playhead AudioClipScene::present_playhead(int32_t tick_col, bool flash) const {
-	// `graphicsRoutine`'s `PadLEDs::setTickSquares`: every row gets the same column, and the colour is red (2) while
-	// recording linearly, normal (0) otherwise. With the cursor Fast the PIC flashes the square when `setTickSquares`
-	// is handed a new one.
+	// `graphicsRoutine`'s `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`): every row gets the
+	// same column, and the colour is red (2) while recording linearly, normal (0) otherwise. With the cursor Fast the
+	// PIC flashes the square when `setTickSquares` is handed a new one.
 	const deluge::ui::widgets::grid::TickColour colour = recording_linearly()
 	                                                         ? deluge::ui::widgets::grid::TickColour::Red
 	                                                         : deluge::ui::widgets::grid::TickColour::Normal;

@@ -20,8 +20,8 @@
 /// @file
 /// @brief The root views' gold knobs and mod buttons, over the knobs the menu shell shares.
 ///
-/// The decisions are `ModKnobs`' (the shell's service, `sharedModKnobs()`); what they show goes to the shell's notices,
-/// `indicator_leds` and `View`. This header names no port type, so `UI`'s base hooks and the views include it.
+/// The decisions are `ModKnobs`' (the shell's service, `sharedModKnobs()`); what they show goes to the shell (its
+/// notices, popups and knob indicators) and the root view. This header names no port type, so the views include it.
 
 #include "project/param_address.h"
 
@@ -36,7 +36,8 @@ class KnobPresentation;
 /// @brief The root views' gold knobs and mod buttons: `UI`'s base hooks forward here.
 namespace deluge::gui::ui::root_knobs {
 
-/// @brief What the knobs show through over a root view: the shell's notices, `indicator_leds` and `View`.
+/// @brief What the knobs show through over a root view: the shell's notices, popups and knob indicators, and the root
+///        view.
 [[nodiscard]] deluge::ui::scenes::services::KnobPresentation& presentation();
 
 /// @brief A gold-knob turn over a root view (accelerated by `interpretEncoders`).

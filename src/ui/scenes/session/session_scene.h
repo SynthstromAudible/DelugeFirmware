@@ -102,9 +102,10 @@ public:
 	/// @brief The shell's MIDI learn, which held LEARN engages and the song menu's MIDI learn enters through
 	///        `enter_midi_learn`; the scene tells it what a pad under learn offers. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
-	/// @brief The shell's global controls, told the session's mode after each event (legacy's `currentUIMode`, which
-	///        `View::buttonAction`'s LOAD, SAVE and transport arms read): a hold, the arming view, X held or a
-	///        transition make it a mode of the session's own. Not owned; null for none.
+	/// @brief The shell's global controls, told the session's mode after each event (legacy's
+	///        `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), which `View::buttonAction`'s LOAD, SAVE and
+	///        transport arms read): a hold, the arming view, X held or a transition make it a mode of the session's
+	/// own. Not owned; null for none.
 	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
 	/// @brief Every hold ends: no clip, status or section pad held, no arming view.
 	void reset();
@@ -200,8 +201,9 @@ public:
 		}
 	}
 	/// @brief The session's pads as the scene draws them now, main and sidebar, for a transition into or out of a clip
-	///        (legacy's `renderMainPads` and `renderSidebar` into `PadLEDs::imageStore`, and `renderRow` for one row of
-	///        the rows layout's collapse).
+	///        (legacy's `renderMainPads` and `renderSidebar` into
+	///        `PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`), and `renderRow` for one row of the
+	/// rows layout's collapse).
 	[[nodiscard]] gfx::grid::PadGrid transition_pads();
 	/// @param with_cells Whether the main pads' cells are worked out (none under the performance view, whose they are).
 	[[nodiscard]] views::grid::SessionGrid present_grid(bool with_cells = true) const;

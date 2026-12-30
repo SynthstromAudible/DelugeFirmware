@@ -5,9 +5,9 @@
 ///
 /// @par The one-detent ceiling, as it was measured
 ///
-/// Legacy's scroll and zoom each end in a `PadLEDs` transition the port does not carry
-/// (`src/ui/scenes/timeline/timeline.h`). `TimelineView::initiateXScroll` sets `UI_MODE_HORIZONTAL_SCROLL`
-/// and `TimelineView::initiateXZoom` sets `UI_MODE_HORIZONTAL_ZOOM`, and
+/// Legacy's scroll and zoom each end in a `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) transition the port
+/// does not carry (`src/ui/scenes/timeline/timeline.h`). `TimelineView::initiateXScroll` sets
+/// `UI_MODE_HORIZONTAL_SCROLL` and `TimelineView::initiateXZoom` sets `UI_MODE_HORIZONTAL_ZOOM`, and
 /// nothing in a spec process runs either animation to the frame that clears them -- so the *next*
 /// detent hits `TimelineView::horizontalEncoderAction`'s own `isNoUIModeActive()` or
 /// `isUIModeActiveExclusively(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)` gate

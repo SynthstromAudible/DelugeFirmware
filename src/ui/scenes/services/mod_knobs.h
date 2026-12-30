@@ -358,7 +358,7 @@ public:
 	/// @name Observable state
 	/// @{
 	/// @brief Is knob @p which_encoder inside its centre blink's flash? At most one knob blinks at a time
-	///        (`indicator_leds::isKnobIndicatorBlinking`).
+	///        (`indicator_leds::isKnobIndicatorBlinking` (`origin/main:src/deluge/hid/led/indicator_leds.h`)).
 	bool indicator_blinking(int32_t which_encoder) const;
 	/// @brief Whether the song compressor's meter runs: the song's knobs on the compressor mode, its view editing.
 	[[nodiscard]] bool metering() const;
@@ -382,7 +382,9 @@ public:
 	struct IndicatorLevel {
 		/// False where legacy reads an uninitialised position (see `ModIndicatorInfo`).
 		bool declared = false;
-		/// The level legacy hands `indicator_leds::setKnobIndicatorLevel`, truncated where legacy truncates it.
+		/// The level legacy hands
+		/// `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`), truncated where
+		/// legacy truncates it.
 		uint8_t level = 0;
 		bool bipolar = false;
 	};
@@ -456,15 +458,17 @@ private:
 	/// Whether these are the knobs the firmware shows, which publish (@ref set_publishing).
 	bool publishing_ = false;
 	/// A knob's centre blink: which knob, its param's polarity and when it began, the phase origin of its flash.
-	/// One at a time, as `indicator_leds`' `whichLevelIndicatorBlinking`.
+	/// One at a time, as `indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)'
+	/// `whichLevelIndicatorBlinking`.
 	struct IndicatorBlink {
 		int32_t knob = 0;
 		bool bipolar = false;
 		uint32_t start_ms = 0;
 	};
 	std::optional<IndicatorBlink> blink_;
-	/// The song compressor's meter on the upper knob's indicator (`indicator_leds::setMeterLevel`): the level it last
-	/// read, when it reads next, and until when a level set on that knob holds it off (`METER_INDICATOR_BLINK`).
+	/// The song compressor's meter on the upper knob's indicator
+	/// (`indicator_leds::setMeterLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`)): the level it last read,
+	/// when it reads next, and until when a level set on that knob holds it off (`METER_INDICATOR_BLINK`).
 	std::optional<uint8_t> meter_;
 	std::optional<uint32_t> meter_due_ms_;
 	std::optional<uint32_t> meter_held_until_ms_;

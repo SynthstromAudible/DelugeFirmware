@@ -1044,9 +1044,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("slides a zoom over 110 ms from the old view to the new one, refusing every input while it slides", _ {
-		// `WaveformBasicNavigator::zoom` and `PadLEDs::renderZoom`, drawn every 50 ms; under `UI_MODE_HORIZONTAL_ZOOM`
-		// the select encoder (`selectEncoderAction`), the horizontal encoder (`zoomUIModes`), BACK and the mute column
-		// (`!currentUIMode`), a pad press (`padAction`) and X_ENC (`buttonAction`) are all refused.
+		// `WaveformBasicNavigator::zoom` and `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`), drawn
+		// every 50 ms; under `UI_MODE_HORIZONTAL_ZOOM` the select encoder (`selectEncoderAction`), the horizontal
+		// encoder (`zoomUIModes`), BACK and the mute column (`!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`)),
+		// a pad press (`padAction`) and X_ENC (`buttonAction`) are all refused.
 		Rig r;
 		r.range->sampleHolder.startPos = 4 * kZoomMax;
 		r.range->sampleHolder.endPos = 12 * kZoomMax;
@@ -1117,8 +1118,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("leaves no slide behind when it closes mid-slide, or when its waveform goes away", _ {
-		// Legacy's `currentUIMode` is dropped on the way out of every UI; a slide left running would refuse every
-		// input of the next visit, or of this one with nothing left to draw.
+		// Legacy's `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is dropped on the way out of every UI; a
+		// slide left running would refuse every input of the next visit, or of this one with nothing left to draw.
 		{
 		Rig r;
 		r.open(SampleMarker::START);
@@ -1327,7 +1328,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 
 	it("draws the playhead on every row with the flash cursor Slow, flashes it Fast, and shows nothing Off", _ {
 		// `graphicsRoutine` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`): `(pos - xScroll) / xZoom`, all
-		// eight rows, through `PadLEDs::setTickSquares`.
+		// eight rows, through `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`).
 		const uint8_t saved = FlashStorage::flashCursor;
 		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		Rig r;
@@ -1403,10 +1404,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("refuses a tap and the held pad's release once a note auditions under the hold", _ {
-		// `padAction` refuses a press unless `currentUIMode` is exactly AUDITIONING or HOLDING_SAMPLE_MARKER, and ends
-		// the hold only under HOLDING_SAMPLE_MARKER exactly (`SampleMarkerEditor::padAction`'s press and release arms).
-		// The hold assigns the mode in the same function, so an audition already sounding when the marker went down no
-		// longer counts.
+		// `padAction` refuses a press unless `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is exactly
+		// AUDITIONING or HOLDING_SAMPLE_MARKER, and ends the hold only under HOLDING_SAMPLE_MARKER exactly
+		// (`SampleMarkerEditor::padAction`'s press and release arms). The hold assigns the mode in the same function,
+		// so an audition already sounding when the marker went down no longer counts.
 		Rig r;
 		r.range->sampleHolder.startPos = 2 * kZoomMax;
 		r.range->sampleHolder.endPos = 12 * kZoomMax;
@@ -1563,7 +1564,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("greys at once over the keyboard screen and fades in elsewhere", _ {
-		// `SampleMarkerEditor::opened`: `if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) PadLEDs::skipGreyoutFade()`.
+		// `SampleMarkerEditor::opened`:
+		// `if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) PadLEDs::skipGreyoutFade()` (`origin/main:src/deluge/hid/led/pad_leds.h`).
+		// 
 		Rig r;
 		r.open(SampleMarker::START);
 		expect(marker_scene().greyout_changes_instantly()).to_be_false();

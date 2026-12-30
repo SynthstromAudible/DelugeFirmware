@@ -130,10 +130,10 @@ the views claim the cursor and the press. The patch-cable items (`nodes/patch_ca
   (`scenes-no-edits`) and holds no `Sound*`, `ParamManager*`, `Output*`, `AudioClip*`, …
   (`scenes-no-engine-pointers`). `currentSong` is never named (`scenes-currentSong`): the song
   arrives through `MenuContext` or `Services`.
-* **No legacy UI.** No root-UI global or UI-stack call (`scenes-no-root-ui`: `getRootUI(`,
+* **No legacy UI.** No root-UI global or UI-stack call (`scenes-no-root-ui`: `getRootUI(` (`origin/main:src/deluge/gui/ui/ui.h`),
   `openUI(`, `sessionView`, `renameClipUI`, …), no `display->` (`scenes-no-display`), no legacy output
-  driver (`scenes-no-legacy-hid-drivers`: `uiNeedsRendering(`, `PadLEDs::`, `indicator_leds::`,
-  `uiTimerManager.`), no legacy waveform renderer or navigator (`scenes-no-legacy-waveform`), no stem-export process
+  driver (`scenes-no-legacy-hid-drivers`: `uiNeedsRendering(`, `PadLEDs::` (`origin/main:src/deluge/hid/led/pad_leds.h`), `indicator_leds::` (`origin/main:src/deluge/hid/led/indicator_leds.h`),
+  `uiTimerManager.` (`origin/main:src/deluge/gui/ui_timer_manager.h`)), no legacy waveform renderer or navigator (`scenes-no-legacy-waveform`), no stem-export process
   call (`scenes-no-stem-export-process`). Where a ported item has to run a root-UI behaviour it names it for the host
   instead — see "The action seam".
 * **Drawing.** No `OledFrame`/`GridFrame` primitive (`scenes-no-frame-primitives`): pixels come from
@@ -185,7 +185,7 @@ other field stays identical to the shell's copy.
 
 `MenuContext` (`menu/context.h`) is everything a node needs to know about what it edits; `context_for`
 resolves one from the song and the view, so UI facts arrive as arguments (`is_session_view`,
-`session_or_arranger_root`, …) rather than as reads of `getRootUI()`. `menu::bindings` is the only
+`session_or_arranger_root`, …) rather than as reads of `getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`). `menu::bindings` is the only
 place the menu reads and writes: a node's `Binding` is a `bind::Target` or a `get`/`set` pair, and
 `bindings::read`/`write`/`relevant` turn that data into a value, a write request, or a visibility
 answer.
@@ -561,7 +561,7 @@ menu tree reaches: `BrowserId::Sample`, `BrowserId::MidiDeviceDefinition` and `B
   open (the drum creator's door has none), surviving the open's own preview; stopped by a later preview, a move off a
   shown preview and a pad's or turn's keyboard reveal; re-armed at 400 ms when a preview clears. It flashes over
   whatever the pads show.
-* **The scroll-in.** Where `SampleBrowser` calls `PadLEDs::horizontal::setupScroll`, the scene slides its main pads
+* **The scroll-in.** Where `SampleBrowser` calls `PadLEDs::horizontal::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`), the scene slides its main pads
   itself (`widgets::grid::Slides`): the root view the shell drew beneath it, black, or a landed waveform as it is
   first drawn, one column every `kScrollStepMs`. While they slide the buttons and pads wait, as they wait in
   `UI_MODE_HORIZONTAL_SCROLL`; Select's turns do not.
@@ -616,7 +616,7 @@ over the waveforms port's columns at the range's or the audio clip's address, na
 draws the h/m unit letters at a fixed `x = 6`, over their own digits, past a minute; `ui::widgets::oled::sample_position` draws
 them at the cursor.
 
-A zoom slides as `PadLEDs::renderZoom` does, through `ui::widgets::grid::ZoomTransition`: from the last settled
+A zoom slides as `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`) does, through `ui::widgets::grid::ZoomTransition`: from the last settled
 frame to the new view's bare waveform over 110 ms, a step every 50 ms, every input refused while it slides.
 The playhead is the newest voice's column on every row, painted with the flash cursor Slow and flashed with it Fast; the host walks
 the voices (`Waveforms::play_position`). A vertical turn reaches the clip view beneath through the host
@@ -671,7 +671,7 @@ slots; `adopt` takes it from the clip-facts port's `clip_navigation()`, whose ho
 `NAVIGATION_CLIP`. **Every horizontal turn clears the linear-recording restore point**
 (`stop_following()`), including one the gates refuse —
 it is the first statement of `ClipNavigationTimelineView::horizontalEncoderAction` — and a shift
-length edit does not. The `PadLEDs` scroll and zoom animations are not carried.
+length edit does not. The `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) scroll and zoom animations are not carried.
 
 ### The slicer (`slicing/`)
 
@@ -715,11 +715,11 @@ is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
 (SAVE, LOAD, SYNC_SCALING, TAP_TEMPO, BACK, shift+SELECT) reach it.
 
 * **The play cursor is painted in `render_grid`.** Legacy hands a column to
-  `PadLEDs::setTickSquares` and the driver substitutes the colour per pad; the shell has one
+  `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`) and the driver substitutes the colour per pad; the shell has one
   immediate-mode render, so the waveform is drawn and `ui::widgets::grid::tick_squares` goes last.
 * **BACK while holding the horizontal encoder clears the clip**, ahead of `View`'s undo, exactly when
-  `currentUIMode` equals that mode — not with the song button held too.
-* **The scene carries a two-value `currentUIMode`** (holding SONG, holding X_ENC) with legacy's
+  `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) equals that mode — not with the song button held too.
+* **The scene carries a two-value `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`)** (holding SONG, holding X_ENC) with legacy's
   `enterUIMode`/`exitUIMode` arithmetic. The mode is a latch, not a question about held buttons:
   X_ENC with shift held enters no mode.
 * An `OutputType::AUDIO` output with no name draws the type text alone (legacy's
@@ -975,7 +975,7 @@ pads. They share one read and one paint, and none of them holds the sample.
 | service | what it ports | LEDs it declares |
 |---|---|---|
 | `ModKnobs` | the gold knobs' focus, turns, pushes and acceleration, mod-button mode, the knob indicators and mod LEDs, for the guest's menus and for the root views alike (`View::modEncoderAction`, `modButtonAction`, `modEncoderButtonAction`, `setModLedStates`, `setKnobIndicatorLevel`, recorded in the specs) | the eight mod LEDs, both indicators |
-| `GlobalControls` | transport, the record combo, tempo, tap tempo, sync scaling, the BACK long press, undo/redo (`Buttons::buttonAction`'s tail and `View::buttonAction`'s global arms) | Play, Record, TapTempo, SyncScaling, Save, Load, Clip |
+| `GlobalControls` | transport, the record combo, tempo, tap tempo, sync scaling, the BACK long press, undo/redo (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail and `View::buttonAction`'s global arms) | Play, Record, TapTempo, SyncScaling, Save, Load, Clip |
 | `MidiLearn` | learn mode, the held thing, the flash (`View::startMIDILearn`/`endMIDILearn`, the `*MidiLearnPadPressed` family, `midiLearnFlash`) | Learn; it **overwrites** three LEDs `GlobalControls` declares |
 
 `ClipControls` (`services/clip_controls.h`) is not a router service: a clip screen scene asks it for the buttons it
@@ -1247,11 +1247,11 @@ stack cites by line hundreds of times.
 
 | defect | severity | where it is recorded |
 |---|---|---|
-| **`Slicer` declares 432 bytes of stack it never touches, twice.** `renderMainPads`' REGION arm declares `RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth]` and renders into the caller's `image`; `buttonAction`'s BACK arm declares the same array and renders into `PadLEDs::image`. Both are uninitialised, unread and unwritten — 8 × 18 × 3 bytes each on a small UI stack — the residue of the MANUAL arm, the one place the array is used. Harmless as written; nothing to port. | cosmetic / stack pressure | this row; `slicing/slicer_scene.cpp`'s `button_action` BACK comment |
+| **`Slicer` declares 432 bytes of stack it never touches, twice.** `renderMainPads`' REGION arm declares `RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth]` and renders into the caller's `image`; `buttonAction`'s BACK arm declares the same array and renders into `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`). Both are uninitialised, unread and unwritten — 8 × 18 × 3 bytes each on a small UI stack — the residue of the MANUAL arm, the one place the array is used. Harmless as written; nothing to port. | cosmetic / stack pressure | this row; `slicing/slicer_scene.cpp`'s `button_action` BACK comment |
 | **`Slicer::selectEncoderAction`'s slice-count wrap fires only on an exact hit.** The REGION arm is `numClips += offset; if (numClips == 257) numClips = 2; else if (numClips == 1) numClips = 256;` — equality, and `offset` is whole detents, so a fast turn steps over both ends: 256 + 2 is 258, and from the opening 16 a single −20 turn lands on **−4**, which the page shows and nothing re-checks before `doSlice`. The port reproduces it, including the `int16_t` width. | user-visible, not a crash | `slicing/slicer_scene.cpp`'s `select_encoder`; the "steps past the wrap" and "drive the REGION count negative" examples in `tests/integration/ui/scenes/slicer_scene_spec.cpp` |
 | **Use-after-free in `main`'s `AudioRecorder::finishRecording`.** It frees through the member (`discardRecorder` → `~SampleRecorder` + `delugeDealloc`) and only then clears `recorder` and `recordingSource`. In that window the pointer dangles while the channel still says LEFT/STEREO, and `AudioEngine::setMonitoringMode`, reached from `renderAudio` on the priority-0 audio task — which runs on the **preemptive** executor — tests that pair and dereferences the recorder. The `recorder != nullptr` check does not help: the pointer is non-null and freed. The port clears the channel first, then the pointer, then frees, with a compiler barrier between the stores. Every take ends that way: the pair has one writer, `AudioEngine::setForegroundRecording`, and `deluge::recording`'s `finishRecording` clears through it before it frees; `main` still frees first. | **crash / memory corruption** | `AudioEngine::setForegroundRecording`'s contract; `processing/recording/foreground_recording.cpp`'s `finishRecording` |
 | **`View::modButtonAction` dereferences a pointer its sibling null-checks.** `ModControllable::getModKnobMode()` returns null for a controllable without mod-knob banks; `View::getModKnobMode` tests it, while `modButtonAction` reads `*activeModControllableModelStack.modControllable->getModKnobMode()` unguarded on a press outside the clip-minder views. `CVInstrument` is the one active mod controllable that keeps the null default, so the case is a mod button pressed while a CV track's knobs are the target. Established by reading, not reproduced. Here `knob_focus_from` maps a CV track to no focus, and `ModKnobs::section_button` returns on that empty focus, so the press changes nothing; `main` faulted until #5384, which returns on the null mode, so now both change nothing. | fixed on `main` (#5384) | `ports/knob_focus.cpp`'s `knob_focus_from`; `services/mod_knobs.cpp`'s `section_button` |
-| **`View::setKnobIndicatorLevel` reads an uninitialised `int32_t`.** `knobPos` is assigned when the param has an `autoParam`, when `paramId == 255`, and when the descriptor is not just a param, and left unassigned on the fourth path — no `autoParam`, `paramId != 255`, `(paramId & 0x0000FF00) == 0x0000FF00` — then passed to `indicator_leds::setKnobIndicatorLevel`, which lights the gold knob's column from whatever was on the stack. The port declares nothing for that knob, which leaves the column as it was (the shell's rule for an undeclared indicator). | undefined behaviour; a wrong indicator | `services/mod_knobs.cpp`'s `indicator_level`; `services/mod_target.h`'s `ModIndicatorInfo` |
+| **`View::setKnobIndicatorLevel` reads an uninitialised `int32_t`.** `knobPos` is assigned when the param has an `autoParam`, when `paramId == 255`, and when the descriptor is not just a param, and left unassigned on the fourth path — no `autoParam`, `paramId != 255`, `(paramId & 0x0000FF00) == 0x0000FF00` — then passed to `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`), which lights the gold knob's column from whatever was on the stack. The port declares nothing for that knob, which leaves the column as it was (the shell's rule for an undeclared indicator). | undefined behaviour; a wrong indicator | `services/mod_knobs.cpp`'s `indicator_level`; `services/mod_target.h`'s `ModIndicatorInfo` |
 | **`ClipView::getTickSquare` compares a scroll against the zoom.** The arm that stops following an auto-extending linear recording restores the remembered scroll only `if (newXScroll != …xZoom[NAVIGATION_CLIP])`; the guard's purpose — skip a restore that moves nothing — needs `xScroll`. So the restore is skipped whenever the remembered scroll equals the current zoom (the view stays where the follow pushed it), and performed when it equals the current scroll (a redraw, and a scroll popup, for a move of zero). Reached whenever a linear recording auto-extends past the right edge and stops. Established by driving legacy's `getTickSquare` from both sides; the port reproduces it. | user-visible, not a crash | `timeline/timeline.h`'s `tick_square` warning; `timeline/timeline.cpp`'s file comment; `tests/integration/ui/scenes/timeline_spec.cpp` |
 | **`AudioClipView::setClipLengthEqualToSampleLength`'s "NO SAMPLE" arm is dead, and the live arm misleads.** The guard tests `audioClip.guide.audioFileHolder`, which `AudioClip`'s constructor points permanently at its own member, so the `else` is unreachable. With no sample loaded the taken arm adjusts by `getLoopLengthAtSystemSampleRate`, which falls back to the clip's own loop length, and tells the user "CLIP LENGTH ADJUSTED" over a change of zero. `MenuAction::SetClipLengthToSampleLength` calls the same method, so the menu reaches it too. | user-visible, not a crash | this row |
 
@@ -1287,4 +1287,4 @@ accepted and pinned by a spec. A feature-level `main` behaviour the scenes lag i
 | `AudioClipView::renderSidebar`'s macro arm | `View::renderMacros` while holding SONG; its reads are all outside this layer | the arm, once the macro state is reachable |
 | pad MIDI learn | no scene answers `learnable_at(pad)`, so `MidiLearn::thing_pressed` gets only its own TAP/PLAY/RECORD arms | the root scenes answering it |
 | `Submenu::shouldForwardButtons`' `buttonAction` (`origin/main:src/deluge/gui/menu_item/submenu.h`) | `main` forwards a horizontal page's buttons to its focused value column; the menu routes `CustomItem::handle` to the focused node, which on a horizontal page is the page | forwarding `handle` to a focused custom column |
-| the timeline's scroll and zoom animations | `TimelineState` takes the arithmetic of `initiateXScroll`/`initiateXZoom`, not the `PadLEDs` animation | the zoom through `ui::widgets::grid::ZoomTransition`, as the marker editor's; a scroll transition |
+| the timeline's scroll and zoom animations | `TimelineState` takes the arithmetic of `initiateXScroll`/`initiateXZoom`, not the `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) animation | the zoom through `ui::widgets::grid::ZoomTransition`, as the marker editor's; a scroll transition |

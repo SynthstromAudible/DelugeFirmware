@@ -188,9 +188,9 @@ struct UiContext {
 
 	/// @brief Has \p b's current press already been consumed by something else?
 	///
-	/// What `Buttons::selectButtonPressUsedUp` / `Buttons::recordButtonPressUsedUp`
-	/// (`origin/main:src/deluge/hid/buttons.h`) are for one button each, for any button: a scene that acted on a *hold*
-	/// marks the press used up so the release does not also act.
+	/// What `selectButtonPressUsedUp` and `recordButtonPressUsedUp` (`origin/main:src/deluge/hid/buttons.h`) are for
+	/// one button each, for any button: a scene that acted on a *hold* marks the press used up so the release does not
+	/// also act.
 	/// @param b The button to ask about.
 	/// @return True if the press was consumed; false when `lowering` is null.
 	/// @note Defined alongside `InputLowering`, not in this header.
@@ -274,7 +274,7 @@ struct Action {
 		RepaintAll,
 		LockInput,
 		/// Mark Select's current press used up, so its release does not act: legacy's
-		/// `Buttons::selectButtonPressUsedUp = true`.
+		/// `Buttons::selectButtonPressUsedUp = true` (`origin/main:src/deluge/hid/buttons.h`).
 		UseUpSelect,
 	};
 
@@ -666,7 +666,8 @@ public:
 	/// @return The mask; all-zero (the default) greys nothing.
 	virtual widgets::grid::GreyoutMask greyout_mask() const { return {}; }
 	/// @brief Whether a change of this scene's greyout applies at once rather than fading: legacy's
-	///        `PadLEDs::reassessGreyout(true)`, which the sample browser asks for at every change of its pads.
+	///        `PadLEDs::reassessGreyout(true)` (`origin/main:src/deluge/hid/led/pad_leds.h`), which the sample browser
+	/// asks for at every change of its pads.
 	/// @return False (the default): the change fades, as `reassessGreyout()` does.
 	virtual bool greyout_changes_instantly() const { return false; }
 	/// @brief Is this scene a **root view** -- one of the things legacy calls a `RootUI`?
@@ -680,8 +681,8 @@ public:
 	///
 	///   * `services::GlobalControls` gates **one group** of arms -- its port of
 	///     `View::buttonAction` (`GlobalControls::handle`'s `view_button_action` call). Its other
-	///     group, the port of `Buttons::buttonAction`'s tail, is deliberately *ungated*, because
-	///     legacy runs that tail for any current UI. The two reachability rules below are why one
+	///     group, the port of `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail, is deliberately
+	///     *ungated*, because legacy runs that tail for any current UI. The two reachability rules below are why one
 	///     call is gated and the other is not.
 	///   * `services::MidiLearn` gates **all four of its `View::buttonAction` arms** and only those
 	///     (`MidiLearn::handle`, `services/midi_learn.h`). It is the consumer that made the gate
@@ -705,8 +706,8 @@ public:
 	/// routed at the end of the chain has to honour both:
 	///
 	///   * `Buttons::buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`) runs for **any** current UI
-	///     that returned `NOT_DEALT_WITH` from `getCurrentUI()->buttonAction`, root or
-	///     not. That group needs no gate.
+	///     that returned `NOT_DEALT_WITH` from `getCurrentUI()->buttonAction` (`origin/main:src/deluge/gui/ui/ui.h`),
+	///     root or not. That group needs no gate.
 	///   * `View::buttonAction` is reached only from a **root view**. `UI::buttonAction`'s base implementation is
 	///     `return ActionResult::NOT_DEALT_WITH` (`origin/main:src/deluge/gui/ui/ui.h`) -- it does *not* forward to
 	///     `view`, unlike main's three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do
@@ -805,9 +806,9 @@ public:
 	///
 	/// A frame-driven scene is woken, and its `timer_repaints()` surfaces repainted, once every
 	/// `ShellConfig::frame_ms`, the board's frame period (the Deluge's is its 15 ms graphics routine,
-	/// `UITimerManager::routine`'s `TimerName::GRAPHICS_ROUTINE` arm), or at its own `next_timer()`
-	/// when that is sooner. Ticks between frames do not repaint it. A scene that stops being
-	/// frame-driven still gets the frame its last frame-driven tick armed, which draws it stopped. The
+	/// `UITimerManager::routine`'s `TimerName::GRAPHICS_ROUTINE` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
+	/// arm), or at its own `next_timer()` when that is sooner. Ticks between frames do not repaint it. A scene that
+	/// stops being frame-driven still gets the frame its last frame-driven tick armed, which draws it stopped. The
 	/// audio clip's play cursor is the case: a column that may move on any frame, which no deadline
 	/// can name.
 	/// @return True while the scene animates every frame; false (the default) otherwise.

@@ -325,7 +325,8 @@ describe preset_load_scene("the preset load browser", $ {
 		expect(closes(o.pad(17, 0, 64))).to_be_true();
 	});
 
-	// `LoadInstrumentPresetUI::opened` over the keyboard: `PadLEDs::skipGreyoutFade()`.
+	// `LoadInstrumentPresetUI::opened` over the keyboard:
+	// `PadLEDs::skipGreyoutFade()` (`origin/main:src/deluge/hid/led/pad_leds.h`).
 	it("greys the keyboard at once, where over any other view the greyout fades in", _ {
 		{
 			Opened o{bind::PresetLoadRow::Synth, false, deluge::ui::scenes::menu::RootView::Keyboard};

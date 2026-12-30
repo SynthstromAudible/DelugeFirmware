@@ -77,7 +77,8 @@ bool led_is_on(const widgets::core::LedState& s, uint32_t now_ms,
 		}
 		if (s.first_ms != 0) {
 			// Lit for the first period from the origin, then toggling: off for the next `period_ms`, on for the one
-			// after (`indicator_leds::blinkLed`, `ledBlinkTimeout`).
+			// after (`indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`),
+			// `ledBlinkTimeout`).
 			const uint32_t elapsed = now_ms - s.origin_ms;
 			if (elapsed < s.first_ms) {
 				return true;

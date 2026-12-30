@@ -192,8 +192,9 @@ private:
 	deluge::project::ScreensaverMode mode_ = deluge::project::ScreensaverMode::OFF; ///< the mode last read
 	deluge::ui::widgets::oled::Rainfall rainfall_;
 	deluge::ui::widgets::oled::Starfield starfield_;
-	/// Milliseconds accumulated since the last animation frame; legacy's `TimerName::SCREENSAVER`
-	/// re-arm, kept here because the shell ticks every tick rather than only at a deadline.
+	/// Milliseconds accumulated since the last animation frame; legacy's
+	/// `TimerName::SCREENSAVER` (`origin/main:src/deluge/gui/ui_timer_manager.h`) re-arm, kept here because the shell
+	/// ticks every tick rather than only at a deadline.
 	uint32_t since_frame_ms_ = 0;
 };
 

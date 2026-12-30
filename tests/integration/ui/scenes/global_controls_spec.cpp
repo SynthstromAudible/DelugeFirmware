@@ -361,8 +361,9 @@ std::vector<deluge::base::notify::Notice> take_notices() {
 describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	before_each([] {
 		// The session view as the root, nothing over it: `ActionLogger::allowedToDoReversion` needs the root to be the
-		// current UI, and the view claims none of the buttons here, so `Buttons::buttonAction` runs its transport tail
-		// on every press. It reads `display` too (see the file docstring).
+		// current UI, and the view claims none of the buttons here, so
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) runs its transport tail on every press. It
+		// reads `display` too (see the file docstring).
 		deluge::app::take_down_uis();
 		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)quiet_audio();
@@ -387,7 +388,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("shows the threshold readout on a select turn with RECORD held, steps the mode while it is up, and RECORD's "
 	   "release takes it down without recording", _ {
 		// `origin/main:src/deluge/hid/encoder_input.cpp`'s RECORD-held arm ahead of the current UI's, and
-		// `Buttons::buttonAction`'s release:
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s release:
 		// the readout up, the release cancels it and does nothing else.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		GcRig rig;
@@ -504,8 +505,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("transport tail: shift+RECORD begins an output recording", _ {
-		// `Buttons::buttonAction`'s RECORD press with no recording running and shift held
-		// (`origin/main:src/deluge/hid/buttons.cpp`, `audioRecorder.beginOutputRecording()`).
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s RECORD press with no recording running and
+		// shift held (`origin/main:src/deluge/hid/buttons.cpp`, `audioRecorder.beginOutputRecording()`).
 		static spec::SongFixture fixture = spec::make_synth_song();
 
 		GcRig rig;
@@ -522,8 +523,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("transport tail: PLAY with RECORD held starts playback and an output recording", _ {
-		// `Buttons::buttonAction`'s PLAY arm: no recording running, so `playButtonPressed`, then
-		// `audioRecorder.beginOutputRecording()` once playback is running.
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s PLAY arm: no recording running, so
+		// `playButtonPressed`, then `audioRecorder.beginOutputRecording()` once playback is running.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
 		GcRig rig;
@@ -542,8 +543,9 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("transport tail: a RECORD tap while resampling ends the recording instead of arming", _ {
-		// `Buttons::buttonAction`'s RECORD release: `audioRecorder.isCurrentlyResampling()` ->
-		// `audioRecorder.endRecordingSoon(kInternalButtonPressLatency)`, else `recordButtonPressed()`.
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s RECORD release:
+		// `audioRecorder.isCurrentlyResampling()` -> `audioRecorder.endRecordingSoon(kInternalButtonPressLatency)`,
+		// else `recordButtonPressed()`.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
 		GcRig rig;
@@ -652,8 +654,9 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// are reached only from a
 		// `RootUI` (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
 		// `KeyboardScreen::buttonAction`, and those two classes are the entire result of
-		// `grep "public RootUI"`); `Buttons::buttonAction`'s tail runs for any current UI that
-		// returned `NOT_DEALT_WITH` (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`), root or not.
+		// `grep "public RootUI"`); `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail runs for any
+		// current UI that returned `NOT_DEALT_WITH` (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)
+		// in `origin/main:src/deluge/hid/buttons.cpp`), root or not.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
 		GcRig rig;
@@ -867,7 +870,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.holding_save()).to_be_false();
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(0));
 
-		// Shift: the press arm's `&& !Buttons::isShiftButtonPressed()`.
+		// Shift: the press arm's `&& !Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`).
 		rig.press(ButtonId::Shift, true, 12'000);
 		rig.press(ButtonId::Save, true, 12'005);
 		expect(rig.gc.holding_save()).to_be_false();

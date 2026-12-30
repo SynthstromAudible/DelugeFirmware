@@ -208,7 +208,8 @@ describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 		// (`OLED::sendMainImage` in `origin/main:src/deluge/hid/display/oled.cpp`).
 		expect(scene.oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
 		expect(scene.oled_transparent(deluge::ui::shell::SurfaceRole::Aux)).to_be_true();
-		// Legacy never touches `PadLEDs` while showing, so neither dim nor base.
+		// Legacy never touches `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) while showing, so neither dim
+		// nor base.
 		expect(scene.is_grid_overlay()).to_be_true();
 		// And it is not a `UI`: the press that wakes it is never swallowed by waking it.
 		expect(scene.input_transparent()).to_be_true();

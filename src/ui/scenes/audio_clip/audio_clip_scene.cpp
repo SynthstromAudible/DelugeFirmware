@@ -372,8 +372,9 @@ Result AudioClipScene::handle(const UiEvent& event, const UiContext& ctx) {
 
 void AudioClipScene::note_overview_input(const UiEvent& event, bool shift) {
 	using deluge::ui::shell::ButtonId;
-	// Every button reaches the view's `buttonAction` first (`Buttons::buttonAction` in
-	// `origin/main:src/deluge/hid/buttons.cpp`), the encoders' own buttons too.
+	// Every button reaches the view's `buttonAction` first
+	// (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) in `origin/main:src/deluge/hid/buttons.cpp`),
+	// the encoders' own buttons too.
 	if (event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton) {
 		const ButtonId b = event.button;
 		// Instrument changes keep the overview and refresh it for the new instrument; both SHIFT edges restart it,
@@ -447,10 +448,11 @@ Result AudioClipScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	switch (event.kind) {
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
-		// One arm for both kinds, because legacy has one: `Buttons::buttonAction`
-		// (`origin/main:src/deluge/hid/buttons.cpp`) hands `X_ENC`, `Y_ENC`, `SELECT_ENC` and `TEMPO_ENC` to
-		// `getCurrentUI()->buttonAction` through the same call the ordinary buttons take, and
-		// `AudioClipView::buttonAction` claims two of them. `services::GlobalControls::handle`
+		// One arm for both kinds, because legacy has one:
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) (`origin/main:src/deluge/hid/buttons.cpp`)
+		// hands `X_ENC`, `Y_ENC`, `SELECT_ENC` and `TEMPO_ENC` to
+		// `getCurrentUI()->buttonAction` (`origin/main:src/deluge/gui/ui/ui.h`) through the same call the ordinary
+		// buttons take, and `AudioClipView::buttonAction` claims two of them. `services::GlobalControls::handle`
 		// accepts the same pair for the same reason.
 		return button_action(event, ctx);
 
@@ -536,8 +538,8 @@ uint32_t AudioClipScene::mode_word() const {
 
 bool AudioClipScene::deactivate_marker_if_necessary() {
 	// `buttonAction`'s `deactivateMarkerIfNecessary` tail (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`). The
-	// `getCurrentUI() == this` guard on the timer unset has no counterpart -- a `Scene`
-	// cannot ask whether it is the stack's input top, the same gap `compute_tick_square`'s
+	// `getCurrentUI() == this` (`origin/main:src/deluge/gui/ui/ui.h`) guard on the timer unset has no counterpart -- a
+	// `Scene` cannot ask whether it is the stack's input top, the same gap `compute_tick_square`'s
 	// `ui_idle` records -- and it guards only *which* of the two timer owners cancels the blink,
 	// which in this port is one object either way.
 	if (!end_marker_visible_) {
@@ -585,9 +587,9 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 				// clock (`shell-no-clock`) and takes the shell's `now_ms`, exactly as
 				// `services::GlobalControls`' SAVE/LOAD arms do.
 				song_button_pressed_ms_ = ctx.now_ms;
-				// The `indicator_leds::setLedState(IndicatorLED::SESSION_VIEW, true)` here is `leds()`', which lights
-				// SESSION while the mode holds it.
-				// The `uiNeedsRendering(this, 0, 0xFFFFFFFF)` after it is the SIDEBAR only; `RepaintAll`
+				// The `setLedState(IndicatorLED::SESSION_VIEW, true)`
+				// (`origin/main:src/deluge/hid/led/indicator_leds.h`) here is `leds()`', which lights SESSION while the
+				// mode holds it. The `uiNeedsRendering(this, 0, 0xFFFFFFFF)` after it is the SIDEBAR only; `RepaintAll`
 				// is the only `Action` that reaches the grid at all (`ui/shell/scene.h`'s table).
 				(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			}
@@ -601,8 +603,8 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 			(void)r.actions.try_push_back(ShellAction{.kind = ShellAction::Kind::RepaintAll});
 			return r;
 		}
-		// `uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC)` and `ClipMinder::transitionToArrangerOrSession()`, both
-		// the host's.
+		// `uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC)` (`origin/main:src/deluge/gui/ui_timer_manager.h`) and
+		// `ClipMinder::transitionToArrangerOrSession()`, both the host's.
 		if (deluge::ui::scenes::bind::RootViews* v = root_views()) {
 			v->to_session_or_arranger();
 		}
@@ -611,8 +613,9 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 
 	// ---- CLIP_VIEW ----
 	if (b == ButtonId::Clip) {
-		// `if (on && currentUIMode == UI_MODE_NONE) changeRootUI(&automationView)`, the root change the host's. Claimed
-		// on every path, because legacy falls through to the closing DEALT_WITH of `AudioClipView::buttonAction`.
+		// `if (on && currentUIMode == UI_MODE_NONE)` (`origin/main:src/deluge/gui/ui/ui.h`)
+		// `changeRootUI(&automationView)`, the root change the host's. Claimed on every path, because legacy
+		// falls through to the closing DEALT_WITH of `AudioClipView::buttonAction`.
 		r.handled = true;
 		if (on && no_ui_mode_active()) {
 			if (deluge::ui::scenes::bind::RootViews* v = root_views()) {
@@ -643,8 +646,8 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 			return r;
 		}
 		if (ctx.shift) {
-			// The `X_ENC` arm's `else if (!Buttons::isShiftButtonPressed())` is false, so the arm does
-			// nothing and -- crucially -- never delegates. That is what leaves
+			// The `X_ENC` arm's `else if (!Buttons::isShiftButtonPressed())` (`origin/main:src/deluge/hid/buttons.h`)
+			// is false, so the arm does nothing and -- crucially -- never delegates. That is what leaves
 			// `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON` unset while shift+X_ENC is held, which is
 			// what makes `horizontalEncoderAction`'s `isNoUIModeActive()` first arm reachable at all.
 			// See the class docstring.
@@ -1256,7 +1259,8 @@ int32_t AudioClipScene::compute_tick_square() {
 	// `AudioClipView::graphicsRoutine` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`), minus the paint.
 	//
 	// The `UI_MODE_AUDIO_CLIP_COLLAPSING` early return, and the two animation
-	// modes, are `PadLEDs` transitions the port does not carry at all -- see the class docstring.
+	// modes, are `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) transitions the port does not carry at all --
+	// see the class docstring.
 	const deluge::ui::scenes::bind::ClipFacts* c = clips();
 	if (!clip_ || c == nullptr) {
 		return deluge::ui::widgets::grid::kNoTickSquare;
@@ -1284,13 +1288,13 @@ int32_t AudioClipScene::compute_tick_square() {
 		// arm.
 		timeline::TimelineState::TickSquareGates gates{
 		    .recording_linearly = recording,
-		    // `(!currentUIMode || currentUIMode == UI_MODE_AUDITIONING) && getCurrentUI() == this`
-		    // (`ClipView::getTickSquare` in `origin/main:src/deluge/gui/views/clip_view.cpp`). The port carries no UI
-		    // modes on this scene, so the first half is true; the second has no counterpart -- a `Scene` cannot ask
-		    // whether it is the stack's input top (`Scene::on_resume` fires on the edge, and `ui/shell/scene.h` records
-		    // that there is deliberately no `on_pause` dual to close the bracket). So this reads
-		    // true where legacy would read false with something open over the clip view, and the
-		    // difference is confined to the auto-extending-linear-recording follow.
+		    // Legacy's UI mode none or auditioning, and this the current UI
+		    // (`origin/main:src/deluge/gui/ui/ui.h`; `ClipView::getTickSquare` in
+		    // `origin/main:src/deluge/gui/views/clip_view.cpp`). The port carries no UI modes on this scene, so the
+		    // first half is true; the second has no counterpart -- a `Scene` cannot ask whether it is the stack's input
+		    // top (`Scene::on_resume` fires on the edge, and `ui/shell/scene.h` records that there is deliberately no
+		    // `on_pause` dual to close the bracket). So this reads true where legacy would read false with something
+		    // open over the clip view, and the difference is confined to the auto-extending-linear-recording follow.
 		    .ui_idle = true,
 		    .clip_unarmed = fact().value_or(deluge::ui::scenes::bind::AudioClipFact{}).unarmed,
 		    .max_length = max_length(),
@@ -1400,9 +1404,11 @@ void AudioClipScene::render_grid(GridFrame& f) {
 		global_controls_->flash_play_enable(f.now_ms());
 	}
 
-	// `graphicsRoutine`'s `PadLEDs::setTickSquares`, which the driver applies to the whole rendered image on its way
-	// out (`PadLEDs::prepareColour`, `origin/main:src/deluge/hid/led/pad_leds.cpp`) -- hence last, and over the root
-	// frame rather than the main-column region.
+	// `graphicsRoutine`'s `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`), which the driver
+	// applies to the whole rendered image on its way out
+	// (`PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`),
+	// `origin/main:src/deluge/hid/led/pad_leds.cpp`) -- hence last, and over the root frame rather than the main-column
+	// region.
 	deluge::ui::views::grid::playhead(f, present_playhead(tick_col, std::exchange(tick_squares_set_, false)),
 	                                  flashed_ticks_);
 }
