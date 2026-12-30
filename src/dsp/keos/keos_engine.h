@@ -49,19 +49,6 @@ struct KeosParams {
 	uint8_t fenv_a, fenv_d, fenv_s, fenv_r;
 	// The patch volume
 	uint8_t volume; // 0..127
-	// The pseudo-unison: one detuned, drifting, Haas-delayed copy of osc 1, mixed in before the filter.
-	// An extremely light "fat/analog" thickener — no extra voice, no extra Deluge voice slot, one extra wavetable
-	// read. MIX 0 skips the whole module (zero cost), so patches that don't use it are untouched. The copy can
-	// also sit an octave away and read a different ladder position (UNI OCT / UNI SHAPE): a detuned,
-	// shape-shifted, octave-spread copy is what reads as a supersaw.
-	uint8_t uni_mix;    // 0..127: the copy's level, up to 1.5x o1's (0 off)
-	uint8_t uni_detune; // 0..127: the copy's static detune, 0..50 cents
-	uint8_t uni_haas;   // 0..127: the copy's Haas delay, 0..1 ms (0 undelayed)
-	uint8_t uni_drift;  // 0..127: the drift LFO's rate, ~0.05..13 Hz (log); 63 the legacy 0.8 Hz centre
-	int8_t uni_oct;     // -1..+1: the copy plays an octave below/above o1 (0 the same octave)
-	int16_t uni_shape;  // -256..+256: the copy's ladder offset from o1's shape (0 the same shape)
-	// The per-note analog character: every note gets a fixed random detune, shared by all its oscillators
-	uint8_t analog; // 0..127: the detune's range, +-0..10 cents (0 perfect pitch)
 	// The stereo width: two clean copies of osc 1 at +-8 cents ride ON TOP of the filtered core (post-filter,
 	// post-exciter — the "airy" side), one per channel, so the image opens up without touching the core's
 	// character. The side reads are nearest-entry (no interpolation lerp — the core keeps the full linear read):
@@ -81,16 +68,9 @@ struct KeosVoice {
 	float ph1;            // the oscillator's phase, in turns
 	float phs;            // the sub oscillator's phase
 	uint32_t lfsr;        // the noise's xorshift state
-	float analogOct;      // the note's fixed random detune, in octaves (set at noteOn; 0 perfect pitch)
 	float s1, s2, up;     // filter stage A
 	float t1, t2, tup;    // filter stage B (LP24)
 	float ex1, ex2, exup; // the exciter's high-pass state
-	// The pseudo-unison's state: the copy's phase, its drift LFO's phase (turns), and the Haas ring. The ring is
-	// 48 floats (~1.09 ms at 44.1 kHz, more than the 0..1 ms the HAAS param spans); ~200 B per voice.
-	float phU;
-	float uniLfo;
-	float uniDly[48];
-	uint8_t uniDlyIdx;
 	// The stereo width's side pair: two clean copies of o1's phase, in turns. Only advanced while a stereo
 	// render runs with width > 0; noteOn resets them in step with o1.
 	float phWL, phWR;

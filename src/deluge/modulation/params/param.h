@@ -140,18 +140,10 @@ enum Local : ParamType {
 	                        ///< final value is exponential (getExp) while the engine's cutoff is linear in semitones,
 	                        ///< so reusing it would give a compressed, dead-feeling knob (AGENTS.md §3.1)
 	LOCAL_KEOS_RESONANCE,   ///< The engine's filter resonance peak, 0..127
-	LOCAL_KEOS_UNISON_MIX,  ///< The pseudo-unison: a detuned, drifting, Haas-delayed copy of the oscillator mixed in
-	                        ///< before the filter. Its level, 0..127 (0 off — the module is skipped entirely, zero CPU)
-	LOCAL_KEOS_UNISON_DETUNE, ///< The copy's static detune, 0..127 mapping to 0..50 cents
-	LOCAL_KEOS_UNISON_HAAS,   ///< The copy's Haas delay, 0..127 mapping to 0..1 ms
-	LOCAL_KEOS_SUB_SHAPE,     ///< The sub's wavetable position, 0..5 — six equal regions of the knob
-	LOCAL_KEOS_KEY_FOLLOW,    ///< How much the played note opens the cutoff, 0..127 (max: +36 semitones at the top)
-	LOCAL_KEOS_OCTAVE,        ///< The main osc's octave shift: -2..+2, five regions of the knob (centre = 0)
-	LOCAL_KEOS_UNI_DRIFT,     ///< The unison copy's drift rate, ~0.05..13 Hz (log), 63 = the legacy 0.8 Hz
-	LOCAL_KEOS_UNI_OCT,       ///< The unison copy's octave: -1, 0 or +1, three regions of the knob (centre = 0)
-	LOCAL_KEOS_UNI_SHAPE,     ///< The unison copy's ladder offset from osc 1's shape: -256..+256 (centre = 0)
-	LOCAL_KEOS_ANALOG,        ///< Per-note random detune: each note sits up to +-10 cents off (0 = perfect pitch)
-	LOCAL_KEOS_WIDTH,         ///< Stereo width: a wide +-8-cent pair of osc 1 rides over the filtered core (0 = mono)
+	LOCAL_KEOS_SUB_SHAPE,   ///< The sub's wavetable position, 0..5 — six equal regions of the knob
+	LOCAL_KEOS_KEY_FOLLOW,  ///< How much the played note opens the cutoff, 0..127 (max: +36 semitones at the top)
+	LOCAL_KEOS_OCTAVE,      ///< The main osc's octave shift: -2..+2, five regions of the knob (centre = 0)
+	LOCAL_KEOS_WIDTH,       ///< Stereo width: a wide +-8-cent pair of osc 1 rides over the filtered core (0 = mono)
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,
@@ -189,6 +181,14 @@ enum Global : ParamType {
 	                     ///< not one per voice. 0..2^30 unipolar (functions.cpp): knob 0 bypasses the limiter,
 	                     ///< above that the ceiling sweeps -1..-25 dBFS; the default (-6 dB) leaves headroom
 	                     ///< for the FX
+	GLOBAL_KEOS_CHORUS,  ///< SynthMode::KEOS's per-sound chorus depth (sound.cpp's render, before the limiter).
+	                     ///< Global, not local: like the limiter it runs after the voices sum, one value per sound.
+	                     ///< 0..2^30 unipolar (functions.cpp): knob 0 bypasses the chorus, above that the wet
+	                     ///< fraction rises to 0.30; the default is off, so existing patches render unchanged
+	GLOBAL_KEOS_DELAY,   ///< SynthMode::KEOS's per-sound stereo delay (sound.cpp's render, after the limiter).
+	                     ///< Global, not local: like the chorus it runs after the voices sum, one value per sound.
+	                     ///< Bipolar passthrough (functions.cpp): knob 0 delays L up to 5 ms, 25 = off, 50 delays R
+	                     ///< up to 5 ms — the Haas spread that positions the image; the default is off
 	GLOBAL_NONE,
 };
 

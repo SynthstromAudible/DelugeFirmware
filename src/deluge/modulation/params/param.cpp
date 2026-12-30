@@ -175,16 +175,9 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_KEOS_DRIVE_A]             = "Keos drive",
 	    [LOCAL_KEOS_CUTOFF]              = "Keos cutoff",
 	    [LOCAL_KEOS_RESONANCE]           = "Keos reso",
-	    [LOCAL_KEOS_UNISON_MIX]          = "Keos unison",
-	    [LOCAL_KEOS_UNISON_DETUNE]       = "Keos unis det",
-	    [LOCAL_KEOS_UNISON_HAAS]         = "Keos unis dly",
 	    [LOCAL_KEOS_SUB_SHAPE]           = "Keos sub shp",
 	    [LOCAL_KEOS_KEY_FOLLOW]          = "Keos key fol",
 	    [LOCAL_KEOS_OCTAVE]              = "Keos oct",
-	    [LOCAL_KEOS_UNI_DRIFT]           = "Keos uni drf",
-	    [LOCAL_KEOS_UNI_OCT]             = "Keos uni oct",
-	    [LOCAL_KEOS_UNI_SHAPE]           = "Keos uni shp",
-	    [LOCAL_KEOS_ANALOG]              = "Keos analog",
 	    [LOCAL_KEOS_WIDTH]               = "Keos width",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
@@ -197,6 +190,8 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [GLOBAL_LFO_FREQ_2]                = "LFO3 rate",
 	    [GLOBAL_ARP_RATE]                = "Arp. rate",
 	    [GLOBAL_KEOS_LIMITER]            = "Keos limiter",
+	    [GLOBAL_KEOS_CHORUS]             = "Keos chorus",
+	    [GLOBAL_KEOS_DELAY]              = "Keos stereo delay",
 	};
 	// clang-format on
 
@@ -358,16 +353,9 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_KEOS_DRIVE_A] = STRING_FOR_PARAM_LOCAL_KEOS_DRIVE_A,
 	    [LOCAL_KEOS_CUTOFF] = STRING_FOR_PARAM_LOCAL_KEOS_CUTOFF,
 	    [LOCAL_KEOS_RESONANCE] = STRING_FOR_PARAM_LOCAL_KEOS_RESONANCE,
-	    [LOCAL_KEOS_UNISON_MIX] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_MIX,
-	    [LOCAL_KEOS_UNISON_DETUNE] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE,
-	    [LOCAL_KEOS_UNISON_HAAS] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS,
 	    [LOCAL_KEOS_SUB_SHAPE] = STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE,
 	    [LOCAL_KEOS_KEY_FOLLOW] = STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW,
 	    [LOCAL_KEOS_OCTAVE] = STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE,
-	    [LOCAL_KEOS_UNI_DRIFT] = STRING_FOR_PARAM_LOCAL_KEOS_UNI_DRIFT,
-	    [LOCAL_KEOS_UNI_OCT] = STRING_FOR_PARAM_LOCAL_KEOS_UNI_OCT,
-	    [LOCAL_KEOS_UNI_SHAPE] = STRING_FOR_PARAM_LOCAL_KEOS_UNI_SHAPE,
-	    [LOCAL_KEOS_ANALOG] = STRING_FOR_PARAM_LOCAL_KEOS_ANALOG,
 	    [LOCAL_KEOS_WIDTH] = STRING_FOR_PARAM_LOCAL_KEOS_WIDTH,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
@@ -380,6 +368,8 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [GLOBAL_LFO_FREQ_2] = STRING_FOR_PARAM_GLOBAL_LFO_FREQ_2,
 	    [GLOBAL_ARP_RATE] = STRING_FOR_PARAM_GLOBAL_ARP_RATE,
 	    [GLOBAL_KEOS_LIMITER] = STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER,
+	    [GLOBAL_KEOS_CHORUS] = STRING_FOR_PARAM_GLOBAL_KEOS_CHORUS,
+	    [GLOBAL_KEOS_DELAY] = STRING_FOR_PARAM_GLOBAL_KEOS_DELAY,
 	};
 
 	if (p < GLOBAL_NONE) {
@@ -752,6 +742,12 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 		case GLOBAL_KEOS_LIMITER:
 			return "keosLimiter";
 
+		case GLOBAL_KEOS_CHORUS:
+			return "keosChorus";
+
+		case GLOBAL_KEOS_DELAY:
+			return "keosDelay";
+
 		case GLOBAL_NONE:
 		    // Intentionally not handled
 		    ;
@@ -893,26 +889,12 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 			return "keosShapeA";
 		case LOCAL_KEOS_LEVEL_A:
 			return "keosLevelA";
-		case LOCAL_KEOS_UNISON_MIX:
-			return "keosUnisonMix";
-		case LOCAL_KEOS_UNISON_DETUNE:
-			return "keosUnisonDetune";
-		case LOCAL_KEOS_UNISON_HAAS:
-			return "keosUnisonHaas";
 		case LOCAL_KEOS_SUB_SHAPE:
 			return "keosSubShape";
 		case LOCAL_KEOS_KEY_FOLLOW:
 			return "keosKeyFollow";
 		case LOCAL_KEOS_OCTAVE:
 			return "keosOctave";
-		case LOCAL_KEOS_UNI_DRIFT:
-			return "keosUniDrift";
-		case LOCAL_KEOS_UNI_OCT:
-			return "keosUniOct";
-		case LOCAL_KEOS_UNI_SHAPE:
-			return "keosUniShape";
-		case LOCAL_KEOS_ANALOG:
-			return "keosAnalog";
 		case LOCAL_KEOS_WIDTH:
 			return "keosWidth";
 		case LOCAL_KEOS_SUB_LEVEL:

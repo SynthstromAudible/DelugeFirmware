@@ -18,6 +18,7 @@
 #include "processing/sound/sound.h"
 #include "definitions_cxx.hpp"
 #include "dsp/dx/engine.h"
+#include "dsp/keos/fastmath.h" // fm_sin_turns for KEOS's chorus LFO (sound.cpp's render)
 #include "dsp/sound_output.h"
 #include "dsp/stereo_width.h"
 #include "gui/l10n/l10n.h"
@@ -269,19 +270,14 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_DRIVE_A, 0);
 	keosDefault(params::LOCAL_KEOS_CUTOFF, 50); // open
 	keosDefault(params::LOCAL_KEOS_RESONANCE, 0);
-	keosDefault(params::LOCAL_KEOS_UNISON_MIX, 0);    // the pseudo-unison starts off: existing patches unchanged
-	keosDefault(params::LOCAL_KEOS_UNISON_DETUNE, 0); // (and with MIX 0 the engine skips the module entirely)
-	keosDefault(params::LOCAL_KEOS_UNISON_HAAS, 0);
 	keosDefault(params::LOCAL_KEOS_SUB_SHAPE, 0);
 	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
-	keosDefault(params::LOCAL_KEOS_OCTAVE, 25);    // the osc is always audible: centre = 0 octaves = today's pitch
-	keosDefault(params::LOCAL_KEOS_UNI_DRIFT, 25); // centre = byte 63 = the legacy 0.8 Hz drift rate
-	keosDefault(params::LOCAL_KEOS_UNI_OCT, 25);   // centre = 0 octaves = the copy in the same octave as today
-	keosDefault(params::LOCAL_KEOS_UNI_SHAPE, 25); // centre = 0 = the copy reads osc 1's shape, as today
-	keosDefault(params::LOCAL_KEOS_ANALOG, 0);     // perfect pitch: existing patches are unchanged
-	keosDefault(params::LOCAL_KEOS_WIDTH, 30);     // default on: every patch loads fuller; 0 = today's exact sound
+	keosDefault(params::LOCAL_KEOS_OCTAVE, 25);   // the osc is always audible: centre = 0 octaves = today's pitch
+	keosDefault(params::LOCAL_KEOS_WIDTH, 30);    // default on: every patch loads fuller; 0 = today's exact sound
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
+	keosDefault(params::GLOBAL_KEOS_CHORUS, 0); // off by default: knob 0 bypasses, so existing patches render unchanged
+	keosDefault(params::GLOBAL_KEOS_DELAY, 25); // centre = no delay: existing patches render unchanged
 }
 
 void Sound::setupSampleRowModes() {
@@ -509,18 +505,24 @@ struct KeosTagParam {
 	int32_t param;
 };
 constexpr KeosTagParam kKeosTagParams[] = {
-    {"keosShapeA", params::LOCAL_KEOS_SHAPE_A},         {"keosLevelA", params::LOCAL_KEOS_LEVEL_A},
-    {"keosUnisonMix", params::LOCAL_KEOS_UNISON_MIX},   {"keosUnisonDetune", params::LOCAL_KEOS_UNISON_DETUNE},
-    {"keosUnisonHaas", params::LOCAL_KEOS_UNISON_HAAS}, {"keosSubShape", params::LOCAL_KEOS_SUB_SHAPE},
-    {"keosKeyFollow", params::LOCAL_KEOS_KEY_FOLLOW},   {"keosSubLevel", params::LOCAL_KEOS_SUB_LEVEL},
-    {"keosSubOctave", params::LOCAL_KEOS_SUB_OCTAVE},   {"keosFilterType", params::LOCAL_KEOS_FILTER_TYPE},
-    {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},   {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},
-    {"keosFoldA", params::LOCAL_KEOS_FOLD_A},           {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},
-    {"keosCutoff", params::LOCAL_KEOS_CUTOFF},          {"keosResonance", params::LOCAL_KEOS_RESONANCE},
-    {"keosOctave", params::LOCAL_KEOS_OCTAVE},          {"keosUniDrift", params::LOCAL_KEOS_UNI_DRIFT},
-    {"keosUniOct", params::LOCAL_KEOS_UNI_OCT},         {"keosUniShape", params::LOCAL_KEOS_UNI_SHAPE},
-    {"keosAnalog", params::LOCAL_KEOS_ANALOG},          {"keosWidth", params::LOCAL_KEOS_WIDTH},
+    {"keosShapeA", params::LOCAL_KEOS_SHAPE_A},
+    {"keosLevelA", params::LOCAL_KEOS_LEVEL_A},
+    {"keosSubShape", params::LOCAL_KEOS_SUB_SHAPE},
+    {"keosKeyFollow", params::LOCAL_KEOS_KEY_FOLLOW},
+    {"keosSubLevel", params::LOCAL_KEOS_SUB_LEVEL},
+    {"keosSubOctave", params::LOCAL_KEOS_SUB_OCTAVE},
+    {"keosFilterType", params::LOCAL_KEOS_FILTER_TYPE},
+    {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},
+    {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},
+    {"keosFoldA", params::LOCAL_KEOS_FOLD_A},
+    {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},
+    {"keosCutoff", params::LOCAL_KEOS_CUTOFF},
+    {"keosResonance", params::LOCAL_KEOS_RESONANCE},
+    {"keosOctave", params::LOCAL_KEOS_OCTAVE},
+    {"keosWidth", params::LOCAL_KEOS_WIDTH},
     {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
+    {"keosChorus", params::GLOBAL_KEOS_CHORUS},
+    {"keosDelay", params::GLOBAL_KEOS_DELAY},
 };
 
 /// Reads one of SynthMode::KEOS's params from its flat tag, dispatching on the table above. Returns false (having
@@ -2804,6 +2806,12 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		compressor.gainReduction = 0;
 		keosLimiterGainL = 1 << 30;
 		keosLimiterGainR = 1 << 30;
+		keosChorusWr = 0;
+		keosChorusPhase = 0.0f;
+		keosChorusWasOff = true; // the rings' contents are stale; the next rendered block zeroes them before reading
+		keosDelayWr = 0;
+		keosDelayFade = 1 << 30;
+		keosDelayWasOff = true; // the ring's contents are stale; the next engage zeroes them
 		return;
 	}
 
@@ -3079,6 +3087,50 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// nothing — this range straddles the signal, chords included. The -6 dB default (knob 11) leaves headroom for
 	// the FX. KEOS only — no other mode pays for it or changes.
 	if (synth_mode::usesKeosModels(synthMode)) {
+		// KEOS chorus — before the limiter, which then catches the chorus's peaks. The dry sum is written into a
+		// short per-channel delay line and read back at a slowly modulated delay (10 ms base, ±0.5 ms, 0.45 Hz;
+		// the channels' LFOs a quarter turn apart, which widens the image), then crossfaded with the dry at the
+		// Chorus knob's wet fraction (GLOBAL_KEOS_CHORUS, 0..2^30 unipolar: knob 0 bypasses everything, above
+		// that the wet rises to 0.30 — max -10.5 dB, and 0.7·dry + 0.3·wet never exceeds the dry's peak, so no
+		// level bump). The LFO steps once per render block (0.45 Hz against a ~1 ms block — inaudible) and the
+		// reads are nearest, so this costs about a dozen cycles per sample per track, and nothing at all at knob 0.
+		// Mono renders have a zeroed R half: chorus of silence is silence. KEOS only — no other mode pays for it.
+		int32_t chorusParam = paramFinalValues[params::GLOBAL_KEOS_CHORUS - params::FIRST_GLOBAL];
+		if (chorusParam > 0) {
+			if (keosChorusWasOff) { // first block since the knob left 0 (or since a skip): start from clean rings
+				keosChorusBufL.fill(0);
+				keosChorusBufR.fill(0);
+				keosChorusWr = 0;
+				keosChorusPhase = 0.0f;
+				keosChorusWasOff = false;
+			}
+			int32_t wetQ30 = (int32_t)(((int64_t)chorusParam * 322122547) >> 30); // 0..2^30 → wet 0..0.30, Q30
+			keosChorusPhase += (0.45f / 44100.0f) * (float)sound_stereo.size();   // the LFO, stepped once per block
+			while (keosChorusPhase >= 1.0f)
+				keosChorusPhase -= 1.0f;
+			// the read positions: 441 samples (10 ms) ± 22 (0.5 ms), the channels a quarter turn apart
+			int32_t posL = 441 + (int32_t)(22.0f * fm_sin_turns(keosChorusPhase));
+			int32_t posR = 441 + (int32_t)(22.0f * fm_sin_turns(keosChorusPhase + 0.25f));
+			for (StereoSample& s : sound_stereo) {
+				keosChorusBufL[keosChorusWr] = s.l;
+				keosChorusBufR[keosChorusWr] = s.r;
+				int32_t wetL = keosChorusBufL[(keosChorusWr - posL) & 511];
+				int32_t wetR = keosChorusBufR[(keosChorusWr - posR) & 511];
+				// crossfade dry → wet, Q30 through int64 (the limiter's style)
+				s.l += (int32_t)((((int64_t)wetL - s.l) * wetQ30) >> 30);
+				s.r += (int32_t)((((int64_t)wetR - s.r) * wetQ30) >> 30);
+				keosChorusWr = (keosChorusWr + 1) & 511;
+			}
+		}
+		else if (!keosChorusWasOff) { // the on→off edge: zero the rings once so a stale tail can't leak into a later
+			                          // use
+			keosChorusBufL.fill(0);
+			keosChorusBufR.fill(0);
+			keosChorusWr = 0;
+			keosChorusPhase = 0.0f;
+			keosChorusWasOff = true;
+		}
+
 		int32_t limiterParam = paramFinalValues[params::GLOBAL_KEOS_LIMITER - params::FIRST_GLOBAL];
 		if (limiterParam > 0) {
 			// 0..2^30 → -1..-25 dBFS, linear in dB; one powf per block, not per sample
@@ -3111,6 +3163,51 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		else {
 			keosLimiterGainL = 1 << 30; // knob 0: the limiter is out of the path
 			keosLimiterGainR = 1 << 30;
+		}
+
+		// KEOS stereo delay — after the limiter, the last word on the image: a Haas spread. One channel is delayed
+		// by up to 5 ms (220 samples), which pulls the image toward the undelayed side — the time-based complement
+		// to WIDTH's detune-based spread. The knob (GLOBAL_KEOS_DELAY, bipolar passthrough ±2^29): negative delays
+		// L, positive R, 0 = bypass. One 512-entry ring holds the delayed channel's dry history; on the engage edge
+		// the ring is zeroed and the channel crossfades dry→delayed over 220 samples (5 ms), so grabbing the knob
+		// mid-note can't click — by the time the ramp ends the ring is refilled (delay ≤ 220). Steady state is
+		// ~5-7 cycles per sample per track; knob centre costs nothing. Mono renders have a zeroed half: delaying
+		// silence is silence. KEOS only — no other mode pays for it or changes.
+		int32_t delayParam = paramFinalValues[params::GLOBAL_KEOS_DELAY - params::FIRST_GLOBAL];
+		if (delayParam != 0) {
+			if (keosDelayWasOff) { // first block since the knob left centre: clean ring, fade in from dry
+				keosDelayBuf.fill(0);
+				keosDelayWr = 0;
+				keosDelayFade = 0;
+				keosDelayWasOff = false;
+			}
+			const bool delayLeft = delayParam < 0;
+			int32_t mag = delayParam < 0 ? -delayParam : delayParam;
+			// the knob's edge (2^29) = 220 samples = 5.0 ms; cabled extremes clamp at the ring's depth
+			int32_t delaySamples = (int32_t)(((int64_t)mag * 220) >> 29);
+			if (delaySamples > 511)
+				delaySamples = 511;
+			for (StereoSample& s : sound_stereo) {
+				int32_t& ch = delayLeft ? s.l : s.r;
+				int32_t dry = ch;
+				keosDelayBuf[keosDelayWr] = dry;
+				int32_t delayed = keosDelayBuf[(keosDelayWr - delaySamples) & 511];
+				int32_t out;
+				if (keosDelayFade < (1 << 30)) { // the 5 ms engage ramp
+					keosDelayFade += 4880190;    // 2^30 / 220
+					if (keosDelayFade > (1 << 30))
+						keosDelayFade = 1 << 30;
+					out = dry + (int32_t)((((int64_t)delayed - dry) * keosDelayFade) >> 30);
+				}
+				else {
+					out = delayed;
+				}
+				ch = out;
+				keosDelayWr = (keosDelayWr + 1) & 511;
+			}
+		}
+		else {
+			keosDelayWasOff = true; // knob back at centre: the ring goes stale, zeroed at the next engage
 		}
 	}
 

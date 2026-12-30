@@ -220,14 +220,6 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
-                "keosAnalogMenu",
-                ["{name}", "params::LOCAL_KEOS_ANALOG"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_ANALOG",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
                 "keosAirAmountMenu",
                 ["{name}", "params::LOCAL_KEOS_AIR_AMOUNT"],
                 None,
@@ -268,54 +260,6 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
-                "keosUnisonMixMenu",
-                ["{name}", "params::LOCAL_KEOS_UNISON_MIX"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_MIX",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
-                "keosUnisonDetuneMenu",
-                ["{name}", "params::LOCAL_KEOS_UNISON_DETUNE"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
-                "keosUnisonHaasMenu",
-                ["{name}", "params::LOCAL_KEOS_UNISON_HAAS"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
-                "keosUniDriftMenu",
-                ["{name}", "params::LOCAL_KEOS_UNI_DRIFT"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_UNI_DRIFT",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
-                "keosUniOctMenu",
-                ["{name}", "params::LOCAL_KEOS_UNI_OCT"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_UNI_OCT",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
-                "keosUniShapeMenu",
-                ["{name}", "params::LOCAL_KEOS_UNI_SHAPE"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_UNI_SHAPE",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
                 "keosWidthMenu",
                 ["{name}", "params::LOCAL_KEOS_WIDTH"],
                 None,
@@ -346,6 +290,27 @@ for i in range(2):
                 ["{name}", "params::GLOBAL_KEOS_LIMITER"],
                 None,
                 name="STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER",
+                available_when="Synth mode is KEOS",
+            ),
+            # The per-sound chorus's depth — also a GLOBAL param (it runs after the voices sum, before the limiter):
+            # 0 bypasses, above that the wet rises to 0.30; off by default so existing patches render unchanged
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosChorusMenu",
+                ["{name}", "params::GLOBAL_KEOS_CHORUS"],
+                None,
+                name="STRING_FOR_PARAM_GLOBAL_KEOS_CHORUS",
+                available_when="Synth mode is KEOS",
+            ),
+            # The per-sound stereo delay — a GLOBAL param running after the limiter: a Haas spread that positions
+            # the image. Bipolar like PAN: centre = off, left half delays L, right half delays R, up to 5 ms
+            # at the edges; off by default so existing patches render unchanged
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosDelayMenu",
+                ["{name}", "params::GLOBAL_KEOS_DELAY"],
+                None,
+                name="STRING_FOR_PARAM_GLOBAL_KEOS_DELAY",
                 available_when="Synth mode is KEOS",
             ),
         ]

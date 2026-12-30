@@ -1,5 +1,5 @@
 // Host tests for the Keos engine port (src/dsp/keos) — the wavetable ladder, the render path, and that each kept
-// feature (sub, noise, fold, filter, the AIR exciter, the pseudo-unison) actually changes the sound. The engine is
+// feature (sub, noise, fold, filter, the AIR exciter) actually changes the sound. The engine is
 // pure float C++ with no Deluge dependencies, so these build and run on any host, alongside the other unit tests.
 #include "CppUTest/TestHarness.h"
 #include "dsp/keos/keos_engine.h"
@@ -40,7 +40,6 @@ keos::KeosParams neutral() {
 	p.fenv_s = 127;
 	p.fenv_r = 60;
 	p.volume = 100;
-	p.uni_drift = 63; // the legacy 0.8 Hz drift centre: a zeroed byte would now mean ~0.05 Hz
 	return p;
 }
 
@@ -154,7 +153,6 @@ TEST(KeosEngine, theStartPhaseSetsWhereTheNoteBegins) {
 	p.o1_phase = 64; // a quarter of a turn in
 	keos::noteOn(&v, p, 60, 100);
 	DOUBLES_EQUAL(0.25, v.ph1, 1e-6);
-	DOUBLES_EQUAL(0.25, v.phU, 1e-6); // the unison copy starts in step with it
 	p.o1_phase = 0;
 	keos::noteOn(&v, p, 60, 100);
 	DOUBLES_EQUAL(0.0, v.ph1, 1e-6);
@@ -284,93 +282,6 @@ TEST(KeosEngine, bothALowAndAHighNoteAreAudible) {
 	CHECK(peakHigh > 0.02f);
 }
 
-TEST(KeosEngine, thePseudoUnisonThickensTheSoundWhenOn) {
-	keos::init(kRate);
-	keos::KeosParams dry = neutral();
-	dry.o1_shape = 2; // saw: the copy has harmonics to thicken
-	keos::KeosParams wet = dry;
-	wet.uni_mix = 127;
-	wet.uni_detune = 64; // ~12 cents
-	wet.uni_haas = 64;   // ~0.5 ms
-	std::vector<float> l0, r0, l1, r1;
-	renderNote(dry, 60, 100, 8, &l0, &r0);
-	renderNote(wet, 60, 100, 8, &l1, &r1);
-	CHECK(meanAbsDiff(l0, l1) > 0.01); // the copy is audible
-	CHECK(energy(l1) > energy(l0));    // and it adds energy: thicker
-	float peak = 0;
-	for (float x : l1)
-		peak = std::fmax(peak, std::fabs(x));
-	CHECK(peak <= 1.0f); // stays bounded
-}
-
-TEST(KeosEngine, thePseudoUnisonKnobsEachDoSomething) {
-	keos::init(kRate);
-	keos::KeosParams base = neutral();
-	base.o1_shape = 2;
-	base.uni_mix = 127;
-
-	// DETUNE: with the delay off, a detuned copy differs from an in-tune one
-	keos::KeosParams flat = base;
-	flat.uni_detune = 0;
-	flat.uni_haas = 0;
-	keos::KeosParams det = base;
-	det.uni_detune = 127;
-	det.uni_haas = 0;
-	std::vector<float> lf, rf, ld, rd;
-	renderNote(flat, 60, 100, 8, &lf, &rf);
-	renderNote(det, 60, 100, 8, &ld, &rd);
-	CHECK(meanAbsDiff(lf, ld) > 0.005);
-
-	// HAAS: an undelayed copy sums in phase with o1 (its energy quadruples vs. the dry note); the ~1 ms delayed
-	// copy sums partially instead — so the two differ, and the undelayed one is the louder
-	keos::KeosParams d0 = base;
-	d0.uni_detune = 0;
-	d0.uni_haas = 0;
-	keos::KeosParams d1 = base;
-	d1.uni_detune = 0;
-	d1.uni_haas = 127;
-	std::vector<float> l0, r0, l2, r2;
-	renderNote(d0, 60, 100, 8, &l0, &r0);
-	renderNote(d1, 60, 100, 8, &l2, &r2);
-	CHECK(meanAbsDiff(l0, l2) > 0.005);
-	CHECK(energy(l0) > energy(l2));
-
-	// MIX 0 is the off switch: the detune and Haas bytes are ignored, bit-identical to a zeroed patch
-	keos::KeosParams off = base;
-	off.uni_mix = 0;
-	keos::KeosParams zeroed = base;
-	zeroed.uni_mix = 0;
-	zeroed.uni_detune = 0;
-	zeroed.uni_haas = 0;
-	std::vector<float> lo, ro, lz, rz;
-	renderNote(off, 60, 100, 8, &lo, &ro);
-	renderNote(zeroed, 60, 100, 8, &lz, &rz);
-	bool identical = lo.size() == lz.size();
-	for (size_t i = 0; identical && i < lo.size(); i++)
-		identical = lo[i] == lz[i];
-	CHECK(identical);
-}
-
-TEST(KeosEngine, theDriftKnobChangesTheUniMotion) {
-	keos::init(kRate);
-	keos::KeosParams base = neutral();
-	base.uni_mix = 90;
-	base.uni_detune = 40;
-	base.uni_haas = 30;
-	// neutral() pins uni_drift = 63 (the legacy 0.8 Hz centre); sweep the knob to both ends. The modulation is
-	// only +-0.4%, but at a high note the copy's phase swing over the render is radian-scale — clearly audible
-	keos::KeosParams slow = base;
-	slow.uni_drift = 0; // ~0.05 Hz: the copy barely drifts over the render
-	std::vector<float> lSlow, rSlow;
-	renderNote(slow, 96, 100, 16, &lSlow, &rSlow);
-	keos::KeosParams fast = base;
-	fast.uni_drift = 127; // ~13 Hz: the copy drifts through full swings many times over
-	std::vector<float> lFast, rFast;
-	float peak = renderNote(fast, 96, 100, 16, &lFast, &rFast);
-	CHECK(meanAbsDiff(lSlow, lFast) > 0.005);
-	CHECK(peak > 0.0f && peak <= 1.5f); // bounded
-}
-
 TEST(KeosEngine, theOctaveKnobMovesThePitch) {
 	keos::init(kRate);
 	keos::KeosParams base = neutral();
@@ -387,91 +298,6 @@ TEST(KeosEngine, theOctaveKnobMovesThePitch) {
 	std::vector<float> lC, rC;
 	float peak = renderNote(up, 127, 100, 8, &lC, &rC);
 	CHECK(peak > 0.0f && peak <= 1.5f); // bounded and finite
-}
-
-TEST(KeosEngine, theUniOctKnobMovesTheCopy) {
-	keos::init(kRate);
-	keos::KeosParams base = neutral();
-	base.uni_mix = 90;
-	base.uni_detune = 40;
-	base.uni_haas = 0;
-	// the copy an octave below/above beats against o1 and the detuned copy in a wholly different pattern —
-	// all three settings are clearly distinct, and the octave only scales the copy's increment (per block)
-	std::vector<float> lZ, rZ, lD, rD, lU, rU;
-	renderNote(base, 96, 100, 16, &lZ, &rZ);
-	keos::KeosParams down = base;
-	down.uni_oct = -1;
-	renderNote(down, 96, 100, 16, &lD, &rD);
-	keos::KeosParams up = base;
-	up.uni_oct = 1;
-	float peak = renderNote(up, 96, 100, 16, &lU, &rU);
-	CHECK(meanAbsDiff(lZ, lD) > 0.005);
-	CHECK(meanAbsDiff(lZ, lU) > 0.005);
-	CHECK(meanAbsDiff(lD, lU) > 0.005);
-	CHECK(peak > 0.0f && peak <= 1.5f); // bounded
-	// the extreme: o1 at +2 octaves AND the copy at +1 on the top note — the copy's increment passes 1, so its
-	// phase wrap takes the exact slow (floor) path
-	keos::KeosParams combo = neutral();
-	combo.uni_mix = 90;
-	combo.o1_octave = 2;
-	combo.uni_oct = 1;
-	std::vector<float> lC, rC;
-	float peak2 = renderNote(combo, 127, 100, 8, &lC, &rC);
-	CHECK(peak2 > 0.0f && peak2 <= 1.5f); // bounded and finite
-}
-
-TEST(KeosEngine, theUniShapeKnobMovesTheCopy) {
-	keos::init(kRate);
-	keos::KeosParams base = neutral();
-	base.o1_shape = 100; // a rich shape, so the copy reading elsewhere is clearly audible
-	base.uni_mix = 127;
-	base.uni_detune = 0;
-	base.uni_haas = 0;
-	// with the copy in phase and undelayed, a shape offset swaps its waveform outright: all three distinct
-	std::vector<float> lS, rS, lD, rD, lU, rU;
-	renderNote(base, 60, 100, 8, &lS, &rS); // uni_shape 0: the copy reads o1's shape
-	keos::KeosParams down = base;
-	down.uni_shape = -200;
-	renderNote(down, 60, 100, 8, &lD, &rD);
-	keos::KeosParams up = base;
-	up.uni_shape = 200;
-	float peak = renderNote(up, 60, 100, 8, &lU, &rU);
-	CHECK(meanAbsDiff(lS, lD) > 0.005);
-	CHECK(meanAbsDiff(lS, lU) > 0.005);
-	CHECK(meanAbsDiff(lD, lU) > 0.005);
-	CHECK(peak > 0.0f && peak <= 1.5f); // bounded
-}
-
-TEST(KeosEngine, theAnalogKnobDetunesEachNote) {
-	keos::init(kRate);
-	// Each note's offset comes from its own LFSR seed. Notes 96 and 100 happen to land near the top of the
-	// range (+9.4 / +9.6 cents at the knob's top), so over 46 ms the whole voice drifts about half a cycle
-	// against the in-tune render — clearly different (measured meanAbsDiff 0.018 and 0.031 vs the 0.005
-	// threshold), yet bounded. Low notes with small offsets need much longer renders to clear the same bar.
-	keos::KeosParams off = neutral();
-	keos::KeosParams on = neutral();
-	on.analog = 127;
-	std::vector<float> lOff, rOff, lOn, rOn;
-	renderNote(off, 96, 100, 16, &lOff, &rOff);
-	float peak = renderNote(on, 96, 100, 16, &lOn, &rOn);
-	CHECK(meanAbsDiff(lOff, lOn) > 0.005);
-	CHECK(peak > 0.0f && peak <= 1.5f);
-
-	// a different note lands on a different offset
-	std::vector<float> l2, r2, l3, r3;
-	renderNote(off, 100, 100, 16, &l2, &r2);
-	renderNote(on, 100, 100, 16, &l3, &r3);
-	CHECK(meanAbsDiff(l2, l3) > 0.005);
-
-	// the engine is deterministic — the same note, the same patch, renders identically (and byte 0 is the
-	// pre-feature path: analogOct is exactly 0 and the render skips the detune entirely)
-	std::vector<float> l0, r0, l0b, r0b;
-	renderNote(off, 60, 100, 16, &l0, &r0);
-	renderNote(off, 60, 100, 16, &l0b, &r0b);
-	bool identical = l0.size() == l0b.size();
-	for (size_t i = 0; identical && i < l0.size(); i++)
-		identical = l0[i] == l0b[i];
-	CHECK(identical);
 }
 
 TEST(KeosEngine, theWidthKnobSpreadsTheImage) {
@@ -599,15 +425,12 @@ TEST(KeosEngine, theQ31RenderMatchesTheFloatRenderExactly) {
 	// The Q31 renderers (renderQ31 / renderMonoQ31) write int32 straight into the Deluge's oscBuffer instead of
 	// rendering float into a scratch and converting in a separate loop. They must be bit-identical to
 	// q31FromFloat() of the matching float render — in both overwrite modes (= store, += over the Deluge's noise)
-	// and in both widths. A rich patch (saw + sub + unison + width) exercises the whole DSP path.
+	// and in both widths. A rich patch (saw + sub + width) exercises the whole DSP path.
 	keos::init(kRate);
 	keos::KeosParams p = neutral();
 	p.o1_shape = 2; // saw: rich in harmonics
 	p.sub_lvl = 60; // sub on
 	p.sub_oct = -1;
-	p.uni_mix = 90; // pseudo-unison on
-	p.uni_detune = 40;
-	p.uni_haas = 30;
 	p.width = 127; // the side pair on (stereo path)
 	constexpr int kBlocks = 8;
 	constexpr int kTotal = kBlocks * kBlock;

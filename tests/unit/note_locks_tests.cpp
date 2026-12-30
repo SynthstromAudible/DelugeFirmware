@@ -53,13 +53,11 @@ TEST(NoteLockSet, onlyParamsWithinTheLockMaskCanBeLocked) {
 	CHECK(!set.set(params::FIRST_GLOBAL, 1)); // global params are never lockable
 	CHECK(!set.set(-1, 1));                   // negative params are never lockable
 	CHECK(set.empty());
-	// The lockable range is the intersection of "local" (below FIRST_GLOBAL) and the 64-bit mask. The KEOS
-	// params grew the local range past the budget, so FIRST_GLOBAL now sits beyond the mask: params
-	// kMaxLockableParams..FIRST_GLOBAL-1 are local but not lockable (note_locks.h), and the last lockable
-	// param is the one just below the mask.
-	CHECK(set.set(kMaxLockableParams - 1, 1));    // the last param inside the mask is lockable
-	CHECK(!set.set(kMaxLockableParams, 1));       // a param past the 64-bit mask isn't
-	CHECK(!set.set(params::FIRST_GLOBAL - 1, 1)); // local but past the mask: not lockable either
+	// The lockable range is the intersection of "local" (below FIRST_GLOBAL) and the 64-bit mask. The local range
+	// now sits under the mask budget, so every local param is lockable and the last one is FIRST_GLOBAL - 1
+	// (note_locks.h); the first global param is not.
+	CHECK(set.set(params::FIRST_GLOBAL - 1, 1)); // the last local param is lockable
+	CHECK(!set.set(params::FIRST_GLOBAL, 1));    // the first global param isn't
 	CHECK_EQUAL(1, set.size());
 }
 

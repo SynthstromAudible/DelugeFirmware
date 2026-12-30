@@ -209,15 +209,15 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	case params::LOCAL_KEOS_DRIVE_A:
 	case params::LOCAL_KEOS_CUTOFF:
 	case params::LOCAL_KEOS_RESONANCE:
-	case params::LOCAL_KEOS_UNISON_MIX:
-	case params::LOCAL_KEOS_UNISON_DETUNE:
-	case params::LOCAL_KEOS_UNISON_HAAS:
 	case params::LOCAL_KEOS_KEY_FOLLOW:
-	case params::LOCAL_KEOS_UNI_DRIFT:
-	case params::LOCAL_KEOS_ANALOG:   // the per-note detune's range: 0 = perfect pitch
 	case params::LOCAL_KEOS_WIDTH:    // the stereo width's amount: 0 = mono (today's tight sound)
 	case params::GLOBAL_KEOS_LIMITER: // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
+	case params::GLOBAL_KEOS_CHORUS:  // the chorus's depth: 0 = bypass, 2^30 = max wet (sound.cpp maps it)
 		return std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824);
+
+	case params::GLOBAL_KEOS_DELAY: // the stereo delay: bipolar passthrough, ±2^29 with centre 0 = off — knob 0
+	                                // delays L, 50 delays R, up to 5 ms at the edges (sound.cpp maps it to samples)
+		return patchedValue;
 
 	case params::LOCAL_KEOS_SUB_OCTAVE: {
 		int32_t pos = patchedValue + 536870912;                 // 0..2^30
@@ -233,17 +233,6 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 		int32_t pos = std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824); // 0..2^30
 		return std::min<int32_t>(4, (int32_t)(((int64_t)pos * 5) >> 30)) - 2;       // five equal regions: -2..+2
 	}
-
-	case params::LOCAL_KEOS_UNI_OCT: {
-		int32_t pos = std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824); // 0..2^30
-		return std::min<int32_t>(2, (int32_t)(((int64_t)pos * 3) >> 30)) - 1;       // three equal regions: -1..+1
-	}
-
-	case params::LOCAL_KEOS_UNI_SHAPE:
-		// The copy's ladder offset, -256..+256: the +2^20 half-step bias lands knob 25's patched -6 on exactly
-		// 0 — a plain >> 21 would give -1 (an arithmetic shift rounds toward -inf) and break bit-identity at the
-		// centre. A patched cable can push it past +-256; the engine clamps the summed shape, so that stays safe.
-		return (patchedValue + 1048576) >> 21;
 
 	case params::LOCAL_KEOS_FILTER_TYPE:
 		return std::clamp<int32_t>((patchedValue + 536870912) >> 28, 0, 3); // LP12, LP24, BP, HP, in knob quarters

@@ -86,15 +86,6 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 	p.exc_amt = to127(pfv[params::LOCAL_KEOS_AIR_AMOUNT]);
 	p.exc_tone = to127(pfv[params::LOCAL_KEOS_AIR_TONE]);
 
-	// The pseudo-unison: MIX 0 (the default) skips the engine's whole module; the copy's detune and Haas time
-	// are independent knobs on top of it
-	p.uni_mix = to127(pfv[params::LOCAL_KEOS_UNISON_MIX]);
-	p.uni_detune = to127(pfv[params::LOCAL_KEOS_UNISON_DETUNE]);
-	p.uni_haas = to127(pfv[params::LOCAL_KEOS_UNISON_HAAS]);
-	p.uni_drift = to127(pfv[params::LOCAL_KEOS_UNI_DRIFT]);   // centre (knob 25) = byte 63 = 0.8 Hz
-	p.uni_oct = (int8_t)pfv[params::LOCAL_KEOS_UNI_OCT];      // already -1..+1
-	p.uni_shape = (int16_t)pfv[params::LOCAL_KEOS_UNI_SHAPE]; // already -256..+256
-	p.analog = to127(pfv[params::LOCAL_KEOS_ANALOG]);
 	p.width = to127(pfv[params::LOCAL_KEOS_WIDTH]); // 0 = mono (today's tight sound); up = the side pair
 
 	// Neutral gates: the Deluge's envelope 0 × LOCAL_VOLUME is the amplitude

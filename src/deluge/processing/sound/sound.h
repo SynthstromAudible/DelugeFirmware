@@ -393,6 +393,30 @@ public:
 	/// lets it recover slowly. Only runs in KEOS mode, so no other mode pays for it or changes.
 	int32_t keosLimiterGainL = 1 << 30;
 	int32_t keosLimiterGainR = 1 << 30;
+
+	/// KEOS's per-sound chorus (run in render(), before the limiter): the summed voices go into a short delay line
+	/// per channel and are read back at a slowly modulated delay (10 ms base, ±0.5 ms, 0.45 Hz, the channels' LFOs
+	/// a quarter turn apart), then crossfaded with the dry at the Chorus knob's wet fraction. One ring per channel,
+	/// 512 deep each (the longest read is 463): a single interleaved ring would make L read R's history. Knob 0
+	/// bypasses the whole thing; the ring is zeroed on the edges so a stale tail can't leak into a later use.
+	/// Only runs in KEOS mode, so no other mode pays for it or changes.
+	std::array<int32_t, 512> keosChorusBufL{};
+	std::array<int32_t, 512> keosChorusBufR{};
+	int32_t keosChorusWr = 0;     ///< the ring's next-write index, into both rings at once
+	float keosChorusPhase = 0.0f; ///< the LFO's phase in turns, kept in [0, 1)
+	bool keosChorusWasOff = true; ///< whether the rings' contents are untrusted (zeroed at the last off edge / skip)
+
+	/// KEOS's stereo delay (run in render(), after the limiter): a Haas spread — one channel is delayed by up to
+	/// 5 ms (220 samples), which pulls the image toward the undelayed side. One 512-entry ring holds the delayed
+	/// channel's dry history (512 = 11.6 ms, past the 220-sample knob max, and a power of two for the mask). The
+	/// knob (GLOBAL_KEOS_DELAY, bipolar) picks the side: negative delays L, positive R, 0 bypasses. On the engage
+	/// edge the ring is zeroed and the channel crossfades dry→delayed over 5 ms (keosDelayFade, Q30), so grabbing
+	/// the knob mid-note can't click. Only runs in KEOS mode, so no other mode pays for it or changes.
+	std::array<int32_t, 512> keosDelayBuf{};
+	int32_t keosDelayWr = 0;         ///< the ring's next-write index
+	int32_t keosDelayFade = 1 << 30; ///< the dry→delayed crossfade, Q30; 0 at the engage edge, ramped over 220 samples
+	bool keosDelayWasOff = true;     ///< whether the knob was at centre on the last render (spots the engage edge)
+
 	int32_t getShiftAmountForSaturation() const { return (clippingAmount >= 2) ? (clippingAmount - 2) : 0; }
 
 	///	clipping amount must be greater than 0! Check before calling
