@@ -76,9 +76,10 @@ bool Guest::opened() {
 	clear_to_root();
 
 	// The sticky-shift setting, read from flash each open: the settings menu sets it live, and this covers one read
-	// from flash after boot.
-	shell().lowering().set_shift_is_sticky(runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShiftIsSticky)
-	                                       == RuntimeFeatureStateToggle::On);
+	// from flash after boot. Adopted, not set: setting it off drops the shift, and a SHIFT held over the root view as a
+	// shortcut pad opens the guest is still held, the gate on the menu's own shortcut jumps.
+	shell().lowering().adopt_shift_is_sticky(runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShiftIsSticky)
+	                                         == RuntimeFeatureStateToggle::On);
 
 	// `Shell::init` pushes the initial scene and drops the answer, and the stack refuses an unregistered kind (the
 	// default `SceneKind::Null` among them). An empty guest would take every pad and draw nothing, so a refused push

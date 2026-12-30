@@ -34,6 +34,15 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r2.guest.shell().stack().depth()).to_equal(size_t(0));
 	});
 
+	it("keeps a SHIFT held as it opens, so a shortcut pad under SHIFT jumps from the menu it opened", _ {
+		Rig r;
+		// SHIFT down over the root view, then a shortcut pad opens the guest: the lowering saw the press, and the
+		// guest's reading of the sticky-shift setting (off) must not drop it.
+		r.guest.shell().lowering().seed_shift(true, false, 0);
+		expect(r.open()).to_be_true();
+		expect(r.guest.shell().lowering().shift()).to_be_true();
+	});
+
 	it("re-opening starts a fresh stack rather than stacking the same scene twice", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
