@@ -64,15 +64,16 @@ def level_final(menu):
 
 def warper_colour(warp, menu):
     """A modulator's level as its warper's colour (paired_source_setup::warperLevelScale()): for FM that times 2
-    cycles is the phase swing, 0 to 2 across the menu as in the FM mode; for ring it's the depth, 0 to 1."""
-    if warp == "ring":
+    cycles is the phase swing, 0 to 2 across the menu as in the FM mode; for ring it's the depth, 0 to 1, and for
+    phase distortion the amount, 0 to 1."""
+    if warp in ("ring", "phasedist"):
         return level_final(menu) / 134205440
     return level_final(menu) * 2.0**-26
 
 
 class Panel:
     """One setting, labelled `label`: oscillator `model` with its menus `timbre`, `colour` and `shape`, under a
-    warper of type `warp` with its `ratio`, `level` (Mod colour) and `wshape`."""
+    warper of type `warp` with its `ratio`, `level` (Mod colour), `wshape` and `wtimbre`."""
 
     def __init__(
         self,
@@ -85,6 +86,7 @@ class Panel:
         ratio=1.0,
         level=0,
         wshape=0,
+        wtimbre=0,
     ):
         self.label = label
         self.model = model
@@ -95,6 +97,7 @@ class Panel:
         self.ratio = ratio
         self.level = level
         self.wshape = wshape
+        self.wtimbre = wtimbre
 
     def job(self, name):
         colour = one_way(self.colour) if self.model == "sine" else bipolar(self.colour)
@@ -110,6 +113,7 @@ class Panel:
                 self.ratio,
                 warper_colour(self.warp, self.level),
                 shape(self.wshape),
+                bipolar(self.wtimbre),
             )
         )
 
@@ -127,6 +131,9 @@ RATIO = ((0.5, 1.0, 2.0), lambda r: f"{r:.2f}")
 # FM's level, likewise: at 0 it's the plain oscillator whatever the ratio, and above about 30 the wave folds too many
 # times a cycle to read, so the grid sweeps the part of the menu where it's still clear what's going on
 FM_LEVEL = ((10, 20, 30), str)
+# Phase distortion's: 0 is the plain oscillator, and its ratio is the number of bends a cycle, so whole ones
+PD_LEVEL = ((20, 35, 50), str)
+PD_RATIO = ((1.0, 2.0, 3.0), RATIO[1])
 
 
 def grid(model, across, down, **held):
@@ -146,12 +153,12 @@ def grid(model, across, down, **held):
     ]
 
 
-def warped(warp, control, name, values, **held):
-    """A figure's panels: a plain saw under a `warp` warper whose `control` is at each of `values`' settings, everything
+def warped(warp, control, name, values, model="saw", **held):
+    """A figure's panels: a plain saw (or `model`) under a `warp` warper whose `control` is at each of `values`' settings, everything
     else at `held` or its default."""
     settings, show = values
     return [
-        Panel(f"{name} {show(v)}", "saw", warp=warp, **{**held, control: v})
+        Panel(f"{name} {show(v)}", model, warp=warp, **{**held, control: v})
         for v in settings
     ]
 
@@ -213,6 +220,29 @@ FIGURES = [
         "ring-shape",
         "A saw under a ring modulator at Ratio 1.00 and level 25, at Shape 0, 25 and 50",
         warped("ring", "wshape", "Shape", ONE_WAY, level=25),
+    ),
+    (
+        "phase-distortion",
+        "A sine under phase distortion at level (Colour) 20, 35 and 50 (across) and Ratio 1.00, 2.00 and 3.00 (down)",
+        grid(
+            "sine",
+            ("level", "Colour", PD_LEVEL),
+            ("ratio", "Ratio", PD_RATIO),
+            warp="phasedist",
+            wshape=20,
+        ),
+    ),
+    (
+        "phase-distortion-shape",
+        "A saw under a phase distortion modulator at Ratio 3.00 and level 50, at Shape 0, 25 and 50",
+        warped("phasedist", "wshape", "Shape", ONE_WAY, ratio=3.0, level=50),
+    ),
+    (
+        "phase-distortion-timbre",
+        "A sine under a phase distortion modulator at Ratio 2.00 and level 50, at Timbre -25, 0 and +25",
+        warped(
+            "phasedist", "wtimbre", "Timbre", BIPOLAR, model="sine", ratio=2.0, level=50
+        ),
     ),
 ]
 
