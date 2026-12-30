@@ -125,11 +125,6 @@ public:
 	/// @return Whether @p other, of this one's merge key and scope, edits what this one does: a scope packing an
 	/// address into 64 bits may share it with another address, which must not merge.
 	[[nodiscard]] virtual bool same_target(const ReversibleEdit& /*other*/) const noexcept { return true; }
-	/// @brief A preset save moved the baselines of @p set's owner from @p before to @p after and kept @p set's values:
-	///        the offsets this edit holds of @p set take the same difference, so applying it gives back the values it
-	///        held. The default holds none.
-	virtual void keep_values(const project::OwnerKey& /*set*/, const project::DocBaselines& /*before*/,
-	                         const project::DocBaselines& /*after*/) {}
 };
 
 /// @brief Makes an inverse in SDRAM.

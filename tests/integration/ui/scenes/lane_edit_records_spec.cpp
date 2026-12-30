@@ -12,8 +12,10 @@
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
+#include "model/edits/reset_param_values.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_value.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -25,9 +27,11 @@
 #include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
+#include "project/song.h"
 #include "project/while_recording.h"
 
 #include "support/layered_songs.h"
@@ -199,6 +203,30 @@ Loaded two_cabled(int32_t amount) {
 	end_step();
 	link(song, *loaded.synth);
 	return loaded;
+}
+
+/// The set a menu's reset of @p clip edits.
+project::OwnerKey set_of(const Loaded& loaded, const Clip* clip) {
+	return {.owner = loaded.owner, .clip_id = clip->id()};
+}
+
+/// The menu's Reset Param Values of @p set.
+Error reset(Song& song, const project::OwnerKey& set) {
+	deluge::edits::Context ctx{song, song.project};
+	return deluge::edits::reset_param_values(ctx, set);
+}
+
+/// The song's own volume lane.
+project::ParamAddress song_volume() {
+	return {.owner = project::OwnerId::song(),
+	        .space = project::ParamSpace::ENGINE,
+	        .id = deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME)};
+}
+
+/// Whether @p clip's own set holds CC @p cc in the model.
+bool holds_cc(const Song& song, const Clip& clip, uint8_t cc) {
+	const project::DocParamManager* set = song.project.clip_params.find(clip.id());
+	return set != nullptr && std::ranges::contains(set->midi_params, cc, &project::DocMidiParam::cc);
 }
 
 } // namespace
@@ -405,6 +433,99 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(undo()).to_be_true();
 			expect(values()).to_equal(std::pair{before.first + (saved.first - turned.first),
 			                                     before.second + (saved.second - turned.second)});
+			spec::make_current(nullptr);
+		});
+	});
+
+	context("a set's reset", _ {
+		it("holds a reset as pairs alone", _ {
+			Loaded loaded = fixture();
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			actionLogger.deleteAllLogs();
+			expect(reset(*loaded.song, set_of(loaded, loaded.clips[0]))).to_equal(Error::NONE);
+			expect(inverses_in(actionLogger.firstAction[BEFORE])).to_equal(std::size_t{0});
+			expect(undo()).to_be_true();
+			expect(clip_value_of(*loaded.song, lpf_of(loaded, loaded.clips[0]))).to_equal(std::optional<int64_t>{125});
+			spec::make_current(nullptr);
+		});
+
+		it("puts back the song set's lanes and tempo", _ {
+			Loaded loaded = open({lpf(0x20000000)});
+			Song& song = *loaded.song;
+			expect(set(song, song_volume(), 0x10000000)).to_equal(Error::NONE);
+			deluge::edits::set_tempo_bpm(song, 97.0F,
+			                             {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::NOT_ALLOWED});
+			actionLogger.deleteAllLogs();
+			const std::optional<int64_t> volume = clip_value_of(song, song_volume());
+			const uint64_t tempo = song.project.settings.get()->samples_per_timer_tick_big;
+			expect(reset(song, {.owner = project::OwnerId::song()})).to_equal(Error::NONE);
+			expect(clip_value_of(song, song_volume())).not_().to_equal(volume);
+			expect(undo()).to_be_true();
+			expect(clip_value_of(song, song_volume())).to_equal(volume);
+			expect(song.project.settings.get()->samples_per_timer_tick_big).to_equal(tempo);
+			spec::make_current(nullptr);
+		});
+
+		it("gives back a cable the reset took out, with its depth", _ {
+			Loaded loaded = fixture();
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, 0x02000000)).to_be_true();
+			end_step();
+			actionLogger.deleteAllLogs();
+			const std::optional<uint8_t> polarity = route_polarity(song, loaded, loaded.clips[0]);
+			const std::optional<int64_t> depth = clip_value_of(song, route_of(loaded, loaded.clips[0]));
+			expect(polarity.has_value()).to_be_true();
+			expect(reset(song, set_of(loaded, loaded.clips[0]))).to_equal(Error::NONE);
+			expect(route_polarity(song, loaded, loaded.clips[0])).to_equal(std::optional<uint8_t>{});
+			expect(undo()).to_be_true();
+			expect(route_polarity(song, loaded, loaded.clips[0])).to_equal(polarity);
+			expect(clip_value_of(song, route_of(loaded, loaded.clips[0]))).to_equal(depth);
+			expect(redo()).to_be_true();
+			expect(route_polarity(song, loaded, loaded.clips[0])).to_equal(std::optional<uint8_t>{});
+			spec::make_current(nullptr);
+		});
+
+		it("gives back a CC the reset took out, with its value", _ {
+			spec::SongFixture f = spec::make_midi_song();
+			spec::make_current(f.song);
+			Song& song = *f.song;
+			const project::ParamAddress cc{.owner = project::OwnerId::clip(f.clip->id()),
+			                               .space = project::ParamSpace::MIDI_CC,
+			                               .id = deluge::plugin::ParamId{74}};
+			expect(set(song, cc, 0x10000000)).to_equal(Error::NONE);
+			end_step();
+			actionLogger.deleteAllLogs();
+			const std::optional<int64_t> value = clip_value_of(song, cc);
+			expect(value.has_value()).to_be_true();
+			expect(reset(song, {.owner = project::OwnerId::clip(f.clip->id())})).to_equal(Error::NONE);
+			expect(holds_cc(song, *f.clip, 74)).to_be_false();
+			expect(undo()).to_be_true();
+			expect(holds_cc(song, *f.clip, 74)).to_be_true();
+			expect(clip_value_of(song, cc)).to_equal(value);
+		});
+
+		it("moves a reset's undo by a preset save between", _ {
+			Loaded loaded = open({lpf(0x10000000), lpf(0x30000000)});
+			if (loaded.clips.size() != 2) {
+				return;
+			}
+			Song& song = *loaded.song;
+			actionLogger.deleteAllLogs();
+			expect(reset(song, set_of(loaded, loaded.clips[0]))).to_equal(Error::NONE);
+			expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+			const int64_t reset_to = value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency);
+			expect(set(song, lpf_of(loaded, loaded.clips[0]), reset_to + 0x08000000)).to_equal(Error::NONE);
+			end_step();
+			(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
+			expect(undo()).to_be_true();
+			expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(reset_to);
+			expect(undo()).to_be_true();
+			expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(int64_t{0x10000000});
 			spec::make_current(nullptr);
 		});
 	});

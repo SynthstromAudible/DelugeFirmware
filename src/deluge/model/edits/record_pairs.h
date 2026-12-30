@@ -81,7 +81,7 @@ public:
 	/// @brief Both versions held of @p set's param manager take the save's move: each offset keeps the value it gave
 	///        over @p before, over @p after (project::keep_values), so undoing gives back the values it held.
 	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
-	                 const project::DocBaselines& after) override;
+	                 const project::DocBaselines& after);
 
 	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song: by @p rule, each pair of a
 	///        record it holds (FoldRule::Continues: one whose before is the after it holds) and each of a record it

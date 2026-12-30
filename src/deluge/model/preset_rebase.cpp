@@ -148,30 +148,28 @@ project::DocParamManager* set_of(project::Song& model, const project::OwnerKey& 
 			                                  deluge::edits::sink<deluge::project::BackedParamRecords>(model));
 }
 
-/// @brief What an edit's undo or redo record holds of each kept set takes the set's move (a reset's restore holds the
-/// set's offsets), and what it holds of each moved owner's baselines the owner's move.
+/// @brief The versions a step's record pairs hold of each kept set take the set's move, and those it holds of each
+/// moved owner's baselines the owner's move.
 /// @return What the baselines it gives back, so moved, cannot hold in an int32.
 std::vector<deluge::edits::BaselineOverflow> keep_edit(const project::Song& model, const project::PresetRebase& rebase,
                                                        std::span<const project::OwnerKey> kept,
                                                        ConsequenceEdit& record) {
 	deluge::edits::ReversibleEdit* edit = record.inverse();
-	if (edit == nullptr) {
+	if (edit == nullptr || edit->merge_key() != deluge::edits::MergeKey::RECORD_PAIRS) {
 		return {};
 	}
+	auto& pairs = static_cast<deluge::edits::RecordPairs&>(*edit);
 	for (const project::OwnerKey& key : kept) {
 		const std::optional<project::OwnerId> owner = project::baseline_owner_of(model, key);
 		const auto move = std::ranges::find(rebase.moves, owner, &project::OwnerMove::owner);
 		if (owner && move != rebase.moves.end()) {
-			edit->keep_values(key, move->before, move->after);
+			pairs.keep_values(key, move->before, move->after);
 		}
 	}
-	// A baseline the record holds moves with its owner's, whichever of the owner's sets the save kept
+	// A baseline the pairs hold moves with its owner's, whichever of the owner's sets the save kept
 	std::vector<deluge::edits::BaselineOverflow> overflow;
-	if (edit->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
-		auto& pairs = static_cast<deluge::edits::RecordPairs&>(*edit);
-		for (const project::OwnerMove& move : rebase.moves) {
-			std::ranges::move(pairs.keep_baselines(move.owner, move.before, move.after), std::back_inserter(overflow));
-		}
+	for (const project::OwnerMove& move : rebase.moves) {
+		std::ranges::move(pairs.keep_baselines(move.owner, move.before, move.after), std::back_inserter(overflow));
 	}
 	return overflow;
 }
