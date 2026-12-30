@@ -28,10 +28,15 @@ struct Slot {
 	const project::Song* model{nullptr};        ///< the model the slot's scopes are on
 	project::StoreSet quiet{};                  ///< the stores whose writes note nowhere, unheld by none
 	int frames{0};                              ///< how many RecordInto and RecordNothing scopes are open
+	int depth{0};                               ///< how many scopes of every kind are open: they close innermost first
 };
 
 /// @return The interaction tier's slot.
 [[nodiscard]] Slot& slot() noexcept;
+
+/// @brief Fails the contract unless a scope over @p model may change @p held: the slot's scopes are all on one model,
+///        so a shield of another model's stores never quiets the open transaction's.
+void check_model(const Slot& held, const project::Song& model);
 
 /// @brief A scope over the slot: it changes the slot for its life and puts back what it held after. On the render
 ///        tier it changes nothing.
@@ -86,7 +91,7 @@ private:
 template <project::capture_store... S>
 class Shield : recording_detail::SlotScope {
 public:
-	explicit Shield(const project::Song& model) noexcept { shield(model, project::StoreSet::of<S...>()); }
+	explicit Shield(const project::Song& model) { shield(model, project::StoreSet::of<S...>()); }
 	~Shield() = default;
 	Shield(const Shield&) = delete;
 	Shield& operator=(const Shield&) = delete;
@@ -94,8 +99,9 @@ public:
 	Shield& operator=(Shield&&) = delete;
 
 private:
-	void shield(const project::Song& model, project::StoreSet stores) noexcept {
+	void shield(const project::Song& model, project::StoreSet stores) {
 		if (recording_detail::Slot* held = slot()) {
+			recording_detail::check_model(*held, model);
 			held->model = &model;
 			held->quiet = held->quiet | stores;
 		}
@@ -111,7 +117,7 @@ using ParamStoresShield = Shield<project::ClipParamRecords, project::BackedParam
 ///        undone by records of its own (a take's), or kept past every undo.
 class RecordNothing : recording_detail::SlotScope {
 public:
-	explicit RecordNothing(const project::Song& model) noexcept;
+	explicit RecordNothing(const project::Song& model);
 	~RecordNothing() = default;
 	RecordNothing(const RecordNothing&) = delete;
 	RecordNothing& operator=(const RecordNothing&) = delete;
@@ -139,6 +145,10 @@ public:
 
 /// @return The slot's transaction, its shields ignored: none outside a recorded write, or on the render tier.
 [[nodiscard]] project::Transaction* recording_past_shields() noexcept;
+
+/// @return The slot's transaction where some store's writes reach it: none where every store is quiet (a RecordNothing
+///         inside it), outside a recorded write, or on the render tier.
+[[nodiscard]] project::Transaction* recording_any() noexcept;
 
 /// @return The slot's transaction for store @p S's writes: none where it is shielded, outside a recorded write, or
 ///         on the render tier.

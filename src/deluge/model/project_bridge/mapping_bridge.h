@@ -36,6 +36,10 @@ class Kit;
 class Output;
 class Song;
 
+namespace deluge::project {
+class Song;
+} // namespace deluge::project
+
 namespace deluge::bridge {
 
 /// @brief Put a binding a load read into @p song's table: it replaces its target's entry.
@@ -249,12 +253,12 @@ void recordLoadedMappings(::Song& song);
                                                           uint8_t section);
 
 /// @brief Learn @p command as section @p section's launch command, or unlearn it when @p command holds nothing.
-/// @param mappings The song's bindings.
+/// @param model    The song's model, whose bindings take the command.
 /// @param section  The section's number.
 /// @param command  The command.
-/// @param by       What notes the table's write.
-void setSectionCommand(deluge::project::MappingTable& mappings, uint8_t section,
-                       const deluge::project::MidiCommand& command, const deluge::project::MappingTable::Noted& by);
+/// Outside an Edit the write is a runtime one: no step notes it, and the history stays. Inside one, the edit's
+/// transaction notes it, as it does every write the edit makes.
+void setSectionCommand(deluge::project::Song& model, uint8_t section, const deluge::project::MidiCommand& command);
 
 /// @brief Make the engine field that plays @p target what @p song's table holds for it: a clip's or a kit row's mute
 /// command, a track's or a kit row's input. A section's command and an owner's learned knobs live in the table alone

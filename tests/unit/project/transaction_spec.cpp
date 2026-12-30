@@ -101,8 +101,8 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		deluge::project::Song song = song_with_output();
 		Transaction tx{song};
 		const LaneWriteScope edit{LaneWrite::Edit};
-		rename(song, tx.sink<OutputRecords>(), "b");
-		rename(song, tx.sink<OutputRecords>(), "c");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "c");
 		const CapturedVersions got = tx.pairs();
 		expect(got.of<OutputRecords>().size()).to_equal(1UZ);
 		expect(std::pair{got.of<OutputRecords>()[0].before->identity->name, got.of<OutputRecords>()[0].after->identity->name})
@@ -113,8 +113,8 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		deluge::project::Song song = song_with_output();
 		Transaction tx{song};
 		const LaneWriteScope edit{LaneWrite::Edit};
-		rename(song, tx.sink<OutputRecords>(), "b");
-		rename(song, tx.sink<OutputRecords>(), "a");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "a");
 		expect(tx.empty()).to_be_true();
 	});
 
@@ -156,7 +156,7 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		deluge::project::Song song = song_with_output();
 		Transaction tx{song};
 		const LaneWriteScope load{LaneWrite::Load};
-		rename(song, tx.sink<OutputRecords>(), "b");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
 		expect(tx.pairs().of<OutputRecords>().size()).to_equal(1UZ);
 	});
 
@@ -210,9 +210,9 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		deluge::project::Song song = song_with_output();
 		Transaction tx{song};
 		const LaneWriteScope edit{LaneWrite::Edit};
-		rename(song, tx.sink<OutputRecords>(), "b");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
 		(void)tx.take();
-		rename(song, tx.sink<OutputRecords>(), "c");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "c");
 		const CapturedVersions got = tx.take();
 		expect(std::pair{got.of<OutputRecords>()[0].before->identity->name, got.of<OutputRecords>()[0].after->identity->name})
 		    .to_equal(std::pair{std::string{"b"}, std::string{"c"}});
@@ -225,14 +225,14 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope edit{LaneWrite::Edit};
-			rename(song, tx.sink<OutputRecords>(), "b");
-			(void)song.topology.add_track(Track{.id = TrackId{5}}, tx.sink<TrackRecords>(), tx.sink<TrackOrderRecord>());
+			rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
+			(void)song.topology.add_track(Track{.id = TrackId{5}}, Recorder{tx}.sink<TrackRecords>(song), Recorder{tx}.sink<TrackOrderRecord>(song));
 			song.write_clip_fields(deluge::project::ClipId{kClip}, tx)->name = "c";
 			song.note_row(row, tx);
 			song.clip_structure.find(kClip)->find_row(kRow)->muted = true;
 			(void)song.resolve_param(volume, tx)->write_nodes().insertSorted(0);
-			song.settings.write(tx.sink<SongSettingsRecord>())->clock_scale = 2;
-			(void)song.mappings.learn(deluge::project::Mapping{}, tx.sink<MappingRecords>());
+			song.settings.write(Recorder{tx}.sink<SongSettingsRecord>(song))->clock_scale = 2;
+			(void)song.mappings.learn(deluge::project::Mapping{}, Recorder{tx}.sink<MappingRecords>(song));
 		}
 		const CapturedVersions got = tx.pairs();
 		expect(got.of<OutputRecords>()[0].key).to_equal(kOutput);
@@ -254,9 +254,9 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope edit{LaneWrite::Edit};
-			song.drum_structure.write(5, tx.sink<DrumRecords>())->identity.write().name = "B";
-			song.master_effects.write(tx.sink<MasterChainRecord>())->filter_type = 2;
-			(void)song.mappings.learn(deluge::project::Mapping{}, tx.sink<MappingRecords>());
+			song.drum_structure.write(5, Recorder{tx}.sink<DrumRecords>(song))->identity.write().name = "B";
+			song.master_effects.write(Recorder{tx}.sink<MasterChainRecord>(song))->filter_type = 2;
+			(void)song.mappings.learn(deluge::project::Mapping{}, Recorder{tx}.sink<MappingRecords>(song));
 		}
 		const CapturedVersions got = tx.take();
 		const auto& drums = got.of<DrumRecords>();
@@ -276,7 +276,7 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope edit{LaneWrite::Edit};
-			song.clip_modes.write(7, tx.sink<ClipModeRecords>())->in_scale_mode = false;
+			song.clip_modes.write(7, Recorder{tx}.sink<ClipModeRecords>(song))->in_scale_mode = false;
 		}
 		const CapturedVersions got = tx.take();
 		const auto& modes = got.of<ClipModeRecords>();
@@ -299,7 +299,7 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope edit{LaneWrite::Edit};
-			song.clip_params.write(1, tx.sink<ClipParamRecords>())
+			song.clip_params.write(1, Recorder{tx}.sink<ClipParamRecords>(song))
 			    .cables.push_back(deluge::project::DocCable{.depth = ParamId{7}, .polarity = 1});
 		}
 		const CapturedVersions got = tx.take();
@@ -315,7 +315,7 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope edit{LaneWrite::Edit};
-			(void)song.backed_params.write(OwnerId::instrument(2), 3, tx.sink<BackedParamRecords>());
+			(void)song.backed_params.write(OwnerId::instrument(2), 3, Recorder{tx}.sink<BackedParamRecords>(song));
 		}
 		const CapturedVersions got = tx.take();
 		const auto& pairs = got.of<BackedParamRecords>();
@@ -331,8 +331,8 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		const auto was = song.output_structure.version(kOutput);
 		Transaction tx{song};
 		const LaneWriteScope edit{LaneWrite::Edit};
-		rename(song, tx.sink<OutputRecords>(), "b");
-		rename(song, tx.sink<OutputRecords>(), "c");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
+		rename(song, Recorder{tx}.sink<OutputRecords>(song), "c");
 		const CapturedVersions got = tx.take();
 		expect(std::pair{got.of<OutputRecords>()[0].before.get(), got.of<OutputRecords>()[0].after.get()})
 		    .to_equal(std::pair{was.get(), song.output_structure.version(kOutput).get()});
@@ -343,7 +343,7 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope edit{LaneWrite::Edit};
-			rename(song, tx.sink<OutputRecords>(), "b");
+			rename(song, Recorder{tx}.sink<OutputRecords>(song), "b");
 		}
 		const CapturedVersions got = tx.take();
 		const DocOutput& before = *got.of<OutputRecords>()[0].before;
@@ -381,8 +381,8 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			song.output_structure.write(kOutput + 1, tx.sink<OutputRecords>())->identity.write().name = "made";
-			song.output_structure.remove(kOutput, tx.sink<OutputRecords>());
+			song.output_structure.write(kOutput + 1, Recorder{tx}.sink<OutputRecords>(song))->identity.write().name = "made";
+			song.output_structure.remove(kOutput, Recorder{tx}.sink<OutputRecords>(song));
 		}
 		const CapturedVersions got = tx.take();
 		expect(got.of<OutputRecords>().size()).to_equal(2UZ);
@@ -397,8 +397,8 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			(void)song.topology.add_track(Track{.id = TrackId{7}}, tx.sink<TrackRecords>(), tx.sink<TrackOrderRecord>());
-			song.topology.write_track(TrackId{7}, tx.sink<TrackRecords>()).value()->instances.insert(Instance{.id = InstanceId{1}});
+			(void)song.topology.add_track(Track{.id = TrackId{7}}, Recorder{tx}.sink<TrackRecords>(song), Recorder{tx}.sink<TrackOrderRecord>(song));
+			song.topology.write_track(TrackId{7}, Recorder{tx}.sink<TrackRecords>(song)).value()->instances.insert(Instance{.id = InstanceId{1}});
 		}
 		const CapturedVersions got = tx.take();
 		expect(got.of<TrackRecords>().size()).to_equal(1UZ);
@@ -416,7 +416,7 @@ describe transaction("a transaction noting the versions a write replaces", ${
 		Transaction tx{song};
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			song.topology.remove_track(TrackId{2}, tx.sink<TrackRecords>(), tx.sink<TrackOrderRecord>());
+			song.topology.remove_track(TrackId{2}, Recorder{tx}.sink<TrackRecords>(song), Recorder{tx}.sink<TrackOrderRecord>(song));
 		}
 		const CapturedVersions got = tx.take();
 		const auto& tracks = got.of<TrackRecords>();

@@ -50,6 +50,7 @@
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/write_recorder.h"
 #include "model/model_stack.h"
 #include "modulation/action/action_type.h"
@@ -168,6 +169,7 @@ import deluge.midi.device_id;
 import deluge.midi.protocol;
 import deluge.instruments.classic.patch;
 import deluge.serialization.value;
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;
@@ -219,8 +221,7 @@ struct SectionSlot {
 		return deluge::bridge::sectionCommand(song.project.mappings, index);
 	}
 	void set(const deluge::project::MidiCommand& command) const {
-		deluge::bridge::setSectionCommand(song.project.mappings, index, command,
-		                                  deluge::edits::sink<deluge::project::MappingRecords>(song.project));
+		deluge::bridge::setSectionCommand(song.project, index, command);
 	}
 	[[nodiscard]] ::LearnedMIDI learned() const { return deluge::bridge::learned_of(record()); }
 	void clear() const { set(deluge::project::MidiCommand{}); }
@@ -579,6 +580,20 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	// `LearnTarget::<factory>` plus a note-on, and asserts the literal cable, channel and note on that same model
 	// object. Together they pin the mapping table: if any one of them mapped onto the wrong `LearnedMIDI`, its
 	// example fails.
+
+	it("notes a section command set inside an edit's transaction", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		const SectionSlot slot{*fixture.song, 2};
+		deluge::project::Transaction transaction{fixture.song->project};
+		{
+			const deluge::edits::RecordInto recording{transaction};
+			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
+			slot.set(deluge::project::MidiCommand{.channel_or_zone = 2, .note_or_cc = 60});
+		}
+		expect(transaction.take().of<deluge::project::MappingRecords>().size()).to_equal(1UZ);
+		expect(slot.containsSomething()).to_be_true();
+		slot.clear();
+	});
 
 	it("SECTION: a section pad maps onto `LearnTarget::section`", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();

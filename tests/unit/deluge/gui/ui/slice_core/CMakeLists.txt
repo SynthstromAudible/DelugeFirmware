@@ -41,6 +41,7 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     deluge_synth_engine
     deluge_synth_voice
     deluge_note_devices_arp # the param sets' headers
+    deluge_project # the transaction the edit headers import
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

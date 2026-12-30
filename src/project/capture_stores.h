@@ -132,7 +132,8 @@ struct ClipFieldRecords {
 	using Noted = ClipFieldsNoted;
 	/// @return A copy of the clip's fields (Song::clip_fields_version); none where the clip is gone.
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	/// @brief The clip's fields take @p version's values in place; a gone clip, or no version, changes nothing.
+	/// @brief The clip's fields take @p version's values in place; a gone clip, or no version, changes nothing. @p by
+	///        is not taken: a swap in place makes no version to note.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 };
 
@@ -146,6 +147,8 @@ struct NoteRowRecords {
 	/// @return The row as a version (Song::note_row_version); none where its clip or row is gone.
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	/// @brief The row takes @p version's fields and notes, made first where the clip lacks it; no version drops it.
+	///        @p by is not taken: the row is made and dropped through the song's row access, which finds the open
+	///        recorder of the app holding the row, and its fields are swapped in place.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 	/// @return Whether @p a and @p b are the same version of a row: its fields and its notes.
 	[[nodiscard]] static bool same(const Record& a, const Record& b) { return a.same_as(b); }
@@ -181,7 +184,8 @@ struct ParamLaneRecords {
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	/// @brief The lane takes @p version's value, made first where its owner drops lanes and lacks it (Song::make_lane);
 	///        no version takes it away there, and elsewhere leaves it unautomated at offset 0 (Song::drop_lane). A lane
-	///        the access can neither reach nor make is left alone.
+	///        the access can neither reach nor make is left alone. @p by is not taken: the lane is reached through the
+	///        song's lane access, which finds the open recorder of the app holding the lane.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 	/// @return Whether @p lane plays as no lane does: unautomated at offset 0. A pair judges such a lane and an absent
 	///         one the same, as a look-up may make a dropped lane again, empty.

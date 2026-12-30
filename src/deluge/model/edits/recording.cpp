@@ -19,14 +19,22 @@ Slot& slot() noexcept {
 	return held;
 }
 
+void check_model(const Slot& held, const project::Song& model) {
+	deluge::contract::check(held.model == nullptr || held.model == &model, "RcMd"_f);
+}
+
 SlotScope::SlotScope() noexcept : slot_{project::on_render_tier() ? nullptr : &recording_detail::slot()} {
 	if (slot_ != nullptr) {
 		outer_ = *slot_;
+		++slot_->depth;
 	}
 }
 
 SlotScope::~SlotScope() {
 	if (slot_ != nullptr) {
+		// The slot goes back to what it held when this scope opened: only right while every scope opened since is
+		// closed
+		deluge::contract::check(slot_->depth == outer_.depth + 1, "RcSc"_f);
 		*slot_ = outer_;
 	}
 }
@@ -50,12 +58,17 @@ RecordInto::RecordInto(project::Transaction& transaction) : RecordInto{transacti
 
 RecordInto::RecordInto(project::Transaction& transaction, Nested /*nested*/) {
 	if (recording_detail::Slot* held = slot()) {
-		*held = {.transaction = &transaction, .model = &transaction.model(), .quiet = {}, .frames = held->frames + 1};
+		*held = {.transaction = &transaction,
+		         .model = &transaction.model(),
+		         .quiet = {},
+		         .frames = held->frames + 1,
+		         .depth = held->depth};
 	}
 }
 
-RecordNothing::RecordNothing(const project::Song& model) noexcept {
+RecordNothing::RecordNothing(const project::Song& model) {
 	if (recording_detail::Slot* held = slot()) {
+		recording_detail::check_model(*held, model);
 		held->model = &model;
 		held->quiet = project::StoreSet::all();
 		++held->frames;
@@ -84,6 +97,11 @@ project::Transaction* recording_past_shields() noexcept {
 		return nullptr;
 	}
 	return recording_detail::slot().transaction;
+}
+
+project::Transaction* recording_any() noexcept {
+	project::Transaction* const transaction = recording_past_shields();
+	return transaction != nullptr && recording_detail::slot().quiet != project::StoreSet::all() ? transaction : nullptr;
 }
 
 bool recording_open() noexcept {

@@ -846,15 +846,15 @@ MidiCommand sectionCommand(const MappingTable& mappings, uint8_t section) {
 	return entry != nullptr ? entry->source : MidiCommand{};
 }
 
-void setSectionCommand(MappingTable& mappings, uint8_t section, const MidiCommand& command,
-                       const MappingTable::Noted& by) {
-	// A section command learned: no Edit records it yet, and the history stays
+void setSectionCommand(deluge::project::Song& model, uint8_t section, const MidiCommand& command) {
+	// A section command learned outside an Edit: no step records it, and the history stays
 	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+	const MappingTable::Noted by = deluge::edits::sink<deluge::project::MappingRecords>(model);
 	if (command.contains_something()) {
-		mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}}, by);
+		model.mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}}, by);
 	}
 	else {
-		mappings.unlearn(deluge::project::SectionLaunchTarget{section}, by);
+		model.mappings.unlearn(deluge::project::SectionLaunchTarget{section}, by);
 	}
 }
 

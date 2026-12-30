@@ -27,7 +27,7 @@ Error apply(Context& ctx, Edit& edit) {
 		// managers by its own consequences (lane records, inverses), so no transaction takes those
 		const ParamStoresShield own_records{ctx.model};
 		const project::LaneWriteScope scope{project::LaneWrite::Edit};
-		const InTransaction in{ctx, recording_past_shields()};
+		const InTransaction in{ctx, recording_any()};
 		return edit.apply(ctx);
 	}();
 	recording.reset();

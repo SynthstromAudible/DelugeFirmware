@@ -438,6 +438,17 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(deluge::edits::recording_open()).to_be_false();
 	});
 
+	it("passes no transaction to an edit applied inside a record-nothing scope", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		SeeTransaction see;
+		deluge::project::Transaction outer{f.song->project};
+		const deluge::edits::RecordInto into{outer};
+		const deluge::edits::RecordNothing nothing{f.song->project};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::apply(ctx, see)).to_equal(Error::NONE);
+		expect(see.seen).to_be_null();
+	});
+
 	it("an edit with no step holds nothing", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ViewUp view;

@@ -979,8 +979,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	    .channel_or_zone = 2,
 	    .note_or_cc = 60,
 	    .device = deluge::bridge::reference_of(MIDIDeviceManager::dinMIDIPorts)};
-	deluge::bridge::setSectionCommand(song->project.mappings, 3, sectionCommand,
-	                                  deluge::edits::sink<deluge::project::MappingRecords>(song->project));
+	deluge::bridge::setSectionCommand(song->project, 3, sectionCommand);
 
 	// 3. Save.
 	long n1 = deluge::scenarios::driver::saveSongCapture(*song, gen1, kCap);

@@ -1,8 +1,10 @@
 #include "model/edits/recording.h"
+#include "model/edits/write_recorder.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/recorder.h"
 #include "project/song.h"
+#include "support/matchers/contract_matchers.h"
 
 #include <cppspec.hpp>
 
@@ -21,6 +23,7 @@ using deluge::project::LaneWrite;
 using deluge::project::LaneWriteScope;
 using deluge::project::OutputRecords;
 using deluge::project::Transaction;
+using deluge::test::matchers::calling;
 
 namespace {
 
@@ -128,10 +131,28 @@ describe recording_slot("the interaction tier's open transaction, as the engine'
 		const LaneWriteScope edit{LaneWrite::Edit};
 		g_on_render = true;
 		deluge::project::set_render_tier_query(on_render);
-		const bool given = recording<OutputRecords>() != nullptr;
+		Transaction* const given = recording<OutputRecords>();
+		song.output_structure.write(kOutput, deluge::edits::sink<OutputRecords>(song))->identity.write().name = "a";
 		g_on_render = false;
 		deluge::project::set_render_tier_query(nullptr);
-		expect(given).to_be_false();
+		expect(given).to_equal(nullptr);
+		expect(tx.empty()).to_be_true();
+	});
+
+	it("refuses a shield of another model inside a transaction", _ {
+		deluge::project::Song song;
+		deluge::project::Song other;
+		Transaction tx{song};
+		const RecordInto into{tx};
+		to_violate_contract(expect(calling([&] { const ParamStoresShield shield{other}; })), "RcMd");
+	});
+
+	it("refuses a record-nothing scope of another model inside a transaction", _ {
+		deluge::project::Song song;
+		deluge::project::Song other;
+		Transaction tx{song};
+		const RecordInto into{tx};
+		to_violate_contract(expect(calling([&] { const RecordNothing nothing{other}; })), "RcMd");
 	});
 
 	it("notes a write into the open transaction", _ {

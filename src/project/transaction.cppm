@@ -32,9 +32,9 @@ import std.compat;
 
 export namespace deluge::project {
 
-/// @brief The record versions one write replaced, noted through the sinks it hands the stores (sink(), or a Recorder
-///        made from it). It is bound to one model: a write to any other (a trial copy) is noted nowhere. It is neither
-///        copied nor moved, as its sinks point at it.
+/// @brief The record versions one write replaced, noted through the sinks of the Recorder made from it. It is bound
+///        to one model: the Recorder hands a write to any other (a trial copy) the empty sink. It is neither copied nor
+///        moved, as its sinks point at it.
 class Transaction {
 public:
 	explicit Transaction(Song& model);
@@ -58,15 +58,8 @@ public:
 	/// @return pairs(); the transaction then notes afresh, each record's next "before" the version it holds now.
 	[[nodiscard]] CapturedVersions take();
 
-	/// @return The sink a write of store @p S notes into this transaction through. It keeps a record's first version
-	///         and asks for no other (`wants`, where the store asks first).
-	template <capture_store S>
-	[[nodiscard]] S::Noted sink() const noexcept {
-		return std::get<capture_detail::IndexOf<S, CapturedStores>::value>(sinks_);
-	}
-
 	/// @return A recorder that notes each write to model() into this transaction.
-	operator Recorder() const noexcept { // NOLINT(*-explicit-constructor): a writer takes the transaction itself
+	operator Recorder() noexcept { // NOLINT(*-explicit-constructor): a writer takes the transaction itself
 		return Recorder{sinks_, model_};
 	}
 

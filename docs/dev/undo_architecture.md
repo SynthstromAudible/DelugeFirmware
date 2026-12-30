@@ -97,9 +97,9 @@ events become writes to the note records, and an undo applies a transaction's in
     - **A step's pairs come from its transaction (P5-5 F1).** A `project::Transaction` over one model notes the
       version each record held before the transaction's first write of it; its pairs are what the step folds in. A
       writer reaches it through the `project::Recorder` it is passed (`recorder.h`): every write of a captured record
-      takes the recorder or its store's sink (`sink<S>()`), and `kUnrecorded` is the explicit word for a write no
-      transaction notes (a load, a fresh seed, the project specs' tables). Nothing global notes a write, so the
-      render, which has no transaction, cannot record. The interaction tier's writers that have no transaction to
+      takes the recorder or its store's sink (`Recorder::sink<S>(model)`), and `kUnrecorded` is the explicit word for a write no
+      transaction notes (a load, a fresh seed, the project specs' tables). Nothing on the render tier notes a
+      write: the render has no transaction, so it cannot record. The interaction tier's writers that have no transaction to
       hand (the engine's projection writers, deep in `src/deluge`) take `edits::recorder()` and `edits::sink<S>(model)`
       (`model/edits/write_recorder.h`), which read the slot an apply opens (`edits::RecordInto`, `RecordNothing`,
       the shields, `model/edits/recording.h`): one per tier, empty on the render. The slot is the way to a
@@ -107,7 +107,7 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Records by address.** An effects binding finds its chain's record at each read (`EffectsBinding::Source`), so
       no engine object holds a pointer into a record a restore replaces.
     - **Recorded where an Edit is applied.** `edits::apply(ctx, edit, StepOpening)` opens or joins the step, runs any
-      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs: whether an edit
+      plain forward `Edit` in a transaction under `LaneWrite::Edit`, and records the transaction's pairs: whether an edit
       is undoable is the caller's choice of opening, and no Edit class changes for it. A plain `Edit`'s step opens
       after it is applied, and only when it changed a record a step holds: a write that changed nothing, or only what
       no step holds yet (a song, clip or note row setting), opens none and keeps what there is to redo. A run
