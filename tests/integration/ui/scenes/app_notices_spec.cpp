@@ -1,7 +1,7 @@
 /// @file
 /// @brief The application's notices: the shell is their one consumer, and draws them in its own scenes.
 ///
-/// The host's `drain_notifications` (`gui/ui/notify_drain.cpp`) leaves the notice queue alone; the shell's
+/// The host's `drain_notifications` (`ports/notify_drain.cpp`) leaves the notice queue alone; the shell's
 /// `Notices::drain`
 /// (`Shell::tick`) pops it and draws every kind itself.
 ///
@@ -16,7 +16,7 @@
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/notify_drain.h"
+#include "ports/notify_drain.h"
 #include "processing/engines/audio_engine.h"
 #include "support/root_input.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — defines InstrumentClipScene, whose members the spec reaches through the root scene

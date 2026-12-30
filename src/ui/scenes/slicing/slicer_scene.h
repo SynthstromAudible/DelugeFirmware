@@ -201,7 +201,7 @@ struct SliceCommit {
 /// **This is a boundary, not a new feature.** Together the virtuals are what `Slicer::padAction`,
 /// `Slicer::buttonAction` and `Slicer::graphicsRoutine` do that reach `sampleBrowser`, `soundEditor`,
 /// `instrumentClipView` or `PadLEDs`. On the device the host's `SliceCore` does them
-/// (`gui/ui/shell_slice_ops.cpp`), as it does for the legacy `Slicer`. The scene keeps every part of
+/// (`ports/shell_slice_ops.cpp`), as it does for the legacy `Slicer`. The scene keeps every part of
 /// those functions that is state, arithmetic or a guard, which is the part an oracle can compare
 /// against legacy.
 ///

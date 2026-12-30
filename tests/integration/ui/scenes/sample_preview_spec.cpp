@@ -61,7 +61,7 @@ int32_t song_stage(const deluge::ui::scenes::spec::SongFixture& f) {
 } // namespace
 
 // clang-format off
-describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
+describe sample_preview_spec_body("the sample previewer", ${
 	it("records only the file whose load starts, so a later request replaces an earlier one", _ {
 		deluge::ui::scenes::spec::SdRoot card(kCard);
 		std::string last;

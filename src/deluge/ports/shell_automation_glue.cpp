@@ -18,9 +18,9 @@
 /// @file
 /// @brief See `shell_automation_glue.h`.
 
-#include "gui/ui/shell_automation_glue.h"
+#include "ports/shell_automation_glue.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/root_knobs.h"
+#include "ports/root_knobs.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "app/guest.h"
@@ -28,8 +28,6 @@
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -50,8 +48,10 @@
 #include "ports/automation_view.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/note_edit_seam.h"
 #include "ports/session_root.h"
+#include "ports/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"

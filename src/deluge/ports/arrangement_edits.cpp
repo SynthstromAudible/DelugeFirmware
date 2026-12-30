@@ -5,15 +5,14 @@
 
 #include "ports/arrangement_edits.h"
 #include "base/error.h"
-#include "gui/ui/undo_navigation.h"
 #include "ports/arrangement_rows.h"
 #include "ports/error_code.h"
 #include "ports/knob_focus.h"
+#include "ports/undo_navigation.h"
 
 #include "ports/instance_lookup.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/undo_record.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -38,6 +37,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/undo_record.h"
 #include "processing/engines/audio_engine.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"

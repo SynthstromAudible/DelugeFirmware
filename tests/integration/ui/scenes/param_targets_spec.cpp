@@ -2,7 +2,7 @@
 // specs' fixtures do not visit: the randomizer's columns only while the arp is on (a synth's chord columns not on a
 // kit row), and an oscillator's pulse width only for a type that has one.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound.h"
 #include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"

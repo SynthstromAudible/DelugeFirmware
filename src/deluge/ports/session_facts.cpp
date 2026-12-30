@@ -4,9 +4,9 @@
 
 #include "ports/session_facts.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_guest_knobs.h"
 #include "playback/mode/playback_mode.h"
 #include "ports/arrangement_rows.h"
+#include "ports/shell_guest_knobs.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"

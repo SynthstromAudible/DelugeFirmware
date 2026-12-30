@@ -11,12 +11,12 @@
 #include "app/ui_host.h"
 #include "board_config.h"      // PLACE_SDRAM_DATA
 #include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
-#include "gui/ui/notify_drain.h"
-#include "gui/ui/root_knobs.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
 #include "libdeluge/tier.h"
+#include "ports/notify_drain.h"
+#include "ports/root_knobs.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"

@@ -16,11 +16,11 @@
 
 #include "app/composition.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_guest_knobs.h"
 #include "modulation/params/param.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
+#include "ports/shell_action_dispatch.h"
+#include "ports/shell_guest_knobs.h"
 #include "project/device_settings.h"
 #include "support/held_gestures.h"
 #include "ui/controls/knob_focus.h"
@@ -46,7 +46,7 @@
 
 #include "app/guest.h"
 #include "app/ui_host.h"
-#include "gui/ui/shell_guest_services.h"
+#include "ports/shell_guest_services.h"
 
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"

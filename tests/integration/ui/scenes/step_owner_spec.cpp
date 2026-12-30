@@ -3,7 +3,6 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/undo_navigation.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_owner.h"
@@ -15,6 +14,7 @@
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 #include "ports/session_root.h"
+#include "ports/undo_navigation.h"
 
 #include "project/topology/ids.h"
 #include "support/song_fixture.h"

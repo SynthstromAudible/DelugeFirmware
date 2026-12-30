@@ -3,7 +3,6 @@
 //
 // The spec may include `gui/`; the library may not (`scripts/check_layer_rules.py`).
 
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "io/file.hpp"
@@ -12,6 +11,7 @@
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"

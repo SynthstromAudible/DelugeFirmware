@@ -10,8 +10,6 @@
 #include "app/composition.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
 #include "model/edits/scale_change_request.h"
 #include "modulation/action/action_type.h"
 #include "ports/audition_voices.h"
@@ -19,6 +17,8 @@
 #include "ports/clip_commands.h"
 #include "ports/host_ports.h"
 #include "ports/note_edit_seam.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/mapping_table.h"
@@ -34,7 +34,6 @@
 
 #include "app/guest.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -45,6 +44,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/shell_guest_knobs.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "support/note_edit_fakes.h"

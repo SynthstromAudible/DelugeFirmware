@@ -1,7 +1,7 @@
 /// @file
-/// @brief The song context menus, opened as the context menu scene through the guest. See `gui/ui/song_menus.h`.
+/// @brief The song context menus, opened as the context menu scene through the guest. See `ports/song_menus.h`.
 
-#include "gui/ui/song_menus.h"
+#include "ports/song_menus.h"
 #include "app/composition.h"
 #include "project/clip_address.h"
 #include "ui/scenes/menu/context.h"

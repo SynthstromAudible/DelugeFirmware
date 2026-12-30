@@ -3,8 +3,8 @@
 // MENU-WRITE-PROFILE lines, each phase's total per kit write; the batch Edit's shape is judged from them.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"

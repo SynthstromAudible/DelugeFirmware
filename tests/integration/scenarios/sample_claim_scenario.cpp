@@ -120,10 +120,10 @@
 
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_slice_ops.h"
 #include "instruments/classic/state_access.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
+#include "ports/shell_slice_ops.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"

@@ -3,9 +3,9 @@
 // addresses and the instrument the target resolves against. The host's facts answer as the engine does.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "modulation/params/param.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/sound_facts.h"

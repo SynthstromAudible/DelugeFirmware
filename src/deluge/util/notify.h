@@ -3,7 +3,7 @@
 // this header, in the app layer, knows Error and the engine's `Message` codes. The engine raises codes, never words:
 // the UI maps a code to its text when the notice is shown. A popup type is passed as its bare value,
 // std::to_underlying(PopupType::Swing) (base/notify/popup_type.h). A UI caller that raises an l10n string takes the
-// overloads of gui/ui/string_notice.h.
+// overloads of ports/string_notice.h.
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp" // Error

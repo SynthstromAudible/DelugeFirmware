@@ -21,7 +21,6 @@
 
 #include "ports/instrument_clip_root.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/instrument/kit.h"
@@ -33,6 +32,7 @@
 #include "ports/engine_host.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"

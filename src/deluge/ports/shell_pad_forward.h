@@ -23,10 +23,10 @@
 ///        root's audition column under the sample marker editor, and the marker editor's sidebar. Where the rest of
 ///        `SoundEditor::padAction` sends a pad is the menu's to say (`MenuScene::hand_on`).
 ///
-/// @par Why this is its own translation unit, and why it is in `gui/ui/`
+/// @par Why this is its own translation unit, and why it is in `ports/`
 ///
 /// The same two reasons `browser_host.h` and `shell_action_dispatch.h` give for the same
-/// shape. **In `gui/ui/`** because deciding an arm is exactly the half that gets to name
+/// shape. **In `ports/`** because deciding an arm is exactly the half that gets to name
 /// `keyboardScreen`, `instrumentClipView` and `performanceView` -- the symbols `src/ui/scenes` may not
 /// include (`scenes-includes-outside`, `scripts/layers.toml`). **Its own translation unit**
 /// for the same `deluge_ui_scenes` closure reason `shell_action_dispatch.h` gives.

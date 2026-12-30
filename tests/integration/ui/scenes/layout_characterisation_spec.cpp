@@ -27,11 +27,11 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_knobs.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
+#include "ports/root_knobs.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 

@@ -8,7 +8,6 @@
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/ui/notify_drain.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +16,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "ports/drum_selection.h"
+#include "ports/notify_drain.h"
 #include "processing/sound/sound_drum.h"
 
 #include "cppspec.hpp"

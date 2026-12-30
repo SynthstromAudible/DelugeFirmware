@@ -18,10 +18,10 @@
 /// @file
 /// @brief What a pad the menu claims no part of asks of the legacy root views. See `shell_pad_forward.h`.
 
-#include "gui/ui/shell_pad_forward.h"
+#include "ports/shell_pad_forward.h"
 #include "ui/scenes/root_kinds.h"
 
-#include "gui/ui/legacy_ui_modes.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/view.h"
 
 #include "ui/scenes/menu/menu_scene.h"

@@ -5,11 +5,11 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/cables.h"
 #include "model/lane_owner.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
 #include "serialization/value.h"

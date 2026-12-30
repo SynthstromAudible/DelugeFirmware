@@ -3,11 +3,11 @@
 
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "support/menu_engine.h"
 #include "ui/scenes/menu/bindings.h"

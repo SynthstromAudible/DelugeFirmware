@@ -4,8 +4,8 @@
 
 #include "base/error.h"
 
-#include "gui/ui/legacy_ui_modes.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/pattern_load.h"
 #include "ports/view.h"
 #include "storage/byte_channel.h"

@@ -21,8 +21,8 @@
 /// @brief Received channel-voice MIDI for tests, as the app's input hands it to the dispatch: each builds the message
 ///        and calls PlaybackHandler::dispatchReceivedMidi, the one way received MIDI enters the app.
 
-#include "gui/ui/shell_guest_services.h"
 #include "playback/playback_handler.h"
+#include "ports/shell_guest_services.h"
 
 #include <cstdint>
 

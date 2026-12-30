@@ -8,8 +8,8 @@
 
 #include "app/hosts.h"
 #include "gui/l10n/setting_names.h"
-#include "gui/ui/menu_view_of.h"
 #include "modulation/action/action_type.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "project/note_address.h"
 #include "project/note_params.h"

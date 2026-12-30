@@ -16,7 +16,7 @@
 #include "app/composition.h"
 #include "ports/note_edit_seam.h"
 
-#include "gui/ui/shell_guest_note_session.h" // shared_note_edit_session
+#include "ports/shell_guest_note_session.h" // shared_note_edit_session
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/dirty_set.h"

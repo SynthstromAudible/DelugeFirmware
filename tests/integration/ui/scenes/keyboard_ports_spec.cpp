@@ -3,7 +3,6 @@
 ///        does to the song, its instrument and the undo log.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -18,6 +17,7 @@
 #include "ports/clip_edits.h"
 #include "ports/clip_notes.h"
 #include "ports/keyboard_facts.h"
+#include "ports/shell_guest_services.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"

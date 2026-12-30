@@ -3,10 +3,10 @@
 // recomputes the reverb's, wherever it lands.
 
 #include "effects/words.h"
-#include "gui/ui/menu_view_of.h"
 #include "model/fx/master_channel.h"
 #include "model/lane_owner.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/fx_chain.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"

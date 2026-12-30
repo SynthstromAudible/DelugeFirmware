@@ -10,12 +10,12 @@
 /// rows the rig's kit holds, or from the symmetry of an edit and its undo.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/shell_guest_note_session.h"
 #include "support/instrument_clip_behaviour.h"
 
 #include "support/instrument_clip_rig.h"

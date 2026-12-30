@@ -7,12 +7,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/edits/setting_edit.h"
 #include "model/lane_owner.h"
 #include "model/song/song.h"
+#include "ports/menu_view_of.h"
 #include "ports/take_actions.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"

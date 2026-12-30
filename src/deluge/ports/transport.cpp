@@ -1,9 +1,9 @@
 #include "ui/scenes/bind/ports/transport.h"
-#include "gui/ui/legacy_ui_modes.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/transport.h"
 
 #include "ui/scenes/bind/ports/transport.h"

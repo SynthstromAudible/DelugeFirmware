@@ -2,7 +2,7 @@
 /// @brief The menu's shortcut blinks under a scene that covers it, and the exclusive blink a pushed scene plays.
 
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_state.h"

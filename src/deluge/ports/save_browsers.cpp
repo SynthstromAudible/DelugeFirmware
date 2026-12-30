@@ -1,8 +1,8 @@
 /// @file
 /// @brief The preset save browsers, opened as the save browser scene through the guest. See
-///        `gui/ui/save_browsers.h`.
+///        `ports/save_browsers.h`.
 
-#include "gui/ui/save_browsers.h"
+#include "ports/save_browsers.h"
 
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"

@@ -3,10 +3,10 @@
 ///        (`SoundEditor::buttonAction`'s AFFECT_ENTIRE arm), its fast LED blink, and the whole-kit writes it allows.
 
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound_drum.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"

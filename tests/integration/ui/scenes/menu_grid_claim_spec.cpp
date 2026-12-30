@@ -12,7 +12,7 @@
 /// opens a real `MenuScene` on a real root (`MenuScene::open` writes `ctx_` and resets `st_` without needing a `Shell`
 /// at all, in `ui/scenes/menu/menu_scene.cpp`) and reads the new virtual straight off it.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/note.h"
@@ -49,7 +49,7 @@ MenuContext sound_context(spec::SongFixture& fx) {
 
 // clang-format off
 describe menu_grid_claim("MenuScene::grid_pad_claim -- SoundEditor::padAction's gate at "
-                         "`gui/ui/sound_editor.cpp`, declared", $ {
+                         "`origin/main:src/deluge/gui/ui/sound_editor.cpp`, declared", $ {
 	it("answers ShortcutsOnly on a sound root", _ {
 		// `padAction`'s three predicates are all false on a sound root, so the
 		// `potentialShortcutPadAction` runs and claims -- the shortcut-only half of the port.

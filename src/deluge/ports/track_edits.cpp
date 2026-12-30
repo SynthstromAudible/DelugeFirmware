@@ -21,8 +21,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/load_browsers.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/audio_input_for.h"
@@ -37,6 +35,8 @@
 #include "playback/playback_handler.h"
 #include "ports/arranger_root.h"
 #include "ports/clip_lookup.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/load_browser_opens.h"
 #include "ports/session_root.h"
 #include "processing/audio_output.h"
 #include "project/next_free_channel.h"

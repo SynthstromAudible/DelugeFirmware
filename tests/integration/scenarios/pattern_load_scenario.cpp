@@ -39,7 +39,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "libdeluge/tier.h"
@@ -49,6 +48,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/load_browser_opens.h"
 #include "ports/note_clipboard.h"
 #include "ports/song_clip_timeline.h"
 #include "storage/load/pattern_loader.h"

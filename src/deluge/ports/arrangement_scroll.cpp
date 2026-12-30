@@ -5,9 +5,9 @@
 #include "ports/arrangement_scroll.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_follow.h"
 #include "model/song/song.h"
 #include "ports/arranger_root.h"
+#include "ports/shell_guest_follow.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 import std.compat;

@@ -66,8 +66,6 @@
 
 #include "base/error.h"
 #include "board_config.h"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_step.h"
@@ -75,6 +73,8 @@
 #include "ports/audition_voices.h"
 #include "ports/host_ports.h"
 #include "ports/note_clipboard.h"
+#include "ports/shell_guest_follow.h"
+#include "ports/shell_guest_note_session.h"
 #include "ports/song_actions.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"

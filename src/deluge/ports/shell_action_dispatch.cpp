@@ -18,7 +18,7 @@
 /// @file
 /// @brief The guest's settings applications and the menu's close from outside it.
 
-#include "gui/ui/shell_action_dispatch.h"
+#include "ports/shell_action_dispatch.h"
 
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType

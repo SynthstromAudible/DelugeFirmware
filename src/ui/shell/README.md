@@ -274,8 +274,8 @@ while scenes are; `openMenu` (`util/menu_entry.h`) opens the guest.
 | `tick` | `tick_root` or `Guest::tick`, then the host's wake from `next_wake()` with a 1 ms floor (`app/rearm.h`) |
 | `on_board_event`, `on_encoder_edges` | the app's ui pass (`App::ui_pass`), and the hosts' arms (`HostForwards`) |
 | `route_midi` | `UiHost::route_midi_learn` |
-| `set_services` | the real services (`gui/ui/shell_guest_services.h`) |
-| `Scene::grid_pad_claim` | unclaimed pads go to the root scene (`gui/ui/shell_pad_forward.cpp`) |
+| `set_services` | the real services (`ports/shell_guest_services.h`) |
+| `Scene::grid_pad_claim` | unclaimed pads go to the root scene (`ports/shell_pad_forward.cpp`) |
 
 The shell writes the board itself (`BoardSurfaceSet`): the whole stack's grid, its greyout, the OLED and every LED.
 

@@ -8,9 +8,9 @@
 
 #include "ports/mpe_capture.h"
 #include "app/ui_host.h"
-#include "gui/ui/shell_guest_knobs.h"
 #include "model/note/held_region.h"
 #include "ports/knob_focus.h"
+#include "ports/shell_guest_knobs.h"
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "board_config.h"

@@ -1,7 +1,7 @@
 #include "ui/scenes/bind/ports/indicators.h"
 #include "app/ui_host.h"
-#include "gui/ui/shell_guest_knobs.h"
 #include "ports/indicators.h"
+#include "ports/shell_guest_knobs.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/services/mod_knobs.h"
 

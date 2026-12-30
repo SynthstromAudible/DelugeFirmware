@@ -648,7 +648,7 @@ public:
 	virtual bool select_release_blocked() const { return false; }
 	/// @brief Which grid pads this scene consumes.
 	///
-	/// The rest are forwarded to the legacy root view by `gui/ui/shell_pad_forward.cpp`, as
+	/// The rest are forwarded to the legacy root view by `ports/shell_pad_forward.cpp`, as
 	/// `SoundEditor::padAction` forwards them. **`All` is the default on purpose**: every scene
 	/// that existed before this virtual keeps exactly today's behaviour, and a scene that forgets
 	/// to answer forwards nothing rather than forwarding something it meant to keep.

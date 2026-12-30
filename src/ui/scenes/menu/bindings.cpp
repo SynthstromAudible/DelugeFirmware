@@ -360,7 +360,7 @@ bool write(const Node& asked, const MenuContext& ctx, int32_t value) {
 			//    and the knob-indicator refresh `setCurrentValueInResponseToUserInput` triggers through
 			//    `ParamManager::notifyParamModifiedInSomeWay` -> main's `View::notifyParamAutomationOccurred`,
 			//    whose deferred `View::displayAutomation` calls `setKnobIndicatorLevels()`.
-			//    `legacy_redraw_for` lists both enumerators under `r.oled` (`gui/ui/notify_drain_mapping.cpp`).
+			//    `legacy_redraw_for` lists both enumerators under `r.oled` (`ports/notify_drain_mapping.cpp`).
 			//
 			//  * `Dirty::GridMain` -- the PAD half, and the reason the pair above is not enough.
 			//    `possiblyRefreshAutomationEditorGrid` ends in `uiNeedsRendering(&automationView)`

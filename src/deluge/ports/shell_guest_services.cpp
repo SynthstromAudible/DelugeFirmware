@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/shell_guest_services.h"
+#include "ports/shell_guest_services.h"
 #include "app/app.h"
 #include "app/composition.h"
 #include "base/notify/notice_queue.h"
@@ -23,12 +23,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/song_menus.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/param_names.h"
 #include "ports/root_answers.h"
+#include "ports/song_menus.h"
 #include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/root_kinds.h"
@@ -37,15 +37,14 @@
 #include "util/notify.h"
 
 #include "board_config.h"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_guest_note_session.h"
+#include "ports/shell_guest_follow.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/shell_guest_note_session.h"
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 
 #include "app/guest.h"
 #include "app/ui_host.h"
-#include "gui/ui/save_browsers.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
@@ -66,6 +65,7 @@
 #include "ports/note_edit_seam.h"
 #include "ports/performance_root.h"
 #include "ports/ports.h"
+#include "ports/save_browsers.h"
 #include "ports/session_root.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"

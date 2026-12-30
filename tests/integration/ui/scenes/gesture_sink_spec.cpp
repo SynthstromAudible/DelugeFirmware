@@ -4,9 +4,9 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/source_constants.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/instrument_slot.h"

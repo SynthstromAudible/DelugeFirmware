@@ -9,7 +9,6 @@
 /// colour or a pixel: a spec asserts what a gesture does to the song, which modes are up and what an undo restores.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -17,6 +16,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "ports/session_facts.h"
+#include "ports/shell_guest_knobs.h"
 #include "storage/flash_storage.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"

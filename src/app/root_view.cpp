@@ -2,13 +2,13 @@
 
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/legacy_ui_modes.h"      // send_play_target
-#include "gui/ui/shell_guest_services.h" // refreshShellRootFacts
 #include "model/clip/clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/song/song.h"
 #include "ports/clip_transition_running.h"
+#include "ports/legacy_ui_modes.h" // send_play_target
 #include "ports/root_views.h"
+#include "ports/shell_guest_services.h" // refreshShellRootFacts
 #include "ports/vu_meter.h"
 #include "project/clip_address.h"
 #include "ui/scenes/root_scene.h"

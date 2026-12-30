@@ -4,12 +4,11 @@
 #include "ports/drum_selection.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ui/scenes/services/note_code_notice.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -18,6 +17,7 @@
 #include "ports/instrument_clip_view.h"
 #include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
+#include "ports/shell_guest_note_session.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "util/sound_menu_open.h"
 import std;

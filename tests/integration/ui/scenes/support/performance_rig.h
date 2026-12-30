@@ -49,7 +49,6 @@
 #include "ui/shell/shell.h"
 
 #include "app/ui_host.h"
-#include "gui/ui/shell_guest_services.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -60,6 +59,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "ports/session_root.h"
+#include "ports/shell_guest_services.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"

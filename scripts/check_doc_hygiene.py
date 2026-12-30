@@ -60,14 +60,14 @@ TREES = (
 EXEMPT = ("scripts/check_doc_hygiene.py",)
 # The guest glue: our code that lives inside the legacy tree, as path prefixes.
 GLUE = (
-    "src/deluge/gui/ui/shell_",
-    "src/deluge/gui/ui/menu_view_of",
-    "src/deluge/gui/ui/menu_entry",
+    "src/deluge/ports/shell_",
+    "src/deluge/ports/menu_view_of",
+    "src/deluge/ports/menu_entry",
     "src/deluge/ports/browser_host",
     "src/deluge/util/menu_entry",
     "src/deluge/util/sound_menu_open",
-    "src/deluge/gui/ui/root_knobs",
-    "src/deluge/gui/ui/notify_drain",
+    "src/deluge/ports/root_knobs",
+    "src/deluge/ports/notify_drain",
     "src/deluge/util/sample_preview_open",
     "src/deluge/util/shell_slice_out",
 )

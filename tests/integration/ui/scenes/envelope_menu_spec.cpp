@@ -21,10 +21,10 @@
 
 #include "gui/l10n/language.h"
 #include "gui/l10n/param_names.h"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/param_kind.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"

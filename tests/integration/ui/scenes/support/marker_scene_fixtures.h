@@ -8,11 +8,11 @@
 /// The sample never touches the card: its peak index is seeded (`peak_seed.h`), so every column on block boundaries is
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
 #include "peak_seed.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"

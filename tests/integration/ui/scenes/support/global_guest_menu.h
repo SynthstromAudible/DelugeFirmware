@@ -12,7 +12,7 @@
 #include "app/guest.h" // deluge::app::guest()
 #include "app/hosts.h"
 #include "app/ui_host.h"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "support/root_input.h"
 
 #include "ui/scenes/menu/context.h"
@@ -82,7 +82,7 @@ inline const menu::Node& menu_node_for_root(menu::MenuContext::Root root) {
 }
 
 /// @brief The context `openMenu`'s `NoteMode` installs -- `context_for` over the fixture's song
-///        and clip, then `ctx.root` set (`gui/ui/menu_entry.cpp`) -- for any root.
+///        and clip, then `ctx.root` set (`ports/menu_entry.cpp`) -- for any root.
 inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Root root) {
 	menu::MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, /*performance_view=*/false,
 	                                     /*session_or_arranger_root=*/false, /*session_view_root=*/false,

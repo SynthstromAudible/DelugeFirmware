@@ -9,8 +9,8 @@
 #include "support/song_fixture.h"
 
 #include "app/guest.h"
-#include "gui/ui/song_menus.h"
 #include "model/song/song.h"
+#include "ports/song_menus.h"
 #include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — declares namespace deluge::ui::scenes::context_menu, which the cm alias names
 
 #include <cstdint>

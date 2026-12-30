@@ -21,8 +21,6 @@
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/song_browsers.h"
 #include "hid/display/halt_hook.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "io/debug/event_drain.h"
@@ -44,6 +42,8 @@
 #include "ports/automation_view.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/session_root.h"
+#include "ports/shell_action_dispatch.h"
+#include "ports/song_browsers.h"
 #include "ports/view.h"
 #include "project/edit_keep_alive.h"
 #include "storage/browse/folder_import.h"
@@ -65,7 +65,6 @@ using namespace deluge::site::literals;
 #if DELUGE_WAVETABLE_LOAD_BENCH
 #include "bench/wavetable_load_bench.h"
 #endif
-#include "gui/ui/string_notice.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -87,6 +86,7 @@ using namespace deluge::site::literals;
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
 #include "ports/ports.h"
+#include "ports/string_notice.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/player_block.h"
@@ -103,12 +103,12 @@ using namespace deluge::site::literals;
 
 #include "app/composition.h"
 #include "app/entry.h"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_slice_ops.h"
 #include "hid/led/pad_timing.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "ports/shell_guest_services.h"
+#include "ports/shell_slice_ops.h"
 #include "runtime_log.h"
 #include "ui/scenes/registry.h"
 

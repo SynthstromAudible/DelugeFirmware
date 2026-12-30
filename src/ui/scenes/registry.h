@@ -76,7 +76,7 @@ uint16_t assigned_node_ids();
 ///     `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes *
 ///     60000` -- both live in `FlashStorage`, which `shell::Screensaver` may not read at all (`check_layer_rules.py`'s
 ///     `shell-includes-outside` row), so the port takes one number and spells "off" as `idle_ms == 0`. Pushed from
-///     `pushShellScreensaver()` (`gui/ui/shell_action_dispatch.cpp`), through `Shell::set_screensaver_idle_ms` --
+///     `pushShellScreensaver()` (`ports/shell_action_dispatch.cpp`), through `Shell::set_screensaver_idle_ms` --
 ///     which is also the **port of main's `Screensaver::settingsChanged()`**
 ///     (`origin/main:src/deluge/hid/display/screensaver.cpp`; `shell::Screensaver::set_idle_ms`). That function is
 ///     where every writer funnels: `deluge_boot`, a settings reset, and the device port's store for the
@@ -94,7 +94,7 @@ uint16_t assigned_node_ids();
 ///     and `InputLowering` in an application are the ones the **`Shell` owns**, so a real service
 ///     cannot be built before the shell it serves; `Shell::set_services` installs them after it is
 ///     constructed. `app/app.h`'s `App` is the application half: it owns
-///     them over the shell and installs them; `gui/ui/shell_guest_services.cpp` re-seeds the song they read
+///     them over the shell and installs them; `ports/shell_guest_services.cpp` re-seeds the song they read
 ///     at boot and on every guest open. What they ask of the root view they read from the stack's root
 ///     scene (`root_scene.h`).
 ///     `tests/integration/ui/scenes/scene_scripts_spec.cpp` is the level-2 demonstration of the setter and

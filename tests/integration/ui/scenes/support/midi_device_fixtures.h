@@ -6,7 +6,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ports/midi_devices.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"

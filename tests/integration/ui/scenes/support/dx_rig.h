@@ -8,12 +8,12 @@
 
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
 #include "model/song/song.h"
 #include "ports/browser_host.h"
+#include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/bind/ports/sound_writes.h"

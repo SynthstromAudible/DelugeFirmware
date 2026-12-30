@@ -3,8 +3,6 @@
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/song_browsers.h"
-#include "gui/ui/song_menus.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -23,6 +21,8 @@
 #include "ports/performance_root.h"
 #include "ports/root_views.h"
 #include "ports/session_root.h"
+#include "ports/song_browsers.h"
+#include "ports/song_menus.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
@@ -336,7 +336,7 @@ void dispatchRootViewOpens() {
 		instrumentClipOpenNow();
 		break;
 	case HostRootViews::Open::CLIP_MENU:
-		// Site 5 of `gui/ui/menu_entry.cpp`'s table: an audio clip under a clip-minder root. The view drops its marker
+		// Site 5 of `ports/menu_entry.cpp`'s table: an audio clip under a clip-minder root. The view drops its marker
 		// once the menu is open, as `AudioClipView::buttonAction`'s SELECT arm does on `openMenu`'s success.
 		if (deluge::gui::ui::openMenu(getCurrentClip(), /*sourceIndex=*/0, /*performanceView=*/false,
 		                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
@@ -366,7 +366,7 @@ void dispatchRootViewOpens() {
 		}
 		break;
 	case HostRootViews::Open::SONG_MENU:
-		// Site 2 of `gui/ui/menu_entry.cpp`'s table, as the session's SELECT arm opens it; under the arranger its
+		// Site 2 of `ports/menu_entry.cpp`'s table, as the session's SELECT arm opens it; under the arranger its
 		// site 3, the same root with the session view not the root.
 		(void)deluge::gui::ui::openMenu(
 		    /*clip=*/nullptr, /*sourceIndex=*/0, /*performanceView=*/false,

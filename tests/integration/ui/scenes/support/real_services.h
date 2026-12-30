@@ -10,8 +10,8 @@
 /// "install exactly what the application installs" is the shape that lets the two drift.
 
 #include "board_controls.hpp"
-#include "gui/ui/shell_guest_knobs.h"
 #include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"

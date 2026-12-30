@@ -47,7 +47,7 @@ NON_UI = (
 
 # The `scenes-no-root-ui` row's alternatives, named rather than inlined so `--audit-symbols` can
 # check that each one is a symbol the source actually has. Every entry below was taken from an
-# `extern <T> <name>;` declaration in `src/deluge/gui/views/*.h` or `src/deluge/gui/ui/**/*.h`
+# `extern <T> <name>;` declaration in `origin/main:src/deluge/gui/views/*.h` or `origin/main:src/deluge/gui/ui/**/*.h`
 # whose type is a `UI` subclass -- i.e. from the declarations,
 # not from memory.
 #
@@ -139,30 +139,30 @@ UI_STACK_CALLS = (
 # `legacy-names-port` rows' exclusion list, one entry per argued seam. Everything else under
 # `src/deluge/**` is held to zero.
 #
-# Why the list is spelled out file by file rather than as `gui/ui/shell_*`: a glob would silently
-# exempt the next `shell_`-prefixed file somebody drops into `gui/ui/`, and the whole value of
+# Why the list is spelled out file by file rather than as `ports/shell_*`: a glob would silently
+# exempt the next `shell_`-prefixed file somebody drops into `ports/`, and the whole value of
 # these two rows is that adding a legacy->port edge is a decision somebody has to write down here.
 #
 # * `src/deluge/deluge.cpp` -- the three boot calls: `scenes::assigned_node_ids()` and the service
 #   install. `src/ui/scenes/registry.h`'s own note is the boot author's copy of this.
-# * `gui/ui/shell_guest_services.cpp` -- where the three `scenes::services::` singletons are built
+# * `ports/shell_guest_services.cpp` -- where the three `scenes::services::` singletons are built
 #   and handed to `Shell::set_services`. Its HEADER is deliberately NOT excluded: it
 #   names none of this, and leaving it in scope is what keeps that true.
-# * `gui/ui/shell_action_dispatch.cpp` -- `dispatchShellActions`, the poll of
+# * `ports/shell_action_dispatch.cpp` -- `dispatchShellActions`, the poll of
 #   `MenuScene::take_action()` that the guest's tick (`app/guest.cpp`) runs once per tick. Its
 #   HEADER is deliberately NOT excluded, on `shell_guest_services.h`'s terms: it declares one
 #   no-arguments free function and names no port type, and leaving it in scope is what keeps that
 #   true.
-# * `gui/ui/menu_entry.cpp` -- `openMenu`, the one door the fourteen entry points use.
+# * `ports/menu_entry.cpp` -- `openMenu`, the one door the fourteen entry points use.
 #   Its DECLARATION (`util/menu_entry.h`) is likewise not excluded, and names no port type, so
 #   any port may include it.
 LEGACY_PORT_SEAMS = (
     "src/deluge/deluge.cpp",
-    "src/deluge/gui/ui/shell_guest_services.cpp",
+    "src/deluge/ports/shell_guest_services.cpp",
     # The guest's forwards take the shell's input as it is: a button by its `ButtonId`.
-    "src/deluge/gui/ui/shell_guest_services.h",
-    "src/deluge/gui/ui/shell_automation_glue.h",
-    "src/deluge/gui/ui/shell_action_dispatch.cpp",
+    "src/deluge/ports/shell_guest_services.h",
+    "src/deluge/ports/shell_automation_glue.h",
+    "src/deluge/ports/shell_action_dispatch.cpp",
     # The pad half of the same seam. It names `keyboardScreen`,
     # `instrumentClipView` and `performanceView` -- the legacy views the pad grid forwards to: this is the side of
     # the wall that gets to name them. Its HEADER (`shell_pad_forward.h`) is deliberately NOT listed: it
@@ -175,37 +175,37 @@ LEGACY_PORT_SEAMS = (
     # This `.cpp` also names `deluge::ui::scenes::menu_scene()`
     # (`ui/scenes/registry.h`) and reads a focused node's `deluge::ui::scenes::menu::ParamRef`
     # (`ui/scenes/menu/node.h`) -- both `ui/scenes/` names, both covered by this same entry.
-    "src/deluge/gui/ui/shell_pad_forward.cpp",
+    "src/deluge/ports/shell_pad_forward.cpp",
     # The automation view's half of the menu's seam: the poll of `MenuScene::take_transition()` that
     # the guest's tick (`app/guest.cpp`) runs once per tick, and what legacy's sound editor does to `automationView` for each
     # change of the menu's param (`ui/scenes/menu/transition.h`). It names `deluge::ui::scenes::menu_scene()` and the
     # menu's `AutomationParam` and `MenuTransition` because it reads them, and `automationView` because this is the
     # side of the wall that may. Its HEADER (`shell_automation_glue.h`) is deliberately NOT listed: it declares free
     # functions over legacy types and integers and names no port type.
-    "src/deluge/gui/ui/shell_automation_glue.cpp",
+    "src/deluge/ports/shell_automation_glue.cpp",
     # The slicer scene's host: performs `SlicerScene`'s `SliceOps` with `SliceCore`. Its HEADER (`shell_slice_ops.h`)
     # names no port type, so it is not listed.
-    "src/deluge/gui/ui/shell_slice_ops.cpp",
+    "src/deluge/ports/shell_slice_ops.cpp",
     # And the menu's: what a menu opens over (the clip, its track and kind, the kit row selected, affect-entire), from
     # the clip a legacy view has open, until the views keep it.
-    "src/deluge/gui/ui/menu_view_of.h",
-    "src/deluge/gui/ui/menu_view_of.cpp",
-    "src/deluge/gui/ui/menu_entry.cpp",
+    "src/deluge/ports/menu_view_of.h",
+    "src/deluge/ports/menu_view_of.cpp",
+    "src/deluge/ports/menu_entry.cpp",
     # The root views' gold knobs: the root's `KnobPresentation` over the legacy display, `indicator_leds` and `view`,
     # and the three `UI` hooks' forward into the shell's `ModKnobs`. It names the knobs and their port because it
     # implements the port on this side of the wall. Its HEADER (`root_knobs.h`) is deliberately NOT listed: it names no
     # port type, so the app and the views reach it as they reach any legacy function.
-    "src/deluge/gui/ui/root_knobs.cpp",
+    "src/deluge/ports/root_knobs.cpp",
     # The one declaration of the shared `ModKnobs` (`sharedModKnobs()`), defined in `shell_guest_services.cpp`. Its
     # own header because it names the port's type, which `shell_guest_services.h` must not.
-    "src/deluge/gui/ui/shell_guest_knobs.h",
+    "src/deluge/ports/shell_guest_knobs.h",
     # The one declaration of the shared `NoteEditSession` (`shared_note_edit_session()`), defined in
     # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
-    "src/deluge/gui/ui/shell_guest_note_session.h",
+    "src/deluge/ports/shell_guest_note_session.h",
     # The one declaration of the shared `Follow` (`shared_arrangement_follow()`), defined in `shell_guest_services.cpp`,
     # on `shell_guest_knobs.h`'s terms. It includes the service's header whole: the arranger's root, the LED driver
     # and the shell host read and write the follow itself, and a pure value with no seam of its own needs none.
-    "src/deluge/gui/ui/shell_guest_follow.h",
+    "src/deluge/ports/shell_guest_follow.h",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
     # the wall, and the legacy runtime objects the ports answer from (the audio engine, the card's loads, the UI
@@ -1182,7 +1182,7 @@ RULES = [
     ),
     (
         "gui-gaps-drain-alerts",
-        ("src/deluge/gui/ui/notify_drain.cpp",),
+        ("src/deluge/ports/notify_drain.cpp",),
         "symbol",
         r"\b(notifyPlaybackBegun|playbackEnded|indicateAlertOnLed|notice_popup|StemExportFinished)\b",
         "2026-12-16-gui-lane-a-gaps-design.md",
@@ -1467,6 +1467,23 @@ def audit_scenes_link() -> int:
     return 1 if bad else 0
 
 
+def audit_no_gui_dir() -> int:
+    """`no-gui-dir`: fail on any file under src/deluge/gui other than the l10n layer's.
+
+    The shell is the UI's root: the legacy GUI's directory is gone, and its glue lives in `src/app` (house style) and
+    `src/deluge/ports` (legacy). `gui/l10n` stays until the l10n program removes it, and this exemption with it.
+    """
+    bad = 0
+    gui = REPO / "src/deluge/gui"
+    for p in sorted(gui.rglob("*")) if gui.exists() else ():
+        if p.is_file() and not p.is_relative_to(gui / "l10n"):
+            print(
+                f"{p.relative_to(REPO)}: no-gui-dir: src/deluge/gui holds only gui/l10n"
+            )
+            bad += 1
+    return 1 if bad else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--update", action="store_true")
@@ -1475,7 +1492,11 @@ def main() -> int:
     a = ap.parse_args()
     if a.audit_symbols:
         return audit_symbols() or audit_service_scope() or audit_scenes_link()
-    if not a.list and (audit_service_scope() != 0 or audit_scenes_link() != 0):
+    if not a.list and (
+        audit_service_scope() != 0
+        or audit_scenes_link() != 0
+        or audit_no_gui_dir() != 0
+    ):
         return 1
     cur = current()
     if a.list:

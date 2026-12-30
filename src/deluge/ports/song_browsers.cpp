@@ -1,7 +1,7 @@
 /// @file
-/// @brief The song browsers, opened as scenes through the guest. See `gui/ui/song_browsers.h`.
+/// @brief The song browsers, opened as scenes through the guest. See `ports/song_browsers.h`.
 
-#include "gui/ui/song_browsers.h"
+#include "ports/song_browsers.h"
 
 #include "ports/guest_scenes.h"
 #include "ports/host_ports.h"

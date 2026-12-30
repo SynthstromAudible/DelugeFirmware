@@ -193,7 +193,7 @@ void shellLongPressClaimDone(bool success);
 void shellLongPressImportDone(bool success);
 
 /// @brief The slicer's open ended: the browser pushes `SlicerScene` on its next render when @p opened
-///        (`BrowserScene::slice_ready`). `gui/ui/shell_slice_ops.cpp`'s open calls it.
+///        (`BrowserScene::slice_ready`). `ports/shell_slice_ops.cpp`'s open calls it.
 /// @param opened Whether `slicing::slicer_scene()` holds the file now.
 void shellSliceReady(bool opened);
 

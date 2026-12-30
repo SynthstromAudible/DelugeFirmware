@@ -51,7 +51,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
 #include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "model/clip/clip.h"
@@ -63,6 +62,7 @@
 #include "model/song/song.h"
 #include "ports/clip_output.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/load_browser_opens.h"
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"

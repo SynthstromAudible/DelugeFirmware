@@ -1,7 +1,7 @@
 #include "ui/scenes/bind/ports/card_facts.h"
-#include "gui/ui/shell_slice_ops.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "ports/card_facts.h"
+#include "ports/shell_slice_ops.h"
 #include "storage/browse/folder_import.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/load/output_replacement.h"

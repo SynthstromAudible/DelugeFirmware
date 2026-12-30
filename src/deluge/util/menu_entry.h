@@ -21,7 +21,7 @@
 /// @brief The one call that opens the menu on the shell guest: the guest becomes the current UI and the menu's node is
 ///        pushed.
 ///
-/// Every place that enters the sound menu routes here; the table is in `gui/ui/menu_entry.cpp`.
+/// Every place that enters the sound menu routes here; the table is in `ports/menu_entry.cpp`.
 ///
 /// @par Why this is its own translation unit
 ///
@@ -30,13 +30,12 @@
 /// work apiece. `MenuNode` below is how a caller names a specific node without naming the
 /// `deluge::ui::scenes::menu::nodes` namespace.
 ///
-/// @par Why the header is in `util/` and the implementation in `gui/ui/`
+/// @par Why the header is in `util/` and the implementation in `ports/`
 ///
-/// The callers are the host's ports, which include no scene header. So the declaration lives outside `gui/` and the
-/// implementation stays inside it, `util/notify.h`'s shape: a light header any layer may include, with the UI half in
-/// `gui/ui/`. The header
-/// includes only `board_layout.hpp`, `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares `class Clip`; every
-/// `src/ui/scenes` and `gui/` dependency stays in `gui/ui/menu_entry.cpp`.
+/// The callers include no scene header. So the declaration is a light header any layer may include, `util/notify.h`'s
+/// shape, and the UI half is `ports/menu_entry.cpp`. The header includes only `board_layout.hpp`,
+/// `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares `class Clip`; every `src/ui/scenes` dependency stays in
+/// `ports/menu_entry.cpp`.
 ///
 /// @par What the menu does
 ///

@@ -20,7 +20,7 @@
 /// @file
 /// @brief The guest's settings applications: what a settings write main reads live needs of the guest.
 ///
-/// In `gui/ui/` because each names what `src/ui/scenes` may not (`scenes-includes-outside`, `scripts/layers.toml`):
+/// In `ports/` because each names what `src/ui/scenes` may not (`scenes-includes-outside`, `scripts/layers.toml`):
 /// the guest, main's canvas and screensaver, the flash storage.
 
 import std;

@@ -4,7 +4,6 @@
 // and the param is back where it was when the stutter ends.
 
 #include "effects/state.h"
-#include "gui/ui/legacy_ui_modes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
@@ -14,6 +13,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/view.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"

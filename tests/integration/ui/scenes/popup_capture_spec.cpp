@@ -8,7 +8,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/notify_drain.h"
+#include "ports/notify_drain.h"
 
 #include <cstddef>
 #include <cstdint>

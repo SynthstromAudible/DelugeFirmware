@@ -2,9 +2,9 @@
 // marked, and turning off it moves among the choices that apply without the cursor slipping when the marked entry
 // leaves the list.
 
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/state_access.h"
 #include "libdeluge/control_surface.h"
+#include "ports/menu_view_of.h"
 #include "serialization/value.h"
 #include "synth/types/polyphony_mode.h"
 #include "ui/scenes/menu/bindings.h"

@@ -11,7 +11,7 @@
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_follow.h"
+#include "ports/shell_guest_follow.h"
 #include "ports/view.h"
 #include "support/held_gestures.h"
 #include "support/root_view_is.h"

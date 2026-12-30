@@ -45,7 +45,7 @@ struct ShellConfig {
 	///       `Shell::set_screensaver_idle_ms` is that entry point and the port of
 	///       `Screensaver::settingsChanged()`; a host built at static-init cannot supply a real
 	///       number here at all, so for such a host this default of 0 is only ever a placeholder.
-	///       The firmware's wiring is `pushShellScreensaver()` (`gui/ui/shell_action_dispatch.cpp`), which
+	///       The firmware's wiring is `pushShellScreensaver()` (`ports/shell_action_dispatch.cpp`), which
 	///       computes the formula and pushes it: at boot, after a settings reset and after a write of either item.
 	uint32_t screensaver_idle_ms = 0;
 	/// The seed the screensaver's animation is started from; passed through to the pushed

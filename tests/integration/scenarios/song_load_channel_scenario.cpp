@@ -60,7 +60,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/song_browsers.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -72,6 +71,7 @@
 #include "ports/host_lister.h"
 #include "ports/session_root.h"
 #include "ports/song_browser_ports.h"
+#include "ports/song_browsers.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "scenarios/guest_drive.h"

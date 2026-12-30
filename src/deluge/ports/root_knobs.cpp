@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/root_knobs.h"
+#include "ports/root_knobs.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "ports/knob_focus.h"
@@ -31,11 +31,11 @@
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_guest_services.h"
 #include "ports/automation_view.h"
 #include "ports/host_ports.h"
 #include "ports/performance_root.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/shell_guest_services.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"

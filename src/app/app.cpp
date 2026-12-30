@@ -2,13 +2,13 @@
 
 #include "board_controls.hpp"  // kDelugeControls
 #include "definitions_cxx.hpp" // kSampleRate
-#include "gui/ui/legacy_ui_modes.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/encoder_io.h"
 #include "model/edits/clip_address_for.h"
 #include "model/song/song.h"
 #include "ports/board.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "storage/flash_storage.h"

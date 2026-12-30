@@ -4,8 +4,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/menu/context.h"

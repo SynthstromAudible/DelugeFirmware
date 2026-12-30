@@ -8,11 +8,11 @@
 /// each note a square long at the clip's zoom; pad row 2 shows a pitch with no row.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/model_stack.h"
 #include "modulation/action/action_type.h"
 #include "ports/note_edit_seam.h"
 #include "ports/note_writes.h"
+#include "ports/shell_guest_note_session.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"

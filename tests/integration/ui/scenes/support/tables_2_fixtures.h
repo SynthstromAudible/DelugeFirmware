@@ -5,7 +5,7 @@
 ///        facts the spec needs to decide what to ask.
 
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "support/held_gestures.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"

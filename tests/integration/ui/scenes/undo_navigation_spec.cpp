@@ -1,7 +1,7 @@
 /// @file
 /// @brief Undo's navigation is the UI's: the action logger names each step by its id and tells the UI's step views
 ///        (`model::StepViews`) when one opens, updates, goes and reverts; the UI keeps where each was made
-///        (`gui/ui/undo_record.h`) and takes the user back there (`gui/ui/undo_navigation.h`).
+///        (`ports/undo_record.h`) and takes the user back there (`ports/undo_navigation.h`).
 ///
 /// Main's step held its root view, the scrolls and zooms, triplets, affect-entire and each clip's view state, and its
 /// revert navigated from them (`origin/main:src/deluge/model/action/action_logger.cpp` `revertAction`). The examples
@@ -13,8 +13,6 @@
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_views.h"
@@ -29,6 +27,8 @@
 #include "ports/arranger_root.h"
 #include "ports/engine_host.h"
 #include "ports/session_root.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
 #include "ports/view.h"
 #include "project/topology/ids.h"
 #include "support/current_song.h"

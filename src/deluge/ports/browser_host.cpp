@@ -24,11 +24,11 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_slice_ops.h"
 #include "model/fx/master_channel.h"
 #include "model/lane_owner.h"
 #include "ports/error_code.h"
 #include "ports/sample_visit.h"
+#include "ports/shell_slice_ops.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/card_actions.h"
@@ -478,7 +478,7 @@ std::optional<SampleClaimTarget> sampleClaimTargetFor(std::string_view path) {
 	// A trailing separator names a directory, not a file. `BrowserScene::enter_key_press` cannot build one --
 	// it appends the entry's name, which a listing entry never has empty -- so this is defence in depth against a
 	// caller that is not the scene, in the same spirit as `openPerformanceView`'s `DISABLED` arm
-	// (`gui/ui/shell_action_dispatch.cpp`) and unreachable for the same kind of reason.
+	// (`ports/shell_action_dispatch.cpp`) and unreachable for the same kind of reason.
 	const std::string_view name = path.substr(slash + 1);
 	if (name.empty()) {
 		return std::nullopt;

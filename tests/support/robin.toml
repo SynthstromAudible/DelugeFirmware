@@ -35,7 +35,7 @@ sources = [
     "mocks/mock_firmware_version.cpp",
     "mocks/mock_critical_section.cpp",
     "../../src/deluge/io/debug/fault_pattern.cpp",
-    "../../src/deluge/gui/ui/notify_drain_mapping.cpp",
+    "../../src/deluge/ports/notify_drain_mapping.cpp",
     "../unit/deluge/gui/support/fake_legacy_hid.cpp",
     "../../src/app/guest.cpp",
     "../../src/app/ui_host.cpp",

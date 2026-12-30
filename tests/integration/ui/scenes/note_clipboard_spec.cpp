@@ -21,7 +21,6 @@
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
 
-#include "gui/ui/root_knobs.h"
 #include "io/file.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -34,6 +33,7 @@
 #include "ports/host_ports.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/note_clipboard.h"
+#include "ports/root_knobs.h"
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/automation_edits.h"

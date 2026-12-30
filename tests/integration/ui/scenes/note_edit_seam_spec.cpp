@@ -14,11 +14,11 @@
 
 #include "app/composition.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_guest_services.h"
 #include "ports/audition_voices.h"
 #include "ports/automation_view.h"
 #include "ports/note_edit_seam.h"
+#include "ports/shell_guest_note_session.h"
+#include "ports/shell_guest_services.h"
 #include "ports/view.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"

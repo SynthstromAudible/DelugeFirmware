@@ -16,7 +16,7 @@ namespace deluge::ui::scenes::services {
 /// @brief What a gold-knob gesture shows, and where.
 ///
 /// `ModKnobs` decides; a presentation draws. The menu shell draws through its scene stack and frame
-/// (`GuestKnobPresentation`); the root views through the legacy display and LEDs (`gui/ui/root_knobs`).
+/// (`GuestKnobPresentation`); the root views through the legacy display and LEDs (`ports/root_knobs`).
 class KnobPresentation {
 public:
 	/// @brief The most gold knobs a presentation keeps state for: the Deluge's two

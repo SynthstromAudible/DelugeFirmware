@@ -17,10 +17,10 @@
 #include "ports/status_pad.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/shell_guest_knobs.h"
 #include "ports/view.h"
 #include "project/launch_style.h"
 #include "project/mapping_table.h"

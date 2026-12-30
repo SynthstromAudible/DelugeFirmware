@@ -9,18 +9,17 @@
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::numeric::divide`).
 
 #include "ports/automation_facts.h"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_knobs.h"
 #include "ports/arrangement_rows.h"
 #include "ports/automation_view.h"
 #include "ports/cc_names.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/param_names.h"
+#include "ports/root_knobs.h"
 
 #include "ports/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
@@ -49,6 +48,7 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
 #include "ports/arranger_root.h"
+#include "ports/shell_guest_services.h"
 #include "ports/view.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"

@@ -3,8 +3,8 @@
 // never another root's, and choosing the Custom preset still opens the octave and note pages.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "modulation/params/param.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"

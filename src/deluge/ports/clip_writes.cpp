@@ -1,9 +1,9 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "base/error.h"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
 #include "ports/clip_writes.h"
 #include "ports/ports.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
 
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"

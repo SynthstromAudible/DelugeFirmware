@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/shell_slice_ops.h"
+#include "ports/shell_slice_ops.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "ports/audition_voices.h"

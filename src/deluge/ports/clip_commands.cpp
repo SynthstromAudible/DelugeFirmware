@@ -8,18 +8,15 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/undo_navigation.h"
 #include "ports/board.h"
 #include "ports/clip_commands.h"
 #include "ports/note_edit_seam.h"
+#include "ports/undo_navigation.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/registry.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/save_browsers.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/undo_record.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -41,6 +38,9 @@
 #include "ports/audition_voices.h"
 #include "ports/clip_lookup.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/save_browsers.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/undo_record.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -165,7 +165,7 @@ public:
 
 	bool open_note_editor(project::ClipAddress clip) override {
 		::Clip* current = current_clip_at(clip);
-		// Site 12 of `gui/ui/menu_entry.cpp`'s table: the note editor named as `NoteMode::NoteEditor`, `openMenu`
+		// Site 12 of `ports/menu_entry.cpp`'s table: the note editor named as `NoteMode::NoteEditor`, `openMenu`
 		// clearing a kit's affect-entire itself
 		return current != nullptr
 		       && deluge::gui::ui::openMenu(current, /*sourceIndex=*/0, /*performanceView=*/false,
@@ -176,7 +176,7 @@ public:
 
 	bool open_note_row_editor(project::ClipAddress clip, bool play_direction) override {
 		::Clip* current = current_clip_at(clip);
-		// Site 13 of `gui/ui/menu_entry.cpp`'s table; with the guest open it re-roots the open menu
+		// Site 13 of `ports/menu_entry.cpp`'s table; with the guest open it re-roots the open menu
 		return current != nullptr && deluge::gui::ui::openShellNoteRowEditor(current, play_direction);
 	}
 

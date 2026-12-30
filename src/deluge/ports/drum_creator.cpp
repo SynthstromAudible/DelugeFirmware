@@ -19,14 +19,13 @@
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "ports/clip_edits.h"
 #include "ports/error_code.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/note_edits.h"
 #include "ports/take_visit.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_drum_creator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/kit_row_edits.h"
@@ -45,6 +44,7 @@
 #include "ports/instrument_clip_view.h"
 #include "ports/note_edit_seam.h"
 #include "ports/sample_visit.h"
+#include "ports/shell_drum_creator.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -406,7 +406,7 @@ Error enter_drum_creator(project::NoteRowAddress address, bool record, bool row_
 	select_drum(drum);
 	// The creator edits the new drum, not the kit's FX a grid gesture under AFFECT ENTIRE may have left it on
 	gui::ui::clearMenuKitGlobalFx();
-	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
+	// The ported browser, or for a take the ported recorder, on the new drum (`ports/shell_drum_creator.h`)
 	if (!(record ? gui::ui::openShellDrumRecorder(ic) : gui::ui::openShellDrumCreator(ic, drum, undo_on_back))) {
 		if (!record) {
 			(void)ports::close_sample_visit(ports::SampleVisitEnd::Chosen); // the drum stays, an ordinary empty one

@@ -129,7 +129,7 @@ InstrumentClip* create_new_instrument(InstrumentClip* clip, OutputType type, boo
 	edits::trackSettingFor(*instrument, "name", serialization::Value::make_text(std::string{acquired.name}));
 
 	if (is_dx) {
-		// Site 11 of `gui/ui/menu_entry.cpp`'s table: "DX7 source" on the new FM synth.
+		// Site 11 of `ports/menu_entry.cpp`'s table: "DX7 source" on the new FM synth.
 		(void)gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false, /*sessionOrArrangerRoot=*/false,
 		                        /*sessionViewRoot=*/false, /*kitGlobalFx=*/false, gui::ui::MenuNode::Dx);
 	}

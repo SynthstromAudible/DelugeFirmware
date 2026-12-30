@@ -6,11 +6,11 @@
 ///        that parks the listing op, and one side's answer (the navigation numbers, the text and the panel).
 
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ports/host_ports.h"
 #include "ports/lister.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"

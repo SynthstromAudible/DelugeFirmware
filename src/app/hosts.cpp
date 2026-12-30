@@ -3,7 +3,7 @@
 #include "app/guest.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
-#include "gui/ui/legacy_ui_modes.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 import std.compat;

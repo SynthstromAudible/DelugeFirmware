@@ -3,7 +3,7 @@
 #include "app/app.h"
 #include "app/ui_host.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/shell_guest_services.h"
+#include "ports/shell_guest_services.h"
 
 namespace deluge::app {
 

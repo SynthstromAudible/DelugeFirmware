@@ -19,7 +19,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -35,6 +34,7 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
@@ -2264,7 +2264,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		// range.
 		//
 		// Two callers arrive this way and both were affected: site 8 of
-		// `gui/ui/menu_entry.cpp`'s table (`soundEditor.setup(getCurrentInstrumentClip(),
+		// `ports/menu_entry.cpp`'s table (`soundEditor.setup(getCurrentInstrumentClip(),
 		// &menu_item::file0SelectorMenu, 0)`, `InstrumentClipView`'s file-selector entry) and the
 		// shortcut-pad jump, which re-enters through `Action::Kind::Replace` carrying the same
 		// `arg`. Without the range, the file selector's browser refuses to

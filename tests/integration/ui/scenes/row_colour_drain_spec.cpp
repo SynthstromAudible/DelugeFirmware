@@ -16,8 +16,6 @@
 #include "support/scene_steps.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/notify_drain.h"
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/usb_endpoints.h"
@@ -31,7 +29,9 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/note_row_edits.h"
+#include "ports/notify_drain.h"
 
 #include <cstdint>
 #include <optional>
@@ -117,7 +117,7 @@ struct LumiLearnedToClip {
 } // namespace
 
 // clang-format off
-describe row_colour_drain("gui/ui row colours, the model's fact and the hook that follows it", $ {
+describe row_colour_drain("row colours: the model's fact and the hook that follows it", $ {
 	it("raises the fact for a root change and for its undo, the drain firing the hook once each", _ {
 		OnClipView on;
 		const uint32_t before = row_colour_hook_count();

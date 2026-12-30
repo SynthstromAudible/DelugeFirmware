@@ -3,8 +3,6 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -28,6 +26,8 @@
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "ports/session_root.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
 #include "support/menu_over_root_up.h"

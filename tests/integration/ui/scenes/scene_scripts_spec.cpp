@@ -94,10 +94,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "memory/heaps.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "support/peak_seed.h"

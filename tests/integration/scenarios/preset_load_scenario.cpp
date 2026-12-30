@@ -54,8 +54,6 @@
 
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
-#include "gui/ui/notify_drain.h"
 #include "io/file.hpp"
 #include "libdeluge/audio_load.h"     // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
@@ -78,6 +76,8 @@
 #include "ports/host_lister.h"
 #include "ports/instance_lookup.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/load_browser_opens.h"
+#include "ports/notify_drain.h"
 #include "ports/preset_load.h"
 #include "ports/session_edits.h"
 #include "ports/session_root.h"

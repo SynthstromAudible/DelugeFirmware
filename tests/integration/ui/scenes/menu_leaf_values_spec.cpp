@@ -21,8 +21,8 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "plugin/types/display_mapping.h"
+#include "ports/menu_view_of.h"
 #include "project/iterance.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"

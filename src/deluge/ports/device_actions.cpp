@@ -1,10 +1,10 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "deluge.h"
-#include "gui/ui/shell_action_dispatch.h"
 #include "hid/led/pad_timing.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/device_actions.h"
+#include "ports/shell_action_dispatch.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 

@@ -25,12 +25,12 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "support/grid_redraws.h"
@@ -76,7 +76,6 @@
 #include "app/hosts.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_action_dispatch.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
@@ -85,6 +84,7 @@
 #include "ports/automation_view.h"
 #include "ports/performance_root.h"
 #include "ports/session_root.h"
+#include "ports/shell_action_dispatch.h"
 #include "processing/engines/audio_engine.h" // audioSampleTimer, the KEYBOARD release arm's clock
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
@@ -480,7 +480,7 @@ struct GlobalGuestGuard {
 ///
 /// The re-arm example needs it for the thing under test: the guard in `UiHost::rearm` refuses unless the
 /// guest is the current host, so an example where the guest was never current could not tell a working guard from a
-/// broken one. `deluge::app::open_guest()` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()`
+/// broken one. `deluge::app::open_guest()` is production's own call (`ports/menu_entry.cpp`), and runs `opened()`
 /// itself.
 ///
 /// @warning Seat a root view first. Teardown is `UiStackGuard`'s `deluge::app::take_down_uis()`; `GlobalGuestGuard`

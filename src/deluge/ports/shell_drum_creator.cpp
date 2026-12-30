@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/shell_drum_creator.h"
+#include "ports/shell_drum_creator.h"
 #include "app/guest.h"
 #include "ports/browser_host.h"
 #include "ports/clip_edits.h"

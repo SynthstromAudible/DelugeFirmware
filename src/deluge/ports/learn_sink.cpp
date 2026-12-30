@@ -7,7 +7,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
@@ -27,6 +26,7 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/legacy_ui_modes.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"

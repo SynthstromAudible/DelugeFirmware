@@ -42,8 +42,6 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "board_config.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -58,6 +56,8 @@
 #include "ports/automation_view.h"
 #include "ports/clip_facts.h"
 #include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/shell_guest_note_session.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
 #include "project/param_automation.h"

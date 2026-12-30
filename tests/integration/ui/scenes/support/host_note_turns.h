@@ -4,8 +4,8 @@
 /// @brief Note and row turns through the host's NoteEdits and the shell's note-edit session, as a scene takes them:
 ///        the turn rule of `services/note_turns.h` and the host's writes together.
 
-#include "gui/ui/shell_guest_note_session.h"
 #include "ports/note_edits.h"
+#include "ports/shell_guest_note_session.h"
 #include "project/note_params.h"
 #include "ui/scenes/services/note_turns.h"
 

@@ -3,8 +3,8 @@
 /// (`model/session/session_model.h`).
 
 #include "ports/session_edits.h"
-#include "gui/ui/legacy_ui_modes.h"
 #include "ports/board.h"
+#include "ports/legacy_ui_modes.h"
 
 #include "base/notify/outcome.h"
 #include "ports/arrangement_edits.h"

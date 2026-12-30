@@ -400,7 +400,7 @@ asynchronous load ending, the `.syx` read, the preview's load) is delivered when
 
 One outbox stays, the automation view's `MenuScene::take_transition()`: it parks one
 change of the value node per tick with its cause (a select release, BACK, a column button, a pad's jump;
-`menu/transition.h`), and `gui::ui::dispatchMenuTransitions` (`gui/ui/shell_automation_glue.{h,cpp}`) does to
+`menu/transition.h`), and `gui::ui::dispatchMenuTransitions` (`ports/shell_automation_glue.{h,cpp}`) does to
 `automationView` what `main`'s sound editor does for that change. The buttons and encoders the view takes from under
 the menu (CLIP, X_ENC, the gold knobs in its editor, the horizontal and vertical turns) are forwarded by the host
 ahead of the shell from the same file, as are the sound editor's KEYBOARD, SESSION and Fill arms
@@ -426,7 +426,7 @@ reach past the page.
   `beginSession` and flick do. Insert and delete are their own sound-write verbs, which kill the voices and
   keep the other ranges' samples.
 * **Shift+SAVE reaches it from the host.** The guest's SAVE arm (`forwardMenuSaveButton`, in
-  `gui/ui/shell_guest_services.cpp`) hands the press to `MenuScene::delete_range_press`.
+  `ports/shell_guest_services.cpp`) hands the press to `MenuScene::delete_range_press`.
 * **The root views ask the guest through `util/sound_menu_open.h`.** `rangePickerOpen`,
   `rangeDependentMenuOpen`, `noteWithinCurrentRange` and `changeRangeForNote` answer for the
   menu, so a note played under the picker selects its range and the
@@ -439,7 +439,7 @@ The DX7 is a sound's engine, the synth mode DX7, and its pages edit that engine'
 sound menu is the DX7's page (`source0`, named DX7; `nodes/sound_dx7.h`): the mode, drawn DX7, then transpose, amp mod,
 retrigger phase and level; OSC2's page and the mixer hide. `dx_menu` ports `dxMenu`, "DX7 source": SELECT on the synth
 mode in DX7 mode enters it (`mode_chain`, from the master page or the DX7's page, as SELECT on `main`'s oscillator 1
-type set to DX7 did), and MOD7+SYNTH opens it on a new DX7 synth (site 11 of `gui/ui/menu_entry.cpp`'s table). It
+type set to DX7 did), and MOD7+SYNTH opens it on a new DX7 synth (site 11 of `ports/menu_entry.cpp`'s table). It
 lists the browse row,
 "DX7 parameters" (the globals and "DX7 operator N") and the engine version; both lists open the parameter page,
 `DxParamItem`. Eight points reach past the pages.
@@ -503,7 +503,7 @@ While the hold is up, the keys, Enter, BACK, SELECT and the sidebar do nothing.
 `Action::Kind::Push` and a `DescriptorId` argument. Fourteen descriptors ship: the five settings resets,
 the audio clip's source selector, the sample browser's two long-press menus (SAMPLES for a kit,
 LOAD FILES for a synth) and its DELETE? menu, and the song's five, which the app opens through
-`gui::ui::openSongMenu` (`gui/ui/song_menus.h`): CLEAR SONG?, the stem export's STOP and DONE, and the song menu's
+`gui::ui::openSongMenu` (`ports/song_menus.h`): CLEAR SONG?, the stem export's STOP and DONE, and the song menu's
 MIDI LEARN and SONG MACROS. The scene reaches the app through `bind::SongActions` and `bind::DeviceActions`.
 
 It draws as the other scenes do: `present_window` (`context_menu/present_window.h`) fills a
@@ -684,7 +684,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 * **Everything it does to the audio, the model and the card goes through `SliceOps`**: preview,
   voices, the playhead walk, restoring the range, `begin_commit`, and the close (`closed`). The host
-  (`gui/ui/shell_slice_ops.cpp`) performs them with `deluge::model::SliceCore`, the core legacy's `Slicer`
+  (`ports/shell_slice_ops.cpp`) performs them with `deluge::model::SliceCore`, the core legacy's `Slicer`
   drives. The commit is asynchronous: until `SlicerScene::commit_done` the scene refuses buttons and
   pads, then removes itself and the browser closes with it.
 * **Two doors open it:** SLICE in the kit's SAMPLES menu, and Shift+Select on a file in a brand-new
@@ -1030,7 +1030,7 @@ shell's; every model-aware implementation is here, as with `Scene`.
   both indicators at 0 every tick, so the application's reads and moves `View::knobFocus()`
   (`use_focus`), and the wiring re-installs the ports and the song's record, and re-seeds the view state, on every
   open. The root views reach
-  the same service through `gui/ui/root_knobs` (`turn`, `section_button`, `push`), shown through the legacy
+  the same service through `ports/root_knobs` (`turn`, `section_button`, `push`), shown through the legacy
   display; no engine object has a gold-knob path of its own. `root_knobs` numbers each physical control through
   `controls::map_input` and `kDelugeControls` before the service sees it, so the service speaks sections and slots.
 * **Pages are assembled in `src/ui/controls`, not here.** The owners publish their pages (`plugin::RemoteControls`);
@@ -1193,7 +1193,7 @@ The shell's tick is described in `src/ui/shell/README.md`; what a scene needs fr
 The guest is `deluge::app::Guest` (`app/guest.h`), the host that ticks the one `Shell` (built over this registry)
 while scenes are open over the root scene, which takes whatever no scene claims.
 `openMenu` (`util/menu_entry.h`) is the menu's door: every entry site routes through it,
-and `gui/ui/menu_entry.cpp`'s table names all fourteen.
+and `ports/menu_entry.cpp`'s table names all fourteen.
 
 * **Pads.** The shell asks the input top's `grid_pad_claim()` as a pad arrives (`Shell::claims_pad`): `All` (the shell
   takes every pad), `ShortcutsOnly` (the scene decides each press as it arrives, `Scene::shortcut_press`:
@@ -1228,7 +1228,7 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 * **The screensaver timeout** (`ShellConfig::screensaver_idle_ms`) is pushed through
   `Shell::set_screensaver_idle_ms` from `pushShellScreensaver()`, which boot, a settings reset and the device port's
   store for either screensaver row call.
-* **The services** are installed by `gui/ui/shell_guest_services.cpp`, from `deluge_boot` and from
+* **The services** are installed by `ports/shell_guest_services.cpp`, from `deluge_boot` and from
   `Guest::opened()`.
 * **The node ids**: `deluge_boot` calls `assigned_node_ids()` explicitly, rather than relying on the
   registry's construction reaching it first.
@@ -1263,7 +1263,7 @@ What a user can see differ from `main` today, beyond the features below that the
 |---|---|
 | Encoder acceleration is legacy's `EncoderAcceleration`, on a whole-millisecond clock where legacy's is finer, which caps the acceleration term. | `InputLowering::calc_next_knob_speed`, `MenuScene::apply_column_turn` |
 | For about a millisecond after the `Exit` forward empties the guest's stack, the empty stack's `NullScene` answers `GridPadClaim::All`, so a pad landing then is claimed rather than given to the root view. | `Guest::tick` |
-| `openMenu` clears a kit's `affectEntire` before its `openUI`, so a refused open leaves it cleared; `main` clears after a successful `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). | `gui/ui/menu_entry.cpp` |
+| `openMenu` clears a kit's `affectEntire` before its `openUI`, so a refused open leaves it cleared; `main` clears after a successful `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). | `ports/menu_entry.cpp` |
 | The shell sends an LED only when its own record says it changed, and legacy writes LEDs behind that record, so an Off the shell never saw can go unsent; no case against `main` is known. | `src/ui/shell/leds.cpp`'s `led_send_needed` |
 | A RECORD press a scene takes never toggles recording on its release; `main` toggles on such a release within 500 ms of a RECORD tap the transport took. | `GlobalControls::tail_button_action` |
 | After a sample take lands on the oscillator's page, the focused file selector's own shortcut pad blinks; `main`'s blocking recorder loop re-plans the recorder's pad after the take. | `MenuScene::on_resume`; `tests/integration/ui/scenes/recorder_scene_spec.cpp` |

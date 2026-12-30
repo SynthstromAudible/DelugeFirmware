@@ -5,7 +5,6 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -26,6 +25,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/menu_view_of.h"
 #include "ports/session_root.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"

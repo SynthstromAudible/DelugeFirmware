@@ -234,7 +234,7 @@ public:
 	/// @brief Have @p observer called as each operation that can change the stack or the scenes' state ends (`push`,
 	///        `pop`, `remove`, `replace_root`, `insert_root`, `replace_top`, `reset`, `pop_to_root`), also one that
 	///        touched nothing. The host uses it to tell the engine what the stack's scenes decide
-	///        (`gui/ui/legacy_ui_modes.h`'s `send_engine_decisions`), so it holds no state the observer may not read.
+	///        (`ports/legacy_ui_modes.h`'s `send_engine_decisions`), so it holds no state the observer may not read.
 	/// @param observer What to call; null for none.
 	void set_observer(void (*observer)()) { observer_ = observer; }
 

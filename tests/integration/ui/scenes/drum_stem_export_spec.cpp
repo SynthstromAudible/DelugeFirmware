@@ -3,8 +3,8 @@
 ///        kit clip starts it, as `main`'s `InstrumentClipView::buttonAction` does, and BACK while an export runs offers
 ///        its cancel. The export and the views it would open are recorded, not run.
 
-#include "gui/ui/shell_guest_knobs.h"
 #include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"

@@ -2,7 +2,6 @@
 #include "app/ui_host.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_action_dispatch.h"
 #include "hid/led/pad_timing.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/midi_device_manager.h"
@@ -17,6 +16,7 @@
 #include "plugin/types/setting.h"
 #include "ports/board.h"
 #include "ports/device_settings.h"
+#include "ports/shell_action_dispatch.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -29,8 +29,8 @@
 #include "util/value_scaling.h"
 
 #include "board_config.h"
-#include "gui/ui_log.h"
 #include "hid/led/pad_timing.h"
+#include "ports/ui_log.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;

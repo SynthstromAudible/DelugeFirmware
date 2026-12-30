@@ -41,7 +41,7 @@
 /// With a menu up, the router: a mod button, a gold-knob turn and a gold-knob push, each only after the top scene has
 /// declined it (`ui/shell/router.h`'s `route()`), shown through the shell's `GuestKnobPresentation`. With no menu, the
 /// root views: `UI`'s base-class hooks (`UI::modEncoderAction`, `UI::modButtonAction`, `UI::modEncoderButtonAction`)
-/// call `turn`, `section_button` and `push` through `gui/ui/root_knobs`, shown through the legacy display.
+/// call `turn`, `section_button` and `push` through `ports/root_knobs`, shown through the legacy display.
 ///
 /// @par Acceleration
 ///

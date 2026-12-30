@@ -26,7 +26,7 @@ namespace deluge::app {
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`
 /// The shell's router hands the gold knobs' turns and pushes and the mod buttons to the knobs' service; with no guest
-/// open the root views reach the same service (`gui/ui/root_knobs`), and the two keep one focus, so what the knobs
+/// open the root views reach the same service (`ports/root_knobs`), and the two keep one focus, so what the knobs
 /// point at is the same either side of an open guest. In the automation view's editor the knobs are the view's
 /// (`forwardAutomationGoldTurn`, `forwardAutomationGoldPush`). The knob popup is a passive overlay: when only such
 /// overlays are left the guest closes, and its close hook hands the popup on for the lifetime it had left.

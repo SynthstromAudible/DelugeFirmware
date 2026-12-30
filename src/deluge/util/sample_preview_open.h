@@ -21,7 +21,7 @@
 /// @brief "Does the sample preview sound?" The audio engine renders the preview drum only while the sample browser,
 ///        one of its two long-press menus or the slicer is frontmost on the guest at its last tick, which the guest's
 ///        tick publishes (`refreshShellSamplePreviewSounds`) so the audio tier never walks the guest's stack. Header
-///        in `util/` on `sound_menu_open.h`'s terms; defined in `gui/ui/shell_guest_services.cpp`.
+///        in `util/` on `sound_menu_open.h`'s terms; defined in `ports/shell_guest_services.cpp`.
 
 namespace deluge::gui::ui {
 

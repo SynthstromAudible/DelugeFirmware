@@ -7,14 +7,11 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_knobs.h"
 #include "ports/arrangement_rows.h"
 #include "ports/engine_host.h"
+#include "ports/root_knobs.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
-#include "gui/ui/save_browsers.h"
-#include "gui/ui/song_menus.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clear_clip.h"
@@ -30,6 +27,9 @@
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/load_browser_opens.h"
+#include "ports/save_browsers.h"
+#include "ports/song_menus.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/owner_key.h"
@@ -154,7 +154,7 @@ public:
 	bool open_scale_list() override { return deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }
 
 	bool open_menu(MenuOpening opening) override {
-		// Sites 6 and 7 of `gui/ui/menu_entry.cpp`'s table: the kit's global FX when affect-entire; from the
+		// Sites 6 and 7 of `ports/menu_entry.cpp`'s table: the kit's global FX when affect-entire; from the
 		// arrangement, the song's root; with a note held, the note editor's.
 		const bool kit_global_fx = deluge::gui::ui::editKitAffectEntire();
 		Clip* const clip = opening.arrangement ? nullptr : getCurrentClip();

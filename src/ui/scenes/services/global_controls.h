@@ -45,7 +45,7 @@
 /// a **root view**: `UI::buttonAction`'s base implementation is `return
 /// ActionResult::NOT_DEALT_WITH` (`origin/main:src/deluge/gui/ui/ui.h`) and does **not** forward to `view`, unlike
 /// `UI::modEncoderAction`/`modButtonAction`/`modEncoderButtonAction`, which hand every root view's
-/// gold knobs and mod buttons on (`gui/ui/root_knobs`), which is why `ModKnobs` really is a
+/// gold knobs and mod buttons on (`ports/root_knobs`), which is why `ModKnobs` really is a
 /// base-class fallback. `View::buttonAction` has exactly
 /// two callers, `TimelineView::buttonAction`'s final `else` (`origin/main:src/deluge/gui/views/timeline_view.cpp`)
 /// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and

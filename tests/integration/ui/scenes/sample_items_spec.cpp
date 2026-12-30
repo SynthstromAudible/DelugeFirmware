@@ -18,9 +18,9 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/sample_marker.h"

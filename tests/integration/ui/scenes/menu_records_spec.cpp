@@ -3,10 +3,10 @@
 // runtime facts and the scenes' view state, never from the engine's objects.
 
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/sound_state.h"
 #include "model/drum/midi_drum.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "serialization/value.h"

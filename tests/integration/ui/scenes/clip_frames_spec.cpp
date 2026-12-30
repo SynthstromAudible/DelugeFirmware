@@ -3,10 +3,10 @@
 ///        the automation view's open drawn without its scene, and what each editor draws past its clip's end.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/model_stack.h"
 #include "ports/clip_view_transitions.h"
 #include "ports/host_ports.h"
+#include "ports/shell_guest_note_session.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"

@@ -1,4 +1,4 @@
-#include "gui/ui/notify_drain.h"
+#include "ports/notify_drain.h"
 #include "ports/view.h"
 
 #include "app/guest.h"
@@ -7,9 +7,6 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/song_menus.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -17,7 +14,10 @@
 #include "ports/automation_view.h"
 #include "ports/drum_selection.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/shell_guest_knobs.h"
 #include "ports/song_actions.h"
+#include "ports/song_menus.h"
 #include "processing/engines/audio_engine.h"
 import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {

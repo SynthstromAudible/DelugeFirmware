@@ -15,13 +15,13 @@
 /// (`InstrumentClip::InstrumentClip` in `instrument_clip.cpp`), so with it at 0 pad row 0 is `noteRows[0]`, where
 /// `add_drum`'s one drum row goes.
 
-#include "gui/ui/shell_guest_note_session.h"
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h"
 #include "ports/audition_voices.h"
 #include "ports/note_edit_seam.h"
 #include "ports/note_edits.h"
 #include "ports/note_row_edits.h"
+#include "ports/shell_guest_note_session.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"

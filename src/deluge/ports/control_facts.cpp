@@ -1,9 +1,9 @@
 #include "ports/control_facts.h"
-#include "gui/ui/legacy_ui_modes.h"
 #include "model/project_bridge/lane_target.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
 #include "ports/view.h"
 #include "processing/players/playing_value.h"
 

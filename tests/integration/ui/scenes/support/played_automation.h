@@ -6,7 +6,7 @@
 
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_guest_knobs.h"
+#include "ports/shell_guest_knobs.h"
 #include "project/param_notices.h"
 #include "ui/scenes/services/mod_knobs.h"
 

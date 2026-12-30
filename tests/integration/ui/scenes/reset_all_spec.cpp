@@ -6,8 +6,8 @@
 
 #include "app/composition.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_action_dispatch.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/shell_action_dispatch.h"
 #include "storage/flash_storage.h"
 
 #include "ports/host_ports.h"

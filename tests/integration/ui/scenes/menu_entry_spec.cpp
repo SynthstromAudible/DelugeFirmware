@@ -2,7 +2,7 @@
 /// @brief The menu's entry, in place of the fifteen `openUI(&soundEditor)` sites, driven
 ///        against the real application globals.
 ///
-/// `gui/ui/menu_entry.cpp` carries the fifteen-site table; this file drives the routed
+/// `ports/menu_entry.cpp` carries the fifteen-site table; this file drives the routed
 /// ones, one example per *argument shape*. It is at this level and not
 /// in `tests/unit/deluge/gui/` for the reason `boot_wiring_spec.cpp` gives: the host suite deliberately
 /// never builds the `deluge_ui_scenes` closure, and everything under test here is the join between the
@@ -29,9 +29,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_guest_note_session.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/lane_owner.h"
@@ -40,8 +37,11 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
 #include "ports/knob_focus.h"
+#include "ports/menu_view_of.h"
 #include "ports/note_edit_seam.h"
 #include "ports/root_answers.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/shell_guest_note_session.h"
 #include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
@@ -96,14 +96,14 @@
 #include "ui/shell/shell.h"
 
 #include "app/guest.h"
-#include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_guest_services.h"
 #include "model/project_bridge/row_stack.h"
 #include "ports/automation_facts.h"
 #include "ports/browser_host.h"
 #include "ports/drum_creator.h"
 #include "ports/keyboard_columns.h"
 #include "ports/root_views.h"
+#include "ports/shell_drum_creator.h"
+#include "ports/shell_guest_services.h"
 #include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 #include "util/misc.h"
@@ -237,7 +237,7 @@ constexpr uint8_t kPoisonChannel = 0xEE;
 
 /// @brief Open the guest focused on `nodes::midi_command_play`, the way `openMenu` opens the
 ///        menu -- `MenuScene::open`, then `setInitialScene`, then `deluge::app::open_guest`
-///        (`gui/ui/menu_entry.cpp`).
+///        (`ports/menu_entry.cpp`).
 ///
 /// Not through `openMenu` itself, because that resolves a *root* from the calling site's
 /// arguments and `MenuNode` names only two leaves, neither of them a MIDI command. What these

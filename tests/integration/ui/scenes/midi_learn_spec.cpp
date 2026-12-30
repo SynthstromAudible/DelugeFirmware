@@ -35,7 +35,6 @@
 ///     `Shell`; what is asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's
 ///     claim is `tests/unit/ui/shell/flush_spec.cpp`'s.
 
-#include "gui/ui/menu_view_of.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -44,6 +43,7 @@
 #include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
@@ -77,7 +77,6 @@
 
 #include "app/guest.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -100,6 +99,7 @@
 #include "playback/playback_handler.h"
 #include "ports/host_ports.h"
 #include "ports/learn_sink.h"
+#include "ports/shell_guest_knobs.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"

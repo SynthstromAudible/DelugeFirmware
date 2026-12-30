@@ -100,7 +100,7 @@ DECLARED: tuple[Event, ...] = (
     _event("STREAM-BENCH-BUILD", "begin_ms bind_ms geometry_ms finish_ms kib path"),
     _event("LOAD-STAGE", "parse_ms"),
     _event("LOAD-BEGIN", "teardown_ms construct_ms read_ms claim_ms"),
-    # The boot, settings and memory reports (src/deluge/deluge.cpp, gui/ui/shell_runtime.cpp, storage/, memory/), read by
+    # The boot, settings and memory reports (src/deluge/deluge.cpp, app/ui_host.cpp, storage/, memory/), read by
     # tools/device_check.py and, for BOOT-MAIN-LOOP, tools/rig_session.py.
     _event("BOOT-MAIN-LOOP"),
     _event("BOOT-FIRST-FRAME"),

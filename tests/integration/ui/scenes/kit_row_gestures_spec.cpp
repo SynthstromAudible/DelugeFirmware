@@ -6,11 +6,11 @@
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_drum_creator.h"
 #include "modulation/action/action_type.h"
 #include "ports/clip_edits.h"
 #include "ports/host_ports.h"
 #include "ports/note_edit_seam.h"
+#include "ports/shell_drum_creator.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"

@@ -2,9 +2,9 @@
 /// @brief The arranger's rows after a stem export: the export puts the arrangement's scroll back at the top, and the
 ///        scene reads its rows again from the export's end, which it sees as the export's progress going away.
 
-#include "gui/ui/shell_guest_knobs.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
 #include "project/topology/ids.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"

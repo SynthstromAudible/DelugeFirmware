@@ -9,7 +9,7 @@
 #include "arp/params.h"
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"

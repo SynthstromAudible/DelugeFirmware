@@ -6,7 +6,6 @@
 
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "base/error.h"
-#include "gui/ui/undo_navigation.h"
 #include "model/song/note_spelling.h"
 #include "ports/audition_voices.h"
 #include "ports/clip_screen.h"
@@ -15,6 +14,7 @@
 #include "ports/note_edits.h"
 #include "ports/note_row_edits.h"
 #include "ports/note_writes.h"
+#include "ports/undo_navigation.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"

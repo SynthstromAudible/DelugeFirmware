@@ -6,10 +6,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
-#include "gui/ui/menu_view_of.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_settings_app.h"
 #include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "ports/midi_devices.h"
 #include "project/midi_settings_store.h"
 #include "support/held_gestures.h"

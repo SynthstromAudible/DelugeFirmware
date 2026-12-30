@@ -4,11 +4,11 @@
 #include "app/hosts.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_drum_creator.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/clip_view_transitions.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/shell_drum_creator.h"
 #include "ports/view.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
@@ -126,7 +126,7 @@ void deluge::app::guest_closed() {
 	fakelegacyui::closed++;
 }
 
-// `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
+// `ports/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
 // export.
 namespace deluge::gui::ui {
 void send_engine_decisions() {
@@ -209,11 +209,11 @@ int32_t holdTime = (2 * kSampleRate) / 20;
 } // namespace FlashStorage
 
 // ---------------------------------------------------------------------------
-// gui/ui/shell_guest_services.cpp's share: the one function, recorded rather
+// ports/shell_guest_services.cpp's share: the one function, recorded rather
 // than performed. The real one constructs `services::ModKnobs`,
 // `services::GlobalControls` and `services::MidiLearn` -- concrete classes over
 // `model/` from the `deluge_ui_scenes` closure this suite deliberately never builds
-// (`tests/trees/host/CMakeLists.txt`'s note, and `gui/ui/shell_guest_services.h`'s own
+// (`tests/trees/host/CMakeLists.txt`'s note, and `ports/shell_guest_services.h`'s own
 // "why this is its own translation unit"). What a guest spec can say about it is
 // that `opened()` calls it, which is what the counter is for; that the services
 // it installs are the right ones is `tests/integration/ui/scenes/boot_wiring_spec.cpp`'s,
@@ -332,7 +332,7 @@ void forgetShellServicesSong() {
 void endShellRecorderTakeForTeardown() {
 }
 
-// `gui/ui/shell_slice_ops.cpp`'s share: the real one drives `SliceCore` over the current kit. This suite has no
+// `ports/shell_slice_ops.cpp`'s share: the real one drives `SliceCore` over the current kit. This suite has no
 // slicer: a spec says whether a slice is out, and the release records where in the close it ran.
 void pollShellSlicer() {
 }

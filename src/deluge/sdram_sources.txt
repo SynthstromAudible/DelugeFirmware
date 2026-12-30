@@ -5,7 +5,6 @@
 # Read by src/deluge/CMakeLists.txt (these sources build without LTO, for size) and by the device link
 # (src/platform/device/build/device.rs archives their objects into libdeluge_app_gui.a, which
 # linker/sdram_sections.x places in SDRAM).
-gui/
 ports/
 storage/load/
 storage/save/

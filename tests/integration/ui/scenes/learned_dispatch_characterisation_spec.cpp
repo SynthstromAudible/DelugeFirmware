@@ -9,7 +9,6 @@
 
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -42,6 +41,7 @@
 #include "playback/playback_handler.h"
 #include "ports/param_names.h"
 #include "ports/session_root.h"
+#include "ports/shell_guest_services.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"

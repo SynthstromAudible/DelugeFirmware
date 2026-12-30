@@ -1,5 +1,5 @@
 /// @file
-/// @brief `RenameScene` -- the one scene that replaces `gui/ui/rename/`'s five classes -- driven
+/// @brief `RenameScene` -- the one scene that replaces `origin/main:src/deluge/gui/ui/rename/`'s five classes -- driven
 ///        through a real `Shell` over `uitest::FakeSurfaceSet`, against the model-backed
 ///        `MenuContext` the song fixture resolves.
 ///
@@ -20,7 +20,7 @@
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"

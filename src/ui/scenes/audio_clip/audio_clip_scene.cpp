@@ -675,7 +675,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	// ---- SELECT_ENC without shift (`AudioClipView::buttonAction` in
 	// `origin/main:src/deluge/gui/views/audio_clip_view.cpp`) ----
 	if (b == ButtonId::SelectEnc && !ctx.shift) {
-		// `openMenu(getCurrentClip(), ...)`, site 5 of `gui/ui/menu_entry.cpp`'s table, the host's; a menu that opens
+		// `openMenu(getCurrentClip(), ...)`, site 5 of `ports/menu_entry.cpp`'s table, the host's; a menu that opens
 		// takes the end marker down (`goto deactivateMarkerIfNecessary`), one that refuses leaves it. Claimed on every
 		// path: legacy's arm ends in the closing DEALT_WITH.
 		r.handled = true;
@@ -979,7 +979,7 @@ Result AudioClipScene::nav_horizontal_encoder_action(int32_t offset, const UiCon
 	// per event cannot re-enter.
 	//
 	// `TimelineView::horizontalEncoderAction`'s `inNoteRowEditor` is `ports::note_edit::note_row_editor_open()` -- a
-	// `gui/ui` read this layer may not make, and false for this view in legacy too unless a note-row editor is open
+	// legacy read this layer may not make, and false for this view in legacy too unless a note-row editor is open
 	// over it. Constant false here, which is what makes both `|| inNoteRowEditor` disjuncts below drop out.
 
 	if (ui_mode_active(kUiModeHoldingHorizontalEncoder)) {

@@ -6,14 +6,14 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"       // send_engine_decisions
-#include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
-#include "gui/ui/shell_slice_ops.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/scheduler.h" // getSystemTime()
 #include "ports/clip_view_transitions.h"
+#include "ports/legacy_ui_modes.h"       // send_engine_decisions
+#include "ports/shell_action_dispatch.h" // hostInhibitsScreensaver
+#include "ports/shell_slice_ops.h"
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "project/while_recording.h"
 #include "storage/flash_storage.h"

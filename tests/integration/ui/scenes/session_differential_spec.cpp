@@ -2,10 +2,10 @@
 /// @brief `SessionScene` on its own shell and through its root view: the grid layout's reach, the same-moment pads it
 ///        claims, MIDI learn through the root view, a status pad's launch log and a held section pad's repeats editor.
 
-#include "gui/ui/shell_guest_services.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ports/session_root.h"
+#include "ports/shell_guest_services.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
 #include "support/popup_capture.h"

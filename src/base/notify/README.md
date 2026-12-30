@@ -8,7 +8,7 @@ Rules: include nothing but `base/notify/**` and the standard library; `raise*`/`
 `int16_t error_code` / `uint16_t string_id`; the typed conversions live in
 `src/deluge/util/notify.h`. The engine raises `Message` codes (`base/notify/message.h`), never words: a code rides in
 `string_id` above `kMessageIdBase`, and the UI's text lookup says it where the notice is shown. The UI raises its own
-l10n strings through `gui/ui/string_notice.h`.
+l10n strings through `ports/string_notice.h`.
 
 ## Usage
 
@@ -59,7 +59,7 @@ A popup type (`base/notify/popup_type.h`'s `PopupType`) travels as its bare valu
 
 ## The drain
 
-`drain_notifications()` (`src/deluge/gui/ui/notify_drain.cpp`) runs in task context, from the app's
+`drain_notifications()` (`src/deluge/ports/notify_drain.cpp`) runs in task context, from the app's
 "pending UI" job (`src/app/entry.cpp`, every 20 ms), before that job asks whether the pads' output has room: a notice
 is never held back by pad output, and the drain's ring is 16 deep, so one held long enough would be lost. Besides
 draining the legacy consumer's `DirtySet` and applying the facts only the host acts on (a kit's MIDI-selected row, the
