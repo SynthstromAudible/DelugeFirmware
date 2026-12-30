@@ -28,9 +28,6 @@ public:
 	/// (`UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`,
 	///         in which `main`'s view acts in none of its pad arms): the view is current, or a drum randomize walks.
 	[[nodiscard]] virtual bool pads_refused() const = 0;
-	/// @brief Playback began or ended: every audition reassessed, so a note held through the change is
-	///        edit-auditioned again.
-	virtual void playback_changed() = 0;
 	/// @return Whether RECORD's press opens the drum recorder: over an auditioned kit row or a new one, with no
 	///         recorder or take going and no count-in.
 	[[nodiscard]] virtual bool record_opens_drum_recorder() const = 0;

@@ -194,8 +194,6 @@ public:
 	/// @brief Button @p b pressed (@p on) or let go while the view takes input, asked before the scene takes it.
 	/// @return Whether the view took it whole, so the global controls' arms do not run.
 	virtual bool root_button_claimed([[maybe_unused]] shell::ButtonId b, [[maybe_unused]] bool on) { return false; }
-	/// @brief Playback began or ended, whether or not the view takes input.
-	virtual void root_playback_changed() {}
 	/// @}
 };
 

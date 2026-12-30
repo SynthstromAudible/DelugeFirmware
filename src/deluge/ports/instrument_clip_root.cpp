@@ -27,7 +27,6 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
-#include "ports/audition_voices.h"
 #include "ports/drum_selection.h"
 #include "ports/engine_host.h"
 #include "ports/instrument_clip_view.h"
@@ -84,8 +83,6 @@ public:
 		       && (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip)
 		           || storage::load::randomizeDrums.inFlight());
 	}
-
-	void playback_changed() override { auditions().reassess_all(current_audition_clip()); }
 
 	[[nodiscard]] bool record_opens_drum_recorder() const override {
 		const bool over_row = deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)

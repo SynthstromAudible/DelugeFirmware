@@ -227,7 +227,6 @@ public:
 		ran.emplace_back("pads refused?");
 		return refusing;
 	}
-	void playback_changed() override { ran.emplace_back("playback changed"); }
 	[[nodiscard]] bool record_opens_drum_recorder() const override {
 		ran.emplace_back("drum recorder?");
 		return recorder;
@@ -340,7 +339,6 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		scene.root_opening();
 		scene.root_focus_regained();
 		scene.root_frame();
-		scene.root_playback_changed();
 		expect(scene.root_knob_turn_claimed(2, -1)).to_equal(false);
 		expect(scene.root_pad_claimed(0, 0, 64)).to_equal(false);
 		v.host.refusing = true;
@@ -350,7 +348,7 @@ describe root_facts_spec_body("scenes::RootFacts", $ {
 		v.host.recorder = true;
 		expect(scene.root_button_claimed(deluge::ui::shell::ButtonId::Record, true)).to_equal(true);
 		expect(scene.root_button_claimed(deluge::ui::shell::ButtonId::Record, false)).to_equal(false);
-		expect(v.host.ran).to_equal(std::vector<std::string>{"opening", "focus", "frame", "playback changed",
+		expect(v.host.ran).to_equal(std::vector<std::string>{"opening", "focus", "frame",
 		                                                     "drum knob 2 turned -1", "pads refused?", "pads refused?",
 		                                                     "drum recorder?", "drum recorder?"});
 	});

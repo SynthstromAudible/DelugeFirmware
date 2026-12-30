@@ -134,7 +134,6 @@ public:
 	void root_focus_regained() override;
 	void root_frame() override;
 	bool root_pad_claimed(int32_t x, int32_t y, int32_t velocity) override;
-	void root_playback_changed() override;
 	bool root_button_claimed(shell::ButtonId b, bool on) override;
 	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
 	void root_knob_turned() override { gold_knob_turned(); }

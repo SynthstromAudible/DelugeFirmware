@@ -220,12 +220,6 @@ bool InstrumentClipScene::root_pad_claimed(int32_t /*x*/, int32_t /*y*/, int32_t
 	return h != nullptr && h->pads_refused();
 }
 
-void InstrumentClipScene::root_playback_changed() {
-	if (bind::InstrumentClipRoot* const h = host()) {
-		h->playback_changed();
-	}
-}
-
 bool InstrumentClipScene::root_button_claimed(shell::ButtonId b, bool on) {
 	if (!on) {
 		return false;
