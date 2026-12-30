@@ -47,6 +47,12 @@ struct ClipRows {
 		/// A melodic row's expression set, captured at publish, for the render to bind without the row list. Read on
 		/// the render only while not gone(): a row's set outlives every table naming it (RowPublishing::retire_set).
 		ParamCollection* expression{nullptr};
+		/// The row's params box (NoteRow::params_box()), for every row: no row-list edit moves it, and it outlives
+		/// every table naming it (RowPublishing::retire_params()).
+		RowParams* params{nullptr};
+		/// A MIDI or gate drum row's arp set (in its params), captured at publish whatever the walk flag: what the
+		/// render arpeggiates the row's notes by without the row list. Outlives every table naming it (retire_set).
+		ParamCollection* arp{nullptr};
 	};
 	std::vector<Entry> rows;
 

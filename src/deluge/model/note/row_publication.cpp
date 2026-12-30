@@ -26,6 +26,7 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
@@ -84,7 +85,21 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 				expression->mark_row_tabled(owner);
 			}
 		}
-		rows->rows.push_back({.id = id, .source = record, .record = std::move(version), .expression = expression});
+		// A MIDI or gate drum row's arp set rides the table whatever the walk flag; a sound drum's arp is its sound's
+		ParamCollection* arp = nullptr;
+		if (row->drum != nullptr && row->drum->type != DrumType::SOUND) {
+			const ParamCollectionSummary* summary = const_cast<NoteRow*>(row)->params().getArpParamSetSummary();
+			arp = summary != nullptr ? summary->paramCollection : nullptr;
+			if (arp != nullptr) {
+				arp->mark_row_tabled(owner);
+			}
+		}
+		rows->rows.push_back({.id = id,
+		                      .source = record,
+		                      .record = std::move(version),
+		                      .expression = expression,
+		                      .params = &const_cast<NoteRow*>(row)->params_box(),
+		                      .arp = arp});
 	}
 	return rows;
 }

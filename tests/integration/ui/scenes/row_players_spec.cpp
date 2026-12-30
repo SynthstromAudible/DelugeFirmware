@@ -20,6 +20,7 @@
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/row_player.h"
+#include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
@@ -151,6 +152,30 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		settled(f);
 		const deluge::players::RowPlayer* row = f.clip->player().row_player(*f.clip->noteRows[0].heard_row_id());
 		expect(row->drum).to_equal(static_cast<Drum*>(drum));
+	});
+
+	it("carries a kit row's params and drum from the take", ${
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		add_note(f.clip->noteRows[0], 24);
+		settled(f);
+		const deluge::players::RowPlayer* row = f.clip->player().row_player_of(*drum);
+		expect(row->params).to_equal(&f.clip->noteRows[0].params_box());
+	});
+
+	it("finds a kit row's player by its drum after a reorder", ${
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* first = spec::add_drum<GateDrum>(f);
+		static_cast<void>(spec::add_drum<GateDrum>(f));
+		settled(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			f.clip->noteRows.swapRows(0, 1);
+		}
+		f.song->live.rows.mark(deluge::project::ClipId{f.clip->id()}, std::nullopt);
+		settled(f);
+		deluge::players::ClipPlayer& player = f.clip->player();
+		expect(player.slot_of(*player.row_player_of(*first))).to_equal(1);
 	});
 
 	it("reads a row's play position from its player", ${

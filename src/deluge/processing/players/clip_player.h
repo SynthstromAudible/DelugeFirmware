@@ -115,6 +115,14 @@ public:
 
 	/// @return The player of the row @p id, or null where the clip's published table has none.
 	[[nodiscard]] RowPlayer* row_player(project::NoteRowId id) noexcept;
+	/// @return The player of @p drum's row, or null where the clip's published table has none. The drum's hint
+	///         (Drum::rowPlayerHint) is looked at first, then the rows; the hint is rewritten where it missed.
+	///         [render], or off it with the render held, as find().
+	[[nodiscard]] RowPlayer* row_player_of(const Drum& drum) noexcept;
+	/// @return @p player's place in the rows: its row's place in the published table's order.
+	[[nodiscard]] int32_t slot_of(const RowPlayer& player) const noexcept {
+		return static_cast<int32_t>(&player - rows_.data());
+	}
 	[[nodiscard]] const RowPlayer* row_player(project::NoteRowId id) const noexcept;
 	/// @return Every row's player, in the published table's order.
 	[[nodiscard]] std::span<RowPlayer> row_players() noexcept { return rows_; }

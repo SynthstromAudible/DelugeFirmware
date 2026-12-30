@@ -21,6 +21,7 @@
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
@@ -98,6 +99,8 @@ void ClipPlayer::take_rows(::Song& song, const model::ClipRows* rows, const mode
 		player.made_after = nullptr;
 		player.drum = tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
 		player.expression = entry.expression;
+		player.params = entry.params;
+		player.arp = entry.arp;
 		if (std::exchange(player.missed_steps, false)) {
 			reseek_row(player); // a seek or step passed it over while pending: it stands where the clip does
 		}
@@ -215,6 +218,21 @@ RowPlayer* ClipPlayer::row_player(project::NoteRowId id) noexcept {
 const RowPlayer* ClipPlayer::row_player(project::NoteRowId id) const noexcept {
 	const auto it = std::ranges::find(rows_, id, &RowPlayer::id);
 	return it != rows_.end() ? &*it : nullptr;
+}
+
+RowPlayer* ClipPlayer::row_player_of(const Drum& drum) noexcept {
+	std::uint16_t& hint = const_cast<Drum&>(drum).rowPlayerHint;
+	const std::size_t at = std::atomic_ref{hint}.load(std::memory_order_relaxed);
+	if (at < rows_.size() && rows_[at].drum == &drum) {
+		return &rows_[at];
+	}
+	for (std::size_t i = 0; i < rows_.size(); ++i) {
+		if (rows_[i].drum == &drum) {
+			std::atomic_ref{hint}.store(static_cast<std::uint16_t>(i), std::memory_order_relaxed);
+			return &rows_[i];
+		}
+	}
+	return nullptr;
 }
 
 NoteRow* ClipPlayer::model_row_of(const RowPlayer& row) noexcept {
