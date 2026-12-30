@@ -242,9 +242,8 @@ struct Scenario {
 	bool band_limited = true;
 	bool shaped = false;    ///< The oscillators' timbre, colour and shape up (not their plain cores)
 	bool feedback = false;  ///< Oscillator 1's and warper 1's feedback (their shapes) up in some blocks
-	bool light = false;     ///< Shallow FM: a tight bound on the phase, so band limiting jumps far between crossings
-	bool deep = false;      ///< Deep FM from a fast warper: the phase runs backwards, and by more than band limiting
-	                        ///< can bound (then it tests every step)
+	bool light = false;     ///< Shallow FM: few crossings, far apart
+	bool deep = false;      ///< Deep FM from a fast warper: the phase runs backwards, and by up to half a cycle a step
 	bool fast = false;      ///< Oscillator 1 high: a sync master on it wraps several times in 8 samples
 	bool early = false;     ///< Oscillator 1's second edge soon after 0: a square's narrowest pulse, a saw's second
 	                        ///< jump furthest in
@@ -267,7 +266,9 @@ void each_block(const Scenario& scenario, Units& units, F&& block) {
 	uint32_t random = 1;
 	for (int b = 0; b < 400; b++) {
 		random = (random * 1664525u) + 1013904223u;
-		const int n = 16 + static_cast<int>((random >> 8) % 100);
+		// (Every third block a short one)
+		const int n =
+		    b % 3 == 2 ? 1 + static_cast<int>((random >> 8) % 15) : 16 + static_cast<int>((random >> 8) % 100);
 		const float t = static_cast<float>(b) / 400.f;
 		auto ramp = [](float start, float end) { return BlockParams::Ramp{.start = start, .end = end}; };
 		const BlockParams flat{.timbre = ramp(0, 0), .colour = ramp(0, 0), .shape = ramp(0, 0)};
@@ -743,6 +744,63 @@ bool crossings_match() {
 	return good;
 }
 
+/// The most band_limit_recorded()'s corrections differ, in Q31 steps, from each step tested and corrected on its own in
+/// double precision: over random phases with many steps landing on an edge, just short of one or just past it, and by
+/// half a cycle or a hair either side of it, in blocks of every length with 0 to 4 edges
+double recorded_crossings_error() {
+	std::mt19937 rng(5);
+	const std::array<uint32_t, 5> nudges{0u, 1u, ~0u, 2u, ~1u};
+	const std::array<uint32_t, 5> halves{0x80000000u, 0x7FFFFFFFu, 0x80000001u, 0u, 1u};
+	constexpr analog::OutputGain kGain{.start = 0x1p27f, .per_sample = 0x1p18f};
+	double worst = 0;
+	for (int trial = 0; trial < 20000; trial++) {
+		const int n = 1 + (trial % static_cast<int>(analog::kMaxBlock));
+		analog::EdgeList edges;
+		for (uint32_t e = rng() % 5; e > 0; e--) {
+			edges.add({.phase = static_cast<uint32_t>(rng()), .jump = static_cast<float>(rng() % 5) * 0.5f - 1.f});
+		}
+		std::array<uint32_t, analog::kMaxBlock> phases;
+		const uint32_t start = rng();
+		uint32_t before = start;
+		for (uint32_t& phase : phases) { // (past n too: whatever's there must be left alone)
+			const uint32_t kind = rng() % 4;
+			phase = kind == 0 && edges.count != 0 ? edges.edges[rng() % edges.count].phase + nudges[rng() % 5]
+			        : kind == 1                   ? before + halves[rng() % 5]
+			        : kind == 2                   ? before + (rng() >> 6)
+			                                      : static_cast<uint32_t>(rng());
+			before = phase;
+		}
+		std::array<int32_t, analog::kMaxBlock> out{};
+		analog::driver_internal::Corrections to{
+		    .out = out.data(), .n = n, .gain = kGain, .multipliers = nullptr, .held = 0.f};
+		analog::driver_internal::band_limit_recorded(to, n, start, phases.data(), edges);
+
+		std::array<double, analog::kMaxBlock + 1> expected{}; // (the last: the sample held)
+		before = start;
+		for (int k = 0; k < n; k++) {
+			const uint32_t now = phases[k];
+			const int64_t step = static_cast<int32_t>(now - before);
+			for (const analog::Edge& edge : edges) {
+				// Forward it's crossed if it's in (before, now], backward in (now, before]
+				const uint32_t past = step > 0 ? now - edge.phase : edge.phase - now;
+				const bool crossed = step > 0 ? past < step : before - edge.phase < -step;
+				if (crossed) {
+					const double t = static_cast<double>(past) / static_cast<double>(std::abs(step));
+					const double half_jump = (step > 0 ? 0.5 : -0.5) * edge.jump;
+					expected[k] += half_jump * t * t * kGain.at(k);
+					expected[k + 1] -= half_jump * (1. - t) * (1. - t) * (k + 1 < n ? kGain.at(k + 1) : 0x1p27);
+				}
+			}
+			before = now;
+		}
+		for (int k = 0; k < static_cast<int>(analog::kMaxBlock); k++) {
+			worst = std::max(worst, std::abs(out[k] - (k < n ? expected[k] : 0.)));
+		}
+		worst = std::max(worst, std::abs((to.held * 0x1p27) - expected[n]));
+	}
+	return worst;
+}
+
 constexpr std::array kModels{Model::SINE, Model::SAW, Model::SQUARE};
 constexpr std::array kWarps{WarpType::OFF, WarpType::FM, WarpType::SYNC, WarpType::RING};
 
@@ -827,14 +885,14 @@ describe va_part("Virtual analog part", $ {
 	});
 
 	context("FM", _ {
-		it("band limits light FM, stepping between crossings", _ {
+		it("band limits light FM, its crossings far apart", _ {
 			for (const Model model : {Model::SAW, Model::SQUARE}) {
 				expect(worst_difference({.models = {model, model}, .light = true})).to_be_less_than(kRounding);
 				expect(worst_difference({.models = {model, model}, .shaped = true, .light = true}))
 				    .to_be_less_than(kRounding);
 			}
 		});
-		it("band limits deep FM, the phase running backwards and past what it can bound", _ {
+		it("band limits deep FM, the phase running backwards and crossing edges at most steps", _ {
 			for (const Model model : kModels) {
 				expect(worst_difference({.models = {model, model}, .deep = true})).to_be_less_than(kRounding);
 				expect(worst_difference({.models = {model, model}, .feedback = true, .deep = true}))
@@ -918,6 +976,9 @@ describe va_part("Virtual analog part", $ {
 	context("crossings", _ {
 		it("are found on a ramp exactly, at any pitch", _ {
 			expect(crossings_match()).to_be_true();
+		});
+		it("are found and corrected at any phases, on an edge or half a cycle apart, in a block of any length", _ {
+			expect(recorded_crossings_error()).to_be_less_than(kRounding);
 		});
 	});
 

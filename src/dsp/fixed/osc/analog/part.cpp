@@ -23,6 +23,7 @@
 #include "dsp/fixed/osc/analog/warps/sync.h"
 #include <algorithm>
 #include <argon.hpp>
+#include <type_traits>
 
 namespace deluge::dsp::fixed::analog {
 // Named rather than anonymous: the DSP library is a unity build
@@ -54,6 +55,10 @@ template <OscillatorCore C, class Source>
 	                          setup.band_limit, source, *setup.state, onto);
 }
 
+/// The core a synced oscillator of core @p C is rendered with
+template <OscillatorCore C>
+using SyncedCore = std::conditional_t<std::is_same_v<C, SineCore>, SyncedSineCore, C>;
+
 /// Oscillator @p setup into @p out, added onto @p onto as write_unit()'s is, hard synced by @p warper (SyncWarp): its
 /// phase restarted wherever the warper, the master, wraps (SyncedPhase, made here so that it too lives in registers
 /// through the loop), and the master moved on
@@ -63,8 +68,8 @@ template <OscillatorCore C>
 	const uint32_t master = SyncWarp::increment(setup.increment, warper.ratio);
 	const uint32_t slave = SyncWarp::oscillator_increment(setup.increment, warper.ratio);
 	SyncedPhase source{n, *warper.state, master, setup.state->phase, slave};
-	render_unit_into<C, true>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n), setup.band_limit,
-	                          source, *setup.state, onto);
+	render_unit_into<SyncedCore<C>, true>(out, n, slave, setup.params, OutputGain::from(setup.gain, per_n),
+	                                      setup.band_limit, source, *setup.state, onto);
 	source.finish(n, *warper.state);
 }
 
@@ -79,32 +84,18 @@ template <OscillatorCore C>
 	                       __attribute__((always_inline)) { write_unit<C>(out, n, setup, per_n, onto, source); };
 	switch (warper.state != nullptr ? warper.type : WarpType::OFF) {
 	case WarpType::OFF:
-		with_core(setup.model, [&]<class C>() {
-			if constexpr (kSmoothCore<C>) {
-				// A smooth core (a sine) has the one loop, FM'd or not: on its own it reads zeros for offsets. On the
-				// plain ramp it'd be a loop of its own that's no quicker (llvm-mca)
-				write.template operator()<C>(StoredOffsets{kNoOffsets.data()});
-			}
-			else {
-				write.template operator()<C>(PlainRamp{});
-			}
-		});
+		with_core(setup.model, [&]<class C>() { write.template operator()<C>(PlainRamp{}); });
 		return;
 	case WarpType::FM: {
-		const FmWarp::Core::Coeffs sine = FmWarp::Core::coeffs(warper.params); // once, for the sine and its slew
 		const uint32_t increment = FmWarp::increment(setup.increment, warper.ratio);
-		const Argon<float> depths = FmWarp::depths(warper.params);
-		FmWarp::render(sine, scalar_lane<0>(depths), scalar_lane<1>(depths), increment, n, per_n, *warper.state,
-		               scratch.offsets.data());
+		FmWarp::render(warper.params, increment, n, per_n, *warper.state, scratch.offsets.data());
 		with_core(setup.model, [&]<class C>() {
 			if constexpr (kSmoothCore<C>) {
 				write.template operator()<C>(StoredOffsets{scratch.offsets.data()});
 			}
 			else {
-				// A core with edges is band limited from where it read each sample, bounded by how fast the sine moves
-				// it
-				const uint32_t slew = setup.band_limit ? FmWarp::slew(warper.params, sine, increment, per_n) : 0u;
-				write.template operator()<C>(RecordedOffsets{scratch.offsets.data(), slew});
+				// A core with edges is band limited from where it read each sample
+				write.template operator()<C>(RecordedOffsets{scratch.offsets.data()});
 			}
 		});
 		return;

@@ -9,9 +9,8 @@
 #include <vector>
 
 // The virtual analog engine's sines feed back without a loop: y = sin(θ + β·y) with no delay in it is Kepler's
-// equation, a sine read at a warped phase, and the cores read it at a cheap warp of the same shape (cores/sine.h).
-// These check that it sounds like the equation solved directly (its harmonics' levels, in dB, which is what's heard),
-// and colour, and the slope bound the FM warp's band limiting relies on.
+// equation, and the cores are a polynomial fitted to its solution (cores/sine.h). These check that it sounds like the
+// equation solved directly (its harmonics' levels, in dB, which is what's heard), and colour.
 
 namespace {
 
@@ -103,15 +102,6 @@ double rms(const std::vector<double>& wave) {
 	return std::sqrt(sum / static_cast<double>(wave.size()));
 }
 
-/// The wave's steepest slope, over the plain sine's (2π a cycle)
-double steepest(const std::vector<double>& wave) {
-	double worst = 0;
-	for (size_t j = 0; j < wave.size(); j++) {
-		worst = std::max(worst, std::abs(wave[(j + 1) % wave.size()] - wave[j]));
-	}
-	return worst * static_cast<double>(wave.size()) / kTau;
-}
-
 } // namespace
 
 // clang-format off
@@ -121,29 +111,40 @@ describe va_sine("Virtual analog sine cores", $ {
 		for (int j = 0; j < 4096; j++) {
 			sine.push_back(std::sin(kTau * j / 4096));
 		}
-		// The oscillator's cosine polynomial is good to 8e-6 (sine_internal::kCosine1). The warpers' is shorter, good to
-		// 9.2e-4 (sine_internal::kCosine): it's only modulation, and a degree less is cheaper every sample
-		expect(worst_difference(render<analog::SineCore>(0.f, 0.f), sine)).to_be_less_than(1e-4);
-		expect(worst_difference(render<analog::FeedbackSineCore>(0.f, 0.f), sine)).to_be_less_than(1e-3);
+		// The polynomial's good to 2.1e-5 there (sine_internal::kFeedback)
+		expect(worst_difference(render<analog::SineCore>(0.f, 0.f), sine)).to_be_less_than(3e-5);
+		expect(worst_difference(render<analog::FeedbackSineCore>(0.f, 0.f), sine)).to_be_less_than(3e-5);
 	});
 
 	it("sound like the zero-lag feedback equation across the knob", _ {
-		for (const float beta : {0.1f, 0.2f, 0.3f, 0.35f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.85f, 0.9f, 0.95f, 1.f}) {
-			const auto model = render<analog::FeedbackSineCore>(0.f, beta);
-			const auto exact = solution(std::min(beta, 0.995f)); // (at 1 the exact zero crossing is vertical)
-			// Its first 8 harmonics' levels within 1.5 dB where they're above −30 dB, 2.5 dB above −40
-			expect(worst_harmonic_db(model, exact, 8, -30.)).to_be_less_than(1.5);
-			expect(worst_harmonic_db(model, exact, 8, -40.)).to_be_less_than(2.5);
+		for (int step = 1; step <= 100; step++) {
+			const float beta = static_cast<float>(step) / 100.f;
+			const auto model = render<analog::FeedbackSineCore>(0.f, beta, 1024);
+			const auto exact = solution(std::min(beta, 0.995f), 1024); // (at 1 the exact zero crossing is vertical)
+			// Its first 8 harmonics' levels, where they're above −40 dB
+			expect(worst_harmonic_db(model, exact, 8, -40.)).to_be_less_than(1.2);
+			// And no louder or quieter
+			expect(rms(model) / rms(exact)).to_be_between(0.99, 1.01);
 		}
 		// Negative shape is the same feedback
-		expect(worst_harmonic_db(render<analog::FeedbackSineCore>(0.f, -0.5f), solution(0.5), 8, -30.))
-		    .to_be_less_than(1.5);
+		expect(worst_harmonic_db(render<analog::FeedbackSineCore>(0.f, -0.5f), solution(0.5), 8, -40.))
+		    .to_be_less_than(1.2);
 	});
 
 	it("look like it too", _ {
 		for (const float beta : {0.3f, 0.6f, 0.9f}) {
-			expect(worst_difference(render<analog::FeedbackSineCore>(0.f, beta), solution(beta))).to_be_less_than(0.07);
+			expect(worst_difference(render<analog::FeedbackSineCore>(0.f, beta), solution(beta))).to_be_less_than(0.06);
 		}
+	});
+
+	it("never go past the peak FM's phase offsets have room for", _ {
+		double peak = 0;
+		for (int step = 0; step <= 1000; step++) {
+			for (const double y : render<analog::FeedbackSineCore>(0.f, static_cast<float>(step) / 1000.f, 1024)) {
+				peak = std::max(peak, std::abs(y));
+			}
+		}
+		expect(peak).to_be_less_than(static_cast<double>(analog::FeedbackSineCore::kPeak));
 	});
 
 	it("keep their level as colour moves: exactly with no feedback, near enough with it", _ {
@@ -165,17 +166,15 @@ describe va_sine("Virtual analog sine cores", $ {
 		for (int j = 0; j < 4096; j++) {
 			cube.push_back(std::pow(std::sin(kTau * j / 4096), 3) * std::sqrt(0.5 / 0.3125));
 		}
-		// Within 1e-2: the cube's third harmonic comes from a polynomial good to 2.9e-2, at about 0.3 of it
-		// (sine_internal::kCosine3)
 		const auto coloured = render<analog::SineCore>(1.f, 0.f);
-		expect(worst_difference(coloured, cube)).to_be_less_than(1e-2);
-		// What that sounds like: the cube's third harmonic where it should be (⅓ of the fundamental, −9.5 dB), and what
-		// the polynomial adds, a little of the fifth harmonic and up, all more than 43 dB down
+		expect(worst_difference(coloured, cube)).to_be_less_than(2e-4);
+		// What that sounds like: the cube's third harmonic where it should be (⅓ of the fundamental, −9.5 dB), and next
+		// to nothing of any other
 		const double fundamental = harmonic(coloured, 1);
 		expect(20. * std::log10(harmonic(coloured, 3) / fundamental)).to_be_between(-9.7, -9.4);
 		for (int n = 2; n <= 20; n++) {
 			if (n != 3) {
-				expect(20. * std::log10((harmonic(coloured, n) / fundamental) + 1e-12)).to_be_less_than(-43.);
+				expect(20. * std::log10((harmonic(coloured, n) / fundamental) + 1e-12)).to_be_less_than(-80.);
 			}
 		}
 	});
@@ -197,16 +196,6 @@ describe va_sine("Virtual analog sine cores", $ {
 	it("leave colour to the warp in the warpers' core", _ {
 		expect(worst_difference(render<analog::FeedbackSineCore>(0.8f, 0.6f), render<analog::FeedbackSineCore>(0.f, 0.6f)))
 		    .to_equal(0.0);
-	});
-
-	it("are never steeper than the warpers' bound says, within the 1% FmWarp::slew() allows", _ {
-		for (const float beta : {0.f, 0.4f, 0.8f, 1.f}) {
-			const BlockParams params{.timbre = {0.f, 0.f}, .colour = {0.f, 0.f}, .shape = {beta, beta}};
-			expect(steepest(render<analog::FeedbackSineCore>(0.f, beta)))
-			    .to_be_less_than(
-			        static_cast<double>(analog::FeedbackSineCore::steepest(analog::FeedbackSineCore::coeffs(params)))
-			        * 1.01);
-		}
 	});
 });
 
