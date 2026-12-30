@@ -380,6 +380,26 @@ Measured on the shipping image (both benches off), from `next` `09dabc8e3`:
 | Room under the RTT reserve | 151,092 B | 148,656 B | 236,624 B |
 | SDRAM content (raw → deflated) | 755,676 → 318,512 B | 750,500 → 314,996 B | 974,216 → 470,586 B |
 
+**The cold model code.** The edits (`model/edits/`), most of the project bridge, the legacy writers and favourites run
+from SDRAM: no hot root reaches them, by direct call or by a vtable hot code loads. What stays in SRAM of those
+directories, and why, is in the comments of `sdram_sources.txt`: the bridge's lane hooks (installed pointers the
+check cannot follow), three bridge sources whose header inlines the render calls (`baseline_codec.cpp`,
+`param_projection.cpp`, `param_serialization.cpp`), and what a song load's BEGIN step runs (the legacy readers,
+`param_build.cpp`, `param_tree.cpp`, `setting_apply.cpp`, `setting_projection.cpp`, `song_serialization.cpp`): from
+SDRAM they made BEGIN 38 ms longer. The shipping heap, floor 102,400 B:
+
+| | SRAM heap | Margin |
+|---|---:|---:|
+| `next` `eb011167fc` | 106,592 B | 4,192 B |
+| + the edits | 212,832 B | 110,432 B |
+| + the project bridge, the serializers, favourites | 287,792 B | 185,392 B |
+| `next` `1ba21a3b49` | 131,536 B | 29,136 B |
+| the same moves on `1ba21a3b49`, the load path back in SRAM | 280,656 B | 178,256 B |
+
+The stream bench's second load (Glitchy_2 while Cordae plays), medians of three rounds, `1ba21a3b49` → the moves:
+armed 1,250 → 1,260 ms; STAGE 149 → 146, BEGIN 543 → 551, ESSENTIAL 116 → 112, SETTLE 92 → 89 ms; no new
+`Audio routine latency high` lines.
+
 ## Refactor targets
 
 Audited on 2026-10-11 against `78d32470c`, after everything in [Applied](#applied): the SRAM heap is 444 KB, `.text`

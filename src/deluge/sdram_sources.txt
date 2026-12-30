@@ -103,8 +103,9 @@ model/instrument/slice_core.cpp
 model/instrument/sound_target.cpp
 model/clip/row_colours.cpp
 # The project bridge between the records and the engine's objects, but for the lane hooks it installs (lane_access.cpp,
-# lane_write_hooks.cpp) and the sources whose header inlines the render calls (baseline_codec.cpp, param_projection.cpp,
-# param_serialization.cpp), which stay in SRAM.
+# lane_write_hooks.cpp), the sources whose header inlines the render calls (baseline_codec.cpp, param_projection.cpp,
+# param_serialization.cpp) and what a song load's BEGIN step runs (param_build.cpp, param_tree.cpp, setting_apply.cpp,
+# setting_projection.cpp, song_serialization.cpp), which stay in SRAM.
 model/project_bridge/arp_bridge.cpp
 model/project_bridge/cable_bridge.cpp
 model/project_bridge/chain_bridge.cpp
@@ -114,18 +115,13 @@ model/project_bridge/lane_target.cpp
 model/project_bridge/main_values.cpp
 model/project_bridge/mapping_bridge.cpp
 model/project_bridge/midi_command.cpp
-model/project_bridge/param_build.cpp
 model/project_bridge/param_selection.cpp
 model/project_bridge/param_stack.cpp
 model/project_bridge/param_store_handle.cpp
-model/project_bridge/param_tree.cpp
 model/project_bridge/row_access.cpp
 model/project_bridge/row_stack.cpp
 model/project_bridge/row_target.cpp
-model/project_bridge/setting_apply.cpp
-model/project_bridge/setting_projection.cpp
 model/project_bridge/slot_bridge.cpp
-model/project_bridge/song_serialization.cpp
 model/project_bridge/song_settings_projection.cpp
 model/project_bridge/source_bridge.cpp
 model/project_bridge/topology_bridge.cpp
@@ -136,12 +132,10 @@ model/clip/instrument_clip_storage.cpp
 model/clip/instrument_clip_changes.cpp
 model/song/settings_publication.cpp
 model/topology/track_plays.cpp
-# The legacy serializers: song, preset and settings files are read and written on the interaction tier.
-storage/Deserializer.cpp
+# The legacy writers: song, preset and settings files are written on the interaction tier. The readers stay in SRAM: a
+# song load runs them, and from SDRAM its BEGIN step took 38 ms longer.
 storage/JSONSerializer.cpp
-storage/JsonDeserializer.cpp
 storage/Serializer.cpp
-storage/value_tree_deserializer.cpp
 # Favourites: the browser's lists of kept presets.
 model/favourite/favourite_manager.cpp
 model/favourite/favourites_policy.cpp
