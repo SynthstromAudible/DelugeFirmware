@@ -1919,6 +1919,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/capture_stores.h" = "all"
 "src/project/captured_versions.h" = "all"
 "src/project/chain_writer.h" = "all"
+"src/project/change_feed.cppm" = { except = ["corpus-guard"] }
 "src/project/chunked_pos_vector.h" = "all"
 "src/project/clean_header.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/project/clean_header.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }

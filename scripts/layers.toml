@@ -430,6 +430,8 @@ may_include = [
     "base/numeric/",
     # caseless names
     "base/text/",
+    # the change feed's followers (header-only: the device's libc++ has no std::function_ref)
+    "base/function_ref.h",
 ]
 
 # The host's MIDI runtime: what a received control does, over the MIDI library's message and the project's target
