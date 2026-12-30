@@ -64,6 +64,20 @@ allow = [
   '^deluge::edits::(AddNote|LearnMapping|SetClipScaleMode|SetModKnobCC|SetModKnobMode|UnlearnMapping)$',
   '^deluge::edits::(SetNoteParams|SetNoteVelocities|SetRowParams)$',
   '^deluge::edits::SetSongSettings<deluge::edits::(set_sync_scaling_clip|set_tempo_bpm)\(',
+  # The edits and their records whose sources sdram_sources.txt lists: hot code builds none of them, or the
+  # gate follows its virtuals. Where the render's directories name one, it is built on the interaction tier (MIDI
+  # receive, the record button, PlaybackHandler::routine) or named by a friend or a comment; no hot root reaches
+  # edits::apply.
+  '^deluge::edits::\(anonymous namespace\)::(EditInStep|Keeper|RelinkNoteRows)$',
+  '^deluge::edits::(AddClip|AddInstance|AddKitRow|AddNoteRow|AdoptKitRowDrum|BaselineLanes|ChangeScale)$',
+  '^deluge::edits::(ClipLaunchHandOver|ClipToSession|CreateTrack|DeleteLaneAutomation|DeleteParamAutomation)$',
+  '^deluge::edits::(DeleteTrack|MoveClip|MoveInstance|MoveNoteRow|MoveTrack|RecordExpressionValue|RecordPairs)$',
+  '^deluge::edits::(RemoveClip|RemoveInstance|RemoveKitRow|RemoveNoteRow|ReplaceTrack|ResetParamValues)$',
+  '^deluge::edits::(ResizeInstance|RestoreParamSet|SetAudioClipLength|SetBaseline|SetClipLength|SetClipTrack)$',
+  '^deluge::edits::(SetClipValue|SetClipsTrack|SetControls|SetEffectSetting|SetEngineSetting|SetInstanceClip)$',
+  '^deluge::edits::(SetKitParamValue|SetNoteRowKitRow|SetParamValue|SetPatchCable|SetRowMute|SetSetting)$',
+  '^deluge::edits::(SetSourceRanges|ShiftInstances)$',
+  '^deluge::edits::SetSongSettings<deluge::edits::reset_param_values\(',
   # A tap's tempo: only the tap (playback/tap_tempo.cpp, interaction tier) constructs it.
   '^deluge::edits::SetSongSettings<PlaybackHandler::tapTempoButtonPress\(bool\)::\$_0>$',
   # Interaction-tier jobs whose code sdram_sources.txt lists (model/session/, storage/load/, a blocking sample load).
