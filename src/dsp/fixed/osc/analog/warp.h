@@ -26,6 +26,7 @@
 /// through what it does to its oscillator, and each kind of warp does that its own way (warps/):
 ///  - FM renders the warper's sine as a block of phase offsets, which its oscillator's pass adds to where it reads
 ///    (StoredOffsets);
+///  - phase distortion works out how far its oscillator's phase is moved at each sample, offsets read as FM's are;
 ///  - ring renders it as a block of multipliers for its oscillator's output (Multiplied);
 ///  - sync renders nothing: the warper is a master whose ramp says where its oscillator's phase restarts (SyncedPhase).
 ///
@@ -34,7 +35,7 @@
 /// warper's params and state, and its case in part.cpp's render_pair().
 ///
 /// A warper's pitch is its ratio (WarperSetup::ratio), a ratio of its oscillator's. Its three params (BlockParams) mean
-/// what its warp says, as an oscillator's core's do; no warp reads its timbre yet.
+/// what its warp says, as an oscillator's core's do.
 namespace deluge::dsp::fixed::analog {
 
 /// @p increment times @p ratio (a warper's ratio: a pitch as a ratio of its oscillator's). Kept below Nyquist an

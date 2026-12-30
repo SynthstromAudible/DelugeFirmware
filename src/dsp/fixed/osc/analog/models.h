@@ -39,6 +39,7 @@ enum class WarpType : uint8_t {
 	FM,
 	SYNC,
 	RING,
+	PHASE_DISTORTION,
 };
 
 /// Call @p f.template operator()<C>() with the core @p model stands for. (A model with no case here fails the build:
