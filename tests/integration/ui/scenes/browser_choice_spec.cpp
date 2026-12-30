@@ -1,7 +1,7 @@
 /// @file
 /// @brief How a file press in the browser reaches the browser's host (`ui/scenes/browser/browser_scene.h`'s
 ///        `Descriptor::accept` / `DeferAndWait`) and the claim it requests, driven through a real `Shell` and a
-///        real `ShellHostUI` over the real scene registry.
+///        real `Guest` over the real scene registry.
 ///
 /// This is `menu_actions_spec.cpp`'s `menu_action_dispatch` group for the noun half of the same
 /// wall, and what is covered here matters more than usual because one legacy statement is split in
@@ -25,7 +25,7 @@
 /// Because that is the only way it is ever open. `FileBrowserItem::on_focus`
 /// (in `ui/scenes/menu/nodes/sample.cpp`) opens the scene and files `MenuWalkState::pending_scene`
 /// (`FileBrowserItem::on_focus`), so the browser is always **above** a `MenuScene` on the shell stack. Pushed alone,
-/// the stack would empty the moment the claim's completion closed it, and `ShellHostUI::timerCallback` would take
+/// the stack would empty the moment the claim's completion closed it, and `Guest::tick` would take
 /// its `closeGuest()` arm on a guest that was never opened. A rig that has to avoid a production path is a rig that is
 /// testing something else.
 ///
@@ -87,8 +87,8 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/grid/keyboard.h"
 
+#include "app/guest.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
@@ -498,7 +498,7 @@ struct GuestRig {
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		return deluge::gui::ui::openGuest();
@@ -529,7 +529,7 @@ struct GuestRig {
 /// rather than re-deriving `nodes::MidiDeviceLinkedItem` (`ui/scenes/menu/nodes/output_items.h`): what
 /// is under test here is what the browser host does with a descriptor's answer, not how that item's
 /// toggle opens the scene. And it is a bare `Shell`, not the guest, so the empty stack that `Close`
-/// leaves behind reaches no `closeGuest()` arm (`ShellHostUI::timerCallback`'s).
+/// leaves behind reaches no `closeGuest()` arm (`Guest::tick`'s).
 struct MidiRig {
 	spec::SongFixture song = spec::make_midi_song();
 	deluge::ui::shell::SceneRegistry reg = scene_registry();
@@ -1347,7 +1347,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 
 	it("sounds the preview while the guest's sample browser is frontmost, and not under the menu", _ {
 		// `AudioEngine::renderSamplePreview` renders the preview drum only for the UIs `samplePreviewUIOpen` names;
-		// under the guest the current UI is `shellHostUI`, so it reads which scene the guest's last tick left frontmost.
+		// under the guest the current UI is `deluge::app::guest()`, so it reads which scene the guest's last tick left frontmost.
 		CleanBrowser clean;
 		ClaimSpy spy;
 		ScratchCard card;
@@ -1357,7 +1357,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
 		expect(deluge::gui::ui::openGuest()).to_be_true();
@@ -1430,7 +1430,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::openGuest()).to_be_true();
@@ -1542,7 +1542,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::openGuest()).to_be_true();
@@ -1582,7 +1582,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sample0_recorder, model.ctx());
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::openGuest()).to_be_true();
@@ -1615,7 +1615,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		deluge::ui::scenes::spec::stage({});

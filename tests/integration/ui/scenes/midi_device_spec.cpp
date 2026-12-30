@@ -21,12 +21,12 @@
 ///   * **each example starts from the asymmetric baseline**, so a write that lands on the wrong cable or field moves a
 ///     value the example did not mean to.
 
+#include "app/guest.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/board.h"
@@ -262,7 +262,7 @@ bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_device, ctx);
-	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});
+	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});
 	if (!deluge::gui::ui::openGuest()) {
 		return false;
 	}

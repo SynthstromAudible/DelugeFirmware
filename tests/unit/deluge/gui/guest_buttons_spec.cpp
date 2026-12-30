@@ -1,15 +1,15 @@
-#include "app/ui_host.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
-#include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "app/ui_host.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "gui/support/fake_legacy_ui.h"
 #include "io/midi/device_registry.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "storage/flash_storage.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
-#include "support/shell_host_ui_rig.h"
+#include "storage/flash_storage.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "support/guest_rig.h"
 
-#include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
-#include "ui/shell/router.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "ui/shell/router.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "ui/widgets/core/input.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -17,10 +17,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace shell_host_ui_rig;
+using namespace guest_rig;
 
 // clang-format off
-describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, handed events and a busy card", $ {
+describe guest_buttons("deluge::app::Guest: buttons, MIDI learn, handed events and a busy card", $ {
 
 	// ---- MIDI learn: the four learn offers ----------------------------------------------------------
 	//
@@ -92,4 +92,4 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 });
 // clang-format on
 
-DELUGE_SPEC(shell_host_ui_buttons_spec, shell_host_ui_buttons)
+DELUGE_SPEC(guest_buttons_spec, guest_buttons)

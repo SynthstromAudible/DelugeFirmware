@@ -2,6 +2,7 @@
 
 #include "app/app.h"
 #include "app/composition.h"
+#include "app/guest.h"
 #include "app/rearm.h"
 #include "app/remote_display.h"
 #include "app/root_view.h"
@@ -11,7 +12,6 @@
 #include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
@@ -130,7 +130,7 @@ void register_ui_job() {
 	// The root views' claims and knob presentation, which their legacy hosts ran around the shell.
 	legacy_app().shell().set_reads_board(true);
 	legacy_app().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
-	legacy_app().shell().set_host_forwards(&deluge::gui::ui::guestForwards());
+	legacy_app().shell().set_host_forwards(&deluge::app::guest_forwards());
 	// The remote display over MIDI SysEx shows the frames the shell sends.
 	legacy_app().shell().set_mirror(&remote_display::show_frame);
 	midiEngine.set_hid_handler(&remote_display::received);

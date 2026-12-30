@@ -75,9 +75,9 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host_ui.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -330,7 +330,7 @@ public:
 ///        (`PlaybackHandler::noteMessageReceived`, `PlaybackHandler::midiCCReceived`).
 ///
 /// The service is driven with this value rather than the raw channel, because that is what its
-/// producer is handed: `ShellHostUI::noteOnReceivedForMidiLearn`'s `channel` argument IS
+/// producer is handed: `UiHost::route_midi_learn`'s `channel` argument IS
 /// `channelOrZone`, already mapped by the dispatcher one line above the call. Computing it here
 /// rather than assuming it equals the channel is what keeps the expectations right on an MPE
 /// port, where they would differ.
@@ -338,7 +338,7 @@ uint8_t zone_of(deluge::midi::Device& cable, uint8_t channel) {
 	return static_cast<uint8_t>(::channelOrZone(cable.expression_config().zones(deluge::midi::Direction::In), channel));
 }
 
-/// @brief The `UiEvent` `ShellHostUI::noteOnReceivedForMidiLearn` builds (`gui/ui/shell_host_ui.cpp`).
+/// @brief The `UiEvent` `UiHost::route_midi_learn` builds (`app/ui_host.cpp`).
 UiEvent midi_note_on(deluge::midi::Device& cable, uint8_t channel, uint8_t note, uint8_t velocity) {
 	return UiEvent{.kind = UiEvent::Kind::MidiNoteOn,
 	               .channel = zone_of(cable, channel),
@@ -1137,7 +1137,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		const uint32_t dropped_before = rig.router.dropped_events();
 		const bool handled = rig.router.route(midi_note_on(cables().a, 3, 64, 127), rig.ctx());
 
-		// The bool `ShellHostUI::noteOnReceivedForMidiLearn` returns to `PlaybackHandler`, so the note does not also
+		// The bool `UiHost::route_midi_learn` returns to `PlaybackHandler`, so the note does not also
 		// play, nor reach the learn a second time.
 		expect(handled).to_be_true();
 		expect(rig.router.dropped_events()).to_equal(dropped_before);
@@ -1150,7 +1150,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	it("MidiCc: the CC DISPATCHER and the Router both write the learned CC", _ {
 		// The dispatcher side is `PlaybackHandler::midiCCReceived` with a plain root UI current, whose base
 		// `UI::ccReceivedForMidiLearn` reaches the shared learn; the Router side is the event
-		// `ShellHostUI::ccReceivedForMidiLearn` routes. Both must land the same model write.
+		// `UiHost::route_midi_learn` routes. Both must land the same model write.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 6};
 
@@ -1163,7 +1163,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		// The current UI is not the menu, so the base answer is the branch this example is about.
 		// Asserted, because under the menu this would assert nothing.
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		learn.thing_pressed(LearnTarget::section(6), true);
 		bool thru = false;
 		deluge::test::received::cc(deluge::test::group_of(cables().a), 2, 74, 100, &thru);

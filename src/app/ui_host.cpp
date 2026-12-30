@@ -1,12 +1,12 @@
 #include "app/ui_host.h"
 
+#include "app/guest.h"
 #include "app/rearm.h"
 #include "app/ui_clock.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h" // send_engine_decisions
 #include "io/midi/device_registry.h"
@@ -94,8 +94,9 @@ UiHost::UiHost(const deluge::ui::shell::SceneRegistry& registry, const DelugeBoa
     : surfaces_(board, profile), shell_(surfaces_, profile, registry, deluge::ui::shell::Services{}, config_) {
 	// `Services{}` and a `ShellConfig` whose only set fields are board facts, on purpose. The services each take this
 	// shell's own `SceneStack&`, so they cannot exist before it: the `App` builds them over `shell()` and installs them
-	// (`App::install_services`). This object is a static-init global, so no real setting can be reached from here:
-	// the screensaver's idle time is seated by `pushShellScreensaver()`, the hold time on every event fed (`feed`).
+	// (`App::install_services`). This object is built on first use, which may come before flash is read, so no real
+	// setting is read here: the screensaver's idle time is seated by `pushShellScreensaver()`, the hold time on every
+	// event fed (`feed`).
 	//
 	// The scenes stacked are part of what the engine's decisions are made of (a menu's note editor, a pattern load,
 	// the scale list), so the engine hears each change of them.
@@ -108,7 +109,7 @@ std::optional<Host> UiHost::root_host() const {
 }
 
 std::optional<Host> UiHost::current_host() const {
-	if (guest_ != nullptr && guest_->isOpen()) {
+	if (guest_ != nullptr && guest_->is_open()) {
 		return Host::Guest;
 	}
 	return root_host();

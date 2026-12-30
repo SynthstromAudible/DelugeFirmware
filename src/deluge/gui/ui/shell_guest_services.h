@@ -29,7 +29,7 @@ import deluge.midi.wire;
 ///
 /// The services themselves are the `App`'s (`app/app.h`), built over the runtime's shell. This file seeds them from
 /// legacy's facts (the song, the clip the views have open) and installs the hooks legacy calls them through. It is its
-/// own translation unit because the host spec suite compiles `gui/ui/shell_host_ui.cpp` directly, against fakes, and
+/// own translation unit because the host spec suite compiles `app/guest.cpp` directly, against fakes, and
 /// stubs the one call that joins the two (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`).
 
 namespace deluge::gui::ui {
@@ -40,7 +40,7 @@ namespace deluge::gui::ui {
 /// slots. `Shell::set_services` is defined to be safe over a live set (it rebuilds the deduplicated tick list from
 /// scratch), so re-calling costs a few pointer stores and a list rebuild.
 ///
-/// Call it at boot -- so the slots are never empty -- and again from `ShellHostUI::opened()`, which
+/// Call it at boot -- so the slots are never empty -- and again from `Guest::opened()`, which
 /// is the moment the borrowed model state can have moved since. Both callers exist; see the
 /// function's own comments for what each field is read from and which of them are stated as
 /// uncovered.
@@ -109,12 +109,14 @@ void refreshShellDxColumn();
 ///        menus or the slicer, for `samplePreviewUIOpen` (`util/sample_preview_open.h`). Called on every guest tick,
 ///        after the shell's, and as the guest closes.
 void refreshShellSamplePreviewSounds();
+/// @brief The guest is no longer open: the sample preview stops sounding until its next tick publishes again.
+void clearShellSamplePreviewSounds();
 
 /// @brief Forget the song and the rest of what the menu was open on, for a teardown of every UI under the
-///        guest (`ShellHostUI::uisTakenDown`): the song may go next.
+///        guest (`Guest::uis_taken_down`): the song may go next.
 void forgetMenuContext();
 
-/// @brief End the recorder's running take for a teardown of every UI under the guest (`ShellHostUI::uisTakenDown`),
+/// @brief End the recorder's running take for a teardown of every UI under the guest (`Guest::uis_taken_down`),
 ///        posting no `ClearWorking` (`RecorderScene::taken_down`). A no-op with no take running.
 void endShellRecorderTakeForTeardown();
 
@@ -150,7 +152,7 @@ bool menuLearnMode();
 ///        stack with the notices; with the stack emptied it is handed to a notification banner.
 ///        `wireShellGuestServices()` installs it.
 /// @param now_ms      The guest's clock at the close, which the popup's lifetime is read against.
-/// @param popups_stay The root keeps the popup-slot scenes over it (`ShellHostUI::rootKeepsPopups`).
+/// @param popups_stay The root keeps the popup-slot scenes over it (`Guest::root_keeps_popups`).
 void handOffGuestOverlays(uint32_t now_ms, bool popups_stay);
 
 } // namespace deluge::gui::ui

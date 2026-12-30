@@ -535,8 +535,6 @@ name = "legacy-includes-port"
 files = ["src/deluge/**"]
 exclude = [
     "src/deluge/deluge.cpp",
-    "src/deluge/gui/ui/shell_host_ui.h",
-    "src/deluge/gui/ui/shell_host_ui.cpp",
     "src/deluge/gui/ui/shell_guest_services.cpp",
     "src/deluge/gui/ui/shell_guest_services.h",
     "src/deluge/gui/ui/shell_action_dispatch.cpp",

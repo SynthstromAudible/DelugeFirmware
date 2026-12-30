@@ -5,8 +5,8 @@
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
+#include "app/guest.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host_ui.h"
 #include "ports/clip_edits.h"
 #include "ports/drum_creator.h"
 #include "ports/view.h"
@@ -128,7 +128,7 @@ deluge::ui::scenes::bind::DrumCreator& creator() {
 void back_out() {
 	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
 	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
-	for (int tick = 0; tick < 8 && shellHostUI.isOpen(); ++tick) {
+	for (int tick = 0; tick < 8 && deluge::app::guest().is_open(); ++tick) {
 		deluge::ui::test::root_input::tick();
 	}
 }
@@ -157,7 +157,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});
 		expect(selected_name()).to_equal(std::string{"U1"});
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		expect(actionLogger.preview_open()).to_be_true();
 		back_out();
 	});
@@ -173,7 +173,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 		back_out();
 
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(kit().drumWithId(4)).to_be_null();
 		expect(ne::undo_steps()).to_equal(0);
@@ -191,7 +191,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(creator().open(current_clip(), 2, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 		back_out();
 
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4"});
 		expect(ne::undo_steps()).to_equal(steps + 1);
 	});
@@ -204,7 +204,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		auto_load("SAMPLES/KICK.WAV");
 		back_out();
 
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(ne::undo_steps()).to_equal(1);
 		(void)actionLogger.revert(BEFORE, false, false);

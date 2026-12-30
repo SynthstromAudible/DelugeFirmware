@@ -167,7 +167,7 @@ add_library(deluge_spec STATIC
   # shortcuts and bindings, and the level-0 and level-3 harness writers and tables.
   ${_src}/deluge/gui/ui/notify_drain_mapping.cpp
   ${_tests}/unit/deluge/gui/support/fake_legacy_hid.cpp
-  ${_src}/deluge/gui/ui/shell_host_ui.cpp
+  ${_src}/app/guest.cpp
   ${_src}/app/ui_host.cpp
   ${_tests}/unit/deluge/gui/support/fake_device_registry.cpp
   ${_tests}/unit/deluge/gui/support/fake_legacy_ui.cpp

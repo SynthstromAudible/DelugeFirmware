@@ -304,8 +304,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/ports/view_leds.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/waveforms.cpp" = { except = ["corpus-guard"] }
 "src/deluge/ports/waveforms.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/shell_host_ui.cpp" = "all"
-"src/deluge/gui/ui/shell_host_ui.h" = "all"
 "src/deluge/gui/ui/shell_pad_forward.cpp" = ["edit-undo-redo", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/ui/shell_pad_forward.h" = "all"
 "src/deluge/gui/ui/shell_slice_ops.cpp" = { except = ["corpus-guard"] }

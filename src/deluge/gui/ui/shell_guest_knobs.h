@@ -22,7 +22,7 @@
 ///        host adapters to share.
 ///
 /// Its own header, not `shell_guest_services.h`'s, because it names a port type: `shell_guest_services.h` names none,
-/// so `shell_host_ui.cpp` and the host spec suite include it without the `deluge_ui_scenes` closure.
+/// so `app/guest.cpp` and the host spec suite include it without the `deluge_ui_scenes` closure.
 
 import std.compat;
 import deluge.midi.device_id;
@@ -36,7 +36,7 @@ class ModKnobs;
 namespace deluge::gui::ui {
 
 /// @brief The one `ModKnobs`: the guest's service, which the root views drive too (`root_knobs`). Built over
-///        `shellHostUI`'s `Shell` on first use.
+///        `deluge::app::guest()`'s `Shell` on first use.
 /// @return The knobs. Call `refreshKnobsForRoot()` before a root gesture reads them.
 deluge::ui::scenes::services::ModKnobs& sharedModKnobs();
 

@@ -4,13 +4,13 @@
 ///        (`MenuItem::selectEncoderActionEditsInstrument`), when there is a sound to edit, never in the settings menu.
 ///
 /// The menu is opened on the global guest over the instrument clip view, as `openMenu` leaves it, and every turn
-/// arrives through `ShellHostUI::selectEncoderAction`, the hook the firmware calls.
+/// arrives through `Guest::take_encoder`, the hook the firmware calls.
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -91,7 +91,7 @@ bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
 	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, ctx);
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
 	if (!deluge::gui::ui::openGuest()) {
 		return false;

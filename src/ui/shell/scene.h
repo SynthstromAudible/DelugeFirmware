@@ -588,7 +588,7 @@ public:
 	/// @brief Which parts of the pad grid this scene draws itself, rather than leaving to what is
 	///        beneath?
 	///
-	/// A host that shares the pads with another owner (`gui/ui/shell_host_ui.h`'s guest) hands each
+	/// A host that shares the pads with another owner (`app/guest.h`'s guest) hands each
 	/// region to that owner while no scene on its stack draws it. An overlay that paints the main
 	/// pads over what is beneath -- a keyboard, a waveform -- answers `Main` and leaves the sidebar
 	/// to the view beneath, as legacy's overlays do by not overriding `renderSidebar`. One whose only
@@ -603,7 +603,7 @@ public:
 	[[nodiscard]] virtual bool oled_transparent([[maybe_unused]] SurfaceRole role) const { return false; }
 	/// @brief Where a scene that is transparent on \p role paints, on a panel of \p panel's size, in the panel's
 	///        coordinates: everything outside it is what lies beneath. A host whose view beneath is not a scene
-	///        (`gui/ui/shell_host_ui.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
+	///        (`app/guest.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
 	///        over it.
 	/// @return Nothing by default: the scene cannot say, so a host copies the whole panel.
 	[[nodiscard]] virtual std::optional<gfx::oled::Rect> oled_footprint(SurfaceRole /*role*/,

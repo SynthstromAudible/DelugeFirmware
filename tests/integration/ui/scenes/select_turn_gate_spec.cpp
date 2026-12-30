@@ -4,11 +4,11 @@
 ///        modes `selectEncoderUIModes` lists, and not while LEARN holds learn mode.
 ///
 /// The menu is opened on the global guest over the instrument clip view, as `openMenu` leaves it, and every turn
-/// arrives through `ShellHostUI::selectEncoderAction`, the hook the firmware calls. The page is the MIDI follow
+/// arrives through `Guest::take_encoder`, the hook the firmware calls. The page is the MIDI follow
 /// CHANNEL list: a turn moves its cursor, and its first row, CHANNEL A, allows learn.
 
+#include "app/guest.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "support/root_input.h"
 
@@ -52,7 +52,7 @@ bool open_follow_list(spec::SongFixture& fx) {
 	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_follow_channel, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(nodes::midi_follow_channel)});
 	if (!deluge::gui::ui::openGuest()) {
 		return false;
@@ -76,7 +76,7 @@ void select_turn() {
 } // namespace
 
 // clang-format off
-describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the menu scene", $ {
+describe select_turn_gate("the guest's select turn under the menu scene", $ {
 	it("moves the menu with no UI mode on", _ {
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;

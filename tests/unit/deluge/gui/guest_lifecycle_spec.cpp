@@ -1,6 +1,5 @@
-#include "definitions_cxx.hpp"
 #include "gui/support/fake_legacy_ui.h"
-#include "support/shell_host_ui_rig.h"
+#include "support/guest_rig.h"
 #include "ui/shell/profile.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -12,10 +11,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace shell_host_ui_rig;
+using namespace guest_rig;
 
 // clang-format off
-describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exiting", $ {
+describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 	// ---- lifecycle ----------------------------------------------------------------------------
 
@@ -30,7 +29,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// empty. An empty guest would swallow every pad while drawing nothing, so that is a refused
 		// open, not an open guest.
 		Rig r2;
-		expect(r2.guest.getInitialScene().kind).to_equal(SceneKind::Null);
+		expect(r2.guest.initial_scene().kind).to_equal(SceneKind::Null);
 		expect(r2.guest.opened()).to_be_false();
 		expect(r2.guest.shell().stack().depth()).to_equal(size_t(0));
 	});
@@ -60,7 +59,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		r.base.resumes = 0;
 		r.over.resumes = 0;
 
-		r.guest.focusRegained();
+		r.guest.focus_regained();
 
 		// `top()` is the passive layer; `input_top()` is the scene that genuinely gets input back,
 		// and `Scene::on_resume`'s contract is about the latter.
@@ -77,13 +76,13 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(2));
 
-		const ActionResult result = r.guest.exitUI();
+		const bool closed = r.guest.exit();
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(r.over.exits).to_equal(1);
-		// Consumed, and the guest is still on legacy's hierarchy: closing here would pop it a level
-		// early, taking the whole guest down for a Back that only left one scene inside it.
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		// Consumed, and the guest stays open: closing here would take the whole guest down for a Back that only
+		// left one scene inside it.
+		expect(closed).to_be_false();
 		expect(fakelegacyui::closed).to_equal(0);
 	});
 
@@ -93,8 +92,8 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open()).to_be_true();
 		expect(r.guest.shell().stack().push(SceneId{deluge::ui::scenes::context_menu::kContextMenuSceneKind, 0}))
 		    .to_be_true();
-		const ActionResult result = r.guest.exitUI();
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		const bool closed = r.guest.exit();
+		expect(closed).to_be_false();
 		expect(r.guest.shell().stack().input_top().kind())
 		    .to_equal(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(2));
@@ -106,29 +105,24 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open()).to_be_true();
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 
-		const ActionResult result = r.guest.exitUI();
+		const bool closed = r.guest.exit();
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(r.base.exits).to_equal(1);
 		// The guest closes (`guestClosed`), as `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` close themselves
 		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`,
 		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
-		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped: neither reader of
-		// the return value closes anything.
+		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped.
 		expect(fakelegacyui::closed).to_equal(1);
-		// **The answer is `ACTIONED_AND_CAUSED_CHANGE`, not `NOT_DEALT_WITH`.** `ui.h`'s contract for this hook is
-		// "returns whether a UI exited" (`UI::exitUI` in `origin/main:src/deluge/gui/ui/ui.h`), a UI did, and every legacy self-closing
-		// implementation answers this value -- including the tenant the guest stands in for, whose `exitUI` is
-		// `exitCompletely()` (`origin/main:src/deluge/gui/ui/sound_editor.h`, returning at
-		// `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-		expect(result).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
+		// The exit answers that the guest closed.
+		expect(closed).to_be_true();
 	});
 
 	it("is safe on an already-empty stack: it closes once and pops nothing", _ {
 		Rig r;
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		const ActionResult result = r.guest.exitUI();
-		expect(result).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
+		const bool closed = r.guest.exit();
+		expect(closed).to_be_true();
 		expect(fakelegacyui::closed).to_equal(1);
 	});
 
@@ -140,7 +134,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 	// (`UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`). A short Back is fed into the shell like any other
 	// button and routed inside `Shell::tick`, where a scene can take itself off the stack --
 	// `MenuScene`'s `Action::Kind::Remove` at depth 0. If nothing closed the guest
-	// when that emptied the stack, `shellHostUI` would stay current, drawing nothing and swallowing
+	// when that emptied the stack, `deluge::app::guest()` would stay current, drawing nothing and swallowing
 	// every later press.
 
 	it("closes itself when a scene removes itself during the tick and empties the stack", _ {
@@ -161,7 +155,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		fakelegacyui::reset();
 
 		// ...and the tick is what empties the stack and must therefore be what closes.
-		expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
+		r.guest.tick();
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(fakelegacyui::closed).to_equal(1);
@@ -180,7 +174,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open()).to_be_true();
 		fakelegacyui::reset();
 
-		expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
+		r.guest.tick();
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(fakelegacyui::closed).to_equal(0);
@@ -200,7 +194,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(fakelegacyui::service_wirings).to_equal(0);
 		expect(r.open()).to_be_true();
 		expect(fakelegacyui::service_wirings).to_equal(1);
-		(void)r.guest.exitUI();
+		(void)r.guest.exit();
 		expect(r.open()).to_be_true();
 		expect(fakelegacyui::service_wirings).to_equal(2);
 
@@ -208,7 +202,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// (`gui/ui/ui.cpp`), so there is no guest to serve.
 		Rig refused;
 		expect(fakelegacyui::service_wirings).to_equal(0); // the Rig ctor reset the counter
-		refused.guest.setInitialScene(SceneId{SceneKind::Null, 0});
+		refused.guest.set_initial_scene(SceneId{SceneKind::Null, 0});
 		expect(refused.guest.opened()).to_be_false();
 		expect(fakelegacyui::service_wirings).to_equal(0);
 	});
@@ -221,17 +215,17 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open(kBase)).to_be_true();
 		r.over.passive = true;
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
-		ShellHostUI::setCloseHook([](uint32_t /*now_ms*/, bool /*popups_stay*/) {
+		deluge::app::Guest::set_close_hook([](uint32_t /*now_ms*/, bool /*popups_stay*/) {
 			hook_calls++;
 			closed_at_hook = fakelegacyui::closed;
 		});
 		expect(r.guest.shell().stack().remove(kBase)).to_be_true();
-		(void)r.guest.timerCallback();
+		r.guest.tick();
 		expect(hook_calls).to_equal(1);
 		expect(closed_at_hook).to_equal(0);
 		expect(fakelegacyui::closed).to_equal(1);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		ShellHostUI::setCloseHook(nullptr);
+		deluge::app::Guest::set_close_hook(nullptr);
 		r.over.passive = false;
 	});
 
@@ -240,7 +234,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open(kBase)).to_be_true();
 		r.over.passive = true;
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
-		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
+		expect(r.guest.exit()).to_be_true();
 		expect(fakelegacyui::closed).to_equal(1);
 		r.over.passive = false;
 	});
@@ -256,10 +250,10 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			expect(r.open(kBase)).to_be_true();
 			expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 
-			expect(r.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
+			expect(r.guest.exit()).to_be_false();
 			expect(fakelegacyui::settings_saves).to_equal(0);
 
-			expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
+			expect(r.guest.exit()).to_be_true();
 			expect(fakelegacyui::settings_saves).to_equal(1);
 			expect(fakelegacyui::settings_save_saw_close).to_be_false();
 			expect(fakelegacyui::drum_creator_discards).to_equal(1);
@@ -278,7 +272,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			fakelegacyui::reset();
 			expect(fakelegacyui::settings_saves).to_equal(0);
 
-			expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
+			r.guest.tick();
 			expect(fakelegacyui::settings_saves).to_equal(1);
 			expect(fakelegacyui::settings_save_saw_close).to_be_false();
 			expect(fakelegacyui::drum_creator_discards).to_equal(1);
@@ -294,15 +288,15 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		Rig r;
 		expect(r.open(kBase)).to_be_true();
 		fakelegacyui::slice_out = true;
-		expect(r.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
+		expect(r.guest.exit()).to_be_false();
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(fakelegacyui::closed).to_equal(0);
 
 		fakelegacyui::slice_out = false;
-		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
+		expect(r.guest.exit()).to_be_true();
 		expect(fakelegacyui::closed).to_equal(1);
 	});
 });
 // clang-format on
 
-DELUGE_SPEC(shell_host_ui_lifecycle_spec, shell_host_ui_lifecycle)
+DELUGE_SPEC(guest_lifecycle_spec, guest_lifecycle)

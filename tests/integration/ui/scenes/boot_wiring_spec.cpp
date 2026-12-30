@@ -4,10 +4,10 @@
 ///
 /// Three settings the scene library and the guest's `Shell` cannot read for themselves, plus the
 /// three services the wiring installs. This is the spec level they
-/// can be checked at: the host suite (`tests/unit/deluge/gui/shell_host_ui_lifecycle_spec.cpp`) deliberately never
-/// builds the `deluge_ui_scenes` closure, so it can see that `ShellHostUI::opened()` *calls* the wiring
+/// can be checked at: the host suite (`tests/unit/deluge/gui/guest_lifecycle_spec.cpp`) deliberately never
+/// builds the `deluge_ui_scenes` closure, so it can see that `Guest::opened()` *calls* the wiring
 /// but not what the wiring installs; this executable links the real `deluge_ui_scenes` **and** the real
-/// `deluge_app`, so `FlashStorage`, `view` and `shellHostUI` are all the shipped
+/// `deluge_app`, so `FlashStorage`, `view` and `deluge::app::guest()` are all the shipped
 /// objects.
 ///
 /// @note **Every group restores what it changed.** These are process globals shared with every other
@@ -44,9 +44,9 @@
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
 
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -121,9 +121,9 @@ describe boot_node_ids("scenes::assigned_node_ids at boot", $ {
 		// `menu::assign_node_ids` had no caller outside the specs until `assigned_node_ids` was
 		// added, and three features no-op on an unnumbered tree -- `MenuScene::save_state`,
 		// `restore_state` and the shortcut-pad jump (`ui/scenes/registry.h`). `deluge_boot` calls this
-		// explicitly; in this binary `shellHostUI`'s own construction has already called it through
-		// `scene_registry()`, which is exactly why the boot call is spelled out rather than left to
-		// static-initialisation order.
+		// explicitly; in this binary the UI host's construction (`deluge::app::ui_host()`) may already have
+		// called it through `scene_registry()`, which is exactly why the boot call is spelled out rather than left to
+		// the order things are first used in.
 		const uint16_t assigned = deluge::ui::scenes::assigned_node_ids();
 		expect(assigned).to_be_greater_than(0);
 
@@ -195,7 +195,7 @@ describe boot_screensaver("ShellConfig::screensaver_idle_ms follows the two sett
 	it("without the re-supply the shell keeps the number it was built with", _ {
 		const ScreensaverSettings guard;
 		// The failure this wiring exists to stop: `ShellConfig::screensaver_idle_ms` defaults to 0
-		// and `shellHostUI` is a static-init global that cannot read flash, so a settings change
+		// and the shell is built before flash is read, so a settings change
 		// that nobody pushes in leaves the ported screensaver switched off for ever. Writing the
 		// globals *without* calling the notifier must therefore change nothing.
 		(void)idle_after(ScreensaverMode::DELUGE, 3);
@@ -309,7 +309,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(left).to_be_greater_than(uint32_t(0));
 
 		deluge::gui::ui::wireShellGuestServices();
-		const deluge::gui::ui::ShellHostUI::CloseHook hook = deluge::gui::ui::ShellHostUI::closeHook();
+		const deluge::app::Guest::CloseHook hook = deluge::app::Guest::close_hook();
 		expect(hook).not_().to_be_null();
 		if (hook != nullptr) {
 			hook(5'000'800, true);
@@ -331,7 +331,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 
 		// Through the hook the wiring installs, as the guest's close runs it.
 		deluge::gui::ui::wireShellGuestServices();
-		const deluge::gui::ui::ShellHostUI::CloseHook hook = deluge::gui::ui::ShellHostUI::closeHook();
+		const deluge::app::Guest::CloseHook hook = deluge::app::Guest::close_hook();
 		expect(hook).not_().to_be_null();
 		if (hook != nullptr) {
 			hook(5'000'800, false); // 800 ms after the show; the stack is emptied

@@ -2,10 +2,10 @@
 // every output, read from #5425's songs, carried over an instrument replace and never written into a preset; a kit's
 // rows share their kit's flag.
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
@@ -244,7 +244,7 @@ describe track_link("Track Link (the flag)", ${
 		{
 			expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 			bindings::write(nodes::kTrackLink, ctx, 1);
-			shellHostUI.closeNow();
+			deluge::app::guest().close_now();
 		}
 		const auto flag = [&] { return f.song->project.output_structure.find(*f.instrument->id())->track_link; };
 		expect(flag()).to_equal(true);

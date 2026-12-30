@@ -19,7 +19,7 @@
 /// @brief The menu's MIDI learn. See `learn.h`.
 ///
 /// `SoundEditor`'s learn answers and `unlearnAction`, forwarded to the focused item as legacy's
-/// `getCurrentMenuItem()->learnX(...)` does. MIDI reaches `offer` as a learn offer routed to the menu by `ShellHostUI`.
+/// `getCurrentMenuItem()->learnX(...)` does. MIDI reaches `offer` as a learn offer routed to the menu by `Guest`.
 
 #include "ui/scenes/menu/learn.h"
 

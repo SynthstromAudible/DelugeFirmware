@@ -3,10 +3,10 @@
 ///        legacy columns, which call them too until they go.
 
 #include "ports/keyboard_columns.h"
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
@@ -150,9 +150,7 @@ public:
 		}
 	}
 
-	bool exit_overlay() override {
-		return shellHostUI.isOpen() && shellHostUI.exitUI() == ActionResult::ACTIONED_AND_CAUSED_CHANGE;
-	}
+	bool exit_overlay() override { return deluge::app::guest().is_open() && deluge::app::guest().exit(); }
 };
 
 } // namespace

@@ -87,11 +87,11 @@
 #include "support/shell_drive.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
@@ -450,7 +450,7 @@ void stepListing() {
 	// inert_while_empty: NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	if (frontClip("INERT") == nullptr || !deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale)
-	    || !shellHostUI.isOpen()) {
+	    || !deluge::app::guest().is_open()) {
 		g_report.fail("INERT the probe scene could not be opened over the clip view");
 		g_stage = Stage::Report;
 		return;
@@ -574,7 +574,8 @@ void stepEditorSetup() {
 	if (!deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                               /*kitGlobalFx=*/false)
-	    || !shellHostUI.isOpen() || deluge::ui::scenes::menu_scene().menu_context().model != &currentSong->project) {
+	    || !deluge::app::guest().is_open()
+	    || deluge::ui::scenes::menu_scene().menu_context().model != &currentSong->project) {
 		g_report.fail("RETIRED the menu could not be opened on the synth clip");
 		g_stage = Stage::Report;
 		return;
@@ -631,7 +632,8 @@ void stepEditorRun() {
 		return;
 	}
 	// The load took every UI down; nothing may have put the menu back on the song it freed.
-	g_guestOnOldSong = shellHostUI.isOpen() && deluge::ui::scenes::menu_scene().menu_context().model == g_modelBefore;
+	g_guestOnOldSong =
+	    deluge::app::guest().is_open() && deluge::ui::scenes::menu_scene().menu_context().model == g_modelBefore;
 	printf("SU-RETIRED loadSeen=%d preSwap=%d postSwap=%d staleEditor=%d staleView=%d guestOnOldSong=%d "
 	       "renderWrites=%d steps=%d\n",
 	       g_loadSeen ? 1 : 0, g_preSwapSteps, g_postSwapSteps, g_staleEditor, g_staleView, g_guestOnOldSong ? 1 : 0,

@@ -41,7 +41,7 @@ namespace deluge::gui::ui {
 /// @brief Collect the menu's transition from the last tick, if any, and act on it as legacy's sound editor does.
 ///
 /// Over any root but the automation view it does nothing. Afterwards the guest re-reads its root facts
-/// (`ShellHostUI::refreshRootFacts`): the greyout and the knobs follow the view between its overview and editor.
+/// (`Guest::refresh_root_facts`): the greyout and the knobs follow the view between its overview and editor.
 void dispatchMenuTransitions();
 
 /// @brief CLIP and X_ENC under the menu, where the automation view takes them, as legacy's sound editor does: CLIP on a

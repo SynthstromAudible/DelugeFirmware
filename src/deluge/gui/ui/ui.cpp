@@ -16,11 +16,11 @@
  */
 
 #include "gui/ui/ui.h"
+#include "app/guest.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 import std.compat;
@@ -50,7 +50,7 @@ bool change_root(deluge::ports::view::RootKind kind) {
 		return false;
 	}
 	give_up_root_surface();
-	shellHostUI.setOpen(false);
+	deluge::app::guest().set_open(false);
 	deluge::gui::ui::send_engine_decisions();
 
 	deluge::app::cancel_wake();
@@ -65,7 +65,7 @@ bool change_root(deluge::ports::view::RootKind kind) {
 void seat_root(deluge::ports::view::RootKind kind) {
 	give_up_root_surface();
 	deluge::app::ui_host().seat_root(kind, false);
-	shellHostUI.setOpen(false);
+	deluge::app::guest().set_open(false);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 }
@@ -84,10 +84,10 @@ void open_root_beneath(deluge::ports::view::RootKind kind) {
 namespace deluge::gui::ui {
 
 void guestClosed() {
-	if (!shellHostUI.isOpen() || !app_root_kind()) {
+	if (!deluge::app::guest().is_open() || !app_root_kind()) {
 		return;
 	}
-	shellHostUI.setOpen(false);
+	deluge::app::guest().set_open(false);
 	send_engine_decisions();
 
 	deluge::app::cancel_wake();
@@ -99,7 +99,7 @@ void tickCurrentHost() {
 	switch (const std::optional<deluge::app::Host> host = deluge::app::ui_host().current_host();
 	        host.value_or(deluge::app::Host::Root)) {
 	case deluge::app::Host::Guest:
-		(void)shellHostUI.timerCallback();
+		deluge::app::guest().tick();
 		break;
 	case deluge::app::Host::Root:
 		if (host) {
@@ -117,19 +117,19 @@ void runRootFrame() {
 
 // The guest is open while it opens, as what it wakes reads it current.
 bool openGuest() {
-	const bool wasOpen = shellHostUI.isOpen();
-	shellHostUI.setOpen(true);
+	const bool wasOpen = deluge::app::guest().is_open();
+	deluge::app::guest().set_open(true);
 	send_engine_decisions();
 
 	deluge::app::cancel_wake();
-	const bool success = shellHostUI.opened();
+	const bool success = deluge::app::guest().opened();
 
 	if (!success) {
-		shellHostUI.setOpen(wasOpen);
+		deluge::app::guest().set_open(wasOpen);
 		send_engine_decisions();
 		if (const std::optional<deluge::app::Host> current = deluge::app::ui_host().current_host();
 		    current == deluge::app::Host::Guest) {
-			shellHostUI.focusRegained();
+			deluge::app::guest().focus_regained();
 		}
 		else if (current == deluge::app::Host::Root) {
 			deluge::app::root_focus_regained();
@@ -155,7 +155,7 @@ void nullifyUIs() {
 	}
 	// Every UI down, the root's scene too, whatever the hook did: the root view that follows opens its own.
 	deluge::app::ui_host().take_down_scenes();
-	shellHostUI.setOpen(false);
+	deluge::app::guest().set_open(false);
 	deluge::gui::ui::send_play_target();
 	give_up_root_surface();
 	deluge::gui::ui::send_engine_decisions();

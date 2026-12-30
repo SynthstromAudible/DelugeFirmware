@@ -30,7 +30,7 @@
 ///
 /// **How answers reach the browser.** An answer produced before the request returns would reach the scene that asked
 /// from inside its own hook, so it is held. `pollShellBrowserHost` delivers held answers after the shell's tick, and
-/// `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what their stack's exits left. A new preview drops
+/// `Guest::close` and `Guest::uis_taken_down` deliver what their stack's exits left. A new preview drops
 /// an older preview's held answer, which would otherwise end the new one's wait. Every other answer is delivered when
 /// it arrives.
 ///
@@ -232,7 +232,7 @@ void wireShellBrowserHost();
 ///
 /// An answer a request produces before it returns would reach the scene that asked from inside its own hook, so the
 /// host holds it. `pollShellBrowserHost` delivers held answers first, before the next `Shell::tick`.
-/// `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what their stack's exits left. Every other answer
+/// `Guest::close` and `Guest::uis_taken_down` deliver what their stack's exits left. Every other answer
 /// is delivered when it arrives.
 void deliverShellBrowserAnswers();
 
@@ -247,7 +247,7 @@ bool shellBrowserAnswersHeld();
 /// Held answers were produced inside the tick, so this is the first moment no scene is in a hook, and it is before the
 /// next `Shell::tick` reads input. The `.syx` read and the preview's load advance only here. A scroll a delivered
 /// answer asks for starts here, before the next tick renders the pads it hands over. The one call site,
-/// `ShellHostUI::timerCallback`, polls above its close check, so a closing tick's answers are delivered too, and
+/// `Guest::tick`, polls above its close check, so a closing tick's answers are delivered too, and
 /// unconditionally, because nothing announces any of the four.
 void pollShellBrowserHost();
 

@@ -3,8 +3,8 @@
 The shell is the UI's runtime. It owns the scene stack, lowers raw board input into `UiEvent`s,
 routes them through the scenes and services, ticks, renders every surface that needs a frame,
 derives the LEDs and flushes it all through one hardware seam. It knows nothing about the model or
-legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the firmware, the legacy
-`ShellHostUI` -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
+legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the firmware, the app's root view or
+its guest (`src/app`) -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
 path, no mutable globals, `snake_case` members, `PascalCase` types, `k` constants.
 
 ## Layer rules
@@ -265,22 +265,22 @@ LED starts blinking on it.
 
 ## The firmware host
 
-`gui::ui::ShellHostUI` (`gui/ui/shell_host_ui.h`) is a legacy `UI` over the runtime's one `Shell`, opened by `openMenu`
-(`util/menu_entry.h`). It lasts until the shell is the root (the root-view program, `docs/dev/roadmap.md`); then it is
-deleted.
+`deluge::app::UiHost` (`app/ui_host.h`) owns the firmware's one `Shell`. Two hosts tick it: the root view
+(`app/root_view.h`) while nothing is open over the root scene, and the guest (`deluge::app::Guest`, `app/guest.h`)
+while scenes are; `openMenu` (`util/menu_entry.h`) opens the guest.
 
-| shell | guest |
+| shell | host |
 |---|---|
-| `tick` | `timerCallback`, re-arming `UI_SPECIFIC` from `next_wake()` with a 1 ms floor |
-| `on_board_event`, `on_encoder_edges` | `padAction`, `buttonAction`, the select/horizontal/vertical encoders |
-| `route_midi` | the MIDI-learn hooks |
+| `tick` | `tick_root` or `Guest::tick`, then the host's wake from `next_wake()` with a 1 ms floor (`app/rearm.h`) |
+| `on_board_event`, `on_encoder_edges` | the app's ui pass (`App::ui_pass`), and the hosts' arms (`HostForwards`) |
+| `route_midi` | `UiHost::route_midi_learn` |
 | `set_services` | the real services (`gui/ui/shell_guest_services.h`) |
 | `Scene::grid_pad_claim` | unclaimed pads go to the root scene (`gui/ui/shell_pad_forward.cpp`) |
 
 The shell writes the board itself (`BoardSurfaceSet`): the whole stack's grid, its greyout, the OLED and every LED.
 
 **One shell, two hosts.** `deluge::app::UiHost` (`app/ui_host.h`) owns the one `Shell`, its surfaces and its
-clock. `ShellHostUI` is its guest; the root view (`app/root_view.h`) is whichever root scene sits at the bottom of the
+clock. `Guest` is its guest; the root view (`app/root_view.h`) is whichever root scene sits at the bottom of the
 same stack. A menu the guest opens over a root scene goes on top of it and closes back to it, and a pad the menu leaves
 reaches the root scene alone (`Shell::route_to_root`). What legacy code asks of the root view by its old names is
 answered from the scene's facts (`RootScene::root_facts`, `deluge/ports/root_answers.h`); the scene's part in the

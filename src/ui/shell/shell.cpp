@@ -1783,7 +1783,7 @@ void Shell::leave_on_held_back(uint32_t now_ms) {
 		return;
 	}
 	back_hold_spent_ = lowering_.held_since(ButtonId::Back);
-	// `ShellHostUI::exitUI`, legacy's only `exitUI`: the input top over the root goes, whatever depth it had reached.
+	// `Guest::exit`, legacy's only `exitUI`: the input top over the root goes, whatever depth it had reached.
 	if (stack_.has_input_scene_above_root()) {
 		(void)stack_.remove(stack_.input_top().kind());
 	}

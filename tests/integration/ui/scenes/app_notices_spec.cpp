@@ -10,12 +10,12 @@
 /// this executable links the real `deluge_app`.
 
 #include "app/composition.h"
+#include "app/guest.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "processing/engines/audio_engine.h"
 #include "support/root_input.h"
@@ -133,7 +133,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 
 		deluge::base::notify::notice_text("SAVED");
 		drain_notifications();
@@ -178,7 +178,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		AudioEngine::audioSampleTimer += 300 * 44;
 		expect(deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
 		    deluge::app::legacy_app().shell().notices().shown_popup(deluge::app::ui_host().now_ms());
 		expect(shown.has_value()).to_be_true();
@@ -202,7 +202,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		    .to_be_true();
 		TeardownOnPop teardown;
 		deluge::base::notify::notice_notification("TITLE", "VALUE");
-		to_violate_contract(expect(calling([] { (void)shellHostUI.timerCallback(); })), "SHT1");
+		to_violate_contract(expect(calling([] { deluge::app::guest().tick(); })), "SHT1");
 	});
 
 	it("takes every UI down between ticks, as a song load does", _ {
@@ -212,7 +212,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
 		to_violate_contract(expect(calling([] { nullifyUIs(); })).not_());
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 	});
 });
 DELUGE_SPEC(app_notices_spec, app_notices_spec_body)

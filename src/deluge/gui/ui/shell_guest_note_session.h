@@ -21,7 +21,7 @@
 /// @brief The shell's one note-edit session, for the clip views and the scenes to share.
 ///
 /// Its own header, not `shell_guest_services.h`'s, because it names a service type: `shell_guest_services.h` names
-/// none, so `shell_host_ui.cpp` and the host spec suite include it without the `deluge_ui_scenes` closure. The legacy
+/// none, so `app/guest.cpp` and the host spec suite include it without the `deluge_ui_scenes` closure. The legacy
 /// views reach the session through `note_edit_seam.h`, which names no service type either.
 
 namespace deluge::ui::scenes::services {

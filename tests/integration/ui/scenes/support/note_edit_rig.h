@@ -43,11 +43,11 @@
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -812,10 +812,10 @@ private:
 
 	void advance(uint32_t at_ms) const { AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs; }
 
-	/// @brief The song taken down as a song load takes it down (`ShellHostUI::uisTakenDown`), a fresh one of the
+	/// @brief The song taken down as a song load takes it down (`Guest::uis_taken_down`), a fresh one of the
 	///        case's kind made current, and the case's first view opened on it.
 	void swap_song() {
-		shellHostUI.uisTakenDown();
+		deluge::app::guest().uis_taken_down();
 		rig_.reseed();
 		deluge::gui::ui::wireShellGuestServices();
 		open_start();

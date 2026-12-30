@@ -2,8 +2,8 @@
 /// @brief A card that still carries the removed menu-mode setting: the key is an unknown setting, written back
 ///        as it was read, and the menu the clip view's SELECT opens is the menu.
 
+#include "app/guest.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/view.h"
@@ -96,7 +96,7 @@ describe stale_menu_setting("a card that still says legacyMenu=1", $ {
 		deluge::ui::test::root_input::open();
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		nullifyUIs();
 	});
 });

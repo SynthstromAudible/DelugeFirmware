@@ -18,11 +18,9 @@ import std.compat;
 
 import deluge.midi.device;
 
-namespace deluge::gui::ui {
-class ShellHostUI;
-} // namespace deluge::gui::ui
-
 namespace deluge::app {
+
+class Guest;
 
 /// @brief The host whose tick runs the shell: the root view, which hosts the root scene, or the guest open over it.
 enum class Host : uint8_t { Root, Guest };
@@ -90,7 +88,7 @@ public:
 	/// @brief The root view, while a root scene is at the bottom of the stack; none between songs.
 	[[nodiscard]] std::optional<Host> root_host() const;
 	/// @brief Name the guest that opens over the root; it does so as it opens.
-	void set_guest(deluge::gui::ui::ShellHostUI* guest) { guest_ = guest; }
+	void set_guest(Guest* guest) { guest_ = guest; }
 	/// @brief The host on top: the guest while it is open over the root, else the root view; none between songs.
 	[[nodiscard]] std::optional<Host> current_host() const;
 	/// @return The kind of the stack's root scene; none with no root scene up.
@@ -160,7 +158,7 @@ private:
 	                                       .frame_ms = deluge::ui::shell::kGraphicsRoutineMs};
 	deluge::ui::shell::BoardSurfaceSet surfaces_;
 	deluge::ui::shell::Shell shell_;
-	deluge::gui::ui::ShellHostUI* guest_ = nullptr;
+	Guest* guest_ = nullptr;
 	bool ticking_ = false;
 	bool first_frame_logged_ = false;
 	bool root_notice_popups_drawn_ = true; ///< `set_root_notice_popups_drawn`.

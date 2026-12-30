@@ -22,11 +22,11 @@
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/string_notice.h"
 #include "gui/ui/ui.h"
@@ -226,7 +226,7 @@ const menu::Node* rootNodeFor(const menu::MenuContext& ctx) {
 /// @return Whether the guest is now open.
 bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t arg, const menu::Node* shortcut,
                const menu::Node* pageColumn = nullptr) {
-	if (shellHostUI.isOpen()) {
+	if (deluge::app::guest().is_open()) {
 		// `setup()` on the open editor, then `enterOrUpdateSoundEditor`'s already-open arm, `beginScreen`: the open
 		// menu re-roots in place. A Shift + pad the Settings root forwards to the keyboard screen or the performance
 		// view arrives here; `openUI` would push the guest over itself.
@@ -237,7 +237,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 		else {
 			deluge::ui::scenes::menu_scene().reroot_at(root, ctx, arg, shortcut);
 		}
-		shellHostUI.refreshRootFacts();
+		deluge::app::guest().refresh_root_facts();
 		deluge::base::notify::notice_cancel_popup();
 		return true;
 	}
@@ -250,7 +250,8 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 	else if (pageColumn != nullptr) {
 		arg = deluge::ui::scenes::menu_scene().arm_page_landing(root, *pageColumn);
 	}
-	shellHostUI.setInitialScene(deluge::ui::shell::SceneId{.kind = deluge::ui::shell::SceneKind::FirstApp, .arg = arg});
+	deluge::app::guest().set_initial_scene(
+	    deluge::ui::shell::SceneId{.kind = deluge::ui::shell::SceneKind::FirstApp, .arg = arg});
 	// `setup()` cancels whatever popup legacy's display holds once it has found its item: a drum name an audition
 	// left up does not stay over the menu.
 	deluge::base::notify::notice_cancel_popup();
@@ -463,7 +464,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	    menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, facts.x, facts.y);
 	facts.has_pad_node = padNode != nullptr;
 	facts.menu_over_automation =
-	    shellHostUI.isOpen() && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
+	    deluge::app::guest().is_open() && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
 	facts.pad_is_automation_item = padNode != nullptr && menu::is_automation_item(*padNode);
 	facts.pad_is_sequence_direction = padNode == &menu::nodes::sequence_direction;
 	facts.instrument_clip = clip->type == ClipType::INSTRUMENT;
@@ -478,7 +479,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	// Legacy's first statement, ahead of every exit below: with the editor closed, any press it is asked about -- a
 	// release, a sidebar pad, a note played on the keyboard screen, a clip view's edit pad -- rewrites the latch.
-	if (!shellHostUI.isOpen()) {
+	if (!deluge::app::guest().is_open()) {
 		entry().rewrite_on_press(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()));
 	}
 	const bool shift = deluge::ports::view::shift_held();
@@ -517,7 +518,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 }
 
 bool openShellDxColumn(int32_t op) {
-	if (shellHostUI.isOpen()) {
+	if (deluge::app::guest().is_open()) {
 		deluge::ui::scenes::menu_scene().dx_column_press(op);
 		return true;
 	}
@@ -534,7 +535,7 @@ namespace {
 
 /// @brief Open the note-row editor on @p clip (`openShellNoteRowEditor`), its live presses left as they are.
 bool openNoteRowEditorMenu(Clip* clip, bool onPlayDirection) {
-	const bool guestOpen = shellHostUI.isOpen();
+	const bool guestOpen = deluge::app::guest().is_open();
 	if (!guestOpen && !onPlayDirection) {
 		return openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false, /*sessionOrArrangerRoot=*/false,
 		                /*sessionViewRoot=*/false, /*kitGlobalFx=*/false, MenuNode::ContextRoot,

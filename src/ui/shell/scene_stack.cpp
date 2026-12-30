@@ -134,8 +134,7 @@ void SceneStack::pop(SceneKind to) {
 		scene->on_exit();
 	}
 	// The *input* top, not `stack_[n_ - 1]`: popping the top of `[A, screensaver, B]` leaves the
-	// screensaver as the raw top and `A` as the scene that actually takes input again, so `A` is what legacy's
-	// `closeUI` -> `focusRegained` (`gui/ui/ui.cpp`) corresponds to here.
+	// screensaver as the raw top and `A` as the scene that actually takes input again, so `A` is the one that resumes.
 	resume_new_input_top(before);
 }
 

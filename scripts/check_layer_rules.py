@@ -145,12 +145,11 @@ UI_STACK_CALLS = (
 #
 # * `src/deluge/deluge.cpp` -- the three boot calls: `scenes::assigned_node_ids()` and the service
 #   install. `src/ui/scenes/registry.h`'s own note is the boot author's copy of this.
-# * `gui/ui/shell_host_ui.{h,cpp}` -- the guest itself, `ShellHostUI : UI`.
 # * `gui/ui/shell_guest_services.cpp` -- where the three `scenes::services::` singletons are built
 #   and handed to `Shell::set_services`. Its HEADER is deliberately NOT excluded: it
 #   names none of this, and leaving it in scope is what keeps that true.
 # * `gui/ui/shell_action_dispatch.cpp` -- `dispatchShellActions`, the poll of
-#   `MenuScene::take_action()` that `ShellHostUI::timerCallback` runs once per tick. Its
+#   `MenuScene::take_action()` that the guest's tick (`app/guest.cpp`) runs once per tick. Its
 #   HEADER is deliberately NOT excluded, on `shell_guest_services.h`'s terms: it declares one
 #   no-arguments free function and names no port type, and leaving it in scope is what keeps that
 #   true.
@@ -159,8 +158,6 @@ UI_STACK_CALLS = (
 #   any port may include it.
 LEGACY_PORT_SEAMS = (
     "src/deluge/deluge.cpp",
-    "src/deluge/gui/ui/shell_host_ui.h",
-    "src/deluge/gui/ui/shell_host_ui.cpp",
     "src/deluge/gui/ui/shell_guest_services.cpp",
     # The guest's forwards take the shell's input as it is: a button by its `ButtonId`.
     "src/deluge/gui/ui/shell_guest_services.h",
@@ -180,7 +177,7 @@ LEGACY_PORT_SEAMS = (
     # (`ui/scenes/menu/node.h`) -- both `ui/scenes/` names, both covered by this same entry.
     "src/deluge/gui/ui/shell_pad_forward.cpp",
     # The automation view's half of the menu's seam: the poll of `MenuScene::take_transition()` that
-    # `ShellHostUI::timerCallback` runs once per tick, and what legacy's sound editor does to `automationView` for each
+    # the guest's tick (`app/guest.cpp`) runs once per tick, and what legacy's sound editor does to `automationView` for each
     # change of the menu's param (`ui/scenes/menu/transition.h`). It names `deluge::ui::scenes::menu_scene()` and the
     # menu's `AutomationParam` and `MenuTransition` because it reads them, and `automationView` because this is the
     # side of the wall that may. Its HEADER (`shell_automation_glue.h`) is deliberately NOT listed: it declares free
@@ -891,8 +888,8 @@ RULES = [
         # (`src/deluge/CMakeLists.txt`), so a bare `extern SessionView sessionView;` in `src/ui/shell`
         # resolves, and `shell-includes-outside` is an INCLUDE row that a bare `extern` walks
         # straight past -- the same gap `scenes-no-root-ui` closes one layer up. The shell runs
-        # inside the shipping firmware as `ShellHostUI`'s guest, so a shell file naming
-        # `sessionView` would be naming the very object the guest replaces, in the same image.
+        # inside the shipping firmware, so a shell file naming `sessionView` would be naming the
+        # very object the session scene replaces, in the same image.
         "scenes-no-root-ui",
         "src/ui/shell/**",
         "symbol",

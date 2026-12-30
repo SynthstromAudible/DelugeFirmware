@@ -32,9 +32,9 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/save/save_scene.h"
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host_ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -141,7 +141,7 @@ int32_t learning_kind() {
 
 /// @brief The scene the guest shows on top, or none when the guest is not open.
 std::string guest_top() {
-	if (!shellHostUI.isOpen()) {
+	if (!deluge::app::guest().is_open()) {
 		return "closed";
 	}
 	const auto kind = deluge::app::legacy_app().shell().stack().input_top().kind();

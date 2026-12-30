@@ -1,6 +1,7 @@
 #include "gui/ui/notify_drain.h"
 #include "ports/view.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -8,7 +9,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
@@ -74,10 +74,10 @@ void drain_notifications() {
 	}
 	// The shell keeps its own copy of every fact and shows every notice; a guest asleep when one arrives is woken for
 	// it, after this pass's own raises above.
-	shellHostUI.wakeForPendingFacts();
+	deluge::app::guest().wake_for_pending_facts();
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
 	// turn's popup shows.
-	if (deluge::app::ui_host().root_host() && !shellHostUI.isOpen()
+	if (deluge::app::ui_host().root_host() && !deluge::app::guest().is_open()
 	    && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0
 	        || deluge::base::notify::outcomes().size() != 0)) {
 		deluge::app::arm_tick_soon();

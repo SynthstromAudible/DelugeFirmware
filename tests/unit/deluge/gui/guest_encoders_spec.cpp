@@ -1,10 +1,10 @@
-#include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]
+#include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
 #include "gui/support/fake_legacy_ui.h"
-#include "support/shell_host_ui_rig.h"
+#include "support/guest_rig.h"
 
-#include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]
-#include "ui/shell/profiles/deluge.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]
-#include "ui/shell/router.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]
+#include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
+#include "ui/shell/profiles/deluge.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
+#include "ui/shell/router.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 #include <cstddef>
@@ -13,10 +13,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace shell_host_ui_rig;
+using namespace guest_rig;
 
 // clang-format off
-describe shell_host_ui_encoders("gui::ui::ShellHostUI: encoders, and the input hooks it leaves to legacy", $ {
+describe guest_encoders("deluge::app::Guest: encoders, and the input hooks it leaves to legacy", $ {
 
 	// ---- input: encoders -----------------------------------------------------------------------
 
@@ -25,7 +25,7 @@ describe shell_host_ui_encoders("gui::ui::ShellHostUI: encoders, and the input h
 		expect(r.open()).to_be_true();
 		AudioEngine::audioSampleTimer = 100 * 44;
 		fakelegacyui::system_time_s = 1.5;
-		(void)r.guest.timerCallback();
+		r.guest.tick();
 		expect(r.guest.shell().lowering().acceleration_clock_ms()).to_equal(uint32_t(1500));
 		expect(r.guest.shell().lowering().snapshot().acceleration_clock_ms).to_equal(uint32_t(1500));
 		expect(r.guest.shell().lowering().snapshot().now_ms).to_equal(uint32_t(100));
@@ -50,4 +50,4 @@ describe shell_host_ui_encoders("gui::ui::ShellHostUI: encoders, and the input h
 });
 // clang-format on
 
-DELUGE_SPEC(shell_host_ui_encoders_spec, shell_host_ui_encoders)
+DELUGE_SPEC(guest_encoders_spec, guest_encoders)

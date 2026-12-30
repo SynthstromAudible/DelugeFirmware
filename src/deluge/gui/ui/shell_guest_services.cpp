@@ -43,9 +43,9 @@
 
 #include "gui/ui/menu_view_of.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "gui/ui/save_browsers.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
@@ -246,7 +246,7 @@ void refreshShellRootFacts() {
 }
 
 bool menuCurrent() {
-	return shellHostUI.isOpen()
+	return deluge::app::guest().is_open()
 	       && &deluge::app::ui_host().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
 }
 
@@ -257,8 +257,9 @@ bool soundMenuOpen() {
 }
 
 namespace {
-/// The guest's answer to "does the sample preview sound", published by the guest's tick for the audio tier, which
-/// renders the preview drum and may not walk the guest's scene stack while the interaction tier changes it.
+/// The guest's answer to "does the sample preview sound", published by the guest's tick and cleared as it stops being
+/// open, for the audio tier, which renders the preview drum and may not walk the guest's scene stack while the
+/// interaction tier changes it.
 std::atomic<bool> guestPreviewSounds{false};
 } // namespace
 
@@ -279,7 +280,7 @@ bool drumSelectionFrozenBy(uint8_t raw_kind, uint16_t which) {
 }
 
 bool drumSelectionFrozen() {
-	if (!shellHostUI.isOpen()) {
+	if (!deluge::app::guest().is_open()) {
 		return false;
 	}
 	const deluge::ui::shell::Scene& top = deluge::app::ui_host().shell().stack().input_top();
@@ -294,7 +295,7 @@ bool drumSelectionFrozen() {
 }
 
 bool rangeDependentMenuOpen() {
-	if (!shellHostUI.isOpen()) {
+	if (!deluge::app::guest().is_open()) {
 		return false;
 	}
 	const deluge::ui::shell::Scene* top = &deluge::app::ui_host().shell().stack().input_top();
@@ -444,9 +445,14 @@ void endShellRecorderTakeForTeardown() {
 	deluge::ui::scenes::recorder::recorder_scene().taken_down();
 }
 
+void clearShellSamplePreviewSounds() {
+	guestPreviewSounds.store(false, std::memory_order_relaxed);
+}
+
 bool samplePreviewUIOpen() {
-	// The guest is the current UI exactly while it is open: nothing opens over it.
-	return shellHostUI.isOpen() && guestPreviewSounds.load(std::memory_order_relaxed);
+	// Only the published answer: the guest clears it as it stops being open (`Guest::set_open`), and the audio tier
+	// may reach nothing of the interaction tier's objects.
+	return guestPreviewSounds.load(std::memory_order_relaxed);
 }
 
 std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId b, bool on) {
@@ -501,7 +507,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId 
 		deluge::ports::focus_knobs_on(instrument_clip);
 	}
 	menu.set_clip_affect_entire(instrument_clip->affectEntire);
-	shellHostUI.refreshRootFacts();
+	deluge::app::guest().refresh_root_facts();
 	return ActionResult::DEALT_WITH;
 }
 
@@ -522,10 +528,10 @@ void mpeZonesPotentiallyUpdated() {
 void wireShellGuestServices() {
 	deluge::app::App& services = guestServices();
 	installUiReceivers();
-	ShellHostUI::setCloseHook(&handOffGuestOverlays);
+	deluge::app::Guest::set_close_hook(&handOffGuestOverlays);
 	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown
 	// whether the guest is up or not.
-	setUITeardownHook([] { shellHostUI.uisTakenDown(); });
+	setUITeardownHook([] { deluge::app::guest().uis_taken_down(); });
 	wireShellKitGlobalShortcuts();
 
 	// The app's ports and the record of the song it plays, which the learn, the global controls and the knobs act

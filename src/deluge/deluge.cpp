@@ -636,8 +636,8 @@ static void deluge_boot(const DelugeBoard* board) {
 	//     the device port's `pads/playCursor` row where they draw it.
 
 	// Number the menu tree. Idempotent (a function-local static), and normally already done by
-	// `shellHostUI`'s construction through `ui::scenes::scene_registry()`; called anyway because that is
-	// static-initialisation order rather than a guarantee, and `MenuScene::save_state`,
+	// the UI host's construction (`deluge::app::ui_host()`) through `ui::scenes::scene_registry()`; called anyway
+	// because that is the order of first use rather than a guarantee, and `MenuScene::save_state`,
 	// `restore_state` and the shortcut-pad jump silently do nothing on an unnumbered tree.
 	(void)deluge::ui::scenes::assigned_node_ids();
 
@@ -648,7 +648,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	deluge::gui::ui::wireShellClipCloneViews();
 
 	// Compose the application: its services read `currentSong`, which exists only after `setupBlankSong()` above.
-	// `ShellHostUI::opened()` wires them again on every open, to read the song again.
+	// `Guest::opened()` wires them again on every open, to read the song again.
 	deluge::app::compose();
 
 	// The UI is up: the screensaver takes the card's timeout, and its idle countdown starts.

@@ -31,9 +31,9 @@
 #include "support/shell_frame.h"
 #include "ui/shell/profile.h"
 
-#include "definitions_cxx.hpp"    // kDisplayWidth
-#include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // nullifyUIs
+#include "app/guest.h"         // deluge::app::guest()
+#include "definitions_cxx.hpp" // kDisplayWidth
+#include "gui/ui/ui.h"         // nullifyUIs
 #include "model/edits/setting_edit.h"
 #include "ports/automation_view.h"
 #include "ports/instrument_clip_view.h"
@@ -161,8 +161,8 @@ bool open_menu_on_global_guest(Song& song) {
 	static const Node* const roots[] = {&nodes::root_song};
 	(void)menu::assign_node_ids(roots);
 	menu_scene().open(nodes::root_song, ctx);
-	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::root_song)});
-	return shellHostUI.opened();
+	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::root_song)});
+	return deluge::app::guest().opened();
 }
 
 /// @brief `open_shortcut_over` with the instrument clip root opened first, so its scene holds the clip under the menu.
@@ -219,7 +219,7 @@ bool open_node_on_global_guest(Song& song, InstrumentClip* clip, const Node& nod
 	menu_scene().open(node, ctx);
 	// Over the clip view, as the device always has a root beneath a menu.
 	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(node)});
+	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(node)});
 	return deluge::gui::ui::openGuest();
 }
 
@@ -620,12 +620,12 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 8, 7)).to_be_true();
-		const bool open = deluge::gui::ui::openGuest() || shellHostUI.isOpen();
-		expect(open).to_be_true("shellHostUI neither opened nor was open");
+		const bool open = deluge::gui::ui::openGuest() || deluge::app::guest().is_open();
+		expect(open).to_be_true("deluge::app::guest() neither opened nor was open");
 		deluge::ui::scenes::spec::stage({});
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Session, true);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		// The menu closed now, not at the next tick: the session's scene is all the shell holds, its root.
 		expect(deluge::app::legacy_app().shell().stack().depth()).to_equal(1u);
 		expect(deluge::app::legacy_app().shell().stack().top().kind()).to_equal(deluge::ui::scenes::session::kSessionSceneKind);
@@ -647,7 +647,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Session, true);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		deluge::ui::scenes::spec::stage({});
 
 		GlobalGuestGuard::empty_guest_stack();
@@ -769,7 +769,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		expect(menu_scene().menu_context().root).to_equal(MenuContext::Root::NoteRowEditor);
 		expect(menu_scene().focused_value()).to_equal(&nodes::sequence_direction);
 		expect(deluge::app::legacy_app().shell().stack().depth()).to_equal(2u); // the opened root and one menu: re-rooted, not stacked twice
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		root_input::pad(4, 7, 0);
 		root_input::pad(kDisplayWidth + 1, 3, 0);
 	});

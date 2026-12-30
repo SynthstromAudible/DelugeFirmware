@@ -92,7 +92,7 @@ void reset() {
 	deluge::app::cancel_wake();
 	wake_asks = 0;
 	deluge::app::set_wake_request([](uint32_t /*in_ms*/) { ++wake_asks; });
-	// `ShellHostUI::opened()` reads `ShiftIsSticky` out of the global below, and a spec that left it
+	// `Guest::opened()` reads `ShiftIsSticky` out of the global below, and a spec that left it
 	// set would change how a *later* example's shift tap behaves -- with the clock at 0, every tap
 	// is shorter than `hold_time_ms` and would latch. `Rig` calls this in its constructor, so an
 	// example that wants the feature on sets it after constructing its rig and before `open()`.
@@ -135,7 +135,7 @@ bool engine_mode_active() {
 }
 } // namespace deluge::gui::ui
 
-// `ports/view.cpp`'s, which `ShellHostUI::selectEncoderAction` gates the menu's turns on. Nothing is held in this
+// `ports/view.cpp`'s, which `Guest::take_encoder` gates the menu's turns on. Nothing is held in this
 // suite, so every gate admits.
 namespace deluge::ports::view {
 bool held_within(deluge::ui::shell::Gestures /*allowed*/) {
@@ -161,7 +161,7 @@ const deluge::ui::shell::BoardProfile& deluge_profile() {
 
 // ---------------------------------------------------------------------------
 // model/settings/runtime_feature_settings.cpp's share: the one global, and the
-// one out-of-line member. `ShellHostUI::opened()` reads `ShiftIsSticky` out of
+// one out-of-line member. `Guest::opened()` reads `ShiftIsSticky` out of
 // it to seed the shell's own copy of the setting, and `get()` is already inline
 // in the header (`RuntimeFeatureSettings::get`), so all this
 // suite needs is storage plus a constructor -- the real one reads a file.
@@ -195,7 +195,7 @@ void dealloc(void* ptr) {
 } // namespace deluge::memory
 
 // ---------------------------------------------------------------------------
-// storage/flash_storage.cpp's share: the one setting `ShellHostUI::opened()`
+// storage/flash_storage.cpp's share: the one setting `Guest::opened()`
 // reads out of it. `FlashStorage::holdTime` is the tap threshold in AUDIO
 // SAMPLES, which the guest converts to the milliseconds `LoweringConfig` wants;
 // the real translation unit is the whole settings reader and writer, which this
@@ -223,7 +223,7 @@ void wireShellGuestServices() {
 	fakelegacyui::service_wirings++;
 }
 
-// The menu's learn mode, which `ShellHostUI` asks for around a select turn. This suite has no menu: never in learn
+// The menu's learn mode, which `Guest` asks for around a select turn. This suite has no menu: never in learn
 // mode.
 
 bool menuLearnMode() {
@@ -317,6 +317,9 @@ void refreshShellDxColumn() {
 }
 
 void refreshShellSamplePreviewSounds() {
+}
+
+void clearShellSamplePreviewSounds() {
 }
 
 void forgetMenuContext() {

@@ -72,11 +72,11 @@
 #include "support/card_access.h"
 #include "support/popup_capture.h"
 
+#include "app/guest.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_ui.h" // PerformExitStubUI's base, for the arms that close()
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -290,7 +290,7 @@ struct GuestRig {
 		ctx.root_view = menu::RootView::Session;
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
 		seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
 		return deluge::gui::ui::openGuest();
@@ -459,7 +459,7 @@ void press_perform_mode(Rig& r, PerformanceEditingMode mode) {
 
 /// @brief Empty the **global** guest's scene stack, whichever way an example ended.
 ///
-/// Its resting state in this binary is depth 0 -- `shellHostUI` is a static-init global that nothing
+/// Its resting state in this binary is depth 0 -- `deluge::app::guest()` is the firmware's one guest, which nothing
 /// here opens except the one example below, and `SceneStack` starts empty -- so emptying it restores
 /// exactly what was found. Popping unconditionally is `Rig::~Rig`'s discipline and the same
 /// singleton is at stake: `MenuScene` left on any stack is what makes the next `on_enter` see stale
@@ -478,7 +478,7 @@ struct GlobalGuestGuard {
 /// @brief Open the menu at @p root on the global guest, the guest open over the root view -- the current host, the
 ///        way production leaves it.
 ///
-/// The re-arm example needs it for the thing under test: the guard in `ShellHostUI::rearmTimer` refuses unless the
+/// The re-arm example needs it for the thing under test: the guard in `UiHost::rearm` refuses unless the
 /// guest is the current host, so an example where the guest was never current could not tell a working guard from a
 /// broken one. `openGuest()` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()` itself.
 ///
@@ -491,14 +491,14 @@ bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	                                     /*session_view_root=*/song_root, /*kit_global_fx=*/false);
 	(void)menu::assign_node_ids(kRoots);
 	menu_scene().open(root, ctx);
-	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
+	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
 	return deluge::gui::ui::openGuest();
 }
 
 /// @brief Leave `TimerName::UI_SPECIFIC` unset afterwards, whatever an example armed.
 ///
 /// Unset rather than restored to its exact deadline: the timer is a shared one-shot whose resting
-/// state between guest sessions is "not armed" (`ShellHostUI::rearmTimer`'s own no-deadline arm
+/// state between guest sessions is "not armed" (`UiHost::rearm`'s own no-deadline arm
 /// leaves it alone), and every path that can wake the guest
 /// re-arms it through `armTickSoon`. Leaving it armed would hand the next example a timer pointing
 /// at a UI this one tore down.
@@ -1044,7 +1044,7 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 	});
 
 	it("performs the press the closing guest's last input made, before it closes", _ {
-		// `ShellHostUI::closeGuest` ticks the input that arrived since the last tick before it closes, so a select
+		// `Guest::close` ticks the input that arrived since the last tick before it closes, so a select
 		// press in it is performed, as main performed a press before whatever closed the menu.
 		select_language();
 		UiStackGuard ui_guard;
@@ -1058,16 +1058,16 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 		ctx.root_view = menu::RootView::Session;
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(nodes::stem_export, ctx);
-		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
+		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openGuest()).to_be_true();
 		deluge::ui::test::root_input::tick(); // settle the first frame
 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
-		shellHostUI.closeNow();
+		deluge::app::guest().close_now();
 
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(songs.clip_stem_exports).to_equal(1);
 		expect(menu_scene().state().walk.pending_action.engaged()).to_be_false();
 	});
@@ -1094,7 +1094,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 	//
 	// **Two items, one encoder.** `show_enum` and `show_int` both edit on the select turn (`ui/widgets/oled/values.cpp`'s
 	// `select_delta`), as main reaches both items' `writeCurrentValue` from `Value<T>::selectEncoderAction`. `Rig`
-	// feeds board encoder indices straight into a `Shell`; `ShellHostUI` routes a gold turn to the knobs' service rather
+	// feeds board encoder indices straight into a `Shell`; `Guest` routes a gold turn to the knobs' service rather
 	// than to the menu, so the guest example turns the mode item.
 
 	it("changing the timeout re-arms the screensaver at the write, with no reboot", _ {

@@ -1,5 +1,5 @@
 /// @file
-/// @brief `ShellHostUI::timerCallback`'s polls after the tick -- the menu's transition record and the browser host's
+/// @brief `Guest::tick`'s polls after the tick -- the menu's transition record and the browser host's
 ///        held answers: that they happen, how often, on which paths, and after what.
 ///
 /// `deluge::gui::ui::dispatchMenuTransitions()` is stubbed here (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`):
@@ -9,12 +9,11 @@
 /// scene fails when a tick skips the poll. Only these examples can.
 
 #include "app/ui_host.h"
-#include "definitions_cxx.hpp"
 #include "libdeluge/control_surface.h"
 #include "support/fake_legacy_hid.h"
 #include "support/fake_legacy_ui.h"
 
-#include "gui/ui/shell_host_ui.h"
+#include "app/guest.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 
@@ -30,7 +29,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using deluge::gui::ui::ShellHostUI;
+using deluge::app::Guest;
 using namespace deluge::ui::shell;
 
 namespace {
@@ -91,9 +90,9 @@ public:
 	std::optional<uint32_t> timer{};
 };
 
-/// @brief A `ShellHostUI` over a one-entry table, with both sets of legacy fakes reset.
+/// @brief A `Guest` over a one-entry table, with both sets of legacy fakes reset.
 ///
-/// The same shape as `support/shell_host_ui_rig.h`'s `Rig` and for the same reason -- `fill()` is a
+/// The same shape as `support/guest_rig.h`'s `Rig` and for the same reason -- `fill()` is a
 /// member-function call in the initialiser list so the table is populated before the guest's
 /// constructor reads the registry.
 struct Rig {
@@ -101,13 +100,13 @@ struct Rig {
 	std::array<Scene*, kMaxSceneKinds> table{};
 	SceneRegistry reg{std::span<Scene* const>{table}};
 	deluge::app::UiHost runtime;
-	ShellHostUI guest{runtime};
+	deluge::app::Guest guest{runtime};
 
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
 		fakelegacy::reset();
 		fakelegacyui::reset();
 		// The guest is the current host, which the ui pass ticks -- and what `rearmTimer`'s guard reads.
-		guest.setOpen(true);
+		guest.set_open(true);
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
@@ -134,7 +133,7 @@ struct Rig {
 	}
 
 	bool open() {
-		guest.setInitialScene(SceneId{kBase, 0});
+		guest.set_initial_scene(SceneId{kBase, 0});
 		return guest.opened();
 	}
 };
@@ -149,7 +148,7 @@ void set_clock_ms(uint32_t ms) {
 } // namespace
 
 // clang-format off
-describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick", $ {
+describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the tick", $ {
 
 	it("polls on a tick that routed nothing and rendered nothing, which is the whole hazard", _ {
 		// No `Action` announces a waiting record, so a poll gated on "something happened this tick" would look correct
@@ -162,7 +161,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		// below is "and now nothing renders" -- which a scene that never rendered at all would
 		// satisfy for the wrong reason.
 		set_clock_ms(10);
-		(void)r.guest.timerCallback();
+		r.guest.tick();
 		expect(r.base.renders).to_be_greater_than(0);
 
 		const int settled_renders = r.base.renders;
@@ -170,7 +169,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 
 		for (uint32_t i = 0; i < 5; i++) {
 			set_clock_ms(20 + i * 10);
-			(void)r.guest.timerCallback();
+			r.guest.tick();
 		}
 
 		// Nothing was fed, so nothing was routed; nothing asked for a repaint, so nothing was drawn.
@@ -203,7 +202,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		expect(r.base.after_renders).to_equal(0);
 
 		set_clock_ms(10);
-		(void)r.guest.timerCallback();
+		r.guest.tick();
 
 		expect(fakelegacyui::transition_dispatches).to_equal(1);
 		// Both are strictly stronger than "the poll happened": each is false if the call moves above
@@ -229,7 +228,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		// would otherwise be what the "no re-arm" expectation saw.
 		fakelegacyui::reset();
 		set_clock_ms(10);
-		expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
+		r.guest.tick();
 
 		// The close really did happen on this tick -- otherwise this example is asserting the poll
 		// on an ordinary tick and saying "close path" about it.
@@ -241,7 +240,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 	});
 });
 
-describe shell_browser_answers("ShellHostUI delivering the browser host's held answers as it closes", $ {
+describe shell_browser_answers("deluge::app::Guest delivering the browser host's held answers as it closes", $ {
 
 	it("delivers them as the guest closes, after its stack's exits have run", _ {
 		// A browser leaving asks its host to stop the preview from `on_exit`, and the host holds that answer: the
@@ -250,7 +249,7 @@ describe shell_browser_answers("ShellHostUI delivering the browser host's held a
 		Rig r;
 		expect(r.open()).to_be_true();
 		set_clock_ms(10);
-		(void)r.guest.timerCallback();
+		r.guest.tick();
 		// The scene is still stacked as the close begins, so its exit runs inside the close's reset.
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		int depth_at_delivery = -1;
@@ -259,7 +258,7 @@ describe shell_browser_answers("ShellHostUI delivering the browser host's held a
 		};
 		fakelegacyui::browser_answer_deliveries = 0;
 
-		r.guest.closeNow();
+		r.guest.close_now();
 
 		expect(fakelegacyui::browser_answer_deliveries).to_equal(1);
 		expect(depth_at_delivery).to_equal(0);
@@ -269,7 +268,7 @@ describe shell_browser_answers("ShellHostUI delivering the browser host's held a
 		Rig r;
 		expect(r.open()).to_be_true();
 		set_clock_ms(10);
-		(void)r.guest.timerCallback();
+		r.guest.tick();
 		int depth_at_delivery = -1;
 		fakelegacyui::on_browser_answer_delivery = [&r, &depth_at_delivery] {
 			depth_at_delivery = static_cast<int>(r.guest.shell().stack().depth());
@@ -277,7 +276,7 @@ describe shell_browser_answers("ShellHostUI delivering the browser host's held a
 		fakelegacyui::browser_answer_deliveries = 0;
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 
-		r.guest.uisTakenDown();
+		r.guest.uis_taken_down();
 
 		expect(fakelegacyui::browser_answer_deliveries).to_equal(1);
 		expect(depth_at_delivery).to_equal(0);
@@ -285,4 +284,4 @@ describe shell_browser_answers("ShellHostUI delivering the browser host's held a
 });
 // clang-format on
 
-DELUGE_SPEC(shell_tick_polls_spec, shell_tick_polls, shell_browser_answers)
+DELUGE_SPEC(guest_tick_polls_spec, guest_tick_polls, shell_browser_answers)

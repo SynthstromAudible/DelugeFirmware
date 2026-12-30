@@ -2,12 +2,12 @@
 /// @brief A menu's setting write is an undo step: a run of turns on one setting is one step, its undo the versions of
 /// the records the writes replaced.
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
@@ -293,7 +293,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		{
 			expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 			expect(delay_type({.slot = row}, "digital")).to_be_true();
-			shellHostUI.closeNow();
+			deluge::app::guest().close_now();
 		}
 		Run remove{[&](deluge::edits::Context& ctx) {
 			deluge::edits::writes::remove_kit_row(ctx, kit, deluge::project::KitRowId{id});
@@ -332,7 +332,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		{
 			expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 			expect(delay_type(master, "analog")).to_be_true();
-			shellHostUI.closeNow();
+			deluge::app::guest().close_now();
 			deluge::ports::host_ports().writes->end_run(); // as the menu's exit ends its run
 		}
 		expect(delay_type(master, "digital")).to_be_true(); // the knob's push, at the root

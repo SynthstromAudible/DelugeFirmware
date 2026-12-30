@@ -12,11 +12,11 @@
 ///   LAYER also pass in a record count-in.
 /// - A stem export held its own UI mode, which closed every gate that asks for a mode.
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
@@ -325,7 +325,7 @@ describe midi_tap("a learned MIDI TAP command", $ {
 			rig.bind(GlobalCommand::TAP);
 			(void)deluge::ui::scenes::spec::open_menu_over_root();
 			rig.press();
-			shellHostUI.closeNow();
+			deluge::app::guest().close_now();
 			expect(playbackHandler.tap_presses()).to_equal(0);
 		});
 });
@@ -443,7 +443,7 @@ describe midi_undo("a learned MIDI UNDO and REDO command", $ {
 			rig.bind(GlobalCommand::UNDO);
 			(void)deluge::ui::scenes::spec::open_menu_over_root();
 			rig.press();
-			shellHostUI.closeNow();
+			deluge::app::guest().close_now();
 			expect(pending_of()).to_equal(Pending::None);
 		});
 });

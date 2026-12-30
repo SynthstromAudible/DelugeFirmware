@@ -1,15 +1,15 @@
 #pragma once
 
 /// @file
-/// @brief What every `ShellHostUI` spec builds on: a guest over a scene table, with the legacy fakes reset, the
+/// @brief What every `Guest` spec builds on: a guest over a scene table, with the legacy fakes reset, the
 ///        boards and profiles the drawing examples are checked at, and the helpers that read legacy's side back.
 
 #include "fake_legacy_hid.h"
 #include "fake_legacy_ui.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host_ui.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -37,10 +37,10 @@ import deluge.midi.device;
 import deluge.midi.protocol;
 import deluge.ui.gfx.grid.pad_grid;
 
-namespace shell_host_ui_rig {
+namespace guest_rig {
 
+using deluge::app::Guest;
 using deluge::app::UiHost;
-using deluge::gui::ui::ShellHostUI;
 using namespace deluge::ui::shell;
 
 inline constexpr SceneKind kBase = SceneKind::FirstApp;
@@ -216,7 +216,7 @@ private:
 /// through the pointer**: the host names the cable by its handle in `UiEvent::device`
 /// (`io/midi/device_registry.h`, faked here by `support/fake_device_registry.cpp`), and the one thing in the
 /// tree that dereferences it -- `services::MidiLearn` -- is in the closure this suite does not
-/// build. So the MIDI-learn examples (`shell_host_ui_buttons_spec.cpp`) turn the event's device back into its cable
+/// build. So the MIDI-learn examples (`guest_buttons_spec.cpp`) turn the event's device back into its cable
 /// and assert it is the address that went in, which is the whole of what this layer transports.
 alignas(alignof(std::max_align_t)) inline std::byte cable_storage[sizeof(void*) * 4]{};
 
@@ -235,7 +235,7 @@ inline deluge::midi::GroupRef fake_from() {
 	return deluge::midi::GroupRef{fake_cable(), fake_group()};
 }
 
-/// @brief A `ShellHostUI` over a four-scene table (base, over, the context menu's kind, the marker's kind),
+/// @brief A `Guest` over a four-scene table (base, over, the context menu's kind, the marker's kind),
 /// with both sets of legacy fakes reset.
 struct Rig {
 	PatternScene base{kBase};
@@ -247,17 +247,17 @@ struct Rig {
 	std::array<Scene*, kMaxSceneKinds> table{};
 	SceneRegistry reg{std::span<Scene* const>{table}};
 	deluge::app::UiHost runtime;
-	ShellHostUI guest{runtime};
+	deluge::app::Guest guest{runtime};
 
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
 		fakelegacy::reset();
 		fakelegacyui::reset();
-		guest.setOpen(true);
+		guest.set_open(true);
 	}
 	explicit Rig(const DelugeBoard& board, const BoardProfile& profile) : runtime(fill(), board, profile) {
 		fakelegacy::reset();
 		fakelegacyui::reset();
-		guest.setOpen(true);
+		guest.set_open(true);
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
@@ -279,7 +279,7 @@ struct Rig {
 	}
 
 	bool open(SceneKind k = kBase) {
-		guest.setInitialScene(SceneId{k, 0});
+		guest.set_initial_scene(SceneId{k, 0});
 		return guest.opened();
 	}
 
@@ -402,7 +402,7 @@ inline void set_clock_ms(uint32_t ms) {
 /// `timerCallback()` as the pass does. A guest that asks for nothing ends the loop early -- which is what makes "the
 /// blink froze on an idle system" a failed expectation rather than a slow test.
 /// @return The clock each callback ran at, in order; shorter than \p rounds if the chain stopped.
-inline std::vector<uint32_t> run_quiet(ShellHostUI& guest, uint32_t& now_ms, int rounds) {
+inline std::vector<uint32_t> run_quiet(deluge::app::Guest& guest, uint32_t& now_ms, int rounds) {
 	std::vector<uint32_t> fired;
 	for (int i = 0; i < rounds; i++) {
 		const int32_t in = fakelegacyui::wake_asked_ms();
@@ -412,7 +412,7 @@ inline std::vector<uint32_t> run_quiet(ShellHostUI& guest, uint32_t& now_ms, int
 		now_ms += static_cast<uint32_t>(in);
 		set_clock_ms(now_ms);
 		deluge::app::cancel_wake();
-		(void)guest.timerCallback();
+		guest.tick();
 		fired.push_back(now_ms);
 	}
 	return fired;
@@ -439,4 +439,4 @@ inline std::vector<bool> led_history(uint8_t board_led) {
 	return out;
 }
 
-} // namespace shell_host_ui_rig
+} // namespace guest_rig

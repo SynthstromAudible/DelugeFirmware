@@ -4,8 +4,8 @@
 #include "ports/guest_scenes.h"
 #include "app/composition.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "ui/shell/scene.h"
 #include "util/notify.h"
@@ -13,19 +13,19 @@
 namespace deluge::ports {
 
 bool open_guest_scene(const deluge::ui::shell::SceneId& scene) {
-	if (shellHostUI.isOpen()) {
+	if (deluge::app::guest().is_open()) {
 		const bool pushed = deluge::app::legacy_app().shell().stack().push(scene);
 		deluge::app::arm_tick_soon();
 		return pushed;
 	}
-	shellHostUI.setInitialScene(scene);
+	deluge::app::guest().set_initial_scene(scene);
 	// As every guest opens: whatever popup legacy's display holds does not stay over the scene.
 	deluge::base::notify::notice_cancel_popup();
 	if (!deluge::gui::ui::openGuest()) {
 		return false;
 	}
 	// Opened over the view with no editor: its close saves no settings and leaves the UI mode alone.
-	shellHostUI.markVisitWithoutEditor();
+	deluge::app::guest().mark_visit_without_editor();
 	return true;
 }
 

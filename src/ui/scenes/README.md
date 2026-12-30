@@ -394,7 +394,7 @@ when the browser makes it. How a request ended comes back through the scene's an
 `long_press_done`, `slice_ready`, `file_delete_done`, `preview_settled`). An answer produced while its request is still
 being performed (a refusal, a claim that ends in its first pass, the preview's stop) is held, and
 `gui::ui::pollShellBrowserHost` delivers it after the tick, so no answer reaches a scene from inside the hook that
-asked; `ShellHostUI::closeGuest` and `ShellHostUI::uisTakenDown` deliver what their stack's exits left. A new
+asked; `Guest::close` and `Guest::uis_taken_down` deliver what their stack's exits left. A new
 preview drops an older preview's held answer, which would otherwise end the new one's wait. Any other answer (an
 asynchronous load ending, the `.syx` read, the preview's load) is delivered when it arrives.
 
@@ -1190,10 +1190,8 @@ The shell's tick is described in `src/ui/shell/README.md`; what a scene needs fr
 
 ## The guest
 
-The guest is `deluge::gui::ui::ShellHostUI`, a legacy `UI` holding a `Shell` built over this
-registry. It is the seam the scenes run through while the root views are legacy `UI`s: every scene
-opens over one of them, and the guest hands that view whatever no scene claims. It lasts until the
-root views are scenes and the shell is the root (the root-view program, `docs/dev/roadmap.md`).
+The guest is `deluge::app::Guest` (`app/guest.h`), the host that ticks the one `Shell` (built over this registry)
+while scenes are open over the root scene, which takes whatever no scene claims.
 `openMenu` (`util/menu_entry.h`) is the menu's door: every entry site routes through it,
 and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 
@@ -1207,10 +1205,9 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 * **Open.** `wireShellGuestServices()` re-installs the services over the guest's shell and re-seeds
   what they borrow from legacy (the song, the knob focus, the view state) on every open, as at boot.
 * **Close.** When nothing stacked takes input — an empty stack, or only passive overlays — the
-  guest's `timerCallback` closes it. `closeGuest` clears the knob indicators, runs the note mode's
-  exit, the settings save, the drum-creator and slicer releases, and hands a still-showing knob
-  popup to legacy's display.
-* **Teardown.** `nullifyUIs` (a song load or a clear) reaches `ShellHostUI::uisTakenDown`, which resets the stack so
+  guest's tick closes it (`Guest::tick`). `Guest::close` runs the settings save, the drum-creator and slicer
+  releases and the note mode's exit, and its close hook (`Guest::CloseHook`) hands a still-showing knob popup on.
+* **Teardown.** `nullifyUIs` (a song load or a clear) reaches `Guest::uis_taken_down`, which resets the stack so
   every scene's `on_exit` runs (the recorder's take ends through `RecorderScene::taken_down`, with no notice),
   disarms the shell's working animation, releases the slicer and the drum creator, and forgets the menu's song. It
   hands no pads back, saves no settings and runs no note-mode exit, as `main`'s `nullifyUIs` does none of them.
@@ -1232,7 +1229,7 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
   `Shell::set_screensaver_idle_ms` from `pushShellScreensaver()`, which boot, a settings reset and the device port's
   store for either screensaver row call.
 * **The services** are installed by `gui/ui/shell_guest_services.cpp`, from `deluge_boot` and from
-  `ShellHostUI::opened()`.
+  `Guest::opened()`.
 * **The node ids**: `deluge_boot` calls `assigned_node_ids()` explicitly, rather than relying on the
   registry's construction reaching it first.
 * **The play-cursor flash** (`FlashStorage::flashCursor`, flash byte 36) is read where it is drawn: the device's
@@ -1265,7 +1262,7 @@ What a user can see differ from `main` today, beyond the features below that the
 | divergence | where it is recorded |
 |---|---|
 | Encoder acceleration is legacy's `EncoderAcceleration`, on a whole-millisecond clock where legacy's is finer, which caps the acceleration term. | `InputLowering::calc_next_knob_speed`, `MenuScene::apply_column_turn` |
-| For about a millisecond after the `Exit` forward empties the guest's stack, the empty stack's `NullScene` answers `GridPadClaim::All`, so a pad landing then is claimed rather than given to the root view. | `ShellHostUI::timerCallback` |
+| For about a millisecond after the `Exit` forward empties the guest's stack, the empty stack's `NullScene` answers `GridPadClaim::All`, so a pad landing then is claimed rather than given to the root view. | `Guest::tick` |
 | `openMenu` clears a kit's `affectEntire` before its `openUI`, so a refused open leaves it cleared; `main` clears after a successful `SoundEditor::setup` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`). | `gui/ui/menu_entry.cpp` |
 | The shell sends an LED only when its own record says it changed, and legacy writes LEDs behind that record, so an Off the shell never saw can go unsent; no case against `main` is known. | `src/ui/shell/leds.cpp`'s `led_send_needed` |
 | A RECORD press a scene takes never toggles recording on its release; `main` toggles on such a release within 500 ms of a RECORD tap the transport took. | `GlobalControls::tail_button_action` |

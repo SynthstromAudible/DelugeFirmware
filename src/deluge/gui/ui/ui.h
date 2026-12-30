@@ -28,11 +28,11 @@ void send_engine_decisions();
 } // namespace deluge::gui::ui
 
 namespace deluge::gui::ui {
-/// @brief Open the guest (`shellHostUI`) over the root view.
+/// @brief Open the guest (`deluge::app::guest()`) over the root view.
 /// @return Whether it opened; on a refusal whatever was current before takes focus again.
 bool openGuest();
 /// @brief The guest has left the root view: the root's focus comes back. The last step of the guest's close
-///        (`ShellHostUI::closeGuest`).
+///        (`Guest::close`).
 void guestClosed();
 /// @brief The current host's tick: the guest's while it is open over the root view, else the root view's; none
 ///        between songs.

@@ -5,15 +5,15 @@
 ///        two guards that put the guest and legacy's UI hierarchy back afterwards.
 ///
 /// Shared by `note_mode_spec.cpp` and `pad_forward_spec.cpp`, which both ask for the note modes: the menu lays its
-/// note surface while it is on the singleton guest's stack, so it has to be there -- a spec-local `ShellHostUI` would
+/// note surface while it is on the singleton guest's stack, so it has to be there -- a spec-local `Guest` would
 /// not be seen.
 
 #include "app/composition.h"
+#include "app/guest.h" // deluge::app::guest()
 #include "app/ui_host.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // nullifyUIs, openGuest
+#include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "support/root_input.h"
 
 #include "ui/scenes/menu/context.h"
@@ -45,9 +45,9 @@ struct UiStackGuard {
 /// @brief Empty the GLOBAL guest's scene stack and unset `TimerName::UI_SPECIFIC`, whichever way the
 ///        example ends.
 ///
-/// `shellHostUI` is a process singleton, so a menu an example leaves on its stack would still be
+/// `deluge::app::guest()` is a process singleton, so a menu an example leaves on its stack would still be
 /// there for the next example -- and the note modes would still see it. The timer unset is
-/// `menu_actions_spec.cpp`'s `UiSpecificTimerGuard`: `ShellHostUI::opened()` arms it.
+/// `menu_actions_spec.cpp`'s `UiSpecificTimerGuard`: `Guest::opened()` arms it.
 struct GlobalGuestGuard {
 	GlobalGuestGuard(const GlobalGuestGuard&) = delete;
 	GlobalGuestGuard& operator=(const GlobalGuestGuard&) = delete;
@@ -57,7 +57,7 @@ struct GlobalGuestGuard {
 		empty_guest_stack();
 		deluge::app::cancel_wake();
 	}
-	/// Pop every scene off `shellHostUI`'s stack, for an example that re-opens mid-way.
+	/// Pop every scene off `deluge::app::guest()`'s stack, for an example that re-opens mid-way.
 	static void empty_guest_stack() {
 		while (deluge::app::legacy_app().shell().stack().depth() > 0) {
 			deluge::app::legacy_app().shell().stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -99,7 +99,7 @@ inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Roo
 ///     installs, **without** that entry point's side effects: no kit `affectEntire` clear, no undo-log
 ///     rule, no `view.setActiveModControllableTimelineCounter`.
 ///   * `menu::assign_node_ids` has run over that one root alone, replacing any earlier assignment.
-///   * `shellHostUI`'s initial scene is `{FirstApp, node_id(node)}` and `shellHostUI.opened()` has
+///   * `deluge::app::guest()`'s initial scene is `{FirstApp, node_id(node)}` and ``Guest::opened()`` has
 ///     run: the guest's stack holds exactly the menu, because `opened()` starts a fresh stack. It also
 ///     re-wires the three guest services and arms `TimerName::UI_SPECIFIC` -- hence
 ///     `GlobalGuestGuard`. So the note modes answer the root's.
@@ -113,9 +113,9 @@ inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Roo
 	const menu::Node* const roots[] = {&node};
 	(void)menu::assign_node_ids(roots);
 	menu_scene().open(node, menu_context_at(fx, root));
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	return shellHostUI.opened();
+	return deluge::app::guest().opened();
 }
 
 /// @brief The menu open at @p root in production's shape: the instrument clip view as the root
@@ -141,7 +141,7 @@ inline bool open_note_mode_over_clip_view(SongFixture& fx, menu::MenuContext::Ro
 	const menu::Node* const roots[] = {&node};
 	(void)menu::assign_node_ids(roots);
 	menu_scene().open(node, menu_context_at(fx, root));
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
 	return deluge::gui::ui::openGuest();
 }

@@ -2,12 +2,12 @@
 /// @brief A preview scope: what a browser lands while it is open is one step when it commits, and nothing when it is
 ///        cancelled, the redo history as the browser found it.
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -283,7 +283,7 @@ describe preview_scope("a preview scope", ${
 	it("opens its own steps over the view, and no other kind", _ {
 		SynthRig r;
 		BrowserUp browser;
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();

@@ -9,12 +9,12 @@
 /// transition record after each tick as the guest's timer does.
 
 #include "app/composition.h"
+#include "app/guest.h"
 #include "app/root_view.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // currentUIMode
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
@@ -228,7 +228,7 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		on_lpf_freq(fx.clip);
-		shellHostUI.refreshRootFacts();
+		deluge::app::guest().refresh_root_facts();
 		expect(menu_scene().menu_context().root_greyout).to_equal(MenuContext::RootGreyout::Nothing);
 		expect(deluge::ui::scenes::root_facts_of(deluge::app::legacy_app().shell().stack()).automation_editor).to_equal(true);
 		deluge::ui::test::root_input::tick();
@@ -244,7 +244,7 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		shellHostUI.refreshRootFacts();
+		deluge::app::guest().refresh_root_facts();
 		const MenuContext& ctx = menu_scene().menu_context();
 		expect(std::to_underlying(ctx.root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
 		expect(ctx.root_greyout).to_equal(MenuContext::RootGreyout::InstrumentClip);

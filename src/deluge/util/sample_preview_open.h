@@ -25,8 +25,8 @@
 
 namespace deluge::gui::ui {
 
-/// @brief Whether the guest is the current UI and, at its last tick, its frontmost scene was the ported sample
-///        browser, one of its folder menus or the slicer. Read on the audio tier.
+/// @brief Whether the guest is open and, at its last tick, its frontmost scene was the sample browser, one of its
+///        folder menus or the slicer. Read on the audio tier.
 bool samplePreviewUIOpen();
 
 } // namespace deluge::gui::ui

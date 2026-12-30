@@ -17,14 +17,14 @@ import deluge.midi.device;
 /// guest reaches there, the same arrangement as `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID
 /// buffers) and `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records
 /// that it was called and does nothing else, which is what makes them observable: a spec can assert that
-/// `ShellHostUI::exitUI` closed the guest, which is a fact about `guestClosed` and cannot be seen from inside the
+/// `Guest::exit` closed the guest, which is a fact about `guestClosed` and cannot be seen from inside the
 /// shell.
 ///
 /// It also defines `deluge::ui::scenes::scene_registry()`, for the same reason and not the same shape:
-/// `shell_host_ui.cpp` defines the one `shellHostUI` global over the application's real scene table,
+/// `app/ui_host.cpp` builds the firmware's one `deluge::app::ui_host()` over the application's real scene table,
 /// and that table odr-uses every scene -- the whole `deluge_ui_scenes` closure this suite does
-/// not build. The fake returns an empty registry, so the global exists and is inert; every example
-/// builds its own `ShellHostUI` over its own table.
+/// not build. The fake returns an empty registry, so that host is inert; every example
+/// builds its own `Guest` over its own table.
 /// @brief Legacy's audio-sample counter, which `deluge::app::UiHost::now_ms()` reads at 44 samples a millisecond.
 /// Defined
 ///        here, as the engine that counts it is not built: a spec sets it, and `reset()` puts it back to 0.
@@ -75,7 +75,7 @@ extern int service_wirings;
 extern int root_fact_refreshes;
 /// @brief How many times `deluge::gui::ui::dispatchMenuTransitions()` was called: the poll of the menu's transition
 ///        record. The real one reads the menu scene and drives the automation view, neither of which this suite builds;
-///        what is left to assert here is that `ShellHostUI::timerCallback` polls, once per tick, on every path through
+///        what is left to assert here is that `Guest::tick` polls, once per tick, on every path through
 ///        it, and after `Shell::tick`.
 extern int transition_dispatches;
 

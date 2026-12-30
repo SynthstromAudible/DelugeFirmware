@@ -23,11 +23,11 @@
 #include "gui/ui/root_knobs.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/guest.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
@@ -251,8 +251,8 @@ void dispatchMenuTransitions() {
 	}
 	runTransition(*t);
 	// Not for a guest an action of this tick has already put behind a legacy UI.
-	if (shellHostUI.isOpen()) {
-		shellHostUI.refreshRootFacts();
+	if (deluge::app::guest().is_open()) {
+		deluge::app::guest().refresh_root_facts();
 	}
 }
 
@@ -270,7 +270,7 @@ std::optional<ActionResult> forwardAutomationButton(deluge::ui::shell::ButtonId 
 	if (b == ButtonId::Clip) {
 		if (on) {
 			clipOnParam(*param, clipMinder);
-			shellHostUI.refreshRootFacts();
+			deluge::app::guest().refresh_root_facts();
 		}
 		return ActionResult::DEALT_WITH;
 	}
@@ -312,7 +312,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId b,
 					open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 				}
 			}
-			shellHostUI.refreshRootFacts();
+			deluge::app::guest().refresh_root_facts();
 		}
 		return ActionResult::DEALT_WITH;
 	}
@@ -322,7 +322,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId b,
 		                                  && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning);
 		if (on && !engine && (deluge::ports::view::none_held() || rowEditorAuditioning)) {
 			// Closed before the root changes: `change_root` drops every UI above the root without its close.
-			shellHostUI.closeNow();
+			deluge::app::guest().close_now();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
 				(void)change_root(deluge::ui::scenes::root_kind::kArranger);
 			}

@@ -16,8 +16,7 @@
  */
 
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
+#include "app/guest.h"
 #include "ports/browser_host.h"
 #include "ports/clip_edits.h"
 #include "ports/sample_visit.h"
@@ -78,7 +77,7 @@ bool openShellDrumCreator(InstrumentClip* clip, SoundDrum* drum, bool undo_on_ba
 	creatorDrum = drum;
 	creatorUndoesOnBack = undo_on_back;
 	// Legacy opens the browser over the clip view with no editor; its exit leaves the UI mode alone.
-	shellHostUI.markVisitWithoutEditor();
+	deluge::app::guest().mark_visit_without_editor();
 	// The browser is pushed from the menu's next render, after this returns; `enterDrumCreator` opens it with no
 	// `beginScreen`, so the file selector's own blink is never armed.
 	deluge::ports::setShellBrowserFromDrumCreator(true);
@@ -95,7 +94,7 @@ bool openShellDrumRecorder(InstrumentClip* clip) {
 	// And should the recorder refuse, the fallback's file selector, whose browser legacy opens on the new drum.
 	landMenuOnFileSelectorIfRecorderRefuses();
 	// Legacy opens the recorder over the clip view with no editor; the take's end leaves the UI mode alone.
-	shellHostUI.markVisitWithoutEditor();
+	deluge::app::guest().mark_visit_without_editor();
 	return true;
 }
 

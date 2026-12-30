@@ -11,9 +11,9 @@
 /// neuters are in the ledger.
 
 #include "app/composition.h"
+#include "app/guest.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
@@ -178,7 +178,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		actionLogger.deleteAllLogs();
 		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
-		shellHostUI.closeNow();
+		deluge::app::guest().close_now();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 	});
 
@@ -199,7 +199,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	it("sends as the guest opens and closes", _ {
 		World w;
 		expect(steps_after(false, [&] { (void)deluge::ui::scenes::spec::open_menu_over_root(); })).to_equal(false);
-		expect(steps_after(true, [&] { shellHostUI.closeNow(); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::guest().close_now(); })).to_equal(true);
 	});
 
 	it("sends with change_root, seat_root and seat_root_beneath", _ {
@@ -237,7 +237,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		// Its close hands the board back to the root, whose decision it is again.
 		expect(steps_after(true, [&] { deluge::app::legacy_app().shell().stack().pop(); })).to_equal(true);
 		GlobalGuestGuard::empty_guest_stack();
-		shellHostUI.closeNow();
+		deluge::app::guest().close_now();
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
 		    .to_equal(0);
 	});

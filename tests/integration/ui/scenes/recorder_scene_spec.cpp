@@ -25,6 +25,7 @@
 ///       `marker_scene_spec.cpp` run under.
 
 #include "app/composition.h"
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/strings.h"
@@ -33,7 +34,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/board.h"
@@ -712,7 +712,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			}
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
-		expect(shellHostUI.isOpen()).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		expect(menu_scene().state().depth).to_equal(0);
 		expect(menu_scene().state().path[0]).to_equal(&menu::nodes::file0_selector);
 		// The leaf's hook asked for the browser, which the menu's next render pushes.
@@ -763,10 +763,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(recorder_scene().last_enter_refused()).to_be_false();
 		// The take ends from outside (its `on_exit` ends it and keeps its file); the menu resumes and goes up, out.
 		(void)deluge::app::legacy_app().shell().stack().remove(kRecorderSceneKind);
-		for (int32_t i = 0; i < 8 && shellHostUI.isOpen(); i++) {
+		for (int32_t i = 0; i < 8 && deluge::app::guest().is_open(); i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(menu_scene().state().path[0]).not_().to_equal(&menu::nodes::file0_selector);
 		nullifyUIs();
 	});
@@ -868,12 +868,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			expect(deluge::gui::ui::openMenu(k.song.clip, 0, false, false, false, false,
 			                                      deluge::gui::ui::MenuNode::Osc0Recorder))
 			    .to_be_true();
-			for (int32_t i = 0; i < 8 && shellHostUI.isOpen(); i++) {
+			for (int32_t i = 0; i < 8 && deluge::app::guest().is_open(); i++) {
 				deluge::ui::test::root_input::tick();
 			}
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
-		expect(shellHostUI.isOpen()).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		nullifyUIs();
 	});
 
