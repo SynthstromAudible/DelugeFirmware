@@ -1915,7 +1915,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 		order.push_back(output);
 	}
 	const auto relink = [&](const std::vector<Output*>& outputs) {
-		Output** at = &ctx.song.live.media.first_output;
+		Output** at = ctx.song.live.media.first_output.link();
 		for (Output* output : outputs) {
 			*at = output;
 			at = &output->next;

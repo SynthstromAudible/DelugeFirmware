@@ -22,8 +22,15 @@ import std.compat;
 /// @brief Begin a structural edit: the host excludes the render (unless the caller is the render itself) for a kind of
 /// edit whose container the render reads in place; supplied by the host at link time.
 /// @param kind What is edited: a deluge::project::ModelEdit.
+/// @param file The source file that opened the edit (__builtin_FILE() at the guard): a record edit's hold is timed
+///             under it and @p line; any other kind's site is ignored. The device keeps no site, so takes neither.
+/// @param line The source line that opened it.
 /// @return Whether it excluded, and so must be exited.
+#ifdef DELUGE_HOST
+extern "C" bool deluge_model_edit_enter(uint8_t kind, const char* file, uint32_t line) noexcept;
+#else
 extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept;
+#endif
 
 /// @brief End an edit begun by deluge_model_edit_enter, and its exclusion if @p entered.
 extern "C" void deluge_model_edit_exit(bool entered) noexcept;
@@ -52,7 +59,6 @@ enum class ModelEdit : uint8_t {
 	              ///< between them
 	NodesAtIndex, ///< an insert or erase at an index on an automation node vector: the index was worked out before
 	              ///< the op, so the op belongs inside a compound edit (NodeKernel) that spans both
-	Topology,     ///< one op on a vector of the song's topology (an output's clip instances)
 	LaneNodes,    ///< one op on an automation lane's node vector
 	Records,      ///< a record store's map (the owners' records, the baselines tables), a baselines table written in
 	              ///< place, or the topology's track list
@@ -65,13 +71,25 @@ enum class ModelEdit : uint8_t {
 /// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container. The host
 /// decides, by its kind, whether the render must be held off for it: on the device the render preempts every other
 /// context at any instruction, so a container it reads in place must not be seen half edited. Guards nest: a compound
-/// edit holds one across all its steps.
+/// edit holds one across all its steps. A record edit's hold is timed, on the host under the source line that opened
+/// it.
 class EditGuard {
 public:
-	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes) noexcept
-	    : entered_(deluge_model_edit_enter(static_cast<uint8_t>(kind))) {
-		deluge_model_note_structural_edit(static_cast<uint8_t>(kind));
+	// The site is the caller's file and line (__builtin_FILE and __builtin_LINE: std::source_location's per-site
+	// record would also keep the enclosing function's name), and on the host only: the device image's SRAM spares
+	// neither the file names nor the arguments at every guard. Which kinds are timed under it, the host decides.
+#ifdef DELUGE_HOST
+	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes, const char* file = __builtin_FILE(),
+	                   uint32_t line = __builtin_LINE()) noexcept
+	    : entered_(deluge_model_edit_enter(std::to_underlying(kind), file, line)) {
+		deluge_model_note_structural_edit(std::to_underlying(kind));
 	}
+#else
+	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes) noexcept
+	    : entered_(deluge_model_edit_enter(std::to_underlying(kind))) {
+		deluge_model_note_structural_edit(std::to_underlying(kind));
+	}
+#endif
 	~EditGuard() { deluge_model_edit_exit(entered_); }
 	EditGuard(const EditGuard&) = delete;
 	EditGuard& operator=(const EditGuard&) = delete;

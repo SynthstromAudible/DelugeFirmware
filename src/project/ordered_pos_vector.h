@@ -42,18 +42,14 @@ namespace deluge::project {
 /// (model_out_of_memory()).
 ///
 /// Every structural edit (insert, erase, reorder, reallocate, hand-over) runs under an EditGuard: the render walks
-/// these vectors (a clip's note rows, a row's notes, automation nodes, an output's clip instances).
+/// these vectors (a clip's note rows, a row's notes, automation nodes).
 template <typename T, auto keyMember = &T::pos>
 requires std::is_member_pointer_v<decltype(keyMember)>
 class OrderedPosVector {
 	static constexpr bool keyIsWritable = std::is_member_object_pointer_v<decltype(keyMember)>;
-	/// What an edit reports: an element type that sets kTopologyElement (the clip instance) is part of the song's
-	/// topology, and one that sets kLaneNode (an automation node) is a lane's.
+	/// What an edit reports: an element type that sets kLaneNode (an automation node) is a lane's.
 	static consteval ModelEdit editKind() {
-		if constexpr (requires { T::kTopologyElement; }) {
-			return ModelEdit::Topology;
-		}
-		else if constexpr (requires { T::kLaneNode; }) {
+		if constexpr (requires { T::kLaneNode; }) {
 			return ModelEdit::LaneNodes;
 		}
 		else {
@@ -64,9 +60,6 @@ class OrderedPosVector {
 	/// What an insert or erase at a caller's index reports: an element type that sets kIndexedEditsAreCompound (the
 	/// automation node) has its index ops checked for an enclosing compound edit.
 	static constexpr ModelEdit kAtIndex = requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NodesAtIndex : kEdit;
-	/// What a change of storage alone (a reserve) reports: the probe still hears of it, since the elements may move,
-	/// but the elements and their order stay, so it is no change of the topology.
-	static constexpr ModelEdit kStorageEdit = kEdit == ModelEdit::Topology ? ModelEdit::Nodes : kEdit;
 
 public:
 	OrderedPosVector() = default;
@@ -154,7 +147,7 @@ public:
 	/// @param numAdditionalElementsNeeded Number of extra elements to make room for.
 	/// @return Success, or AllocError::OUT_OF_MEMORY.
 	std::expected<void, AllocError> reserveExtra(int32_t numAdditionalElementsNeeded) {
-		EditGuard guard{kStorageEdit};
+		EditGuard guard{kEdit};
 		try {
 			elements_.reserve(elements_.size() + numAdditionalElementsNeeded);
 		} catch (...) {

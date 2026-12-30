@@ -27,12 +27,13 @@
 #include <cstdint>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "cppspec.hpp"
 
 namespace {
 
-/// How many spans @p site has recorded so far.
+/// How many spans the site @p site has recorded so far, over each source line it was opened at.
 uint32_t span_count(const char* site) {
 	static std::string_view wanted;
 	static uint32_t found;
@@ -40,7 +41,7 @@ uint32_t span_count(const char* site) {
 	found = 0;
 	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& each) {
 		if (std::string_view{each.name} == wanted) {
-			found = each.count;
+			found += each.count;
 		}
 	});
 	return found;
@@ -61,25 +62,20 @@ describe model_edit_span("the app's model edit hooks", ${
 	it("leaves the render live through a lane or param-store edit", _ {
 		for (const ModelEdit kind : {ModelEdit::NodeKernel, ModelEdit::NodesAtIndex, ModelEdit::LaneNodes, ModelEdit::ParamStore}) {
 			const int32_t depth = deluge_audio_excluded_depth();
-			const uint32_t spans = span_count("edit:nodes") + span_count("edit:topology");
+			const uint32_t spans = span_count("edit:nodes");
 			{
 				const EditGuard guard{kind};
 				expect(deluge_audio_excluded_depth()).to_equal(depth);
 			}
-			expect(span_count("edit:nodes") + span_count("edit:topology")).to_equal(spans);
+			expect(span_count("edit:nodes")).to_equal(spans);
 		}
 	});
 
-	it("holds the render off through a note, topology or record edit, timed under its site", _ {
+	it("holds the render off through a note or record edit, timed under its site", _ {
 		const uint32_t nodes = span_count("edit:nodes");
-		const uint32_t topology = span_count("edit:topology");
 		const int32_t depth = deluge_audio_excluded_depth();
 		{
 			const EditGuard guard{ModelEdit::Nodes};
-			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
-		}
-		{
-			const EditGuard guard{ModelEdit::Topology};
 			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
 		}
 		const uint32_t records = span_count("edit:records");
@@ -88,8 +84,11 @@ describe model_edit_span("the app's model edit hooks", ${
 			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
 		}
 		expect(span_count("edit:nodes")).to_equal(nodes + 1);
-		expect(span_count("edit:topology")).to_equal(topology + 1);
 		expect(span_count("edit:records")).to_equal(records + 1);
+	});
+
+	it("names no topology edit", _ {
+		expect(std::to_underlying(ModelEdit::RowRecord)).to_equal(6);
 	});
 
 	it("names a nest by its outermost guard", _ {

@@ -30,6 +30,7 @@
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
@@ -176,6 +177,7 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
 	// The render reads a row only as its clip published it (model/note/row_publication.h)
 	const uint32_t render_row_reads = deluge::render_row_read_faults();
+	const deluge::RenderReads render_reads = deluge::render_reads();
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
 	// Nor the song's settings: only as the song published them (model/song/settings_publication.h)
@@ -266,6 +268,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (row_reads != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// The render's reads of clip fields, clip lists and outputs over the file (util/render_model_writes.h): reported,
+	// not judged, until the waves that move them gate them at zero
+	const deluge::RenderReads reads_after = deluge::render_reads();
+	std::printf("RENDER-READS %s clip_fields=%u clip_lists=%u outputs=%u\n", id,
+	            static_cast<unsigned>(reads_after.clip_fields - render_reads.clip_fields),
+	            static_cast<unsigned>(reads_after.clip_lists - render_reads.clip_lists),
+	            static_cast<unsigned>(reads_after.outputs - render_reads.outputs));
 	deluge::set_settings_read_hook(nullptr);
 	const uint32_t settings_reads = deluge::render_settings_read_faults() - render_settings_reads;
 	std::printf("RENDER-SETTINGS-READ %s n=%u\n", id, static_cast<unsigned>(settings_reads));
@@ -293,6 +302,21 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (declined != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// Each hold of the render the file made, under its site: the inventory later plans burn down (informational)
+	static const char* hold_id;
+	hold_id = id;
+	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& site) {
+		if (site.file != nullptr) {
+			std::printf("HOLD-SITE %s site=%s at=%s:%u count=%u longest_us=%u\n", hold_id, site.name, site.file,
+			            static_cast<unsigned>(site.line), static_cast<unsigned>(site.count),
+			            static_cast<unsigned>(site.longestUs));
+		}
+		else {
+			std::printf("HOLD-SITE %s site=%s at=- count=%u longest_us=%u\n", hold_id, site.name,
+			            static_cast<unsigned>(site.count), static_cast<unsigned>(site.longestUs));
+		}
+	});
+	std::printf("HOLD-SITE-DROPPED %s n=%u\n", id, static_cast<unsigned>(deluge::playback::MaskedSpan::droppedSites()));
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }
