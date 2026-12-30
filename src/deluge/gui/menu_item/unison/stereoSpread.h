@@ -52,8 +52,8 @@ public:
 		}
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		// No unison in the physical mode yet (Sound::setSynthMode())
-		return !synth_mode::usesPhysicalModels(static_cast<Sound*>(modControllable)->synthMode);
+		// No unison in the modes whose engine owns the voice's state (physical, keos — Sound::setSynthMode())
+		return synth_mode::allowsUnison(static_cast<Sound*>(modControllable)->synthMode);
 	}
 	// Not a "-" either, so with all three gone the chained VOICE menus (voiceMenuGroup) skip the UNISON page
 	[[nodiscard]] bool hideWhenIrrelevant() const override { return true; }

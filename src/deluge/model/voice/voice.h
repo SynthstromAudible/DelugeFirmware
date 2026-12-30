@@ -195,9 +195,10 @@ private:
 	                                      bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
 	                                      const int32_t* amplitudesAtEnd);
 
-	/// SynthMode::KEOS: render the Keos engine's voice into @p oscBuffer, as renderPhysical() does its exciters. In
-	/// voice_keos.cpp
-	[[gnu::noinline]] void renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
+	/// SynthMode::KEOS: render the Keos engine's voice into @p oscBuffer, as renderPhysical() does its exciters.
+	/// @p stereo: the buffer is interleaved stereo (the engine's width side pair renders per channel) — the voice's
+	/// keosWide gate in Voice::render decides it. In voice_keos.cpp
+	[[gnu::noinline]] void renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereo,
 	                                  bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
 	                                  const int32_t* amplitudesAtEnd);
 

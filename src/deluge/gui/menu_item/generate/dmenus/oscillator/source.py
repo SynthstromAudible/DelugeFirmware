@@ -316,18 +316,10 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
-                "keosRingAmtMenu",
-                ["{name}", "params::LOCAL_KEOS_RING_AMT"],
+                "keosWidthMenu",
+                ["{name}", "params::LOCAL_KEOS_WIDTH"],
                 None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_RING_AMT",
-                available_when="Synth mode is KEOS",
-            ),
-            Menu(
-                "patched_param::IntegerKeos",
-                "keosRingRateMenu",
-                ["{name}", "params::LOCAL_KEOS_RING_RATE"],
-                None,
-                name="STRING_FOR_PARAM_LOCAL_KEOS_RING_RATE",
+                name="STRING_FOR_PARAM_LOCAL_KEOS_WIDTH",
                 available_when="Synth mode is KEOS",
             ),
             Menu(

@@ -144,8 +144,6 @@ enum Local : ParamType {
 	                        ///< before the filter. Its level, 0..127 (0 off — the module is skipped entirely, zero CPU)
 	LOCAL_KEOS_UNISON_DETUNE, ///< The copy's static detune, 0..127 mapping to 0..50 cents
 	LOCAL_KEOS_UNISON_HAAS,   ///< The copy's Haas delay, 0..127 mapping to 0..1 ms
-	LOCAL_KEOS_RING_AMT,      ///< The ring modulator's depth on osc 1, 0..127 (0 dry — the engine skips the ring)
-	LOCAL_KEOS_RING_RATE,     ///< The ring's frequency, 0..127 mapping to 0.5 Hz .. 2 kHz (log)
 	LOCAL_KEOS_SUB_SHAPE,     ///< The sub's wavetable position, 0..5 — six equal regions of the knob
 	LOCAL_KEOS_KEY_FOLLOW,    ///< How much the played note opens the cutoff, 0..127 (max: +36 semitones at the top)
 	LOCAL_KEOS_OCTAVE,        ///< The main osc's octave shift: -2..+2, five regions of the knob (centre = 0)
@@ -153,6 +151,7 @@ enum Local : ParamType {
 	LOCAL_KEOS_UNI_OCT,       ///< The unison copy's octave: -1, 0 or +1, three regions of the knob (centre = 0)
 	LOCAL_KEOS_UNI_SHAPE,     ///< The unison copy's ladder offset from osc 1's shape: -256..+256 (centre = 0)
 	LOCAL_KEOS_ANALOG,        ///< Per-note random detune: each note sits up to +-10 cents off (0 = perfect pitch)
+	LOCAL_KEOS_WIDTH,         ///< Stereo width: a wide +-8-cent pair of osc 1 rides over the filtered core (0 = mono)
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,

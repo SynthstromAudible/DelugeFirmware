@@ -1,7 +1,7 @@
 /* The Keos synth engine, ported lighter into the Deluge (the user's own Keos code).
  *
  * A float32 spectral-hybrid voice: one wavetable oscillator with a 256-step shape morph, a sub oscillator and an
- * LFSR noise, oscillator character (wavefold / tanh drive / ring mod), a multi-mode TPT state-variable filter
+ * LFSR noise, oscillator character (wavefold / tanh drive), a multi-mode TPT state-variable filter
  * (LP12 / LP24 / BP / HP) with its own envelope and key follow, and the "air" exciter — a saturated high-pass tap
  * mixed back over the top end. Float32, no libm (fastmath.h), no Deluge dependencies, so it builds and renders on
  * the host.
@@ -27,11 +27,9 @@ struct KeosParams {
 	uint8_t o1_level;  // 0..127
 	uint8_t o1_phase;  // 0..255: the note starts 0..360 degrees in
 	uint8_t o1_pan;    // 0..127, 64 the centre
-	// Oscillator 1's character, before the sum: folded, driven, ring-modulated
-	uint8_t o1_fold;    // 0..127 (0 off)
-	uint8_t o1_drive;   // 0..127 (0 off)
-	uint8_t o1_ring_rt; // 0..127: the ring's frequency, 0.5 Hz .. 2 kHz (log)
-	uint8_t o1_ring_am; // 0..127: the ring's depth (0 off; 127: pure ring, no dry)
+	// Oscillator 1's character, before the sum: folded, driven
+	uint8_t o1_fold;  // 0..127 (0 off)
+	uint8_t o1_drive; // 0..127 (0 off)
 	// The sub oscillator and the noise
 	uint8_t sub_lvl;   // 0..127 (0 off)
 	int8_t sub_oct;    // -2 .. 0: octaves below the note
@@ -64,6 +62,13 @@ struct KeosParams {
 	int16_t uni_shape;  // -256..+256: the copy's ladder offset from o1's shape (0 the same shape)
 	// The per-note analog character: every note gets a fixed random detune, shared by all its oscillators
 	uint8_t analog; // 0..127: the detune's range, +-0..10 cents (0 perfect pitch)
+	// The stereo width: two clean copies of osc 1 at +-8 cents ride ON TOP of the filtered core (post-filter,
+	// post-exciter — the "airy" side), one per channel, so the image opens up without touching the core's
+	// character. The side reads are nearest-entry (no interpolation lerp — the core keeps the full linear read):
+	// the side pair is a quiet overlay, and on the Cortex-A9 its lerp chains cost about half the default patch.
+	// 0 skips the module entirely (mono, zero cost); the Deluge's voice only renders stereo when this is up,
+	// so a width-0 patch is bit-identical to the old mono render.
+	uint8_t width; // 0..127: the side pair's level, up to 1x o1's level per channel (0 = mono)
 };
 
 /// One note's persistent state. The render writes the phases, the feedback register and the filters' state
@@ -75,7 +80,6 @@ struct KeosVoice {
 	float val, fval;      // amp / filter envelope values
 	float ph1;            // the oscillator's phase, in turns
 	float phs;            // the sub oscillator's phase
-	float phr1;           // the ring modulator's phase
 	uint32_t lfsr;        // the noise's xorshift state
 	float analogOct;      // the note's fixed random detune, in octaves (set at noteOn; 0 perfect pitch)
 	float s1, s2, up;     // filter stage A
@@ -87,6 +91,9 @@ struct KeosVoice {
 	float uniLfo;
 	float uniDly[48];
 	uint8_t uniDlyIdx;
+	// The stereo width's side pair: two clean copies of o1's phase, in turns. Only advanced while a stereo
+	// render runs with width > 0; noteOn resets them in step with o1.
+	float phWL, phWR;
 };
 
 /// Build the shared tables (the MIDI->Hz table, the filter's tan table, the wavetable ladder) for a sample
@@ -105,8 +112,10 @@ void noteOff(KeosVoice* v);
 void render(KeosVoice* v, const KeosParams& p, int numSamples, float* outL, float* outR);
 
 /// The same render collapsed to mono into @p out (@p numSamples floats): the two pan gains averaged, (gl+gr)/2,
-/// which is exactly what a (L+R)/2 downmix of @c render yields. The Deluge's voice uses this — KEOS pins unison
-/// to 1 and pans at the sound level, so the stereo split would be wasted work. Accumulates (+=) like @c render.
+/// which is exactly what a (L+R)/2 downmix of @c render yields. The Deluge's voice uses this whenever it renders
+/// mono — width 0, or a mono output (speaker-only) — where the stereo split and the width's side pair would be
+/// wasted work; it skips the side pair entirely, so a width-0 voice is bit-identical here and in @c render.
+/// Accumulates (+=) like @c render.
 void renderMono(KeosVoice* v, const KeosParams& p, int numSamples, float* out);
 
 /// One cycle of a wavetable shape, phase 0..1: the UI's wave strip. Returns about +-1.

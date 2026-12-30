@@ -212,11 +212,10 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	case params::LOCAL_KEOS_UNISON_MIX:
 	case params::LOCAL_KEOS_UNISON_DETUNE:
 	case params::LOCAL_KEOS_UNISON_HAAS:
-	case params::LOCAL_KEOS_RING_AMT: // the ring's depth: 0 = dry
-	case params::LOCAL_KEOS_RING_RATE:
 	case params::LOCAL_KEOS_KEY_FOLLOW:
 	case params::LOCAL_KEOS_UNI_DRIFT:
 	case params::LOCAL_KEOS_ANALOG:   // the per-note detune's range: 0 = perfect pitch
+	case params::LOCAL_KEOS_WIDTH:    // the stereo width's amount: 0 = mono (today's tight sound)
 	case params::GLOBAL_KEOS_LIMITER: // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
 		return std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824);
 

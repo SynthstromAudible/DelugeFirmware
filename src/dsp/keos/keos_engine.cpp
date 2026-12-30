@@ -392,6 +392,34 @@ inline float wtReadW(const WtSetup& s, float ph) {
 	return (a0 + (a1 - a0) * s.fr) * (1.0f / 30000.0f);
 }
 
+/* Render-internal read: every phase the sample loop feeds this is provably 0..1 (noteOn starts them at
+ * o1_phase/256 or 0, every increment is > 0, and each wrap keeps [0,1) on both the -= 1.0f and the floor path),
+ * so pos = ph*256 is 0..256 and never negative — the negative-phase wrap wtReadW carries is dead here. Identical
+ * arithmetic, one compare+branch fewer per read (the render does 1-5 reads per sample). */
+inline float wtReadWRender(const WtSetup& s, float ph) {
+	float pos = ph * 256.0f;
+	int i0 = (int)pos;
+	float fp = pos - (float)i0;
+	int i1 = (i0 + 1) & 255;
+	float a0 = s.w0[i0] + (s.w0[i1] - s.w0[i0]) * fp;
+	float a1 = s.w1[i0] + (s.w1[i1] - s.w1[i0]) * fp;
+	return (a0 + (a1 - a0) * s.fr) * (1.0f / 30000.0f);
+}
+
+/* The side pair's read: the same pitch, detune and shape morph as wtReadWRender, but nearest-entry — the
+ * interpolation lerp (two more loads, an int->float convert and three flops on the dependent path) is dropped.
+ * The side pair is a quiet overlay whose level is the WIDTH knob's, while on the Cortex-A9 every read's lerp
+ * chain is a ~30-cycle dependent VFP chain — two of them per sample cost about half the whole default patch.
+ * Reading the nearest entry keeps the ensemble width at roughly a third of that price; the core oscillator
+ * keeps the full linear read, so the sound's centre stays exactly as it was. ph is 0..1, so ph*256 is 0..256
+ * and the index is 0..255 — no wrap, no mask. */
+inline float wtReadWSide(const WtSetup& s, float ph) {
+	int i0 = (int)(ph * 256.0f);
+	float a0 = s.w0[i0];
+	float a1 = s.w1[i0];
+	return (a0 + (a1 - a0) * s.fr) * (1.0f / 30000.0f);
+}
+
 /* one wavetable read from scratch (the public wtRead and any one-off caller): sh is the ladder position 0..511 */
 float wtSample(float sh, float ph) {
 	return wtReadW(wtSetup(sh), ph);
@@ -507,13 +535,12 @@ void noteOn(KeosVoice* v, const KeosParams& p, int note, int vel) {
 	v->fstage = ST_ATT;
 	v->val = 0.0f;
 	v->fval = 0.0f;
-	// the phases start where the patch says; the sub and ring start empty
+	// the phases start where the patch says; the sub starts empty
 	float ph1 = (float)p.o1_phase * (1.0f / 256.0f);
 	if (ph1 >= 1.0f)
 		ph1 -= 1.0f;
 	v->ph1 = ph1;
 	v->phs = 0.0f;
-	v->phr1 = 0.0f;
 	v->lfsr = (uint32_t)v->note * 2654435761u + 0x1234ABCDu; // nonzero: the xorshift never sticks at zero
 	if (v->lfsr == 0)
 		v->lfsr = 1u;
@@ -532,6 +559,8 @@ void noteOn(KeosVoice* v, const KeosParams& p, int note, int vel) {
 	v->uniLfo = 0.0f;
 	v->uniDlyIdx = 0;
 	memset(v->uniDly, 0, sizeof(v->uniDly));
+	// the stereo width's side pair starts in step with o1 too (deterministic per note)
+	v->phWL = v->phWR = ph1;
 }
 
 void noteOff(KeosVoice* v) {
@@ -565,8 +594,7 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	// ---- per-block setup: everything the sample loop reads, computed once ----
 	// The per-note analog detune: this note's fixed random offset (set at noteOn), shared by every pitched
 	// oscillator below — chords shimmer, single notes feel alive. Byte 0: the exact table entry, no exp2f,
-	// bit-identical to before the feature existed. The ring (absolute Hz) and the cutoff (absolute semitones)
-	// correctly stay put.
+	// bit-identical to before the feature existed. The cutoff (absolute semitones) correctly stays put.
 	const bool anaOn = v->analogOct != 0.0f;
 	const float f0 = anaOn ? g_freq[clampNote(v->note)] * fm_exp2f(v->analogOct) : g_freq[clampNote(v->note)];
 	const float inc1 = f0 * fm_exp2f((float)p.o1_octave) / fsf;
@@ -579,9 +607,6 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	// the character
 	const float fc1 = (float)p.o1_fold * (1.0f / 127.0f);
 	const float fd1 = p.o1_drive ? 1.0f + (float)p.o1_drive * (3.0f / 127.0f) : 0.0f;
-	const float ra1 = fm_clampf((float)p.o1_ring_am * (1.0f / 127.0f), 0.0f, 1.0f);
-	const float ri1 = ra1 > 0.0f ? 0.5f * fm_exp2f((float)p.o1_ring_rt * (11.97f / 127.0f)) / fsf : 0.0f;
-	const bool wrapR = ri1 < 1.0f;
 
 	// the sub and the noise
 	const int so = clampI((int)p.sub_oct, -2, 0);
@@ -680,10 +705,35 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	// the drift LFO's rate: ~0.05..13 Hz (log), byte 63 the legacy 0.8 Hz centre — exp2f(0) is exactly 1, so the
 	// centre reproduces the old hardcoded rate bit-exactly; only while the module runs
 	const float driftInc = uniOn ? 0.8f * fm_exp2f(((float)p.uni_drift - 63.0f) * (8.0f / 127.0f)) / fsf : 0.0f;
+	// The drift LFO is evaluated once per block, not per sample: at 0.05..13 Hz its argument moves at most ~0.037
+	// turns across a 128-sample block (~2.9 ms), so the +-0.4% detune it produces is constant to far below a
+	// rounding error over the block — holding it is inaudible, and it takes the per-sample sin (~40 cycles on the
+	// Cortex-A9), its phase advance and the increment's multiply out of the sample loop. The LFO's phase keeps
+	// advancing across blocks, so the drift's long-term motion is unchanged.
+	float driftMod = 0.0f;
+	if (uniOn) {
+		driftMod = 0.004f * fm_sin_turns(v->uniLfo);
+		v->uniLfo += driftInc * (float)numSamples;
+		while (v->uniLfo >= 1.0f)
+			v->uniLfo -= 1.0f;
+	}
+	const float uniIncDrift = uniOn ? uniInc2 * (1.0f + driftMod) : 0.0f;
 	// the copy's wavetable: o1's shape shifted by UNI SHAPE (0 = the same shape as o1 — the same table pair and
 	// lerp weight, bit-identical to ws1). A shape-shifted copy is what makes the mix read as a supersaw. Only
 	// while the module runs; one wtSetup per block, zero extra flops per sample.
 	const WtSetup wsU = uniOn ? wtSetup(fm_clampf(sh1 + (float)p.uni_shape, 0.0f, 511.0f)) : ws1;
+
+	// the stereo width: two clean copies of o1, +-8 cents, riding ON TOP of the filtered core (post-filter,
+	// post-exciter — the "airy" side). They read o1's shape (ws1) with no character, like the unison copy, and
+	// their increments derive from inc1, so they follow the octave and the per-note analog detune with the voice.
+	// WIDTH 0 skips the module entirely (and the mono output never runs it): zero cost, bit-identical.
+	const bool widthOn = p.width > 0;
+	const float sideIncL = widthOn ? inc1 * fm_exp2f(8.0f / 1200.0f) : 0.0f;
+	const float sideIncR = widthOn ? inc1 * fm_exp2f(-8.0f / 1200.0f) : 0.0f;
+	// the side pair's phase wrap: L carries the larger increment, so its flag covers both (wrapU's 1% margin
+	// rule — below it a single -= 1.0f is exact; above it, the floor path)
+	const bool wrapW = sideIncL < 0.99f;
+	const float sideGain = (float)p.width * (1.0f / 127.0f) * lvl1; // the side up to 1x o1's level per channel
 
 	// the pan (the filter is mono)
 	float panBase = ((float)p.o1_pan - 64.0f) * (1.0f / 63.0f);
@@ -734,20 +784,13 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 			ph -= wrap1 ? 1.0f : (float)(int)ph;
 		v->ph1 = ph;
 
-		float o1 = wtReadW(ws1, ph);
+		float o1 = wtReadWRender(ws1, ph);
 
 		// the character, gated
 		if (fc1 > 0.0f)
 			o1 = fold1(o1, fc1);
 		if (fd1 > 0.0f)
 			o1 = fm_tanhf(o1 * fd1) * 1.3f;
-		if (ra1 > 0.0f) {
-			float pr = v->phr1 + ri1;
-			if (pr >= 1.0f)
-				pr -= wrapR ? 1.0f : (float)(int)pr;
-			v->phr1 = pr;
-			o1 *= 1.0f - ra1 + ra1 * fm_sin_turns(pr);
-		}
 
 		float uin = o1 * lvl1;
 		if (subOn) {
@@ -755,23 +798,29 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 			if (phs >= 1.0f)
 				phs -= wrapS ? 1.0f : (float)(int)phs;
 			v->phs = phs;
-			uin += wtReadW(wss, phs) * subGain;
+			uin += wtReadWRender(wss, phs) * subGain;
 		}
 		if (uniOn) {
-			// the copy: o1's waveform (character excluded), detuned, drifting on the slow LFO, and Haas-delayed
-			// through the ring. Write-then-read makes uniDlyN == 0 transparent (the just-written sample is the
-			// output).
-			v->uniLfo += driftInc;
-			if (v->uniLfo >= 1.0f)
-				v->uniLfo -= 1.0f;
-			float pu = v->phU + uniInc2 * (1.0f + 0.004f * fm_sin_turns(v->uniLfo));
+			// the copy: o1's waveform (character excluded), detuned, drifting on the slow LFO (evaluated once per
+			// block — uniIncDrift), and Haas-delayed through the ring. Write-then-read makes uniDlyN == 0
+			// transparent (the just-written sample is the output).
+			float pu = v->phU + uniIncDrift;
 			if (pu >= 1.0f)
 				pu -= wrapU ? 1.0f : (float)(int)pu;
 			v->phU = pu;
-			float su = wtReadW(wsU, pu);
+			float su = wtReadWRender(wsU, pu);
 			v->uniDly[v->uniDlyIdx] = su;
-			uin += v->uniDly[(v->uniDlyIdx + 48 - uniDlyN) % 48] * uniGain;
-			v->uniDlyIdx = (uint8_t)((v->uniDlyIdx + 1) % 48);
+			// E1: uniDlyIdx and uniDlyN are both kept in 0..47, so idx + 48 - uniDlyN lands in 1..95 — one
+			// conditional subtract yields the same ring index as % 48 (the compiler was emitting a
+			// reciprocal-multiply for each % 48; Cortex-A9 has no integer divide). Identical indices => identical bits.
+			int rdi = v->uniDlyIdx + 48 - uniDlyN;
+			if (rdi >= 48)
+				rdi -= 48;
+			uin += v->uniDly[rdi] * uniGain;
+			unsigned uniNext = v->uniDlyIdx + 1;
+			if (uniNext == 48)
+				uniNext = 0;
+			v->uniDlyIdx = (uint8_t)uniNext;
 		}
 		if (noiseOn) {
 			uint32_t r = v->lfsr;
@@ -799,8 +848,28 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 		}
 
 		if constexpr (kStereo) {
-			outA[i] += out * gl;
-			outB[i] += out * gr;
+			if (widthOn) {
+				// the side pair: each channel gets its own +-8-cent copy of o1's waveform, mixed over the
+				// filtered core (which stays identical in both channels). sg carries the amp envelope — and
+				// with it the velocity — so the side swells and dies with the note. The reads are nearest-entry
+				// (wtReadWSide): the side is a quiet overlay, and its lerp chains cost about half the default
+				// patch on the Cortex-A9 — the core keeps the full linear read.
+				float pwL = v->phWL + sideIncL;
+				if (pwL >= 1.0f)
+					pwL -= wrapW ? 1.0f : (float)(int)pwL;
+				v->phWL = pwL;
+				float pwR = v->phWR + sideIncR;
+				if (pwR >= 1.0f)
+					pwR -= wrapW ? 1.0f : (float)(int)pwR;
+				v->phWR = pwR;
+				float sg = sideGain * amp;
+				outA[i] += (out + wtReadWSide(ws1, pwL) * sg) * gl;
+				outB[i] += (out + wtReadWSide(ws1, pwR) * sg) * gr;
+			}
+			else {
+				outA[i] += out * gl;
+				outB[i] += out * gr;
+			}
 		}
 		else {
 			outA[i] += out * gsum;

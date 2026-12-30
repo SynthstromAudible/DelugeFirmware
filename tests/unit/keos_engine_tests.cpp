@@ -474,21 +474,36 @@ TEST(KeosEngine, theAnalogKnobDetunesEachNote) {
 	CHECK(identical);
 }
 
-TEST(KeosEngine, theRingModulatorChangesTheOutput) {
+TEST(KeosEngine, theWidthKnobSpreadsTheImage) {
 	keos::init(kRate);
-	keos::KeosParams dry = neutral();
-	dry.o1_shape = 0; // sine
-	keos::KeosParams ring = dry;
-	ring.o1_ring_am = 127; // pure ring, no dry
-	ring.o1_ring_rt = 96;  // ~264 Hz: sidebands clearly beside the 261 Hz carrier
-	std::vector<float> l0, r0, l1, r1;
-	renderNote(dry, 60, 100, 8, &l0, &r0);
-	renderNote(ring, 60, 100, 8, &l1, &r1);
-	CHECK(meanAbsDiff(l0, l1) > 0.005);
-	float peak = 0;
-	for (float x : l1)
-		peak = std::fmax(peak, std::fabs(x));
-	CHECK(peak <= 1.0f); // stays bounded
+	// The side pair: two clean copies of o1 at +-8 cents, mixed over the filtered core, one per channel. At
+	// width 0 the channels differ only by the pan gains' last-ulp gap (measured 3.7e-9 — the old mono image);
+	// at the knob's top over 46 ms the +-8-cent pair drifts about a cycle apart against each other at note
+	// 96, so L and R clearly differ (measured meanAbsDiff 0.038 vs the 0.005 threshold), yet bounded.
+	keos::KeosParams off = neutral();
+	keos::KeosParams on = neutral();
+	on.width = 127;
+	std::vector<float> lOff, rOff, lOn, rOn;
+	renderNote(off, 96, 100, 16, &lOff, &rOff);
+	float peak = renderNote(on, 96, 100, 16, &lOn, &rOn);
+
+	double maxDiff = 0.0;
+	for (size_t i = 0; i < lOff.size(); i++) {
+		double d = std::fabs((double)lOff[i] - rOff[i]);
+		if (d > maxDiff)
+			maxDiff = d;
+	}
+	CHECK(maxDiff < 1e-6); // width 0: both channels are the same signal — today's tight, mono image
+
+	CHECK(meanAbsDiff(lOn, rOn) > 0.005);
+	CHECK(peak > 0.0f && peak <= 1.5f);
+
+	// the engine is deterministic — the same note, the same patch, renders identically
+	std::vector<float> l2, r2, l2b, r2b;
+	renderNote(on, 96, 100, 16, &l2, &r2);
+	renderNote(on, 96, 100, 16, &l2b, &r2b);
+	CHECK(l2 == l2b);
+	CHECK(r2 == r2b);
 }
 
 TEST(KeosEngine, theFilterEnvelopeSweepsTheCutoff) {

@@ -297,6 +297,24 @@ constexpr bool usesKeosModels(SynthMode mode) {
 	return false;
 }
 
+/// The Deluge's unison parts are available. PHYSICAL and KEOS pin unison to 1 (Sound::setSynthMode()): their
+/// engines own the voice's state and render one note each — Keos's pseudo-unison is the engine's own light
+/// unison, physical's exciters are per-voice — so their unison menus are hidden and setNumUnison clamps to 1.
+/// (A KEOS voice with numUnison > 1 and a spread would render a mono stream into the stereo unison buffer.)
+constexpr bool allowsUnison(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::SUBTRACTIVE:
+	case SynthMode::FM:
+	case SynthMode::RINGMOD:
+	case SynthMode::VIRTUAL_ANALOG:
+		return true;
+	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
+		return false;
+	}
+	return true; // not a SynthMode: answer as the permissive default
+}
+
 // Pin every answer, so a change to one is deliberate.
 namespace pinned {
 constexpr SynthMode S = SynthMode::SUBTRACTIVE;
@@ -326,7 +344,7 @@ constexpr bool keosSameAsPhysical =
     && hasNoise(K) == hasNoise(P) && allowsOscSync(K) == allowsOscSync(P)
     && appliesOverallAmplitudeAfterFilter(K) == appliesOverallAmplitudeAfterFilter(P)
     && allowsFilterCycling(K) == allowsFilterCycling(P) && hasPairedSources(K) == hasPairedSources(P)
-    && !usesAnalogOscillators(K) && !usesPhysicalModels(K) && usesKeosModels(K);
+    && allowsUnison(K) == allowsUnison(P) && !usesAnalogOscillators(K) && !usesPhysicalModels(K) && usesKeosModels(K);
 static_assert(keosSameAsPhysical);
 static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V));
 static_assert(!allowsModulatorRouting(S) && allowsModulatorRouting(F) && !allowsModulatorRouting(R)

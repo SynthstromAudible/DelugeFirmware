@@ -272,8 +272,6 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_UNISON_MIX, 0);    // the pseudo-unison starts off: existing patches unchanged
 	keosDefault(params::LOCAL_KEOS_UNISON_DETUNE, 0); // (and with MIX 0 the engine skips the module entirely)
 	keosDefault(params::LOCAL_KEOS_UNISON_HAAS, 0);
-	keosDefault(params::LOCAL_KEOS_RING_AMT, 0);  // the ring and the rest start off, so existing patches are
-	keosDefault(params::LOCAL_KEOS_RING_RATE, 0); // unchanged (the engine skips what is off)
 	keosDefault(params::LOCAL_KEOS_SUB_SHAPE, 0);
 	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
 	keosDefault(params::LOCAL_KEOS_OCTAVE, 25);    // the osc is always audible: centre = 0 octaves = today's pitch
@@ -281,6 +279,7 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_UNI_OCT, 25);   // centre = 0 octaves = the copy in the same octave as today
 	keosDefault(params::LOCAL_KEOS_UNI_SHAPE, 25); // centre = 0 = the copy reads osc 1's shape, as today
 	keosDefault(params::LOCAL_KEOS_ANALOG, 0);     // perfect pitch: existing patches are unchanged
+	keosDefault(params::LOCAL_KEOS_WIDTH, 30);     // default on: every patch loads fuller; 0 = today's exact sound
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 }
@@ -512,8 +511,7 @@ struct KeosTagParam {
 constexpr KeosTagParam kKeosTagParams[] = {
     {"keosShapeA", params::LOCAL_KEOS_SHAPE_A},         {"keosLevelA", params::LOCAL_KEOS_LEVEL_A},
     {"keosUnisonMix", params::LOCAL_KEOS_UNISON_MIX},   {"keosUnisonDetune", params::LOCAL_KEOS_UNISON_DETUNE},
-    {"keosUnisonHaas", params::LOCAL_KEOS_UNISON_HAAS}, {"keosRingAmt", params::LOCAL_KEOS_RING_AMT},
-    {"keosRingRate", params::LOCAL_KEOS_RING_RATE},     {"keosSubShape", params::LOCAL_KEOS_SUB_SHAPE},
+    {"keosUnisonHaas", params::LOCAL_KEOS_UNISON_HAAS}, {"keosSubShape", params::LOCAL_KEOS_SUB_SHAPE},
     {"keosKeyFollow", params::LOCAL_KEOS_KEY_FOLLOW},   {"keosSubLevel", params::LOCAL_KEOS_SUB_LEVEL},
     {"keosSubOctave", params::LOCAL_KEOS_SUB_OCTAVE},   {"keosFilterType", params::LOCAL_KEOS_FILTER_TYPE},
     {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},   {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},
@@ -521,7 +519,8 @@ constexpr KeosTagParam kKeosTagParams[] = {
     {"keosCutoff", params::LOCAL_KEOS_CUTOFF},          {"keosResonance", params::LOCAL_KEOS_RESONANCE},
     {"keosOctave", params::LOCAL_KEOS_OCTAVE},          {"keosUniDrift", params::LOCAL_KEOS_UNI_DRIFT},
     {"keosUniOct", params::LOCAL_KEOS_UNI_OCT},         {"keosUniShape", params::LOCAL_KEOS_UNI_SHAPE},
-    {"keosAnalog", params::LOCAL_KEOS_ANALOG},          {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
+    {"keosAnalog", params::LOCAL_KEOS_ANALOG},          {"keosWidth", params::LOCAL_KEOS_WIDTH},
+    {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
 };
 
 /// Reads one of SynthMode::KEOS's params from its flat tag, dispatching on the table above. Returns false (having
@@ -858,8 +857,11 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "num")) {
 				int32_t contents = reader.readTagOrAttributeValueInt();
-				// At least 1: render indexes unison part numUnison - 1 and divides by sqrt(numUnison)
-				numUnison = std::clamp(contents, 1_i32, (int32_t)kMaxNumVoicesUnison);
+				// At least 1: render indexes unison part numUnison - 1 and divides by sqrt(numUnison). Modes
+				// whose engine owns unison pin to 1 here; setSynthMode() re-pins when it reads the mode tag,
+				// whichever order the two tags arrive in
+				numUnison =
+				    synth_mode::allowsUnison(synthMode) ? std::clamp(contents, 1_i32, (int32_t)kMaxNumVoicesUnison) : 1;
 				reader.exitTag("num");
 			}
 			else if (!strcmp(tagName, "detune")) {
@@ -4136,8 +4138,9 @@ void Sound::recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelSt
 }
 
 void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
-	// No unison in the physical mode yet, whoever asks (a kit's affect-entire edit reaches its physical drums too)
-	newNum = synth_mode::usesPhysicalModels(synthMode) ? 1 : std::clamp(newNum, 1_i32, (int32_t)kMaxNumVoicesUnison);
+	// No unison in the modes whose engine owns the voice's state (physical, keos), whoever asks (a kit's
+	// affect-entire edit reaches their drums too)
+	newNum = synth_mode::allowsUnison(synthMode) ? std::clamp(newNum, 1_i32, (int32_t)kMaxNumVoicesUnison) : 1;
 	int32_t oldNum = numUnison;
 
 	numUnison = newNum;

@@ -1396,7 +1396,13 @@ skipAutoRelease: {}
 
 	// two first indicies are reserved in case we need stereo for unison spread
 	oscBuffer = spareRenderingBuffer[0];
-	int32_t channels = stereoUnison ? 2 : 1;
+	// KEOS's stereo width: the engine renders its side pair per channel while the Width knob is up, so the
+	// oscBuffer becomes an interleaved stereo temp buffer, consumed like stereo unison's. Gated on
+	// soundRenderingInStereo — a mono output (speaker-only) would be written as stereo and corrupted. Per
+	// block: a knob turned mid-note simply switches the path from the next block on.
+	const bool keosWide =
+	    soundRenderingInStereo && synthMode == SynthMode::KEOS && paramFinalValues[params::LOCAL_KEOS_WIDTH] > 0;
+	int32_t channels = (stereoUnison || keosWide) ? 2 : 1;
 
 	int32_t const* const oscBufferEnd = oscBuffer + numSamples * channels;
 
@@ -1806,11 +1812,13 @@ skipUnisonPart: { } break; }
 		break;
 
 	case SynthMode::KEOS:
-		if (stereoUnison) {
-			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		// Unison is pinned to 1 in this mode (Sound::setSynthMode()), so stereoUnison can't be true here —
+		// the stereo temp buffer is KEOS's own width path: the engine's side pair renders per channel
+		if (keosWide) {
+			didStereoTempBuffer = true; // oscBuffer is an interleaved stereo temp buffer
 		}
-		renderKeos(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
-		           sourceAmplitudesNow, sourceAmplitudes);
+		renderKeos(sound, oscBuffer, numSamples, keosWide, overwriteOscBuffer, overallPitchAdjust, sourceAmplitudesNow,
+		           sourceAmplitudes);
 		break;
 	}
 

@@ -29,6 +29,9 @@
 ///   through the engine's SVF; the LPF knobs stand in for its cutoff and resonance until the mode's own params land.
 /// - Levels: the engine owns them (o1 level, volume, velocity); the Deluge's source amplitude ramps and pitch
 ///   adjust don't apply, and unison is pinned to 1 (the engine's voice is one note's state).
+/// - Stereo: the voice's Width knob up and a stereo output (headphones/line-out) render the engine's side pair per
+///   channel into an interleaved stereo oscBuffer, consumed like stereo unison's; width 0 or a mono output keeps
+///   the mono path, bit-identical to the old render.
 
 #include "definitions_cxx.hpp"
 #include "dsp/keos/keos_engine.h"
@@ -48,10 +51,12 @@ struct KeosBootInit {
 };
 KeosBootInit keosBootInit;
 
-/// The engine renders into a float scratch, then the voice converts to Q31 into oscBuffer. Voices render one after
-/// another, so one shared buffer is enough; the engine accumulates into it, so renderKeos() zeroes the region it's
-/// about to render first. Mono (KEOS pins unison to 1 and pans at the sound level), so one buffer, not two.
+/// The engine renders into float scratch(es), then the voice converts to Q31 into oscBuffer. Voices render one after
+/// another, so shared buffers are enough; the engine accumulates into them, so renderKeos() zeroes the region it's
+/// about to render first. One buffer for the mono render; two when the voice's Width knob is up and the output is
+/// stereo (the engine's side pair renders per channel, interleaved into oscBuffer).
 alignas(32) float keosScratch[SSI_TX_BUFFER_NUM_SAMPLES];
+alignas(32) float keosScratchR[SSI_TX_BUFFER_NUM_SAMPLES];
 
 /// Map the voice's resolved param values onto the engine's patch. The unipolar params' final values span 0..2^30
 /// over the whole knob (functions.cpp), scaled here to the engine's 0..127 bytes — 0..511 for shape — so no half of
@@ -74,8 +79,6 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 
 	p.o1_fold = to127(pfv[params::LOCAL_KEOS_FOLD_A]);
 	p.o1_drive = to127(pfv[params::LOCAL_KEOS_DRIVE_A]);
-	p.o1_ring_am = to127(pfv[params::LOCAL_KEOS_RING_AMT]); // 0 dry: the engine skips the ring entirely
-	p.o1_ring_rt = to127(pfv[params::LOCAL_KEOS_RING_RATE]);
 
 	p.sub_lvl = to127(pfv[params::LOCAL_KEOS_SUB_LEVEL]);
 	p.sub_oct = (int8_t)pfv[params::LOCAL_KEOS_SUB_OCTAVE];   // already -2..0
@@ -99,6 +102,7 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 	p.uni_oct = (int8_t)pfv[params::LOCAL_KEOS_UNI_OCT];      // already -1..+1
 	p.uni_shape = (int16_t)pfv[params::LOCAL_KEOS_UNI_SHAPE]; // already -256..+256
 	p.analog = to127(pfv[params::LOCAL_KEOS_ANALOG]);
+	p.width = to127(pfv[params::LOCAL_KEOS_WIDTH]); // 0 = mono (today's tight sound); up = the side pair
 
 	// Neutral gates: the Deluge's envelope 0 × LOCAL_VOLUME is the amplitude
 	p.aenv_a = 0;
@@ -134,7 +138,7 @@ void Voice::keosNoteOn(int32_t note, uint8_t velocity) {
 	keos::noteOn(&keos_, keosParamsFromFinalValues(paramFinalValues), note, velocity);
 }
 
-void Voice::renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison, bool overwrite,
+void Voice::renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereo, bool overwrite,
                        int32_t overallPitchAdjust, const int32_t* amplitudes, const int32_t* amplitudesAtEnd) {
 	// The engine owns its levels and its pitch (it renders from the note), so the voice's source amplitude ramps and
 	// the pitch adjust don't apply here
@@ -145,8 +149,8 @@ void Voice::renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 
 	// Nothing sounding: the buffer is this engine's to clear, as renderPhysical() clears it for a partless voice
 	if (!keos_.active) [[unlikely]] {
-		if (overwrite && !stereoUnison) {
-			std::memset(oscBuffer, 0, numSamples * sizeof(int32_t));
+		if (overwrite) {
+			std::memset(oscBuffer, 0, numSamples * (stereo ? 2 : 1) * sizeof(int32_t));
 		}
 		return;
 	}
@@ -155,18 +159,41 @@ void Voice::renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 	// and blocks: zero the region we're about to render, or this block's output rides on the previous voice's tail
 	std::memset(keosScratch, 0, numSamples * sizeof(float));
 
-	// Render mono: KEOS pins unison to 1 and the voice is panned at the sound level, so the engine's stereo split
-	// would be wasted work — renderMono collapses it (the two pan gains averaged) in one pass
-	keos::renderMono(&keos_, keosParamsFromFinalValues(paramFinalValues), numSamples, keosScratch);
+	const keos::KeosParams p = keosParamsFromFinalValues(paramFinalValues);
 
-	if (overwrite || stereoUnison) {
-		for (int32_t i = 0; i < numSamples; i++) {
-			oscBuffer[i] = q31FromFloat(keosScratch[i]);
+	if (stereo) {
+		// The voice's Width knob is up and the output is stereo: the engine's side pair renders per channel (the
+		// filtered core stays identical in both), interleaved into oscBuffer
+		std::memset(keosScratchR, 0, numSamples * sizeof(float));
+		keos::render(&keos_, p, numSamples, keosScratch, keosScratchR);
+		if (overwrite) {
+			for (int32_t i = 0; i < numSamples; i++) {
+				oscBuffer[2 * i] = q31FromFloat(keosScratch[i]);
+				oscBuffer[2 * i + 1] = q31FromFloat(keosScratchR[i]);
+			}
+		}
+		else {
+			// The Deluge's noise is in the buffer (written per slot before the render, uncorrelated per channel):
+			// accumulate over it, interleaved
+			for (int32_t i = 0; i < numSamples; i++) {
+				oscBuffer[2 * i] += q31FromFloat(keosScratch[i]);
+				oscBuffer[2 * i + 1] += q31FromFloat(keosScratchR[i]);
+			}
 		}
 	}
 	else {
-		for (int32_t i = 0; i < numSamples; i++) {
-			oscBuffer[i] += q31FromFloat(keosScratch[i]);
+		// Render mono: width 0 (or a mono output), so the engine's stereo split and the side pair would be wasted
+		// work — renderMono collapses it (the two pan gains averaged) in one pass, and skips the side entirely
+		keos::renderMono(&keos_, p, numSamples, keosScratch);
+		if (overwrite) {
+			for (int32_t i = 0; i < numSamples; i++) {
+				oscBuffer[i] = q31FromFloat(keosScratch[i]);
+			}
+		}
+		else {
+			for (int32_t i = 0; i < numSamples; i++) {
+				oscBuffer[i] += q31FromFloat(keosScratch[i]);
+			}
 		}
 	}
 }
