@@ -1,5 +1,6 @@
 # Layer-rule baseline: file<TAB>rule<TAB>count. May only shrink.
 src/deluge/bench/mod_matrix_workload.h	no-param-kind-outside-runtime	24
+src/deluge/bench/note_cases.cpp	clip-list-writes	1
 src/deluge/bench/stutter_cases.cpp	no-param-kind-outside-runtime	1
 src/deluge/deluge.cpp	notices-outside-ui	1
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1

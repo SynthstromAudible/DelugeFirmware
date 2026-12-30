@@ -17,18 +17,32 @@
 
 /// @file
 /// @brief The long-row note cases: what the render's walk of a 2,000-note row and one insert and erase in its middle
-/// cost, written over the engine's NoteVector, whichever container it names, so one source times both; and what an
-/// undo of a one-note insert in the row's record costs, put back note by note.
+/// cost, written over the engine's NoteVector, whichever container it names, so one source times both; what an
+/// undo of a one-note insert in the row's record costs, put back note by note; and what playing the row once round in
+/// a CV clip costs, as the render plays it.
 
 #include "bench/cases.h"
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "model/clip/clip_writes.h"
+#include "model/clip/instrument_clip.h"
+#include "model/fx/chain_params.h"
+#include "model/instrument/instrument.h"
+#include "model/model_stack.h"
 #include "model/note/note.h"
+#include "model/note/note_row.h"
 #include "model/note/note_vector.h"
+#include "model/project_bridge/topology_bridge.h"
+#include "model/song/song.h"
+#include "modulation/params/param_manager.h"
 #include "project/doc_note_row.h"
+#include "project/lane_write_scope.h"
 #include "project/parts.h"
 #include "project/shared.h"
+#include "storage/storage_manager.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bench {
 namespace {
@@ -41,6 +55,8 @@ constexpr int32_t kLongRowSpacing = 12;
 constexpr int32_t kLongRowLoop = kLongRowNotes * kLongRowSpacing;
 /// Where the insert case's note goes: between two notes in the middle of the row.
 constexpr int32_t kMiddleKey = kLongRowLoop / 2 + kLongRowSpacing / 2;
+/// The play case's row: its pitch.
+constexpr int32_t kLongRowPitch = 60;
 
 /// The index of the first note at or after @p key.
 template <typename V>
@@ -147,11 +163,75 @@ void fill_long(V& notes) {
 	return undone(before, after, live);
 }
 
+/// @brief The play case's clip: the one CV clip of a blank song, as the boot sets one up, its one row the long row's
+///        notes, published and taken. The DSP bench runs before the app, so the song is its own, made current: the
+///        clip's play reads it.
+/// @return The clip, or null for no memory.
+InstrumentClip* long_play_clip() {
+	static InstrumentClip* clip = []() -> InstrumentClip* {
+		void* song_memory = deluge::memory::alloc_fast(sizeof(Song), alignof(Song));
+		void* clip_memory = deluge::memory::alloc_fast(sizeof(InstrumentClip), alignof(InstrumentClip));
+		if (song_memory == nullptr || clip_memory == nullptr) {
+			return nullptr;
+		}
+		auto* song = new (song_memory) Song();
+		song->paramManager.setupUnpatched();
+		deluge::model::initGlobalParams(&song->paramManager);
+		song->setupDefault();
+		currentSong = song;
+		auto* made = new (clip_memory) InstrumentClip(*song);
+		made->setLoopLength(kLongRowLoop);
+		(void)song->live.clips.session_clips.insertClipAt(made, 0); // as a song's reader lists its clips
+		ParamManagerForTimeline params;
+		params.setupArpOnly(deluge::note_devices::arp::params::Owner::Clip); // a CV clip holds its arp's set alone
+		Instrument* cv = StorageManager::createNewNonAudioInstrument(OutputType::CV, 0, 0);
+		if (cv == nullptr) {
+			return nullptr;
+		}
+		made->setNonAudioInstrument(cv, song, &params);
+		song->addOutput(cv);
+		song->setCurrentClip(made);
+		deluge::model::clip_writes::adopt_all(*song); // the records hold the lists and tracks, as a load leaves them
+		deluge::bridge::refresh_topology(*song);
+		NoteRow* row = made->make_row_at(kLongRowPitch);
+		if (row == nullptr) {
+			return nullptr;
+		}
+		{
+			const project::LaneWriteScope scope{project::LaneWrite::Load};
+			fill_long(row->write_notes());
+		}
+		song->live.rows.settle(*song); // its rows published and taken, as the render plays them
+		return made;
+	}();
+	return clip;
+}
+
+/// @brief The play case's block: @p clip played once round from its start, as the render does on each tick that
+///        reaches a note (incrementPos(), then processCurrentPos()), inside a render block. Out of line, so the
+///        walk's block compiles alone.
+[[gnu::noinline]] void play_long_row(InstrumentClip& clip) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
+	deluge::memory::noteRenderBlock(true);
+	clip.setPos(stack, 0, true);
+	clip.processCurrentPos(stack, 0);
+	for (int32_t pos = kLongRowSpacing; pos < kLongRowLoop; pos += kLongRowSpacing) {
+		clip.incrementPos(stack, kLongRowSpacing);
+		clip.processCurrentPos(stack, kLongRowSpacing);
+	}
+	deluge::memory::noteRenderBlock(false);
+}
+
 } // namespace
 
 void LongRowCase::setup(std::size_t /*n*/) {
 	if (kind_ == LongRow::Undo) {
 		fill_long(long_record().notes);
+		return;
+	}
+	if (kind_ == LongRow::Play) {
+		(void)long_play_clip();
 		return;
 	}
 	fill_long(long_row());
@@ -182,6 +262,12 @@ void LongRowCase::block(std::size_t /*n*/) {
 	}
 	case LongRow::Undo:
 		sink_ += static_cast<int64_t>(undo_long_insert(static_cast<uint8_t>(1 + (sink_ & 63))));
+		break;
+	case LongRow::Play:
+		if (InstrumentClip* clip = long_play_clip()) {
+			play_long_row(*clip);
+			sink_ += clip->lastProcessedPos;
+		}
 		break;
 	}
 }
