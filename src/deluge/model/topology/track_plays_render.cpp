@@ -54,10 +54,14 @@ void Drum::playFrom(const deluge::model::DrumPlays& plays) noexcept {
 		}
 		settings = plays.arp;
 	}
-	if (plays.generated != played_.generated && plays.generated) {
-		static_cast<ArpGeneratedState&>(arpSettings) = *plays.generated;
+	// Only a row whose record holds generated values reads them: for the rest, the two flags
+	if (plays.generated != playedGenerated_) {
+		if (plays.generated) {
+			static_cast<ArpGeneratedState&>(arpSettings) = *plays.generated;
+		}
+		playedGenerated_ = plays.generated;
 	}
-	played_ = plays;
+	played_ = {.channel = plays.channel, .note = plays.note};
 #ifdef DELUGE_HOST
 	playsSeeded_ = true;
 #endif

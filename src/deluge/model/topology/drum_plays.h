@@ -46,4 +46,13 @@ struct DrumPlays {
 	bool operator==(const DrumPlays&) const = default;
 };
 
+/// @brief What the render reads of a kit row's plays outside its arp, which holds the rest (Drum::playFrom): kept
+///        apart so a take copies a row's channel and note, not its arp's state again.
+struct DrumPlayed {
+	uint8_t channel{0}; ///< A MIDI or gate row's.
+	uint8_t note{0};    ///< A MIDI row's.
+
+	bool operator==(const DrumPlayed&) const = default;
+};
+
 } // namespace deluge::model

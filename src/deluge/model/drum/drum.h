@@ -185,8 +185,9 @@ public:
 	/// @return [interaction] The arp a save writes: its settings as recordedArp(), and what it generated as it played
 	///         (arpGeneratedAsPlayed()).
 	[[nodiscard]] ArpeggiatorSettings arpAsSaved() const;
-	/// @return [audio] What the render plays from this drum: the plays the last table it took carried, or its seed.
-	[[nodiscard]] const deluge::model::DrumPlays& played() const noexcept {
+	/// @return [audio] What the render plays from this drum outside its arp: the channel and note of the plays the last
+	///         table it took carried, or of its seed.
+	[[nodiscard]] const deluge::model::DrumPlayed& played() const noexcept {
 #ifdef DELUGE_HOST
 		if (!playsSeeded_) {
 			deluge::note_plays_unseeded();
@@ -203,7 +204,9 @@ public:
 	std::string unbound_name_;
 
 private:
-	deluge::model::DrumPlays played_{}; ///< [audio] What the render plays: see played()
+	deluge::model::DrumPlayed played_{}; ///< [audio] What the render plays outside the arp: see played()
+	/// [audio] The generated values the plays last carried: the arp takes a table's when they differ (playFrom).
+	std::optional<ArpGeneratedState> playedGenerated_;
 #ifdef DELUGE_HOST
 	bool playsSeeded_{false}; ///< Whether played_ was ever set: a render read before is counted
 #endif
