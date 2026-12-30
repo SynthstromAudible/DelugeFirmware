@@ -326,27 +326,71 @@ class IsaTests(unittest.TestCase):
             "deluge::a::B::f(deluge::a::C const&)",
         )
 
-    def test_the_arm_namespaces_are_configured(self):
+    def test_a_qualified_name_drops_the_return_type_and_the_parameters(self):
+        q = cp.qualified_name
+        self.assertEqual(q("deluge::a::f(int) const"), "deluge::a::f")
+        self.assertEqual(
+            q("deluge::base::numeric::Fixed<int, 31> deluge::a::f<int>(int, char)"),
+            "deluge::a::f<int>",
+        )
+        self.assertEqual(
+            q(
+                "decltype(auto) std::__2::__dispatcher<0u>::__dispatch[abi:x]<V<a::f(int)::{lambda(auto:1&)#1}>>(V&&)"
+            ),
+            "std::__2::__dispatcher<0u>::__dispatch[abi:x]<V<a::f(int)::{lambda(auto:1&)#1}>>",
+        )
+        self.assertEqual(
+            q("auto bool deluge::a::g<std::pair<int, int>>()"),
+            "deluge::a::g<std::pair<int, int>>",
+        )
+        self.assertEqual(q("(anonymous namespace)::h(int)"), "(anonymous namespace)::h")
+        self.assertEqual(q("memcpy"), "memcpy")
+
+    def test_the_arm_names_are_configured(self):
         config = tomllib.loads(
             Path(cp.__file__).with_name("placement_roots.toml").read_text()
         )
         rx = [re.compile(a) for a in config["isa"]["arm"]]
-        hit = lambda name: any(r.search(name) for r in rx)
-        self.assertTrue(
-            hit(
-                "deluge::instruments::classic::audio::sources::VirtualAnalogSource::render_block()"
-            )
-        )
-        self.assertTrue(
-            hit(
-                "void deluge::instruments::classic::audio::sources::VirtualAnalogKind::build<int>(int&)"
-            )
-        )
-        self.assertTrue(hit("auto bool deluge::instruments::modern::audio::f()"))
-        self.assertFalse(
-            hit("std::__2::pair<int, deluge::instruments::classic::audio::X>::pair()")
-        )
-        self.assertFalse(hit("deluge::instruments::classic::drawing::source_cycle()"))
+        hit = lambda name: any(r.search(cp.qualified_name(name)) for r in rx)
+        arm = [
+            "deluge::instruments::classic::audio::sources::VirtualAnalogSource::render_block()",
+            "void deluge::instruments::classic::audio::sources::VirtualAnalogKind::build<int>(int&)",
+            "deluge::base::numeric::Fixed<int, 31> deluge::instruments::classic::audio::sources::f<int>(int)",
+            "auto bool deluge::instruments::modern::audio::f()",
+            "deluge::instruments::modern::matrix::Evaluator::run()",
+            "deluge::synth::BasicSource<deluge::instruments::classic::audio::backend::Fixed>::render(int)",
+            "deluge::synth::BasicEngine<deluge::instruments::classic::audio::backend::Fixed>::~BasicEngine()",
+            "deluge::synth::Voice::render(int)",
+            "deluge::synth::va_shape::Saw::render_block(int)",
+            "deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run()",
+            "deluge::synth::SlotEngine::render(int)",
+            "deluge::synth::Dx7Engine::render(int)",
+            "deluge::synth::SampleSource::render(int)",
+            "deluge::synth::InputSource::render_input(int)",
+            "deluge::synth::synced_period_ticks(int, int)",
+            "Envelope::render()",
+            "LFO::select_wave(int)",
+            (
+                "decltype(auto) std::__2::__variant_detail::__visitation::__base::__dispatcher<0u>::__dispatch[abi:nqe230100]"
+                "<std::__2::__variant_detail::__visitation::__variant::__value_visitor<deluge::instruments::classic::audio::"
+                "sources::VirtualAnalogSource::render_block(int)::$_0>&&>(int)"
+            ),
+            "void std::__2::__throw_if_valueless[abi:nqe230100]<std::__2::variant<deluge::synth::va_shape::Sine>&>(int)",
+            "std::__2::array<deluge::instruments::classic::audio::voicing::UnisonPart, 8u>::~array()",
+        ]
+        thumb = [
+            "deluge::instruments::classic::drawing::source_cycle()",
+            "deluge::synth::HostBlock::clear()",
+            "deluge::synth::NoteOnEvent::NoteOnEvent()",
+            "Sound::performInitialPatching(deluge::synth::matrix::MatrixBlock const&)",
+            "std::__2::vector<int>::push_back(deluge::instruments::classic::audio::voicing::UnisonPart const&)",
+            "deluge::modulation::CompiledRouting::make(deluge::synth::RoutingBuild const&, unsigned char)",
+            "deluge::synth::VoiceClock::tick()",
+            "deluge::synth::va_shapes_drawn()",
+            "EnvelopeEditor::draw()",
+        ]
+        self.assertEqual([n for n in arm if not hit(n)], [])
+        self.assertEqual([n for n in thumb if hit(n)], [])
 
 
 if __name__ == "__main__":

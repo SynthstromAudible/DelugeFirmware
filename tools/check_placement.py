@@ -250,15 +250,44 @@ def strip_owners(name: str) -> str:
     return OWNER.sub("", name)
 
 
+def _top_level(name: str):
+    """Each character of @p name with whether it sits outside every template argument list and parenthesis."""
+    angle = paren = 0
+    for i, c in enumerate(name):
+        if c == "<":
+            angle += 1
+        elif c == ">" and angle:
+            angle -= 1
+        elif c == "(":
+            paren += 1
+            yield i, c, angle == 0 and paren == 1
+            continue
+        elif c == ")":
+            paren -= 1
+        yield i, c, angle == 0 and paren == 0
+
+
+def qualified_name(name: str) -> str:
+    """The qualified name of the function @p name demangles to: its return type and its parameter list dropped (the
+    last top-level parenthesised group, and the last top-level space before it)."""
+    opens = [i for i, c, top in _top_level(name) if c == "(" and top]
+    head = name[: opens[-1]] if opens else name
+    spaces = [i for i, c, top in _top_level(head) if c == " " and top]
+    return head[spaces[-1] + 1 :] if spaces else head
+
+
 def isa_findings(
     thumb: dict[str, int], demangled: dict[str, str], arm: list[str]
 ) -> list[Violation]:
-    """The Thumb functions of @p thumb whose demangled name (module owners stripped) matches a pattern of @p arm."""
+    """The Thumb functions of @p thumb whose qualified name (module owners stripped) matches a pattern of @p arm."""
     rx = [re.compile(a) for a in arm]
     return [
         Violation("isa", name, [f"Thumb at {address:#010x}; its library is ARM"])
         for name, address in sorted(thumb.items())
-        if any(r.search(strip_owners(demangled.get(name, name))) for r in rx)
+        if any(
+            r.search(qualified_name(strip_owners(demangled.get(name, name))))
+            for r in rx
+        )
     ]
 
 

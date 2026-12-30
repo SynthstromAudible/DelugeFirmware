@@ -35,15 +35,28 @@ app_roots = [
 ]
 
 [isa]
-# The namespaces only the ARM libraries (deluge_library_target ARM: the classic and modern render tiers) define: none
-# of their functions may be linked as Thumb. A Thumb library (the instruments' glue, the app) that instantiates one of
-# their inline members emits a weak copy of its own, and the link may keep it over the tier's ARM copy. A return type
-# may precede the name (a template's demangled name starts with it). src/dsp is ARM too, but legacy code defines
-# deluge::dsp names and the app instantiates its templates with its own types, so its namespace cannot be named here.
+# The functions only the ARM libraries (deluge_library_target ARM: the classic and modern render tiers) define: none
+# of them may be linked as Thumb. A Thumb library (the instruments' glue, the app) that instantiates one of their inline
+# members emits a weak copy of its own, and the link may keep it over the tier's ARM copy. Each pattern is matched
+# against a function's qualified name (tools/check_placement.py's qualified_name: no return type, no parameters), so a
+# type that only appears among a function's parameters never makes it the tier's.
+# - the render tiers' namespaces;
+# - the synth contracts instantiated over classic's backend;
+# - the families classic's tier defines that still carry deluge::synth or global names (the voice, its engines and
+#   sources, the virtual-analog shapes, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of
+#   deluge::synth (the voice seam's host-side types) is the app's and may be Thumb;
+# - the standard library instantiated over the tier's types (the variant dispatch of a source's shapes).
+# src/dsp is ARM too, but legacy code defines deluge::dsp names and the app instantiates its templates with its own
+# types, so its namespace cannot be named here.
 arm = [
-  '^(?:\w[\w:]*[*&]* )*deluge::instruments::classic::audio::',
-  '^(?:\w[\w:]*[*&]* )*deluge::instruments::modern::audio::',
-  '^(?:\w[\w:]*[*&]* )*deluge::instruments::modern::matrix::',
+  '^deluge::instruments::classic::audio::',
+  '^deluge::instruments::modern::(audio|matrix)::',
+  '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
+  '^deluge::synth::(Voice|SlotEngine|Dx7Engine|SampleSource|InputSource)(::|<)',
+  '^deluge::synth::(va_shape|matrix)::',
+  '^deluge::synth::synced_(phase_increment|period_ticks)$',
+  '^(Envelope|LFO)::',
+  '^std::.*<.*deluge::(instruments::classic::audio|synth::va_shape)::',
 ]
 
 [frame]
@@ -133,3 +146,28 @@ reason = "called out of line by the app's sample playback adapter only; the tier
 rule = "isa"
 function = '^deluge::instruments::classic::audio::ports::(DxVoice|AudioInput|SamplePlayback)Port::~(DxVoice|AudioInput|SamplePlayback)Port\(\)$'
 reason = "the ports' empty virtual destructors, folded by identical-code folding into one copy with a Thumb twin"
+
+[[known]]
+rule = "isa"
+function = '^deluge::synth::(synced_phase_increment|synced_period_ticks)\('
+reason = "the LFO sync helpers, called out of line only by the app's Sound (Thumb: its LFO phase increment and resync)"
+
+[[known]]
+rule = "isa"
+function = '^LFO::select_wave\('
+reason = "called out of line only by the app's Sound::render (Thumb)"
+
+[[known]]
+rule = "isa"
+function = '^deluge::synth::Voice::(unassign_sources\(|~Voice\(\))'
+reason = "called only by the app's voice lifecycle (Thumb: Sound's note-on and unassign, SoundVoiceHost::renew, the voice pool)"
+
+[[known]]
+rule = "isa"
+function = '^std::__2::array<deluge::instruments::classic::audio::voicing::UnisonPart, 8u>::~array\(\)$'
+reason = "called by ~Voice (Thumb, above) and by Voice::Voice's unwind cleanup only, never on the render path"
+
+[[known]]
+rule = "isa"
+function = '^std::__2::__invoke(_result_impl)?\b.*deluge::instruments::classic::VoicePool<SoundVoiceHost>::erase_if<'
+reason = "the voice pool's erase_if callback, instantiated and called by the app's Sound::render (Thumb) only"
