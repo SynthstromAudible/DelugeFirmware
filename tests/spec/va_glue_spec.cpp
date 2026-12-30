@@ -71,7 +71,8 @@ struct WarperUnit {
 WarperUnit warper(const Values& values, int32_t m, float ratio) {
 	return {.ratio = ratio * static_cast<float>(values.warperPitches[m]) * 0x1p-24f,
 	        .timbre = static_cast<float>(values.warperTimbres[m]) * 0x1p-30f,
-	        .colour = static_cast<float>(values.warperLevels[m]) * 0x1p-26f,
+	        .colour =
+	            static_cast<float>(values.warperLevels[m]) * paired_source_setup::warperLevelScale(AnalogWarpType::FM),
 	        .shape = shape_of(values.shapes[m])};
 }
 
@@ -220,15 +221,15 @@ describe va_glue(
 	        });
 
 	    it(
-	        "keeps FM's and sync's colour the FM mode's phase swing, to the bit, at every level", _ {
-		        // ±level / 2^25 cycles over FmWarp::kMaxDepth (2): the scale it's always had, past the menu's top too
+	        "keeps FM's and sync's colour in proportion to the level, to the bit, past the menu's top too", _ {
+		        constexpr float scale = paired_source_setup::warperLevelScale(AnalogWarpType::FM);
 		        for (const AnalogWarpType warp : {AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::OFF}) {
 			        for (int32_t menu = 0; menu <= 50; menu++) {
 				        const int32_t level = level_final(menu);
-				        expect(warper_colour(level, warp)).to_equal(static_cast<float>(level) * 0x1p-26f);
+				        expect(warper_colour(level, warp)).to_equal(static_cast<float>(level) * scale);
 			        }
 			        for (const int32_t patched : {1 << 28, 1 << 29, INT32_MAX}) {
-				        expect(warper_colour(patched, warp)).to_equal(static_cast<float>(patched) * 0x1p-26f);
+				        expect(warper_colour(patched, warp)).to_equal(static_cast<float>(patched) * scale);
 			        }
 		        }
 	        });

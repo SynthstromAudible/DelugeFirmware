@@ -79,7 +79,12 @@ PairedSourceBlock physicalBlock(const Sound& sound) {
 		hundredths[m] =
 		    warpRatioHundredths(sound.analogWarpRatios[m], sound.modulatorTranspose[m], sound.modulatorCents[m]);
 	}
-	return blockFor({sound.sources[0].oscType, sound.sources[1].oscType}, sound.analogWarpTypes, hundredths);
+	PairedSourceBlock block =
+	    blockFor({sound.sources[0].oscType, sound.sources[1].oscType}, sound.analogWarpTypes, hundredths);
+	for (int32_t m = 0; m < kNumModulators; m++) {
+		block.warperScales[m] *= warpDetuneFactor(sound.analogWarpDetunes[m]);
+	}
+	return block;
 }
 
 bool physicalResonatorNeeded(const Sound& sound, int32_t s) {
