@@ -682,6 +682,12 @@ void publishDirtyLanes(bool settle) {
 	LanePublication::publishDirty(settle);
 }
 
+uint32_t playedCollectionCount(Song& song) {
+	uint32_t count = 0;
+	forEachPlayedCollection(song, [&](ParamCollection&, ParamManagerForTimeline&) { count++; });
+	return count;
+}
+
 bool publishSongLanes(Song& song) {
 	return LanePublication::publishSong(song);
 }

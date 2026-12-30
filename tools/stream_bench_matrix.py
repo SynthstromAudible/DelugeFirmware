@@ -67,6 +67,8 @@ def flatten(run: dict) -> dict[str, float]:
             out[f"{name}.card.{k}"] = v
     if run.get("armed_ms") is not None:
         out["armed_ms"] = run["armed_ms"]
+    for k, v in run.get("armed", {}).items():
+        out[f"armed.{k}"] = v
     for i, phases in enumerate(run.get("load_phases", []), 1):
         for phase, t in phases.items():
             for k, v in t.items():

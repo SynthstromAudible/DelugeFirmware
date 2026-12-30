@@ -138,6 +138,8 @@ int32_t stagedSnapshotsLeft(Song& song);
 ///        is reached by no walk after an edit or a job.
 /// @return False when out of memory: those collections are read in the model until a later walk publishes them.
 bool publishSongLanes(Song& song);
+/// @brief [interaction] How many collections @p song plays: those publishSongLanes() visits.
+[[nodiscard]] uint32_t playedCollectionCount(Song& song);
 
 /// @brief [interaction] Publishes the open operation's lanes and topology now, where its model is whole again before
 ///        the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the song. The
