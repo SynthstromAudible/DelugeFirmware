@@ -87,7 +87,7 @@ void send_delta(deluge::midi::Device& to) {
 	constexpr std::size_t kBlock = 8;
 	std::size_t first = 0;
 	std::size_t last = kFrameBytes / kBlock - 1;
-	if (!std::exchange(s.send_whole, false)) {
+	if (!s.send_whole) {
 		const auto changed = [&](std::size_t b) {
 			return !std::ranges::equal(frame.subspan(b * kBlock, kBlock),
 			                           std::span{s.sent}.subspan(b * kBlock, kBlock));
@@ -112,6 +112,8 @@ void send_delta(deluge::midi::Device& to) {
 		return;
 	}
 	std::ranges::copy(changed, s.sent.begin() + static_cast<std::ptrdiff_t>(first * kBlock));
+	// Spent only by a send: a whole frame that could not be packed is asked for again by the next delta.
+	s.send_whole = false;
 	send_reply(to, reply, body, *packed);
 }
 

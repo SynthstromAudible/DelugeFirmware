@@ -3,9 +3,11 @@
 ///        main panel, whole or as the deltas of a stream.
 
 #include "app/remote_display.h"
+#include "definitions_cxx.hpp" // kSampleRate
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
+#include "processing/engines/audio_engine.h"
 #include "support/midi_live_group.h"
 
 #include <algorithm>
@@ -167,6 +169,39 @@ describe remote_display_frames("app remote display, the shell's frames over MIDI
 		remote_display::show_frame(shown(), 128, 48);
 		device.collect();
 		expect(device.history.empty()).to_be_true("an unchanged frame sends nothing");
+	});
+
+	it("renews a stream its own device asks for again without starting it whole", _ {
+		SysexLoopback& device = asking();
+		Frame frame = patterned(3);
+		show(frame);
+		ask(device, 3);
+
+		frame[(8 * 20) + 1] ^= 0x7F;
+		shown() = frame;
+		ask(device, 2);
+
+		const Reply delta = read_reply(device.lastReply, 2, true);
+		expect(delta.parsed).to_be_true("the renewal sends a delta");
+		expect(delta.lead).to_equal(std::vector<uint8_t>{20, 1});
+	});
+
+	it("sends nothing once two seconds pass without a request", _ {
+		SysexLoopback& device = asking();
+		Frame frame = patterned(4);
+		show(frame);
+		ask(device, 3);
+		const uint32_t asked_at = AudioEngine::audioSampleTimer;
+
+		AudioEngine::audioSampleTimer = asked_at + (2 * kSampleRate) + 1;
+		device.history.clear();
+		frame[3] ^= 0x7F;
+		shown() = frame;
+		remote_display::show_frame(shown(), 128, 48);
+		device.collect();
+		AudioEngine::audioSampleTimer = asked_at;
+
+		expect(device.history.empty()).to_be_true("an expired stream sends nothing");
 	});
 });
 // clang-format on
