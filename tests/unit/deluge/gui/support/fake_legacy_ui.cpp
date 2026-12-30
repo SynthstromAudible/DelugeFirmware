@@ -1,10 +1,11 @@
 #include "fake_legacy_ui.h"
 #include "ui/shell/profile.h"
 
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/ui.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/clip_view_transitions.h"
@@ -117,11 +118,11 @@ extern "C" bool isSDRoutineActive(void) {
 }
 
 // ---------------------------------------------------------------------------
-// gui/ui/ui.cpp's share: `guestClosed`.
+// app/hosts.cpp's share: `deluge::app::guest_closed`.
 // ---------------------------------------------------------------------------
 
 // No root view in this suite to hand focus to: the guest's last close step is counted.
-void deluge::gui::ui::guestClosed() {
+void deluge::app::guest_closed() {
 	fakelegacyui::closed++;
 }
 

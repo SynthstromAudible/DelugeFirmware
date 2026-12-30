@@ -40,16 +40,16 @@
 /// @par Why the session view as the root
 ///
 /// `ActionLogger::allowedToDoReversion` asks whether the root view takes input, which no root answers false, so
-/// each example seats the session view with `seat_root`, the door that runs no view's `opened()`. The view
+/// each example seats the session view with `deluge::app::seat_root`, the door that runs no view's `opened()`. The view
 /// claims none of the buttons the examples press, so each reaches the transport tail.
 
+#include "app/hosts.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
 #include "io/midi/midi_device_manager.h"
 #include "libdeluge/control_surface.h"
 #include "ports/host_ports.h"
@@ -85,7 +85,6 @@
 #include "ui/shell/scene_stack.h"
 
 #include "gui/l10n/strings.h"
-#include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -364,8 +363,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The session view as the root, nothing over it: `ActionLogger::allowedToDoReversion` needs the root to be the
 		// current UI, and the view claims none of the buttons here, so `Buttons::buttonAction` runs its transport tail
 		// on every press. It reads `display` too (see the file docstring).
-		nullifyUIs();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)quiet_audio();
 	});
 

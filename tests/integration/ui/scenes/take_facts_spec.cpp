@@ -1,8 +1,8 @@
 // A take's facts on its step: what began with it (a take, an overdub, playback), handed on undo and redo to the take
 // handler the app installs, which does what the session and playback make of each.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -42,7 +42,7 @@ namespace {
 
 /// A clean history with the session view the root UI.
 void fresh() {
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 

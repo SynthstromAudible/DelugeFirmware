@@ -19,10 +19,10 @@
 /// @brief See `instrument_clip_root.h`.
 
 #include "ports/instrument_clip_view.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
@@ -101,11 +101,11 @@ void redraw_scene() {
 } // namespace
 
 void instrumentClipOpenNow() {
-	(void)change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 void instrumentClipSwapInBackground() {
-	open_root_beneath(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 void instrumentClipNavigationRestored() {

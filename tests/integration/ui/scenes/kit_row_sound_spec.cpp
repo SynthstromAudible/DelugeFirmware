@@ -4,9 +4,8 @@
 ///        and the undo gives the row its old sound back, rebuilt from its records.
 
 #include "app/composition.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
@@ -100,7 +99,8 @@ struct RowVisit {
 		(void)spec::add_drum<SoundDrum>(song);
 		spec::activate(song);
 		spec::make_current(song.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
+		deluge::app::seat_root(
+		    deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
 		if (second_clip) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			deluge::edits::AddClip copy{project::TrackId{song.instrument->id().value_or(0)},
@@ -119,7 +119,7 @@ struct RowVisit {
 	~RowVisit() {
 		run_out();
 		port.show_listing(nullptr);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	}
 	RowVisit(const RowVisit&) = delete;
@@ -180,8 +180,8 @@ struct RowVisit {
 
 	/// @brief The browser, when the clip view's port opened it, closes onto the clip view, where a step undoes.
 	static void to_clip_view() {
-		nullifyUIs();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	}
 
 	/// @brief The visit is cancelled, the browser on @p name.

@@ -29,9 +29,9 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
 #include "extern.h"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/channel.h"
 #include "memory/heaps.h"
 #include "model/edits/edit.h"
@@ -1957,7 +1957,7 @@ void runTick() {
 			g_stage = Stage::Report;
 			break;
 		}
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SampleLoadTreeProbe::openSongSave(kSongDir);
 		g_stage = Stage::SaveOpenWait;
 		break;
@@ -2057,7 +2057,7 @@ void runTick() {
 		// Saved from the session view: a song saved from the arranger view records its arrangement position, and a
 		// load while playing then prepares it for arranger playback, which moves every session clip's playing state
 		// aside and leaves the crucial-only pass nothing to bind but audio clips.
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		(void)SampleLoadTreeProbe::openSongSave(kSongDir);
 		g_stage = Stage::CrucialSaveOpenWait;
 		break;
@@ -2091,7 +2091,7 @@ void runTick() {
 		break;
 	case Stage::CrucialPlay:
 		// Session playback of SLTSONG2 as saved: its playing clips are what the armed swap will sync to.
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		g_stage = Stage::CrucialLoadOpen;
 		break;

@@ -7,8 +7,8 @@
 /// The melodic folder lists PAT000, PAT001, ZBROKEN, ZGROOVES (PAT002 inside); a kit's and a drum's folder one pattern
 /// each; the definitions folder DEV000, DEV001, ZBROKEN.
 
+#include "app/hosts.h"
 #include "base/error.h"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "ports/view.h"
 #include "support/root_view_is.h"
@@ -146,7 +146,7 @@ inline void write_card() {
 	{
 		SongFixture synth = make_synth_song();
 		make_current(synth.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const auto pattern = [&](std::string_view dir, std::string_view name, int32_t pos) {
 			clear_notes(synth.clip);
 			add_note(synth.clip, 60, pos, 24);
@@ -161,7 +161,7 @@ inline void write_card() {
 		SongFixture kit = make_kit_song();
 		SoundDrum* const drum = add_drum<SoundDrum>(kit);
 		make_current(kit.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		add_drum_note(kit.clip, drum, 0, 6);
 		add_drum_note(kit.clip, drum, 48, 6);
 		kit.clip->affectEntire = true;
@@ -182,7 +182,7 @@ inline void write_card() {
 	}
 	make_current(saved);
 	if (saved_root) {
-		seat_root(*saved_root);
+		deluge::app::seat_root(*saved_root);
 	}
 }
 

@@ -3,13 +3,12 @@
 ///        SHIFT from the shell's shift, and what follow reads of the screen (the clip held or shown, SHIFT, whether
 ///        the written param is on screen) is the UI's answer. Each is shown refused and accepted.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -207,10 +206,10 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		// The automation editor on the clip, editing its low-pass frequency
 		const bool savedArranger = automation_on_arranger_view();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		seat_root(deluge::ui::scenes::root_kind::kAutomation);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		deluge::ui::scenes::automation::automation_scene().open(deluge::edits::clipAddressFor(*f.clip), &f.song->project);
 		const Held automation = held_of(view.shows_written_param(f.clip, lpf, 5));
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// The performance view with its first column (the song's low-pass frequency) held, as a press leaves it
 		const deluge::project::ParamAddress songLpf{.owner = deluge::project::OwnerId::song(),
 		                                           .space = deluge::project::ParamSpace::ENGINE,
@@ -218,12 +217,12 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ui::test::root_input::pad(0, 4, 64);
 		const Held performance = held_of(view.shows_written_param(f.clip, songLpf, 5));
 		deluge::ui::test::root_input::pad(0, 4, 0);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT
 		                                      : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		spec::make_current(saved);

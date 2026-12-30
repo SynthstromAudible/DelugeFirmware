@@ -4,7 +4,6 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"

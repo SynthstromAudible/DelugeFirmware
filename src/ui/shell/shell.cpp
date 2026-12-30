@@ -1584,9 +1584,9 @@ void Shell::flush(uint32_t now_ms) {
 	// flag, and no file under `src/deluge/` calls `deluge_display_busy` or `deluge_display_busy_n` at all -- the only
 	// callers in the tree are the BSPs that define them and `board_surfaces.cpp`. What legacy actually consults before
 	// pushing a panel is the pad-output gate in `doAnyPendingUIRendering`
-	// (`gui/ui/ui.cpp`, the `deluge_control_pad_output_space()` test), which guards the grid and the
-	// OLED render together. `oled_busy` is therefore whatever the backend's own
-	// pre-push condition is: `deluge_display_busy_n` for `BoardSurfaceSet`.
+	// (`origin/main:src/deluge/gui/ui/ui.cpp`, the `deluge_control_pad_output_space()` test), which guards the grid and
+	// the OLED render together. `oled_busy` is therefore whatever the backend's own pre-push condition is:
+	// `deluge_display_busy_n` for `BoardSurfaceSet`.
 	for (OledSurface& s : surfaces_.oled()) {
 		if (!s.blit_pending) {
 			continue;

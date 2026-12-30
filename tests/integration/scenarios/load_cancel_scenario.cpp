@@ -42,8 +42,8 @@
 ///     (LC-REFUSED). The host build has no allocator leak count, so a leak shows as the preset's synth left in the
 ///     song, an orphaned param manager or a held sample lease.
 
+#include "app/hosts.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/root_ui.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
@@ -417,7 +417,7 @@ void stepFixture() {
 		return;
 	}
 	currentSong->setCurrentClip(g_clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	auto* instrument = static_cast<Instrument*>(g_clip->output);
 	const bool opened =
@@ -659,7 +659,7 @@ void stepRefusedStart() {
 	// Closed as its long-press BACK closes it: LCF stays, as nothing of the browser's is still loading.
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(g_clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	mark();
 	(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,

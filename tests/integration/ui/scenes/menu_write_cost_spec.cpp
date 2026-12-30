@@ -3,9 +3,9 @@
 // MENU-WRITE-COST lines; the budget is judged from them (a wall-clock assertion would be as flaky as the machine
 // running it).
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/cables.h"
 #include "model/lane_owner.h"
 #include "plugin/types/param.h"
@@ -21,7 +21,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "gui/ui/ui.h"
 #include "instruments/classic/params.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/setting_edit.h"
@@ -190,7 +189,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 
 	it("measures a param detent on a synth and on a full kit under affect-entire", _ {
 		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
-		change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
 		{
 			spec::SongFixture f = spec::make_synth_song();
 			f.song->setCurrentClip(f.clip);
@@ -216,14 +215,14 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 			                                            .clip_id = f.clip->id()};
 			expect(deluge::ports::host_ports().controls->param_value(on_last)).to_equal(std::optional<int32_t>{0x40000000});
 		}
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("measures a cable strength detent and a gold knob's region detent on a synth", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
 		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
 		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
@@ -241,7 +240,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
 			       (void)deluge::ports::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
 		       }));
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("measures a marker detent on a synth's sample source", _ {

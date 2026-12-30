@@ -42,6 +42,11 @@ void run_loop_command(bool layering);
 ///        the current clip's; any other root, or none, the session; the arranger, its automation view and the
 ///        performance view entered from it show the arrangement's timeline. Sent wherever the root changes.
 void send_play_target();
+/// @brief Tells the engine the decisions made of the UI's state (whether notes record now, whether an undo step may
+///        open, whether a stutter may begin), so the engine reads none of the UI. The hosts (`app/hosts.h`), the
+///        shell's scene stack and the note-edit owner (observers installed by the shell host) call it on each change,
+///        and the UI job after each pass, for what scenes and services hold (`deluge::ports::view::gestures`).
+void send_engine_decisions();
 /// @return Whether the root view takes input and is a clip screen: an audition names its note only over one.
 [[nodiscard]] bool clip_minder_current();
 /// @return Whether the current UI is the instrument clip view itself, no screen over it: the drum creator opens only

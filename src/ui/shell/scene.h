@@ -357,7 +357,7 @@ enum class GridPadClaim : uint8_t {
 /// @brief The parts of the pad grid a scene draws itself -- `Scene::pad_regions()`'s return type.
 ///
 /// Legacy asks every UI two separate questions, `renderMainPads` and `renderSidebar`
-/// (`gui/ui/ui.h`), and an overlay routinely answers them differently: `QwertyUI::drawKeys`
+/// (`origin/main:src/deluge/gui/ui/ui.h`), and an overlay routinely answers them differently: `QwertyUI::drawKeys`
 /// draws the main pads only (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), leaving the sidebar to the view
 /// beneath. A host that shares the pads with another owner hands each region over on its own.
 enum class PadRegions : uint8_t {
@@ -559,7 +559,7 @@ public:
 	/// @brief Called when this scene becomes the **input** top again because something above it
 	///        left.
 	///
-	/// The port of `closeUI`'s `newUI->focusRegained()` (`gui/ui/ui.cpp`), and it means the
+	/// The port of `closeUI`'s `newUI->focusRegained()` (`origin/main:src/deluge/gui/ui/ui.cpp`), and it means the
 	/// same thing: input reaches this scene again after reaching something else. The stack fires it
 	/// only when `SceneStack::input_top()` genuinely changed hands, so a passive
 	/// `input_transparent()` layer -- a popup, a console line, the working animation -- appearing
@@ -708,10 +708,11 @@ public:
 	///     that returned `NOT_DEALT_WITH` from `getCurrentUI()->buttonAction`, root or
 	///     not. That group needs no gate.
 	///   * `View::buttonAction` is reached only from a **root view**. `UI::buttonAction`'s base implementation is
-	///     `return ActionResult::NOT_DEALT_WITH` (`gui/ui/ui.h`) -- it does *not* forward to `view`, unlike main's
-	///     three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do (`gui/ui/ui.cpp`'s hooks call
-	///     `root_knobs::turn`/`mod_button`/`push` instead). In `main`, `grep "public RootUI"` finds exactly two
-	///     classes, `TimelineView` (`origin/main:src/deluge/gui/views/timeline_view.h`) and `KeyboardScreen`
+	///     `return ActionResult::NOT_DEALT_WITH` (`origin/main:src/deluge/gui/ui/ui.h`) -- it does *not* forward to
+	///     `view`, unlike main's three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do
+	///     (`origin/main:src/deluge/gui/ui/ui.cpp`'s hooks call `root_knobs::turn`/`mod_button`/`push` instead). In
+	///     `main`, `grep "public RootUI"` finds exactly two classes, `TimelineView`
+	///     (`origin/main:src/deluge/gui/views/timeline_view.h`) and `KeyboardScreen`
 	///     (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), and **both** forward to `View::buttonAction`
 	///     (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
 	///     `KeyboardScreen::buttonAction`). So "is the current UI the root UI" is not an approximation of that

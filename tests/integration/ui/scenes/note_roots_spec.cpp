@@ -6,9 +6,9 @@
 /// `MenuScene::grid_pad_claim()` for these two roots is `menu_grid_claim_spec.cpp`'s (extended,
 /// not here) -- it already owns every other root's row of that same table.
 
+#include "app/hosts.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
 #include "project/note_address.h"
@@ -28,7 +28,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "gui/ui/ui.h"
 #include "ui/widgets/grid/effects.h"
 #include "util/menu_entry.h"
 
@@ -79,7 +78,7 @@ bool all_null(std::span<const menu::Node* const> layer) {
 
 /// @brief `menu_entry_spec.cpp`'s `closeGuest`: put the UI hierarchy back to "nothing open".
 void closeGuest() {
-	nullifyUIs();
+	deluge::app::take_down_uis();
 }
 
 using deluge::project::RowAddress;
@@ -421,7 +420,7 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 
 		// Seed a real logged action over the view with nothing open over it, where `ActionLogger::getNewAction`
 		// opens a step (`ActionLogger::set_steps_allowed`), as `menu_entry_spec.cpp`'s own undo-log examples do.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -437,7 +436,7 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 	it("NoteMode::NoteRowEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -454,7 +453,7 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 		// legacy's setup() wiped on.
 		spec::SongFixture fx = spec::make_synth_song();
 
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

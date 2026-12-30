@@ -4,9 +4,9 @@
 ///        give them (a velocity set outright, a blurred square scaled so its highest takes the pad's velocity, a ramp
 ///        scaling each square to its step), each hold one undo step.
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "model/model_stack.h"
 #include "playback/playback_handler.h"
@@ -70,7 +70,7 @@ using K = am::SongKind;
 /// @brief The rig's song with the automation view as the root, which the undo log gates its steps on.
 struct OnView {
 	am::Rig rig;
-	explicit OnView(K k) : rig(k) { seat_root(deluge::ui::scenes::root_kind::kAutomation); }
+	explicit OnView(K k) : rig(k) { deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation); }
 };
 
 project::ClipAddress current_clip() {

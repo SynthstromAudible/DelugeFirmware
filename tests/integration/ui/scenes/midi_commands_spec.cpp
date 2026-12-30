@@ -13,11 +13,10 @@
 /// - A stem export held its own UI mode, which closed every gate that asks for a mode.
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -84,8 +83,8 @@ struct Rig {
 	Rig() {
 		deluge::test::make_current(song);
 		deluge::test::midi_settings::clear_commands();
-		nullifyUIs();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
@@ -103,7 +102,7 @@ struct Rig {
 		playbackHandler.ticksLeftInCountIn = 0;
 		pendingGlobalMIDICommand = GlobalMIDICommand::NONE;
 		deluge::ui::scenes::spec::stage(saved_mode);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(saved_song);
 	}
 	Rig(const Rig&) = delete;

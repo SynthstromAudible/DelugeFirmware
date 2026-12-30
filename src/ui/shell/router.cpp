@@ -12,22 +12,23 @@ namespace {
 ///        consulted for, *after* the top scene has had them and declined?
 ///
 /// `mod_knobs` is the port of `View`, and `View` is what `UI`'s **base-class** implementations of
-/// `modEncoderAction`/`modButtonAction` forward to in main (`origin/main:src/deluge/gui/ui/ui.cpp`; `gui/ui/ui.cpp`'s
-/// hooks call `root_knobs::turn`/`mod_button` instead). The dispatchers call the current UI, never `view` directly --
-/// `interpretEncoders` in `origin/main:src/deluge/hid/encoder_input.cpp`, `Buttons::buttonAction`'s mod-button loop in
-/// `origin/main:src/deluge/hid/buttons.cpp` -- so a UI that overrides the hook wins and one that does not falls through
-/// to `View`. Hence: scene first, service second.
-/// See `Router::route`'s doc for the override census.
+/// `modEncoderAction`/`modButtonAction` forward to in main (`origin/main:src/deluge/gui/ui/ui.cpp`;
+/// `origin/main:src/deluge/gui/ui/ui.cpp`'s hooks call `root_knobs::turn`/`mod_button` instead). The dispatchers call
+/// the current UI, never `view` directly -- `interpretEncoders` in `origin/main:src/deluge/hid/encoder_input.cpp`,
+/// `Buttons::buttonAction`'s mod-button loop in `origin/main:src/deluge/hid/buttons.cpp` -- so a UI that overrides the
+/// hook wins and one that does not falls through to `View`. Hence: scene first, service second. See `Router::route`'s
+/// doc for the override census.
 ///
 /// A gold knob's own push (`ButtonId::ModEnc0`/`ModEnc1`) is included too, from one step further down the same
 /// dispatcher: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in its *tail*
 /// (`origin/main:src/deluge/hid/buttons.cpp`, reached only past the `getCurrentUI()->buttonAction` call), and the line
 /// it runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
-/// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `gui/ui/ui.cpp`'s calls
-/// `root_knobs::push`), and which five UIs override (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
-/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
-/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
-/// `origin/main:src/deluge/gui/views/automation_view.h`). Scene first, then here.
+/// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`;
+/// `origin/main:src/deluge/gui/ui/ui.cpp`'s calls `root_knobs::push`), and which five UIs override
+/// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
+/// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
+/// `origin/main:src/deluge/gui/views/performance_view.h`, `origin/main:src/deluge/gui/views/automation_view.h`). Scene
+/// first, then here.
 ///
 /// @note Legacy reaches the two pushes only *after* the current UI. In a service-first chain that
 ///       would mean "never a `mod_knobs` event", leaving main's `View::modEncoderButtonAction`

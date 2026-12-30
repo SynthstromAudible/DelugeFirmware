@@ -3,8 +3,8 @@
 // stutter, and the song's own params edit the clip as they do unlinked. A sweep is one undo step; undoing it after a
 // preset save moved the baseline moves every clip back by what the turn did.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
@@ -66,7 +66,7 @@ constexpr const char* kAutomated = R"(lpfFrequency="0x21000000210000000000000030
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -331,7 +331,7 @@ describe track_link_params("Track Link (params)", ${
 			return;
 		}
 		spec::make_current(song);
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		auto* audio = first_output<Output>(*song, OutputType::AUDIO);
 		Clip* clip = nullptr;
 		for (Clip* c : clips_of(*song, audio)) {
@@ -368,7 +368,7 @@ describe track_link_params("Track Link (params)", ${
 				return out;
 			}
 			spec::make_current(out.song);
-			change_root(deluge::ui::scenes::root_kind::kSession);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			out.kit = first_output<Kit>(*out.song, OutputType::KIT);
 			out.clips = clips_of(*out.song, out.kit);
 			return out;

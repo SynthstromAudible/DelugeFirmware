@@ -2,10 +2,9 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
@@ -134,7 +133,7 @@ struct Node {
 /// @p clips loaded on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -561,7 +560,7 @@ describe layered_editing("Layered editing", ${
 				lane->collection->notifyParamModifiedInSomeWay(
 				    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
 			}
-			seat_root(deluge::ui::scenes::root_kind::kPerformance); // the knobs on the song
+			deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance); // the knobs on the song
 			(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 			deluge::ui::scenes::bind::PerformanceParams& perf = deluge::ports::performance_params();
 			const std::optional<int32_t> start = perf.knob_pos(pan_id);
@@ -574,7 +573,7 @@ describe layered_editing("Layered editing", ${
 			}
 			expect(std::pair{turned, offsets_of(song, pan).size()})
 			    .to_equal(std::pair{std::vector<std::optional<int32_t>>{1, 2}, std::size_t{1}});
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			spec::make_current(nullptr);
 		});
 
@@ -1255,7 +1254,7 @@ describe layered_editing("Layered editing", ${
 				return;
 			}
 			spec::make_current(song);
-			change_root(deluge::ui::scenes::root_kind::kSession);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			Kit* kit = nullptr;
 			for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 				if (output->type == OutputType::KIT) {

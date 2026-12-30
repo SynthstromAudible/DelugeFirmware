@@ -541,7 +541,7 @@ describe shell_router("shell::Router", $ {
 		// `MOD_ENCODER_0`/`MOD_ENCODER_1` in its TAIL (`origin/main:src/deluge/hid/buttons.cpp`), i.e. after
 		// `getCurrentUI()->buttonAction` -- and what it runs there is
 		// `getCurrentUI()->modEncoderButtonAction(n, on)`, whose base implementation (`UI::modEncoderButtonAction`,
-		// `gui/ui/ui.cpp`) is another bare forward to `view`, overridden by five UIs
+		// `origin/main:src/deluge/gui/ui/ui.cpp`) is another bare forward to `view`, overridden by five UIs
 		// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
 		// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
 		// `origin/main:src/deluge/gui/views/performance_view.h`, `origin/main:src/deluge/gui/views/automation_view.h`).

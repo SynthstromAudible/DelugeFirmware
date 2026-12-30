@@ -3,8 +3,8 @@
 // a preset save between the two moves the undo's baseline with it, keeping in a shift of every clip's offset what an
 // int32 baseline cannot hold.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
@@ -53,7 +53,7 @@ constexpr const char* kAutomated = R"(lpfFrequency="0x21000000210000000000000030
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

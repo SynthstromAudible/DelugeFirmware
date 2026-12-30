@@ -43,7 +43,7 @@
 ///
 /// The tail runs for **any** current UI that declined the event. `View::buttonAction` runs only for
 /// a **root view**: `UI::buttonAction`'s base implementation is `return
-/// ActionResult::NOT_DEALT_WITH` (`gui/ui/ui.h`) and does **not** forward to `view`, unlike
+/// ActionResult::NOT_DEALT_WITH` (`origin/main:src/deluge/gui/ui/ui.h`) and does **not** forward to `view`, unlike
 /// `UI::modEncoderAction`/`modButtonAction`/`modEncoderButtonAction`, which hand every root view's
 /// gold knobs and mod buttons on (`gui/ui/root_knobs`), which is why `ModKnobs` really is a
 /// base-class fallback. `View::buttonAction` has exactly
@@ -208,7 +208,7 @@ class GlobalControls final : public deluge::ui::shell::Service {
 public:
 	/// @brief The one `currentUIMode` value this service reads.
 	///
-	/// Legacy has a single `uint32_t currentUIMode` (`gui/ui/ui.h`), and this service asks it
+	/// Legacy has a single `uint32_t currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and this service asks it
 	/// in seven places. The value is assembled: the root scene's `RootFacts::mode` carries its own holds, and
 	/// `effective_ui_mode()` folds in
 	/// the two modes this service sets for itself (`HoldingSave`, `HoldingLoad`) and the one

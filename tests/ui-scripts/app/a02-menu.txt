@@ -80,7 +80,7 @@
 #
 #   * **1700 -> 2900 before the first pad.** `SessionView::padAction`'s clip arm is gated on
 #     `currentUIMode == UI_MODE_NONE` (`SessionView::padAction`), and the clip-view -> song-view
-#     transition holds `UI_MODE_ANIMATION_FADE` (44, `gui/ui/ui.h`) for about a second. A pad
+#     transition holds `UI_MODE_ANIMATION_FADE` (44, `origin/main:src/deluge/gui/ui/ui.h`) for about a second. A pad
 #     pressed inside that window is swallowed silently -- measured: `currentUIMode == 44` at a
 #     `padAction` breakpoint 400 ms after the SESSION press.
 #   * **pad 0 7, not pad 0 0.** `songViewYScroll` is -7 on a fresh song, so `getClipOnScreen(yDisplay)` is

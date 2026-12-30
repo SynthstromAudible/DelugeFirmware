@@ -32,7 +32,7 @@
 ///     pressed at that moment must land its own load (PT-SUPERSEDE). No leg may make a synchronous card call on the
 ///     interaction tier after boot (PT-TIER): the pattern's bytes must arrive through the channels.
 
-#include "gui/ui/root_ui.h"
+#include "app/hosts.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -388,7 +388,7 @@ void runTick() {
 		}
 		g_clip = static_cast<InstrumentClip*>(first);
 		currentSong->setCurrentClip(g_clip);
-		change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		if (!addFixtureNotes() || !writePatternFile()) {
 			g_stage = Stage::Report;
 			break;

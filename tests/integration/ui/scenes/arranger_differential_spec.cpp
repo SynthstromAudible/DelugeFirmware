@@ -3,9 +3,9 @@
 ///        auditions ended with the view, learn through the root view, and the render a closing UI brings.
 
 #include "app/composition.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -253,7 +253,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		};
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Left with the pad still down, as a song load or another root opened from outside the view leaves it.
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
@@ -454,7 +454,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		(void)scene.frame(++at);
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Not the view's LEAVE (a song load, say): nothing carries the hold, so the view's exit ends it.
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 		expect(arranger.held_track().has_value()).to_equal(false);

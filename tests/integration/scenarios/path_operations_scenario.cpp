@@ -34,8 +34,8 @@
 /// pass for a request path that stopped replying altogether, which is exactly the failure deferring a
 /// reply risks.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -100,7 +100,7 @@ public:
 	/// Open the song save browser over the arranger, listing `dir`: a save browser lists the song's own folder, so the
 	/// song is pointed at `dir` first.
 	static bool openSaveBrowserOn(const char* dir) {
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		currentSong->project.metadata.dir_path = dir;
 		const bool opened = deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
 		deluge::harness::guestTick();

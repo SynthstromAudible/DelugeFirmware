@@ -23,11 +23,11 @@
 /// sample_claim scenario, which runs those claims against a card. For those rows it pins mod button 6's lower knob and
 /// the record, not that the pitch adjust survives: that is pinned here, on the clip view's new row.
 
+#include "app/hosts.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 #include "ports/instrument_clip_view.h"
@@ -408,7 +408,7 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	expect(ring(0)).to_equal(std::array<uint8_t, 4>{}, "the lower knob's ring");
 	expect(ring(1)).to_equal(std::array<uint8_t, 4>{}, "the upper knob's ring");
 
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	deluge::ports::release_knobs();
 	deluge::ui::scenes::spec::make_current(nullptr);
 }
@@ -683,7 +683,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % 16);
 			expect(static_cast<int32_t>(drum->note())).to_equal((note + 1) % 128);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			deluge::ports::release_knobs();
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
@@ -706,7 +706,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % NUM_GATE_CHANNELS);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			deluge::ports::release_knobs();
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});

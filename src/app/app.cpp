@@ -2,7 +2,7 @@
 
 #include "board_controls.hpp"  // kDelugeControls
 #include "definitions_cxx.hpp" // kSampleRate
-#include "gui/ui/ui.h"         // send_engine_decisions
+#include "gui/ui/legacy_ui_modes.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/encoder_io.h"
 #include "model/edits/clip_address_for.h"

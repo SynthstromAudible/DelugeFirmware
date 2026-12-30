@@ -213,7 +213,7 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 
 	it("polls on the tick that closes the guest, which returns before the re-arm", _ {
 		// `timerCallback`'s close arm `return`s: it does not fall through to `rearmTimer`, because
-		// `guestClosed` unsets `TimerName::UI_SPECIFIC` itself. So "after the tick and before the
+		// `deluge::app::guest_closed` unsets `TimerName::UI_SPECIFIC` itself. So "after the tick and before the
 		// re-arm" is satisfied by two different lines, and only one of them is on every path. A record filed earlier
 		// in this same tick and left in the outbox would sit there until the guest was next opened and ticked.
 		Rig r;

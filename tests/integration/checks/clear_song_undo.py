@@ -26,7 +26,7 @@ Gate clear-song-undo:
     on either tier. CS-SONG requires the cleared song to hold one clip whose preset came from SYNTHS through exactly one
     InstrumentLoad acquisition, with its sample bound: that is what proves the clear needs no loadAllSamples() call:
     there is nothing for one to load. CS-GATE requires the UI-mode gate the clear closes around the song swap to be
-    released again, because nullifyUIs() drops numUIsOpen to zero for that window and a press arriving inside it would
+    released again, because deluge::app::take_down_uis() drops numUIsOpen to zero for that window and a press arriving inside it would
     index the UI stack out of bounds. CS-NEXT requires a next song a MIDI NEXT_SONG left held behind a take or a slice
     to be dropped by the clear, as main loads a NEXT_SONG at once and so never one after the song it was to follow is
     gone. The undo legs cover the other half. UN-PLAIN requires an undo with no sample in it to land INSIDE the press

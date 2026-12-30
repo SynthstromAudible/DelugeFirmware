@@ -17,7 +17,6 @@
 #include "ui/scenes/registry.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/undo_record.h"

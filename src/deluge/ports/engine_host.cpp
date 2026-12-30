@@ -6,6 +6,7 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/session/session_scene.h"
 
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -16,7 +17,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
@@ -133,7 +133,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		deluge::app::ui_host().release_held_pads();
 		return;
 	case FollowUp::ReleaseUis:
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		return;
 	case FollowUp::UiForNewSong:
 		setUIForNewSong(currentSong);

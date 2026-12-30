@@ -100,7 +100,7 @@ bool deluge_scenario_playback_active();
 /// @return Whether the recording was started successfully.
 bool deluge_scenario_start_recording();
 
-/// @brief Debug-only: the raw `currentUIMode` bitmask (`gui/ui/ui.h`/`ui.cpp`'s
+/// @brief Debug-only: the raw `currentUIMode` bitmask (`origin/main:src/deluge/gui/ui/ui.h`'s
 ///        `currentUIMode` global).
 ///
 /// Lets a harness stuck waiting on deluge_scenario_song_load_in_progress() distinguish

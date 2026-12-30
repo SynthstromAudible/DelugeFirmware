@@ -4,10 +4,9 @@
 /// Each leg changes a setting the way the app does and checks the clock and the engine against the record; tempo
 /// automation moves the clock alone, leaving the record and the history.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_song_settings.h"
@@ -222,7 +221,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("undoes the clock-out scale in one step, the MIDI clock out resynced to the scale back", _ {
 		Song* song = fresh_song();
-		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		spec::QuietAudio quiet;
 		const bool clock_out_before = playbackHandler.midiOutClockEnabled;
 		playbackHandler.midiOutClockEnabled = true;
@@ -242,7 +241,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		}
 		playbackHandler.endPlayback();
 		playbackHandler.midiOutClockEnabled = clock_out_before;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 	});
 
@@ -312,7 +311,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("takes a knob turn under automation into the record, and the automation's next value takes the clock again", _ {
 		Song* song = fresh_song();
-		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
 		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
 		play_tempo_lane(*song, bpm + 20.0F);
@@ -330,7 +329,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		expect(playbackHandler.clock().samples_per_timer_tick_big).not_().to_equal(turned);
 		expect(settings_of(*song).samples_per_timer_tick_big).to_equal(turned);
 		playbackHandler.end_automated_tempo();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
@@ -350,7 +349,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("matches an external clock in the clock alone, saving the set scale and keeping the match through a clock-in scale", _ {
 		Song* song = fresh_song();
-		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		spec::QuietAudio quiet;
 		const bool matching_before = playbackHandler.tempoMagnitudeMatchingEnabled;
 		playbackHandler.tempoMagnitudeMatchingEnabled = true;
@@ -380,7 +379,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		expect(playbackHandler.clock().match_adjustment).to_equal(0);
 		playbackHandler.endPlayback();
 		playbackHandler.tempoMagnitudeMatchingEnabled = matching_before;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
@@ -427,7 +426,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("plays the tempo an undo under automation restores, until the automation's next value takes the clock again", _ {
 		Song* song = fresh_song();
-		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
 		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
 		play_tempo_lane(*song, bpm + 20.0F);
@@ -446,13 +445,13 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		expect(playbackHandler.clock().samples_per_timer_tick_big).not_().to_equal(set);
 		expect(settings_of(*song).samples_per_timer_tick_big).to_equal(set);
 		playbackHandler.end_automated_tempo();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 	});
 
 	it("keeps the play position on an undo that leaves a set tempo of 1000 BPM or more while automation plays", _ {
 		Song* song = fresh_song();
-		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		spec::QuietAudio quiet;
 		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
 		const int8_t swing = settings_of(*song).groove.swing_amount;
@@ -475,7 +474,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		expect(playbackHandler.lastSwungTickActioned).to_equal(started_at + 96);
 		playbackHandler.end_automated_tempo();
 		playbackHandler.endPlayback();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed

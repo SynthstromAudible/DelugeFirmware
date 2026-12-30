@@ -22,12 +22,11 @@
 ///     value the example did not mean to.
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -259,11 +258,11 @@ bool title_band_blank(const std::string& pbm) {
 /// @brief The per-device page on the GLOBAL guest over the clip view, as the device list opens it for @p ctx's cable.
 bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	install_song(f.song.song);
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_device, ctx);
 	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});
-	if (!deluge::gui::ui::openGuest()) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	deluge::ui::test::root_input::tick();

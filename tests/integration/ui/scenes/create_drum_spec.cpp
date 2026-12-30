@@ -2,9 +2,8 @@
 /// @brief A kit row's new sample drum, made by the model: named uniquely among the kit's drums, set on the row with its
 ///        default params, and filed with no undo step (as `main`'s drum creator files none).
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -109,7 +108,7 @@ describe create_drum("model/instrument create_drum", ${
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		NoteRow* row =
@@ -131,7 +130,7 @@ describe create_drum("model/instrument create_drum", ${
 			expect(drum_name(row)).to_equal(std::string{"U1"});
 		}
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	});
 });

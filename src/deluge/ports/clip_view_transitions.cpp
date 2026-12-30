@@ -3,10 +3,10 @@
 ///        delivered around the shell's tick.
 
 #include "ports/clip_view_transitions.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -127,7 +127,7 @@ void transition_arrived() {
 	if (playing.fades) {
 		g_playing.held_mode = ClipTransitionHold::Fade;
 	}
-	(void)change_root(playing.arrival.root);
+	(void)deluge::app::change_root(playing.arrival.root);
 	if (playing.arrival.zooms && deluge::ports::clip_arrival_zoom(true)) {
 		deluge::ports::view::redraw_grid(false, true);
 	}

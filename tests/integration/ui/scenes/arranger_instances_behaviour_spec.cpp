@@ -7,7 +7,6 @@
 /// bar 12; the kit (row 1) and the second audio track (row 4) hold one instance at bar 0; the MIDI and CV tracks (rows
 /// 2 and 3) hold none.
 
-#include "gui/ui/root_ui.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "support/arranger_behaviour.h"

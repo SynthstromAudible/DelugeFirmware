@@ -3,14 +3,13 @@
 // backup with no clip), and a setter leaves the focus's own view state (the region, the compressor view, the VU meter)
 // as it was.
 
+#include "app/hosts.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/ui.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
@@ -137,8 +136,8 @@ using namespace deluge;
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
 /// because `host_script.h` is not on this target's include path.
 extern "C" const uint8_t* host_script_ring_shadow(uint8_t which);
-/// The rows `uiNeedsRendering` has asked for since `clearPendingUIRendering`; `gui/ui/ui.cpp`'s, which no header
-/// declares.
+/// The rows `uiNeedsRendering` has asked for since `clearPendingUIRendering`; `origin/main:src/deluge/gui/ui/ui.cpp`'s,
+/// which no header declares.
 
 namespace {
 
@@ -784,7 +783,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ports::focus_knobs_on(a.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(a))).to_be_true();
 		(void)deluge::ports::note_clipboard().copy_automation(deluge::ports::shown_clip_window(), 0);
-		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		deluge::ports::focus_knobs_on(b.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(b))).to_be_true();
 		actionLogger.deleteAllLogs();
@@ -798,7 +797,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(automated(b)).to_be_false();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -894,7 +893,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 
 		// The knobs' levels under a root view, which a clear would take away; then the current song changes under the
 		// knobs.
-		seat_root(deluge::ui::scenes::root_kind::kSession); // the indicators are a root view's
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession); // the indicators are a root view's
 		deluge::gui::ui::root_knobs::refresh_indicators();
 		std::array<uint8_t, 8> levels{};
 		std::ranges::copy(ring(0), levels.begin());
@@ -915,7 +914,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(panOn(elsewhere, elsewhere.clip->id())).to_equal(other_before);
 		deluge::ui::scenes::spec::make_current(f.song);
 		expect(panOn(f, f.clip->id())).to_equal(pan_before);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -927,7 +926,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
 		deluge::ports::focus_knobs_on(f.clip, false);
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::gui::ui::root_knobs::turn(0, 1);
 		deluge::gui::ui::root_knobs::turn(0, -1); // pan back on the middle
 		bool dark = false;
@@ -940,7 +939,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		}
 		expect(dark).to_be_true("dark at some frame of the flash");
 		expect(lit).to_be_true("lit at some frame of the flash");
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -953,7 +952,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		f.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
 		deluge::ports::focus_knobs_on(f.song, false);
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const auto levels_before = AudioEngine::approxRMSLevel;
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 0.0f; // silent
@@ -969,7 +968,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		AudioEngine::approxRMSLevel = levels_before;
 		expect(shown).to_equal(expected);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -1160,7 +1159,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
 		deluge::ports::focus_knobs_on(f.clip, false);
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
 		popup.tick(0); // the tick after a show takes nothing off its lifetime
 		popup.tick(100'000); // whatever an earlier example left has run out
@@ -1175,7 +1174,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(popup.remaining_ms()).to_equal(uint32_t(0));
 		expect(panOn(f, f.clip->id())).not_().to_equal(before);
 		songLoader.setBrowserUp(nullptr);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -1215,7 +1214,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		f.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
 		deluge::ports::focus_knobs_on(f.song, false);
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		run_frames();
 		const std::string own = sidebar_text();
 		const auto levels_before = AudioEngine::approxRMSLevel;
@@ -1234,7 +1233,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(own).not_().to_equal(std::string(2 * kDisplayHeight, '.'));
 		expect(metered).to_equal(std::string(2 * kDisplayHeight, '.'));
 		expect(after).to_equal(own);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -1275,15 +1274,15 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			return repaints;
 		};
 		// The session asks for its pads through the shell's dirty set, which the guest's next tick repaints.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::base::notify::dirty().drain();
 		(void)turn_past_decay();
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 		deluge::ui::test::root_input::open();
 		expect(turn_past_decay()).to_equal(1);
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(turn_past_decay()).to_equal(0);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});

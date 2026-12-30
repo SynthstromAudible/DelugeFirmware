@@ -21,6 +21,7 @@
 ///        shell plays.
 
 #include "ports/session_root.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
@@ -29,7 +30,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -292,7 +292,7 @@ void gridToClip(Clip* clip) {
 	if (view == ClipView::AUDIO_CLIP) {
 		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipY);
 		if (!waveform) {
-			(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
+			(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kAudioClip);
 			return;
 		}
 		// No fade after it: the audio clip view has no sidebar to fade in.
@@ -383,7 +383,7 @@ void sessionTransitionToViewForClip(Clip* clip) {
 	if (destination == ClipView::AUDIO_CLIP) {
 		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipPlaceOnScreen);
 		if (!waveform) {
-			(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
+			(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kAudioClip);
 			return;
 		}
 		// The frames draw no sidebar, as the audio clip view has none.

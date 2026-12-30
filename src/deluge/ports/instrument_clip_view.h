@@ -37,7 +37,8 @@ class InstrumentClip;
 
 /// @name The view itself
 /// @{
-/// @brief Open the instrument clip view on the current clip, now (`change_root`), its rows' colours read afresh.
+/// @brief Open the instrument clip view on the current clip, now (`deluge::app::change_root`), its rows' colours read
+/// afresh.
 void instrumentClipOpenNow();
 /// @brief Seat the view as the root under the UI over it, opened in the background (a menu's KEYBOARD back to it).
 void instrumentClipSwapInBackground();

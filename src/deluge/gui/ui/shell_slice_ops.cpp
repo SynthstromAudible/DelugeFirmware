@@ -18,7 +18,6 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "ports/audition_voices.h"
 
 #include "model/instrument/slice_core.h"

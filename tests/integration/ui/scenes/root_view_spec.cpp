@@ -6,6 +6,7 @@
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "app/composition.h"
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
@@ -16,12 +17,10 @@
 #include "effects/state.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "io/midi/midi_transpose.h"
 #include "memory/heaps.h"
@@ -187,7 +186,7 @@ struct Guard {
 	Guard() = default;
 	~Guard() {
 		deluge::ui::test::root_input::let_go();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 	}
@@ -207,7 +206,7 @@ void root_tick() {
 /// @brief Seat the audio clip view as the root and open it.
 bool open_root(Rig& r) {
 	r.seed(Sentinel{});
-	seat_root(deluge::ui::scenes::root_kind::kAudioClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip);
 	return deluge::app::open_root_view(deluge::ui::scenes::root_kind::kAudioClip);
 }
 
@@ -219,7 +218,7 @@ bool open_menu_over(Rig& r) {
 	    menu::nodes::root_song,
 	    deluge::ui::scenes::spec::ctx_of(*r.f.song, deluge::gui::menuViewOf(r.f.clip), 0, false, false, false, false));
 	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::root_song)});
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 deluge::ui::shell::SceneStack& stack() {
@@ -382,7 +381,7 @@ struct PerformancePorts {
 /// @brief Seat the performance view's scene as legacy's root and open it.
 bool open_performance_root(Rig& r) {
 	r.seed(Sentinel{});
-	seat_root(deluge::ui::scenes::root_kind::kPerformance);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 	return deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 }
 
@@ -428,7 +427,7 @@ describe root_view_performance("the root view over the performance scene", $ {
 		r.seed(Sentinel{});
 		r.f.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
 		r.f.song->persistentView.lastClipInstanceEnteredStartPos = -1;
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 		expect(open_menu_over(r)).to_be_true();
 		// The pad the menu hands on: a grid-mode pad of the sidebar's second column.
@@ -537,7 +536,7 @@ describe root_view_performance("the root view over the performance scene", $ {
 			                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
 		}
 		deluge::ports::focus_knobs_on(r.f.clip); // the knobs on a clip until the view's focus
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 		deluge::ui::test::root_input::tick();
 		size_t stutter = 16;
@@ -576,7 +575,7 @@ bool open_keyboard_root(deluge::ui::test::keyboard::Rig& r) {
 	r.reseed(deluge::ui::test::keyboard::SongKind::Synth);
 	deluge::gui::ui::wireShellGuestServices();
 	deluge::ui::scenes::keyboard::keyboard_scene().reset();
-	seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 	const bool opened = deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard);
 	deluge::ui::test::root_input::tick(); // the first frame, as the firmware's timer draws it
 	return opened;
@@ -603,7 +602,7 @@ bool open_menu_over_keyboard(deluge::ui::test::keyboard::Rig& r) {
 	    menu::nodes::root_song,
 	    deluge::ui::scenes::spec::ctx_of(*r.f.song, deluge::gui::menuViewOf(r.f.clip), 0, false, false, false, false));
 	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::root_song)});
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 describe root_view_keyboard("the root view over the keyboard scene", $ {
@@ -692,9 +691,9 @@ describe root_view_keyboard("the root view over the keyboard scene", $ {
 		deluge::ui::test::root_input::tick();
 		expect(deluge::app::ui_host().shell().lowering().shift()).to_be_true();
 		// SHIFT goes up under the clip view, which feeds the shell nothing.
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, false);
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard)).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(deluge::app::ui_host().shell().lowering().shift()).to_be_false();
@@ -748,10 +747,10 @@ describe root_view_keyboard("the root view over the keyboard scene", $ {
 		expect(open_keyboard_root(r)).to_be_true();
 		deluge::ui::test::root_input::pad(3, 3, 64);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ports::keyboard_exit_audition();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		deluge::ports::keyboard_exit_audition();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 	});
@@ -793,7 +792,7 @@ describe root_view_keyboard("the root view over the keyboard scene", $ {
 			deluge::ui::test::root_input::pad(3, 3, 0);
 			expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 			expect(deluge::app::ui_host().shell().lowering().held_pads().test(3, 3)).to_equal(false);
-			nullifyUIs();
+			deluge::app::take_down_uis();
 		}
 		sample->~Sample();
 		deluge::memory::dealloc(sample);
@@ -805,12 +804,12 @@ describe root_view_keyboard("the root view over the keyboard scene", $ {
 		expect(open_keyboard_root(r)).to_be_true();
 		{
 			const deluge::ui::scenes::spec::RootAs clip_root{deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind};
-			seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+			deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 			(void)deluge::base::notify::dirty().drain();
 			deluge::ports::highlight_incoming_note(60, 100);
 			expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
 		}
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		deluge::ports::highlight_incoming_note(60, 0);
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 	});
@@ -919,7 +918,7 @@ bool open_instrument_clip_root(deluge::ui::test::keyboard::Rig& r) {
 	r.f.clip->onKeyboardScreen = false;
 	deluge::gui::ui::wireShellGuestServices();
 	deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	const bool opened = deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::test::root_input::tick(); // the first frame, as the firmware's timer draws it
 	return opened;
@@ -1043,7 +1042,7 @@ describe root_view_instrument_clip("the root view over the instrument clip scene
 		Guard guard;
 		ClipHostGuard host;
 		deluge::ui::test::keyboard::Rig r;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		stack().reset();
 		expect(open_instrument_clip_root(r)).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
@@ -1070,13 +1069,13 @@ describe root_view_instrument_clip("the root view over the instrument clip scene
 });
 // clang-format on
 
-/// @brief The side rows legacy has yet to draw (`uiNeedsRendering`, `gui/ui/ui.cpp`).
+/// @brief The side rows legacy has yet to draw (`uiNeedsRendering`, `origin/main:src/deluge/gui/ui/ui.cpp`).
 
 namespace {
 
 /// @brief The session's root view as the shared shell's root, over the eight-clip song.
 bool open_session_root() {
-	seat_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 	return deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 }
 
@@ -1280,7 +1279,7 @@ describe root_view_session("the root view over the session scene", $ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		currentSong->persistentView.songViewYScroll = 0;
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 		deluge::ui::test::root_input::tick();
 		// A second with no tick, then a section pad of the rows (row 7's clip): the tick that takes the press covers that
@@ -1576,7 +1575,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		deluge::app::guest().uis_taken_down();
 		expect(stack().depth()).to_equal(size_t{0});
 		rig.reseed(ar::SongKind::ARRANGED);
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kArranger)).to_be_true();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kArrangerSceneKind);
@@ -1930,7 +1929,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
 		run_until(ms + 100, false);
 		// The arranger opens: no arming view at its 500 ms, and a status pad mutes rather than arms.
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 		run_until(ms + 700, false);
 		deluge::ui::test::root_input::tick();
@@ -1974,7 +1973,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
 		   run_until(ms + 100, false);
 		   // The automation view opened again on its arranger context: no arming view at RECORD's 500 ms there either.
-		   change_root(deluge::ui::scenes::root_kind::kAutomation);
+		   deluge::app::change_root(deluge::ui::scenes::root_kind::kAutomation);
 		   expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		   expect(automation_on_arranger_view()).to_be_true("on the arranger context");
 		   run_until(ms + 700, true);
@@ -2458,7 +2457,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	};
 
 	// `main`'s undo goes back to the view the step was made in: `ActionLogger::revert` takes ENTER_AUTOMATION_VIEW and
-	// `change_root(deluge::ui::scenes::root_kind::kAutomation)`, whose `opened` keeps the context the view last showed.
+	// `deluge::app::change_root(deluge::ui::scenes::root_kind::kAutomation)`, whose `opened` keeps the context the view last showed.
 	it("comes back through an undo from the instrument clip view on the clip context and the editor it left", _ {
 		am::Rig rig{K::SYNTH};
 		am::ShimSide side{rig};
@@ -2488,7 +2487,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 		// An entry asked for that no open took: the arranger's, its switch going elsewhere.
 		automation_scene().open_on({.from = deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT,
 		                            .mode = deluge::ui::scenes::bind::AutomationEntry::Mode::OVERVIEW},
-		                           [] { change_root(deluge::ui::scenes::root_kind::kInstrumentClip); });
+		                           [] { deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip); });
 		(void)actionLogger.undo();
 		deluge::ui::test::root_input::tick();
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation}, "the undo re-enters the view");
@@ -2824,7 +2823,7 @@ describe root_view_takes("a take's clip becomes current by the UI's decision", $
 	/// The clip view as the root, the clip current: no scene is opened, as the readers here are the legacy answers.
 	const auto clip_view_root = [](::Clip* current) {
 		currentSong->setCurrentClip(current);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the clip view's scene the shell's root, as a view's opening makes it
 		(void)notify::dirty().drain();
 	};
@@ -2841,7 +2840,7 @@ describe root_view_takes("a take's clip becomes current by the UI's decision", $
 	it("makes a take's clip current when nothing is the root", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		currentSong->setCurrentClip(clip_at(0));
 		begin_take(clip_at(2));
 		expect(current_is(clip_at(2))).to_equal(true);
@@ -2850,7 +2849,7 @@ describe root_view_takes("a take's clip becomes current by the UI's decision", $
 	it("makes a take's clip current when the arranger is the root", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		currentSong->setCurrentClip(clip_at(0));
 		begin_take(clip_at(2));
 		expect(current_is(clip_at(2))).to_equal(true);
@@ -2964,7 +2963,7 @@ describe root_view_takes("a take's clip becomes current by the UI's decision", $
 	it("makes a take's clip current with no host, as main did with no root", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		currentSong->setCurrentClip(clip_at(0));
 		NoHost no_host;
 		begin_take(clip_at(2));
@@ -2974,7 +2973,7 @@ describe root_view_takes("a take's clip becomes current by the UI's decision", $
 	it("stops the current clip when its take's start is undone with no host, as main did with an empty UI stack", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		currentSong->setCurrentClip(clip_at(0));
 		NoHost no_host;
 		Undo undo{clip_at(0)};

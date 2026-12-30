@@ -109,7 +109,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(r.base.exits).to_equal(1);
-		// The guest closes (`guestClosed`), as `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` close themselves
+		// The guest closes (`deluge::app::guest_closed`), as `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` close themselves
 		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`,
 		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
 		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped.
@@ -159,8 +159,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(fakelegacyui::closed).to_equal(1);
-		// And no re-arm on the close path: `guestClosed` unsets `TimerName::UI_SPECIFIC` itself
-		// (`gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
+		// And no re-arm on the close path: `deluge::app::guest_closed` unsets `TimerName::UI_SPECIFIC` itself
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
 		// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`).
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
@@ -181,7 +181,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
 	});
 
-	// ---- the close paths: what runs before guestClosed, and the services each open installs ---------
+	// ---- the close paths: what runs before deluge::app::guest_closed, and the services each open installs ---------
 
 	it("installs the three services on every open, not only the first", _ {
 		// `wireShellGuestServices()` is what `Shell::set_services` is called from. This suite never builds the `deluge_ui_scenes` closure,
@@ -198,8 +198,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.open()).to_be_true();
 		expect(fakelegacyui::service_wirings).to_equal(2);
 
-		// A refused open does not wire: `openGuest` puts the open flag back on `false`
-		// (`gui/ui/ui.cpp`), so there is no guest to serve.
+		// A refused open does not wire: `deluge::app::open_guest` puts the open flag back on `false`
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`), so there is no guest to serve.
 		Rig refused;
 		expect(fakelegacyui::service_wirings).to_equal(0); // the Rig ctor reset the counter
 		refused.guest.set_initial_scene(SceneId{SceneKind::Null, 0});

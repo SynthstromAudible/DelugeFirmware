@@ -2,9 +2,9 @@
 /// @brief The host's `LaunchActions`: each call leaves the launch log the session view's press it stands for leaves, on
 ///        the eight-clip song, stopped and playing; its track members mute, solo and arm the arrangement's tracks.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_ui.h"
 #include "project/clip_address.h"
 #include "support/arranger_rig.h"
 #include "support/popup_capture.h"
@@ -172,7 +172,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 			if (playing) {
 				ss::Rig::play();
 			}
-			seat_root(deluge::ui::scenes::root_kind::kSession);
+			deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 			(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 			deluge::ui::test::root_input::tick();
 			if (shift) {

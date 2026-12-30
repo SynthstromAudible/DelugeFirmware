@@ -48,8 +48,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-// `gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which
-// `ui.h` does not export, declared here.
+// `origin/main:src/deluge/gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which
+// its header does not export, declared here.
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

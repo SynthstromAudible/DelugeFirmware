@@ -5,12 +5,12 @@
 /// tagged entry, and each example asserts the exact sequence a turn, a push or a mod button produces. The values the
 /// gestures write are `mod_knobs_spec`'s subject, against legacy; this spec pins only the calls.
 
+#include "app/hosts.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
@@ -37,7 +37,6 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_mode.h"
@@ -286,14 +285,14 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		    .to_be_false();
 		(void)rig.out.take();
 
-		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		rig.knobs.push(0, true, {.shift = true}, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"popup automation_deleted"}));
 		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes().empty())
 		    .to_be_true();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("shows a song compressor turn as its knob's new position, then its setting's notification", _ {

@@ -39,8 +39,8 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// The same guest shape, varying only the one thing the refusal is about: no initial scene,
-		// so `Shell::init`'s push is refused and `opened()` returns false. `openGuest` then puts the
-		// open flag back (`gui/ui/ui.cpp`) -- a wake left standing here would deliver this guest's
+		// so `Shell::init`'s push is refused and `opened()` returns false. `deluge::app::open_guest` then puts the
+		// open flag back (`origin/main:src/deluge/gui/ui/ui.cpp`) -- a wake left standing here would deliver this guest's
 		// `timerCallback` to the root, since the ui pass ticks the current host.
 		Rig refused;
 		expect(refused.guest.opened()).to_be_false();
@@ -186,7 +186,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		(void)run_quiet(r.guest, now, 3);
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
-		// What `openGuest` does when it rolls back a refused open with the guest already open: it cancels the
+		// What `deluge::app::open_guest` does when it rolls back a refused open with the guest already open: it cancels the
 		// wake and then hands focus back. Without the ask the guest would never tick again.
 		deluge::app::cancel_wake();
 		r.guest.focus_regained();
@@ -206,8 +206,8 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(survive.guest.exit()).to_be_false();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
-		// The close path, varying only the stack depth. `guestClosed` cancels the wake itself
-		// (`gui/ui/ui.cpp`) -- so asking here would be undone one line later, or worse, handed to the root.
+		// The close path, varying only the stack depth. `deluge::app::guest_closed` cancels the wake itself
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) -- so asking here would be undone one line later, or worse, handed to the root.
 		Rig closing;
 		expect(closing.open()).to_be_true();
 		(void)run_quiet(closing.guest, now, 3);

@@ -5,8 +5,8 @@
 #include "app/composition.h"
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
-#include "gui/ui/ui.h"
 #include "ui/shell/scene.h"
 #include "util/notify.h"
 
@@ -21,7 +21,7 @@ bool open_guest_scene(const deluge::ui::shell::SceneId& scene) {
 	deluge::app::guest().set_initial_scene(scene);
 	// As every guest opens: whatever popup legacy's display holds does not stay over the scene.
 	deluge::base::notify::notice_cancel_popup();
-	if (!deluge::gui::ui::openGuest()) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	// Opened over the view with no editor: its close saves no settings and leaves the UI mode alone.

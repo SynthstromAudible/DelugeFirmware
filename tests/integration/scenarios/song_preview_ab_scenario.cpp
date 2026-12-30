@@ -55,8 +55,8 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
@@ -270,7 +270,7 @@ public:
 	/// covering nothing.
 	static void pressArrangerAuditionPad(int32_t y, bool on) {
 		if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)) {
-			change_root(deluge::ui::scenes::root_kind::kArranger);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		}
 		if (on) {
 			snapshotOutputs();
@@ -2326,7 +2326,7 @@ void runDxTick() {
 
 	case DxStep::Open: {
 		// The menu needs a root UI beneath it, and the acquire stage before this one runs without one.
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		g_dxListingWait.restart();
 		Clip* clip = makeDxClip();
 		if (clip == nullptr

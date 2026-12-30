@@ -10,11 +10,11 @@
 /// view last sent beside the frame, and the LEDs.
 
 #include "app/entry.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
@@ -53,7 +53,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -436,7 +435,7 @@ struct Rig {
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes
 		deluge::ports::release_knobs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
 		currentPlaybackMode = saved_playback_mode;
@@ -470,7 +469,7 @@ struct Rig {
 		::session.cancelAllLaunchScheduling();
 		::session.lastSectionArmed = 255;
 		::session.numRepeatsTilLaunch = 0;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
@@ -528,7 +527,7 @@ public:
 	~ShimSide() override {
 		Rig::stop();
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
@@ -568,7 +567,7 @@ public:
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
 		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		deluge::gui::forget_clip_transitions();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::ui::scenes::menu_scene().reset_process_state();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
@@ -589,7 +588,7 @@ public:
 			prepare();
 		}
 		deluge::gui::ui::wireShellGuestServices();
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		if (playing) {
 			Rig::play();
 		}
@@ -681,10 +680,10 @@ public:
 			return;
 		}
 		deluge::app::ui_host().shell().stack().reset();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::wireShellGuestServices();
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 	}
 
 private:
@@ -704,7 +703,7 @@ private:
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)
 			    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
-				deluge::gui::ui::tickCurrentHost();
+				deluge::app::tick_current_host();
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.

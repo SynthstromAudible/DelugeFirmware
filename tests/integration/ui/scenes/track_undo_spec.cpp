@@ -3,8 +3,8 @@
 ///        clip on its new track and the delete of a track's last clip (one step for each pair), undone and redone; the
 ///        output a step takes off the list waits parked, held by the step. On `tests/fixtures/card-preset-load.card`.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -151,7 +151,7 @@ Clip* lone_session_clip() {
 
 /// @brief An arranger song with a new track at place 2 and no history; its output, or null.
 Output* made_track() {
-	seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 	Output* made = create_at(2);
 	actionLogger.deleteAllLogs();
 	return made;
@@ -202,7 +202,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("undoes an arranger track create and the track list is as it was", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const std::vector<Output*> before = listed();
 		Output* made = create_at(2);
@@ -220,7 +220,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("redoes it and the same output is listed at its place", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		Output* made = create_at(2);
 		const std::vector<Output*> after = listed();
@@ -288,7 +288,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("undoes a setting step on a new track, then the create", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const std::vector<Output*> before = listed();
 		Output* made = create_at(2);
@@ -311,7 +311,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("undoes and redoes a track made at the top with the arrangement's scroll as the gesture left it", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
 		const int32_t before = scroll;
@@ -338,7 +338,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("undoes a held track moved up the order three detents in one step, stopping at the end", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::vector<uint32_t> before = order();
 		const std::size_t last = before.size() - 1;
 		expect(hold_and_turn(ar::track(static_cast<int32_t>(last - 2)), 1, 3)).to_equal(2);
@@ -353,7 +353,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("redoes the held track's moves", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const std::vector<uint32_t> before = order();
 		const std::size_t last = before.size() - 1;
 		expect(hold_and_turn(ar::track(static_cast<int32_t>(last - 2)), 1, 3)).to_equal(2);
@@ -366,7 +366,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("makes a second hold of the same track a step of its own", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const TrackId held = ar::track(1);
 		expect(hold_and_turn(held, 1, 1)).to_equal(1);
 		const std::vector<uint32_t> first = order();
@@ -379,7 +379,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("brings the arrangement's scroll back on undo, and the turns' scroll on redo", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		int32_t& scroll = currentSong->persistentView.arrangementYScroll;
 		const int32_t before = scroll;
 		expect(hold_and_turn(ar::track(1), 1, 3)).to_equal(3);
@@ -393,7 +393,7 @@ describe track_undo("a new track, an undo step", $ {
 
 	it("keeps an older step through a move: undoing both takes the new track away and the order back", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const std::vector<uint32_t> before = order();
 		Output* made = create_at(2);
 		expect(made).not_().to_be_null();

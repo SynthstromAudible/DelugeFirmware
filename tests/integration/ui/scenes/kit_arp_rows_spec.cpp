@@ -1,9 +1,8 @@
 // The kit arpeggiator's held notes stay on their drums while the clip's rows change: a row inserted above them, a
 // row moved, a row's drum changed and a row removed.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
@@ -204,7 +203,7 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
 		const ActiveClip active{*kit, clip};
-		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		hold(*f.song, *kit, clip, a);
 		hold(*f.song, *kit, clip, b);
@@ -225,7 +224,7 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		expect(moved.after_redo).to_equal(both);
 
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 });
 

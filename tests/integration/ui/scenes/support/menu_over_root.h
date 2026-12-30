@@ -8,8 +8,8 @@
 /// `UiStackGuard` (`global_guest_menu.h`): the entry opens the menu on the singleton guest and puts the guest on
 /// legacy's UI stack.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
-#include "gui/ui/root_ui.h"
 #include "model/clip/instrument_clip.h"
 #include "ports/view.h"
 #include "support/board_input.h"
@@ -33,8 +33,9 @@ using ShiftHeld = BoardShift;
 /// shortcut entry refuses a node numbered 0.
 inline bool open_shortcut_over(deluge::ports::view::RootKind root, InstrumentClip* clip, int32_t x, int32_t y) {
 	(void)menu::assign_node_ids(menu::nodes::kAllRoots);
-	seat_root(root);
-	// A hosted root's scene opens with the view, as `change_root` opens it: the menu's input goes to it beneath.
+	deluge::app::seat_root(root);
+	// A hosted root's scene opens with the view, as `deluge::app::change_root` opens it: the menu's input goes to it
+	// beneath.
 	if (root == root_kind::kKeyboard) {
 		(void)deluge::app::open_root_view(root);
 	}

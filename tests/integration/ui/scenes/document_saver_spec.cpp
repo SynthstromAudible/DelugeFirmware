@@ -3,11 +3,11 @@
 ///        through its temp file, and the counters gates read; then what each job kind does once its document lands.
 ///        On `tests/fixtures/card-preset-browsers.card`, with the card written for real.
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/root_ui.h"
 #include "io/file.hpp"
 #include "model/project_bridge/param_held.h"
 #include "ports/view.h"
@@ -357,7 +357,7 @@ describe document_saver("the document saver", $ {
 	it("writes a pattern of the clip's notes and says PATTERN SAVED, with no read-back", _ {
 		Scope scope;
 		std::optional<deluge::ports::view::RootKind> const root = deluge::ui::scenes::spec::app_root_kind();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const int32_t verified = documentSaver.savesVerified();
 		PopupCapture popups;
 		expect(documentSaver.beginSave(request_for("PATTERN1", false),
@@ -377,7 +377,7 @@ describe document_saver("the document saver", $ {
 		}
 		expect(said).to_be_true();
 		if (root) {
-			seat_root(*root);
+			deluge::app::seat_root(*root);
 		}
 	});
 

@@ -24,10 +24,11 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "app/guest.h"
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
@@ -309,7 +310,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId b,
 					}
 				}
 				else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
-					open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
+					deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 				}
 			}
 			deluge::app::guest().refresh_root_facts();
@@ -321,13 +322,14 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId b,
 		const bool rowEditorAuditioning = deluge::ports::note_edit::note_row_editor_open()
 		                                  && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning);
 		if (on && !engine && (deluge::ports::view::none_held() || rowEditorAuditioning)) {
-			// Closed before the root changes: `change_root` drops every UI above the root without its close.
+			// Closed before the root changes: `deluge::app::change_root` drops every UI above the root without its
+			// close.
 			deluge::app::guest().close_now();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-				(void)change_root(deluge::ui::scenes::root_kind::kArranger);
+				(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 			}
 			else {
-				(void)change_root(deluge::ui::scenes::root_kind::kSession);
+				(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			}
 		}
 		return ActionResult::DEALT_WITH;

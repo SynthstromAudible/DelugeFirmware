@@ -4,9 +4,10 @@
 ///
 /// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the clip's real root
 /// (the instrument clip root view), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over
-/// the clip's root with `openGuest` -- production's shape, which is what makes `ActionLogger::getNewAction`'s
-/// current-UI gate a real question. No recorder: the forwarded handlers run for real. Without that, every
-/// navigation-record example below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
+/// the clip's root with `deluge::app::open_guest` -- production's shape, which is what makes
+/// `ActionLogger::getNewAction`'s current-UI gate a real question. No recorder: the forwarded handlers run for real.
+/// Without that, every navigation-record example below would dereference `soundEditor`'s null record or run legacy's
+/// `exitCompletely`.
 ///
 /// **What is pinned:** `note_edit::note_editor_open()`/`note_row_editor_open()` per root, closed and open; the menu's
 /// own answers to the handlers (`MenuScene::go_up_one_level`, `toggle_note_param_menu`, `read_value_again`) observed
@@ -46,9 +47,9 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
 
+#include "app/hosts.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h" // openGuest
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -387,7 +388,7 @@ describe note_mode_reads_predicates("ports::note_edit's note modes -- legacy's q
 		expect(deluge::ports::note_edit::note_editor_open()).to_be_true();
 		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		GlobalGuestGuard::empty_guest_stack();
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
@@ -1016,7 +1017,7 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).to_be_null();
 
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		GlobalGuestGuard::empty_guest_stack();
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();

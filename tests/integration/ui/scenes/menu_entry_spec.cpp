@@ -7,7 +7,7 @@
 /// in `tests/unit/deluge/gui/` for the reason `boot_wiring_spec.cpp` gives: the host suite deliberately
 /// never builds the `deluge_ui_scenes` closure, and everything under test here is the join between the
 /// two layers -- `menu::context_for`'s root against `MenuScene::roots()`, a stable node id against
-/// `SceneId::arg`, and `openGuest()` against the real root view.
+/// `SceneId::arg`, and `deluge::app::open_guest()` against the real root view.
 ///
 /// @note **What this file cannot cover, stated rather than implied.** It drives `openMenu`,
 ///       which is what the gated sites call; it does **not** drive the sites themselves (site 15's column
@@ -19,9 +19,10 @@
 ///
 /// @note **Every example puts the process back.** These are shared globals -- the guest's open flag,
 ///       `currentSong`, `runtimeFeatureSettings` -- and twenty other specs run in this binary.
-///       `nullifyUIs()` is the teardown for the views: it takes every scene down, as a load does.
+///       `deluge::app::take_down_uis()` is the teardown for the views: it takes every scene down, as a load does.
 
 #include "app/composition.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
@@ -29,7 +30,6 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "instruments/classic/words.h"
@@ -98,7 +98,6 @@
 #include "app/guest.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
 #include "ports/automation_facts.h"
 #include "ports/browser_host.h"
@@ -189,11 +188,12 @@ namespace spec = deluge::ui::scenes::spec;
 
 namespace {
 
-/// @brief Take every view down after an example opened the guest: `nullifyUIs()`, as a load does. That skips the
+/// @brief Take every view down after an example opened the guest: `deluge::app::take_down_uis()`, as a load does. That
+/// skips the
 ///        guest's close, so the kit-global-FX latch the close would clear is cleared here: the next example starts
 ///        with no history.
 void closeGuest() {
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	entry::clearMenuKitGlobalFx();
 }
 
@@ -236,7 +236,7 @@ constexpr uint8_t kPoisonChannel = 0xEE;
 }
 
 /// @brief Open the guest focused on `nodes::midi_command_play`, the way `openMenu` opens the
-///        menu -- `MenuScene::open`, then `setInitialScene`, then `openGuest`
+///        menu -- `MenuScene::open`, then `setInitialScene`, then `deluge::app::open_guest`
 ///        (`gui/ui/menu_entry.cpp`).
 ///
 /// Not through `openMenu` itself, because that resolves a *root* from the calling site's
@@ -268,14 +268,14 @@ spec::QuietAudio& quiet_audio() {
 /// @brief Hold SHIFT for an example's lifetime.
 using HeldShift = deluge::ui::scenes::spec::BoardShift;
 
-/// @brief Restore the root an example changes with `seat_root`.
+/// @brief Restore the root an example changes with `deluge::app::seat_root`.
 struct RootUIGuard {
 	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
 	RootUIGuard() = default;
 	~RootUIGuard() {
 		deluge::ui::test::root_input::let_go(); // a press an example left held does not reach the next
 		if (saved) {
-			seat_root(*saved);
+			deluge::app::seat_root(*saved);
 		}
 	}
 	RootUIGuard(const RootUIGuard&) = delete;
@@ -383,7 +383,7 @@ bool openGuestOnPlayCommand(Song& song) {
 	}
 	deluge::ui::scenes::menu_scene().open(nodes::root_settings, ctx);
 	deluge::app::guest().set_initial_scene(shell::SceneId{.kind = shell::SceneKind::FirstApp, .arg = arg});
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 /// @brief LEARN pressed or released on the guest's menu, with nothing else held.
@@ -507,8 +507,8 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).not_().to_be_null();
-		// A song load or a clear takes every UI down (`nullifyUIs`) before the song the menu was open on goes.
-		nullifyUIs();
+		// A song load or a clear takes every UI down (`deluge::app::take_down_uis`) before the song the menu was open on goes.
+		deluge::app::take_down_uis();
 		expect(deluge::app::legacy_app().shell().stack().depth()).to_equal(size_t{1});
 		expect(deluge::app::legacy_app().shell().stack().top().kind()).to_equal(deluge::ui::shell::SceneKind::Loading);
 		expect(deluge::ports::view::between_songs()).to_be_true();
@@ -525,7 +525,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		deluge::app::guest().close_now(); // the guest's own close, the clip view beneath
 		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).to_equal(&f.song->project);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).to_be_null();
 		entry::clearMenuKitGlobalFx();
 	});
@@ -551,7 +551,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		expect(kit->getFirstUnassignedDrum(static_cast<InstrumentClip*>(f.clip))).to_equal(drum);
 		root_input::open();
 		expect(entry::openShellDrumCreator(static_cast<InstrumentClip*>(f.clip), drum, /*undo_on_back=*/true)).to_be_true();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		entry::discardShellDrumCreatorBeforeClose();
 		bool held = false;
 		for (const Drum* d : kit->drums()) {
@@ -572,7 +572,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 
 		// Legacy's undo-log wipe is in `setup()`'s `item == nullptr` arm only, so a call that NAMES a
 		// node must not wipe. Seeded over the view with nothing open over it, where `getNewAction` opens a step.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -618,7 +618,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 			expect(deluge::app::guest().is_open()).to_be_false();
 			// The caller says the refusal
 			expect(refused).to_equal(Error::UNSPECIFIED);
-			nullifyUIs();
+			deluge::app::take_down_uis();
 		}
 	});
 
@@ -638,7 +638,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 
@@ -657,7 +657,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		f.song->setCurrentClip(f.clip);
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 
@@ -758,7 +758,7 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 
 		// Seeded over the view with nothing open over it, where `getNewAction` opens a step.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -777,12 +777,12 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 		expect(std::to_underlying(deluge::ui::scenes::menu_scene().menu_context().root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		closeGuest();
 
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(entry::openMenuAtShortcut(f.clip, 8, 7, false, false, false, false)).to_be_true();
 		expect(std::to_underlying(deluge::ui::scenes::menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		closeGuest();
 
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		expect(std::to_underlying(deluge::ui::scenes::menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard));
 		closeGuest();
@@ -825,7 +825,7 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 		(void)entry::menuShortcutPadAction(8, 7, true);
 		expect(deluge::app::guest().is_open()).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::stage(saved_mode);
 	});
 });
@@ -861,7 +861,7 @@ describe menu_entry_undo_log("the undo log across a menu open", $ {
 		// `ActionLogger::getNewAction` refuses unless the engine decisions allow a step
 		// (`model/action/action_logger.cpp`), which in a spec process is only true while
 		// a root view takes input. So seat the root first, seed, then open.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -1059,7 +1059,7 @@ struct HeldPadInAutomation {
 		if (clip && getCurrentClip() != nullptr && getCurrentClip()->type == ClipType::INSTRUMENT) {
 			// The release reaches the automation scene, under the root the example left or seated again for it.
 			if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation)) {
-				seat_root(deluge::ui::scenes::root_kind::kAutomation);
+				deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 			}
 			deluge::ui::test::root_input::pad(4, 3, 0);
 		}
@@ -1090,7 +1090,7 @@ private:
 		for (int32_t i = 0; i < 4; ++i) {
 			const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
-			deluge::gui::ui::tickCurrentHost();
+			deluge::app::tick_current_host();
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
 			if (deluge::app::ui_host().current_host() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
@@ -1272,7 +1272,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		}
 		(void)deluge::ports::enter_drum_creator(*row.address, false);
 		expect(deluge::app::guest().is_open()).to_be_true();
-		nullifyUIs(); // a song load takes every UI down with no close
+		deluge::app::take_down_uis(); // a song load takes every UI down with no close
 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		root_input::open();
@@ -1289,8 +1289,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `deluge::app::change_root` opens it
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Settings);
 		{
@@ -1316,7 +1316,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = true;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		// The history: the last menu closed, and no pad pressed since -- legacy's `setupKitGlobalFXMenu` is false.
 		entry::clearMenuKitGlobalFx();
 		// The Settings menu over a kit clip with affect-entire on: it was opened with the fact false.
@@ -1341,7 +1341,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = true;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		entry::clearMenuKitGlobalFx();
 		// A pad played on the keyboard screen with the menu closed: the shortcut entry is its first statement.
 		deluge::ui::test::root_input::pad(0, 0, 64);
@@ -1368,8 +1368,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = true;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `deluge::app::change_root` opens it
 		deluge::ui::test::root_input::pad(0, 0, 64);
 		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
@@ -1473,7 +1473,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		LatchedKit k;
 		k.f.clip->affectEntire = false;
-		seat_root(deluge::ui::scenes::root_kind::kAutomation);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		expect(entry::openMenu(k.f.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		// `getAffectEntire` reads `setupKitGlobalFXMenu` under the sound menu, which the latch is.
@@ -1564,8 +1564,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
 		kit.clip->affectEntire = true;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `deluge::app::change_root` opens it
 		deluge::ui::test::root_input::pad(0, 0, 64);
 		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
@@ -1815,7 +1815,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Subtractive);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("says Feature not (yet?) implemented for a coming-soon cell and opens nothing", _ {
@@ -1853,7 +1853,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		{
 			HeldShift shift;
 			(void)entry::menuShortcutPadAction(8, 7, true);
@@ -1869,8 +1869,8 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `deluge::app::change_root` opens it
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		{
 			HeldShift shift;
@@ -1911,7 +1911,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		root_input::open();
 		HeldAudition audition{2};
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		HeldShift shift;
 		expect(entry::menuShortcutPadAction(4, 7, true)).to_equal(ActionResult::DEALT_WITH);
 		// The pad's own shortcut: the sound menu on PLAY DIRECTION
@@ -2004,7 +2004,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kAutomation);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		const menu::MenuContext::Root before = deluge::ui::scenes::menu_scene().menu_context().root;
 		HeldAudition audition{2};
@@ -2057,7 +2057,7 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		LatchedKit k;
 		NoteRow* row = static_cast<InstrumentClip*>(k.f.clip)->getNoteRowForDrum(k.drum);
 		k.f.clip->affectEntire = false;
-		seat_root(deluge::ui::scenes::root_kind::kAutomation);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		expect(entry::openMenu(k.f.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		expect(deluge::ports::affect_entire(deluge::ui::scenes::automation::automation_scene().root_facts().affect_entire)).to_be_true();
@@ -2254,7 +2254,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::AudioSongFixture audio = deluge::ui::scenes::spec::make_audio_clip_song();
-		seat_root(deluge::ui::scenes::root_kind::kAudioClip); // the view an audio clip's menu opens over
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip); // the view an audio clip's menu opens over
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(entry::openMenuAtShortcut(audio.clip, 11, 5, false, false, false, false)).to_be_true();
 		for (int i = 0; i < 3; i++) {
@@ -2277,8 +2277,8 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		give_drum_a_sample(f, *sound, make_marker_sample());
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `deluge::app::change_root` opens it
 		deluge::ui::test::root_input::pad(0, 0, 64);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)).to_be_true("the pad's note sounds");
 		expect(entry::openMenuAtShortcut(f.clip, 0, 7, false, false, false, false)).to_be_true(); // START

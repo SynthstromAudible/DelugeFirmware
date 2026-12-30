@@ -11,6 +11,7 @@
 /// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
 ///       `bindings_spec.cpp` runs under.
 
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -19,8 +20,6 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -2703,7 +2702,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			const auto lpf = lpf_of(r.song);
 			expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
-			change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
 			r.button(kShiftX, kShiftY, true, 10);
 			r.enter(20);
@@ -2722,7 +2721,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
 			actionLogger.deleteAllLogs();
-			nullifyUIs();
+			deluge::app::take_down_uis();
 		}
 		{
 			Rig r;

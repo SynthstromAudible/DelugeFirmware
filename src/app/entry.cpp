@@ -3,6 +3,7 @@
 #include "app/app.h"
 #include "app/composition.h"
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "app/rearm.h"
 #include "app/remote_display.h"
 #include "app/root_view.h"
@@ -12,7 +13,6 @@
 #include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
@@ -163,13 +163,13 @@ void register_pending_ui_job() {
 std::optional<uint32_t> tick_ui() {
 	using deluge::app::UiHost;
 	if (deluge::app::take_due_wake()) {
-		deluge::gui::ui::tickCurrentHost();
+		deluge::app::tick_current_host();
 	}
 	const uint32_t now = AudioEngine::audioSampleTimer;
 	std::optional<uint32_t>& graphics = next_graphics_sample();
 	if (graphics.has_value() && static_cast<int32_t>(now - *graphics) > 0) {
 		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
-			deluge::gui::ui::runRootFrame();
+			deluge::app::run_root_frame();
 		}
 		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::app::UiClock::kSamplesPerMs);
 	}

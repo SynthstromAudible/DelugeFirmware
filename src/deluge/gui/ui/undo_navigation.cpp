@@ -1,11 +1,11 @@
 #include "gui/ui/undo_navigation.h"
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_record.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -433,27 +433,28 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 	// Some "animations", we prefer to do after we've reverted the action
 	switch (std::exchange(animation_, Animation::NONE)) {
 	case Animation::ENTER_KEYBOARD_VIEW:
-		(void)change_root(kinds::kKeyboard);
+		(void)deluge::app::change_root(kinds::kKeyboard);
 		break;
 	case Animation::EXIT_KEYBOARD_VIEW:
-		(void)change_root(getCurrentClip()->onAutomationClipView ? kinds::kAutomation : kinds::kInstrumentClip);
+		(void)deluge::app::change_root(getCurrentClip()->onAutomationClipView ? kinds::kAutomation
+		                                                                      : kinds::kInstrumentClip);
 		break;
 	case Animation::ENTER_AUTOMATION_VIEW:
-		(void)change_root(kinds::kAutomation);
+		(void)deluge::app::change_root(kinds::kAutomation);
 		break;
 	case Animation::EXIT_AUTOMATION_VIEW:
 		automation_reset_shortcut_blinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-			(void)change_root(kinds::kInstrumentClip);
+			(void)deluge::app::change_root(kinds::kInstrumentClip);
 		}
 		else {
-			(void)change_root(kinds::kAudioClip);
+			(void)deluge::app::change_root(kinds::kAudioClip);
 		}
 		break;
 	case Animation::CHANGE_CLIP:
 		// A step made under no root (none was open) stays in the view on screen
 		if (made_in && !deluge::ports::view::current_is(*made_in)) {
-			change_root(*made_in);
+			deluge::app::change_root(*made_in);
 		}
 		else {
 			// The view whose clip changed under it takes it up, as its focus coming back does.
@@ -470,20 +471,20 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 		break;
 	case Animation::ARRANGEMENT_TO_CLIP_MINDER:
 		if (getCurrentClip()->type == ClipType::AUDIO) {
-			(void)change_root(kinds::kAudioClip);
+			(void)deluge::app::change_root(kinds::kAudioClip);
 		}
 		else if (getCurrentInstrumentClip()->onKeyboardScreen) {
-			(void)change_root(kinds::kKeyboard);
+			(void)deluge::app::change_root(kinds::kKeyboard);
 		}
 		else if (getCurrentClip()->onAutomationClipView) {
-			(void)change_root(kinds::kAutomation);
+			(void)deluge::app::change_root(kinds::kAutomation);
 		}
 		else {
-			(void)change_root(kinds::kInstrumentClip);
+			(void)deluge::app::change_root(kinds::kInstrumentClip);
 		}
 		break;
 	case Animation::ARRANGEMENT_TO_SESSION:
-		(void)change_root(kinds::kSession);
+		(void)deluge::app::change_root(kinds::kSession);
 		break;
 	default:
 		break;

@@ -33,6 +33,7 @@
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
 
 #include "app/composition.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
@@ -42,8 +43,6 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
@@ -499,9 +498,9 @@ struct GuestRig {
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		return deluge::gui::ui::openGuest();
+		return deluge::app::open_guest();
 	}
 
 	/// One tick of the shell, with the polls after it.
@@ -1358,9 +1357,9 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1431,9 +1430,9 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1543,9 +1542,9 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1583,9 +1582,9 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sample0_recorder, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1616,10 +1615,10 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		deluge::ui::scenes::spec::stage({});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}

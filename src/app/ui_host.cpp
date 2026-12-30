@@ -6,9 +6,9 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"       // send_engine_decisions
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
 #include "gui/ui/shell_slice_ops.h"
-#include "gui/ui/ui.h" // send_engine_decisions
 #include "io/midi/device_registry.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"

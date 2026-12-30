@@ -4,12 +4,11 @@
 ///        learned members, and the facts a dispatch reads (the playing outputs, a kit's sound rows, the takeover's
 ///        inputs, the held step region, a param that does not exist yet).
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/mapping_index.h"
@@ -451,7 +450,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		// The automation view's grid is its scene's, opened in the context the view was last given; the scene's repaint
 		// is its raise of the main pads.
 		const auto follow = [&](deluge::ports::view::RootKind root, const ParamAddress& address) {
-			seat_root(root);
+			deluge::app::seat_root(root);
 			if (root == deluge::ui::scenes::root_kind::kAutomation) {
 				deluge::ui::scenes::automation::automation_scene().open(
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
@@ -463,7 +462,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 			                           .drain(deluge::base::notify::DirtyConsumer::Legacy)
 			                           .has(deluge::base::notify::Dirty::GridMain);
 			const Seen seen{repainted, fx_shown() != fx_before};
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			return seen;
 		};
 		const bool savedArranger = automation_on_arranger_view();
@@ -475,11 +474,11 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ui::test::root_input::pad(0, 4, 64);
 		deluge::ui::test::root_input::tick();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// A clip's param: the editor's grid on the clip it shows, and nothing else.
 		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_true();
 		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).display).to_be_false();

@@ -11,12 +11,11 @@
 ///   nothing (the message plays); in learn mode, MIDI learn for a note-on, a program change and a CC, and the
 ///   message is used up; a pitch bend is never used.
 
+#include "app/hosts.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/ui_receivers.h"
@@ -185,11 +184,11 @@ struct Current {
 	Song* song = deluge::ui::scenes::spec::detail::make_bare_song();
 	explicit Current(deluge::ports::view::RootKind root = deluge::ui::scenes::root_kind::kSession) {
 		deluge::test::make_current(song);
-		nullifyUIs();
-		seat_root(root);
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(root);
 	}
 	~Current() {
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(saved_song);
 	}
 };

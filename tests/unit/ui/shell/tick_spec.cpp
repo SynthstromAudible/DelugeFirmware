@@ -529,7 +529,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.base.colour = Color{100, 100, 100};
 		// Two overlays that paint nothing, so the greyout is the only thing on the grid:
 		// a menu's mask under a keyboard's, which legacy's top-down `getUIGreyoutColsAndRows`
-		// (`gui/ui/ui.cpp`) resolves to the keyboard's alone.
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) resolves to the keyboard's alone.
 		r.overlay.paints = false;
 		r.overlay.mask = deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
 		r.upper.paints = false;

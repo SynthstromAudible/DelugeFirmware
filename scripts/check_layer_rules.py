@@ -125,7 +125,7 @@ LEGACY_HID_DRIVERS = (
 # ...and the matching regex, which is not mechanically derivable from the names above because
 # each is spelled with a different suffix (a call, a namespace qualifier, a member access).
 LEGACY_HID_DRIVER_RE = r"\b(uiNeedsRendering\(|renderUIsForOled\()"
-# The UI-stack entry points (declared in `gui/ui/ui.h`), matched with a following `(`.
+# The UI-stack entry points (declared in `origin/main:src/deluge/gui/ui/ui.h`), matched with a following `(`.
 UI_STACK_CALLS = (
     "openUI",
     "closeUI",
@@ -194,7 +194,7 @@ LEGACY_PORT_SEAMS = (
     # The root views' gold knobs: the root's `KnobPresentation` over the legacy display, `indicator_leds` and `view`,
     # and the three `UI` hooks' forward into the shell's `ModKnobs`. It names the knobs and their port because it
     # implements the port on this side of the wall. Its HEADER (`root_knobs.h`) is deliberately NOT listed: it names no
-    # port type, so `ui.cpp` and the views reach it as they reach any legacy function.
+    # port type, so the app and the views reach it as they reach any legacy function.
     "src/deluge/gui/ui/root_knobs.cpp",
     # The one declaration of the shared `ModKnobs` (`sharedModKnobs()`), defined in `shell_guest_services.cpp`. Its
     # own header because it names the port's type, which `shell_guest_services.h` must not.
@@ -268,7 +268,7 @@ ENGINES = "src/deluge/{storage/load,storage/save,storage/browse,model/session}/*
 
 ENGINE_UI_RE = (
     r"\b(uiNeedsRendering\(|renderUIsForOled\(|renderingNeededRegardlessOfUI\(|display->|currentUIMode|"
-    r"isUIModeActive\(|enterUIMode\(|exitUIMode\(|indicator_leds::|PadLEDs::|uiTimerManager\.|nullifyUIs\(|"
+    r"isUIModeActive\(|enterUIMode\(|exitUIMode\(|indicator_leds::|PadLEDs::|uiTimerManager\.|deluge::app::take_down_uis\(|"
     r"uiStackEmpty\(|setUIForLoadedSong\(|setUIForNewSong\(|setupBlankSong\(|rootUIIsClipMinderScreen\(|"
     r"toClipMinder\(|" + "|".join(rf"{name}\(" for name in UI_STACK_CALLS) + r")"
 )
@@ -1368,7 +1368,7 @@ AUDITED_SYMBOLS = (
         STEM_EXPORT_PROCESS_CALLS,
         "src/deluge/processing",
     ),
-    # `uiNeedsRendering`/`renderUIsForOled` are `gui/ui/ui.h`'s.
+    # `uiNeedsRendering`/`renderUIsForOled` are `origin/main:src/deluge/gui/ui/ui.h`'s.
     ("scenes-no-legacy-hid-drivers", LEGACY_HID_DRIVERS, "src/deluge"),
 )
 

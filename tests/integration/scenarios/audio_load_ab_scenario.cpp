@@ -39,8 +39,8 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "app/hosts.h"
 #include "deluge_storage_sample_peaks.h"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/types.h"
 #include "processing/engines/audio_engine.h"
 #include "scenarios/support/scenario_declare.h"
@@ -789,7 +789,7 @@ bool openGuestBrowser() {
 	}
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	const bool opened = deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                                              /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);

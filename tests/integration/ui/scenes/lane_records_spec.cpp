@@ -1,9 +1,8 @@
 // A clip-wide edit's lanes through undo and redo: each lane it changed comes back node for node and in its clip value,
 // a run of the edit merged into one step comes back as one, and a lane changed behind the record refuses the undo,
 // left as it is.
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "memory/heaps.h"
@@ -188,8 +187,8 @@ Error shift_clip(spec::SongFixture& f, int32_t amount) {
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { change_root(deluge::ui::scenes::root_kind::kSession); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
@@ -1202,7 +1201,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 
 	it("restores the arrangement's instances and the song's lanes on undo of its clear", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const bool saved = FlashStorage::automationClear;
 		FlashStorage::automationClear = false;
 		const project::ParamAddress volume = song_volume();
@@ -1374,7 +1373,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 	});
 	it("undoes an arrangement record's trim of the song's lanes after the take records over them", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*currentSong, volume);

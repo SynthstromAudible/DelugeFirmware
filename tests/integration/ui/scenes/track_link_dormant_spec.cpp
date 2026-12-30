@@ -3,8 +3,8 @@
 // curves wait dormant in the clip (saved as a1's absent route), duplicating, doubling and shifting the clip keep them,
 // and restoring the route plays them. A copy of a clip (an arrangement take's spare is one) holds its whole clip value.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
@@ -89,7 +89,7 @@ deluge::plugin::ParamId controller() {
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

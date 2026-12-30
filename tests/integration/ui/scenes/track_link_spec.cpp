@@ -3,10 +3,9 @@
 // rows share their kit's flag.
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -238,7 +237,7 @@ describe track_link("Track Link (the flag)", ${
 
 	it("is a step with a menu up, which an undo from the view below takes back", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		const MenuContext ctx = menu_at(*f.song, f.clip);
 		actionLogger.deleteAllLogs();
 		{
@@ -251,12 +250,12 @@ describe track_link("Track Link (the flag)", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(flag()).to_equal(false);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("toggling changes no value, ends the open step and records its own", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		// A knob's step, open for the turns after it
 		Action* const turned =
@@ -275,7 +274,7 @@ describe track_link("Track Link (the flag)", ${
 		    .to_equal(turned);
 		expect(turned->openForAdditions).to_equal(false);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("shows the kit's one flag from a kit row's menu and the kit FX menu", _ {

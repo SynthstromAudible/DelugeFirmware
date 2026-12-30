@@ -307,9 +307,9 @@ public:
 	///        the load path to bracket a song read.
 	///
 	/// `loading=true`: reset the whole stack and push the shell's own `LoadingScene`, the load's window (the port of
-	/// `nullifyUIs()` and `main`'s dispatch with every UI down). `loading=false`: pop the loading scene and -- only if
-	/// `set_song_hooks` was given a real `root_for_song` -- `replace_root()` to whatever it returns for the now-loaded
-	/// song.
+	/// `deluge::app::take_down_uis()` and `main`'s dispatch with every UI down). `loading=false`: pop the loading scene
+	/// and -- only if `set_song_hooks` was given a real `root_for_song` -- `replace_root()` to whatever it returns for
+	/// the now-loaded song.
 	///
 	/// @note With no hooks set, `loading=false` pops `Loading` and stops there: the stack is left
 	///       empty (`top()` is the `NullScene`, which draws nothing and swallows every event) --

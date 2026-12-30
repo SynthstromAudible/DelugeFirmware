@@ -2,8 +2,8 @@
 // lane over it). A linked edit gives each clip lacking the CC its entry at offset 0, so it sends it; its undo restores
 // the baseline and keeps the entries.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
@@ -83,7 +83,7 @@ MidiSong open() {
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		loaded.song->project.output_structure.write(*loaded.midi->id())->track_link = true;
 	}
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

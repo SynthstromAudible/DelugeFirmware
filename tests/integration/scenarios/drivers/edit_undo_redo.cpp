@@ -12,12 +12,12 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT base_value(0, *doc()) (undo does not restore the store scalar).
 
+#include "app/hosts.h"
 #include "arp/params.h"
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -2886,7 +2886,7 @@ void padEntryTarget(Song* song) {
 	song->setCurrentClip(clip);
 	const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 	// Opened as the firmware opens it, so its scene shows the clip
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
 	// A shown row with notes, and two empty squares side by side after a gap
@@ -2920,7 +2920,7 @@ void padEntryTarget(Song* song) {
 	if (x < 0) {
 		std::fprintf(io.out, "# no-pad-entry: no shown row with three empty squares\n");
 		if (root) {
-			seat_root(*root);
+			deluge::app::seat_root(*root);
 		}
 		return;
 	}
@@ -2989,7 +2989,7 @@ void padEntryTarget(Song* song) {
 	revert_checked(BEFORE, false, false); // and the note added first
 	actionLogger.deleteAllLogs();
 	if (root) {
-		seat_root(*root);
+		deluge::app::seat_root(*root);
 	}
 }
 
@@ -3743,10 +3743,10 @@ void passViewChangeTarget(Song* song) {
 	const TakeState before = take_state(clip);
 	live_on(song, clip, 60, 0);
 	live_off(song, clip, 60, 24);
-	seat_root(other);
+	deluge::app::seat_root(other);
 	live_on(song, clip, 64, 48);
 	live_off(song, clip, 64, 60);
-	seat_root(root);
+	deluge::app::seat_root(root);
 	check(undo_steps() == 1, "pass view change: one step across the change of view");
 	revert_checked(BEFORE, false, false);
 	check(take_state(clip) == before, "pass view change: one undo brings the take back");
@@ -6060,11 +6060,11 @@ void currentClipGoneTarget(Song* song) {
 	if (overdub_again != nullptr && overdub_again != a) {
 		const std::optional<deluge::ports::view::RootKind> root_before = deluge::ui::scenes::spec::app_root_kind();
 		song->setCurrentClip(overdub_again);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the step made in the clip's view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the step made in the clip's view
 		Action* drawn = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
 		(void)deluge::channel::note_dropped_clip(*overdub_again);
 		deluge::channel::remove_dropped_clips(*song);
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		if (drawn != nullptr) {
 			(void)actionLogger.revert(BEFORE, true, true);
 		}
@@ -6073,7 +6073,7 @@ void currentClipGoneTarget(Song* song) {
 		      "current clip gone: undone in view, the arranger stays");
 		actionLogger.deleteAllLogs();
 		if (root_before) {
-			seat_root(*root_before);
+			deluge::app::seat_root(*root_before);
 		}
 	}
 	if (before != nullptr && null_or_held(song, before)) {
@@ -6416,11 +6416,11 @@ void audioOutputNavTarget(Song* song) {
 		const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 		Clip* const current = getCurrentClip();
 		song->setCurrentClip(clip);
-		seat_root(deluge::ui::scenes::root_kind::kAudioClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip);
 		deluge::model::output_swaps::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip),
 		                                                    deluge::ports::swap_context());
 		if (root) {
-			seat_root(*root); // the driver always has a root to put back
+			deluge::app::seat_root(*root); // the driver always has a root to put back
 		}
 		song->setCurrentClip(current);
 		Output* to = clip->output;

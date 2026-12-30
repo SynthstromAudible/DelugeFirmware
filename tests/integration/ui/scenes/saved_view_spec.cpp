@@ -21,11 +21,10 @@
 ///        use a source of their own; the UI's examples save the song from each root view, with a UI over it and with
 ///        the save browser up, and read the same three facts back out of the file.
 
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -167,7 +166,7 @@ struct Guard {
 	Guard(const Guard&) = delete;
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::stage({});
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
@@ -203,14 +202,15 @@ void open_automation(deluge::ui::scenes::bind::AutomationEntry::From from) {
 const std::vector<Root>& roots() {
 	using From = deluge::ui::scenes::bind::AutomationEntry::From;
 	static const std::vector<Root> all{
-	    {"session view", [] { seat_root(deluge::ui::scenes::root_kind::kSession); }, false, false},
-	    {"arranger", [] { seat_root(deluge::ui::scenes::root_kind::kArranger); }, true, false},
-	    {"instrument clip view", [] { seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); }, false, true},
-	    {"audio clip view", [] { seat_root(deluge::ui::scenes::root_kind::kAudioClip); }, false, true},
-	    {"keyboard", [] { seat_root(deluge::ui::scenes::root_kind::kKeyboard); }, false, true},
+	    {"session view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession); }, false, false},
+	    {"arranger", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); }, true, false},
+	    {"instrument clip view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); }, false,
+		 true},
+	    {"audio clip view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip); }, false, true},
+	    {"keyboard", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard); }, false, true},
 	    {"automation over a clip", [] { open_automation(From::CLIP); }, false, true},
 	    {"automation over the arranger", [] { open_automation(From::ARRANGEMENT); }, false, false},
-	    {"performance view", [] { seat_root(deluge::ui::scenes::root_kind::kPerformance); }, false, false},
+	    {"performance view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance); }, false, false},
 	};
 	return all;
 }
@@ -316,7 +316,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const Picture pic = picture(4);
 		put_image(pic);
 		expect(recorded().preview).to_equal(hex_of(pic));
@@ -326,7 +326,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const Picture shown = picture(5);
 		put_image(shown);
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
@@ -338,7 +338,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		currentSong->runtimeView.inClipMinderViewOnLoad = true;
 		const Recorded saved = recorded();
 		expect(saved.arrangement).to_equal(false);

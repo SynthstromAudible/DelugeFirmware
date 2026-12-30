@@ -4,7 +4,6 @@
 
 #include "gui/ui/save_browsers.h"
 
-#include "gui/ui/root_ui.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"

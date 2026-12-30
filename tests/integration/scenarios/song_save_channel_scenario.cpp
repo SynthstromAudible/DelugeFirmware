@@ -40,8 +40,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -376,7 +376,7 @@ void runTick() {
 	}
 	case Stage::Fixture: {
 		// The save's popups and the loads back draw over a root UI, and this harness boots without one.
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
 		break;
@@ -499,7 +499,7 @@ void runTick() {
 	}
 	case Stage::Reopen: {
 		// The save browser again, as the user reaches it for a second save; the name is typed on the next tick.
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::SaveSecond;
 		break;
@@ -597,7 +597,7 @@ void runTick() {
 		// SS-HELD's reference: the song as it stands now, saved without a hold. The earlier legs load songs back,
 		// so the first save's bytes are not this song's.
 		(void)deluge::io::unlink(kReferencePath);
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::ReferenceSave;
 		break;
@@ -639,7 +639,7 @@ void runTick() {
 		// SS-HELD. A write the channel is still running cannot be cancelled, so a save must wait it out however
 		// long the card takes: giving up releases the serialiser the write is still copying from.
 		(void)deluge::io::unlink(kHeldPath);
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::HeldSave;
 		break;
@@ -730,7 +730,7 @@ void runTick() {
 		g_startupModeBefore = FlashStorage::defaultStartupSongMode;
 		FlashStorage::defaultStartupSongMode = StartupSongMode::LASTOPENED;
 		(void)deluge::io::unlink(kSettingsPath);
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::UpgradeSave;
 		break;

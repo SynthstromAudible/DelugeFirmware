@@ -16,7 +16,7 @@
  */
 
 #include "scenarios/streaming_scenario.h"
-#include "gui/ui/root_ui.h"
+#include "app/hosts.h"
 #include "ports/view.h"
 #include "ui/scenes/root_kinds.h"
 
@@ -100,7 +100,7 @@ bool deluge_scenario_song_load_in_progress() {
 }
 
 void deluge_scenario_start_playback() {
-	change_root(deluge::ui::scenes::root_kind::kArranger);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 	playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 }
 

@@ -6,7 +6,7 @@
 ///        (`send_engine_decisions`).
 
 #include "base/notify/outcome.h"
-#include "gui/ui/ui.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "ports/clip_transition_running.h"
 #include "ports/engine_host.h"
 #include "ports/view.h"

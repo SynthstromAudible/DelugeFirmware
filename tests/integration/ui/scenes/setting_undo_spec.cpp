@@ -3,12 +3,11 @@
 /// the records the writes replaced.
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "integration/scenarios/drivers/driver.h"
@@ -76,12 +75,12 @@ namespace {
 /// A view as the root UI for the leg's life, and with @p menu a menu up over it, as a menu's write is made.
 struct ViewUp {
 	explicit ViewUp(bool menu = true) {
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		if (menu) {
 			(void)deluge::ui::scenes::spec::open_menu_over_root();
 		}
 	}
-	~ViewUp() { nullifyUIs(); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;

@@ -494,7 +494,7 @@ Result AudioClipScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	return Result::unhandled();
 }
 
-// -- The UI-mode word (`gui/ui/ui.cpp`), transcribed ------------------------------------
+// -- The UI-mode word (`origin/main:src/deluge/gui/ui/ui.cpp`), transcribed ------------------------------------
 
 void AudioClipScene::enter_ui_mode(uint32_t mode) {
 	// main's `enterUIMode` (`origin/main:src/deluge/gui/ui/ui.cpp`).

@@ -81,7 +81,7 @@ bool SceneStack::push(SceneId id) {
 	if (!scene->on_enter(id)) {
 		// Snapshotted with the refused scene still installed, because that is what it held while
 		// `on_enter` ran. `openUI`'s rollback resumes `getCurrentUI()` unconditionally
-		// (`gui/ui/ui.cpp`) and is right to for legacy, where every UI on
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) and is right to for legacy, where every UI on
 		// `uiNavigationHierarchy` takes input; here a refused `input_transparent()` push covered
 		// nobody, so it hands nothing back.
 		Scene* const before = &input_top();
@@ -319,7 +319,7 @@ bool SceneStack::replace_top(SceneId id) {
 		// claim about the top at all. Suppressing it for an `input_transparent()` `previous` would
 		// leave a scene that had been told it left the stack with no notice that it is back.
 		// `changeUIAtLevel`'s own failure path does the same thing for the same reason
-		// (`gui/ui/ui.cpp`, `oldUI->focusRegained()` after restoring the hierarchy).
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`, `oldUI->focusRegained()` after restoring the hierarchy).
 		stack_[at] = previous;
 		ids_[at] = previous_id;
 		previous->on_resume();

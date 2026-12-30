@@ -1207,10 +1207,10 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 * **Close.** When nothing stacked takes input — an empty stack, or only passive overlays — the
   guest's tick closes it (`Guest::tick`). `Guest::close` runs the settings save, the drum-creator and slicer
   releases and the note mode's exit, and its close hook (`Guest::CloseHook`) hands a still-showing knob popup on.
-* **Teardown.** `nullifyUIs` (a song load or a clear) reaches `Guest::uis_taken_down`, which resets the stack so
+* **Teardown.** `deluge::app::take_down_uis` (a song load or a clear) reaches `Guest::uis_taken_down`, which resets the stack so
   every scene's `on_exit` runs (the recorder's take ends through `RecorderScene::taken_down`, with no notice),
   disarms the shell's working animation, releases the slicer and the drum creator, and forgets the menu's song. It
-  hands no pads back, saves no settings and runs no note-mode exit, as `main`'s `nullifyUIs` does none of them.
+  hands no pads back, saves no settings and runs no note-mode exit, as `main`'s `deluge::app::take_down_uis` does none of them.
 * **Activity.** Every pad, button and encoder the guest sees, forwarded or not, is screensaver
   activity (`Shell::note_activity`).
 * **MIDI learn.** `PlaybackHandler` offers note-on, program change, CC and pitch bend to the host's MIDI receiver,

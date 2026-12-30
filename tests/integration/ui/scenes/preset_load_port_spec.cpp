@@ -3,13 +3,12 @@
 ///        commit, a clone under its next name, the type rule and the change to CV, as the load browser drives them.
 ///        On `tests/fixtures/card-preset-load.card`, with real loads.
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
-#include "gui/ui/root_ui.h"
 #include "support/outcome_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
@@ -62,7 +61,8 @@ struct Scope {
 		song.instrument->mightExistOnCard = true;
 		fx::activate(song);
 		fx::make_current(song.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the browser is opened over the clip's view
+		deluge::app::seat_root(
+		    deluge::ui::scenes::root_kind::kInstrumentClip); // the browser is opened over the clip's view
 		deluge::ports::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
 		port.begin();
 		bind::Lister& lister = deluge::ports::lister();
@@ -73,7 +73,7 @@ struct Scope {
 	~Scope() {
 		run_out();
 		port.show_listing(nullptr);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	}
 	Scope(const Scope&) = delete;

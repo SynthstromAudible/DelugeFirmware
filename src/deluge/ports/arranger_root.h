@@ -29,7 +29,7 @@ class Clip;
 class Output;
 class UI;
 
-/// @brief The arranger opened as the root (`change_root`).
+/// @brief The arranger opened as the root (`deluge::app::change_root`).
 void arrangerOpenAsRoot();
 /// @brief Whether the arranger is on screen: its root view is the root, or another root draws its sidebar (the
 ///        automation view's arranger context, the performance view over the arranger).

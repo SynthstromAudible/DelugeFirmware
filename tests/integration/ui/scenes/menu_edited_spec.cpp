@@ -7,11 +7,10 @@
 /// arrives through `Guest::take_encoder`, the hook the firmware calls.
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/learn_mapping.h"
@@ -88,12 +87,12 @@ void activate(spec::SongFixture& f) {
 
 /// @brief Open @p node with @p ctx on the global guest over the instrument clip view, and let it draw.
 bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, ctx);
 	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	if (!deluge::gui::ui::openGuest()) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {
@@ -343,7 +342,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		expect(open_on_guest(nodes::synth_mode, spec::menu_context_at(fx, menu::MenuContext::Root::Sound))).to_be_true();
 		select_turn();
 		spec::GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		Instrument* edited = fx.instrument;
 		fx.song->replaceInstrument(edited, loose_synth(*fx.song)); // `Song::replaceInstrument`, a preset scroll's
 		expect(fx.song->live.parked.parked().head()).to_equal(edited);
@@ -357,7 +356,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		activate(fx);
 		expect(open_on_guest(nodes::synth_mode, spec::menu_context_at(fx, menu::MenuContext::Root::Sound))).to_be_true();
 		spec::GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx.song->replaceInstrument(fx.instrument, loose_synth(*fx.song));
 		expect(fx.song->live.parked.parked().head()).to_be_null();
 	});

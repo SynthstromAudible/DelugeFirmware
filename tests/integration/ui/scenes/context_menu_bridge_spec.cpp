@@ -3,14 +3,13 @@
 ///        sidebar column and both scroll encoders as it is (`GridPadClaim::AuditionOnly`,
 ///        `Scene::passes_scroll_to_root`), and the audition column is the window's.
 
+#include "app/hosts.h"
 #include "gui/l10n/language.h"
-#include "gui/ui/root_ui.h"
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
 #include "app/guest.h"
 #include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
 #include "model/song/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — declares namespace deluge::ui::scenes::context_menu, which the cm alias names
 
@@ -34,11 +33,11 @@ struct Over {
 	Over() {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::scenes::spec::make_current(song.song);
-		nullifyUIs();
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::take_down_uis();
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	}
 	~Over() {
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::make_current(saved);
 	}
 	Over(const Over&) = delete;

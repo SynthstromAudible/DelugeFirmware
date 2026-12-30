@@ -4,8 +4,8 @@
 // its undo gives back with its polarity. A route the edit creates takes the edited clip's polarity, else the menu's,
 // else the baseline's.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -75,7 +75,7 @@ deluge::plugin::ParamId route() {
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

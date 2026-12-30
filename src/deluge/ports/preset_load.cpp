@@ -14,7 +14,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/keyboard_root.h"
 #include "ui/scenes/bind/ports/lister.h"

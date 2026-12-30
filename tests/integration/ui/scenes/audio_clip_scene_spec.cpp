@@ -178,7 +178,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(s.oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
 		expect(s.input_transparent()).to_be_false();
 		// `greyout_mask()` is left at the base's all-zero: `getUIGreyoutColsAndRows`
-		// (`gui/ui/ui.cpp`) finds no `getGreyoutColsAndRows` anywhere on this chain.
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) finds no `getGreyoutColsAndRows` anywhere on this chain.
 		expect(s.greyout_mask().rows).to_equal(0u);
 		expect(s.greyout_mask().cols).to_equal(0u);
 	});

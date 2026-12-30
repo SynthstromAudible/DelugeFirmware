@@ -19,9 +19,8 @@
 /// @brief A MIDI clip's CC lanes as model edits by address (P5-4a2c3b3): a write makes its CC in the model's sorted
 /// list, recorded in the write's undo step; a look-up makes nothing; the collection follows the list.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -267,7 +266,7 @@ describe midi_cc_model(
 	    it(
 	        "takes back the write and its CC in one undo, and brings both back in one redo", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        change_root(
+		        deluge::app::change_root(
 		            deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 74), 1 << 28)).to_equal(true);
@@ -279,7 +278,7 @@ describe midi_cc_model(
 		        expect(value_at(*f.song, cc_at(*f.clip, 74))).to_equal(std::optional<int32_t>{1 << 28});
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
@@ -296,7 +295,7 @@ describe midi_cc_model(
 	    it(
 	        "makes a display's CC with no undo step", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        change_root(deluge::ui::scenes::root_kind::kSession);
+		        deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		        actionLogger.deleteAllLogs();
 		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 40,
 				                                       deluge::edits::midi_ccs::Record::No)
@@ -304,7 +303,7 @@ describe midi_cc_model(
 		            .to_equal(true);
 		        expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{40});
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
@@ -356,7 +355,7 @@ describe midi_cc_model(
 	    it(
 	        "puts a CC learned on a clip that is not the active one in that clip's list, and its write in one undo", _ {
 		        KnobRig rig{20};
-		        change_root(
+		        deluge::app::change_root(
 		            deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		        actionLogger.deleteAllLogs();
 		        // A learned knob's lane on the second session clip, while the first is the active one
@@ -374,7 +373,7 @@ describe midi_cc_model(
 		        expect(listed(*rig.f.song, *rig.f.clip)).not_().to_contain(uint8_t{34});
 		        expect(follows(*rig.f.song, *rig.second)).to_equal(true);
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(

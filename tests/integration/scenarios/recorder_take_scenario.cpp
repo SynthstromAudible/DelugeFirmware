@@ -26,7 +26,7 @@
 /// recorder screen. The open ticks the guest until the screen is pushed, so each leg checks its take on the step that
 /// started it; after that the guest runs on its own wake, the UI timer the app loop fires.
 
-#include "gui/ui/root_ui.h"
+#include "app/hosts.h"
 #include "libdeluge/file_io.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
@@ -41,7 +41,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -254,7 +253,7 @@ bool frontClip(const char* marker) {
 		return false;
 	}
 	currentSong->setCurrentClip(g_clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	return true;
 }
 
@@ -513,8 +512,8 @@ void stepClosedRun() {
 	if (++g_steps < kRunSteps) {
 		return;
 	}
-	nullifyUIs();
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::take_down_uis();
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	startSettleWait("CLOSED the take settling");
 	g_stage = Stage::ClosedWait;
 }
@@ -566,7 +565,7 @@ void stepNulledRun() {
 	if (++g_steps < kRunSteps) {
 		return;
 	}
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	startSettleWait("NULLED the take settling");
 	g_stage = Stage::NulledWait;
 }
@@ -583,7 +582,7 @@ void stepNulledWait() {
 	if (g_recordingPath.empty() || leases > 0) {
 		g_report.fail("NULLED a take whose UI stack was nullified under it was attached to something");
 	}
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	g_stage = startTake("RT-REPLACED") ? Stage::ReplacedRun : Stage::Report;
 }
 
@@ -652,7 +651,7 @@ void stepReplacedEnding() {
 }
 
 void stepNextListing() {
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	deluge::ui::scenes::spec::stage({});
 	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 	// NEXT_SONG moves on only while the song plays.

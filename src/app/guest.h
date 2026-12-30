@@ -14,14 +14,14 @@ namespace deluge::app {
 
 /// @brief The guest: the host that runs the one shell (`UiHost`) while scenes are open over the root view.
 ///
-/// The guest opens over the root view (`deluge::gui::ui::openGuest`) and pushes its scene onto the one stack, so a menu
+/// The guest opens over the root view (`deluge::app::open_guest`) and pushes its scene onto the one stack, so a menu
 /// opened over a root scene is the same shell's next scene and closes back to it.
 ///
 /// @par The tick is the only thing that runs the shell
 /// Input is fed, not answered: the board's events go into the shell's `InputLowering` queues, and routing happens in
 /// `Shell::pump_input`, which only `Shell::tick` calls; the LEDs are composed and sent at the end of that same tick.
 /// So a guest that asked for no wake is frozen, which is why the ask is made again wherever the wake is cancelled.
-/// The wake is the host's (`wake_at`), cancelled by `change_root`, `guestClosed` and `openGuest` (`gui/ui/ui.cpp`),
+/// The wake is the host's (`wake_at`), cancelled by `change_root`, `guest_closed` and `open_guest` (`app/hosts.h`),
 /// each before the `opened` or `focus_regained` that follows, so asking from those two is safe.
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`
@@ -77,12 +77,14 @@ public:
 	///        are wired, and the initial scene is pushed.
 	/// @return Whether it opened; false when the initial scene was refused, and then no wake is asked for.
 	bool opened();
-	/// @brief The guest is the current host again (`openGuest`'s refusal, with the guest already open): the scene input
+	/// @brief The guest is the current host again (`deluge::app::open_guest`'s refusal, with the guest already open):
+	/// the scene input
 	///        reaches resumes, and a tick is asked for.
 	void focus_regained();
 	/// @brief Whether the guest is open over the root view.
 	[[nodiscard]] bool is_open() const { return open_.load(std::memory_order_relaxed); }
-	/// @brief The record of the guest (`openGuest`, `guestClosed`, a root change, `nullifyUIs`). A guest no longer open
+	/// @brief The record of the guest (`deluge::app::open_guest`, `deluge::app::guest_closed`, a root change,
+	/// `deluge::app::take_down_uis`). A guest no longer open
 	///        stops the sample preview it was sounding.
 	void set_open(bool open);
 	/// @brief Mark this visit as one with no editor open: the drum creator's browser or take, opened straight over the
@@ -97,7 +99,8 @@ public:
 	/// @brief Close the guest now, its whole stack with it, for a caller that changes the root on the same call and so
 	///        cannot leave the close to the next tick (`forwardMenuViewButton`'s SESSION).
 	void close_now() { close(); }
-	/// @brief Every UI is being taken down under the guest (`nullifyUIs`, a song load or a clear): every scene it holds
+	/// @brief Every UI is being taken down under the guest (`deluge::app::take_down_uis`, a song load or a clear):
+	/// every scene it holds
 	///        ends now, each `on_exit` run (a recorder's take ends, attached to nothing), and the menu's song is
 	///        forgotten. The slicer's held audition and the drum creator's drum are dropped whether the guest is open
 	///        or not.
@@ -129,8 +132,9 @@ private:
 	void arm_tick_soon();
 	/// @brief Close the guest: the input fed since the last tick reaches the closing scenes, the settings are saved
 	///        unless the visit opened no editor, the guest's own state goes, and the root view takes the focus back
-	///        (`guestClosed`). The body of both close paths: `exit()`, and the tick's close when nothing above the root
-	///        takes input (a short BACK at the menu's root). Asks for no wake: `guestClosed` cancels it.
+	///        (`deluge::app::guest_closed`). The body of both close paths: `exit()`, and the tick's close when nothing
+	///        above the root takes input (a short BACK at the menu's root). Asks for no wake:
+	///        `deluge::app::guest_closed` cancels it.
 	void close();
 	/// @brief Empty the stack down to the root scene while a root view is up (the notices' scenes and the knob popup
 	///        stay over it), or entirely when none is.

@@ -26,15 +26,14 @@
 
 #include "app/composition.h"
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/board.h"
 #include "model/fx/chain_params.h"
@@ -690,7 +689,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		expect(menu_scene().state().depth).to_equal(0);
 		expect(menu_scene().state().path[0]).to_equal(&menu::nodes::sample0_recorder);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("lands the drum creator's refused take on source 0's file selector, which asks for the browser", _ {
@@ -702,7 +701,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		{
 			PublishedOutputRecording output;
 			expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
@@ -717,7 +716,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(menu_scene().state().path[0]).to_equal(&menu::nodes::file0_selector);
 		// The leaf's hook asked for the browser, which the menu's next render pushes.
 		expect(menu_scene().state().walk.pending_scene.kind).to_equal(browser::kBrowserSceneKind);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("passes a SYNC_SCALING release to the root view under the recorder while fill mode is on", _ {
@@ -745,7 +744,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(currentSong->isFillModeActive()).to_be_false();
 		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved_action);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("leaves the menu when the creator's take that did begin closes, as legacy's recorder leaves the clip view", _ {
@@ -754,7 +753,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
@@ -768,23 +767,23 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		}
 		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(menu_scene().state().path[0]).not_().to_equal(&menu::nodes::file0_selector);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("ends a take whose guest a UI teardown took down, and frees it once it has settled", _ {
-		// A song load or a clear takes every UI down (`nullifyUIs`) with the recorder on top, and nothing ticks a closed
+		// A song load or a clear takes every UI down (`deluge::app::take_down_uis`) with the recorder on top, and nothing ticks a closed
 		// guest: the teardown itself ends the screen's take, as main's recorder does once its UI is gone.
 		Guards g;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_false();
 		expect(recorder_scene().recording()).to_be_false();
 		// Still published until its file is closed, then freed by the foreground recording, attached to nothing.
@@ -803,14 +802,14 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
 		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		drain_notifications();
 		expect(recorder_scene().recording()).to_be_false();
 		expect(shown.working()).to_be_true();
@@ -825,7 +824,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
@@ -839,7 +838,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(working_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 
 		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		drain_notifications();
 		expect(shown.working()).to_be_true();
 		deluge::base::notify::notice_clear_working(); // the load ends, and takes its own down
@@ -853,7 +852,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::base::notify::notice_text("POPUP");
 		deluge::ui::test::root_input::tick();
 		expect(deluge::app::legacy_app().shell().notices().next_timer().has_value()).to_be_true();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("goes up from a refused recorder no creator opened, as legacy's editor does from its recorder item", _ {
@@ -862,7 +861,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		{
 			PublishedOutputRecording output;
 			expect(deluge::gui::ui::openMenu(k.song.clip, 0, false, false, false, false,
@@ -874,7 +873,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
 		expect(deluge::app::guest().is_open()).to_be_false();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("ends the take on a card error and frees it only once the recorder has settled", _ {
@@ -1087,7 +1086,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		Rig r;
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // `getNewAction` logs only with a view on top
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // `getNewAction` logs only with a view on top
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

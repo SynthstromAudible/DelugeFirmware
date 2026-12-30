@@ -2,8 +2,8 @@
 // MIDI Follow) shows the track's baseline, automated or playing; unlinked, the value playing, else the clip value. A
 // route or CC the clip lacks shows the value a turn edits, its baseline, and showing it makes nothing.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -68,7 +68,7 @@ const CableTarget kResonance = CableTarget::param(params::LOCAL_LPF_RESONANCE);
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

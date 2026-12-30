@@ -3,8 +3,7 @@
 ///        as it was read, and the menu the clip view's SELECT opens is the menu.
 
 #include "app/guest.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
+#include "app/hosts.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/view.h"
 #include "storage/storage_manager.h"
@@ -40,7 +39,7 @@ struct RootUIGuard {
 	RootUIGuard() = default;
 	~RootUIGuard() {
 		if (saved) {
-			seat_root(*saved);
+			deluge::app::seat_root(*saved);
 		}
 	}
 	RootUIGuard(const RootUIGuard&) = delete;
@@ -97,7 +96,7 @@ describe stale_menu_setting("a card that still says legacyMenu=1", $ {
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(deluge::app::guest().is_open()).to_be_true();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 });
 // clang-format on

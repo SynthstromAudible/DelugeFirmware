@@ -73,11 +73,10 @@
 #include "support/popup_capture.h"
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/root_ui.h" // PerformExitStubUI's base, for the arms that close()
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
@@ -291,9 +290,9 @@ struct GuestRig {
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
-		return deluge::gui::ui::openGuest();
+		return deluge::app::open_guest();
 	}
 
 	/// The shell's tick, with the polls after it.
@@ -414,13 +413,14 @@ struct PerformViewGuard {
 	}
 };
 
-/// @brief Take every view down after an example let the dispatcher open the performance view: `nullifyUIs()`, as a
+/// @brief Take every view down after an example let the dispatcher open the performance view:
+/// `deluge::app::take_down_uis()`, as a
 ///        load does, leaves only the load's window, with no host current.
 struct UiStackGuard {
 	UiStackGuard(const UiStackGuard&) = delete;
 	UiStackGuard& operator=(const UiStackGuard&) = delete;
 	UiStackGuard() = default;
-	~UiStackGuard() { nullifyUIs(); }
+	~UiStackGuard() { deluge::app::take_down_uis(); }
 };
 
 /// @brief The performance view rooted with its first column latched (a short tap through its root view), its editing
@@ -428,13 +428,13 @@ struct UiStackGuard {
 ///        to nothing, so the menu's rig opens over no view.
 void seed_view_away_from(PerformanceEditingMode /*mode*/) {
 	set_view_mode(PerformanceEditingMode::DISABLED);
-	seat_root(deluge::ui::scenes::root_kind::kPerformance);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 	(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 	deluge::ui::test::root_input::pad(0, 4, 64);
 	deluge::ui::test::root_input::tick();
 	deluge::ui::test::root_input::pad(0, 4, 0);
 	deluge::ui::test::root_input::tick();
-	nullifyUIs();
+	deluge::app::take_down_uis();
 }
 
 /// @brief Whether the view's first column is still latched: the reset marker.
@@ -480,9 +480,11 @@ struct GlobalGuestGuard {
 ///
 /// The re-arm example needs it for the thing under test: the guard in `UiHost::rearm` refuses unless the
 /// guest is the current host, so an example where the guest was never current could not tell a working guard from a
-/// broken one. `openGuest()` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()` itself.
+/// broken one. `deluge::app::open_guest()` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()`
+/// itself.
 ///
-/// @warning Seat a root view first. Teardown is `UiStackGuard`'s `nullifyUIs()`; `GlobalGuestGuard` empties the
+/// @warning Seat a root view first. Teardown is `UiStackGuard`'s `deluge::app::take_down_uis()`; `GlobalGuestGuard`
+/// empties the
 ///          guest's stack.
 bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	const bool song_root = &root == &nodes::root_song;
@@ -492,7 +494,7 @@ bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	(void)menu::assign_node_ids(kRoots);
 	menu_scene().open(root, ctx);
 	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 /// @brief Leave `TimerName::UI_SPECIFIC` unset afterwards, whatever an example armed.
@@ -671,7 +673,7 @@ struct PerformGestureGuard {
 void enter_perform_view(PerformanceEditingMode mode) {
 	deluge::ui::scenes::spec::stage({});
 	set_view_mode(PerformanceEditingMode::DISABLED);
-	seat_root(deluge::ui::scenes::root_kind::kPerformance);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 	(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 	deluge::ui::test::root_input::tick();
 	set_view_mode_keeping_root(mode);
@@ -1059,8 +1061,8 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(nodes::stem_export, ctx);
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		expect(deluge::app::open_guest()).to_be_true();
 		deluge::ui::test::root_input::tick(); // settle the first frame
 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
@@ -1327,7 +1329,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	it("the app's clips' export starts no second export while a cancelled one still tears down", _ {
 		select_language();
 		UiStackGuard ui_guard;
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		spec::SongFixture song = spec::make_synth_song();
 		const deluge::ui::test::StemExportGuard export_guard;
 		stemExport.startStemExportProcess(StemExportType::CLIP);
@@ -1356,7 +1358,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		Rig r;
 		r.root_view = menu::RootView::AudioClip;
 		const spec::AudioSongFixture f = seat_audio_clip_with_sample();
-		seat_root(deluge::ui::scenes::root_kind::kAudioClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip);
 		deluge::ui::scenes::audio_clip::audio_clip_scene().open(deluge::edits::clipAddressFor(*f.clip),
 		                                                        &f.song->project);
 		deluge::base::notify::Notice discard;
@@ -1388,7 +1390,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		Rig r;
 		r.root_view = menu::RootView::Automation;
 		const spec::AudioSongFixture f = seat_audio_clip_with_sample();
-		seat_root(deluge::ui::scenes::root_kind::kAutomation);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		// The view's scene on the clip, as the view's opening puts it there.
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		deluge::ui::scenes::automation::automation_scene().open(deluge::edits::clipAddressFor(*f.clip), &f.song->project);
@@ -1409,7 +1411,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		Rig r;
 		r.song_actions = &deluge::ports::song_actions();
 		// The session view as the root: the song actions enter the mode on the session.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		// `View::startMIDILearn` only arms from `UI_MODE_NONE` or `UI_MODE_MIDI_LEARN`, so the seed is the mode under
 		// which legacy succeeds.
 		deluge::ui::scenes::spec::stage({});
@@ -1445,7 +1447,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		UiStackGuard ui_guard;
 		MidiLearnGuard learn_guard;
 		spec::SongFixture song = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself: SAVE held is a mode of its own.
 		auto& scene = deluge::ui::scenes::session::session_scene();
@@ -1473,7 +1475,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		UiStackGuard ui_guard;
 		Rig r;
 		r.song_actions = &deluge::ports::song_actions();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		// Seeded at the layout the effect is NOT, so the assertion below cannot pass on a value that was already there.
 		// `Rig` owns this song and nothing outside the example reads it, so there is no guard to put it back.
 		r.song.song->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;

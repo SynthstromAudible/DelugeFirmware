@@ -46,7 +46,6 @@
 #include "app/guest.h"
 #include "app/ui_host.h"
 #include "gui/ui/save_browsers.h"
-#include "gui/ui/ui.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
@@ -529,9 +528,6 @@ void wireShellGuestServices() {
 	deluge::app::App& services = guestServices();
 	installUiReceivers();
 	deluge::app::Guest::set_close_hook(&handOffGuestOverlays);
-	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown
-	// whether the guest is up or not.
-	setUITeardownHook([] { deluge::app::guest().uis_taken_down(); });
 	wireShellKitGlobalShortcuts();
 
 	// The app's ports and the record of the song it plays, which the learn, the global controls and the knobs act

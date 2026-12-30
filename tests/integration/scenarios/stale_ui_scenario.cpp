@@ -69,10 +69,10 @@
 ///     flag or the outgoing song's auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call
 ///     made on the audio tier, the globals are compared across each render block).
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
 #include "base/notify/popup_type.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
 #include "ports/knob_focus.h"
@@ -404,7 +404,7 @@ Clip* frontClip(const char* stage) {
 		return nullptr;
 	}
 	currentSong->setCurrentClip(clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	return clip;
 }
 
@@ -886,7 +886,7 @@ void stepArrangeSetup() {
 		(void)currentSong->ensureAtLeastOneSessionClip();
 		currentSong->blankPresetPending = false;
 	}
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	// A row past the last clip: the new clip goes on the end.
 	Clip* clip = scenario_session::new_audio_clip(1000);
 	if (clip == nullptr || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {

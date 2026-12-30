@@ -4,10 +4,9 @@
 ///        which the base's arranger's own gestures (before its arms called the host) left too. On
 ///        `tests/fixtures/card-preset-load.card`.
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
@@ -122,15 +121,15 @@ struct FourTracks {
 		}
 		f.song->setCurrentClip(f.clip);
 		f.song->persistentView.arrangementYScroll = 0;
-		nullifyUIs();
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 	}
 	FourTracks(const FourTracks&) = delete;
 	FourTracks& operator=(const FourTracks&) = delete;
 	~FourTracks() {
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 	}
 
@@ -429,11 +428,11 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 			expect(midi->clip.has_value()).to_be_true("on its clip");
 		}
 		// A step landing with another view the root leaves the knobs to that view.
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const int kit_focus = on_the_kit();
 		tracks.step_track_preset(song.track(0), 1);
 		expect(owner()).to_equal(kit_focus);
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		deluge::ports::release_knobs();
 	});
 
@@ -489,7 +488,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 
 	it("moves a track up the song's order with +1, keeping the history: the move a step above the older one", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const auto kit = ar::track(1);
 		const auto made = deluge::ports::arrangement_edits().add_instance(
 		    deluge::ui::scenes::bind::InstancePlace{.track = ar::track(0), .pos = 6 * ar::bar()}, ar::session_clip(0),
@@ -506,7 +505,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		}
 		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::TRACK_EDIT);
 		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(older);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 });

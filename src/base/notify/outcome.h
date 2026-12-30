@@ -107,7 +107,7 @@ enum class FollowUp : uint8_t {
 	                          ///< position
 	ArrangerFollowReassessAt, ///< the same, at the position the id carries
 	ArrangerPressUsed,        ///< the arranger's held instance has acted: its release does nothing more
-	ReleaseUis,               ///< every UI taken down (`nullifyUIs`), the song about to be replaced
+	ReleaseUis,               ///< every UI taken down (`deluge::app::take_down_uis`), the song about to be replaced
 	UiForNewSong,             ///< the new song's root UI set up (`setUIForNewSong`)
 	EndHeldPresses,           ///< every held pad's press ended through the UI that started it, before the UIs go
 };

@@ -1,8 +1,8 @@
 // The changes the render makes to a recording take, on the channel: noted in a fixed table, then recorded by id into
 // the take's RECORD step where no gesture holds one, as exact inverses; a note that waits for its row is made then.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "model/action/action.h"
@@ -131,7 +131,7 @@ void finish_take(AudioClip& clip, const char* path, uint64_t start, uint64_t end
 /// A clean history and an empty channel for each case, with a view the root UI.
 void fresh(const Song& song) {
 	deluge::channel::forget_recording_changes_of(song);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 

@@ -25,10 +25,10 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "effects/words.h"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
@@ -857,7 +857,7 @@ bool openLeg() {
 	if (g_leg == Leg::MidiDef) {
 		// The definition browser opens on a clip minder whose Output is the MIDI Instrument.
 		currentSong->setCurrentClip(g_synthClip);
-		change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
@@ -872,7 +872,7 @@ bool openLeg() {
 		return setupFailed(leg, "the leg's clip is missing");
 	}
 	currentSong->setCurrentClip(clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	auto* instrumentClip = static_cast<InstrumentClip*>(clip);
 	auto* instrument = static_cast<Instrument*>(clip->output);
 	NoteRow* row = nullptr;
@@ -1643,7 +1643,7 @@ bool focusClip(Clip* clip) {
 		return false;
 	}
 	currentSong->setCurrentClip(clip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	return true;
 }
@@ -1984,7 +1984,7 @@ bool actAcquire() {
 		// on the audio clock the pad handler times presses by. Nothing renders in this scenario, so that clock is moved
 		// by hand. The busy tap then holds the song's first clip before the preset lands; the queued tap is followed
 		// by a second new-track press, held, whose acquisition queues behind the first.
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		g_tapRow = emptyRow();
 		g_tapReleased = false;
 		PresetAcquireProbe::pressRowOnView(g_tapRow);
@@ -2409,7 +2409,7 @@ void checkAcquireAct() {
 		}
 		deluge::ui::scenes::session::session_scene().reset();
 		PresetAcquireProbe::releasePress();
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
 		break;
 	}

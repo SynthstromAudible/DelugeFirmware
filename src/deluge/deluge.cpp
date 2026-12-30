@@ -16,11 +16,11 @@
  */
 
 #include "deluge.h"
+#include "app/hosts.h"
 #include "base/notify/dirty_set.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "hid/display/halt_hook.h"
@@ -260,7 +260,7 @@ void setUIForLoadedSong(Song* song) {
 		kind = kinds::kArranger;
 	}
 
-	(void)change_root(kind);
+	(void)deluge::app::change_root(kind);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 

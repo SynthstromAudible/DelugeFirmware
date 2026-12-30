@@ -1,8 +1,8 @@
 // An undo step found by its owner: a recording pass records into its own step while every newer step is a later
 // pass's RECORD step; past another gesture's step, once undone, or once wiped, it opens a new step at the front.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -34,7 +34,7 @@ namespace {
 
 /// A clean history with a view the root UI, the pass a fresh one.
 void fresh() {
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 	actionLogger.reset_budget_for_test();
 	deluge::playback::begin_pass();

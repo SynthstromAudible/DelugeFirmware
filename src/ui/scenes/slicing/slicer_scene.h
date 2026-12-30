@@ -21,7 +21,7 @@
 /// `openUI(&slicer)`; the only `RootUI`s are `TimelineView` and `KeyboardScreen` (`ui/shell/scene.h`). So `is_root()`
 /// is false, and `services::GlobalControls` gates the `View::buttonAction` group of legacy's global button arms off it:
 /// with the slicer up, those arms are unreachable in legacy too, because `UI::buttonAction`'s base returns
-/// `NOT_DEALT_WITH` without forwarding to `view` (`gui/ui/ui.h`). It does not consume
+/// `NOT_DEALT_WITH` without forwarding to `view` (`origin/main:src/deluge/gui/ui/ui.h`). It does not consume
 /// `scenes::timeline::TimelineState` either: legacy's slicer navigates a *sample*, through `waveformBasicNavigator`,
 /// not a timeline.
 ///
@@ -33,10 +33,10 @@
 ///   * **`is_grid_overlay() -> true`.** `renderMainPads` returns true unconditionally, so this is drawn over whatever
 ///     root is beneath and is not the grid base.
 ///   * **`occludes_grid() -> false.`** `Slicer` overrides `renderMainPads` only. It has no `renderSidebar`, and
-///     `UI::renderSidebar`'s base returns false (`gui/ui/ui.h`), so legacy's top-down grid walk keeps going and
-///     the sidebar beneath paints -- `MarkerScene`'s situation. The predicate means "covers the grid completely, so
-///     scenes beneath need not render" (`ui/shell/scene.h`), and `Shell::tick_stack` stops advancing clocks beneath a
-///     scene that claims it; claiming it here would stop the clock of the scene that owns the sidebar.
+///     `UI::renderSidebar`'s base returns false (`origin/main:src/deluge/gui/ui/ui.h`), so legacy's top-down grid walk
+///     keeps going and the sidebar beneath paints -- `MarkerScene`'s situation. The predicate means "covers the grid
+///     completely, so scenes beneath need not render" (`ui/shell/scene.h`), and `Shell::tick_stack` stops advancing
+///     clocks beneath a scene that claims it; claiming it here would stop the clock of the scene that owns the sidebar.
 ///
 /// `Slicer::canSeeViewUnderneath()` returns false (`origin/main:src/deluge/gui/ui/slicer.h`), the one legacy predicate
 /// that points the other way. Neither of its consumers is about grid composition: `UI::graphicsRoutine` forwards the
@@ -83,17 +83,18 @@
 /// @par `on_resume()` and popups
 ///
 /// `on_resume()` is `Slicer::focusRegained` (`origin/main:src/deluge/gui/ui/slicer.cpp`), because `closeUI` calls
-/// `focusRegained()` on whatever it leaves on top (`gui/ui/ui.cpp`). A legacy popup is a display overlay, not a
-/// UI, while a shell popup is a `SceneKind::Popup` scene; `SceneStack` fires `on_resume()` only when `input_top()`
-/// changes hands, and an `input_transparent()` overlay never holds it, so a popup the scene raises coming and going
-/// does not reset its slice table (`ui/shell/scene_stack.h`'s contract table). Both directions are asserted in
-/// `tests/integration/ui/scenes/slicer_scene_spec.cpp`.
+/// `focusRegained()` on whatever it leaves on top (`origin/main:src/deluge/gui/ui/ui.cpp`). A legacy popup is a display
+/// overlay, not a UI, while a shell popup is a `SceneKind::Popup` scene; `SceneStack` fires `on_resume()` only when
+/// `input_top()` changes hands, and an `input_transparent()` overlay never holds it, so a popup the scene raises coming
+/// and going does not reset its slice table (`ui/shell/scene_stack.h`'s contract table). Both directions are asserted
+/// in `tests/integration/ui/scenes/slicer_scene_spec.cpp`.
 ///
 /// @par Two legacy hazards
 ///
-/// Legacy's `closeUI` quizzes `Slicer::renderMainPads` with the no-argument form (`gui/ui/ui.cpp`), which `UI`'s
-/// header requires every override to survive (`UI::renderMainPads`); `renderMainPads` returns early on `!image`. The
-/// port has no such call: `render_grid` is always handed a real frame.
+/// Legacy's `closeUI` quizzes `Slicer::renderMainPads` with the no-argument form
+/// (`origin/main:src/deluge/gui/ui/ui.cpp`), which `UI`'s header requires every override to survive
+/// (`UI::renderMainPads`); `renderMainPads` returns early on `!image`. The port has no such call: `render_grid` is
+/// always handed a real frame.
 ///
 /// **The MANUAL slice mark can land in the sidebar, and the port clips it rather than reproducing it.**
 /// `x = startPos / lengthInSamples * 16` is 16 once a slice has been clamped to the end of the sample, and column 16

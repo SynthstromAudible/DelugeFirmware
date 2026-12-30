@@ -2,9 +2,8 @@
 /// @brief A version visit: what it writes is one step it holds off the history, linked after the steps other gestures
 ///        make meanwhile when it commits, and put back part by part when it is cancelled.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -63,8 +62,8 @@ namespace {
 
 /// @brief The session view as the root UI for the scope: reversion is asked of the root.
 struct ViewUp {
-	ViewUp() { change_root(deluge::ui::scenes::root_kind::kSession); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;

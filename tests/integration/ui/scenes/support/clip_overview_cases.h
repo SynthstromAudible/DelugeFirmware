@@ -5,7 +5,7 @@
 ///        own effects with the kit-global latch set and clear, and a kit row under a stale set latch, each drawn under
 ///        its own clip view.
 
-#include "gui/ui/root_ui.h"
+#include "app/hosts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -91,7 +91,7 @@ struct RootGuard {
 	~RootGuard() {
 		deluge::gui::ui::setMenuKitGlobalFx(savedLatch);
 		if (saved) {
-			seat_root(*saved);
+			deluge::app::seat_root(*saved);
 		}
 	}
 };
@@ -162,10 +162,10 @@ inline void set_up(Case c) {
 		break;
 	case Case::Audio:
 		(void)make_audio_clip_song();
-		seat_root(deluge::ui::scenes::root_kind::kAudioClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip);
 		return;
 	}
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 /// @brief A pad colour as the reference tables spell it: `r,g,b`.

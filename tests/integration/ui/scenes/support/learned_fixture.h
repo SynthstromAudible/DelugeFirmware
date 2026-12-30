@@ -4,9 +4,8 @@
 /// @brief The song-building and transport helpers the learned-dispatch specs share: outputs with clips, a kit's rows,
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -29,8 +28,8 @@ namespace deluge::ui::scenes::spec::learned {
 
 /// @brief A view as the root UI, so an undo step can open, for one example.
 struct RootView {
-	RootView() { change_root(deluge::ui::scenes::root_kind::kSession); }
-	~RootView() { nullifyUIs(); }
+	RootView() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~RootView() { deluge::app::take_down_uis(); }
 	RootView(const RootView&) = delete;
 	RootView& operator=(const RootView&) = delete;
 };

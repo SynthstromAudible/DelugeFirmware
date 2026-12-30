@@ -5,7 +5,7 @@
 ///        on the isomorphic layout, the patches the parameter page is drawn over and the keyboard layouts the
 ///        breakpoint pad is asked over.
 
-#include "gui/ui/root_ui.h"
+#include "app/hosts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/view.h"
@@ -44,13 +44,13 @@ struct IsomorphicRoot {
 	deluge::project::KeyboardState saved_state;
 	explicit IsomorphicRoot(InstrumentClip* c) : clip(c), saved_state(c->keyboardState) {
 		currentSong->setCurrentClip(clip);
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		clip->keyboardState.layout = deluge::project::KeyboardLayout::Isomorphic;
 	}
 	~IsomorphicRoot() {
 		clip->keyboardState = saved_state;
 		if (saved) {
-			seat_root(*saved);
+			deluge::app::seat_root(*saved);
 		}
 	}
 	IsomorphicRoot(const IsomorphicRoot&) = delete;

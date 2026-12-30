@@ -3,12 +3,11 @@
 ///        cancelled, the redo history as the browser found it.
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
@@ -53,8 +52,8 @@ namespace {
 
 /// The session view as the root UI for the leg's life, no menu up.
 struct ViewUp {
-	ViewUp() { change_root(deluge::ui::scenes::root_kind::kSession); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
@@ -64,10 +63,10 @@ struct ViewUp {
 /// @brief The session view as the root UI with the guest up over it, as a browser is, for the leg's life.
 struct BrowserUp {
 	BrowserUp() {
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
 	}
-	~BrowserUp() { nullifyUIs(); }
+	~BrowserUp() { deluge::app::take_down_uis(); }
 	BrowserUp(const BrowserUp&) = delete;
 	BrowserUp& operator=(const BrowserUp&) = delete;
 	BrowserUp(BrowserUp&&) = delete;

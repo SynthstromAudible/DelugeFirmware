@@ -226,7 +226,7 @@ enum class UIType : uint8_t {
 	SAVE_SONG,
 	SESSION,
 	// Out of alphabetical order on purpose: appending moves no other name's value, and
-	// `UI_TYPE_COUNT` sizes `uiTypeMap` (gui/ui/ui.cpp).
+	// `UI_TYPE_COUNT` sizes `uiTypeMap` (origin/main:src/deluge/gui/ui/ui.cpp).
 	SHELL_HOST,
 	// Keep these at the bottom!
 	UI_TYPE_COUNT,

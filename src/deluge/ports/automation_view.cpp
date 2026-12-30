@@ -19,8 +19,9 @@
 /// @brief See `automation_root.h`.
 
 #include "ports/automation_view.h"
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "model/edits/clip_address_for.h"
 #include "modulation/params/param.h"
@@ -130,7 +131,7 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 		return;
 	}
 	// The scene opens on the entry itself, as the root the switch opens.
-	scene().open_on(entry, [] { (void)change_root(deluge::ui::scenes::root_kind::kAutomation); });
+	scene().open_on(entry, [] { (void)deluge::app::change_root(deluge::ui::scenes::root_kind::kAutomation); });
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
 		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` sets the LEDs on the entry.
 		deluge::ports::rewrite_view_leds();
@@ -199,7 +200,7 @@ void automation_enter_menu_view(const deluge::project::PluginParam& param, bool 
 	g_menu_view_previous = deluge::ports::view::root_kind();
 	automation_select_param(param, clip_minder);
 	scene().set_menu_view(true);
-	open_root_beneath(deluge::ui::scenes::root_kind::kAutomation);
+	deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kAutomation);
 }
 
 void automation_leave_menu_view() {
@@ -215,7 +216,7 @@ void automation_leave_menu_view() {
 		deluge::ports::note_edit::take(deluge::ports::note_edit::Surface::CLIP_GRID);
 	}
 	else {
-		seat_root_beneath(*previous);
+		deluge::app::seat_root_beneath(*previous);
 	}
 	deluge::ports::view::redraw_grid();
 	deluge::gui::ui::root_knobs::refresh_indicators();
@@ -229,7 +230,7 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 	}
 	scene().stop_toggle_blinks();
 	deluge::ports::note_edit::stop_blink();
-	open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
+	deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 }
 
 bool automation_range_selected() {
@@ -242,7 +243,7 @@ bool automation_editor_pad_held() {
 }
 
 void automation_opened_in_background() {
-	open_root_beneath(deluge::ui::scenes::root_kind::kAutomation);
+	deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kAutomation);
 }
 
 void automation_redraw_screen(bool pad_selected) {

@@ -99,9 +99,9 @@ public:
 	/// `Buttons::buttonAction`'s
 	/// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`origin/main:src/deluge/hid/buttons.cpp`).
 	/// main's `UI::modEncoderAction` and `UI::modButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) are the
-	/// **base-class** implementations, and both do nothing but forward to `view` (`gui/ui/ui.cpp`'s hooks call
-	/// `root_knobs::turn` and `root_knobs::mod_button` instead) -- so the current
-	/// UI gets first refusal and `View` is the fallback. Six UIs override the first
+	/// **base-class** implementations, and both do nothing but forward to `view`
+	/// (`origin/main:src/deluge/gui/ui/ui.cpp`'s hooks call `root_knobs::turn` and `root_knobs::mod_button` instead) --
+	/// so the current UI gets first refusal and `View` is the fallback. Six UIs override the first
 	/// (`SoundEditor`; `ArrangerView`, `origin/main:src/deluge/gui/views/arranger_view.h`;
 	/// main's automation view, `origin/main:src/deluge/gui/views/automation_view.h`; `PerformanceView`,
 	/// `origin/main:src/deluge/gui/views/performance_view.h`; `SessionView`,
@@ -118,12 +118,13 @@ public:
 	/// same dispatcher one step lower: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in the tail
 	/// (`origin/main:src/deluge/hid/buttons.cpp`), after the scene's own `buttonAction` call, and what it runs there is
 	/// `getCurrentUI()->modEncoderButtonAction(n, on)` -- main's `UI::modEncoderButtonAction`
-	/// (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view` (`gui/ui/ui.cpp`'s calls
-	/// `root_knobs::push` instead), overridden by five UIs (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
-	/// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
-	/// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
-	/// `origin/main:src/deluge/gui/views/automation_view.h`). Every `Result` along the way is `apply()`d at once,
-	/// `handled` or not, and routing stops at the first `handled` one.
+	/// (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view`
+	/// (`origin/main:src/deluge/gui/ui/ui.cpp`'s calls `root_knobs::push` instead), overridden by five UIs
+	/// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
+	/// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
+	/// `origin/main:src/deluge/gui/views/performance_view.h`, `origin/main:src/deluge/gui/views/automation_view.h`).
+	/// Every `Result` along the way is `apply()`d at once, `handled` or not, and routing stops at the first `handled`
+	/// one.
 	/// @param event The event to route.
 	/// @param ctx   The world around it.
 	/// @return True if some step of the chain reported `handled`; false if the event fell off the

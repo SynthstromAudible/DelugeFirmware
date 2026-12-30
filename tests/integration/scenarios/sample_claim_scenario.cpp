@@ -25,9 +25,9 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
@@ -55,7 +55,6 @@
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
@@ -903,7 +902,7 @@ void finishScroll() {
 void frontClip(const char* leg, Clip* clip, deluge::ports::view::RootKind rootUI, SoundDrum* drum) {
 	guestClose();
 	currentSong->setCurrentClip(clip);
-	change_root(rootUI);
+	deluge::app::change_root(rootUI);
 	if (drum != nullptr) {
 		// Selecting a drum is refused while the sound editor or the browser is the current UI, so it happens here, with
 		// only the clip view open, as a user auditions a row before opening its file selector.
@@ -1013,7 +1012,7 @@ void checkKitRowUndoLeases(SoundDrum& drum, const std::string path) { // a copy:
 	// From the clip view, where a kit-row gesture opens its step
 	guestClose();
 	currentSong->setCurrentClip(g_kitClip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	auto& kit = *static_cast<Kit*>(g_kitClip->output);
 	auto& clip = *static_cast<InstrumentClip*>(g_kitClip);
 	const deluge::project::KitRowId row{*drum.id()};
@@ -1229,7 +1228,7 @@ bool openRandomizeLeg(const char* leg, SoundDrum* drum) {
 	}
 	guestClose();
 	currentSong->setCurrentClip(g_kitClip);
-	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	auto* kit = static_cast<Kit*>(g_kitClip->output);
 	static_cast<InstrumentClip*>(g_kitClip)->affectEntire = false;
 	if (drum != nullptr) {
@@ -2115,9 +2114,9 @@ void actShellSlice() {
 		// A commit with the menu's context forgotten, as a teardown leaves it: refused, with nothing cut or loaded.
 		if (scene.ops() != nullptr) {
 			const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			if (root) {
-				seat_root(*root);
+				deluge::app::seat_root(*root);
 			}
 			deluge::gui::ui::openShellSlice(legFile());
 			const bool accepted = scene.ops()->begin_commit({.is_manual = false, .slice_count = 4});
@@ -2167,10 +2166,10 @@ void checkTeardownDropsAudition(deluge::ui::scenes::slicing::SlicerScene& scene)
 	const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 	g_teardownRootKept = root && deluge::ui::scenes::spec::app_current_is(*root);
 	const deluge::ui::scenes::menu::MenuContext ctx = deluge::ui::scenes::menu_scene().menu_context();
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	g_teardownDropped = !deluge::gui::ui::shellSlicerBusy();
 	if (g_teardownRootKept) {
-		seat_root(*root);
+		deluge::app::seat_root(*root);
 	}
 	deluge::ui::scenes::menu_scene().open(deluge::ui::scenes::menu::nodes::sound_root, ctx);
 }

@@ -2,9 +2,8 @@
 /// @brief An undo step holds the versions of the param managers its edits write (the clip and backed param stores),
 /// and puts them back with the engine following.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/params.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -99,8 +98,8 @@ private:
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { change_root(deluge::ui::scenes::root_kind::kSession); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;

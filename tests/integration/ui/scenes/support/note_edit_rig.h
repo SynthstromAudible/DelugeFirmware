@@ -10,10 +10,10 @@
 /// which views are up (`ui_digest`); and the transition store's rows 0-9 (`store_digest`), which a transition case
 /// records after each step.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "model/clip/clip_writes.h"
@@ -48,7 +48,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/ui.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -479,7 +478,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		deluge::ports::release_knobs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
 		currentPlaybackMode = saved_playback_mode;
@@ -537,7 +536,7 @@ struct Rig {
 		actionLogger.deleteAllLogs();
 		::session.cancelAllArming();
 		::session.cancelAllLaunchScheduling();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ports::focus_knobs_on(f.clip, false);
 		retire(previous);
 	}
@@ -610,7 +609,7 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 /// @brief The shell's wake, run as the ui pass runs it once due: the current host's tick; none between songs.
 inline void run_wake() {
 	deluge::app::cancel_wake();
-	deluge::gui::ui::tickCurrentHost();
+	deluge::app::tick_current_host();
 }
 
 /// @brief Every wake due by @p now run in the order they fall due, each at its own time, as the device's ui pass would
@@ -648,7 +647,7 @@ public:
 	~LiveSide() override {
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		::FlashStorage::flashCursor = saved_flash_cursor_;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
@@ -678,7 +677,7 @@ public:
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::forget_clip_transitions();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		// The menu as a boot leaves it: no submenu's row remembered from the case before, and the sticky kit-global
 		// effects latch (a press on a kit with affect-entire on sets it) down.
@@ -826,11 +825,11 @@ private:
 		auto& song = *currentSong;
 		switch (rig_.start) {
 		case Start::CLIP:
-			change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 			break;
 		case Start::AUTOMATION:
 			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-			change_root(deluge::ui::scenes::root_kind::kAutomation);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kAutomation);
 			break;
 		case Start::SESSION_ROWS:
 		case Start::SESSION_GRID: {
@@ -843,13 +842,13 @@ private:
 			std::construct_at(&scene);
 			deluge::gui::ui::wireShellGuestServices();
 			scene.reset();
-			change_root(deluge::ui::scenes::root_kind::kSession);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			deluge::app::tick_root();
 			break;
 		}
 		case Start::ARRANGER:
 		case Start::ARRANGER_AUDIO:
-			change_root(deluge::ui::scenes::root_kind::kArranger);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 			break;
 		}
 	}
@@ -879,7 +878,7 @@ private:
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 		if (shell_drawn(ui)) {
-			deluge::gui::ui::tickCurrentHost();
+			deluge::app::tick_current_host();
 		}
 	}
 
@@ -892,7 +891,7 @@ private:
 			const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)) {
-				deluge::gui::ui::tickCurrentHost();
+				deluge::app::tick_current_host();
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.

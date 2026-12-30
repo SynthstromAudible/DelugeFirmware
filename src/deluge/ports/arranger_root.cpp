@@ -23,12 +23,12 @@
 #include "ports/root_answers.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "io/midi/device_specific/specific_midi_device.h"
@@ -233,7 +233,7 @@ void arrangerFrameUnderAnotherRoot() {
 }
 
 void arrangerOpenAsRoot() {
-	(void)change_root(deluge::ui::scenes::root_kind::kArranger);
+	(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 }
 
 bool arrangerOnScreen() {
@@ -387,7 +387,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		waveform = deluge::ui::scenes::services::waveform_source(deluge::ports::host_ports(), currentSong->project,
 		                                                         address, y);
 		if (!waveform) {
-			(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
+			(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kAudioClip);
 			return true;
 		}
 	}
@@ -435,7 +435,7 @@ bool arrangerTransitionToArrangementEditor() {
 	const deluge::gui::ClipView view = deluge::gui::clip_view(address);
 	const bool audio = view == deluge::gui::ClipView::AUDIO_CLIP;
 	if (audio && getCurrentAudioClip()->sampleHolder.audioFile == nullptr) {
-		(void)change_root(deluge::ui::scenes::root_kind::kArranger); // no sample: straight back
+		(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger); // no sample: straight back
 		return true;
 	}
 

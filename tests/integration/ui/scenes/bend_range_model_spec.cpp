@@ -3,9 +3,8 @@
 // element only when one was set, read back, and carried by the track's set to its first clip. A range never set writes
 // nothing.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -132,7 +131,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 	it("takes no undo step for a clipless track's range, as no setting does", _ {
 		Song* song = deluge::ui::scenes::spec::load_song(clipless_synth_xml());
 		deluge::test::make_current(song);
-		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		SoundInstrument* synth = synth_of(*song);
 		deluge::edits::bendRangeFor(*synth, nullptr, nullptr, BEND_RANGE_FINGER_LEVEL, 24);
@@ -140,7 +139,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		expect(recorded(*song, track_of(*song, *synth), "bendRangeMPE")).to_equal(std::string{"24"});
 		expect(clipless_range(*song, *synth, BEND_RANGE_FINGER_LEVEL)).to_equal(24);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);
 	});
 
@@ -257,7 +256,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 	it("keeps a bend range set after the write that made the expression set when an undo takes the write back", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::test::make_current(f.song);
-		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const deluge::ui::scenes::bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(
 		    deluge::project::ClipAddress{.clip_id = f.clip->id()}, false);
@@ -270,7 +269,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		expect(f.clip->docClip_->values.bend_range).to_equal(std::optional<int32_t>{24});
 		const std::string text = saved(*f.song);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);
 		expect(text).to_contain(std::string{R"("bendRange": 24)"});
 	});
@@ -279,7 +278,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 	it("drops the expression set an undo takes back when no range was set on it", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::test::make_current(f.song);
-		change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		const deluge::ui::scenes::bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(
 		    deluge::project::ClipAddress{.clip_id = f.clip->id()}, false);
@@ -289,7 +288,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(f.clip->paramManager.getExpressionParamSet()).to_be_null();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);
 	});
 });

@@ -4,9 +4,8 @@
 #include "gui/ui/load_browsers.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"

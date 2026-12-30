@@ -1,5 +1,6 @@
 #include "app/guest.h"
 
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -12,7 +13,6 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_slice_ops.h"
-#include "gui/ui/ui.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/browser_host.h"
 #include "ports/note_edit_seam.h"
@@ -95,7 +95,8 @@ bool Guest::opened() {
 	deluge::gui::ui::wireShellGuestServices();
 
 	// The first tick, and the only reason anything inside the guest runs: nothing above armed a deadline. Only on
-	// success: `openGuest` cancelled the wake before this, and a wake a refused open asked for would tick the root.
+	// success: `deluge::app::open_guest` cancelled the wake before this, and a wake a refused open asked for would tick
+	// the root.
 	arm_tick_soon();
 	return true;
 }
@@ -110,7 +111,8 @@ void Guest::set_open(bool open) {
 void Guest::focus_regained() {
 	// The scene input reaches again resumes (`SceneStack` resumes `input_top()`, never a passive layer).
 	shell().stack().input_top().on_resume();
-	// `openGuest` cancelled the wake before the open it rolls back: without a new one the guest never ticks again.
+	// `deluge::app::open_guest` cancelled the wake before the open it rolls back: without a new one the guest never
+	// ticks again.
 	arm_tick_soon();
 }
 
@@ -141,8 +143,8 @@ void Guest::tick() {
 
 	// Nothing left that takes input (an empty stack, or only passive overlays: a knob popup, a console line) is a guest
 	// with nothing to offer, which is what a short BACK at the menu's root leaves: the menu removes itself and nothing
-	// else closes the guest. After the tick, which routes the BACK; and no rearm, since `guestClosed` cancels the wake
-	// and a wake asked here would tick the root.
+	// else closes the guest. After the tick, which routes the BACK; and no rearm, since `deluge::app::guest_closed`
+	// cancels the wake and a wake asked here would tick the root.
 	if (!shell().stack().has_input_scene_above_root()) {
 		close();
 		return;
@@ -402,7 +404,7 @@ void Guest::close() {
 	shell().discard_pending_input();
 	deluge::gui::ui::refreshShellSamplePreviewSounds();
 
-	deluge::gui::ui::guestClosed();
+	deluge::app::guest_closed();
 
 	// The audition the note-row editor keeps ends with the menu, as `exitCompletely` ended it; a visit with no editor
 	// leaves it, as `main`'s browser's and recorder's exits did. The pads still held stay held, out of the audition

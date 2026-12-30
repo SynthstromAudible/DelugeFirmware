@@ -86,19 +86,17 @@ public:
 	/// so a push whose argument names a deeper node lands there instead.
 	///
 	/// @warning **`root` is dead weight for every caller that then pushes with `arg == 0`.**
-	///          `GlobalControls::handle_settings_menu` always does, and `openGuest` (`gui/ui/menu_entry.cpp`)
-	///          does when it is given no `arg` and arms no landing. `on_enter` re-roots unconditionally: from
-	///          `node_by_id(arg)` when `arg != 0`, and otherwise from `ctx_.root` -- the copy this
-	///          function just installed -- so whichever node was passed here is overwritten one
-	///          call later. Measured, not reasoned: mutating
-	///          `gui/ui/menu_entry.cpp`'s call to pass `roots[0]` instead of the resolved
-	///          root left **nothing in the suite noticing**. The parameter is kept because this is
-	///          the only entry point that installs a `MenuContext` at all, and because a scene left
-	///          pointing at the wrong root between this call and `on_enter` is a real (if brief)
-	///          inconsistency for anything that reads `focused()`. What it is not is a second
-	///          chance to get the root right. Splitting the context install from the re-root -- or
-	///          asserting here that `root` is the one `ctx.root` names -- is the fix, and it is a
-	///          `MenuScene` API change rather than a caller's.
+	///          `GlobalControls::handle_settings_menu` always does, and `deluge::app::open_guest`
+	///          (`gui/ui/menu_entry.cpp`) does when it is given no `arg` and arms no landing. `on_enter` re-roots
+	///          unconditionally: from `node_by_id(arg)` when `arg != 0`, and otherwise from `ctx_.root` -- the copy
+	///          this function just installed -- so whichever node was passed here is overwritten one call later.
+	///          Measured, not reasoned: mutating `gui/ui/menu_entry.cpp`'s call to pass `roots[0]` instead of the
+	///          resolved root left **nothing in the suite noticing**. The parameter is kept because this is the only
+	///          entry point that installs a `MenuContext` at all, and because a scene left pointing at the wrong root
+	///          between this call and `on_enter` is a real (if brief) inconsistency for anything that reads
+	///          `focused()`. What it is not is a second chance to get the root right. Splitting the context install
+	///          from the re-root -- or asserting here that `root` is the one `ctx.root` names -- is the fix, and it is
+	///          a `MenuScene` API change rather than a caller's.
 	///
 	/// @param root The node to show. See the warning: `on_enter` decides the final one.
 	/// @param ctx  What the menu edits.

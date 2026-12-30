@@ -32,8 +32,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -229,7 +229,7 @@ void runTick() {
 		break;
 	}
 	case Stage::Fixture: {
-		change_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SampleCollectProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
 		break;

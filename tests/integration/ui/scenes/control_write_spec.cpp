@@ -2,8 +2,8 @@
 // edits (control_layer) and applies that layer's edit — the track's baseline under Track Link, the region a held pad
 // or a mod region covers, a take while the clip records, the lane's value otherwise.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -61,7 +61,7 @@ namespace {
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	change_root(deluge::ui::scenes::root_kind::kSession);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

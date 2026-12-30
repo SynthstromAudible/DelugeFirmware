@@ -138,7 +138,7 @@ void SlicerScene::reset_state() {
 
 void SlicerScene::on_resume() {
 	// `closeUI` calls `focusRegained()` on whatever is left on top once something above it closes
-	// (`gui/ui/ui.cpp`), and legacy's `Slicer` gets nothing else on that edge -- so this is
+	// (`origin/main:src/deluge/gui/ui/ui.cpp`), and legacy's `Slicer` gets nothing else on that edge -- so this is
 	// `Slicer::focusRegained` (`origin/main:src/deluge/gui/ui/slicer.cpp`) again, exactly as `on_enter` is.
 	//
 	// A popup this scene raises is a shell scene, where legacy's is a display overlay that never reaches `closeUI`;

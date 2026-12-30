@@ -4,7 +4,6 @@
 ///        undo the clip view draws each row of an undone kit row drag in its own colour.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/midi_io.h"
 #include "model/edits/scale_change_request.h"

@@ -8,12 +8,12 @@
 /// the firmware version page's diagnostics, the root's own pads.
 
 #include "app/composition.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_pad_forward.h"
@@ -33,7 +33,6 @@
 
 #include "app/guest.h"         // deluge::app::guest()
 #include "definitions_cxx.hpp" // kDisplayWidth
-#include "gui/ui/ui.h"         // nullifyUIs
 #include "model/edits/setting_edit.h"
 #include "ports/automation_view.h"
 #include "ports/instrument_clip_view.h"
@@ -151,9 +150,9 @@ constexpr int32_t kVibratoCableId = static_cast<int32_t>(
 /// from `spec::SongFixture` but the `Song&` itself -- unlike `sound_root`, which the spec fixture
 /// resolves a clip and instrument for.
 ///
-/// No `openGuest` here, deliberately, matching `open_global_guest`'s own note: this only needs the menu
+/// No `deluge::app::open_guest` here, deliberately, matching `open_global_guest`'s own note: this only needs the menu
 /// on the guest's *scene* stack, not the guest open -- the root view for the one example that calls this is
-/// seated separately, with `seat_root`.
+/// seated separately, with `deluge::app::seat_root`.
 bool open_menu_on_global_guest(Song& song) {
 	const MenuContext ctx = spec::ctx_of(song, deluge::gui::menuViewOf(nullptr), 0, false,
 	                                     /*session_or_arranger_root=*/true, /*session_view_root=*/true,
@@ -218,9 +217,9 @@ bool open_node_on_global_guest(Song& song, InstrumentClip* clip, const Node& nod
 	(void)menu::assign_node_ids(roots);
 	menu_scene().open(node, ctx);
 	// Over the clip view, as the device always has a root beneath a menu.
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(node)});
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 /// @brief `menu_scene_spec.cpp`'s `Rig::open`, narrowed to a bare node rather than a root: the
@@ -620,7 +619,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 8, 7)).to_be_true();
-		const bool open = deluge::gui::ui::openGuest() || deluge::app::guest().is_open();
+		const bool open = deluge::app::open_guest() || deluge::app::guest().is_open();
 		expect(open).to_be_true("deluge::app::guest() neither opened nor was open");
 		deluge::ui::scenes::spec::stage({});
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Session, true);
@@ -651,7 +650,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true
 		deluge::ui::scenes::spec::stage({});
 
 		GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// the row the editor holds, and nothing else
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{fx.clip->id()}, std::nullopt, std::nullopt);
 		expect(spec::open_note_mode_over_clip_view(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
@@ -692,7 +691,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::forwardMenuViewButton(deluge::ui::shell::ButtonId::Keyboard, true).has_value()).to_be_false();
 		expect(deluge::gui::ui::forwardMenuViewButton(deluge::ui::shell::ButtonId::Session, true).has_value()).to_be_false();
@@ -705,15 +704,15 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		using deluge::gui::ui::ShortcutPadGate;
 		using deluge::gui::ui::shortcutPadGate;
 		UiStackGuard ui_guard;
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
 		expect(shortcutPadGate(true)).to_equal(ShortcutPadGate::Shift);
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Audition);
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
-		seat_root(deluge::ui::scenes::root_kind::kAutomation);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::AffectEntireHeld});
 		expect(shortcutPadGate(true)).to_equal(ShortcutPadGate::Shift);
@@ -798,7 +797,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		auto* b = spec::add_drum<SoundDrum>(fx);
 		auto* kit = static_cast<Kit*>(fx.instrument);
 		kit->select_drum(a);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ports::select_drum(b, false); // no menu: the selection moves
 		expect(kit->selected_drum()).to_equal(b);
 		kit->select_drum(a);
@@ -885,7 +884,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		deluge::ui::scenes::spec::stage({});
 
 		GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 2, 0)).to_be_true(); // the OSC page; walk up to the root
 		menu_scene().open(nodes::root_drum, menu_scene().menu_context());
 		deluge::ui::test::root_input::tick();
@@ -1071,8 +1070,8 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		deluge::edits::recordRanges(*sound, 0);
 		fx.clip->onKeyboardScreen = true;
 		// The pads with no menu up: nothing highlighted, so every lit difference later is the +35.
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `deluge::app::change_root` opens it
 		const deluge::ui::views::grid::NoteKeyboardPads plain =
 		    deluge::ui::scenes::keyboard::keyboard_scene().transition_pads();
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kKeyboard, fx.clip, 0, 5)).to_be_true();

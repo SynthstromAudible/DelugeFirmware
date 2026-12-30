@@ -10,10 +10,9 @@
 
 #include "app/composition.h"
 #include "app/guest.h" // deluge::app::guest()
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "support/root_input.h"
 
 #include "ui/scenes/menu/context.h"
@@ -30,15 +29,16 @@
 
 namespace deluge::ui::scenes::spec {
 
-/// @brief Take every view down after an example seats a root with `seat_root` or opens the guest with `openGuest`:
-///        `nullifyUIs()`, as a load does, leaves only the load's window.
+/// @brief Take every view down after an example seats a root with `deluge::app::seat_root` or opens the guest with
+/// `deluge::app::open_guest`:
+///        `deluge::app::take_down_uis()`, as a load does, leaves only the load's window.
 struct UiStackGuard {
 	UiStackGuard(const UiStackGuard&) = delete;
 	UiStackGuard& operator=(const UiStackGuard&) = delete;
 	UiStackGuard() = default;
 	~UiStackGuard() {
 		deluge::ui::test::root_input::let_go();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	}
 };
 
@@ -104,8 +104,8 @@ inline menu::MenuContext menu_context_at(SongFixture& fx, menu::MenuContext::Roo
 ///     re-wires the three guest services and arms `TimerName::UI_SPECIFIC` -- hence
 ///     `GlobalGuestGuard`. So the note modes answer the root's.
 ///
-/// **What it does not establish:** the guest's open flag (no `openGuest`, so the current host is whatever it was), a
-/// root view (seat one with `seat_root`, torn down by `UiStackGuard`), or `currentUIMode`.
+/// **What it does not establish:** the guest's open flag (no `deluge::app::open_guest`, so the current host is whatever
+/// it was), a root view (seat one with `deluge::app::seat_root`, torn down by `UiStackGuard`), or `currentUIMode`.
 ///
 /// @return What `opened()` returned: false only if the guest refused to open.
 inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Root root) {
@@ -122,8 +122,9 @@ inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Roo
 ///        and the guest opened over it as the current UI.
 ///
 /// **What this establishes, beyond `open_menu_on_global_guest_at`:** `open_menu_on_global_guest_at`'s
-/// menu, context and node ids, then the instrument clip root seated (`seat_root`) and the guest opened over it
-/// (`openGuest()`), which runs `opened()` itself and so starts the guest's stack at the initial scene.
+/// menu, context and node ids, then the instrument clip root seated (`deluge::app::seat_root`) and the guest opened
+/// over it
+/// (`deluge::app::open_guest()`), which runs `opened()` itself and so starts the guest's stack at the initial scene.
 /// The guest is the current host and the root is the instrument clip view, exactly as when `openMenu` opens a
 /// note editor from the clip view.
 ///
@@ -134,16 +135,16 @@ inline bool open_menu_on_global_guest_at(SongFixture& fx, menu::MenuContext::Roo
 /// handler runs under. Tear down with `UiStackGuard` and
 /// `GlobalGuestGuard`.
 ///
-/// @return What `openGuest` returned: false only if the guest refused to open.
+/// @return What `deluge::app::open_guest` returned: false only if the guest refused to open.
 inline bool open_note_mode_over_clip_view(SongFixture& fx, menu::MenuContext::Root root) {
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	const menu::Node& node = menu_node_for_root(root);
 	const menu::Node* const roots[] = {&node};
 	(void)menu::assign_node_ids(roots);
 	menu_scene().open(node, menu_context_at(fx, root));
 	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 } // namespace deluge::ui::scenes::spec

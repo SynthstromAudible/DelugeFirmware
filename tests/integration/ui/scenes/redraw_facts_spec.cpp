@@ -32,7 +32,7 @@
 #include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 
-#include "gui/ui/ui.h"
+#include "app/hosts.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
@@ -65,7 +65,7 @@ struct Fresh {
 	spec::SongFixture fixture;
 	explicit Fresh(spec::SongFixture song = spec::make_synth_song()) : fixture(std::move(song)) {
 		spec::make_current(fixture.song);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::stage({});
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;

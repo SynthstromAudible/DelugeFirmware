@@ -8,8 +8,7 @@
 /// CHANNEL list: a turn moves its cursor, and its first row, CHANNEL A, allows learn.
 
 #include "app/guest.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
+#include "app/hosts.h"
 #include "support/root_input.h"
 
 #include "support/held_gestures.h"
@@ -49,12 +48,12 @@ struct UiModeGuard {
 
 /// @brief Open the follow CHANNEL list on the global guest over the instrument clip view, and let it draw.
 bool open_follow_list(spec::SongFixture& fx) {
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_follow_channel, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(nodes::midi_follow_channel)});
-	if (!deluge::gui::ui::openGuest()) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {

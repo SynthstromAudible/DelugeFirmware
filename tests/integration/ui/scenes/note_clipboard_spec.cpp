@@ -12,8 +12,8 @@
 /// The synth song's rows r1, r2 and r3 are pitches 62, 65 and 69 on pad rows 1, 3 and 5, a square 24 ticks and the
 /// clip 384 long: r1 has notes at 48, 72 and 336, r2 at 120 and 288, r3 at 216, each a square long.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "model/project_bridge/lane_target.h"
 #include "modulation/action/action_type.h"
@@ -22,7 +22,6 @@
 #include "support/popup_capture.h"
 
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/ui.h"
 #include "io/file.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -243,7 +242,7 @@ struct PatternScope {
 	PatternScope() { fx::write_card(); }
 	~PatternScope() {
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	}
 	PatternScope(const PatternScope&) = delete;
@@ -253,7 +252,7 @@ struct PatternScope {
 	InstrumentClip& fresh(uint32_t zoom) {
 		synth.emplace(fx::make_synth_song());
 		fx::make_current(synth->song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
 		actionLogger.deleteAllLogs();
 		return *synth->clip;

@@ -130,7 +130,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/notify_drain_mapping.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "clip-clone-roundtrip", "corpus-guard", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "embassy-layout-invariance", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-settings-roundtrip", "model-decode-diff", "param-clone", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "preset-parse", "preset-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "song-edit-roundtrip", "song-roundtrip", "song-settings", "stem-export", "ui-menu-dump", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
 "src/deluge/gui/ui/root_knobs.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/root_knobs.h" = "all"
-"src/deluge/gui/ui/root_ui.h" = "all"
 "src/deluge/ports/sample_visit.cpp" = ["audio-load-ab", "recorder-take", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/ports/sample_visit.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/save_browsers.h" = { except = ["corpus-guard"] }
@@ -317,8 +316,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/tempo_automation.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/threshold_readout.cpp" = ["stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/ui/threshold_readout.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/ui.cpp" = "all"
-"src/deluge/gui/ui/ui.h" = "all"
 "src/deluge/gui/ui/undo_navigation.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/undo_navigation.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/undo_record.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]

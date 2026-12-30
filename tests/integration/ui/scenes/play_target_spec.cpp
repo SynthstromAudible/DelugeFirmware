@@ -5,8 +5,8 @@
 /// The arranged song (`support/arranger_rig.h`) shows a bar a column; the arrangement-only instance on its first track
 /// sits at bar 8.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
@@ -133,7 +133,7 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("plays the arrangement from an external clock's start when the target names it, with no root open", _ {
 		ar::Rig rig;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		playbackHandler.set_play_target({.from = deluge::project::PlayFrom::Arrangement, .arrangement_screen = true});
 		playbackHandler.setupPlaybackUsingExternalClock();
 		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement");
@@ -212,7 +212,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		side.enter();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, clip screen"});
 	});
 

@@ -4,13 +4,13 @@
 ///        pads and the select and vertical turns are the session's or arranger's scene's own.
 
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/string_notice.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
@@ -178,7 +178,7 @@ public:
 					open_automation_from_arranger();
 				}
 				else {
-					change_root(to);
+					deluge::app::change_root(to);
 				}
 				// A carry the view's leave did not take (the root not changed) does not wait for a later leave.
 				deluge::ui::scenes::arranger::arranger_scene().carry_ended();

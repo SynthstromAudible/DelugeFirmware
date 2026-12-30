@@ -6,9 +6,9 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "libdeluge/control_surface.h"
 #include "model/session/session_model.h"
 #include "modulation/params/param_behaviour.h"
@@ -50,7 +50,6 @@
 
 #include "app/ui_host.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -84,8 +83,8 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 
-/// `gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one is followed by a
-/// redraw.
+/// `origin/main:src/deluge/gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one
+/// is followed by a redraw.
 
 namespace deluge::ui::test::performance {
 
@@ -200,7 +199,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		deluge::ports::release_knobs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
 	}
@@ -263,11 +262,11 @@ struct Rig {
 			deluge::ui::scenes::spec::make_current(f.song);
 		}
 		f.song->persistentView.affectEntire = true;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// Legacy's mode and its timer, which a case's arm (RECORD's arming view, a section's hold) can leave set.
 		deluge::ui::scenes::spec::stage({});
 		deluge::app::cancel_wake();
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ports::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
 			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
@@ -311,7 +310,7 @@ public:
 	}
 	~ShimSide() override {
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit, and
@@ -328,7 +327,7 @@ public:
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
 		deluge::ui::scenes::spec::stage({});
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// hands it to whatever root is up by then.
 		deluge::app::ui_host().shell().discard_pending_input();
@@ -344,7 +343,7 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::app::tick_root();
 		popups_.clear();

@@ -11,12 +11,12 @@
 
 #include "app/composition.h"
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/ui.h"
 #include "processing/engines/audio_engine.h"
 #include "support/root_input.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — defines InstrumentClipScene, whose members the spec reaches through the root scene
@@ -78,7 +78,7 @@ struct ShellRig {
 struct TeardownOnPop {
 	static void observe(const Notice&, deluge::base::notify::NoticeTurn turn) {
 		if (turn == deluge::base::notify::NoticeTurn::Popped) {
-			nullifyUIs();
+			deluge::app::take_down_uis();
 		}
 	}
 	TeardownOnPop() { deluge::base::notify::set_notice_observer(&observe); }
@@ -211,7 +211,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
-		to_violate_contract(expect(calling([] { nullifyUIs(); })).not_());
+		to_violate_contract(expect(calling([] { deluge::app::take_down_uis(); })).not_());
 		expect(deluge::app::guest().is_open()).to_be_false();
 	});
 });

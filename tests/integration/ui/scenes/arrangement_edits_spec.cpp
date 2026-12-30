@@ -2,11 +2,11 @@
 /// @brief The host's `ArrangementEdits` on the arranged song: what each edit makes of the arrangement, its undo step,
 ///        and each refusal.
 
+#include "app/hosts.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/root_ui.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
 #include "project/param_layers.h"
@@ -79,7 +79,7 @@ namespace {
 ///        root view. The rig takes the UIs down when it goes.
 struct ArrangerRig {
 	ar::Rig rig{ar::SongKind::ARRANGED};
-	ArrangerRig() { seat_root(deluge::ui::scenes::root_kind::kArranger); }
+	ArrangerRig() { deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); }
 	ArrangerRig(const ArrangerRig&) = delete;
 	ArrangerRig& operator=(const ArrangerRig&) = delete;
 };

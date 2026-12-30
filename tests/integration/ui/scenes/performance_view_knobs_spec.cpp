@@ -2,13 +2,12 @@
 // while held and ending on release or on leaving the view, its value shown as a length when the song's stutter is
 // quantized, and the gold knob's popup suppressed for the param the view already shows.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -76,7 +75,7 @@ struct PerformanceRig {
 		deluge::test::make_current(f.song);
 		scene().set_ports(&deluge::ports::host_ports());
 		scene().reset();
-		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 		tick();
 	}
@@ -86,7 +85,7 @@ struct PerformanceRig {
 		deluge::ui::test::root_input::let_go();
 		deluge::ui::scenes::spec::stage({});
 		deluge::ports::release_knobs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 		scene().reset();
@@ -428,7 +427,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("claims no write while another view is the root", _ {
 		PerformanceRig rig;
 		PerformanceRig::pad(0, 4, 127);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(deluge::ports::performance_shows_param(deluge::host::chains::param::kLpfFrequency, 10)).to_be_false();
 	});
 });

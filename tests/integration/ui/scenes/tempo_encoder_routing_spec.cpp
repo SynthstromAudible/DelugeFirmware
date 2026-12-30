@@ -3,10 +3,9 @@
 ///        held auditions with the feature on; every other view, those with nothing to quantize, and the load's window
 ///        with every scene taken down, change the tempo.
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -67,7 +66,7 @@ describe tempo_encoder_routing("the tempo encoder's routing through the shell", 
 		const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		deluge::storage::load::songLoader.set_arm_state(deluge::base::notify::ArmState::Armed);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(deluge::ports::view::between_songs()).to_be_true();
 		const uint32_t before = tempo();
 		run.feed({Step::turn(EncoderRole::Tempo, 1), Step::turn(EncoderRole::Tempo, 1)});
@@ -75,7 +74,7 @@ describe tempo_encoder_routing("the tempo encoder's routing through the shell", 
 		deluge::storage::load::songLoader.clear_arm_state();
 		playbackHandler.endPlayback();
 		if (root) {
-			seat_root(*root);
+			deluge::app::seat_root(*root);
 		}
 		expect(after).not_().to_equal(before);
 	});

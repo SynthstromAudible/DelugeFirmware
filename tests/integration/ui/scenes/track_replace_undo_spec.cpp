@@ -2,9 +2,8 @@
 /// @brief A replaced track: its own state (colour, default velocity, arranger mute, solo and arm, Track Link) moves to
 ///        its new instrument record to record, and every output, parked ones too, follows its record.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "io/midi/learned_midi.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -185,7 +184,7 @@ spec::SongFixture& replace_song(spec::SongFixture& f) {
 	input.channelOrZone = 5;
 	(void)deluge::edits::learnedMappingIn(*f.song, deluge::project::TrackInputTarget{f.instrument->id().value_or(0)},
 	                                      input);
-	seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 	actionLogger.deleteAllLogs();
 	return f;
 }
@@ -245,10 +244,10 @@ struct Visit {
 		give_track_state(*song.instrument);
 		track = TrackId{song.instrument->id().value_or(0)};
 		if (from_clip) {
-			seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+			deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		}
 		else {
-			seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+			deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		}
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -261,7 +260,7 @@ struct Visit {
 	~Visit() {
 		run_out();
 		port.show_listing(nullptr);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	}
 	Visit(const Visit&) = delete;
@@ -342,7 +341,7 @@ spec::SongFixture& kit_song(spec::SongFixture& f, int32_t notes_per_row = 3) {
 		}
 	}
 	give_track_state(*f.instrument);
-	seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 	actionLogger.deleteAllLogs();
 	return f;
 }
@@ -676,7 +675,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("an arranger type change synth to kit is one step, and undo gives the synth back", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
 		(void)deluge::ports::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
@@ -690,7 +689,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a kit type change with no step to record into lists the kit and frees each output once", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		nullifyUIs(); // no root view: no step opens
+		deluge::app::take_down_uis(); // no root view: no step opens
 		(void)deluge::ports::track_edits().change_track_type(ar::track(0), TrackKind::KIT);
 		ar::settle_loads();
 		actionLogger.deleteAllLogs();
@@ -701,7 +700,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("three preset steps on one track are one step", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::string name = currentSong->getOutputFromIndex(0)->name;
 		const int32_t steps = undo_steps();
 		for (int32_t i = 0; i < 3; ++i) {
@@ -720,7 +719,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("an arranger preset step back to the run's first preset, edited, wakes its instrument, and the run records nothing", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		Output* const first = currentSong->getOutputFromIndex(0);
 		static_cast<Instrument*>(first)->editedByUser = true; // main keeps only an edited one to scroll back to
 		const int32_t steps = undo_steps();
@@ -736,7 +735,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a preset completion after another gesture opened a step records its own", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const int32_t steps = undo_steps();
 		deluge::ports::track_edits().step_track_preset(ar::track(0), 1);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -844,7 +843,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a session rows type change of a clip on a two-clip synth track to a kit moves that clip alone, one step", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		InstrumentClip* const clip = two_clip_synth();
 		Output* const synth = clip->output;
 		const std::string before = ar::model_digest();
@@ -863,7 +862,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a session rows type change of a lone clip to a kit and back plays the copy each time, and undo the original", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		for (const OutputType type : {OutputType::KIT, OutputType::SYNTH}) {
 			(void)deluge::model::output_swaps::change_output_type(type, *session_clip_at(0), false, deluge::storage::PresetConsumer::SessionRowsChangeType, false);
 			ar::settle_loads();
@@ -877,7 +876,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a clip-view preset step of a lone clip replaces its track as a run: two steps, one undo", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::string name = currentSong->getOutputFromIndex(0)->name;
 		const int32_t steps = undo_steps();
 		for (int32_t i = 0; i < 2; ++i) {
@@ -893,7 +892,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a new blank instrument from the clip view is one step", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
 		InstrumentClip* const clip = session_clip_at(0);
@@ -907,7 +906,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a new blank kit from the clip view of a synth's lone clip is one step, and undo gives the synth back", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
 		expect(deluge::ports::create_new_instrument(session_clip_at(0), OutputType::KIT, false, {.name = "KIT099"})).to_equal(session_clip_at(0));
@@ -923,7 +922,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a preset step back to a new blank synth wakes it, and the run back where it started records nothing", _ {
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		InstrumentClip* clip = deluge::ports::create_new_instrument(session_clip_at(0), OutputType::SYNTH, false, {.name = "SYNT099"});
 		expect(clip).not_().to_equal(static_cast<InstrumentClip*>(nullptr));
 		Output* const blank = clip->output;
@@ -940,7 +939,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 
 	it("a per-clip move that empties its track deletes it in the same step, and undo lists it again with its state", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		Output* const midi = currentSong->getOutputFromIndex(2);
 		Output* const cv = currentSong->getOutputFromIndex(3);
 		give_track_state(*static_cast<Instrument*>(midi));
@@ -960,7 +959,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 
 	it("a MIDI track's channel steps are one step", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const auto channel = [] { return static_cast<const NonAudioInstrument*>(currentSong->getOutputFromIndex(2))->getChannel(); };
 		const int32_t start = channel();
 		const int32_t steps = undo_steps();
@@ -977,7 +976,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		spec::SongFixture made = spec::make_synth_song();
 		spec::SongFixture& f = with_active_clip(made);
 		give_track_state(*f.instrument);
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const uint32_t track = f.instrument->id().value_or(0);
 		const std::string before = song_digest(*f.song, track);
@@ -1015,7 +1014,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a kit replace on a track with no clips is one step, and keeps the steps before it", _ {
 		spec::SongFixture made = spec::make_synth_song();
 		with_active_clip(made);
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		Instrument* bare = listed_bare_synth(*made.song, "BARE");
 		Instrument* kit = fresh_kit();
@@ -1036,7 +1035,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		spec::SongFixture& f = with_active_clip(made);
 		give_track_state(*f.instrument);
 		f.instrument->name = "ORIGIN";
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const TrackId origin{f.instrument->id().value_or(0)};
 		std::array<Instrument*, 3> run{fresh_synth(), fresh_synth(), fresh_synth()};
@@ -1063,7 +1062,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a convert to audio of a playing soloed clip undoes to the clip active and soloing", _ {
 		spec::SongFixture made = spec::make_synth_song();
 		spec::SongFixture& f = with_active_clip(made);
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const Transport saved;
 		f.clip->activeIfNoSolo = true;
@@ -1082,7 +1081,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a convert to audio of a track with no clips sets its audio track up", _ {
 		spec::SongFixture made = spec::make_synth_song();
 		with_active_clip(made);
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		Instrument* bare = listed_bare_synth(*made.song, "BARE");
 		if (bare == nullptr) {
@@ -1105,7 +1104,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		Clip* const original = f.clip;
 		original->activeIfNoSolo = true;
 		spec::make_current(f.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the session plays, as from a clip's view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the session plays, as from a clip's view
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
@@ -1156,7 +1155,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a step back onto a run's first device after the run broke steps nothing back", _ {
 		spec::SongFixture made = spec::make_synth_song();
 		spec::SongFixture& f = with_active_clip(made);
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const TrackId origin{f.instrument->id().value_or(0)};
 		Instrument* first = fresh_synth();
@@ -1185,7 +1184,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 	it("a song's new history starts no run from an old one's", _ {
 		spec::SongFixture made = spec::make_synth_song();
 		spec::SongFixture& f = with_active_clip(made);
-		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		const TrackId origin{f.instrument->id().value_or(0)};
 		Instrument* first = fresh_synth();
@@ -1212,12 +1211,12 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		visit.open();
 		visit.land("SYNT001");
 		visit.land("SYNT002");
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Auditioning); // a mode up on another root view: the step stays where it is
 		visit.port.revert(Visit::at("SYNT002"));
 		run_out();
 		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Auditioning);
-		seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		expect(visit.on_track()->name).to_equal(std::string{"SYNT002"});
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(undo()).to_be_true();

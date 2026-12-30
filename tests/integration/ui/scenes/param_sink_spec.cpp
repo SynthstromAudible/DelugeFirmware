@@ -3,8 +3,8 @@
 // drum with a row; it sends MIDI-follow feedback as legacy's param items do; and the fact gives the value the param
 // plays where automation moves it.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
@@ -24,7 +24,6 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"
@@ -283,7 +282,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		spec::SongFixture synth = spec::make_synth_song();
 		const ParamAddress lpf = synth_lpf(synth);
 		expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
-		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::ports::host_ports().writes->delete_automation(lpf)).to_be_true();
 		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
@@ -295,7 +294,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("refuses each request on an owner that does not resolve, and says so", _ {

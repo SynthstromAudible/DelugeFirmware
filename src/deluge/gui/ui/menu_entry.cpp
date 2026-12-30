@@ -23,13 +23,13 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "app/ui_host.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/string_notice.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -224,8 +224,8 @@ const menu::Node* rootNodeFor(const menu::MenuContext& ctx) {
 /// The guest is taken to be the frontmost UI there: the legacy context menus and the scenes' context menus take every
 /// pad, so no press arrives while another UI is pushed above it.
 /// @return Whether the guest is now open.
-bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t arg, const menu::Node* shortcut,
-               const menu::Node* pageColumn = nullptr) {
+bool openMenuGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t arg, const menu::Node* shortcut,
+                   const menu::Node* pageColumn = nullptr) {
 	if (deluge::app::guest().is_open()) {
 		// `setup()` on the open editor, then `enterOrUpdateSoundEditor`'s already-open arm, `beginScreen`: the open
 		// menu re-roots in place. A Shift + pad the Settings root forwards to the keyboard screen or the performance
@@ -241,7 +241,8 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 		deluge::base::notify::notice_cancel_popup();
 		return true;
 	}
-	// A guest torn down without its close (`nullifyUIs`) leaves the creator's drum behind; a new guest is not its.
+	// A guest torn down without its close (`deluge::app::take_down_uis`) leaves the creator's drum behind; a new guest
+	// is not its.
 	forgetShellDrumCreator();
 	deluge::ui::scenes::menu_scene().open(root, ctx);
 	if (shortcut != nullptr) {
@@ -255,7 +256,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 	// `setup()` cancels whatever popup legacy's display holds once it has found its item: a drum name an audition
 	// left up does not stay over the menu.
 	deluge::base::notify::notice_cancel_popup();
-	return deluge::gui::ui::openGuest();
+	return deluge::app::open_guest();
 }
 
 /// @brief `MenuScene::KitGlobalShortcutFn`: while the latch is set, the kit's own effects resolved now, as legacy's
@@ -357,7 +358,7 @@ bool openMenu(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessio
 	if (plan.clear_kit_affect_entire) {
 		clearKitAffectEntireForNoteMode(ctx, clip);
 	}
-	return openGuest(*root, ctx, arg, nullptr);
+	return openMenuGuest(*root, ctx, arg, nullptr);
 }
 
 bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, bool sessionOrArrangerRoot,
@@ -388,11 +389,11 @@ bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, 
 			                                         false);
 			return false;
 		}
-		return fallback == &menu::nodes::dx_param ? openGuest(*root, ctx, menu::node_id(*fallback), nullptr)
-		                                          : openGuest(*root, ctx, 0, fallback);
+		return fallback == &menu::nodes::dx_param ? openMenuGuest(*root, ctx, menu::node_id(*fallback), nullptr)
+		                                          : openMenuGuest(*root, ctx, 0, fallback);
 	}
 	// No undo-log wipe: `setup()` wipes only when it is given no item.
-	return openGuest(*root, ctx, 0, node);
+	return openMenuGuest(*root, ctx, 0, node);
 }
 
 bool editKitAffectEntire() {
@@ -561,7 +562,7 @@ bool openNoteRowEditorMenu(Clip* clip, bool onPlayDirection) {
 		clearKitAffectEntireForNoteMode(ctx, clip);
 	}
 	// `noteRowEditorRootMenu.focusChild(&sequenceDirectionMenu)`, then `setup()`: on the open editor, or opening it.
-	return openGuest(*root, ctx, 0, nullptr, &menu::nodes::sequence_direction);
+	return openMenuGuest(*root, ctx, 0, nullptr, &menu::nodes::sequence_direction);
 }
 
 } // namespace

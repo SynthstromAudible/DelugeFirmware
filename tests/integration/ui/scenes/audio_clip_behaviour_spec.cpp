@@ -6,12 +6,12 @@
 /// The clip is the rig's 768-tick audio clip with a real sample, shown at 48 ticks a column, so a column's end is
 /// tick 48 * (x + 1). The applied ports are the app's own: an edit really changes the clip and files its undo step.
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -86,12 +86,12 @@ void xenc_turn(Input& in, int8_t delta) {
 /// @brief The audio clip view the root, which an undo step opens only on.
 struct RootGuard {
 	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
-	RootGuard() { seat_root(deluge::ui::scenes::root_kind::kAudioClip); }
+	RootGuard() { deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip); }
 	RootGuard(const RootGuard&) = delete;
 	RootGuard& operator=(const RootGuard&) = delete;
 	~RootGuard() {
 		if (saved) {
-			seat_root(*saved);
+			deluge::app::seat_root(*saved);
 		}
 	}
 };

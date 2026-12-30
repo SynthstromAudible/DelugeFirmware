@@ -7,13 +7,12 @@
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -194,7 +193,7 @@ struct Rig {
 	~Rig() {
 		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		deluge::ports::release_knobs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
 	}
@@ -246,7 +245,7 @@ struct Rig {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 		                                  PgmChangeSend::NEVER);
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		deluge::ports::focus_knobs_on(f.clip, false);
 	}
 };
@@ -424,7 +423,7 @@ public:
 	}
 	~ShimSide() override {
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 		// The scene as the firmware leaves it, and the sample clock where the side found it.
@@ -443,7 +442,7 @@ public:
 		}
 		// The keyboard greys and flashes nothing: what an earlier case or spec left is not this case's.
 		deluge::ui::scenes::spec::stage({});
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// Nothing held on the runtime's lowering either: a case that opened a UI over the view may have taken a
 		// release the lowering never saw.
 		deluge::ui::shell::InputLowering& lowering = deluge::app::ui_host().shell().lowering();
@@ -458,7 +457,7 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard);
 		deluge::app::tick_root();
 		popups_.clear();

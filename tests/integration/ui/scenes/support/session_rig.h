@@ -9,8 +9,9 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
+#include "app/hosts.h"
 #include "app/root_view.h"
-#include "gui/ui/root_ui.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "libdeluge/control_surface.h"
 #include "ports/arranger_root.h"
@@ -46,7 +47,6 @@
 #include "ui/shell/shell.h"
 
 #include "app/ui_host.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -206,7 +206,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		deluge::ports::release_knobs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
 		retire(f.song);
@@ -227,8 +227,8 @@ struct Rig {
 		::session.lastSectionArmed = 255;
 		::session.numRepeatsTilLaunch = 0; // which the last case's playback may have left
 		// Any UI the last case opened, the guest's (a song browser, a menu) too: a browser left up reads as a load.
-		nullifyUIs();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ports::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
@@ -470,7 +470,7 @@ public:
 		deluge::ui::scenes::spec::stage({});
 		sessionTransitionToSessionView();
 		deluge::gui::end_clip_transition_hold();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		// As a root view's opening re-roots its scene: the stack's root replaced, every surface repainted.
 		deluge::ui::scenes::session::session_scene().open(&currentSong->project);
 		(void)shell_.stack().replace_root(
@@ -539,7 +539,7 @@ public:
 	}
 	~ShimSide() override {
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
@@ -563,7 +563,7 @@ public:
 		}
 		deluge::app::cancel_wake();
 		deluge::ui::scenes::spec::stage({});
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::app::ui_host().shell().stack().reset();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
@@ -580,7 +580,7 @@ public:
 		std::construct_at(&scene);
 		deluge::gui::ui::wireShellGuestServices();
 		scene.reset();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 		deluge::app::tick_root();
 		if (after_enter != nullptr) {

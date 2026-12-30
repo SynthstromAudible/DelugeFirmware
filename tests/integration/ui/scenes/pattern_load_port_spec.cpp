@@ -5,15 +5,14 @@
 ///        `tests/fixtures/card-pattern.card`, with real reads, which land inline: a spec never finishes booting, so a
 ///        read still out is the scene spec's, over the fake loader.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "model/drum/gate_drum.h"
 #include "modulation/action/action_type.h"
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -58,7 +57,7 @@ struct Scope {
 	explicit Scope(bind::PasteMode mode = bind::PasteMode::Plain) {
 		fx::write_card();
 		fx::make_current(song.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		fx::add_note(song.clip, 62, fx::kOwnNotePos, 12);
 		actionLogger.deleteAllLogs();
 		deluge::ports::bind_pattern_load(bind::PatternRow::Melodic, mode);
@@ -67,7 +66,7 @@ struct Scope {
 	~Scope() {
 		run_out();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	}
 	Scope(const Scope&) = delete;
@@ -189,7 +188,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		Song* const saved = currentSong;
 		fx::write_card();
 		fx::make_current(kit.song);
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)fx::add_drum<GateDrum>(kit);
 		(void)fx::add_drum<GateDrum>(kit); // selected
 		for (NoteRow& row : kit.clip->noteRows) {
@@ -203,7 +202,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		expect(static_cast<int>(kit.clip->noteRows[0].notes.size())).to_equal(1);
 		expect(static_cast<int>(kit.clip->noteRows[1].notes.size())).to_equal(0);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	});
 

@@ -12,10 +12,10 @@
 
 #include "app/composition.h"
 #include "app/guest.h"
+#include "app/hosts.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -48,16 +48,16 @@ struct World {
 	GlobalGuestGuard guest;
 	World() {
 		deluge::ui::scenes::spec::make_current(fx.song);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::stage({});
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		actionLogger.deleteAllLogs();
 	}
 	World(const World&) = delete;
 	World& operator=(const World&) = delete;
 	~World() {
 		GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 		playbackHandler.recording = RecordingMode::OFF;
@@ -112,7 +112,7 @@ void pass_ends_holding(Gestures held) {
 describe engine_decisions_notes("the notes decision the UI sends", $ {
 	it("is true until a UI sends one, and the engine's default is main's with no UI", _ {
 		World w;
-		nullifyUIs(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
+		deluge::app::take_down_uis(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
 		ActionLogger fresh;
 		expect(fresh.steps_allowed()).to_equal(true);
 		expect(fresh.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(true);
@@ -202,26 +202,26 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] { deluge::app::guest().close_now(); })).to_equal(true);
 	});
 
-	it("sends with change_root, seat_root and seat_root_beneath", _ {
+	it("sends with deluge::app::change_root, deluge::app::seat_root and deluge::app::seat_root_beneath", _ {
 		World w;
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
-		expect(steps_after(true, [&] { change_root(deluge::ui::scenes::root_kind::kSession); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); })).to_equal(true);
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
-		expect(steps_after(true, [&] { seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
 		// The guest stays over the root swapped in beneath it.
-		expect(steps_after(false, [&] { seat_root_beneath(deluge::ui::scenes::root_kind::kSession); })).to_equal(false);
+		expect(steps_after(false, [&] { deluge::app::seat_root_beneath(deluge::ui::scenes::root_kind::kSession); })).to_equal(false);
 	});
 
-	it("sends false with nullifyUIs: the song's UIs are down, and main's empty stack refuses", _ {
+	it("sends false with deluge::app::take_down_uis: the song's UIs are down, and main's empty stack refuses", _ {
 		World w;
-		expect(steps_after(false, [&] { nullifyUIs(); })).to_equal(false);
-		expect(steps_after(true, [&] { seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
+		expect(steps_after(false, [&] { deluge::app::take_down_uis(); })).to_equal(false);
+		expect(steps_after(true, [&] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
 	});
 
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {
 		World w;
-		(void)deluge::gui::ui::openGuest();
+		(void)deluge::app::open_guest();
 		(void)deluge::app::legacy_app().shell();
 		expect(actionLogger.steps_allowed()).to_equal(false);
 		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(true);

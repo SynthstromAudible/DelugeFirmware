@@ -1,6 +1,5 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "base/error.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "ports/clip_writes.h"

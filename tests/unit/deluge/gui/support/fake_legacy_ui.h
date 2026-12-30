@@ -10,15 +10,15 @@
 
 import deluge.midi.device;
 
-/// @brief Test doubles for the parts of `gui/ui/ui.cpp` the guest calls.
+/// @brief Test doubles for the parts of `origin/main:src/deluge/gui/ui/ui.cpp` the guest calls.
 ///
 /// The host spec suite never builds legacy's `deluge_app` closure (the note at the top of
-/// `tests/trees/host/CMakeLists.txt`), and `gui/ui/ui.cpp` is inside it. So this file defines the few functions the
-/// guest reaches there, the same arrangement as `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID
-/// buffers) and `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records
-/// that it was called and does nothing else, which is what makes them observable: a spec can assert that
-/// `Guest::exit` closed the guest, which is a fact about `guestClosed` and cannot be seen from inside the
-/// shell.
+/// `tests/trees/host/CMakeLists.txt`), and `origin/main:src/deluge/gui/ui/ui.cpp` is inside it. So this file defines
+/// the few functions the guest reaches there, the same arrangement as
+/// `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID buffers) and
+/// `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records that it was
+/// called and does nothing else, which is what makes them observable: a spec can assert that `Guest::exit` closed the
+/// guest, which is a fact about `deluge::app::guest_closed` and cannot be seen from inside the shell.
 ///
 /// It also defines `deluge::ui::scenes::scene_registry()`, for the same reason and not the same shape:
 /// `app/ui_host.cpp` builds the firmware's one `deluge::app::ui_host()` over the application's real scene table,
@@ -36,7 +36,7 @@ namespace fakelegacyui {
 
 /// @name Recorders
 /// @{
-/// How many times `guestClosed` was called.
+/// How many times `deluge::app::guest_closed` was called.
 extern int closed;
 /// @}
 
@@ -128,16 +128,16 @@ extern int settings_saves;
 extern bool slice_out;
 /// How many times `releaseShellSlicerBeforeClose()` was called.
 extern int slicer_releases;
-/// Whether `guestClosed` had already run when `releaseShellSlicerBeforeClose()` was called. Must be false: a load the
-/// close leaves out is dropped before the UI beneath gets focus.
+/// Whether `deluge::app::guest_closed` had already run when `releaseShellSlicerBeforeClose()` was called. Must be
+/// false: a load the close leaves out is dropped before the UI beneath gets focus.
 extern bool slicer_release_saw_close;
 /// How many times `discardShellDrumCreatorBeforeClose()` was called.
 extern int drum_creator_discards;
-/// Whether `guestClosed` had already run when `discardShellDrumCreatorBeforeClose()` was called. Must be false:
-/// legacy's `SampleBrowser::exitAction` deletes the drum before `Browser::exitAction` closes.
+/// Whether `deluge::app::guest_closed` had already run when `discardShellDrumCreatorBeforeClose()` was called. Must be
+/// false: legacy's `SampleBrowser::exitAction` deletes the drum before `Browser::exitAction` closes.
 extern bool drum_creator_discard_saw_close;
-/// Whether `guestClosed` had already run when `saveSettingsBeforeClose()` was called. Must be false: legacy saves
-/// before `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
+/// Whether `deluge::app::guest_closed` had already run when `saveSettingsBeforeClose()` was called. Must be false:
+/// legacy saves before `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 extern bool settings_save_saw_close;
 /// @}
 

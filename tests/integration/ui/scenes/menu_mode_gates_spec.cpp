@@ -9,11 +9,10 @@
 
 #include "app/composition.h"
 #include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/lane_owner.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -99,12 +98,12 @@ bool open_lpf_page_over(deluge::ports::view::RootKind root, InstrumentClip* clip
 
 /// @brief The Settings node @p node on the guest over the clip view, ticked once.
 bool open_settings_node(spec::SongFixture& fx, const menu::Node& node) {
-	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	if (!deluge::gui::ui::openGuest()) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	deluge::ui::test::root_input::tick();
@@ -208,12 +207,12 @@ describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 		                                                       menu::node_id(nodes::source0_transpose)});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		const auto pos = [] { return menu_scene().state().decimal_pos; };
 		const auto edit = [] { return menu_scene().state().edit_int; };
@@ -253,13 +252,13 @@ describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 			deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return deluge::gui::ui::openGuest();
+			return deluge::app::open_guest();
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
@@ -280,12 +279,12 @@ describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 		                                                       menu::node_id(nodes::source0_transpose)});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2); // a turn steps one semitone
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*fx.instrument))->sound;
@@ -321,11 +320,11 @@ describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sound_root, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, 0});
-		expect(deluge::gui::ui::openGuest()).to_be_true();
+		expect(deluge::app::open_guest()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		static int closes = 0;
 		closes = 0;
@@ -351,21 +350,21 @@ describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 			deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return deluge::gui::ui::openGuest();
+			return deluge::app::open_guest();
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::pad(9, 7, 64); // HPF frequency's shortcut, queued
-		nullifyUIs();                          // a song load takes every UI down with no close
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::take_down_uis();                          // a song load takes every UI down with no close
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
@@ -381,19 +380,19 @@ describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 			deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return deluge::gui::ui::openGuest();
+			return deluge::app::open_guest();
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::horizontal(1);
-		nullifyUIs(); // a song load takes every UI down with no close
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::take_down_uis(); // a song load takes every UI down with no close
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
