@@ -6,6 +6,7 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "modulation/action/action_type.h"
+#include "project/param_address.h"
 #include "util/exceptions.h"
 import std.compat;
 
@@ -47,7 +48,6 @@ enum class MergeKey : uint8_t {
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
 	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
 	                   ///< baseline).
-	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
 	LANE_SHIFT,        ///< A run of one lane's shifts in the automation editor: one inverse holding each shift's
 	                   ///< record, the newest first (scoped by the lane).
 	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
@@ -259,5 +259,11 @@ struct StepOpening {
 /// @param step    Set to the step the edit recorded into (null when none opened).
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step = nullptr);
+
+/// @brief [interaction] Whether the open step the plain Edit being applied (apply(Context&, Edit&, StepOpening, …))
+///        joins holds @p address's lane already: the version noted now is one the step's fold drops, which no undo
+///        puts back, so what plays while the lane holds it is no undo's to play again (a knob's run of turns noting
+///        one version per turn would push every other lane's played value out).
+[[nodiscard]] bool joined_step_holds_lane(const project::ParamAddress& address) noexcept;
 
 } // namespace deluge::edits

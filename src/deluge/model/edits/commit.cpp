@@ -102,6 +102,26 @@ Error apply(Context& ctx, Edit& edit, model::StepLabel label, commands::Run* run
 	return Error::NONE;
 }
 
+Error apply_unheld(Context& ctx, Edit& edit) {
+	if (recording_open()) {
+		return apply(ctx, edit); // inside another edit's transaction: part of that one
+	}
+	modulation::LaneOperation operation;
+	settle_before(ctx.song);
+	project::Transaction transaction{ctx.model};
+	const Error error = [&] {
+		const RecordInto recording{transaction};
+		const project::LaneWriteScope scope{project::LaneWrite::Runtime};
+		const InTransaction in{ctx, &transaction};
+		return edit.apply(ctx);
+	}();
+	(void)transaction.take(); // no step holds them
+	if (error == Error::NONE) {
+		edit.emitEvent(ctx);
+	}
+	return error;
+}
+
 Error apply(Context& ctx, ReversibleEdit& edit, model::StepLabel label, commands::Run* run, commands::NoStep no_step) {
 	contract::check(edit.versioned(), "CmVs a commit of an edit whose undo is not its versions"_f);
 	if (!edit.versioned()) {

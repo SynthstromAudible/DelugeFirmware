@@ -2,14 +2,12 @@
 
 /// @file
 /// @brief The lanes an undo record of a param's value writes: a lane's pair in a step's record pairs
-/// (project::ParamLaneRecords) or a clip value's (#5425's layered editing records the clip value alone, as a
-/// SetClipValue).
+/// (project::ParamLaneRecords).
 
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/set_clip_value.h"
 #include "project/capture_stores.h"
 #include "project/param_address.h"
 
@@ -25,9 +23,6 @@ inline std::vector<deluge::project::ParamAddress> value_record_addresses(const C
 	const auto& edit = static_cast<const ConsequenceEdit&>(record);
 	if (edit.inverse() == nullptr) {
 		return {};
-	}
-	if (edit.merge_key() == deluge::edits::MergeKey::CLIP_VALUE) {
-		return {static_cast<const deluge::edits::SetClipValue*>(edit.inverse())->address()};
 	}
 	if (edit.merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
 		std::vector<deluge::project::ParamAddress> out;
