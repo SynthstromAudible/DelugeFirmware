@@ -134,7 +134,7 @@ bool OutputPool::has(const Output& output) const {
 
 bool OutputPool::held(const Output& output) const {
 	const std::optional<project::TrackId> id = track_id(output);
-	return id && std::ranges::contains(holds_, *id, &std::pair<project::TrackId, int32_t>::first);
+	return id && released_.song != nullptr && released_.song->live.retains.tracks.retained(*id);
 }
 
 void OutputPool::keep_spare_midi(MIDIInstrument& instrument) {
@@ -155,26 +155,13 @@ MIDIInstrument* OutputPool::take_spare_midi(int32_t channel, int32_t suffix) {
 	return taken;
 }
 
-void OutputPool::hold(std::span<const project::TrackId> ids) {
-	holds_.reserve(holds_.size() + ids.size()); // the one allocation: past it, nothing throws
-	for (const project::TrackId id : ids) {
-		const auto at = std::ranges::find(holds_, id, &std::pair<project::TrackId, int32_t>::first);
-		if (at != holds_.end()) {
-			at->second++;
-		}
-		else {
-			holds_.emplace_back(id, 1);
-		}
-	}
+void OutputPool::follow_retains(::Song& song) {
+	released_.song = &song;
+	song.live.retains.tracks.on_released(released_);
 }
 
-void OutputPool::release(::Song& song, project::TrackId id) {
-	const auto at = std::ranges::find(holds_, id, &std::pair<project::TrackId, int32_t>::first);
-	if (at == holds_.end() || --at->second > 0) {
-		return;
-	}
-	holds_.erase(at);
-	// One still handed in is parked at its operation's end, and settled when next no step holds it
+void OutputPool::released(::Song& song, project::TrackId id) {
+	// One still handed in is parked at its operation's end, and settled when next no version retains it
 	if (Output* output = find(id); output != nullptr && is_parked(*output)) {
 		settle(song, *output);
 	}
@@ -236,7 +223,7 @@ void OutputPool::let_go_all(::Song& song) {
 	if (spare_midi_ != nullptr) {
 		destroy(*std::exchange(spare_midi_, nullptr));
 	}
-	holds_.clear();
+	song.live.retains.tracks.clear();
 }
 
 std::size_t OutputPool::memory_bytes(project::TrackId id) const noexcept {

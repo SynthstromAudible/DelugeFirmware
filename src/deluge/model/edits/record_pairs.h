@@ -10,12 +10,12 @@
 #include "model/edits/reversible_edit.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
-#include "project/containers.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 
 import std.compat;
+import deluge.project.step_retain;
 
 class Action;
 class Song;
@@ -28,16 +28,17 @@ namespace deluge::edits {
 class RecordPairs final : public ReversibleEdit {
 public:
 	/// @param pairs The pairs.
-	/// @param song  The song they are of: each kit row a version of a track whose kit the step changed names is held in
-	///              its drum hibernation while this lives (DrumHibernation::hold); none holds nothing.
+	/// @param song  The song they are of: what its versions name (each kit row of a track whose kit the step changed,
+	///              each drum a pair holds, each output of a track made or erased) is retained in its stores while this
+	///              lives (project::StepRetain); none retains nothing.
 	explicit RecordPairs(project::CapturedVersions pairs, ::Song* song = nullptr);
 	RecordPairs(const RecordPairs&) = delete;
 	RecordPairs& operator=(const RecordPairs&) = delete;
 	RecordPairs(RecordPairs&&) = delete;
 	RecordPairs& operator=(RecordPairs&&) = delete;
-	/// Releases its rows' and outputs' holds: the drum of a row, and the output of a track, no other step names is let
-	/// go of (an output as the pool settles it).
-	~RecordPairs() override;
+	/// Releases its retains: the drum of a row, and the output of a track, no other step names is let go of (an output
+	/// as the pool settles it).
+	~RecordPairs() override = default;
 
 	/// @return The pairs the other way: each record's version before this apply and after it.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
@@ -103,24 +104,19 @@ private:
 	///        that no track version of the step names: a scroll's drums past, which neither undo nor redo comes back
 	///        to. The step stops holding them, and their records go with them.
 	void drop_passed_drums(const ::Song& song);
-	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
-	///        releases the rows it held before.
-	void hold_rows(::Song& song);
-	/// @brief Holds in @p song's pool the output of each track a pair makes or erases (one side empty): it stays,
-	/// parked
-	///        or listed, while this lives, for the step to bring its track back; releases the outputs it held before.
-	void hold_outputs(::Song& song);
+	/// @brief Retains in @p song's stores what its versions name (project::StepRetain), then releases what it retained
+	///        before.
+	void retain(::Song& song);
 	/// @brief Counts into pair_bytes_ what its pairs hold.
 	void count() noexcept;
 
 	project::CapturedVersions pairs_;
-	::Song* song_{nullptr};                                ///< The song whose hibernation holds held_.
-	project::model_vector<project::KitRowId> held_;        ///< The kit rows it holds.
-	project::model_vector<project::TrackId> held_outputs_; ///< The tracks whose outputs it holds.
-	std::optional<RunKey> run_;                            ///< The run its pairs are of, or none.
-	bool leads_{false};         ///< Whether its pairs revert before the step's other records.
-	bool lanes_{false};         ///< Whether it holds a step's lane pairs alone (set_lanes()).
-	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
+	::Song* song_{nullptr};      ///< The song whose stores retain_ retains in.
+	project::StepRetain retain_; ///< What its versions keep alive.
+	std::optional<RunKey> run_;  ///< The run its pairs are of, or none.
+	bool leads_{false};          ///< Whether its pairs revert before the step's other records.
+	bool lanes_{false};          ///< Whether it holds a step's lane pairs alone (set_lanes()).
+	std::size_t pair_bytes_{0};  ///< What its pairs hold (count()).
 };
 
 /// @brief Calls @p visit with each note-row pair @p step's record pairs hold, the newest record's first.
