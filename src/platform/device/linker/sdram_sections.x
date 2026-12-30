@@ -277,6 +277,8 @@ SECTIONS {
     /* BEGIN placement asserts */
     ASSERT(__placement_note_devices_arp_data_end - __placement_note_devices_arp_data_start > 512,
            "sdram_sections.x: deluge::note_devices::arp::params's data fell back to SRAM (scripts/layers.toml [[placement]])")
+    ASSERT(__placement_commands_text_end - __placement_commands_text_start > 512,
+           "sdram_sections.x: deluge::commands's code fell back to SRAM (scripts/layers.toml [[placement]])")
     ASSERT(__placement_ui_text_end - __placement_ui_text_start > 153600,
            "sdram_sections.x: deluge::ui's code fell back to SRAM (scripts/layers.toml [[placement]])")
     ASSERT(__placement_ui_data_end - __placement_ui_data_start > 65536,

@@ -865,6 +865,8 @@ path = "src/commands"
 memory = "sdram"
 match = "defined"
 reason = "the undo history's API, at gesture rate on the UI tier"
+# The history, its runs and its visits: about 600 B.
+min_text = 512
 
 [[placement]]
 path = "src/ui"

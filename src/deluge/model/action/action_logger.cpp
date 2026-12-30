@@ -17,6 +17,7 @@
 #include "model/action/action_logger.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: the history's commits, interaction tier only
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
@@ -591,7 +592,7 @@ void ActionLogger::drop_newest_step_if_empty() {
 	}
 }
 
-Action* ActionLogger::open_step_for_commit() {
+PLACE_SDRAM_TEXT Action* ActionLogger::open_step_for_commit() {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
 		++deluge::modulation::renderUndoCalls;
@@ -606,7 +607,7 @@ Action* ActionLogger::open_step_for_commit() {
 	return step;
 }
 
-Action* ActionLogger::step_of(uint32_t id) const noexcept {
+PLACE_SDRAM_TEXT Action* ActionLogger::step_of(uint32_t id) const noexcept {
 	for (Action* list : firstAction) {
 		for (Action* step = list; step != nullptr; step = step->nextAction) {
 			if (step->id == id) {
@@ -617,20 +618,20 @@ Action* ActionLogger::step_of(uint32_t id) const noexcept {
 	return nullptr;
 }
 
-void ActionLogger::label_step(uint32_t id, ActionType type) noexcept {
+PLACE_SDRAM_TEXT void ActionLogger::label_step(uint32_t id, ActionType type) noexcept {
 	if (Action* const step = step_of(id); step != nullptr) {
 		step->type = type;
 	}
 }
 
-void ActionLogger::close_step(uint32_t id) {
+PLACE_SDRAM_TEXT void ActionLogger::close_step(uint32_t id) {
 	if (firstAction[BEFORE] != nullptr && firstAction[BEFORE]->id == id) {
 		firstAction[BEFORE]->openForAdditions = false;
 	}
 	enforce_budget();
 }
 
-void ActionLogger::close_pass(deluge::playback::RecordingPass pass) noexcept {
+PLACE_SDRAM_TEXT void ActionLogger::close_pass(deluge::playback::RecordingPass pass) noexcept {
 	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
 		if (step->owner == StepOwner{pass}) {
 			step->openForAdditions = false;
@@ -638,7 +639,7 @@ void ActionLogger::close_pass(deluge::playback::RecordingPass pass) noexcept {
 	}
 }
 
-bool ActionLogger::visit_refuses_reversion() const noexcept {
+PLACE_SDRAM_TEXT bool ActionLogger::visit_refuses_reversion() const noexcept {
 	for (const deluge::edits::VersionVisit* visit = open_visits_; visit != nullptr; visit = visit->next_open_) {
 		if (visit->refuses_reversion()) {
 			return true;
