@@ -18,6 +18,7 @@
 #include "dx7note.h"
 #include "engine.h"
 #include "math_lut.h"
+#include "util/fixedpoint.h"
 #include "util/functions.h"
 #include <algorithm>
 #include <cmath>
@@ -314,9 +315,10 @@ bool DxVoice::compute(int32_t* buf, int n, int base_pitch, const DxPatch* ctrls,
 	// ==== PITCH ====
 	int pitchmoddepth = (patch[139] * 165) >> 6;
 	int pitchmodsens = pitchmodsenstab[patch[143] & 7];
-	uint32_t pmd = pitchmoddepth * lfo_delay; // Q32
+	// Q31, as the deepest vibrato in Q32 doesn't fit an int32_t
+	int32_t pmd = multiply_saturate(pitchmoddepth, lfo_delay >> 1);
 	int32_t senslfo = pitchmodsens * (lfo_val - (1 << 23));
-	int32_t pmod_1 = (((int64_t)pmd) * (int64_t)senslfo) >> 39;
+	int32_t pmod_1 = (((int64_t)pmd) * (int64_t)senslfo) >> 38;
 	pmod_1 = abs(pmod_1);
 	// int32_t pmod_2 = (int32_t)(((int64_t)ctrls->pitch_mod * (int64_t)senslfo) >> 14);
 	// pmod_2 = abs(pmod_2);
