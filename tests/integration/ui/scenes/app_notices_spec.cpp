@@ -5,7 +5,7 @@
 /// `Notices::drain`
 /// (`Shell::tick`) pops it and draws every kind itself.
 ///
-/// This lives in the scenes spec rather than `tests/unit/deluge/gui/` because that suite does not build
+/// This lives in the scenes spec rather than `tests/unit/app/guest/` because that suite does not build
 /// `notify_drain.cpp` (`tests/trees/host/CMakeLists.txt` compiles only `notify_drain_mapping.cpp`), while
 /// this executable links the real `deluge_app`.
 

@@ -1,4 +1,4 @@
-#include "gui/support/fake_legacy_ui.h"
+#include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 #include "ui/shell/profile.h"
 
@@ -92,7 +92,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		// Consumed, and the guest stays open: closing here would take the whole guest down for a Back that only
 		// left one scene inside it.
 		expect(closed).to_be_false();
-		expect(fakelegacyui::closed).to_equal(0);
+		expect(fake_guest_ports::closed).to_equal(0);
 	});
 
 	it("leaves a context menu up on a long BACK, as UI::exitUI does", _ {
@@ -106,7 +106,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.guest.shell().stack().input_top().kind())
 		    .to_equal(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(2));
-		expect(fakelegacyui::closed).to_equal(0);
+		expect(fake_guest_ports::closed).to_equal(0);
 	});
 
 	it("closes itself when the pop empties the stack, because nothing else will", _ {
@@ -122,7 +122,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`,
 		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
 		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped.
-		expect(fakelegacyui::closed).to_equal(1);
+		expect(fake_guest_ports::closed).to_equal(1);
 		// The exit answers that the guest closed.
 		expect(closed).to_be_true();
 	});
@@ -132,7 +132,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		const bool closed = r.guest.exit();
 		expect(closed).to_be_true();
-		expect(fakelegacyui::closed).to_equal(1);
+		expect(fake_guest_ports::closed).to_equal(1);
 	});
 
 	// ---- the SHORT Back, which is the exit a user actually performs -----------------------------
@@ -150,30 +150,30 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		r.base.remove_self_on_event = true;
-		fakelegacyui::reset();
+		fake_guest_ports::reset();
 
 		// The button is fed, not actioned: routing happens in `Shell::tick`, which only
 		// `timerCallback` calls. So nothing has closed yet at this point...
 		r.button(deluge::ui::shell::ButtonId::Back, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
-		expect(fakelegacyui::closed).to_equal(0);
+		expect(fake_guest_ports::closed).to_equal(0);
 
 		// Reset AFTER the press and before the tick, so the arm assertion below is about the tick
 		// alone: `buttonAction` arms `kMinRearmMs` on its way out (`armTickSoon`), which is correct
 		// and would otherwise be the thing the last expectation saw.
-		fakelegacyui::reset();
+		fake_guest_ports::reset();
 
 		// ...and the tick is what empties the stack and must therefore be what closes.
 		r.guest.tick();
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		expect(fakelegacyui::closed).to_equal(1);
+		expect(fake_guest_ports::closed).to_equal(1);
 		// And no re-arm on the close path: `deluge::app::guest_closed` unsets
 		// `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) itself
 		// (`origin/main:src/deluge/gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
 		// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`).
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 	});
 
 	it("does NOT close on a tick that leaves the stack occupied, and re-arms as usual", _ {
@@ -182,13 +182,13 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		Rig r;
 		r.base.timer = 120;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
+		fake_guest_ports::reset();
 
 		r.guest.tick();
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
-		expect(fakelegacyui::closed).to_equal(0);
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
+		expect(fake_guest_ports::closed).to_equal(0);
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
 	});
 
 	// ---- the close paths: what runs before deluge::app::guest_closed, and the services each open installs ---------
@@ -201,20 +201,20 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		// What the three installed objects actually are is asserted where they can be built:
 		// `tests/integration/ui/scenes/boot_wiring_spec.cpp`.
 		Rig r;
-		expect(fakelegacyui::service_wirings).to_equal(0);
+		expect(fake_guest_ports::service_wirings).to_equal(0);
 		expect(r.open()).to_be_true();
-		expect(fakelegacyui::service_wirings).to_equal(1);
+		expect(fake_guest_ports::service_wirings).to_equal(1);
 		(void)r.guest.exit();
 		expect(r.open()).to_be_true();
-		expect(fakelegacyui::service_wirings).to_equal(2);
+		expect(fake_guest_ports::service_wirings).to_equal(2);
 
 		// A refused open does not wire: `deluge::app::open_guest` puts the open flag back on `false`
 		// (`origin/main:src/deluge/gui/ui/ui.cpp`), so there is no guest to serve.
 		Rig refused;
-		expect(fakelegacyui::service_wirings).to_equal(0); // the Rig ctor reset the counter
+		expect(fake_guest_ports::service_wirings).to_equal(0); // the Rig ctor reset the counter
 		refused.guest.set_initial_scene(SceneId{SceneKind::Null, 0});
 		expect(refused.guest.opened()).to_be_false();
-		expect(fakelegacyui::service_wirings).to_equal(0);
+		expect(fake_guest_ports::service_wirings).to_equal(0);
 	});
 
 	it("closes when only an input-transparent overlay is left, running the close hook first", _ {
@@ -227,13 +227,13 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		deluge::app::Guest::set_close_hook([](uint32_t /*now_ms*/, bool /*popups_stay*/) {
 			hook_calls++;
-			closed_at_hook = fakelegacyui::closed;
+			closed_at_hook = fake_guest_ports::closed;
 		});
 		expect(r.guest.shell().stack().remove(kBase)).to_be_true();
 		r.guest.tick();
 		expect(hook_calls).to_equal(1);
 		expect(closed_at_hook).to_equal(0);
-		expect(fakelegacyui::closed).to_equal(1);
+		expect(fake_guest_ports::closed).to_equal(1);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		deluge::app::Guest::set_close_hook(nullptr);
 		r.over.passive = false;
@@ -245,7 +245,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		r.over.passive = true;
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		expect(r.guest.exit()).to_be_true();
-		expect(fakelegacyui::closed).to_equal(1);
+		expect(fake_guest_ports::closed).to_equal(1);
 		r.over.passive = false;
 	});
 
@@ -261,16 +261,16 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 			expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 
 			expect(r.guest.exit()).to_be_false();
-			expect(fakelegacyui::settings_saves).to_equal(0);
+			expect(fake_guest_ports::settings_saves).to_equal(0);
 
 			expect(r.guest.exit()).to_be_true();
-			expect(fakelegacyui::settings_saves).to_equal(1);
-			expect(fakelegacyui::settings_save_saw_close).to_be_false();
-			expect(fakelegacyui::drum_creator_discards).to_equal(1);
-			expect(fakelegacyui::drum_creator_discard_saw_close).to_be_false();
-			expect(fakelegacyui::slicer_releases).to_equal(1);
-			expect(fakelegacyui::slicer_release_saw_close).to_be_false();
-			expect(fakelegacyui::closed).to_equal(1);
+			expect(fake_guest_ports::settings_saves).to_equal(1);
+			expect(fake_guest_ports::settings_save_saw_close).to_be_false();
+			expect(fake_guest_ports::drum_creator_discards).to_equal(1);
+			expect(fake_guest_ports::drum_creator_discard_saw_close).to_be_false();
+			expect(fake_guest_ports::slicer_releases).to_equal(1);
+			expect(fake_guest_ports::slicer_release_saw_close).to_be_false();
+			expect(fake_guest_ports::closed).to_equal(1);
 		}
 		{
 			// The short-Back path: the scene removes itself inside the tick (`timerCallback`'s
@@ -279,17 +279,17 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 			expect(r.open()).to_be_true();
 			r.base.remove_self_on_event = true;
 			r.button(deluge::ui::shell::ButtonId::Back, true);
-			fakelegacyui::reset();
-			expect(fakelegacyui::settings_saves).to_equal(0);
+			fake_guest_ports::reset();
+			expect(fake_guest_ports::settings_saves).to_equal(0);
 
 			r.guest.tick();
-			expect(fakelegacyui::settings_saves).to_equal(1);
-			expect(fakelegacyui::settings_save_saw_close).to_be_false();
-			expect(fakelegacyui::drum_creator_discards).to_equal(1);
-			expect(fakelegacyui::drum_creator_discard_saw_close).to_be_false();
-			expect(fakelegacyui::slicer_releases).to_equal(1);
-			expect(fakelegacyui::slicer_release_saw_close).to_be_false();
-			expect(fakelegacyui::closed).to_equal(1);
+			expect(fake_guest_ports::settings_saves).to_equal(1);
+			expect(fake_guest_ports::settings_save_saw_close).to_be_false();
+			expect(fake_guest_ports::drum_creator_discards).to_equal(1);
+			expect(fake_guest_ports::drum_creator_discard_saw_close).to_be_false();
+			expect(fake_guest_ports::slicer_releases).to_equal(1);
+			expect(fake_guest_ports::slicer_release_saw_close).to_be_false();
+			expect(fake_guest_ports::closed).to_equal(1);
 		}
 	});
 
@@ -297,14 +297,14 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		// A slice that is out lands in the kit it was asked for, so the guest must not close under it.
 		Rig r;
 		expect(r.open(kBase)).to_be_true();
-		fakelegacyui::slice_out = true;
+		fake_guest_ports::slice_out = true;
 		expect(r.guest.exit()).to_be_false();
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
-		expect(fakelegacyui::closed).to_equal(0);
+		expect(fake_guest_ports::closed).to_equal(0);
 
-		fakelegacyui::slice_out = false;
+		fake_guest_ports::slice_out = false;
 		expect(r.guest.exit()).to_be_true();
-		expect(fakelegacyui::closed).to_equal(1);
+		expect(fake_guest_ports::closed).to_equal(1);
 	});
 });
 // clang-format on

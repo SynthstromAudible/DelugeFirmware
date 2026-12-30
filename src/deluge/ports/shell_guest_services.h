@@ -30,7 +30,7 @@ import deluge.midi.wire;
 /// The services themselves are the `App`'s (`app/app.h`), built over the runtime's shell. This file seeds them from
 /// legacy's facts (the song, the clip the views have open) and installs the hooks legacy calls them through. It is its
 /// own translation unit because the host spec suite compiles `app/guest.cpp` directly, against fakes, and
-/// stubs the one call that joins the two (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`).
+/// stubs the one call that joins the two (`tests/unit/app/guest/support/fake_guest_ports.cpp`).
 
 namespace deluge::gui::ui {
 

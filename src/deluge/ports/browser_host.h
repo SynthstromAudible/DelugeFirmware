@@ -40,7 +40,7 @@
 /// translation unit** because it names `deluge::ui::scenes::browser::browser_scene()`, and so belongs to the
 /// `deluge_ui_scenes` closure the host spec suite never builds (`tests/trees/host/CMakeLists.txt`). The host suite
 /// stubs the two functions the guest calls (`pollShellBrowserHost`, `deliverShellBrowserAnswers`) in
-/// `tests/unit/deluge/gui/support/fake_legacy_ui.cpp`. This header names no `ui/scenes/` type.
+/// `tests/unit/app/guest/support/fake_guest_ports.cpp`. This header names no `ui/scenes/` type.
 
 #include "model/instrument/sound_target.h"
 

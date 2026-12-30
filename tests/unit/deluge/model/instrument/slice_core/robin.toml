@@ -1,5 +1,5 @@
 # mock_slicer_env.cpp defines functions by their compiled names, which are others on a Mac.
-[specs.deluge_gui_ui_slice_core_specs]
+[specs.deluge_model_slice_core_specs]
 only = ["native"]
 use = ["app_warnings"]
 sources = ["**/*_spec.cpp"]

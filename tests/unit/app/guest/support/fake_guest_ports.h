@@ -10,12 +10,12 @@
 
 import deluge.midi.device;
 
-/// @brief Test doubles for the parts of `origin/main:src/deluge/gui/ui/ui.cpp` the guest calls.
+/// @brief Test doubles for the ports (`src/deluge/ports`) and app functions the guest and its host call.
 ///
-/// The host spec suite never builds legacy's `deluge_app` closure (the note at the top of
-/// `tests/trees/host/CMakeLists.txt`), and `origin/main:src/deluge/gui/ui/ui.cpp` is inside it. So this file defines
-/// the few functions the guest reaches there, the same arrangement as
-/// `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID buffers) and
+/// The host spec suite never builds the app's `deluge_app` closure (the note at the top of
+/// `tests/trees/host/CMakeLists.txt`), and the ports are inside it. So this file defines the few functions the guest
+/// reaches there, the same arrangement as `tests/unit/app/guest/support/fake_control_surface.cpp` (the board's
+/// recorders) and
 /// `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records that it was
 /// called and does nothing else, which is what makes them observable: a spec can assert that `Guest::exit` closed the
 /// guest, which is a fact about `deluge::app::guest_closed` and cannot be seen from inside the shell.
@@ -32,7 +32,7 @@ namespace AudioEngine {
 extern uint32_t audioSampleTimer;
 } // namespace AudioEngine
 
-namespace fakelegacyui {
+namespace fake_guest_ports {
 
 /// @name Recorders
 /// @{
@@ -144,4 +144,4 @@ extern bool settings_save_saw_close;
 /// @brief Clear every recorder, and put the clock and the SD lock back to 0 / false.
 void reset();
 
-} // namespace fakelegacyui
+} // namespace fake_guest_ports

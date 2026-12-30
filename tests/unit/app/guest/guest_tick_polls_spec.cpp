@@ -2,7 +2,7 @@
 /// @brief `Guest::tick`'s polls after the tick -- the menu's transition record and the browser host's
 ///        held answers: that they happen, how often, on which paths, and after what.
 ///
-/// `deluge::gui::ui::dispatchMenuTransitions()` is stubbed here (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`):
+/// `deluge::gui::ui::dispatchMenuTransitions()` is stubbed here (`tests/unit/app/guest/support/fake_guest_ports.cpp`):
 /// the real one reads `deluge::ui::scenes::menu_scene()` and drives the automation view, neither of which this suite
 /// links (`tests/trees/host/CMakeLists.txt`). What is left is the call site, which is what the hazard is about: the
 /// record is a one-slot outbox that announces nothing (`MenuScene::take_transition`), so nothing in the shell or the
@@ -10,8 +10,8 @@
 
 #include "app/ui_host.h"
 #include "libdeluge/control_surface.h"
-#include "support/fake_legacy_hid.h"
-#include "support/fake_legacy_ui.h"
+#include "support/fake_control_surface.h"
+#include "support/fake_guest_ports.h"
 
 #include "app/guest.h"
 #include "ui/shell/profile.h"
@@ -103,8 +103,8 @@ struct Rig {
 	deluge::app::Guest guest{runtime};
 
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
-		fakelegacy::reset();
-		fakelegacyui::reset();
+		fake_control_surface::reset();
+		fake_guest_ports::reset();
 		// The guest is the current host, which the ui pass ticks -- and what `rearmTimer`'s guard reads.
 		guest.set_open(true);
 	}
@@ -122,9 +122,9 @@ struct Rig {
 		// The callback below captures this rig by reference and the fake that holds it outlives
 		// every example. Clearing it here rather than at the end of the one example that sets it
 		// means a later example cannot call a lambda over a destroyed `Rig` even if it forgets --
-		// and `fakelegacyui::reset()` in the constructor is the belt to this file's braces.
-		fakelegacyui::on_transition_dispatch = nullptr;
-		fakelegacyui::on_browser_answer_delivery = nullptr;
+		// and `fake_guest_ports::reset()` in the constructor is the belt to this file's braces.
+		fake_guest_ports::on_transition_dispatch = nullptr;
+		fake_guest_ports::on_browser_answer_delivery = nullptr;
 	}
 
 	const SceneRegistry& fill() {
@@ -165,7 +165,7 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 		expect(r.base.renders).to_be_greater_than(0);
 
 		const int settled_renders = r.base.renders;
-		fakelegacyui::transition_dispatches = 0;
+		fake_guest_ports::transition_dispatches = 0;
 
 		for (uint32_t i = 0; i < 5; i++) {
 			set_clock_ms(20 + i * 10);
@@ -176,7 +176,7 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 		expect(r.base.events).to_equal(0);
 		expect(r.base.renders).to_equal(settled_renders);
 		// And the poll ran on every one of those five ticks regardless, exactly once each.
-		expect(fakelegacyui::transition_dispatches).to_equal(5);
+		expect(fake_guest_ports::transition_dispatches).to_equal(5);
 	});
 
 	it("polls AFTER Shell::tick, so a record this tick's after_render filed is taken this tick", _ {
@@ -189,7 +189,7 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 
 		int events_at_poll = -1;
 		int after_renders_at_poll = -1;
-		fakelegacyui::on_transition_dispatch = [&r, &events_at_poll, &after_renders_at_poll] {
+		fake_guest_ports::on_transition_dispatch = [&r, &events_at_poll, &after_renders_at_poll] {
 			events_at_poll = r.base.events;
 			after_renders_at_poll = r.base.after_renders;
 		};
@@ -204,7 +204,7 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 		set_clock_ms(10);
 		r.guest.tick();
 
-		expect(fakelegacyui::transition_dispatches).to_equal(1);
+		expect(fake_guest_ports::transition_dispatches).to_equal(1);
 		// Both are strictly stronger than "the poll happened": each is false if the call moves above
 		// `shell_.tick(now)`, and neither can be satisfied by a poll that merely ran.
 		expect(events_at_poll).to_equal(1);
@@ -227,17 +227,17 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 		// Reset AFTER the press and before the tick, so both counts below are about the tick alone:
 		// `buttonAction` arms `kMinRearmMs` on its way out (`armTickSoon`), which is correct and
 		// would otherwise be what the "no re-arm" expectation saw.
-		fakelegacyui::reset();
+		fake_guest_ports::reset();
 		set_clock_ms(10);
 		r.guest.tick();
 
 		// The close really did happen on this tick -- otherwise this example is asserting the poll
 		// on an ordinary tick and saying "close path" about it.
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		expect(fakelegacyui::closed).to_equal(1);
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::closed).to_equal(1);
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 
-		expect(fakelegacyui::transition_dispatches).to_equal(1);
+		expect(fake_guest_ports::transition_dispatches).to_equal(1);
 	});
 });
 
@@ -254,14 +254,14 @@ describe shell_browser_answers("deluge::app::Guest delivering the browser host's
 		// The scene is still stacked as the close begins, so its exit runs inside the close's reset.
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		int depth_at_delivery = -1;
-		fakelegacyui::on_browser_answer_delivery = [&r, &depth_at_delivery] {
+		fake_guest_ports::on_browser_answer_delivery = [&r, &depth_at_delivery] {
 			depth_at_delivery = static_cast<int>(r.guest.shell().stack().depth());
 		};
-		fakelegacyui::browser_answer_deliveries = 0;
+		fake_guest_ports::browser_answer_deliveries = 0;
 
 		r.guest.close_now();
 
-		expect(fakelegacyui::browser_answer_deliveries).to_equal(1);
+		expect(fake_guest_ports::browser_answer_deliveries).to_equal(1);
 		expect(depth_at_delivery).to_equal(0);
 	});
 
@@ -271,15 +271,15 @@ describe shell_browser_answers("deluge::app::Guest delivering the browser host's
 		set_clock_ms(10);
 		r.guest.tick();
 		int depth_at_delivery = -1;
-		fakelegacyui::on_browser_answer_delivery = [&r, &depth_at_delivery] {
+		fake_guest_ports::on_browser_answer_delivery = [&r, &depth_at_delivery] {
 			depth_at_delivery = static_cast<int>(r.guest.shell().stack().depth());
 		};
-		fakelegacyui::browser_answer_deliveries = 0;
+		fake_guest_ports::browser_answer_deliveries = 0;
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 
 		r.guest.uis_taken_down();
 
-		expect(fakelegacyui::browser_answer_deliveries).to_equal(1);
+		expect(fake_guest_ports::browser_answer_deliveries).to_equal(1);
 		expect(depth_at_delivery).to_equal(0);
 	});
 });

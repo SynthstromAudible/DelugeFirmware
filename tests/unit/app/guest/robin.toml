@@ -1,0 +1,5 @@
+[specs.app_guest_specs]
+only = ["native", "mac"]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+deps = ["app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "deluge_ui_l10n"]

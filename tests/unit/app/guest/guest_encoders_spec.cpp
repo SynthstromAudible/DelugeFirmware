@@ -1,5 +1,5 @@
 #include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
-#include "gui/support/fake_legacy_ui.h"
+#include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 
 #include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
@@ -24,7 +24,7 @@ describe guest_encoders("deluge::app::Guest: encoders, and the input hooks it le
 		Rig r;
 		expect(r.open()).to_be_true();
 		AudioEngine::audioSampleTimer = 100 * 44;
-		fakelegacyui::system_time_s = 1.5;
+		fake_guest_ports::system_time_s = 1.5;
 		r.guest.tick();
 		expect(r.guest.shell().lowering().acceleration_clock_ms()).to_equal(uint32_t(1500));
 		expect(r.guest.shell().lowering().snapshot().acceleration_clock_ms).to_equal(uint32_t(1500));
@@ -35,9 +35,9 @@ describe guest_encoders("deluge::app::Guest: encoders, and the input hooks it le
 		Rig r;
 		expect(r.open()).to_be_true();
 		AudioEngine::audioSampleTimer = 4400;
-		fakelegacyui::system_time_s = 7.0; // the scheduler's clock, which nowMs() does not read
+		fake_guest_ports::system_time_s = 7.0; // the scheduler's clock, which nowMs() does not read
 		expect(r.runtime.now_ms()).to_equal(uint32_t(100));
-		fakelegacyui::system_time_s = 9.0;
+		fake_guest_ports::system_time_s = 9.0;
 		expect(r.runtime.now_ms()).to_equal(uint32_t(100));
 		AudioEngine::audioSampleTimer = 4400 + 43;
 		expect(r.runtime.now_ms()).to_equal(uint32_t(100));

@@ -5,7 +5,7 @@
 # deluge::memory::dealloc that slice_core.cpp reaches; it constructs the global XML/JSON deserializers, hence
 # file_reader, the deserializers, io/file, their channel, file-io and firmware-version stand-ins, and
 # deluge_serialization. model_hooks_for_tests.cpp gives the lanes the record holds their model memory. The range Edit the audition makes reads the record through the instrument's state access.
-deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
+deluge_specs_driver(deluge_model_slice_core_specs TREES host NEON
   SOURCES
     ${DELUGE_REPO_ROOT}/src/deluge/model/instrument/slice_core.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_slicer_env.cpp

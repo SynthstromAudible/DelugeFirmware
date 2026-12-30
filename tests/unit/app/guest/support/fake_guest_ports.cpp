@@ -1,4 +1,4 @@
-#include "fake_legacy_ui.h"
+#include "fake_guest_ports.h"
 #include "ui/shell/profile.h"
 
 #include "app/hosts.h"
@@ -33,7 +33,7 @@ namespace AudioEngine {
 uint32_t audioSampleTimer = 0;
 } // namespace AudioEngine
 
-namespace fakelegacyui {
+namespace fake_guest_ports {
 
 int closed = 0;
 double system_time_s = 0.0;
@@ -100,7 +100,7 @@ void reset() {
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, RuntimeFeatureStateToggle::Off);
 }
 
-} // namespace fakelegacyui
+} // namespace fake_guest_ports
 
 // ---------------------------------------------------------------------------
 // The scheduler's share: the two answers the
@@ -110,11 +110,11 @@ void reset() {
 // ---------------------------------------------------------------------------
 
 extern "C" double getSystemTime() {
-	return fakelegacyui::system_time_s;
+	return fake_guest_ports::system_time_s;
 }
 
 extern "C" bool isSDRoutineActive(void) {
-	return fakelegacyui::sd_routine_active;
+	return fake_guest_ports::sd_routine_active;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +123,7 @@ extern "C" bool isSDRoutineActive(void) {
 
 // No root view in this suite to hand focus to: the guest's last close step is counted.
 void deluge::app::guest_closed() {
-	fakelegacyui::closed++;
+	fake_guest_ports::closed++;
 }
 
 // `ports/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
@@ -200,7 +200,7 @@ void dealloc(void* ptr) {
 // reads out of it. `FlashStorage::holdTime` is the tap threshold in AUDIO
 // SAMPLES, which the guest converts to the milliseconds `LoweringConfig` wants;
 // the real translation unit is the whole settings reader and writer, which this
-// suite does not build. `fakelegacyui::reset()` puts it back to legacy's own
+// suite does not build. `fake_guest_ports::reset()` puts it back to legacy's own
 // default -- `defaultHoldTime (2) * kSampleRate / 20`
 // (`resetSettings` in `storage/flash_storage.cpp`), i.e. 4410 samples and 100 ms.
 // ---------------------------------------------------------------------------
@@ -221,7 +221,7 @@ int32_t holdTime = (2 * kSampleRate) / 20;
 // ---------------------------------------------------------------------------
 namespace deluge::gui::ui {
 void wireShellGuestServices() {
-	fakelegacyui::service_wirings++;
+	fake_guest_ports::service_wirings++;
 }
 
 // The menu's learn mode, which `Guest` asks for around a select turn. This suite has no menu: never in learn
@@ -236,18 +236,18 @@ std::optional<ActionResult> forwardAutomationButton(deluge::ui::shell::ButtonId,
 }
 
 std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId, bool) {
-	fakelegacyui::menu_save_forwards++;
-	return fakelegacyui::menu_save_answer;
+	fake_guest_ports::menu_save_forwards++;
+	return fake_guest_ports::menu_save_answer;
 }
 
 std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId, bool) {
-	fakelegacyui::menu_view_forwards++;
-	return fakelegacyui::menu_view_answer;
+	fake_guest_ports::menu_view_forwards++;
+	return fake_guest_ports::menu_view_answer;
 }
 
 std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId, bool) {
-	fakelegacyui::menu_affect_entire_forwards++;
-	return fakelegacyui::menu_affect_entire_answer;
+	fake_guest_ports::menu_affect_entire_forwards++;
+	return fake_guest_ports::menu_affect_entire_answer;
 }
 
 bool automationEditorTakesKnobs() {
@@ -301,14 +301,14 @@ ActionResult rootViewButtonAction(deluge::ui::shell::ButtonId b, bool on) {
 }
 
 void dispatchMenuTransitions() {
-	fakelegacyui::transition_dispatches++;
-	if (fakelegacyui::on_transition_dispatch) {
-		fakelegacyui::on_transition_dispatch();
+	fake_guest_ports::transition_dispatches++;
+	if (fake_guest_ports::on_transition_dispatch) {
+		fake_guest_ports::on_transition_dispatch();
 	}
 }
 
 void refreshShellRootFacts() {
-	fakelegacyui::root_fact_refreshes++;
+	fake_guest_ports::root_fact_refreshes++;
 }
 
 void refreshShellRangeDisplay() {
@@ -340,15 +340,15 @@ bool shellSlicerBusy() {
 	return false;
 }
 bool shellSliceOut() {
-	return fakelegacyui::slice_out;
+	return fake_guest_ports::slice_out;
 }
 
 void forgetShellDrumCreator() {
 }
 
 void releaseShellSlicerBeforeClose() {
-	fakelegacyui::slicer_releases++;
-	fakelegacyui::slicer_release_saw_close = fakelegacyui::closed != 0;
+	fake_guest_ports::slicer_releases++;
+	fake_guest_ports::slicer_release_saw_close = fake_guest_ports::closed != 0;
 }
 
 bool hostInhibitsScreensaver() {
@@ -360,13 +360,13 @@ bool stemExportRendersOffline() {
 }
 
 void saveSettingsBeforeClose() {
-	fakelegacyui::settings_saves++;
-	fakelegacyui::settings_save_saw_close = fakelegacyui::closed != 0;
+	fake_guest_ports::settings_saves++;
+	fake_guest_ports::settings_save_saw_close = fake_guest_ports::closed != 0;
 }
 
 void discardShellDrumCreatorBeforeClose() {
-	fakelegacyui::drum_creator_discards++;
-	fakelegacyui::drum_creator_discard_saw_close = fakelegacyui::closed != 0;
+	fake_guest_ports::drum_creator_discards++;
+	fake_guest_ports::drum_creator_discard_saw_close = fake_guest_ports::closed != 0;
 }
 } // namespace deluge::gui::ui
 
@@ -378,15 +378,15 @@ void forgetRootViewOpens() {
 // loads that name `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and
 // `instrumentClipView`.
 void pollShellBrowserHost() {
-	fakelegacyui::browser_host_polls++;
+	fake_guest_ports::browser_host_polls++;
 }
 
 // The held-answer half of the same file, on the same terms; the callback lets an example record what the guest had
 // done when it delivered.
 void deliverShellBrowserAnswers() {
-	fakelegacyui::browser_answer_deliveries++;
-	if (fakelegacyui::on_browser_answer_delivery) {
-		fakelegacyui::on_browser_answer_delivery();
+	fake_guest_ports::browser_answer_deliveries++;
+	if (fake_guest_ports::on_browser_answer_delivery) {
+		fake_guest_ports::on_browser_answer_delivery();
 	}
 }
 

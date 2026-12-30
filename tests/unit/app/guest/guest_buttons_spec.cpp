@@ -1,9 +1,9 @@
 #include "app/ui_host.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
-#include "gui/support/fake_legacy_ui.h"
 #include "io/midi/device_registry.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
+#include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 
 #include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_buttons_spec' [-Werror,-Wmissing-prototypes]
@@ -38,7 +38,7 @@ describe guest_buttons("deluge::app::Guest: buttons, MIDI learn, handed events a
 		};
 		for (const Case c : {Case{UiEvent::Kind::MidiNoteOn, 64, 100}, Case{UiEvent::Kind::MidiProgramChange, 12, 0},
 		                     Case{UiEvent::Kind::MidiCc, 74, 64}, Case{UiEvent::Kind::MidiPitchBend, 5, 70}}) {
-			fakelegacyui::reset();
+			fake_guest_ports::reset();
 			r.base.seen.clear();
 			const bool handled = r.runtime.route_midi_learn(c.kind, fake_from(), 9, c.data1, c.data2);
 			expect(r.base.seen.size()).to_equal(size_t(1));
@@ -55,7 +55,7 @@ describe guest_buttons("deluge::app::Guest: buttons, MIDI learn, handed events a
 	it("a learn offer the chain uses goes no further", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
+		fake_guest_ports::reset();
 		r.base.handle_midi = true;
 		expect(r.runtime.route_midi_learn(UiEvent::Kind::MidiCc, fake_from(), 9, 74, 64)).to_be_true();
 		expect(r.base.seen.size()).to_equal(size_t(1));

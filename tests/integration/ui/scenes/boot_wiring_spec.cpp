@@ -4,7 +4,7 @@
 ///
 /// Three settings the scene library and the guest's `Shell` cannot read for themselves, plus the
 /// three services the wiring installs. This is the spec level they
-/// can be checked at: the host suite (`tests/unit/deluge/gui/guest_lifecycle_spec.cpp`) deliberately never
+/// can be checked at: the host suite (`tests/unit/app/guest/guest_lifecycle_spec.cpp`) deliberately never
 /// builds the `deluge_ui_scenes` closure, so it can see that `Guest::opened()` *calls* the wiring
 /// but not what the wiring installs; this executable links the real `deluge_ui_scenes` **and** the real
 /// `deluge_app`, so `FlashStorage`, `view` and `deluge::app::guest()` are all the shipped

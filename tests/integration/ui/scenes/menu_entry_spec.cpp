@@ -4,7 +4,7 @@
 ///
 /// `ports/menu_entry.cpp` carries the fifteen-site table; this file drives the routed
 /// ones, one example per *argument shape*. It is at this level and not
-/// in `tests/unit/deluge/gui/` for the reason `boot_wiring_spec.cpp` gives: the host suite deliberately
+/// in `tests/unit/app/guest/` for the reason `boot_wiring_spec.cpp` gives: the host suite deliberately
 /// never builds the `deluge_ui_scenes` closure, and everything under test here is the join between the
 /// two layers -- `menu::context_for`'s root against `MenuScene::roots()`, a stable node id against
 /// `SceneId::arg`, and `deluge::app::open_guest()` against the real root view.

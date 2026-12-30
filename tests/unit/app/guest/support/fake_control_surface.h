@@ -4,8 +4,8 @@
 #include <vector>
 
 /// @brief Recorders for the board (`libdeluge/control_surface.h`) the shell writes: the host spec suite links no BSP,
-///        so `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` defines the boundary and records what reaches it.
-namespace fakelegacy {
+///        so `tests/unit/app/guest/support/fake_control_surface.cpp` defines the boundary and records what reaches it.
+namespace fake_control_surface {
 
 /// @brief One recorded `deluge_control_set_led` call.
 struct LedWrite {
@@ -41,4 +41,4 @@ extern uint32_t pad_output_space;
 /// @brief Clear every recorder.
 void reset();
 
-} // namespace fakelegacy
+} // namespace fake_control_surface

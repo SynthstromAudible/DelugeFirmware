@@ -11,7 +11,7 @@
 /// AFFECT_ENTIRE in both modes and every swallowed button.
 ///
 /// **Not covered here:** what the guest does with a handed event and an unhanded one --
-/// `tests/unit/deluge/gui/guest_buttons_spec.cpp`'s, against scenes that hand on whatever an example sets.
+/// `tests/unit/app/guest/guest_buttons_spec.cpp`'s, against scenes that hand on whatever an example sets.
 
 #include "app/composition.h"
 #include "ports/note_edit_seam.h"

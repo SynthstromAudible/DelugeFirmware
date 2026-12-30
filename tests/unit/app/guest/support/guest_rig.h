@@ -4,8 +4,8 @@
 /// @brief What every `Guest` spec builds on: a guest over a scene table, with the legacy fakes reset, the
 ///        boards and profiles the drawing examples are checked at, and the helpers that read legacy's side back.
 
-#include "fake_legacy_hid.h"
-#include "fake_legacy_ui.h"
+#include "fake_control_surface.h"
+#include "fake_guest_ports.h"
 
 #include "app/guest.h"
 #include "app/ui_host.h"
@@ -250,13 +250,13 @@ struct Rig {
 	deluge::app::Guest guest{runtime};
 
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
-		fakelegacy::reset();
-		fakelegacyui::reset();
+		fake_control_surface::reset();
+		fake_guest_ports::reset();
 		guest.set_open(true);
 	}
 	explicit Rig(const DelugeBoard& board, const BoardProfile& profile) : runtime(fill(), board, profile) {
-		fakelegacy::reset();
-		fakelegacyui::reset();
+		fake_control_surface::reset();
+		fake_guest_ports::reset();
 		guest.set_open(true);
 	}
 	Rig(const Rig&) = delete;
@@ -304,7 +304,7 @@ struct Rig {
 		(void)guest.shell().stack().push(SceneId{kOver, 0});
 		over.seen.clear();
 		marker.seen.clear();
-		fakelegacyui::reset();
+		fake_guest_ports::reset();
 	}
 };
 
@@ -405,7 +405,7 @@ inline void set_clock_ms(uint32_t ms) {
 inline std::vector<uint32_t> run_quiet(deluge::app::Guest& guest, uint32_t& now_ms, int rounds) {
 	std::vector<uint32_t> fired;
 	for (int i = 0; i < rounds; i++) {
-		const int32_t in = fakelegacyui::wake_asked_ms();
+		const int32_t in = fake_guest_ports::wake_asked_ms();
 		if (in < 0) {
 			break; // Nothing armed: the chain is over, and the caller's expectations say so.
 		}
@@ -431,7 +431,7 @@ inline T nth_or(const std::vector<T>& v, size_t i, T fallback) {
 /// @brief Every `deluge_control_set_led` call for \p board_led, as its on/off sequence.
 inline std::vector<bool> led_history(uint8_t board_led) {
 	std::vector<bool> out;
-	for (const fakelegacy::LedWrite& w : fakelegacy::led_writes) {
+	for (const fake_control_surface::LedWrite& w : fake_control_surface::led_writes) {
 		if (w.led == board_led) {
 			out.push_back(w.on);
 		}

@@ -49,6 +49,7 @@ TREES = (
     "src/ui",
     "tests/unit/ui",
     "tests/unit/deluge/gui",
+    "tests/unit/app/guest",
     "tests/unit/harness",
     "tests/ui-scripts",
     "tests/harness",

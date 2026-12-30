@@ -1,8 +1,8 @@
 #include "app/rearm.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "gui/support/fake_legacy_hid.h"
-#include "gui/support/fake_legacy_ui.h"
+#include "support/fake_control_surface.h"
+#include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 
 #include "ui/shell/profile.h"
@@ -36,7 +36,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(r.open()).to_be_true();
 		// Nothing above `opened()` armed a deadline, so the ask is the floor rather than a
 		// conversion (`Guest::arm_tick_soon`).
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// The same guest shape, varying only the one thing the refusal is about: no initial scene,
 		// so `Shell::init`'s push is refused and `opened()` returns false. `deluge::app::open_guest` then puts the
@@ -44,8 +44,8 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		// `timerCallback` to the root, since the ui pass ticks the current host.
 		Rig refused;
 		expect(refused.guest.opened()).to_be_false();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
-		expect(fakelegacyui::wake_asks).to_equal(0);
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asks).to_equal(0);
 	});
 
 	it("ticks the shell on its own clock and asks for the wake at the DURATION until next_wake", _ {
@@ -61,7 +61,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(r.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(620));
 		// ...and the wake was asked for at the DURATION, so the tick really ran on `nowMs()`, not on 0. A guest that
 		// passed the deadline straight through would have asked for 620 ms, and one that passed `now` for 500.
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
 	});
 
 	it("wakes for a fact raised between ticks by a legacy callback, after the legacy drain took its own copy", _ {
@@ -70,14 +70,14 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		set_clock_ms(500);
 		r.guest.tick();
 		deluge::app::cancel_wake(); // the timer fired; nothing re-armed it
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 
 		// A menu re-read's shape: a legacy callback raises a fact while the guest sleeps, and
 		// `drain_notifications` runs first, as it does on every pass of the app loop.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 		r.guest.wake_for_pending_facts();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		const int changed = r.base.model_changed;
 		set_clock_ms(501);
@@ -100,24 +100,24 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		// happens. Same rig, same scene, same clock -- one thing differs below.
 		set_clock_ms(500);
 		r.guest.tick();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
 
 		// Now the guest is no longer the current host: the state its close leaves.
-		fakelegacyui::wake_asks = 0;
+		fake_guest_ports::wake_asks = 0;
 		r.guest.set_open(false);
 		set_clock_ms(600);
 		r.guest.tick();
 
 		// The shell still wants a wake -- so the refusal is the guard's doing and not an empty shell.
 		expect(r.guest.shell().next_wake().has_value()).to_be_true();
-		expect(fakelegacyui::wake_asks).to_equal(0);
+		expect(fake_guest_ports::wake_asks).to_equal(0);
 
 		// And it recovers the moment the guest is current again, which is the half that says the
 		// guard is not a wedge; here the topology is declared rather than simulated.
 		r.guest.set_open(true);
 		set_clock_ms(700);
 		r.guest.tick();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
 	});
 
 	it("arms the floor -- not zero -- for a deadline that is already now, and does not wedge there", _ {
@@ -134,7 +134,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		// The deadline really is `now`, so the clamp is what is being tested and not an accident of
 		// the deadline being one millisecond away.
 		expect(r.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(500));
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// A wake at zero would run the shell's whole tick on every pass of the app loop for as long as
 		// this scene is stacked. The 1 ms floor is what stops that; the chain must still make progress.
@@ -152,7 +152,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		set_clock_ms(500);
 		far.guest.tick();
 		expect(far.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(100'000'500));
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(100'000'000));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(100'000'000));
 	});
 
 	it("arms nothing when the shell wants nothing, and input arms it again", _ {
@@ -165,14 +165,14 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		// nothing left to wake for. That is "sleep until the next input", not a freeze.
 		expect(fired.size()).to_equal(size_t(1));
 		expect(r.guest.shell().next_wake().has_value()).to_be_false();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 
 		// And the guest is not wedged: a press the ui pass feeds re-arms it (the pass's tick asks for one,
 		// `deluge::app::arm_tick_soon`), which is the only reason a press ever reaches a scene -- routing happens in
 		// `Shell::pump_input`, which only `tick()` calls.
 		r.pad(3, 4, 200);
 		deluge::app::arm_tick_soon();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 		expect(r.base.seen.empty()).to_be_true(); // nothing routed yet: the tick has not run
 		const std::vector<uint32_t> after = run_quiet(r.guest, now, 2);
 		expect(after.empty()).to_be_false();
@@ -184,14 +184,14 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(r.open()).to_be_true();
 		uint32_t now = 0;
 		(void)run_quiet(r.guest, now, 3);
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 
 		// What `deluge::app::open_guest` does when it rolls back a refused open with the guest already open: it cancels the
 		// wake and then hands focus back. Without the ask the guest would never tick again.
 		deluge::app::cancel_wake();
 		r.guest.focus_regained();
 
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 	});
 
 	it("arms on exitUI when the guest survives the pop, and not when it closes", _ {
@@ -200,21 +200,21 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(survive.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		uint32_t now = 0;
 		(void)run_quiet(survive.guest, now, 3);
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 
 		// Reached from outside a tick, so nothing has asked for the next and the stack has just changed.
 		expect(survive.guest.exit()).to_be_false();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// The close path, varying only the stack depth. `deluge::app::guest_closed` cancels the wake itself
 		// (`origin/main:src/deluge/gui/ui/ui.cpp`) -- so asking here would be undone one line later, or worse, handed to the root.
 		Rig closing;
 		expect(closing.open()).to_be_true();
 		(void)run_quiet(closing.guest, now, 3);
-		fakelegacyui::wake_asks = 0;
+		fake_guest_ports::wake_asks = 0;
 		expect(closing.guest.exit()).to_be_true();
-		expect(fakelegacyui::closed).to_equal(1);
-		expect(fakelegacyui::wake_asks).to_equal(0);
+		expect(fake_guest_ports::closed).to_equal(1);
+		expect(fake_guest_ports::wake_asks).to_equal(0);
 	});
 
 	// ---- the tick: its answer -------------------------------------------------------------------------
@@ -222,10 +222,10 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 	it("answers its timer DEALT_WITH whatever the scheduler says of the card", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
-		fakelegacyui::sd_routine_active = true;
+		fake_guest_ports::sd_routine_active = true;
 		set_clock_ms(10);
 		r.guest.tick();
-		fakelegacyui::sd_routine_active = false;
+		fake_guest_ports::sd_routine_active = false;
 		set_clock_ms(20);
 		r.guest.tick();
 	});
@@ -282,21 +282,21 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(led_history(back).size()).to_equal(size_t(5));
 
 		// An LED nothing declares is dark, as the board starts it, so it is never written: PLAY among them.
-		for (const fakelegacy::LedWrite& w : fakelegacy::led_writes) {
+		for (const fake_control_surface::LedWrite& w : fake_control_surface::led_writes) {
 			expect(w.led).to_equal(back);
 		}
 		expect(led_history(kPlayLed).empty()).to_be_true();
 
 		// The fifth tick left BACK lit and armed the blink's next boundary (640 = 512 + 128). Undeclared, BACK is
 		// written off once on that tick, and with nothing declared the chain then ends.
-		const size_t before = fakelegacy::led_writes.size();
+		const size_t before = fake_control_surface::led_writes.size();
 		r.base.led_declared = false;
 		const std::vector<uint32_t> after = run_quiet(r.guest, now, 4);
 		expect(after.size()).to_equal(size_t(1));
 		expect(nth_or(after, 0, uint32_t(0))).to_equal(uint32_t(640));
-		expect(fakelegacy::led_writes.size()).to_equal(before + 1);
-		expect(fakelegacy::led_writes.back().led).to_equal(back);
-		expect(fakelegacy::led_writes.back().on).to_be_false();
+		expect(fake_control_surface::led_writes.size()).to_equal(before + 1);
+		expect(fake_control_surface::led_writes.back().led).to_equal(back);
+		expect(fake_control_surface::led_writes.back().on).to_be_false();
 	});
 
 	it("writes a knob indicator only when something declares one", _ {
@@ -310,20 +310,20 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 
 		// An indicator nothing declares is dark, as the board starts it, so the ticks above wrote none: the LED writes
 		// prove they ran.
-		expect(fakelegacy::indicator_writes.empty()).to_be_true();
-		expect(fakelegacy::led_writes.empty()).to_be_false();
+		expect(fake_control_surface::indicator_writes.empty()).to_be_true();
+		expect(fake_control_surface::led_writes.empty()).to_be_false();
 
 		// A service that declares one (the application's `ModKnobs`, through `Shell::set_services`) has it written on
 		// the very next tick.
 		IndicatorService svc;
 		r.guest.shell().set_services(Services{.mod_knobs = &svc});
 		expect(run_quiet(r.guest, now, 1).size()).to_equal(size_t(1));
-		expect(fakelegacy::indicator_writes.size()).to_equal(size_t(1));
+		expect(fake_control_surface::indicator_writes.size()).to_equal(size_t(1));
 		// Read through a fallback for the same reason as `nth_or` (`support/guest_rig.h`): a mutation that stops the
 		// chain leaves this vector empty, and an out-of-range read is undefined behaviour rather than
 		// a failed expectation.
-		const fakelegacy::IndicatorWrite got =
-		    fakelegacy::indicator_writes.empty() ? fakelegacy::IndicatorWrite{} : fakelegacy::indicator_writes[0];
+		const fake_control_surface::IndicatorWrite got =
+		    fake_control_surface::indicator_writes.empty() ? fake_control_surface::IndicatorWrite{} : fake_control_surface::indicator_writes[0];
 		expect(got.which).to_equal(uint8_t(0)); // IndicatorId::Lower
 		expect(got.count).to_equal(uint8_t(4));
 		expect(got.levels[2]).to_equal(uint8_t(0x5A));
