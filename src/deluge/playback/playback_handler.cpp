@@ -52,6 +52,7 @@
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/take_facts.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -107,6 +108,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "playback/playback_log.h"
+#include "project/capture_stores.h"
 
 import std.compat;
 import deluge.midi.protocol;

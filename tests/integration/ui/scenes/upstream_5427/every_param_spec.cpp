@@ -15,11 +15,13 @@
 #include "instruments/classic/engine_params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/write_recorder.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -204,7 +206,7 @@ std::vector<NamedLane> lanes_of(Song& song) {
 	                           bool arp_params = true) {
 		const auto at = [&](project::ParamSpace space, deluge::plugin::ParamId id) {
 			const project::ParamAddress address{.owner = owner, .space = space, .id = id, .clip_id = clip};
-			project::DocAutoParam* const lane = song.project.resolveParam(address);
+			project::DocAutoParam* const lane = song.project.resolve_param(address, deluge::edits::recorder());
 			if (lane != nullptr && std::ranges::none_of(lanes, [&](const NamedLane& l) { return l.lane == lane; })) {
 				lanes.push_back({std::format("{} {} param {:x}", where, space_name(space), id.value), address, lane});
 			}
@@ -259,7 +261,8 @@ void set_all(Song& song) {
 	}
 	for (const project::OwnerId& owner : owners) {
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		const project::RecordWriter<project::DocBaselines> baselines = song.project.baselines.by_owner.write(owner);
+		const project::RecordWriter<project::DocBaselines> baselines = song.project.baselines.by_owner.write(
+		    owner, deluge::edits::sink<deluge::project::BaselineRecords>(song.project));
 		for (auto& [id, value] : baselines->params) {
 			if (has_param(song, owner, id)) {
 				value = distinct(next);

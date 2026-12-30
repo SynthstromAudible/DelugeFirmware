@@ -22,6 +22,7 @@
 #include "model/consequence/consequence.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/take_facts.h"
 #include "model/topology/instance_list.h"
 #include "modulation/action/action_type.h"
@@ -31,7 +32,6 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -53,6 +53,7 @@
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.project.transaction;
 
 namespace deluge::channel {
 
@@ -371,10 +372,18 @@ void commit_instance_copies(::Song& song) {
 		Action* record_step = nullptr;
 		// Applies @p edit; an undoable one's track versions either side go to the pass's step
 		const auto apply_noted = [&](edits::ReversibleEdit& edit, bool undoable) {
-			project::VersionCapture frame{song.project, undoable ? project::VersionCapture::Keeps::Versions
-			                                                     : project::VersionCapture::Keeps::Nothing};
-			const bool applied = edit.apply(ctx).has_value();
-			project::CapturedVersions taken = frame.take();
+			project::Transaction transaction{song.project};
+			const bool applied = [&] {
+				if (!undoable) {
+					const edits::RecordNothing recording{song.project};
+					const edits::InTransaction in{ctx, nullptr};
+					return edit.apply(ctx).has_value();
+				}
+				const edits::RecordInto recording = edits::RecordInto::nested(transaction);
+				const edits::InTransaction in{ctx, &transaction};
+				return edit.apply(ctx).has_value();
+			}();
+			project::CapturedVersions taken = transaction.take();
 			if (!applied || taken.empty()) {
 				return applied;
 			}

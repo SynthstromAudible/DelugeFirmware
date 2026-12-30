@@ -13,12 +13,14 @@
 #include "model/edits/edit.h"
 #include "model/edits/set_effect_setting.h"
 #include "model/edits/set_engine_setting.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "plugin/state_handle.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
@@ -161,7 +163,7 @@ describe owner_records("the engine's owner records", ${
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		{
 			const LaneWriteScope scope{LaneWrite::Fresh};
-			f.song->project.writeSlot(slot)->slot()->state = deluge::plugin::StateHandle{};
+			f.song->project.write_slot(slot, deluge::edits::recorder())->slot()->state = deluge::plugin::StateHandle{};
 		}
 		{
 			const LaneWriteScope scope{LaneWrite::Fresh};
@@ -189,7 +191,7 @@ describe owner_records("the engine's owner records", ${
 		{
 			// A write the drum is told of before it lands, as a row no kit of the song's lists holds is never told
 			const LaneWriteScope scope{LaneWrite::Undo};
-			f.song->project.drum_structure.writable(*drum->id())->identity.write().note = note;
+			f.song->project.drum_structure.writable(*drum->id(), deluge::edits::sink<deluge::project::DrumRecords>(f.song->project))->identity.write().note = note;
 		}
 		f.song->adoptDrum(drum);
 		expect(drum->note()).to_equal(note);

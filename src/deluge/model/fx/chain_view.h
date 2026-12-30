@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/edits/write_recorder.h"
 #include "project/chain_writer.h"
 #include "project/fx_chain.h"
 #include "project/song.h"
@@ -93,7 +94,7 @@ public:
 	[[nodiscard]] project::ChainAddress address() const { return address_; }
 	/// @return The bound chain, to write through its owner's record, or nullopt when unbound.
 	[[nodiscard]] std::optional<project::ChainWriter> writeChain() {
-		return model_ != nullptr ? model_->writeChain(address_) : std::nullopt;
+		return model_ != nullptr ? model_->write_chain(address_, deluge::edits::recorder()) : std::nullopt;
 	}
 
 private:

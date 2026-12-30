@@ -33,6 +33,7 @@ import std.compat;
 
 namespace deluge::project {
 
+class Recorder;
 class Song;
 
 /// @brief What a preset's writers wrote of each owner: each value as the file holds it, the last write of an id
@@ -90,7 +91,7 @@ struct PresetRebase {
                                                                                std::span<const OwnerKey> kept,
                                                                                CableDepthOf depth_of = nullptr);
 
-/// @brief Make @p rebase's tables the owners' and its sets theirs.
-void apply_preset_rebase(Song& song, PresetRebase rebase);
+/// @brief Make @p rebase's tables the owners' and its sets theirs, the writes noted by @p by.
+void apply_preset_rebase(Song& song, PresetRebase rebase, Recorder by);
 
 } // namespace deluge::project

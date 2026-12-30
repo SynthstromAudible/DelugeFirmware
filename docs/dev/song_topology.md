@@ -376,7 +376,7 @@ pairs keep every row's oldest version; a lengthening right after resumes it. Run
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
 (`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
 interaction-tier writes are take frames (P5-5 B-iii-a): `edits::record_note_on` and `edits::record_note_end` write a
-take's notes under a capture frame (`edits::record_take_writes`) whose version pairs the take's pass's RECORD step
+take's notes in a transaction (`edits::record_take_writes`) whose version pairs the take's pass's RECORD step
 holds, so undo is right in whatever order a take's notes and its clip's length changes lie in the step; the instant
 stop and a tempoless take's length are `SetClipLength` without a resync (`set_recorded_length`).
 

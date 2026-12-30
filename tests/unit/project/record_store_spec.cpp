@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "project/shared.h"
+#include "project/unrecorded.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -37,7 +38,7 @@ using Store = RecordStore<int, Payload>;
 Store store_with(int x) {
 	Store store;
 	const LaneWriteScope scope{LaneWrite::Fresh};
-	store.write(1)->x = x;
+	store.write(1, deluge::project::kUnrecorded)->x = x;
 	return store;
 }
 
@@ -57,9 +58,9 @@ describe record_store_spec_body("an owner record store", ${
 		const int stores = counts.store_edits;
 		{
 			const LaneWriteScope scope{LaneWrite::Fresh};
-			store.write(2)->x = 1;
+			store.write(2, deluge::project::kUnrecorded)->x = 1;
 		}
-		store.erase(2);
+		store.erase(2, deluge::project::kUnrecorded);
 		expect(counts.record_edits - records).to_be_greater_than(1);
 		expect(counts.store_edits).to_equal(stores);
 	});
@@ -69,7 +70,7 @@ describe record_store_spec_body("an owner record store", ${
 		const Payload* before = store.find(1);
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 5;
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
 		}
 		expect(store.find(1)).to_equal(before);
 		expect(store.find(1)->x).to_equal(5);
@@ -80,7 +81,7 @@ describe record_store_spec_body("an owner record store", ${
 		const Shared<Payload> held = store.version(1);
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 5;
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
 		}
 		expect(std::pair{held->x, store.find(1)->x}).to_equal(std::pair{3, 5});
 		expect(store.version(1)).not_().to_equal(held);
@@ -92,7 +93,7 @@ describe record_store_spec_body("an owner record store", ${
 		const Shared<Payload> held = store.version(1);
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 5;
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
 		}
 		expect(before.x).to_equal(3, "a reference read before the write is the held version's: read again after it");
 	});
@@ -102,13 +103,13 @@ describe record_store_spec_body("an owner record store", ${
 		const Shared<Payload> held = store.version(1);
 		{
 			const LaneWriteScope scope{LaneWrite::Undo};
-			store.write(1)->x = 5;
-			store.restore(1, held);
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
+			store.restore(1, held, deluge::project::kUnrecorded);
 		}
 		expect(store.version(1)).to_equal(held);
 		{
 			const LaneWriteScope scope{LaneWrite::Undo};
-			store.restore(1, {});
+			store.restore(1, {}, deluge::project::kUnrecorded);
 		}
 		expect(store.contains(1)).to_be_false();
 	});
@@ -119,7 +120,7 @@ describe record_store_spec_body("an owner record store", ${
 		g_written = 0;
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			auto writer = store.write(1);
+			auto writer = store.write(1, deluge::project::kUnrecorded);
 			writer->x = 5;
 			expect(g_written).to_equal(0, "not while the writer lives");
 		}
@@ -135,7 +136,7 @@ describe record_store_spec_body("an owner record store", ${
 		bool threw = false;
 		try {
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 5;
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
 		} catch (const std::bad_alloc&) {
 			threw = true;
 		}
@@ -148,11 +149,11 @@ describe record_store_spec_body("an owner record store", ${
 	it("counts a record write made in no scope", _ {
 		Store store = store_with(3);
 		const uint32_t before = unscoped_record_writes();
-		store.write(1)->x = 4;
+		store.write(1, deluge::project::kUnrecorded)->x = 4;
 		expect(unscoped_record_writes()).to_equal(before + 1);
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 5;
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
 		}
 		expect(unscoped_record_writes()).to_equal(before + 1);
 	});
@@ -163,11 +164,11 @@ describe record_store_spec_body("an owner record store", ${
 		const LaneWriteScope scope{LaneWrite::Edit};
 		int edits = counts.edits;
 		int unguarded = counts.unguarded_edits;
-		store.write(1)->x = 5;
+		store.write(1, deluge::project::kUnrecorded)->x = 5;
 		expect(std::pair{counts.edits - edits, counts.unguarded_edits - unguarded}).to_equal(std::pair{1, 0}, "write");
 		edits = counts.edits;
 		unguarded = counts.unguarded_edits;
-		store.restore(1, held);
+		store.restore(1, held, deluge::project::kUnrecorded);
 		expect(std::pair{counts.edits - edits, counts.unguarded_edits - unguarded}).to_equal(std::pair{1, 0}, "restore");
 	});
 
@@ -176,24 +177,24 @@ describe record_store_spec_body("an owner record store", ${
 		const uint32_t made = store.stamp();
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 4;
+			store.write(1, deluge::project::kUnrecorded)->x = 4;
 		}
 		expect(store.stamp()).to_equal(made, "a write to a record nothing else holds keeps the payload where it is");
 		std::vector<uint32_t> stamps{made};
 		const Shared<Payload> held = store.version(1);
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			store.write(1)->x = 5;
+			store.write(1, deluge::project::kUnrecorded)->x = 5;
 		}
 		stamps.push_back(store.stamp());
 		{
 			const LaneWriteScope scope{LaneWrite::Undo};
-			store.restore(1, held);
+			store.restore(1, held, deluge::project::kUnrecorded);
 		}
 		stamps.push_back(store.stamp());
 		{
 			const LaneWriteScope scope{LaneWrite::Undo};
-			store.erase(1);
+			store.erase(1, deluge::project::kUnrecorded);
 		}
 		stamps.push_back(store.stamp());
 		std::ranges::sort(stamps);

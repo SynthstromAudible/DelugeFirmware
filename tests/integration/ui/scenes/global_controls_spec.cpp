@@ -56,6 +56,7 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -93,6 +94,7 @@
 #include "processing/recording/foreground_recording.h"
 
 #include "fakes.h"
+#include "project/capture_stores.h"
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/popup_capture.h"
 #include "support/printers/transport_action_printer.h"
@@ -2043,7 +2045,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The clear, once the record holds the clip.
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
-			model.settings.write()->sync_scaling.clip_id = kClip;
+			model.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(model))->sync_scaling.clip_id = kClip;
 		}
 		rig.press(ButtonId::SyncScaling, true, 47'300);
 		rig.press(ButtonId::SyncScaling, false, 47'305);

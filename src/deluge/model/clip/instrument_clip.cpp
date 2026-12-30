@@ -37,6 +37,7 @@
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -113,6 +114,7 @@ import deluge.base.text.ascii;
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
+#include "project/capture_stores.h"
 
 import deluge.midi.protocol;
 import deluge.music.key_change;
@@ -235,7 +237,7 @@ InstrumentClip::~InstrumentClip() {
 		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
 			const deluge::project::DefaultWriteScope record_scope{
 			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
-			clipModes_->remove(id());
+			clipModes_->remove(id(), deluge::edits::sink<deluge::project::ClipModeRecords>(currentSong->project));
 		}
 	}
 }
@@ -247,7 +249,7 @@ bool InstrumentClip::in_scale_mode() const {
 
 void InstrumentClip::set_in_scale_mode(bool on) {
 	if (in_scale_mode() != on || clipModes_->find(id()) == nullptr) {
-		clipModes_->write(id())->in_scale_mode = on;
+		clipModes_->write(id(), deluge::edits::sink<deluge::project::ClipModeRecords>(*model_))->in_scale_mode = on;
 	}
 }
 
@@ -1184,7 +1186,7 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr, std::optional<deluge::pro
 	const std::optional<deluge::project::NoteRowId> row_id =
 	    given ? given : (topology_ != nullptr ? std::optional{topology_->mint_note_row()} : std::nullopt);
 	if (row_id && model_ != nullptr) {
-		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *row_id});
+		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *row_id}, deluge::edits::recorder());
 	}
 	deluge::note_model_write(deluge::ModelWriteSite::ROW_RECORD);
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back();
@@ -1232,7 +1234,8 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 		return;
 	}
 	if (record.row_id && model_ != nullptr) {
-		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *record.row_id});
+		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *record.row_id},
+		                       deluge::edits::recorder());
 	}
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back(record);
 	d.clip = deluge::project::ClipId{id()};

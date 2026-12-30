@@ -4,6 +4,8 @@
 ///        global command, and SHIFT + LEARN's unlearn, each as the learn fake records it.
 
 #include "fakes.h"
+#include "model/edits/write_recorder.h"
+#include "project/capture_stores.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "support/fake_host_rig.h"
@@ -152,7 +154,7 @@ describe menu_learn_fakes("the menu's MIDI learn over the ports' fakes and a mod
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			(void)r.fakes.model.mappings.learn(deluge::project::Mapping{
-			    .source = deluge::project::MidiCommand{.channel_or_zone = 2, .note_or_cc = 74}, .target = target});
+			    .source = deluge::project::MidiCommand{.channel_or_zone = 2, .note_or_cc = 74}, .target = target}, deluge::edits::sink<deluge::project::MappingRecords>(r.fakes.model));
 		}
 		r.shift_learn(100);
 		const std::vector<Call> learns = calls_of(r, Call::Kind::LEARN);

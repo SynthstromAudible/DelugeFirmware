@@ -65,8 +65,8 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Records of shared parts.** An output's record and a topology track are made of parts (`Part`, `PartArray`,
       `parts()`): a write copies the record and the part it changes, sharing the rest with the version a step holds.
     - **A step holds the versions either side.** An edit that says so (`ReversibleEdit::versioned()`) runs inside a
-      capture frame (`VersionCapture`), which notes each owner record (an output, an owner's baselines, a track) the
-      first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
+      transaction (`project::Transaction`), which notes each owner record (an output, an owner's baselines, a track)
+      the first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
       version before and after (`RecordPairs`), folded into the step's newest pairs. A recording's take and the
       render's instance commit synthesize their track pairs at the commit. Folding keeps the oldest before and the
       newest after, so a write no step recorded that lands between two folded edits of one step goes back with the
@@ -89,15 +89,25 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Stores by traits.** Each store the capture notes is a traits struct (`capture_store`: its key, its record, how
       to note, read and restore it), listed once in `CapturedStores`: an output's record, an owner's baselines, a
       topology track, a kit row's drum (with its instrument slot, in parts as an output's), the master effects chain
-      and the mapping table. `CapturedVersions`, `VersionCapture`, `RecordStates` and `RecordPairs` walk the list, so
+      and the mapping table. `CapturedVersions`, `Transaction`, `RecordStates` and `RecordPairs` walk the list, so
       a store joins by one traits struct and one entry. The engine's follow of a restored record is a second traits
       struct on the `src/deluge` side (`Follow<S>`): a drum re-projects its sound and slot (rebuilding its ranges only
       when they changed, with its samples loaded), the master chain its effects, the mapping table its non-knob
       targets.
+    - **A step's pairs come from its transaction (P5-5 F1).** A `project::Transaction` over one model notes the
+      version each record held before the transaction's first write of it; its pairs are what the step folds in. A
+      writer reaches it through the `project::Recorder` it is passed (`recorder.h`): every write of a captured record
+      takes the recorder or its store's sink (`Recorder::sink<S>(model)`), and `kUnrecorded` is the explicit word for a write no
+      transaction notes (a load, a fresh seed, the project specs' tables). Nothing on the render tier notes a
+      write: the render has no transaction, so it cannot record. The interaction tier's writers that have no transaction to
+      hand (the engine's projection writers, deep in `src/deluge`) take `edits::recorder()` and `edits::sink<S>(model)`
+      (`model/edits/write_recorder.h`), which read the slot an apply opens (`edits::RecordInto`, `RecordNothing`,
+      the shields, `model/edits/recording.h`): one per tier, empty on the render. The slot is the way to a
+      transaction for code not yet passed one, and goes as those writers take it as an argument.
     - **Records by address.** An effects binding finds its chain's record at each read (`EffectsBinding::Source`), so
       no engine object holds a pointer into a record a restore replaces.
     - **Recorded where an Edit is applied.** `edits::apply(ctx, edit, StepOpening)` opens or joins the step, runs any
-      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs: whether an edit
+      plain forward `Edit` in a transaction under `LaneWrite::Edit`, and records the transaction's pairs: whether an edit
       is undoable is the caller's choice of opening, and no Edit class changes for it. A plain `Edit`'s step opens
       after it is applied, and only when it changed a record a step holds: a write that changed nothing, or only what
       no step holds yet (a song, clip or note row setting), opens none and keeps what there is to redo. A run

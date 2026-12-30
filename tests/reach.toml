@@ -597,6 +597,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/record_projection.cpp" = ["arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "param-record-diff", "pattern-load", "playhead-moves", "sample-claim", "scale-change", "session-overdub", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/record_projection.h" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/record_states.h" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/model/edits/recording.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/edits/recording.h" = "all"
 "src/deluge/model/edits/remove_note.cpp" = ["container-guard", "edit-undo-redo", "playhead-moves"]
 "src/deluge/model/edits/remove_note.h" = ["container-guard", "edit-undo-redo", "playhead-moves"]
 "src/deluge/model/edits/repeat_note_edit.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
@@ -691,6 +693,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/track_edits.h" = "all"
 "src/deluge/model/edits/version_visit.cpp" = ["recorder-take", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/version_visit.h" = "all"
+"src/deluge/model/edits/write_recorder.h" = "all"
 "src/deluge/model/favourite/favourite_manager.cpp" = "all"
 "src/deluge/model/favourite/favourite_manager.h" = "all"
 "src/deluge/model/favourite/favourites_policy.cpp" = ["audio-load-ab", "favourites-channel", "load-cancel", "pattern-load", "preset-load", "sample-claim", "song-load-channel", "ui-scenes-spec", "ui-scripts"]
@@ -1920,6 +1923,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/boxed.h" = "all"
 "src/project/capture_stores.cpp" = { except = ["corpus-guard"] }
 "src/project/capture_stores.h" = "all"
+"src/project/captured_versions.h" = "all"
 "src/project/chain_writer.h" = "all"
 "src/project/chunked_pos_vector.h" = "all"
 "src/project/clean_header.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
@@ -2032,6 +2036,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/preset_baselines.h" = "all"
 "src/project/preset_document.h" = ["model-decode-diff"]
 "src/project/record_store.h" = "all"
+"src/project/recorder.h" = "all"
 "src/project/reverb_settings.h" = "all"
 "src/project/row_access.h" = "all"
 "src/project/sample_marker.h" = "all"
@@ -2066,8 +2071,10 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/track_kind.h" = "all"
 "src/project/track_link.cpp" = { except = ["corpus-guard"] }
 "src/project/track_link.h" = { except = ["corpus-guard"] }
+"src/project/transaction.cpp" = { except = ["corpus-guard"] }
+"src/project/transaction.cppm" = { except = ["corpus-guard"] }
 "src/project/transport.h" = "all"
-"src/project/version_capture.h" = "all"
+"src/project/unrecorded.h" = "all"
 "src/project/while_recording.h" = "all"
 "src/serialization/json.cppm" = "all"
 "src/serialization/json/codec.cppm" = "all"

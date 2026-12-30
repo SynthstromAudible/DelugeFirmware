@@ -17,7 +17,7 @@
 #pragma once
 /// @file
 /// @brief How a song reaches a lane by its address, the tree's lanes and those an app holds outside it (a melodic note
-/// row's MPE lanes), and the hook a capture frame swaps in to see a lane's value before it is written.
+/// row's MPE lanes), and the sink a transaction hands a write to see a lane's value before it is written.
 
 #include "project/param_address.h"
 #include "project/shared.h"
@@ -34,7 +34,7 @@ struct LaneAccess {
 	const DocAutoParam* (*read)(const Song& song, const ParamAddress& address, void* context){nullptr};
 	/// @return The lane, to write, or nullptr where the address names none.
 	DocAutoParam* (*write)(Song& song, const ParamAddress& address, void* context){nullptr};
-	/// Told of each lane a capture frame notes, as it stands before the write (what plays it may be the app's, not
+	/// Told of each lane a transaction notes, as it stands before the write (what plays it may be the app's, not
 	/// the lane's: a note's expression); none where the app keeps nothing of it.
 	void (*noting)(const Song& song, const ParamAddress& address, const DocAutoParam& lane, void* context){nullptr};
 	/// @return The lane, to write, made first where its owner lacks it and drops lanes (a CC); nullptr where the
@@ -51,7 +51,8 @@ struct LaneAccess {
 struct LaneNoted {
 	void (*note)(const ParamAddress& key, const Shared<DocAutoParam>& before, void* context){nullptr};
 	void* context{nullptr};
-	/// @return Whether note() keeps @p key's value as it stands: a frame that keeps what it notes, under a recorded
+	/// @return Whether note() keeps @p key's value as it stands: a transaction that keeps what it notes, under a
+	/// recorded
 	///         write, with @p key not noted yet. Null keeps every lane.
 	bool (*wants)(const ParamAddress& key, void* context){nullptr};
 };

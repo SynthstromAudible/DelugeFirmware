@@ -5,12 +5,12 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "project/param_address.h"
 #include "project/param_edit.h"
-#include "project/version_capture.h"
 
 import std.compat;
 
@@ -28,7 +28,7 @@ bool shift_lane_changed(Context& ctx, const LaneOwnerSpan& owner, const project:
 }
 
 std::expected<Inverse, Error> ShiftClip::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	::Clip* clip = ctx.song.clipForId(clip_.clip_id);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
