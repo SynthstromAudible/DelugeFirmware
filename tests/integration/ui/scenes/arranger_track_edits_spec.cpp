@@ -28,6 +28,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
@@ -524,6 +525,22 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		}
 		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::TRACK_EDIT);
 		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(older);
+		nullifyUIs();
+	});
+
+	it("breaks the history of a held track's move while the arrangement records, the track still moved", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const auto kit = ar::track(1);
+		const RecordingMode outer = playbackHandler.recording;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		const bool moved = deluge::gui::shell_host::track_edits().move_track(kit, 1);
+		deluge::gui::shell_host::track_edits().end_track_moves(kit);
+		playbackHandler.recording = outer;
+		expect(moved).to_equal(true);
+		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
+		expect(ar::undo_depth()).to_equal(0);
+		expect(actionLogger.history_broken()).to_be_true();
 		nullifyUIs();
 	});
 

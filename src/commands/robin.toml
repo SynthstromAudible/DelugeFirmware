@@ -1,0 +1,5 @@
+# The undo history's API: deluge.commands.steps, deluge.commands.run and deluge.commands.history.
+[library.commands]
+use = ["app_warnings", "library_warnings"]
+sources = ["*.cppm", "history.cpp"]
+deps = ["project", "base", "contract", "numeric", "text", "plugin_types", "plugin", "serialization", "music", "note_devices_arp"]

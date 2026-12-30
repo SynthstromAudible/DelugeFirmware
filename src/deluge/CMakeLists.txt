@@ -144,6 +144,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_base
     deluge_midi
     deluge_project   # the project model (deluge::project::Song)
+    deluge_commands  # the history's API (deluge::commands::History)
     deluge_host_midi # the host's MIDI runtime: the dispatcher (deluge.host.midi.control)
     deluge_ui_controls # the gold knobs' focus
     deluge_plugin_types # the host–plugin contract's data-only types

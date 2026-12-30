@@ -26,6 +26,7 @@ model/edits/clear_note_row.cpp
 model/edits/clear_song_automation.cpp
 model/edits/clip_edits.cpp
 model/edits/clip_length.cpp
+model/edits/commit.cpp
 model/edits/delete_param_automation.cpp
 model/edits/edit.cpp
 model/edits/edit_cable.cpp
@@ -98,6 +99,8 @@ model/edits/structure_write.cpp
 model/edits/take_writes.cpp
 model/edits/track_edits.cpp
 model/edits/version_visit.cpp
+model/action/history.cpp
+model/action/logger_steps.cpp
 model/action/reversion.cpp
 model/instrument/drum_build.cpp
 model/instrument/slice_core.cpp
