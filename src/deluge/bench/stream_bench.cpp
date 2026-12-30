@@ -27,6 +27,7 @@
 #include "harness/streaming_underrun.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/streaming_loader.h"
+#include "libdeluge/timed_output.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -147,6 +148,8 @@ struct Bench {
 	size_t line = 0;
 	uint64_t underrun_wait_base = 0;
 	uint64_t underrun_unassign_base = 0;
+	DelugeOutStats output_base{}; ///< The timed output service's counts at the phase's start.
+	DelugeOutStats output{};      ///< Its counts over the phase.
 };
 
 Bench g;
@@ -175,6 +178,22 @@ uint64_t underrunUnassigns() {
 	return deluge_sim_underrun_unassign_count();
 }
 
+/// The timed output service's fire counts since @p base (they wrap, so the differences are taken unsigned).
+DelugeOutStats outputSince(const DelugeOutStats& base) {
+	DelugeOutStats now{};
+	deluge_out_stats(&now);
+	return {
+	    .fires = now.fires - base.fires,
+	    .timer_fires = now.timer_fires - base.timer_fires,
+	    .fires_idle = now.fires_idle - base.fires_idle,
+	    .retries_cv = now.retries_cv - base.retries_cv,
+	    .retries_gate = now.retries_gate - base.retries_gate,
+	    .retries_din = now.retries_din - base.retries_din,
+	    .retries_computer = now.retries_computer - base.retries_computer,
+	    .retries_hosted = now.retries_hosted - base.retries_hosted,
+	};
+}
+
 /// Starts a measured phase: zeroes every counter it reports.
 void beginPhase(const char* phase) {
 	g.phase = phase;
@@ -186,6 +205,7 @@ void beginPhase(const char* phase) {
 	appLoop.resetStats();
 	g.underrun_wait_base = underrunWaits();
 	g.underrun_unassign_base = underrunUnassigns();
+	deluge_out_stats(&g.output_base);
 	// The bench takes the render stats per phase: the heartbeat must not take them between.
 	deluge_stats_set_reporting(false);
 	std::ignore = render_stats::take();
@@ -206,6 +226,7 @@ void endPhase(Stage next) {
 	g.underrun_wait = underrunWaits() - g.underrun_wait_base;
 	g.underrun_unassign = underrunUnassigns() - g.underrun_unassign_base;
 	g.render = totals(render_stats::take());
+	g.output = outputSince(g.output_base);
 	// After the render stats' take, so it reports only the platform's: the phase's, before its STREAM-BENCH-PHASE.
 	deluge_stats_report_now();
 	g.line = 0;
@@ -361,6 +382,17 @@ bool printReportLine() {
 		             name(g.phase), perBlock(0), perBlock(1), perBlock(2), perBlock(3), u32(r.voice_frames_by_kind[0]),
 		             u32(r.voice_frames_by_kind[1]), u32(r.voice_frames_by_kind[2]), u32(r.voice_frames_by_kind[3]),
 		             u32(r.note_ons == 0 ? 0 : r.voice_note_on / r.note_ons));
+		return true;
+	}
+	case 21: {
+		const auto& o = g.output;
+		sb_log::info("STREAM-BENCH-OUTPUT phase={phase} fires={fires} fires_per_s={fires_per_s} "
+		             "timer_fires={timer_fires} fires_idle={fires_idle} retries_cv={retries_cv} "
+		             "retries_gate={retries_gate} retries_din={retries_din} retries_computer={retries_computer} "
+		             "retries_hosted={retries_hosted}"_f,
+		             name(g.phase), o.fires, u32(g.phase_us == 0 ? 0 : uint64_t{o.fires} * 1'000'000 / g.phase_us),
+		             o.timer_fires, o.fires_idle, o.retries_cv, o.retries_gate, o.retries_din, o.retries_computer,
+		             o.retries_hosted);
 		return true;
 	}
 	default:

@@ -936,3 +936,66 @@ fn a_hosted_device_short_of_room_retries_at_its_frame_rate() {
     assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
     assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
 }
+
+#[test]
+fn every_fire_counts_and_one_with_nothing_queued_counts_as_idle() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), None);
+    assert!(push(&mut s, Port::Din, &[msg(0x90, 60, 100)], 1441));
+    s.fire(&CFG, at(1000, 0), &mut r);
+    let stats = s.stats();
+    assert_eq!(stats.fires, 2);
+    assert_eq!(stats.fires_idle, 1);
+    assert_eq!(stats.retries_cv, 0);
+}
+
+#[test]
+fn a_fire_that_retries_counts_each_cause() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    r.bus_busy = true;
+    s.push_cv(0, 7, STAMP_NOW);
+    s.push_cv(1, 8, STAMP_NOW);
+    s.push_gate(1, true, STAMP_NOW);
+    r.din_room(0);
+    push(&mut s, Port::Din, &[msg(0x90, 60, 100)], STAMP_NOW);
+    r.usb_room(0);
+    push(&mut s, Port::Computer, &[note(0)], STAMP_NOW);
+    r.hosted[3].0.borrow_mut().room = 0;
+    push(&mut s, Port::Hosted(3), &[note(0)], STAMP_NOW);
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
+    let stats = s.stats();
+    // Two busy CV channels make one fire's cause, not two
+    assert_eq!(
+        (
+            stats.retries_cv,
+            stats.retries_gate,
+            stats.retries_din,
+            stats.retries_computer,
+            stats.retries_hosted
+        ),
+        (1, 1, 1, 1, 1)
+    );
+    assert_eq!(stats.fires_idle, 0);
+}
+
+#[test]
+fn a_fire_waiting_only_on_a_stamp_counts_no_retry() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    // 441 frames ahead, within the service's reach
+    s.push_cv(0, 7, 1441);
+    s.push_gate(0, true, 1441);
+    push(&mut s, Port::Din, &[msg(0x90, 60, 100)], 1441);
+    assert!(s.fire(&CFG, at(1000, 0), &mut r).is_some());
+    let stats = s.stats();
+    assert_eq!(
+        (
+            stats.fires,
+            stats.fires_idle,
+            stats.retries_cv + stats.retries_gate + stats.retries_din
+        ),
+        (1, 0, 0)
+    );
+}

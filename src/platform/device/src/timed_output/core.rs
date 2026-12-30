@@ -114,6 +114,21 @@ pub struct Stats {
     pub dropped: u32,
     /// CV words among `late`.
     pub cv_late: u32,
+    /// Fires: after every submit and at every output timer interrupt. This and the counts below wrap.
+    pub fires: u32,
+    /// Fires that left nothing queued.
+    pub fires_idle: u32,
+    /// Fires that come back at a retry because a due CV word found the bus busy.
+    pub retries_cv: u32,
+    /// Fires that come back at a retry because a due gate edge waits for its CV word.
+    pub retries_gate: u32,
+    /// Fires that come back at a retry for DIN: its link short of room, its share of the fire spent, or held messages
+    /// released.
+    pub retries_din: u32,
+    /// The same for the computer's port.
+    pub retries_computer: u32,
+    /// The same for any hosted port.
+    pub retries_hosted: u32,
 }
 
 /// Frames from `play_now` until `stamp`: 0 for [`STAMP_NOW`], a stamp at or behind the play
@@ -226,11 +241,7 @@ where
             ],
             cv: [const { Vec::new() }; NUM_CV],
             gates: [const { Vec::new() }; NUM_GATES],
-            stats: Stats {
-                late: 0,
-                dropped: 0,
-                cv_late: 0,
-            },
+            stats: Stats::default(),
         }
     }
 
@@ -333,7 +344,9 @@ where
     /// ([`RETRY_MICROS`]; [`HOSTED_RETRY_MICROS`] for a hosted device); `None` when nothing is queued.
     pub fn fire(&mut self, config: &Config, now: Clock, out: &mut impl Outputs) -> Option<u64> {
         let tolerance = config.tolerance_micros;
-        let mut blocked = false;
+        self.stats.fires = self.stats.fires.wrapping_add(1);
+        let mut cv_blocked = false;
+        let mut gate_waits = false;
         let mut next = u64::MAX;
         for ch in 0..NUM_CV {
             while let Some(&(stamp, value)) = self.cv[ch].first() {
@@ -343,7 +356,7 @@ where
                     break;
                 }
                 if !out.cv_write(ch as u8, value) {
-                    blocked = true;
+                    cv_blocked = true;
                     break;
                 }
                 if is_late(stamp, now.frame) {
@@ -369,7 +382,7 @@ where
                         .and_then(|cv| cv.first())
                         .is_some_and(|&(cv_stamp, _)| no_later(cv_stamp, stamp));
                 if cv_pending {
-                    blocked = true;
+                    gate_waits = true;
                     break;
                 }
                 out.gate_set(ch as u8, edge.level);
@@ -381,26 +394,41 @@ where
         }
 
         let timeline = Timeline { config, now };
+        let mut room = [false; 3];
         let pumped = [
-            (self.din.pump(&timeline), RETRY_MICROS),
-            (self.computer.pump(&timeline), RETRY_MICROS),
+            (self.din.pump(&timeline), RETRY_MICROS, 0),
+            (self.computer.pump(&timeline), RETRY_MICROS, 1),
         ]
         .into_iter()
         .chain(
             self.hosted
                 .iter_mut()
-                .map(|h| (h.pump(&timeline), HOSTED_RETRY_MICROS)),
+                .map(|h| (h.pump(&timeline), HOSTED_RETRY_MICROS, 2)),
         );
-        for (pump, retry) in pumped {
+        for (pump, retry, kind) in pumped {
             match pump {
                 Next::Idle => {}
                 Next::In(wait) => next = next.min(wait),
                 // Room is short, a port's share of the fire is spent, or held messages were released
-                Next::Room(wait) => next = next.min(wait.map_or(retry, |wait| wait.min(retry))),
+                Next::Room(wait) => {
+                    room[kind] = true;
+                    next = next.min(wait.map_or(retry, |wait| wait.min(retry)));
+                }
             }
         }
-        if blocked {
+        if cv_blocked || gate_waits {
             next = next.min(RETRY_MICROS);
+        }
+        let counts = [
+            (cv_blocked, &mut self.stats.retries_cv),
+            (gate_waits, &mut self.stats.retries_gate),
+            (room[0], &mut self.stats.retries_din),
+            (room[1], &mut self.stats.retries_computer),
+            (room[2], &mut self.stats.retries_hosted),
+            (next == u64::MAX, &mut self.stats.fires_idle),
+        ];
+        for (hit, count) in counts {
+            *count = count.wrapping_add(u32::from(hit));
         }
         (next != u64::MAX).then(|| now.micros + next)
     }
