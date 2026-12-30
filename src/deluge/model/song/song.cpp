@@ -93,6 +93,7 @@
 #include "model/song/track_state.h"
 #include "model/timeline_counter.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/track_plays.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
@@ -266,6 +267,7 @@ namespace {
 /// @brief The engine takes what a write left in drum @p id's record: the drum store's written callback, with the
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
+	deluge::model::note_plays_written(); // what the render plays from the row: the next pass builds the table
 	auto& song = *static_cast<Song*>(context);
 	for (Output* const first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
@@ -282,12 +284,19 @@ void drumRecordWritten(const uint32_t& id, void* context) {
 	}
 }
 
+/// @brief A write left in an output's record: the output store's written callback. What the render plays from the
+///        output, and from any output its monitoring names, may have changed: the next pass builds the table.
+void outputRecordWritten(const uint32_t& /*id*/, void* /*context*/) {
+	deluge::model::note_plays_written();
+}
+
 } // namespace
 
 Song::Song() {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
+	project.output_structure.by_id.on_written(&outputRecordWritten, this);
 	deluge::bridge::install_lane_access(*this);
 	deluge::bridge::install_row_access(*this);
 	deluge::model::install_row_publishing(*this);
@@ -1504,6 +1513,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	    deluge::project::LaneWrite::Load}; // a drum joining the song: its records take what it holds
 	if (drum->doc() != nullptr) {
 		drum->projectRecord(); // its record may have been written while no kit of the song's lists held it
+		drum->seedPlayed();    // and the render may reach it before a table names it
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
@@ -1557,6 +1567,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		drum->writeDoc()->controls.write() = std::move(controls); // its knobs are its record's from now on
 	}
 	drum->projectRecord();
+	drum->seedPlayed(); // the render may reach the drum before a table names it
 	if (arrive) {
 		drum_arrived(*drum);
 	}
@@ -3712,6 +3723,7 @@ void Song::addOutput(Output* output, bool atStart) {
 	// An output added to a running song joins the model now: its record and, for a synth, its sound's slot.
 	if (!readingFromFile_) {
 		adoptOutput(output);
+		output->seedPlayed(*this); // the render may reach it before the table that names it is taken
 	}
 }
 

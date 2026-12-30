@@ -3,17 +3,23 @@
 /// plays.
 
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/output_plays.h"
 #include "model/topology/track_plays.h"
+#include "model/topology/track_table.h"
 #include "modulation/arpeggiator.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "project/cv_mode.h"
 #include "project/lane_write_scope.h"
+#include "storage/storage_manager.h"
+#include "util/render_model_writes.h"
 
 #include "support/current_song.h"
 #include "support/song_fixture.h"
@@ -36,6 +42,36 @@ std::vector<std::string> mismatches(Song& song) {
 		found.push_back(m.owner + ":" + m.field);
 	}
 	return found;
+}
+
+/// The pass's end: the topology refreshed and the batch handed over.
+void pass(Song& song) {
+	deluge::bridge::refresh_topology_if_dirty(song);
+	static_cast<void>(song.live.rows.publish(song));
+}
+
+/// The render's block top: the batch taken.
+void take(Song& song) {
+	deluge::memory::noteRenderBlock(true);
+	song.live.rows.take(song);
+	deluge::memory::noteRenderBlock(false);
+}
+
+/// @return What the render plays from @p owner (an output or a drum), read on the render tier.
+template <class Owner>
+auto on_render(const Owner& owner) {
+	deluge::memory::noteRenderBlock(true);
+	auto played = owner.played();
+	deluge::memory::noteRenderBlock(false);
+	return played;
+}
+
+/// A MIDI song settled: its first table taken.
+spec::SongFixture settled_midi_song() {
+	spec::SongFixture f = spec::make_midi_song();
+	pass(*f.song);
+	take(*f.song);
+	return f;
 }
 
 } // namespace
@@ -164,6 +200,88 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		first->setOutputRecordingFrom(nullptr);
 		expect(std::tuple{built.recording_from, plays_from_engine(*second).recording_from})
 		    .to_equal(std::tuple{static_cast<Output*>(nullptr), static_cast<Output*>(nullptr)});
+	});
+
+	it("carries each output's plays in the table it builds", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(5);
+		}
+		pass(*f.song);
+		take(*f.song);
+		const deluge::model::TrackEntry* track = deluge::model::published_tracks()->find(midi);
+		expect(track->plays.channel).to_equal(5);
+	});
+
+	it("stages a table when only an output's record changed", _ {
+		spec::SongFixture f = settled_midi_song();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			static_cast<MIDIInstrument&>(*f.instrument).setChannel(3);
+		}
+		pass(*f.song);
+		expect(deluge::model::tracks_behind_newest()).to_equal(true);
+		take(*f.song);
+	});
+
+	it("stages nothing for a pass with no write", _ {
+		spec::SongFixture f = settled_midi_song();
+		const deluge::model::TrackTable* first = deluge::model::published_tracks();
+		pass(*f.song);
+		take(*f.song);
+		expect(deluge::model::published_tracks()).to_equal(first);
+	});
+
+	it("plays an output's write from the take of its pass's batch", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		const int32_t before = on_render(midi).channel;
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(before + 4);
+		}
+		pass(*f.song);
+		const int32_t staged = on_render(midi).channel;
+		take(*f.song);
+		expect(std::tuple{staged, on_render(midi).channel}).to_equal(std::tuple{before, before + 4});
+	});
+
+	it("plays a new output's channel before any take", _ {
+		spec::SongFixture f = settled_midi_song();
+		ParamManagerForTimeline params;
+		params.setupMIDI();
+		auto* added = static_cast<MIDIInstrument*>(StorageManager::createNewInstrument(OutputType::MIDI_OUT, &params));
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			added->setChannel(7);
+			f.song->addOutput(added);
+		}
+		const uint32_t unseeded = deluge::render_plays_unseeded();
+		const int32_t channel = on_render(*added).channel;
+		expect(std::tuple{channel, deluge::render_plays_unseeded()}).to_equal(std::tuple{7, unseeded});
+		pass(*f.song);
+		take(*f.song);
+	});
+
+	it("applies a retire's table before the source goes", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		AudioOutput* source = f.song->createNewAudioOutput(); // a track with no clip, so its deletion stops nothing
+		AudioOutput* audio = f.song->createNewAudioOutput();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			audio->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			audio->setOutputRecordingFrom(source);
+			audio->setMode(AudioOutputMode::looper);
+		}
+		pass(*f.song);
+		take(*f.song);
+		const Output* const named = source; // compared by value only once the source is gone
+		const Output* before = on_render(*audio).recording_from;
+		f.song->deleteOutputThatIsInMainList(source);
+		const Output* after = on_render(*audio).recording_from;
+		expect(std::tuple{before, after}).to_equal(std::tuple{named, static_cast<const Output*>(nullptr)});
 	});
 });
 // clang-format on

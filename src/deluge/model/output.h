@@ -25,6 +25,7 @@
 #include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
+#include "model/topology/output_plays.h"
 #include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
 #include "project/record_store.h"
@@ -176,6 +177,26 @@ public:
 	[[nodiscard]] const deluge::project::DocOutput* doc() const;
 	/// @return The output's record, to write. Precondition: bound, with an id.
 	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocOutput> writeDoc();
+	/// @brief [audio], or [interaction] with the render held off: the render plays @p plays from here on, as the track
+	///        table it takes publishes them (model::apply_plays).
+	void playFrom(const deluge::model::OutputPlays& plays) noexcept {
+		played_ = plays;
+#ifdef DELUGE_HOST
+		playsSeeded_ = true;
+#endif
+	}
+	/// @return [audio] What the render plays from this output: the plays the last table it took carried, or its seed.
+	[[nodiscard]] const deluge::model::OutputPlays& played() const noexcept {
+#ifdef DELUGE_HOST
+		if (!playsSeeded_) {
+			deluge::note_plays_unseeded();
+		}
+#endif
+		return played_;
+	}
+	/// @brief [interaction] Seeds what the render plays from this output with its records' plays in @p song, the render
+	///        held off: an output the render reaches before any table names it (Song::addOutput) plays its records.
+	void seedPlayed(::Song& song);
 	/// The Track Link flag a song file or a replaced instrument gave this output before it had a record, until
 	/// Song::adoptOutput puts it there: the record alone holds the flag after that.
 	bool trackLinkPending{false};
@@ -360,6 +381,10 @@ private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
 	deluge::project::Song* model_{nullptr};
+	deluge::model::OutputPlays played_{}; ///< [audio] What the render plays: see played()
+#ifdef DELUGE_HOST
+	bool playsSeeded_{false}; ///< Whether played_ was ever set: a render read before is counted
+#endif
 	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 
 public:

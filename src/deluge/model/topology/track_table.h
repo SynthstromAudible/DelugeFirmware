@@ -18,7 +18,9 @@
 
 #include "definitions.h"
 #include "libdeluge/system.h"
+#include "model/topology/drum_plays.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/output_plays.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 
@@ -38,6 +40,8 @@ struct TrackEntry {
 	std::vector<InstanceView> views;        ///< Its instances, by position.
 	std::vector<Drum*> rows;                ///< A kit's rows' drums, in the records' order; empty for any other device.
 	std::vector<project::KitRowId> row_ids; ///< Each of rows' kit row, at the same index.
+	OutputPlays plays; ///< What the render plays from the output once it takes the table (apply_plays()).
+	std::vector<DrumPlays> row_plays; ///< What the render plays from each of rows, at the same index.
 
 	/// @brief The drum of @p row.
 	/// @param row A kit row's id.

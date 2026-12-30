@@ -271,6 +271,7 @@ unsafe extern "C" {
     fn deluge_render_clip_list_reads() -> u32;
     fn deluge_render_output_list_reads() -> u32;
     fn deluge_render_settings_read_faults() -> u32;
+    fn deluge_render_plays_unseeded() -> u32;
     fn deluge_plays_record_audit(scene: *const std::ffi::c_char) -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
@@ -935,6 +936,16 @@ fn hard_exit(mut code: i32) -> ! {
     let render_settings_reads = unsafe { deluge_render_settings_read_faults() };
     if render_settings_reads != 0 {
         println!("RENDER-SETTINGS-READ n={render_settings_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Reads the render made of a track's or kit row's plays before anything set them (`model/topology/track_plays.h`):
+    // any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let plays_unseeded = unsafe { deluge_render_plays_unseeded() };
+    if plays_unseeded != 0 {
+        println!("RENDER-PLAYS-UNSEEDED n={plays_unseeded}");
         if code == 0 {
             code = 3;
         }

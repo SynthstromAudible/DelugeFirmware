@@ -33,6 +33,7 @@
 #include "model/song/song.h"
 #include "model/song/track_reconciler.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -212,6 +213,9 @@ void refresh_topology_if_dirty(::Song& song) {
 	}
 	else if (model::newest_tracks(song) == nullptr) {
 		model::stage_tracks(song); // a song with no table yet (a load, a new song)
+	}
+	else if (model::records_changed(song)) {
+		model::stage_tracks(song); // a track's or kit row's record written: what the render plays from it
 	}
 	if (model::newest_topology(song) == nullptr || model::newest_generation(song) != *refreshed_generation) {
 		if (!model::stage_topology(song, *refreshed_generation)) {

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/instrument/audition_holds.h"
+#include "model/topology/drum_plays.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "project/record_store.h"
@@ -168,11 +169,38 @@ public:
 	[[nodiscard]] const deluge::project::DocDrum* doc() const;
 	/// @return The drum's record, to write. Precondition: bound, with an id.
 	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocDrum> writeDoc();
+	/// @brief [audio], or [interaction] with the render held off: the render plays @p plays from here on, as the track
+	///        table it takes publishes them (model::apply_plays).
+	void playFrom(const deluge::model::DrumPlays& plays) noexcept {
+		played_ = plays;
+#ifdef DELUGE_HOST
+		playsSeeded_ = true;
+#endif
+	}
+	/// @return [audio] What the render plays from this drum: the plays the last table it took carried, or its seed.
+	[[nodiscard]] const deluge::model::DrumPlays& played() const noexcept {
+#ifdef DELUGE_HOST
+		if (!playsSeeded_) {
+			deluge::note_plays_unseeded();
+		}
+#endif
+		return played_;
+	}
+	/// @brief [interaction] Seeds what the render plays from this drum with its record's plays, the render held off: a
+	///        drum the render reaches before any table names it (Song::adoptDrum) plays its record.
+	void seedPlayed();
 	/// @brief Takes what the engine plays from the drum's record (a non-audio drum's channel and note).
 	virtual void projectRecord() {}
 	/// The name a drum not yet bound holds (see setName); empty once its record has taken it.
 	std::string unbound_name_;
 
+private:
+	deluge::model::DrumPlays played_{}; ///< [audio] What the render plays: see played()
+#ifdef DELUGE_HOST
+	bool playsSeeded_{false}; ///< Whether played_ was ever set: a render read before is counted
+#endif
+
+public:
 	void recordNoteOnEarly(int32_t velocity, bool noteTailsAllowed);
 	void expressionEventPossiblyToRecord(ModelStackWithTimelineCounter* modelStack, int16_t newValue,
 	                                     int32_t expressionDimension, int32_t level);

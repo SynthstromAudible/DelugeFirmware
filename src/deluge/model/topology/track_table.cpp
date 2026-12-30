@@ -16,6 +16,7 @@
  */
 #include "model/topology/track_table.h"
 
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -34,6 +35,7 @@
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
+#include "model/topology/track_plays.h"
 #include "modulation/params/lane_publication.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
@@ -85,9 +87,9 @@ std::span<const InstanceView> TrackTable::of(const Output& output) const noexcep
 }
 
 namespace {
-/// [interaction] @p song's table, from its records and lists.
+/// [interaction] @p song's table, from its records and lists. Thread-mode work, in SDRAM: the render never builds one.
 /// @throws The allocator's exception when there is no room.
-[[nodiscard]] std::unique_ptr<TrackTable> build_table(::Song& song) {
+[[nodiscard]] [[gnu::noinline]] PLACE_SDRAM_TEXT std::unique_ptr<TrackTable> build_table(::Song& song) {
 	// Every clip either list holds, by id, so each instance's clip is found once per publish
 	std::vector<std::pair<uint32_t, Clip*>> clips;
 	clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
@@ -104,10 +106,12 @@ namespace {
 
 	auto table = std::make_unique<TrackTable>();
 	table->song = &song;
+	note_plays_built(song); // the plays below read every record written so far
 	table->tracks.reserve(static_cast<std::size_t>(song.getNumOutputs()));
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		const project::TrackId id{output->id().value_or(0)};
 		TrackEntry& track = table->tracks.emplace_back(TrackEntry{.id = id, .runtime = output});
+		track.plays = plays_from_records(song, *output);
 		const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
 		if (record == nullptr) {
 			continue; // an output the records do not hold yet holds no instance
@@ -116,10 +120,12 @@ namespace {
 			const auto& kit = static_cast<const ::Kit&>(*output);
 			track.rows.reserve(record->device.kit->rows.size());
 			track.row_ids.reserve(record->device.kit->rows.size());
+			track.row_plays.reserve(record->device.kit->rows.size());
 			for (const project::KitRow& row : record->device.kit->rows) {
 				if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
 					track.rows.push_back(drum);
 					track.row_ids.push_back(row.id);
+					track.row_plays.push_back(plays_from_records(*drum));
 				}
 			}
 		}
@@ -155,6 +161,7 @@ void publish_tracks(::Song& song) noexcept {
 		g_tracks.reserve_publish(table.get());
 		AudioExcludedSection section; // the render reads the slot: swap it with the render held off
 		g_tracks.publish(std::move(table));
+		apply_plays(*g_tracks.current()); // the render plays the table it reads from its next block
 #ifdef DELUGE_HOST
 		g_publishes.fetch_add(1, std::memory_order_relaxed);
 #endif
@@ -215,7 +222,9 @@ void take_staged_tracks(const ::Song& song) noexcept {
 	if (!g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
 		note_batch_part_declined();
 		note_topology_change(); // the next pass builds the table again
+		return;
 	}
+	apply_plays(*g_tracks.current());
 }
 
 void discard_staged_tracks() {
@@ -282,7 +291,9 @@ void discard_incoming_tracks() {
 void promote_incoming_tracks(const ::Song& song) noexcept {
 	// Not taken (none for @p song, or the last swap's table not yet retired): readers read the records until the next
 	// publish
-	(void)g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; });
+	if (g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
+		apply_plays(*g_tracks.current());
+	}
 }
 
 #ifdef DELUGE_HOST

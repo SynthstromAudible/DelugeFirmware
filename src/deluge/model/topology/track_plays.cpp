@@ -17,11 +17,15 @@
 #include "model/topology/track_plays.h"
 
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/drum_plays.h"
+#include "model/topology/output_plays.h"
+#include "model/topology/track_table.h"
 #include "processing/audio_output.h"
 #include "project/cv_mode.h"
 #include "project/doc_drum.h"
@@ -132,4 +136,35 @@ DrumPlays plays_from_records(const ::Drum& drum) {
 	return plays;
 }
 
+namespace {
+/// Whether an output's or a drum's record was written since the last table was built.
+std::atomic<bool> g_plays_written{false};
+} // namespace
+
+void note_plays_written() noexcept {
+	g_plays_written.store(true, std::memory_order_relaxed);
+}
+
+void note_plays_built(const ::Song& song) noexcept {
+	if (&song == currentSong) {
+		g_plays_written.store(false, std::memory_order_relaxed);
+	}
+}
+
+bool records_changed(const ::Song& song) noexcept {
+	return g_plays_written.load(std::memory_order_relaxed) && newest_tracks(song) != nullptr;
+}
+
 } // namespace deluge::model
+
+void Output::seedPlayed(::Song& song) {
+	const deluge::model::OutputPlays plays = deluge::model::plays_from_records(song, *this);
+	const AudioExcludedSection section; // the render may already reach the output
+	playFrom(plays);
+}
+
+void Drum::seedPlayed() {
+	const deluge::model::DrumPlays plays = deluge::model::plays_from_records(*this);
+	const AudioExcludedSection section; // the render may already reach the drum
+	playFrom(plays);
+}

@@ -41,13 +41,18 @@ RENDER_MODEL_READ = re.compile(r"^RENDER-MODEL-READ n=(\d+)$", re.MULTILINE)
 PLAYS_MISMATCH = re.compile(
     r"^PLAYS-RECORD-AUDIT \S+ mismatch=([1-9]\d*)", re.MULTILINE
 )
+# A render read of a track's or kit row's plays before anything set them (model/topology/track_plays.h)
+PLAYS_UNSEEDED = re.compile(r"^RENDER-PLAYS-UNSEEDED n=([1-9]\d*)$", re.MULTILINE)
 
 
 def harness_exit(stdout: str, code: int) -> int:
     """@p code, a run's DRV-EXIT, as the harness's own exit checks leave it: 3 where an otherwise passing run reported
-    a render read of the model or a value its records would play otherwise than the engine."""
+    a render read of the model, a value its records would play otherwise than the engine, or a render read of plays
+    nothing set."""
     model_reads = any(int(n) > 0 for n in RENDER_MODEL_READ.findall(stdout))
-    if code == 0 and (model_reads or PLAYS_MISMATCH.search(stdout)):
+    if code == 0 and (
+        model_reads or PLAYS_MISMATCH.search(stdout) or PLAYS_UNSEEDED.search(stdout)
+    ):
         return 3
     return code
 
