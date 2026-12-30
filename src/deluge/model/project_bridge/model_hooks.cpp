@@ -132,8 +132,13 @@ const char* span_site(deluge::project::ModelEdit kind) {
 
 } // namespace
 
-extern "C" bool deluge_model_edit_enter(uint8_t kind, [[maybe_unused]] const char* file,
-                                        [[maybe_unused]] uint32_t line) noexcept {
+#ifdef DELUGE_HOST
+extern "C" bool deluge_model_edit_enter(uint8_t kind, const char* file, uint32_t line) noexcept {
+#else
+extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
+	[[maybe_unused]] constexpr const char* file = nullptr; // the device keeps no site
+	[[maybe_unused]] constexpr uint32_t line = 0;
+#endif
 	g_editDepth++;
 	if (!deluge::bridge::holdsRender(static_cast<deluge::project::ModelEdit>(kind))) {
 		return false;

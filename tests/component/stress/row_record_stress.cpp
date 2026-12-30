@@ -80,7 +80,7 @@ void note_model_allocation() {
 
 // The held-edit timing model_hooks.cpp records: unmeasured here
 namespace deluge::playback {
-void MaskedSpan::record(const char*, uint32_t) {
+void MaskedSpan::record(const char*, uint32_t, const char*, uint32_t) {
 }
 uint64_t MaskedSpan::nowUs() {
 	return 0;

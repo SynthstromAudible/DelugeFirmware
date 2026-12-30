@@ -88,9 +88,9 @@ public:
 	/// One site's spans: a name, and for a site timed where it was opened, the source line that opened it.
 	struct Site {
 		const char* name; ///< a static name: a MoveSection's, "record-op" or "edit:records"
-		const char* file{
-		    nullptr}; ///< the site's source file (__builtin_FILE() where it opened), or null for a named one
-		uint32_t line{0};
+		/// The site's source file (__builtin_FILE() where it opened, on the host), or null for a named one.
+		const char* file{nullptr};
+		uint32_t line{0}; ///< the site's source line, beside its file
 		uint32_t longestUs;
 		uint32_t count;
 	};

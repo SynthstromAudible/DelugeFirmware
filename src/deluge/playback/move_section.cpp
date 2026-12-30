@@ -179,8 +179,7 @@ void MaskedSpan::forEachSite(void (*visit)(const Site&)) {
 void MaskedSpan::report() {
 	forEachSite([](const Site& site) {
 		if (site.file != nullptr) {
-			// A sited span is a record operation's or record hold's, whose names are short: the cap leaves the frame
-			// room
+			// A sited span (a record operation's or hold's) has a short name: the caps keep the frame in bounds.
 			playback_log::info("PM-SPAN site={site} longest_us={longest_us} count={count} at={at}:{line}"_f,
 			                   deluge::site::capped<24>(site.name), static_cast<unsigned>(site.longestUs),
 			                   static_cast<unsigned>(site.count), deluge::site::capped<64>(reportedFile(site.file)),

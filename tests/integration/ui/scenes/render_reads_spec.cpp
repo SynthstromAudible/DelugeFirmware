@@ -22,6 +22,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
+#include "model/project_bridge/media_pool.h"
 #include "model/song/song.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
@@ -152,6 +153,19 @@ describe render_reads("the render's reads of clip fields, clip lists and outputs
 		const deluge::RenderReads after = deluge::render_reads();
 		expect(at).not_().to_be_null();
 		expect(after.outputs - before.outputs).to_equal(0u);
+	});
+
+	it("reads an empty head as null", _ {
+		const deluge::bridge::OutputHead head;
+		const deluge::RenderReads before = deluge::render_reads();
+		Output* first = reinterpret_cast<Output*>(1);
+		{
+			const deluge::memory::RenderBlock on_render;
+			first = head.head();
+		}
+		const deluge::RenderReads after = deluge::render_reads();
+		expect(first).to_be_null();
+		expect(after.outputs - before.outputs).to_equal(1u);
 	});
 });
 // clang-format on
