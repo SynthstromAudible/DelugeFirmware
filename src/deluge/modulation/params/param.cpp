@@ -182,6 +182,8 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_KEOS_RING_RATE]           = "Keos ring rate",
 	    [LOCAL_KEOS_SUB_SHAPE]           = "Keos sub shp",
 	    [LOCAL_KEOS_KEY_FOLLOW]          = "Keos key fol",
+	    [LOCAL_KEOS_OCTAVE]              = "Keos oct",
+	    [LOCAL_KEOS_UNI_DRIFT]           = "Keos uni drf",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
 	    [GLOBAL_REVERB_AMOUNT]           = "Reverb amt",
@@ -361,6 +363,8 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_KEOS_RING_RATE] = STRING_FOR_PARAM_LOCAL_KEOS_RING_RATE,
 	    [LOCAL_KEOS_SUB_SHAPE] = STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE,
 	    [LOCAL_KEOS_KEY_FOLLOW] = STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW,
+	    [LOCAL_KEOS_OCTAVE] = STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE,
+	    [LOCAL_KEOS_UNI_DRIFT] = STRING_FOR_PARAM_LOCAL_KEOS_UNI_DRIFT,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
 	    [GLOBAL_REVERB_AMOUNT] = STRING_FOR_PARAM_GLOBAL_REVERB_AMOUNT,
@@ -899,6 +903,10 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 			return "keosSubShape";
 		case LOCAL_KEOS_KEY_FOLLOW:
 			return "keosKeyFollow";
+		case LOCAL_KEOS_OCTAVE:
+			return "keosOctave";
+		case LOCAL_KEOS_UNI_DRIFT:
+			return "keosUniDrift";
 		case LOCAL_KEOS_SUB_LEVEL:
 			return "keosSubLevel";
 		case LOCAL_KEOS_SUB_OCTAVE:

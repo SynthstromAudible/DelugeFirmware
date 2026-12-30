@@ -212,6 +212,14 @@ for i in range(2):
             ),
             Menu(
                 "patched_param::IntegerKeos",
+                "keosOctaveMenu",
+                ["{name}", "params::LOCAL_KEOS_OCTAVE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
                 "keosAirAmountMenu",
                 ["{name}", "params::LOCAL_KEOS_AIR_AMOUNT"],
                 None,
@@ -272,6 +280,14 @@ for i in range(2):
                 ["{name}", "params::LOCAL_KEOS_UNISON_HAAS"],
                 None,
                 name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosUniDriftMenu",
+                ["{name}", "params::LOCAL_KEOS_UNI_DRIFT"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_UNI_DRIFT",
                 available_when="Synth mode is KEOS",
             ),
             Menu(

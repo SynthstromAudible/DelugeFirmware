@@ -69,6 +69,7 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 
 	p.o1_shape = to511(pfv[params::LOCAL_KEOS_SHAPE_A]);
 	p.o1_level = to127(pfv[params::LOCAL_KEOS_LEVEL_A]);
+	p.o1_octave = (int8_t)pfv[params::LOCAL_KEOS_OCTAVE]; // already -2..+2
 	p.o1_pan = 64;
 
 	p.o1_fold = to127(pfv[params::LOCAL_KEOS_FOLD_A]);
@@ -94,6 +95,7 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 	p.uni_mix = to127(pfv[params::LOCAL_KEOS_UNISON_MIX]);
 	p.uni_detune = to127(pfv[params::LOCAL_KEOS_UNISON_DETUNE]);
 	p.uni_haas = to127(pfv[params::LOCAL_KEOS_UNISON_HAAS]);
+	p.uni_drift = to127(pfv[params::LOCAL_KEOS_UNI_DRIFT]); // centre (knob 25) = byte 63 = 0.8 Hz
 
 	// Neutral gates: the Deluge's envelope 0 × LOCAL_VOLUME is the amplitude
 	p.aenv_a = 0;
@@ -111,15 +113,14 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 /// float to Q31, clamped: the engine's output is about +-1 (its volume param caps it near 0.25, the exciter adds on
 /// top), and oscBuffer is Q31 full scale
 inline int32_t q31FromFloat(float x) {
-	if (x >= 1.0f) {
-		return 0x7FFFFFFF;
-	}
-	if (x <= -1.0f) {
-		return (int32_t)0x80000000;
-	}
-	float scaled = x * 2147483648.0f; // a x just under 1 can round up to 2^31 in float: guard the cast
+	// Scale first, then clamp the scaled value: two compares instead of three. A x just under 1 can round up to
+	// 2^31 in float, and x = -1 lands exactly on -2^31 (INT_MIN): both ends are guarded
+	float scaled = x * 2147483648.0f;
 	if (scaled >= 2147483648.0f) {
 		return 0x7FFFFFFF;
+	}
+	if (scaled <= -2147483648.0f) {
+		return (int32_t)0x80000000;
 	}
 	return (int32_t)scaled;
 }

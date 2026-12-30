@@ -276,6 +276,8 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_RING_RATE, 0); // unchanged (the engine skips what is off)
 	keosDefault(params::LOCAL_KEOS_SUB_SHAPE, 0);
 	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
+	keosDefault(params::LOCAL_KEOS_OCTAVE, 25);    // the osc is always audible: centre = 0 octaves = today's pitch
+	keosDefault(params::LOCAL_KEOS_UNI_DRIFT, 25); // centre = byte 63 = the legacy 0.8 Hz drift rate
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 }
@@ -514,6 +516,7 @@ constexpr KeosTagParam kKeosTagParams[] = {
     {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},   {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},
     {"keosFoldA", params::LOCAL_KEOS_FOLD_A},           {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},
     {"keosCutoff", params::LOCAL_KEOS_CUTOFF},          {"keosResonance", params::LOCAL_KEOS_RESONANCE},
+    {"keosOctave", params::LOCAL_KEOS_OCTAVE},          {"keosUniDrift", params::LOCAL_KEOS_UNI_DRIFT},
     {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
 };
 

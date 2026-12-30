@@ -947,6 +947,8 @@ Language english{
         {STRING_FOR_PARAM_LOCAL_KEOS_RING_RATE, "Ring rate"},
         {STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE, "Sub shape"},
         {STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW, "Key follow"},
+        {STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE, "Octave"},
+        {STRING_FOR_PARAM_LOCAL_KEOS_UNI_DRIFT, "Uni drift"},
         {STRING_FOR_PARAM_LOCAL_KEOS_SUB_LEVEL, "Sub level"},
         {STRING_FOR_PARAM_LOCAL_KEOS_SUB_OCTAVE, "Sub octave"},
         {STRING_FOR_PARAM_LOCAL_KEOS_FILTER_TYPE, "Filter type"},

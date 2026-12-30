@@ -148,6 +148,8 @@ enum Local : ParamType {
 	LOCAL_KEOS_RING_RATE,     ///< The ring's frequency, 0..127 mapping to 0.5 Hz .. 2 kHz (log)
 	LOCAL_KEOS_SUB_SHAPE,     ///< The sub's wavetable position, 0..5 — six equal regions of the knob
 	LOCAL_KEOS_KEY_FOLLOW,    ///< How much the played note opens the cutoff, 0..127 (max: +36 semitones at the top)
+	LOCAL_KEOS_OCTAVE,        ///< The main osc's octave shift: -2..+2, five regions of the knob (centre = 0)
+	LOCAL_KEOS_UNI_DRIFT,     ///< The unison copy's drift rate, ~0.05..13 Hz (log), 63 = the legacy 0.8 Hz
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,

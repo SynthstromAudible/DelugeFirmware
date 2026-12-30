@@ -540,7 +540,11 @@ void noteOff(KeosVoice* v) {
  * exactly what the Deluge's (L+R)/2 collapse produces, with the osc centre-panned. Both accumulate (+=), so the
  * caller zeroes the buffer first (a voice that ends mid-block leaves the tail silent). */
 template <bool kStereo>
-static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float* outA, float* outB) {
+// __restrict: the output buffers never alias the voice's state (every caller keeps them apart), so GCC can hold
+// the ~15 float state fields in registers instead of reloading them after every output store — the sample loop's
+// biggest single win.
+static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamples, float* __restrict outA,
+                       float* __restrict outB) {
 	if (!v->active || v->stage == ST_OFF)
 		return;
 	// A voice decayed to silence and held or sustained renders nothing: skip it (its state is frozen, and
@@ -555,6 +559,9 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 	// ---- per-block setup: everything the sample loop reads, computed once ----
 	const float f0 = g_freq[clampNote(v->note)];
 	const float inc1 = f0 * fm_exp2f((float)p.o1_octave) / fsf;
+	// the phase wrap: with the increment under 1 the phase stays under 2 (it's never negative), so a single
+	// -= 1.0f is exact; at or above 1 — octave +2 on top notes — the wrap takes the exact floor path instead
+	const bool wrap1 = inc1 < 1.0f;
 	const float sh1 = fm_clampf((float)p.o1_shape, 0.0f, 511.0f);
 	const WtSetup ws1 = wtSetup(sh1); // the shape is fixed for the block: hoist the table pair + lerp weight
 
@@ -563,18 +570,26 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 	const float fd1 = p.o1_drive ? 1.0f + (float)p.o1_drive * (3.0f / 127.0f) : 0.0f;
 	const float ra1 = fm_clampf((float)p.o1_ring_am * (1.0f / 127.0f), 0.0f, 1.0f);
 	const float ri1 = ra1 > 0.0f ? 0.5f * fm_exp2f((float)p.o1_ring_rt * (11.97f / 127.0f)) / fsf : 0.0f;
+	const bool wrapR = ri1 < 1.0f;
 
 	// the sub and the noise
 	const int so = clampI((int)p.sub_oct, -2, 0);
-	const float subInc = p.sub_lvl ? f0 * fm_exp2f((float)so) / fsf : 0.0f;
+	const bool subOn = p.sub_lvl != 0;
+	const float subInc = subOn ? f0 * fm_exp2f((float)so) / fsf : 0.0f;
+	const bool wrapS = subInc < 1.0f;
 	const float subGain = (float)p.sub_lvl * (0.5f / 127.0f);
 	const float subShp = 16.0f * (float)p.sub_shape;
 	const WtSetup wss = wtSetup(subShp);
+	const bool noiseOn = p.noise_lvl != 0;
 	const float nz = (float)p.noise_lvl * (0.5f / 127.0f);
 
 	// the levels and the output gain
 	const float lvl1 = (float)p.o1_level * (0.5f / 127.0f);
 	const float baseAmp = ((float)v->vel * (1.0f / 127.0f)) * ((float)p.volume * (0.25f / 127.0f));
+	// In steady state (SUS/HOLD) the amp envelope is frozen for the whole block — nothing steps it, and noteOff
+	// only happens between blocks — so the per-sample step is skipped and the amp is the block's constant
+	const bool envRuns = v->stage == ST_ATT || v->stage == ST_DEC || v->stage == ST_REL;
+	const float ampStatic = v->val * baseAmp;
 
 	// the filter's per-block constants
 	const float q = 0.5f + (float)p.filt_reso * (15.5f / 127.0f);
@@ -608,9 +623,14 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 	const float rd = (1.0f - sus) / (adsrTime(p.aenv_d, 0) * fsf);
 	const float rr = 1.0f / (adsrTime(p.aenv_r, 1) * fsf);
 	const float fsus = (float)p.fenv_s * (1.0f / 127.0f);
-	const float fra = 1.0f / (adsrTime(p.fenv_a, 0) * fsf);
-	const float frd = (1.0f - fsus) / (adsrTime(p.fenv_d, 0) * fsf);
-	const float frr = 1.0f / (adsrTime(p.fenv_r, 1) * fsf);
+	// the filter env's rates only matter while it moves the cutoff (fenvCutoffOn — never in the Deluge's patch,
+	// where the filter env was removed): skip the three exp2f's otherwise
+	float fra = 0.0f, frd = 0.0f, frr = 0.0f;
+	if (fenvCutoffOn) {
+		fra = 1.0f / (adsrTime(p.fenv_a, 0) * fsf);
+		frd = (1.0f - fsus) / (adsrTime(p.fenv_d, 0) * fsf);
+		frr = 1.0f / (adsrTime(p.fenv_r, 1) * fsf);
+	}
 
 	// the exciter's per-block constants: a high-pass taps the signal's top end (the crossover at TONE's
 	// height, 84..120 semitones), the tap is saturated by DRIVE and mixed back at AMT. Both bytes zero, the
@@ -635,10 +655,16 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 	// filter (so it is filtered and limited identically, for free). A clean parallel path — no character — which
 	// is what makes the mix read as an ensemble. MIX 0 skips the whole module: zero cost, bit-identical output.
 	const bool uniOn = p.uni_mix > 0;
-	const float uniInc = inc1 * fm_exp2f((float)p.uni_detune * (50.0f / 127.0f) * (1.0f / 1200.0f)); // 0..50 cents
+	const float uniInc =
+	    uniOn ? inc1 * fm_exp2f((float)p.uni_detune * (50.0f / 127.0f) * (1.0f / 1200.0f)) : 0.0f; // 0..50 cents
+	// the copy's phase wrap: the drift LFO swings the increment by +-0.4%, so the flag keeps a 1% margin — below
+	// it the effective increment stays under 1 and a single -= 1.0f is exact; above it, the floor path
+	const bool wrapU = uniInc < 0.99f;
 	const float uniGain = (float)p.uni_mix * (1.5f / 127.0f) * lvl1; // the copy up to 1.5x o1's level
 	const int uniDlyN = uniOn ? clampI((int)(fsf * (float)p.uni_haas * (0.001f / 127.0f)), 0, 47) : 0; // 0..1 ms
-	const float driftInc = 0.8f / fsf; // the drift LFO's rate, ~0.8 Hz: fast enough to hear it move
+	// the drift LFO's rate: ~0.05..13 Hz (log), byte 63 the legacy 0.8 Hz centre — exp2f(0) is exactly 1, so the
+	// centre reproduces the old hardcoded rate bit-exactly; only while the module runs
+	const float driftInc = uniOn ? 0.8f * fm_exp2f(((float)p.uni_drift - 63.0f) * (8.0f / 127.0f)) / fsf : 0.0f;
 
 	// the pan (the filter is mono)
 	float panBase = ((float)p.o1_pan - 64.0f) * (1.0f / 63.0f);
@@ -650,9 +676,17 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 
 	// ---- the sample loop ----
 	for (int i = 0; i < numSamples; i++) {
-		if (envStep(&v->val, &v->stage, ra, rd, rr, sus)) {
-			v->active = 0; // the voice is free for the next note
-			break;
+		// the amp envelope only moves in ATT/DEC/REL; in SUS/HOLD it's frozen for the block (envRuns above)
+		float amp;
+		if (envRuns) {
+			if (envStep(&v->val, &v->stage, ra, rd, rr, sus)) {
+				v->active = 0; // the voice is free for the next note
+				break;
+			}
+			amp = v->val * baseAmp;
+		}
+		else {
+			amp = ampStatic;
 		}
 		// the filter env only matters if it moves the cutoff; with it off (the Deluge's neutral patch) fval is
 		// dead, so don't step it
@@ -675,12 +709,10 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 			ca = (1.0f - gg * gg - gg * k) * ginv;
 			c2 = gg * ginv;
 		}
-		const float amp = v->val * baseAmp;
-
 		// the phase
 		float ph = v->ph1 + inc1;
 		if (ph >= 1.0f)
-			ph -= fm_floorf(ph);
+			ph -= wrap1 ? 1.0f : (float)(int)ph;
 		v->ph1 = ph;
 
 		float o1 = wtReadW(ws1, ph);
@@ -693,16 +725,16 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 		if (ra1 > 0.0f) {
 			float pr = v->phr1 + ri1;
 			if (pr >= 1.0f)
-				pr -= fm_floorf(pr);
+				pr -= wrapR ? 1.0f : (float)(int)pr;
 			v->phr1 = pr;
 			o1 *= 1.0f - ra1 + ra1 * fm_sin_turns(pr);
 		}
 
 		float uin = o1 * lvl1;
-		if (p.sub_lvl) {
+		if (subOn) {
 			float phs = v->phs + subInc;
 			if (phs >= 1.0f)
-				phs -= fm_floorf(phs);
+				phs -= wrapS ? 1.0f : (float)(int)phs;
 			v->phs = phs;
 			uin += wtReadW(wss, phs) * subGain;
 		}
@@ -714,14 +746,15 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 			if (v->uniLfo >= 1.0f)
 				v->uniLfo -= 1.0f;
 			float pu = v->phU + uniInc * (1.0f + 0.004f * fm_sin_turns(v->uniLfo));
-			pu -= fm_floorf(pu);
+			if (pu >= 1.0f)
+				pu -= wrapU ? 1.0f : (float)(int)pu;
 			v->phU = pu;
 			float su = wtReadW(ws1, pu);
 			v->uniDly[v->uniDlyIdx] = su;
 			uin += v->uniDly[(v->uniDlyIdx + 48 - uniDlyN) % 48] * uniGain;
 			v->uniDlyIdx = (uint8_t)((v->uniDlyIdx + 1) % 48);
 		}
-		if (p.noise_lvl) {
+		if (noiseOn) {
 			uint32_t r = v->lfsr;
 			r ^= r << 13;
 			r ^= r >> 17;

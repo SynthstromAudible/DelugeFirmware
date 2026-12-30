@@ -40,6 +40,7 @@ keos::KeosParams neutral() {
 	p.fenv_s = 127;
 	p.fenv_r = 60;
 	p.volume = 100;
+	p.uni_drift = 63; // the legacy 0.8 Hz drift centre: a zeroed byte would now mean ~0.05 Hz
 	return p;
 }
 
@@ -348,6 +349,44 @@ TEST(KeosEngine, thePseudoUnisonKnobsEachDoSomething) {
 	for (size_t i = 0; identical && i < lo.size(); i++)
 		identical = lo[i] == lz[i];
 	CHECK(identical);
+}
+
+TEST(KeosEngine, theDriftKnobChangesTheUniMotion) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	base.uni_mix = 90;
+	base.uni_detune = 40;
+	base.uni_haas = 30;
+	// neutral() pins uni_drift = 63 (the legacy 0.8 Hz centre); sweep the knob to both ends. The modulation is
+	// only +-0.4%, but at a high note the copy's phase swing over the render is radian-scale — clearly audible
+	keos::KeosParams slow = base;
+	slow.uni_drift = 0; // ~0.05 Hz: the copy barely drifts over the render
+	std::vector<float> lSlow, rSlow;
+	renderNote(slow, 96, 100, 16, &lSlow, &rSlow);
+	keos::KeosParams fast = base;
+	fast.uni_drift = 127; // ~13 Hz: the copy drifts through full swings many times over
+	std::vector<float> lFast, rFast;
+	float peak = renderNote(fast, 96, 100, 16, &lFast, &rFast);
+	CHECK(meanAbsDiff(lSlow, lFast) > 0.005);
+	CHECK(peak > 0.0f && peak <= 1.5f); // bounded
+}
+
+TEST(KeosEngine, theOctaveKnobMovesThePitch) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	std::vector<float> lA, rA, lB, rB;
+	renderNote(base, 60, 100, 8, &lA, &rA);
+	base.o1_octave = -1;
+	renderNote(base, 60, 100, 8, &lB, &rB);
+	// an octave down is a clearly different, darker sound
+	CHECK(meanAbsDiff(lA, lB) > 0.01);
+	CHECK(brightness(lB) < brightness(lA));
+	// the extreme: +2 octaves on the top note — inc1 >= 1, so the phase wrap takes its exact slow (floor) path
+	keos::KeosParams up = neutral();
+	up.o1_octave = 2;
+	std::vector<float> lC, rC;
+	float peak = renderNote(up, 127, 100, 8, &lC, &rC);
+	CHECK(peak > 0.0f && peak <= 1.5f); // bounded and finite
 }
 
 TEST(KeosEngine, theRingModulatorChangesTheOutput) {

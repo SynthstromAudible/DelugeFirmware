@@ -57,6 +57,7 @@ struct KeosParams {
 	uint8_t uni_mix;    // 0..127: the copy's level, up to 1.5x o1's (0 off)
 	uint8_t uni_detune; // 0..127: the copy's static detune, 0..50 cents
 	uint8_t uni_haas;   // 0..127: the copy's Haas delay, 0..1 ms (0 undelayed)
+	uint8_t uni_drift;  // 0..127: the drift LFO's rate, ~0.05..13 Hz (log); 63 the legacy 0.8 Hz centre
 };
 
 /// One note's persistent state. The render writes the phases, the feedback register and the filters' state
