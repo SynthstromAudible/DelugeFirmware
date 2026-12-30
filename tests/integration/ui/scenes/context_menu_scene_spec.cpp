@@ -17,6 +17,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
 #include "ports/host_ports.h"
 #include "ports/menu_view_of.h"
 #include "ports/shell_action_dispatch.h"
@@ -57,6 +58,8 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "fakes.h"
+#include "project/capture_stores.h"
+
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/context_menu_printer.h"
 
@@ -248,8 +251,8 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		model.scale.key.mode = deluge::test::preset_steps("dorian");
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed
-			model.settings.write()->disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: the current one
-			model.settings.write()->disabled_scales.add(deluge::test::preset("lydian"));
+			model.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(model))->disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: the current one
+			model.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(model))->disabled_scales.add(deluge::test::preset("lydian"));
 		}
 		MenuContext ctx{};
 		ctx.model = &model;

@@ -7,6 +7,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
@@ -16,13 +17,12 @@
 #include "model/song/song.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 import std.compat;
 
 namespace deluge::edits {
 
 std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	Clip* clip = ctx.song.clipForId(address_.clip_id);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
@@ -41,7 +41,7 @@ std::expected<Inverse, Error> ClearClip::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ClearArea::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, project::ClipId{address_.clip_id});
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
@@ -53,7 +53,7 @@ std::expected<Inverse, Error> ClearArea::apply(Context& ctx) {
 }
 
 std::expected<Inverse, Error> ClearRowArea::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
 	if (!target) {
 		return std::unexpected(Error::BUG);

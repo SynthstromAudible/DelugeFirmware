@@ -8,6 +8,7 @@ public_include_dirs = ["."]
 deps = [
     "deluge_app",
     "scenes",
+    "project",
     "contract",
     "containers",
     "concurrency",

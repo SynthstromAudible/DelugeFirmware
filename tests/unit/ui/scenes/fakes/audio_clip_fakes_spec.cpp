@@ -10,6 +10,7 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_macros.h"
@@ -104,9 +105,10 @@ struct AudioClipHost {
 	Ports ports = host.ports();
 	AudioClipHost() {
 		model.clip_structure.getOrCreate(kClipId).fields.loop_length = kLoopLength;
-		(void)(*model.output_structure.write(kTrackId));
-		model.settings.write()->clock_scale = 2;
-		model.settings.write()->sync_scaling.offset_from_bpm = -1; // one bar is 96 << 1 = 192 ticks
+		(void)(*model.output_structure.write(kTrackId, deluge::project::kUnrecorded));
+		model.settings.write(deluge::project::kUnrecorded)->clock_scale = 2;
+		model.settings.write(deluge::project::kUnrecorded)->sync_scaling.offset_from_bpm =
+		    -1; // one bar is 96 << 1 = 192 ticks
 		host.clips.audio_clips[kClipId] = AudioClipFact{.track_id = kTrackId, .max_zoom = 24};
 		host.clips.samples = {0, 1000};
 		host.clips.navigation = ClipNavigation{.x_scroll = 0, .x_zoom = 24};

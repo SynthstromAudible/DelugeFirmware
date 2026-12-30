@@ -17,6 +17,7 @@
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "model/edits/write_recorder.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
@@ -220,7 +221,8 @@ struct Rig {
 ///        offset and its own offset), ascending by position; none where the song holds no such lane.
 inline std::vector<deluge::project::ParamNode> nodes_of(const deluge::project::ParamAddress& address) {
 	std::vector<deluge::project::ParamNode> out;
-	if (const deluge::project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
+	if (const deluge::project::DocAutoParam* lane =
+	        currentSong->project.resolve_param(address, deluge::edits::recorder())) {
 		const int32_t baseline = deluge::project::baseline_for(currentSong->project, address);
 		for (const deluge::project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back({.pos = node.pos,

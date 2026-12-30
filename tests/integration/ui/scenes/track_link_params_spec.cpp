@@ -9,6 +9,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_stack.h"
@@ -20,6 +21,7 @@
 #include "ports/knob_focus.h"
 #include "ports/session_root.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
@@ -74,7 +76,9 @@ Loaded open(const std::vector<std::string>& clips) {
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -89,20 +93,20 @@ bool turn(const project::ParamAddress& address, int32_t value) {
 
 /// The value @p address holds: its lane's clip value over its owner's baseline, unclamped; none without a lane.
 std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? std::optional{project::clip_value(project::baseline_for(song.project, address), *lane)}
 	                       : std::nullopt;
 }
 
 int64_t offset_of(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? lane->clip_offset : -1;
 }
 
 /// Each node's offset in @p address's lane.
 std::vector<int64_t> nodes_of(Song& song, const project::ParamAddress& address) {
 	std::vector<int64_t> out;
-	if (const project::DocAutoParam* lane = song.project.resolveParam(address)) {
+	if (const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder())) {
 		for (const project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back(node.offset());
 		}
@@ -480,7 +484,7 @@ describe track_link_params("Track Link (params)", ${
 		expect(turn(first, 0x10000000)).to_be_true();
 		end_step();
 		// Clip 3 is past the range: its offset alone holds what it can't play
-		project::DocAutoParam* far = song.project.resolveParam(third);
+		project::DocAutoParam* far = song.project.resolve_param(third, deluge::edits::recorder());
 		expect(far).not_().to_be_null();
 		if (far == nullptr) {
 			return;

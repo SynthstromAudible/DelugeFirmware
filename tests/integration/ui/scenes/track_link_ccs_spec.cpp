@@ -6,6 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -14,6 +15,7 @@
 #include "ports/host_ports.h"
 #include "ports/session_root.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
@@ -81,7 +83,9 @@ MidiSong open() {
 	loaded.owner = project::OwnerId::instrument(*loaded.midi->id());
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		loaded.song->project.output_structure.write(*loaded.midi->id())->track_link = true;
+		loaded.song->project.output_structure
+		    .write(*loaded.midi->id(), deluge::edits::sink<deluge::project::OutputRecords>(loaded.song->project))
+		    ->track_link = true;
 	}
 	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;

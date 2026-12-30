@@ -34,6 +34,7 @@
 #include "effects/words.h"
 #include "fakes.h"
 #include "io/midi/learned_midi.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
@@ -120,6 +121,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "storage/storage_manager.h"
 
 #include "support/fake_host_rig.h"
@@ -640,7 +642,8 @@ struct FakeKnobs {
 	FakeKnobs() {
 		fakes.hold_synth(deluge::instruments::classic::SoundState{});
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		deluge::project::DocOutput& output = (*fakes.model.output_structure.write(spec::FakeHostRig::kSynthOutputId));
+		deluge::project::DocOutput& output = (*fakes.model.output_structure.write(
+		    spec::FakeHostRig::kSynthOutputId, deluge::edits::sink<deluge::project::OutputRecords>(fakes.model)));
 		output.mod_knob_mode = 1;
 		output.controls.write() = {
 		    {.control = {.button = 1, .knob = 1},
@@ -765,7 +768,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		const uint8_t mode = f.instrument->modKnobMode;
 		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		deluge::project::DocOutput* record = f.song->project.output_structure.writable(*f.instrument->id());
+		deluge::project::DocOutput* record = f.song->project.output_structure.writable(*f.instrument->id(), deluge::edits::sink<deluge::project::OutputRecords>(f.song->project));
 		expect(record).not_().to_be_null();
 		if (record == nullptr) {
 			return;
@@ -1638,7 +1641,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		playbackHandler.playbackState = state;
 		f.clip->armedForRecording = armed;
 
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(stutter);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(stutter, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -1676,7 +1679,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), c.ctx);
 			deluge::modulation::applyRecordEvents(*f.song); // the render's next block writes the recorded value
 			deluge::modulation::commitBeforeJob(*f.song);   // and the next job's commit carries it into the model
-			return automation_of(f.song->project.resolveParam(stutter));
+			return automation_of(f.song->project.resolve_param(stutter, deluge::edits::recorder()));
 		};
 		const Automation recorded = turn(false, 1000);
 		const Automation deleted = turn(true, 2000);
@@ -1769,7 +1772,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		playbackHandler.playbackState = state;
 		f.clip->armedForRecording = armed;
 
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(stutter);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(stutter, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -1807,7 +1810,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.set_mod_region(24, 24);
 		DirectCtx c{1000};
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), c.ctx);
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -1885,7 +1888,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.set_mod_region(0, 24);
 		DirectCtx c{1000};
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
-		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_false();
+		expect(f.song->project.resolve_param(pan, deluge::edits::recorder())->nodes().empty()).to_be_false();
 
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
@@ -1900,14 +1903,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			ShiftCtx() : ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		(void)rig.knobs.handle(push, shifted.ctx);
-		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_true();
+		expect(f.song->project.resolve_param(pan, deluge::edits::recorder())->nodes().empty()).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
 		if (action != nullptr) {
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_false();
+		expect(f.song->project.resolve_param(pan, deluge::edits::recorder())->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);

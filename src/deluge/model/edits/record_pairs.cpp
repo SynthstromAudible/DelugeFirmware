@@ -18,6 +18,7 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/containers.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_note_row.h"
@@ -34,7 +35,7 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
+#include "project/unrecorded.h"
 #include "util/exceptions.h"
 
 import std.compat;
@@ -151,7 +152,7 @@ template <class S>
 		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
 		// A record the revert leaves as it found it (a step's other record already put it there) holds nothing for
 		// the way back
-		if (now == settled || (now && settled && project::VersionCapture::same_record<S>(*now, *settled))) {
+		if (now == settled || (now && settled && project::same_record<S>(*now, *settled))) {
 			continue;
 		}
 		out.push_back({.key = pair.key, .before = std::move(now), .after = std::move(settled)});
@@ -460,7 +461,7 @@ void RecordPairs::end_baselines(const project::Baselines& from, project::Baselin
 		const project::Shared<project::DocBaselines> now =
 		    into.by_owner.contains(pair.key) ? into.by_owner.version(pair.key) : from.by_owner.version(pair.key);
 		if (std::optional<project::Shared<project::DocBaselines>> back = outcome(pair.before, pair.after, now)) {
-			into.by_owner.restore(pair.key, std::move(*back));
+			into.by_owner.restore(pair.key, std::move(*back), project::kUnrecorded);
 		}
 	}
 }

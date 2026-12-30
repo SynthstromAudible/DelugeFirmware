@@ -19,12 +19,14 @@
 
 #include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
+#include "model/edits/write_recorder.h"
 #include "model/sample/sample_controls.h"
 #include "model/sample/sample_holder_for_clip.h"
 #include "model/sample/sample_playback_guide.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "project/audio_clip_structure.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/record_store.h"
 #include "storage/audio/audio_load_context.h"
@@ -224,8 +226,9 @@ public:
 	/// @brief A write of this clip's record: an Edit's write unless a scope is open already (a load's, an undo's).
 	class DocWrite {
 	public:
-		DocWrite(deluge::project::AudioClipStructure& store, uint32_t id)
-		    : scope_{deluge::project::LaneWrite::Edit}, writer_{store.write(id)} {}
+		DocWrite(deluge::project::AudioClipStructure& store, uint32_t id, const deluge::project::Song& model)
+		    : scope_{deluge::project::LaneWrite::Edit},
+		      writer_{store.write(id, deluge::edits::sink<deluge::project::AudioClipRecords>(model))} {}
 		[[nodiscard]] deluge::project::DocAudioClip* operator->() const { return writer_.operator->(); }
 		[[nodiscard]] deluge::project::DocAudioClip& operator*() const { return *writer_; }
 
@@ -241,7 +244,7 @@ public:
 	}
 	/// @return A write of this clip's descriptor record. @pre The clip is bound: its record is made with it (the
 	///         ctor) and goes with it (the dtor), so a bound clip's write finds it.
-	[[nodiscard]] DocWrite docWrite() { return DocWrite{*audioClips_, id()}; }
+	[[nodiscard]] DocWrite docWrite() { return DocWrite{*audioClips_, id(), *model_}; }
 
 	/// @brief The project's audio clip records, this clip's under its durable id: a versioned record (an undo step
 	///        holds its versions), made in the AudioClip ctor (as the Clip base ctor binds `docClip_`) and erased in

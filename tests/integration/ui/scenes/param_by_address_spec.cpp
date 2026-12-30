@@ -17,6 +17,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/lane_owner.h"
@@ -107,7 +108,7 @@ bool lands(Song& song, const ParamAddress& address) {
 	if (set(song, address, wanted) != Error::NONE || engine_value(song, address) != wanted) {
 		return false;
 	}
-	const deluge::project::DocAutoParam* record = song.project.resolveParam(address);
+	const deluge::project::DocAutoParam* record = song.project.resolve_param(address, deluge::edits::recorder());
 	return record == nullptr || base_value(deluge::project::baseline_for(song.project, address), *record) == wanted;
 }
 
@@ -301,7 +302,7 @@ describe param_by_address("a param set by its address", ${
 		playbackHandler.playbackState = state;
 		f.clip->armedForRecording = armed;
 		expect(error).to_equal(Error::NONE);
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -313,7 +314,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, f.clip->id());
 		expect(set(*f.song, lpf, 0x18000000, 0, 48)).to_equal(Error::NONE); // a region: automation
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -321,7 +322,7 @@ describe param_by_address("a param set by its address", ${
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::DeleteParamAutomation clear{lpf};
 		expect(deluge::edits::apply(ctx, clear)).to_equal(Error::NONE);
-		expect(f.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+		expect(f.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 	});
 
 	// #5425's layered editing: a clear reveals the clip value under the curve (here kClip, which the region writes over

@@ -5,6 +5,7 @@
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/source_constants.h"
+#include "model/edits/write_recorder.h"
 #include "ports/host_ports.h"
 #include "ports/menu_view_of.h"
 #include "project/clip_address.h"
@@ -113,21 +114,21 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		audio.song->setCurrentClip(audio.clip);
 		const deluge::project::ParamAddress lpf = audio_lpf(audio);
 		expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
-		expect(audio.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
+		expect(audio.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::ports::host_ports().clip_writes->clear_clip(deluge::project::ClipAddress{audio.clip->id()},
 		                                                              /*clear_automation=*/true,
 		                                                              /*clear_sequence_and_mpe=*/false))
 		    .to_be_true();
-		expect(audio.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+		expect(audio.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
 		if (action != nullptr) {
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(audio.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
+		expect(audio.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		deluge::app::take_down_uis();
 		deluge::test::make_current(saved);

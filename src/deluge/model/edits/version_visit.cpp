@@ -25,12 +25,14 @@
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
+
+import deluge.project.transaction;
 
 namespace deluge::edits {
 
@@ -67,12 +69,14 @@ Error VersionVisit::write(Context& ctx, Edit& edit) {
 	project::CapturedVersions captured;
 	Error error = Error::NONE;
 	{
-		project::VersionCapture frame{ctx.model};
+		project::Transaction transaction{ctx.model};
 		{
+			const RecordInto recording = RecordInto::nested(transaction);
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			const InTransaction in{ctx, &transaction};
 			error = edit.apply(ctx);
 		}
-		captured = frame.take();
+		captured = transaction.take();
 	}
 	if (!captured.empty()) {
 		record_pairs(*held_, ctx.song, std::move(captured));
@@ -94,9 +98,12 @@ Error VersionVisit::noting(::Song& song, const std::function<Error()>& fn) {
 	if (!is_open()) {
 		return Error::UNSPECIFIED;
 	}
-	project::VersionCapture frame{song.project};
-	const Error error = fn();
-	project::CapturedVersions captured = frame.take();
+	project::Transaction transaction{song.project};
+	const Error error = [&] {
+		const RecordInto recording = RecordInto::nested(transaction);
+		return fn();
+	}();
+	project::CapturedVersions captured = transaction.take();
 	if (!captured.empty()) {
 		record_pairs(*held_, song, std::move(captured));
 	}

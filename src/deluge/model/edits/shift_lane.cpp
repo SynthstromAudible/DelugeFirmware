@@ -4,17 +4,17 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "project/owner_key.h"
 #include "project/param_edit.h"
-#include "project/version_capture.h"
 
 import std.compat;
 
 namespace deluge::edits {
 
 std::expected<Inverse, Error> ShiftLane::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lane, not its set
+	const ParamStoresShield sets{ctx.model}; // the step holds the lane, not its set
 	project::DocAutoParam* lane = lane_at(ctx.song, address_);
 	if (lane == nullptr) {
 		return std::unexpected(Error::UNSPECIFIED);

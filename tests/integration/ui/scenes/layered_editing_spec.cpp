@@ -54,7 +54,6 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
-#include "project/version_capture.h"
 #include "storage/document_format.h"
 #include "support/lane_stacks.h"
 #include "ui/controls/facts.h"
@@ -74,8 +73,10 @@
 #include "instruments/classic/cables.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
 #include "project/instrument_slot.h"
@@ -158,7 +159,7 @@ project::ParamAddress set_of(const Loaded& loaded, const Clip* clip) {
 void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, const std::vector<Node>& nodes) {
 	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
-	project::DocAutoParam* lane = song.project.resolveParam(address);
+	project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	if (lane == nullptr) {
 		return;
 	}
@@ -176,7 +177,7 @@ void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, 
 }
 
 const project::DocAutoParam* lane_at(Song& song, const project::ParamAddress& address) {
-	return song.project.resolveParam(address);
+	return song.project.resolve_param(address, deluge::edits::recorder());
 }
 
 std::optional<int64_t> clip_value_of(Song& song, const project::ParamAddress& address) {
@@ -295,7 +296,9 @@ bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -740,7 +743,7 @@ describe layered_editing("Layered editing", ${
 			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, 0)).to_be_true();
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100});
+				project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100}, deluge::edits::recorder());
 			}
 			deluge::model::follow_baselines(song, loaded.owner);
 			seed(song, route, 125, {{0, 20}});

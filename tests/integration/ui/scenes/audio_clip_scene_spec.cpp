@@ -35,6 +35,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/preview_scope.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/sample/sample_recorder.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -46,7 +47,6 @@
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
-#include "project/version_capture.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/flash_storage.h"
 #include "support/card_access.h"
@@ -91,6 +91,7 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.project.transaction;
 
 using deluge::ui::gfx::Color;
 
@@ -718,12 +719,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			r.f.clip->setSampleFilePath(before.c_str());
 		}
-		deluge::project::VersionCapture frame{r.f.song->project};
+		deluge::project::Transaction transaction{r.f.song->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
 			r.f.clip->setSampleFilePath("SAMPLES/OTHER.WAV");
 		}
-		const deluge::edits::RecordPairs step{frame.take(), r.f.song};
+		const deluge::edits::RecordPairs step{transaction.take(), r.f.song};
 		std::vector<std::string> files;
 		step.files_needed(files);
 		expect(files).to_equal(std::vector<std::string>{before});
@@ -739,12 +741,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		Rig r;
 		r.reseed(Sentinel{});
 		const int16_t transpose = r.f.clip->doc()->transpose;
-		deluge::project::VersionCapture frame{r.f.song->project};
+		deluge::project::Transaction transaction{r.f.song->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Edit};
 			r.f.clip->setSampleTranspose(transpose + 3);
 		}
-		deluge::edits::RecordPairs step{frame.take(), r.f.song};
+		deluge::edits::RecordPairs step{transaction.take(), r.f.song};
 		{
 			// What a linear record's arming writes, in no step
 			const deluge::project::LaneWriteScope runtime{deluge::project::LaneWrite::Runtime};

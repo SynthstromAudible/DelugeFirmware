@@ -8,6 +8,7 @@
 #include "plugin/types/voice_priority.h"
 #include "project/arp_record.h"
 #include "project/audio_input.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/clip_values.h"
 #include "project/cv_mode.h"
@@ -30,6 +31,7 @@
 #include "project/song.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 #include "serialization/tree.h"
 
 import std.compat;
@@ -260,7 +262,7 @@ std::optional<Value> read_song(const Song& song, std::string_view path) {
 	return std::nullopt;
 }
 
-void write_song(Song& song, std::string_view path, int32_t v) {
+void write_song(Song& song, std::string_view path, int32_t v, Recorder by) {
 	// The record is written only where the value changes it: a write that changes nothing makes no step
 	SongSettings after = *song.settings.get();
 	ReverbSettings& r = after.reverb;
@@ -315,7 +317,7 @@ void write_song(Song& song, std::string_view path, int32_t v) {
 		}
 	}
 	if (after != *song.settings.get()) {
-		*song.settings.write() = std::move(after);
+		*song.settings.write(by.sink<SongSettingsRecord>(song)) = std::move(after);
 	}
 }
 
@@ -542,26 +544,26 @@ static_assert(plugin::mappings_are_valid(kSoundRoutingTable));
 
 /// The output record @p id of @p song: to read from a const song; to write in place from a mutable one (the write is
 /// noted, and the pointer is good for that write alone).
-const DocOutput* output_record(const Song& song, uint32_t id) {
+const DocOutput* output_record(const Song& song, uint32_t id, Recorder /*by*/) {
 	return song.output_structure.find(id);
 }
-DocOutput* output_record(Song& song, uint32_t id) {
-	return song.output_structure.writable(id);
+DocOutput* output_record(Song& song, uint32_t id, Recorder by) {
+	return song.output_structure.writable(id, by.sink<OutputRecords>(song));
 }
 /// @copydoc output_record
-const DocDrum* drum_record(const Song& song, uint32_t id) {
+const DocDrum* drum_record(const Song& song, uint32_t id, Recorder /*by*/) {
 	return song.drum_structure.find(id);
 }
-DocDrum* drum_record(Song& song, uint32_t id) {
-	return song.drum_structure.writable(id);
+DocDrum* drum_record(Song& song, uint32_t id, Recorder by) {
+	return song.drum_structure.writable(id, by.sink<DrumRecords>(song));
 }
 
 /// The routing record @p owner names: a synth track's or a sound kit row's, or nullptr where it has no instrument.
 template <class SongT>
-auto* routing_of(SongT& song, const SettingOwner& owner) {
-	using Routing = decltype(&payload_of(output_record(song, 0)->instrument)->routing);
+auto* routing_of(SongT& song, const SettingOwner& owner, Recorder by) {
+	using Routing = decltype(&payload_of(output_record(song, 0, by)->instrument)->routing);
 	if (const auto* track = std::get_if<TrackAddress>(&owner)) {
-		auto* output = output_record(song, track->output_id);
+		auto* output = output_record(song, track->output_id, by);
 		if (output == nullptr) {
 			return static_cast<Routing>(nullptr);
 		}
@@ -569,7 +571,7 @@ auto* routing_of(SongT& song, const SettingOwner& owner) {
 		return slot.has_value() ? static_cast<Routing>(&slot->routing) : nullptr;
 	}
 	if (const auto* lane = std::get_if<LaneAddress>(&owner)) {
-		auto* drum = drum_record(song, lane->drum_id);
+		auto* drum = drum_record(song, lane->drum_id, by);
 		if (drum == nullptr) {
 			return static_cast<Routing>(nullptr);
 		}
@@ -816,24 +818,24 @@ bool is_arp_group(SettingGroupId group) {
 
 /// @brief Notes the clip @p address names before a write of its fields (Song::note_clip_fields): a clip setting, a
 ///        clip value or a clip's arp. Other owners' records note themselves.
-void note_clip_owner(const Song& song, const SettingAddress& address) {
+void note_clip_owner(const Song& song, const SettingAddress& address, Recorder by) {
 	const bool clip_group = address.group == SettingGroupId::CLIP || address.group == SettingGroupId::CLIP_VALUES
 	                        || address.group == SettingGroupId::CLIP_ARP;
 	if (const auto* clip = std::get_if<ClipAddress>(&address.owner); clip_group && clip != nullptr) {
-		song.note_clip_fields(ClipId{clip->clip_id});
+		song.note_clip_fields(ClipId{clip->clip_id}, by);
 	}
 }
 
 /// The slot of the arp record @p address names (empty until one is recorded); nullptr when the owner does not resolve.
 template <class SongT>
-auto* arp_record_of(SongT& song, const SettingAddress& address) {
+auto* arp_record_of(SongT& song, const SettingAddress& address, Recorder by) {
 	if (address.group == SettingGroupId::CLIP_ARP) {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
 		auto* record = clip != nullptr ? song.clip_structure.find(clip->clip_id) : nullptr;
 		return record != nullptr ? &record->fields.values.arp : nullptr;
 	}
 	const auto* lane = std::get_if<LaneAddress>(&address.owner);
-	auto* drum = lane != nullptr ? drum_record(song, lane->drum_id) : nullptr;
+	auto* drum = lane != nullptr ? drum_record(song, lane->drum_id, by) : nullptr;
 	return drum != nullptr ? &payload_of(drum->arp) : nullptr;
 }
 
@@ -896,21 +898,22 @@ void write_arp(ArpRecord& record, std::string_view path, const Value& value) {
 } // namespace menu_tables
 } // namespace
 
-SettingRecordSnapshot snapshot_setting_record(Song& song, const SettingAddress& address) {
+SettingRecordSnapshot snapshot_setting_record(Song& song, const SettingAddress& address, Recorder by) {
 	if (address.group == SettingGroupId::SOUND_ROUTING) {
-		const SoundRouting* routing = routing_of(song, address.owner);
+		const SoundRouting* routing = routing_of(song, address.owner, by);
 		return routing != nullptr ? SettingRecordSnapshot{.routing = *routing} : SettingRecordSnapshot{};
 	}
 	if (!is_arp_group(address.group)) {
 		return {};
 	}
-	const std::optional<ArpRecord>* record = arp_record_of(song, address);
+	const std::optional<ArpRecord>* record = arp_record_of(song, address, by);
 	return record != nullptr ? SettingRecordSnapshot{.arp = *record} : SettingRecordSnapshot{};
 }
 
-bool restore_setting_record(Song& song, const SettingAddress& address, const SettingRecordSnapshot& snapshot) {
+bool restore_setting_record(Song& song, const SettingAddress& address, const SettingRecordSnapshot& snapshot,
+                            Recorder by) {
 	if (snapshot.routing && address.group == SettingGroupId::SOUND_ROUTING) {
-		SoundRouting* routing = routing_of(song, address.owner);
+		SoundRouting* routing = routing_of(song, address.owner, by);
 		if (routing == nullptr) {
 			return false;
 		}
@@ -920,11 +923,11 @@ bool restore_setting_record(Song& song, const SettingAddress& address, const Set
 	if (!snapshot.arp || !is_arp_group(address.group)) {
 		return false;
 	}
-	std::optional<ArpRecord>* record = arp_record_of(song, address);
+	std::optional<ArpRecord>* record = arp_record_of(song, address, by);
 	if (record == nullptr) {
 		return false;
 	}
-	note_clip_owner(song, address);
+	note_clip_owner(song, address, by);
 	*record = *snapshot.arp;
 	return true;
 }
@@ -1029,11 +1032,11 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 	}
 	case SettingGroupId::CLIP_ARP:
 	case SettingGroupId::LANE_ARP: {
-		const std::optional<ArpRecord>* record = arp_record_of(song, address);
+		const std::optional<ArpRecord>* record = arp_record_of(song, address, kUnrecorded);
 		return record != nullptr ? read_arp(record->value_or(ArpRecord{}), path) : std::nullopt;
 	}
 	case SettingGroupId::SOUND_ROUTING: {
-		const SoundRouting* routing = routing_of(song, address.owner);
+		const SoundRouting* routing = routing_of(song, address.owner, kUnrecorded);
 		return routing != nullptr ? read_routing(*routing, path) : std::nullopt;
 	}
 	case SettingGroupId::DEVICE:
@@ -1042,7 +1045,74 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 	return std::nullopt;
 }
 
-bool write_setting(Song& song, const SettingAddress& address, std::string_view path, const Value& value) {
+namespace {
+
+/// The output record of the track @p address names, to write (noted first by @p by), or nullptr.
+DocOutput* track_output(Song& song, const SettingAddress& address, Recorder by) {
+	const auto* track = std::get_if<TrackAddress>(&address.owner);
+	return track != nullptr ? song.output_structure.writable(track->output_id, by.sink<OutputRecords>(song)) : nullptr;
+}
+
+/// Writes @p value at @p path of the note row @p address names; false where none resolves or the value is refused.
+bool write_note_row_setting(Song& song, const SettingAddress& address, std::string_view path, const Value& value,
+                            int32_t v) {
+	const auto* row_address = std::get_if<NoteRowAddress>(&address.owner);
+	DocNoteRow* row = row_address != nullptr ? resolve_note_row(song, *row_address) : nullptr;
+	if (row == nullptr) {
+		return false;
+	}
+	if (path == "bendRange") {
+		row->bend_range = v;
+		return true;
+	}
+	const std::optional<SequenceDirection> direction = parse_sequence_direction(value.str());
+	if (!direction) {
+		return false;
+	}
+	row->sequence_direction = *direction;
+	return true;
+}
+
+/// Writes @p value at @p path of the clip @p address names, its fields noted first by @p by; false where none
+/// resolves or the value is refused.
+bool write_clip_setting(Song& song, const SettingAddress& address, std::string_view path, const Value& value, int32_t v,
+                        Recorder by) {
+	const auto* clip = std::get_if<ClipAddress>(&address.owner);
+	DocClipFields* record = clip != nullptr ? song.write_clip_fields(ClipId{clip->clip_id}, by) : nullptr;
+	if (record == nullptr) {
+		return false;
+	}
+	if (address.group == SettingGroupId::CLIP_VALUES) {
+		*value_at(record->values, path) = v;
+		return true;
+	}
+	if (path == "name") {
+		record->name = value.str();
+		return true;
+	}
+	const std::optional<SequenceDirection> direction = parse_sequence_direction(value.str());
+	if (!direction) {
+		return false;
+	}
+	record->sequence_direction = *direction;
+	return true;
+}
+
+/// Writes @p value at @p path of the arp record @p address names, noted first by @p by; false where none resolves.
+bool write_arp_setting(Song& song, const SettingAddress& address, std::string_view path, const Value& value,
+                       Recorder by) {
+	std::optional<ArpRecord>* record = arp_record_of(song, address, by);
+	if (record == nullptr) {
+		return false;
+	}
+	note_clip_owner(song, address, by);
+	write_arp(record->has_value() ? **record : record->emplace(), path, value);
+	return true;
+}
+
+} // namespace
+
+bool write_setting(Song& song, const SettingAddress& address, std::string_view path, const Value& value, Recorder by) {
 	const std::string* text_value = serialization::text_of(&value);
 	if (text_value == nullptr || !plugin::check_setting_text(table_of(address.group), path, *text_value)) {
 		return false;
@@ -1053,95 +1123,49 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 		if (!std::holds_alternative<SongAddress>(address.owner)) {
 			return false;
 		}
-		write_song(song, path, v);
+		write_song(song, path, v, by);
 		return true;
 	case SettingGroupId::TRACK:
-	case SettingGroupId::INSTRUMENT_DEVICE: {
-		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		DocOutput* output = track != nullptr ? song.output_structure.writable(track->output_id) : nullptr;
-		if (output == nullptr) {
-			return false;
+	case SettingGroupId::INSTRUMENT_DEVICE:
+		if (DocOutput* output = track_output(song, address, by)) {
+			write_output(*output, path, value);
+			return true;
 		}
-		write_output(*output, path, value);
-		return true;
-	}
-	case SettingGroupId::AUDIO_INPUT: {
-		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		DocOutput* output = track != nullptr ? song.output_structure.writable(track->output_id) : nullptr;
-		if (output == nullptr) {
-			return false;
+		return false;
+	case SettingGroupId::AUDIO_INPUT:
+		if (DocOutput* output = track_output(song, address, by)) {
+			write_audio_input(*output, path, value);
+			return true;
 		}
-		write_audio_input(*output, path, value);
-		return true;
-	}
+		return false;
 	case SettingGroupId::LANE: {
 		const auto* lane = std::get_if<LaneAddress>(&address.owner);
-		DocDrum* drum = lane != nullptr ? song.drum_structure.writable(lane->drum_id) : nullptr;
+		DocDrum* drum =
+		    lane != nullptr ? song.drum_structure.writable(lane->drum_id, by.sink<DrumRecords>(song)) : nullptr;
 		if (drum == nullptr) {
 			return false;
 		}
 		drum->identity.write().name = value.str();
 		return true;
 	}
-	case SettingGroupId::NOTE_ROW: {
-		const auto* row_address = std::get_if<NoteRowAddress>(&address.owner);
-		DocNoteRow* row = row_address != nullptr ? resolve_note_row(song, *row_address) : nullptr;
-		if (row == nullptr) {
-			return false;
-		}
-		if (path == "bendRange") {
-			row->bend_range = v;
-			return true;
-		}
-		const std::optional<SequenceDirection> direction = parse_sequence_direction(value.str());
-		if (!direction) {
-			return false;
-		}
-		row->sequence_direction = *direction;
-		return true;
-	}
+	case SettingGroupId::NOTE_ROW:
+		return write_note_row_setting(song, address, path, value, v);
 	case SettingGroupId::AUDIO_CLIP: {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
 		if (clip == nullptr || song.audio_clip_structure.find(clip->clip_id) == nullptr) {
 			return false;
 		}
-		write_audio_clip(*song.audio_clip_structure.write(clip->clip_id), path, v);
+		write_audio_clip(*song.audio_clip_structure.write(clip->clip_id, by.sink<AudioClipRecords>(song)), path, v);
 		return true;
 	}
 	case SettingGroupId::CLIP:
-	case SettingGroupId::CLIP_VALUES: {
-		const auto* clip = std::get_if<ClipAddress>(&address.owner);
-		DocClipFields* record = clip != nullptr ? song.write_clip_fields(ClipId{clip->clip_id}) : nullptr;
-		if (record == nullptr) {
-			return false;
-		}
-		if (address.group == SettingGroupId::CLIP_VALUES) {
-			*value_at(record->values, path) = v;
-			return true;
-		}
-		if (path == "name") {
-			record->name = value.str();
-			return true;
-		}
-		const std::optional<SequenceDirection> direction = parse_sequence_direction(value.str());
-		if (!direction) {
-			return false;
-		}
-		record->sequence_direction = *direction;
-		return true;
-	}
+	case SettingGroupId::CLIP_VALUES:
+		return write_clip_setting(song, address, path, value, v, by);
 	case SettingGroupId::CLIP_ARP:
-	case SettingGroupId::LANE_ARP: {
-		std::optional<ArpRecord>* record = arp_record_of(song, address);
-		if (record == nullptr) {
-			return false;
-		}
-		note_clip_owner(song, address);
-		write_arp(record->has_value() ? **record : record->emplace(), path, value);
-		return true;
-	}
+	case SettingGroupId::LANE_ARP:
+		return write_arp_setting(song, address, path, value, by);
 	case SettingGroupId::SOUND_ROUTING: {
-		SoundRouting* routing = routing_of(song, address.owner);
+		SoundRouting* routing = routing_of(song, address.owner, by);
 		return routing != nullptr && write_routing_setting(*routing, path, value);
 	}
 	case SettingGroupId::DEVICE:
@@ -1154,7 +1178,7 @@ namespace {
 
 /// The slot of @p address's own value at @p path when it may be left to the track, or nullptr.
 template <class SongT>
-auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path) {
+auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path, Recorder by) {
 	using Slot = decltype(&song.clip_structure.find(0)->fields.values.midi_bank);
 	if (address.group == SettingGroupId::CLIP_VALUES) {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
@@ -1168,7 +1192,7 @@ auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path
 	}
 	if (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE")) {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		auto* output = track != nullptr ? output_record(song, track->output_id) : nullptr;
+		auto* output = track != nullptr ? output_record(song, track->output_id, by) : nullptr;
 		if (output == nullptr) {
 			return static_cast<Slot>(nullptr);
 		}
@@ -1179,8 +1203,8 @@ auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path
 
 /// The arp record whose host value at @p path @p address names, or nullptr.
 template <class SongT>
-auto* arp_host_owner(SongT& song, const SettingAddress& address, std::string_view path) {
-	auto* record = arp_record_of(song, address);
+auto* arp_host_owner(SongT& song, const SettingAddress& address, std::string_view path, Recorder by) {
+	auto* record = arp_record_of(song, address, by);
 	using Record = decltype(&**record);
 	if (!is_arp_group(address.group) || !host_index(path)) {
 		return static_cast<Record>(nullptr);
@@ -1206,29 +1230,29 @@ bool holds_setting(const Song& song, const SettingAddress& address, std::string_
 		return read_setting(song, address, path).has_value();
 	}
 	if (is_arp_group(address.group)) {
-		const ArpRecord* record = arp_host_owner(song, address, path);
+		const ArpRecord* record = arp_host_owner(song, address, path, kUnrecorded);
 		return record != nullptr && host_value(*record, path).has_value();
 	}
-	const std::optional<int32_t>* slot = own_slot(song, address, path);
+	const std::optional<int32_t>* slot = own_slot(song, address, path, kUnrecorded);
 	return slot != nullptr && slot->has_value();
 }
 
-void forget_setting(Song& song, const SettingAddress& address, std::string_view path) {
-	note_clip_owner(song, address);
-	if (ArpRecord* record = arp_host_owner(song, address, path)) {
+void forget_setting(Song& song, const SettingAddress& address, std::string_view path, Recorder by) {
+	note_clip_owner(song, address, by);
+	if (ArpRecord* record = arp_host_owner(song, address, path, by)) {
 		set_host_value(*record, path, std::nullopt);
 	}
-	else if (std::optional<int32_t>* slot = own_slot(song, address, path)) {
+	else if (std::optional<int32_t>* slot = own_slot(song, address, path, by)) {
 		slot->reset();
 	}
 }
 
 const SoundRouting* sound_routing(const Song& song, const SettingOwner& owner) {
-	return routing_of(song, owner);
+	return routing_of(song, owner, kUnrecorded);
 }
 
-SoundRouting* sound_routing(Song& song, const SettingOwner& owner) {
-	return routing_of(song, owner);
+SoundRouting* sound_routing(Song& song, const SettingOwner& owner, Recorder by) {
+	return routing_of(song, owner, by);
 }
 
 std::optional<Value> read_routing_setting(const SoundRouting& routing, std::string_view path) {

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "model/clip/clip_array.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
@@ -42,6 +43,7 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
 #include "project/param_address.h"
 #include "project/parts.h"
 #include "project/song.h"
@@ -230,7 +232,8 @@ void DrumHibernation::forget_records(::Song& song, project::KitRowId id) {
 	const deluge::project::LaneWriteScope lifetime{deluge::project::LaneWrite::Load};
 	bridge::release_owner_lanes(song, project::OwnerId::drum(std::to_underlying(id)));
 	if (song.project.drum_structure.find(std::to_underlying(id)) != nullptr) {
-		song.project.drum_structure.remove(std::to_underlying(id));
+		song.project.drum_structure.remove(std::to_underlying(id),
+		                                   deluge::edits::sink<deluge::project::DrumRecords>(song.project));
 		deluge::bridge::forgetDrumMappings(song, std::to_underlying(id));
 	}
 }
@@ -284,11 +287,15 @@ std::optional<project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit) {
 		AudioExcludedSection section;
 		if (at == nullptr) {
 			(void)topology.add_track(
-			    project::Track{.id = track, .device = project::Device{.kind = project::DeviceKind::KIT}});
+			    project::Track{.id = track, .device = project::Device{.kind = project::DeviceKind::KIT}},
+			    deluge::edits::sink<deluge::project::TrackRecords>(song.project),
+			    deluge::edits::sink<deluge::project::TrackOrderRecord>(song.project));
 		}
 		if (!topology.track(track)->device.kit) {
 			// The first time the records see the kit on its track, its rows are the ones it held itself
-			topology.write_track(track).value()->device.kit = kit.own_rows();
+			topology.write_track(track, deluge::edits::sink<deluge::project::TrackRecords>(song.project))
+			    .value()
+			    ->device.kit = kit.own_rows();
 		}
 		kit.rows_song_ = &song;
 	}
@@ -302,7 +309,9 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 	}
 	// Where a step holds the track's version the write copies it, the step keeping the rows the render may be reading
 	// alive; the pointer reads the live version, valid until its next write
-	return &*song.project.topology.write_track(*track).value()->device.kit;
+	return &*song.project.topology.write_track(*track, deluge::edits::sink<deluge::project::TrackRecords>(song.project))
+	             .value()
+	             ->device.kit;
 }
 
 const project::Kit* kit_rows_record(::Song& song, const ::Kit& kit) {
@@ -332,7 +341,8 @@ void kit_rows_reordered(const ::Song& song) {
 }
 
 void forget_kit_rows(::Song& song, project::TrackId track) {
-	if (std::optional<project::RecordWriter<project::Track>> at = song.project.topology.write_track(track)) {
+	if (std::optional<project::RecordWriter<project::Track>> at = song.project.topology.write_track(
+	        track, deluge::edits::sink<deluge::project::TrackRecords>(song.project))) {
 		(*at)->device.kit.reset();
 	}
 }

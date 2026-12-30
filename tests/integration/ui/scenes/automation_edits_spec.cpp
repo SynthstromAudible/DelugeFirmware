@@ -5,6 +5,7 @@
 #include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/write_recorder.h"
 #include "plugin/types/param.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
@@ -304,7 +305,7 @@ std::pair<std::optional<int64_t>, std::vector<int64_t>> layers_of(const project:
 /// @brief The editor lane's clip value set to @p value with no undo, its nodes keeping their offsets.
 void put_clip_value(const project::ParamAddress& address, int64_t value) {
 	const project::EditGuard guard{project::ModelEdit::ParamStore};
-	if (project::DocAutoParam* const doc = currentSong->project.resolveParam(address)) {
+	if (project::DocAutoParam* const doc = currentSong->project.resolve_param(address, deluge::edits::recorder())) {
 		project::set_clip_value(*doc, project::baseline_for(currentSong->project, address), value);
 	}
 }

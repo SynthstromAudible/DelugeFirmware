@@ -14,6 +14,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/take_writes.h"
+#include "model/edits/write_recorder.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
@@ -128,14 +129,15 @@ bool automate(Song& song, const project::ParamAddress& address, int32_t late) {
 
 /// @return How many nodes the lane at @p address holds.
 std::size_t lane_nodes(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? lane->nodes().size() : 0;
 }
 
 /// @return The positions of the nodes of the lane at @p address.
 std::vector<int32_t> node_positions(Song& song, const project::ParamAddress& address) {
 	std::vector<int32_t> positions;
-	if (const project::DocAutoParam* lane = song.project.resolveParam(address); lane != nullptr) {
+	if (const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
+	    lane != nullptr) {
 		for (const auto& node : lane->nodes()) {
 			positions.push_back(node.pos);
 		}
@@ -157,7 +159,7 @@ int32_t note_pos(InstrumentClip& clip, int32_t y, std::size_t index) {
 
 /// @return The position of the node at @p index of the lane at @p address; -1 for none.
 int32_t node_pos(Song& song, const project::ParamAddress& address, std::size_t index) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && index < lane->nodes().size() ? lane->nodes()[index].pos : -1;
 }
 

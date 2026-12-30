@@ -22,6 +22,7 @@
 #include "model/edits/multiply_clip.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_value.h"
 #include "model/edits/set_euclidean_events.h"
@@ -31,6 +32,7 @@
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_lane.h"
 #include "model/edits/shift_note_row.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -67,7 +69,6 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
 #include "support/song_fixture.h"
@@ -101,6 +102,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -125,7 +127,7 @@ std::ostream& operator<<(std::ostream& out, const LaneSeen& lane) {
 }
 
 LaneSeen seen(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	if (lane == nullptr) {
 		return {.nodes = {}, .clip_offset = -1};
 	}
@@ -323,7 +325,7 @@ std::size_t manager_pairs_in(const Action* step) {
 /// @brief Moves @p address's clip offset by a write no step holds (a value the instrument sets as it plays).
 /// @return The lane as the write leaves it.
 LaneSeen offset_behind(Song& song, const project::ParamAddress& address) {
-	if (project::DocAutoParam* lane = song.project.resolveParam(address)) {
+	if (project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder())) {
 		const project::LaneWriteScope scope{project::LaneWrite::Runtime};
 		lane->clip_offset += 1000;
 	}
@@ -595,7 +597,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		expect(shift_clip(f, 5)).to_equal(Error::NONE);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		project::DocAutoParam* lane = f.song->project.resolveParam(lanes[0]);
+		project::DocAutoParam* lane = f.song->project.resolve_param(lanes[0], deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
 			{
@@ -1111,7 +1113,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 		expect(automate(*f.song, cable, 0x10000000, 0x30000000)).to_equal(true);
 		// A depth of nothing under the automation: the clear leaves the cable nothing, and it goes
-		if (project::DocAutoParam* lane = f.song->project.resolveParam(cable)) {
+		if (project::DocAutoParam* lane = f.song->project.resolve_param(cable, deluge::edits::recorder())) {
 			const project::LaneWriteScope scope{project::LaneWrite::Load};
 			project::set_base(*lane, project::baseline_for(f.song->project, cable), 0);
 		}
@@ -1243,7 +1245,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		deluge::edits::ClearClip edit{{f.clip->id()}, true, true};
 		expect(clear(*f.song, edit)).to_equal(Error::NONE);
-		project::DocAutoParam* lane = f.song->project.resolveParam(lanes[0]);
+		project::DocAutoParam* lane = f.song->project.resolve_param(lanes[0], deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
 			{
@@ -1373,7 +1375,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			expect(target.has_value()).to_equal(true);
 			if (step != nullptr && target) {
 				const project::LaneWriteScope scope{project::LaneWrite::Edit};
-				const project::ParamStoresShield own_records{f.song->project}; // its step's consequence holds the lane
+				const deluge::edits::ParamStoresShield own_records{f.song->project}; // its step's consequence holds the lane
 				deluge::automation::delete_automation(*target, step, true);
 			}
 			actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
@@ -1401,7 +1403,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			{
 				deluge::edits::LaneCapture commit{*currentSong};
 				const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
-				project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
+				project::DocAutoParam* lane = currentSong->project.resolve_param(volume, deluge::edits::recorder());
 				expect(lane).not_().to_be_null();
 				if (lane != nullptr) {
 					if (const auto at = lane->write_nodes().insertSorted(2)) {
@@ -1706,7 +1708,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		mpe_nodes(f, 60, {30, 33});
 		actionLogger.deleteAllLogs();
 		expect(nudge(f, 60, 30, 1)).to_equal(Error::NONE);
-		project::DocAutoParam* lane = f.song->project.resolveParam(lpf);
+		project::DocAutoParam* lane = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
 			{

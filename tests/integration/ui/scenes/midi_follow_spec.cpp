@@ -18,6 +18,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/control_write.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -147,7 +148,7 @@ void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 
 /// Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && !lane->nodes().empty();
 }
 

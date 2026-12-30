@@ -6,10 +6,12 @@
 #include "model/clip/clip.h"
 #include "model/control_layer.h"
 #include "model/edits/change_effect.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
@@ -39,7 +41,9 @@ namespace {
 void link(Song& song, const Output& output) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = true;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = true;
 	}
 }
 

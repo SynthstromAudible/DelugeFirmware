@@ -22,6 +22,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -2697,7 +2698,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(0);
 			const auto lpf = lpf_of(r.song);
 			expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
 			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
 			r.button(kShiftX, kShiftY, true, 10);
@@ -2705,7 +2706,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(30);
 			r.button(kShiftX, kShiftY, false, 40);
 			r.shell.tick(50);
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 			expect(menu_scene().focused()).to_equal(&nodes::lpf_freq);
 			expect(depth_of()).to_equal(0);
 			expect(r.shell.notices().last_popup_text()).to_equal(deleted);
@@ -2715,7 +2716,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 				expect(action->nextAction).to_be_null();
 			}
 			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
 			actionLogger.deleteAllLogs();
 			deluge::app::take_down_uis();
 		}
@@ -2736,7 +2737,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(250);
 			r.button(kShiftX, kShiftY, false, 260);
 			r.shell.tick(270);
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 			expect(menu_scene().focused()).to_equal(&nodes::lpf); // not the source picker FREQ chains to
 			expect(r.shell.notices().last_popup_text()).to_equal(deleted);
 		}
@@ -2779,7 +2780,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(at_ms + 10);
 			deluge::modulation::applyRecordEvents(*r.song.song); // the render's next block writes the recorded value
 			deluge::modulation::commitBeforeJob(*r.song.song);   // and the next job's commit carries it into the model
-			const deluge::project::DocAutoParam* lane = r.song.song->project.resolveParam(lpf);
+			const deluge::project::DocAutoParam* lane = r.song.song->project.resolve_param(lpf, deluge::edits::recorder());
 			return lane != nullptr && !lane->nodes().empty() ? Automation::Automated : Automation::None;
 		};
 		const Automation recorded = turn(false, 20);

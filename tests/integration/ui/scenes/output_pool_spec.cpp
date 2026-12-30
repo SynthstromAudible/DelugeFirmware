@@ -9,6 +9,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/kit_reconciler.h"
@@ -28,6 +29,7 @@
 #include "support/song_fixture.h"
 
 #include "definitions_cxx.hpp"
+#include "project/capture_stores.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -101,7 +103,8 @@ void erase_in_step(Song& song, TrackId id) {
 		explicit Erase(TrackId id) : id_{id} {}
 		std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
 			deluge::model::RecordOperation operation{ctx.song};
-			ctx.model.topology.remove_track(id_);
+			ctx.model.topology.remove_track(id_, deluge::edits::sink<deluge::project::TrackRecords>(ctx.model),
+			                                deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 			return deluge::edits::Inverse{};
 		}
 		[[nodiscard]] bool versioned() const noexcept override { return true; }

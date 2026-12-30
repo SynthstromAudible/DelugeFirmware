@@ -28,6 +28,7 @@
 #include "io/midi/learned_midi.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
@@ -388,8 +389,8 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		deluge::instruments::classic::patch::CableTarget volume = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::Velocity, volume);
 		const auto recorded = [&](deluge::project::OwnerId owner, const Clip& clip) -> std::optional<int32_t> {
-			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
-			    {.owner = owner, .space = deluge::project::ParamSpace::ENGINE, .id = depth, .clip_id = clip.id()});
+			const deluge::project::DocAutoParam* param = f.song->project.resolve_param(
+			    {.owner = owner, .space = deluge::project::ParamSpace::ENGINE, .id = depth, .clip_id = clip.id()}, deluge::edits::recorder());
 			return param != nullptr ? std::optional{base_value(0, *param)} : std::nullopt;
 		};
 		expect(recorded(deluge::project::OwnerId::instrument(*synth->id()), *synth_clip)).to_equal(std::optional{want});

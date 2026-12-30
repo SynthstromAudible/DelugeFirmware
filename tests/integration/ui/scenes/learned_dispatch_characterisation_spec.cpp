@@ -20,6 +20,7 @@
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -46,6 +47,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/lane_view.h"
 #include "project/lane_write_scope.h"
@@ -191,7 +193,7 @@ int32_t valueForKnobPos(Song& song, const ParamAddress& address, int32_t pos) {
 
 /// @brief Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && !lane->nodes().empty();
 }
 
@@ -725,7 +727,7 @@ describe learned_cc_takeover("a learned CC through takeover (ui::controls::knob_
 			// as #5425's leg sets it: no 64 first, which would read the route
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				f.song->project.mappings.learn(*entry).relative = false;
+				f.song->project.mappings.learn(*entry, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project)).relative = false;
 			}
 		}
 		const PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();

@@ -1,5 +1,6 @@
 #include "model/edits/param_address_for.h"
 #include "definitions.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_store_handle.h"
@@ -23,6 +24,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
@@ -163,10 +165,11 @@ deluge::project::DocParamManager* managerForAddress(deluge::project::Song& proj,
                                                     const deluge::project::ParamAddress& address) {
 	switch (address.owner.kind) {
 	case deluge::project::OwnerId::Kind::CLIP:
-		return &proj.clip_params.write(address.owner.id);
+		return &proj.clip_params.write(address.owner.id, deluge::edits::sink<deluge::project::ClipParamRecords>(proj));
 	case deluge::project::OwnerId::Kind::INSTRUMENT:
 	case deluge::project::OwnerId::Kind::DRUM:
-		return &proj.backed_params.write(address.owner, address.clip_id);
+		return &proj.backed_params.write(address.owner, address.clip_id,
+		                                 deluge::edits::sink<deluge::project::BackedParamRecords>(proj));
 	case deluge::project::OwnerId::Kind::SONG:
 	case deluge::project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
@@ -178,10 +181,12 @@ deluge::project::DocParamManager* existingManagerForAddress(deluge::project::Son
                                                             const deluge::project::ParamAddress& address) {
 	switch (address.owner.kind) {
 	case deluge::project::OwnerId::Kind::CLIP:
-		return proj.clip_params.writable(address.owner.id);
+		return proj.clip_params.writable(address.owner.id,
+		                                 deluge::edits::sink<deluge::project::ClipParamRecords>(proj));
 	case deluge::project::OwnerId::Kind::INSTRUMENT:
 	case deluge::project::OwnerId::Kind::DRUM:
-		return proj.backed_params.writable(address.owner, address.clip_id);
+		return proj.backed_params.writable(address.owner, address.clip_id,
+		                                   deluge::edits::sink<deluge::project::BackedParamRecords>(proj));
 	case deluge::project::OwnerId::Kind::SONG:
 	case deluge::project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
@@ -312,7 +317,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 	const std::optional<deluge::project::OwnerId> owner =
 	    deluge::project::baseline_owner_of(proj, deluge::project::OwnerKey::of(*address));
 	pc->rebaseTo(owner ? &proj : nullptr, owner.value_or(deluge::project::OwnerId{}));
-	return proj.resolveParam(*address);
+	return proj.resolve_param(*address, deluge::edits::recorder());
 }
 
 deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam& modelStack) {

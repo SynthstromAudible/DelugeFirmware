@@ -63,6 +63,7 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/unrecorded.h"
 #include "scenarios/drivers/tree_load.h"
 #include "serialization/tree.h"
 #include "storage/document_format.h"
@@ -980,7 +981,7 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	deluge::project::MappingTable own;
 	for (const deluge::project::Mapping& mapping : m.mappings.entries()) {
 		if (auto mine = as_decoded(mapping, ids)) {
-			own.restore(std::move(*mine));
+			own.restore(std::move(*mine), deluge::project::kUnrecorded);
 		}
 	}
 	if (int r = compare_mappings("the preset's mappings differ", own, "engine", d.mappings, "decoded")) {

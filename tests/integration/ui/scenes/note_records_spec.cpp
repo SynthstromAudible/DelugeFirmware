@@ -25,6 +25,7 @@
 #include "project/note_probability.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 #include "storage/document_format.h"
 #include "support/live_notes.h"
 #include "support/note_edit_rig.h"
@@ -193,7 +194,7 @@ describe note_records("a row's notes, held in its model record", ${
 		}
 		const project::NoteRowAddress address = deluge::bridge::address_of(*f.clip, *row).value_or(project::NoteRowAddress{});
 		const project::Shared<project::DocNoteRow> version = project::Shared<project::DocNoteRow>::make(record->version());
-		project::NoteRowRecords::restore(f.song->project, address, version);
+		project::NoteRowRecords::restore(f.song->project, address, version, deluge::project::kUnrecorded);
 		const project::DocNoteRow* restored = record_of(*f.clip, *row);
 		expect(restored).not_().to_be_null();
 		if (restored == nullptr) {

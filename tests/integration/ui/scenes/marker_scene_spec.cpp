@@ -24,6 +24,7 @@
 #include "instruments/classic/words.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "ports/host_ports.h"
 #include "ports/menu_view_of.h"
@@ -330,7 +331,7 @@ struct FakeMarkerRig {
 			                                                  .zone = {.start = 0, .end = 1000}}}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
+			fakes.model.write_audio_clip(spec::FakeHostRig::kSynthClip, deluge::edits::recorder())->end_pos = 1000;
 		}
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;

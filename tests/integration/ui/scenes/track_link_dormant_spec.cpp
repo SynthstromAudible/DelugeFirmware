@@ -16,6 +16,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/shift_clip.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
@@ -29,6 +30,7 @@
 #include "ports/session_root.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
@@ -97,7 +99,9 @@ Loaded open(const std::vector<std::string>& clips) {
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -201,7 +205,7 @@ std::optional<uint32_t> clone(const Loaded& loaded, const Clip* clip) {
 std::optional<int64_t> held(const Loaded& loaded, uint32_t clip_id) {
 	const project::ParamAddress address{
 	    .owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = ip::kLpfFrequency, .clip_id = clip_id};
-	const project::DocAutoParam* lane = loaded.song->project.resolveParam(address);
+	const project::DocAutoParam* lane = loaded.song->project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr
 	           ? std::optional{project::clip_value(project::baseline_for(loaded.song->project, address), *lane)}
 			   : std::nullopt;
@@ -357,8 +361,8 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 			                                   .clip_id = loaded.clips[0]->id()};
 			project::ParamAddress copied = source;
 			copied.clip_id = *copy;
-			const project::DocAutoParam* a = loaded.song->project.resolveParam(source);
-			const project::DocAutoParam* b = loaded.song->project.resolveParam(copied);
+			const project::DocAutoParam* a = loaded.song->project.resolve_param(source, deluge::edits::recorder());
+			const project::DocAutoParam* b = loaded.song->project.resolve_param(copied, deluge::edits::recorder());
 			expect(a).not_().to_be_null();
 			expect(b).not_().to_be_null();
 			if (a != nullptr && b != nullptr) {

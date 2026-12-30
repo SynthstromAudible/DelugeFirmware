@@ -31,6 +31,7 @@
 #include "fakes.h"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/board.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
@@ -103,6 +104,7 @@
 #include "storage/storage_manager.h"
 
 #include "base/notify/notice_queue.h"
+#include "project/capture_stores.h"
 
 #include "support/fake_ports.h"
 #include "support/recorder_scene_fixtures.h"
@@ -1687,7 +1689,8 @@ struct FakesRig {
 
 	FakesRig() {
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		deluge::project::DocOutput& output = (*model.output_structure.write(kSynthOutputId));
+		deluge::project::DocOutput& output =
+		    (*model.output_structure.write(kSynthOutputId, deluge::edits::sink<deluge::project::OutputRecords>(model)));
 		output.instrument.write() = deluge::project::InstrumentSlot{.plugin = "deluge.instrument"};
 		host.sound.take = 0; // the range the take began on is still there
 		drain_notices();

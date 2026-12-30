@@ -33,6 +33,7 @@
 #include "project/param_codec.h"
 #include "project/song_codec.h"
 #include "project/timeline_limits.h"
+#include "project/unrecorded.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
 #include "serialization/write_json.h"
@@ -412,10 +413,10 @@ SongDocument as_saved(SongDocument song) {
 	}
 	for (const BackedParamKey& key : backed) {
 		if (audio_track_at_starts(song, key, *song.backed_params.by_owner.find(key))) {
-			song.backed_params.by_owner.erase(key);
+			song.backed_params.by_owner.erase(key, deluge::project::kUnrecorded);
 		}
 		else {
-			as_saved(*song.backed_params.by_owner.writable(key));
+			as_saved(*song.backed_params.by_owner.writable(key, deluge::project::kUnrecorded));
 		}
 	}
 	std::vector<uint32_t> clips;
@@ -423,7 +424,7 @@ SongDocument as_saved(SongDocument song) {
 		clips.push_back(id);
 	}
 	for (const uint32_t id : clips) {
-		as_saved(*song.clip_params.writable(id));
+		as_saved(*song.clip_params.writable(id, deluge::project::kUnrecorded));
 	}
 	return song;
 }

@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/set_clip_value.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -153,7 +154,7 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 		follow_cables(song, set);
 		lane = bridge::lane_exact(song, address_);
 	}
-	project::DocAutoParam* doc = model.resolveParam(address_);
+	project::DocAutoParam* doc = model.resolve_param(address_, deluge::edits::recorder());
 	if (!lane || doc == nullptr) {
 		return std::unexpected(Error::UNSPECIFIED);
 	}

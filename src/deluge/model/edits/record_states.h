@@ -4,8 +4,8 @@
 /// pre-check (RecordPairs::refusal): the record-pair counterpart of LaneStates.
 
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/shared.h"
-#include "project/version_capture.h"
 
 import std.compat;
 

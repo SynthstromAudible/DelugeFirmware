@@ -32,19 +32,26 @@ namespace deluge::project {
 /// not a `Clip*` or array index, so it is unaffected by clip reorders.
 struct AudioClipStructure {
 	RecordStore<uint32_t, DocAudioClip> by_id;
+	/// @brief What notes a write of the store's records (RecordStore::Noted).
+	using Noted = RecordStore<uint32_t, DocAudioClip>::Noted;
 
 	/// @return The clip's record, to read, or nullptr when it has none. Valid until the record's next write.
 	[[nodiscard]] const DocAudioClip* find(uint32_t id) const { return by_id.find(id); }
 	/// @return The clip's record, to write: made when absent, copied while anything else holds it.
-	[[nodiscard]] RecordWriter<DocAudioClip> write(uint32_t id) { return by_id.write(id); }
+	/// The version it replaces is noted first by @p by.
+	[[nodiscard]] RecordWriter<DocAudioClip> write(uint32_t id, const Noted& by) { return by_id.write(id, by); }
 	/// @return The clip's record version, shared, or none.
 	[[nodiscard]] Shared<DocAudioClip> version(uint32_t id) const { return by_id.version(id); }
 	/// @return Whether something besides the store holds @p id's version.
 	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
 	/// @brief The clip's record holds @p version (none erases it).
-	void restore(uint32_t id, Shared<DocAudioClip> version) { by_id.restore(id, std::move(version)); }
+	/// The version it replaces is noted first by @p by.
+	void restore(uint32_t id, Shared<DocAudioClip> version, const Noted& by) {
+		by_id.restore(id, std::move(version), by);
+	}
 	/// @brief Drop the clip's record (on clip destruction).
-	void remove(uint32_t id) { by_id.erase(id); }
+	/// The version it replaces is noted first by @p by.
+	void remove(uint32_t id, const Noted& by) { by_id.erase(id, by); }
 };
 
 } // namespace deluge::project

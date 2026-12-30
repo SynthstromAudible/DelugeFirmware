@@ -215,8 +215,8 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured);
 void settle_kept_drums(::Song& song);
 
 /// @brief Lands the mapping table writes the render queued for @p song (`bridge::applyPendingMappingOps`), which no
-///        gesture made: in a frame of their own as edits, folded into the newest step, unless a frame is open (they are
-///        part of its edit) or a lane write scope says how the history holds them.
+///        gesture made: in a transaction of their own as edits, folded into the newest step, unless one is open (they
+///        are part of its edit) or a lane write scope says how the history holds them.
 /// @return What applyPendingMappingOps returns: whether a deferred reconcile is owed.
 bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile = bridge::OverflowReconcile::NOW);
 

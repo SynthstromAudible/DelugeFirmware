@@ -6,6 +6,7 @@
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
@@ -59,6 +60,7 @@
 #include "model/action/step_owner.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
@@ -512,7 +514,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		deluge::project::Topology& topology = currentSong->project.topology;
 		expect(std::ranges::count(topology.tracks(), ar::track(0), &deluge::project::Track::id)).to_equal(std::ptrdiff_t{1});
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		std::optional<deluge::project::RecordWriter<deluge::project::Track>> writer = topology.write_track(ar::track(0));
+		std::optional<deluge::project::RecordWriter<deluge::project::Track>> writer = topology.write_track(ar::track(0), deluge::edits::sink<deluge::project::TrackRecords>(currentSong->project));
 		deluge::project::Track* record = writer ? &**writer : nullptr;
 		if (record == nullptr) {
 			return;

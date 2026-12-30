@@ -20,6 +20,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/knob_carrier.h"
 #include "model/lane_owner.h"
@@ -40,11 +41,13 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
 #include "project/mapping_codec.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 import deluge.base.contract;
@@ -106,7 +109,7 @@ void recordKnobs(ControlsAddress address, deluge::model::KnobCarrier& knobs, ::S
 		for (Mapping& knob : knobs.loaded) {
 			std::get<deluge::project::OwnerParamTarget>(knob.target).owner = address;
 		}
-		mappings.set_params(address, knobs.loaded);
+		mappings.set_params(address, knobs.loaded, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	}
 	knobs.loaded.clear();
 	makeKnobDevices(mappings, address);
@@ -198,9 +201,9 @@ std::optional<uint32_t> rowOf(const deluge::project::MappingTarget& target) {
 /// binding lends its own. Failing both, what @p field names.
 void recordMovedCommand(MappingTable& mappings, std::span<const Mapping> before,
                         const deluge::project::MappingTarget& target, const LearnedMIDI& field,
-                        std::span<const uint32_t> fromRows) {
+                        std::span<const uint32_t> fromRows, const MappingTable::Noted& by) {
 	if (!field.containsSomething()) {
-		mappings.unlearn(target);
+		mappings.unlearn(target, by);
 		return;
 	}
 	const Mapping* played = nullptr;
@@ -217,7 +220,7 @@ void recordMovedCommand(MappingTable& mappings, std::span<const Mapping> before,
 			played = &entry;
 		}
 	}
-	mappings.learn(Mapping{.source = played != nullptr ? played->source : command_of(field), .target = target});
+	mappings.learn(Mapping{.source = played != nullptr ? played->source : command_of(field), .target = target}, by);
 }
 
 /// The clip of @p song, in the session or the arrangement, whose id is @p id, or nullptr.
@@ -257,7 +260,7 @@ void cloneTakeover(const ::Song& song, ControlsAddress from, ControlsAddress to)
 } // namespace
 
 void recordLoadedMapping(::Song& song, const Mapping& mapping) {
-	song.project.mappings.learn(mapping);
+	song.project.mappings.learn(mapping, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 }
 
 namespace {
@@ -316,7 +319,7 @@ void cloneNow(::Song& song, uint32_t from, uint32_t to) {
 	if (song.project.mappings.params_of({ControlsAddress::Kind::OUTPUT, from}).empty()) {
 		return;
 	}
-	song.project.mappings.copy_params(from, to);
+	song.project.mappings.copy_params(from, to, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	cloneTakeover(song, {ControlsAddress::Kind::OUTPUT, from}, {ControlsAddress::Kind::OUTPUT, to});
 	makeKnobDevices(song.project.mappings, {ControlsAddress::Kind::OUTPUT, to});
 }
@@ -444,14 +447,14 @@ void reconcileWithSong(::Song& song) {
 		gone->erase(first, last);
 	}
 	for (uint32_t id : clips) {
-		mappings.forget_clip(id);
+		mappings.forget_clip(id, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	}
 	for (uint32_t id : outputs) {
-		mappings.forget_output(id);
+		mappings.forget_output(id, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 		forgetTakeover(song, {ControlsAddress::Kind::OUTPUT, id});
 	}
 	for (uint32_t id : drums) {
-		mappings.forget_drum(id);
+		mappings.forget_drum(id, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 		forgetTakeover(song, {ControlsAddress::Kind::DRUM, id});
 	}
 	AudioExcludedSection section; // the bindings are read from the outputs and rows the tick can splice
@@ -562,7 +565,7 @@ void forgetClipMappings(::Song& song, uint32_t clip) {
 		return;
 	}
 	applyPendingMappingOps(song);
-	song.project.mappings.forget_clip(clip);
+	song.project.mappings.forget_clip(clip, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	tableEdited(song);
 }
 
@@ -571,7 +574,7 @@ void forgetOutputMappings(::Song& song, uint32_t output) {
 		return;
 	}
 	applyPendingMappingOps(song);
-	song.project.mappings.forget_output(output);
+	song.project.mappings.forget_output(output, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	forgetTakeover(song, {ControlsAddress::Kind::OUTPUT, output});
 	tableEdited(song);
 }
@@ -581,7 +584,7 @@ void forgetDrumMappings(::Song& song, uint32_t drum) {
 		return;
 	}
 	applyPendingMappingOps(song);
-	song.project.mappings.forget_drum(drum);
+	song.project.mappings.forget_drum(drum, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	forgetTakeover(song, {ControlsAddress::Kind::DRUM, drum});
 	tableEdited(song);
 }
@@ -626,14 +629,14 @@ bool applyPendingMappingOps(::Song& song, OverflowReconcile reconcile) {
 				cloneNow(song, op.id, op.to);
 				break;
 			case PendingOp::Kind::FORGET_CLIP:
-				mappings.forget_clip(op.id);
+				mappings.forget_clip(op.id, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 				break;
 			case PendingOp::Kind::FORGET_OUTPUT:
-				mappings.forget_output(op.id);
+				mappings.forget_output(op.id, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 				forgetTakeover(song, {ControlsAddress::Kind::OUTPUT, op.id});
 				break;
 			case PendingOp::Kind::FORGET_DRUM:
-				mappings.forget_drum(op.id);
+				mappings.forget_drum(op.id, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 				forgetTakeover(song, {ControlsAddress::Kind::DRUM, op.id});
 				break;
 			case PendingOp::Kind::ARRIVING_OUTPUT:
@@ -677,17 +680,20 @@ void handOverInstrument(::Song& song, uint32_t from, uint32_t to, bool knobs) {
 	tableEdited(song);
 	MappingTable& mappings = song.project.mappings;
 	if (knobs) {
-		mappings.retarget_output(from, to);
+		mappings.retarget_output(from, to, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 		cloneTakeover(song, {ControlsAddress::Kind::OUTPUT, from}, {ControlsAddress::Kind::OUTPUT, to});
 		forgetTakeover(song, {ControlsAddress::Kind::OUTPUT, from});
 		return;
 	}
 	const Mapping* input = mappings.find(deluge::project::TrackInputTarget{from});
 	const std::optional<MidiCommand> source = input != nullptr ? std::optional{input->source} : std::nullopt;
-	mappings.unlearn(deluge::project::TrackInputTarget{to});
-	mappings.unlearn(deluge::project::TrackInputTarget{from});
+	mappings.unlearn(deluge::project::TrackInputTarget{to},
+	                 deluge::edits::sink<deluge::project::MappingRecords>(song.project));
+	mappings.unlearn(deluge::project::TrackInputTarget{from},
+	                 deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	if (source) {
-		mappings.learn(Mapping{.source = *source, .target = deluge::project::TrackInputTarget{to}});
+		mappings.learn(Mapping{.source = *source, .target = deluge::project::TrackInputTarget{to}},
+		               deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	}
 }
 
@@ -785,9 +791,11 @@ void recordMovedDrumCommands(::Kit& kit, std::span<const Mapping> before, std::s
 			continue;
 		}
 		recordMovedCommand(song.project.mappings, before, deluge::project::DrumMuteTarget{*drum->id()},
-		                   drum->muteMIDICommand, fromRows);
+		                   drum->muteMIDICommand, fromRows,
+		                   deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 		recordMovedCommand(song.project.mappings, before, deluge::project::LaneInputTarget{*drum->id()},
-		                   drum->midiInput, fromRows);
+		                   drum->midiInput, fromRows,
+		                   deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	}
 	deluge::midi::rebuildMappingIndex(song);
 }
@@ -805,7 +813,8 @@ void mappingNoLongerRelative(const deluge::project::OwnerParamTarget& target, co
 		}
 	}
 	for (const size_t i : matches) {
-		song.project.mappings.set_relative(i, false);
+		song.project.mappings.set_relative(i, false,
+		                                   deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	}
 	// Run from the MIDI input path, maybe while it walks the index: the rebuild waits for the next message.
 	tableEdited(song);
@@ -815,10 +824,11 @@ void recordLoadedMappings(::Song& song) {
 	MappingTable read;
 	for (const Mapping& entry : song.project.mappings.entries()) {
 		if (std::holds_alternative<deluge::project::SectionLaunchTarget>(entry.target)) {
-			read.learn(entry);
+			read.learn(entry, deluge::project::kUnrecorded); // a table being built
 		}
 	}
-	song.project.mappings.restore_version(read.version());
+	song.project.mappings.restore_version(read.version(),
+	                                      deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	if (&song == currentSong) {
 		deluge::midi::takeoverStore().clear(); // a reload loses its knobs' states
 	}
@@ -836,14 +846,15 @@ MidiCommand sectionCommand(const MappingTable& mappings, uint8_t section) {
 	return entry != nullptr ? entry->source : MidiCommand{};
 }
 
-void setSectionCommand(MappingTable& mappings, uint8_t section, const MidiCommand& command) {
-	// A section command learned: no Edit records it yet, and the history stays
+void setSectionCommand(deluge::project::Song& model, uint8_t section, const MidiCommand& command) {
+	// A section command learned outside an Edit: no step records it, and the history stays
 	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+	const MappingTable::Noted by = deluge::edits::sink<deluge::project::MappingRecords>(model);
 	if (command.contains_something()) {
-		mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}});
+		model.mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}}, by);
 	}
 	else {
-		mappings.unlearn(deluge::project::SectionLaunchTarget{section});
+		model.mappings.unlearn(deluge::project::SectionLaunchTarget{section}, by);
 	}
 }
 
