@@ -118,7 +118,7 @@ describe menu_bindings_notify("scenes::menu::bindings notify", $ {
 		expect(d.has(deluge::base::notify::Dirty::ModTarget)).to_be_true();
 		// The pad half of `AutomationView::possiblyRefreshAutomationEditorGrid`'s
 		// `uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation))`: `ParamAutomation`/`ModTarget` reach only `r.oled`
-		// (`legacy_redraw_for` in `notify_drain_mapping.cpp`), so without GridMain the automation grid would stop
+		// (`ports_redraw_for` in `notify_drain_mapping.cpp`), so without GridMain the automation grid would stop
 		// repainting.
 		expect(d.has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 	});

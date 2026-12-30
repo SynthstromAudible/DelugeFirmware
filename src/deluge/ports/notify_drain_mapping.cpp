@@ -2,9 +2,9 @@
 #include "ports/notify_drain.h"
 import std;
 
-LegacyRedraw legacy_redraw_for(const deluge::base::notify::DirtySet& d) {
+PortsRedraw ports_redraw_for(const deluge::base::notify::DirtySet& d) {
 	using deluge::base::notify::Dirty;
-	LegacyRedraw r;
+	PortsRedraw r;
 	auto any = [&](std::initializer_list<Dirty> ds) {
 		for (auto x : ds)
 			if (d.has(x))

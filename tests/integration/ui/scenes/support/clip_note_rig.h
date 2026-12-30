@@ -211,7 +211,7 @@ inline const script::Step kUndoWalk = script::Step::turn(EncoderRole::Count, 1);
 /// @return The facts drained, for `take_repaint_masks`.
 [[nodiscard]] inline deluge::base::notify::DirtySet drain_pending_facts() {
 	const deluge::base::notify::DirtySet drained =
-	    deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+	    deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 	apply_drained_facts(drained);
 	return drained;
 }
@@ -219,16 +219,16 @@ inline const script::Step kUndoWalk = script::Step::turn(EncoderRole::Count, 1);
 /// @brief The pads the views asked to redraw since the last call, main and sidebar, each all rows or none, taken as
 ///        the legacy pass takes them: the legacy consumer's dirty facts drained (`drain_notifications`), a redraw
 ///        request's grid facts among them, and an undo's or a note write's raise asking for the whole grid
-///        (`legacy_redraw_for`). None with no root view up.
+///        (`ports_redraw_for`). None with no root view up.
 /// @param drained_before Facts the pass drained before it rendered (`drain_pending_facts`), asking for their rows as
 ///                       well.
 [[nodiscard]] inline std::pair<uint32_t, uint32_t>
 take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
-	const LegacyRedraw now =
-	    legacy_redraw_for(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy));
-	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
-	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
-	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
+	const PortsRedraw now =
+	    ports_redraw_for(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports));
+	const PortsRedraw earlier = ports_redraw_for(drained_before);
+	const PortsRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
+	                         .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
 	if (!deluge::app::ui_host().root_host().has_value()) {
 		return {0, 0};
 	}

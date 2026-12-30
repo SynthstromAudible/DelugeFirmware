@@ -56,7 +56,7 @@ struct Over {
 		deluge::ui::scenes::spec::make_current(song.song);
 		deluge::app::take_down_uis();
 		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 	}
 	~Over() {
 		deluge::app::take_down_uis();

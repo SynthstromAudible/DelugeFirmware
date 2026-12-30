@@ -457,11 +457,11 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 				deluge::ui::scenes::automation::automation_scene().open(
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
 			}
-			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 			const auto fx_before = fx_shown();
 			sink.learned_written(address, 5);
 			const bool repainted = deluge::base::notify::dirty()
-			                           .drain(deluge::base::notify::DirtyConsumer::Legacy)
+			                           .drain(deluge::base::notify::DirtyConsumer::Ports)
 			                           .has(deluge::base::notify::Dirty::GridMain);
 			const Seen seen{repainted, fx_shown() != fx_before};
 			deluge::app::take_down_uis();

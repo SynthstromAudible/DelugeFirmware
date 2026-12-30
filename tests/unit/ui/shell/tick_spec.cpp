@@ -1053,7 +1053,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.shell.tick(0);
 		expect(r.shell.next_wake().has_value()).to_be_false();
 		deluge::base::notify::dirty().raise(Dirty::Oled);
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(r.shell.next_wake(5).has_value()).to_be_true();
 		expect(*r.shell.next_wake(5)).to_equal(uint32_t(5));
 		const int changed = r.base.model_changed;

@@ -361,13 +361,13 @@ bool write(const Node& asked, const MenuContext& ctx, int32_t value) {
 			//    and the knob-indicator refresh `setCurrentValueInResponseToUserInput` triggers through
 			//    `ParamManager::notifyParamModifiedInSomeWay` -> main's `View::notifyParamAutomationOccurred`,
 			//    whose deferred `View::displayAutomation` calls `setKnobIndicatorLevels()`.
-			//    `legacy_redraw_for` lists both enumerators under `r.oled` (`ports/notify_drain_mapping.cpp`).
+			//    `ports_redraw_for` lists both enumerators under `r.oled` (`ports/notify_drain_mapping.cpp`).
 			//
 			//  * `Dirty::GridMain` -- the PAD half, and the reason the pair above is not enough.
 			//    `possiblyRefreshAutomationEditorGrid` ends in `uiNeedsRendering(&automationView)`
 			//    (main's `possiblyRefreshAutomationEditorGrid`), i.e. a main-pad re-render
 			//    (main's automation `renderMainPads`) -- and `ParamAutomation`/`ModTarget` appear *only* in `r.oled`,
-			//    never in `r.main_rows` (`legacy_redraw_for` in `notify_drain_mapping.cpp`). Without this third
+			//    never in `r.main_rows` (`ports_redraw_for` in `notify_drain_mapping.cpp`). Without this third
 			//    raise, editing the param the automation view is showing would stop repainting its grid the moment
 			//    `MenuScene` replaces the legacy items. `Dirty::GridMain` is the enumerator `r.main_rows` carries
 			//    for exactly this; the mapping file itself is left alone.

@@ -1316,20 +1316,20 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		// Over a timeline view, the root view's pads under a menu are legacy's to draw: they are told too.
 		rig.with_root.set(rig.stack, {.timeline = true});
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(turn_until_no_tails()).to_equal(1);
 		expect(tails()).to_be_false();
-		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy).has(deluge::base::notify::Dirty::GridMain))
+		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports).has(deluge::base::notify::Dirty::GridMain))
 		    .to_be_true();
 
 		// Over any other root, only the shell's pads repaint.
 		set_value(deluge::modulation::params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::min());
 		expect(tails()).to_be_true();
 		rig.with_root.set(rig.stack, {.timeline = false});
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(turn_until_no_tails()).to_equal(1);
 		expect(tails()).to_be_false();
-		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy).has(deluge::base::notify::Dirty::GridMain))
+		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports).has(deluge::base::notify::Dirty::GridMain))
 		    .to_be_false();
 		deluge::test::make_current(nullptr);
 	});

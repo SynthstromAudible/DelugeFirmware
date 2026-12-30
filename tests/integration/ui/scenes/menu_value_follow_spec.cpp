@@ -85,7 +85,7 @@ bool open_sound_menu_at(spec::SongFixture& fx, const menu::Node& node) {
 
 /// @brief Did something ask the guest's shell for an OLED frame since the last drain?
 bool shell_asked_for_a_frame() {
-	(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+	(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 	return deluge::base::notify::dirty()
 	    .drain(deluge::base::notify::DirtyConsumer::Shell)
 	    .has(deluge::base::notify::Dirty::Oled);

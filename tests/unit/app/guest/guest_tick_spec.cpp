@@ -75,7 +75,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		// A menu re-read's shape: a legacy callback raises a fact while the guest sleeps, and
 		// `drain_notifications` runs first, as it does on every pass of the app loop.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		r.guest.wake_for_pending_facts();
 		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 

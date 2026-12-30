@@ -552,7 +552,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(popup_raised()).to_be_false();
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell).has(deluge::base::notify::Dirty::Oled))
 		    .to_be_true();
 	});
@@ -1136,7 +1136,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		// value is shown on the shell's next tick, which a pending fact asks for, whatever the legacy drain takes
 		// first.
 		expect(deluge::base::notify::dirty().pending(deluge::base::notify::DirtyConsumer::Shell)).to_be_true();
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell).has(deluge::base::notify::Dirty::Oled))
 		    .to_be_true();
 		// And nothing holds a 0 ms timer for it.

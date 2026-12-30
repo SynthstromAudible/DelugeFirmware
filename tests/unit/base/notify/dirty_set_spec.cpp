@@ -27,10 +27,10 @@ describe dirty_set("notify::DirtySet", $ {
 		s.raise(Dirty::Oled);
 		s.raise_clip(Dirty::ClipContent, 3);
 		expect(s.pending(DirtyConsumer::Shell)).to_be_true();
-		const DirtySet legacy = s.drain(DirtyConsumer::Legacy);
-		expect(legacy.has(Dirty::Oled)).to_be_true();
-		expect(s.pending(DirtyConsumer::Legacy)).to_be_false();
-		expect(s.pending(DirtyConsumer::Shell)).to_be_true(); // the legacy drain took only its own
+		const DirtySet ports = s.drain(DirtyConsumer::Ports);
+		expect(ports.has(Dirty::Oled)).to_be_true();
+		expect(s.pending(DirtyConsumer::Ports)).to_be_false();
+		expect(s.pending(DirtyConsumer::Shell)).to_be_true(); // the ports' drain took only its own
 		const DirtySet shell = s.drain(DirtyConsumer::Shell);
 		expect(shell.has(Dirty::Oled)).to_be_true();
 		expect(shell.clips(Dirty::ClipContent).test(3)).to_be_true();
@@ -41,13 +41,13 @@ describe dirty_set("notify::DirtySet", $ {
 	it("drains every consumer at once when asked for no one", _ {
 		DirtySet s;
 		s.raise(Dirty::Oled);
-		(void)s.drain(DirtyConsumer::Legacy);
+		(void)s.drain(DirtyConsumer::Ports);
 		s.raise(Dirty::GridMain);
 		const DirtySet all = s.drain();
 		expect(all.has(Dirty::Oled)).to_be_true();     // the shell's copy
 		expect(all.has(Dirty::GridMain)).to_be_true();
 		expect(s.pending(DirtyConsumer::Shell)).to_be_false();
-		expect(s.pending(DirtyConsumer::Legacy)).to_be_false();
+		expect(s.pending(DirtyConsumer::Ports)).to_be_false();
 	});
 
 	it("takes one plain fact from one consumer and leaves the rest", _ {
@@ -57,7 +57,7 @@ describe dirty_set("notify::DirtySet", $ {
 		expect(s.take_one(DirtyConsumer::Shell, Dirty::GridMain)).to_be_true();
 		expect(s.take_one(DirtyConsumer::Shell, Dirty::GridMain)).to_be_false(); // taken once
 		expect(s.pending_bits(DirtyConsumer::Shell)).to_equal(1u << std::to_underlying(Dirty::Oled));
-		expect(s.drain(DirtyConsumer::Legacy).has(Dirty::GridMain)).to_be_true(); // the other consumer's copy stays
+		expect(s.drain(DirtyConsumer::Ports).has(Dirty::GridMain)).to_be_true(); // the other consumer's copy stays
 	});
 
 	it("takes no clip fact one at a time, whose clip bits go with it", _ {

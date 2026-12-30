@@ -22,8 +22,8 @@ struct GridRedraws {
 	using deluge::base::notify::Dirty;
 	using deluge::base::notify::DirtyConsumer;
 	deluge::base::notify::DirtySet& pending = deluge::base::notify::dirty();
-	return {.main_pads = pending.take_one(DirtyConsumer::Legacy, Dirty::GridMain),
-	        .sidebar = pending.take_one(DirtyConsumer::Legacy, Dirty::GridSidebar)};
+	return {.main_pads = pending.take_one(DirtyConsumer::Ports, Dirty::GridMain),
+	        .sidebar = pending.take_one(DirtyConsumer::Ports, Dirty::GridSidebar)};
 }
 
 } // namespace deluge::ui::scenes::spec

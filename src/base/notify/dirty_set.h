@@ -58,8 +58,8 @@ struct ClipBits {
 };
 
 /// @brief Who drains the facts. Each raise reaches every consumer, and each drains only its own
-///        copy, so the legacy UI's drain cannot take a fact the shell has not seen.
-enum class DirtyConsumer : uint8_t { Shell, Legacy, Count };
+///        copy, so the ports' drain cannot take a fact the shell has not seen.
+enum class DirtyConsumer : uint8_t { Shell, Ports, Count };
 
 /// @brief Pointer-free, [any]-safe accumulator of dirty facts, doubling as the drained snapshot type.
 ///

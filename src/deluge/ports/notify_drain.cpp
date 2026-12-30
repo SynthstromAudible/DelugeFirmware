@@ -52,11 +52,11 @@ void drain_notifications() {
 	if (deluge::gui::ui::takeDoneStemExport()) {
 		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::DoneStemExport);
 	}
-	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
+	const DirtySet d = dirty().drain(DirtyConsumer::Ports);
 	apply_drained_facts(d);
 	// The pads are the shell's, which takes the facts that redraw them from its own copy: asking it here would raise
 	// them again for this drain, every pass.
-	if (d.any() && legacy_redraw_for(d).oled) {
+	if (d.any() && ports_redraw_for(d).oled) {
 		deluge::ports::view::redraw_screen();
 	}
 
