@@ -32,7 +32,10 @@ racing tiers; its trailing index groups the sites by shared state. Every open si
 
 - **Render-routine globals** — `audioSampleTimer`, `renderingBufferOutputPos`, `renderInStereo`,
   `bypassCulling`, read or written from both tiers.
-- **Reverb** — `AudioEngine::reverb` and its parameters, updated by the interaction tier while the render runs it.
+- **Reverb** — closed by P5-5 plan W5: the render plays the reverb's knobs, pan and sidechain from its own working
+  copies, set only when it takes the song's settings part with the pass's batch (`model/song/settings_publication.h`);
+  the rescan request (`mustUpdateReverbParamsBeforeNextRender`) is an atomic the render exchanges. The model rebuild
+  (`setReverbModel`) stays sectioned on the interaction tier, and on the render at a swap.
 - **The current song and playback handler** — `currentSong`, `loadSongUI`, `playbackHandler`, `arrangement`, and
   the sequencer tick's play positions (`processCurrentPos` on clips, note rows, params), set by `setupPlayback`
   while the render ticks.

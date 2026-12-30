@@ -21,6 +21,7 @@
 #include "libdeluge/system.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
+#include "util/render_model_writes.h"
 import std.compat;
 
 class Clip;
@@ -75,9 +76,15 @@ public:
 		return (it != clips_.end()) ? static_cast<int32_t>(it - clips_.begin()) : -1;
 	}
 
-	// Standard container surface
-	[[nodiscard]] size_t size() const { return clips_.size(); }
-	[[nodiscard]] bool empty() const { return clips_.empty(); }
+	// Standard container surface. Each access the render makes counts once (deluge::RenderReads::clip_lists)
+	[[nodiscard]] size_t size() const {
+		deluge::note_clip_list_read();
+		return clips_.size();
+	}
+	[[nodiscard]] bool empty() const {
+		deluge::note_clip_list_read();
+		return clips_.empty();
+	}
 	/// @brief Swap two clips in place (a session-view clip drag).
 	/// @param a Index of the first clip.
 	/// @param b Index of the second clip.
@@ -95,11 +102,23 @@ public:
 		noteEdit();
 		clips_.clear();
 	}
-	Clip*& operator[](size_t i) { return clips_[i]; }
-	Clip* const& operator[](size_t i) const { return clips_[i]; }
-	auto begin() { return clips_.begin(); }
+	Clip*& operator[](size_t i) {
+		deluge::note_clip_list_read();
+		return clips_[i];
+	}
+	Clip* const& operator[](size_t i) const {
+		deluge::note_clip_list_read();
+		return clips_[i];
+	}
+	auto begin() {
+		deluge::note_clip_list_read();
+		return clips_.begin();
+	}
 	auto end() { return clips_.end(); }
-	auto begin() const { return clips_.begin(); }
+	auto begin() const {
+		deluge::note_clip_list_read();
+		return clips_.begin();
+	}
 	auto end() const { return clips_.end(); }
 
 private:

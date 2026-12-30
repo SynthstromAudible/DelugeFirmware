@@ -278,7 +278,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress shape = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::UnpatchedSound,
 		                                      params::UNPATCHED_SIDECHAIN_SHAPE, f.clip->id());
 		expect(set(*f.song, shape, 0x30000000)).to_equal(Error::NONE);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 	});
 
 	it("records automation for a turn while recording", _ {

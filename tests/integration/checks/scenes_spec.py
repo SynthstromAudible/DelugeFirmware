@@ -96,6 +96,43 @@ def _report(gate, spec_id: str, run) -> None:
         gate.say(f"    {line}")
 
 
+# The spec that tests the site table itself: its sites and drops are made on purpose, so the inventory leaves it out
+SITE_TABLE_SPEC = "hold_sites_spec"
+
+
+def _hold_sites(root: Path, spec_id: str, lines, totals: dict, dropped: dict) -> None:
+    """Adds a file's HOLD-SITE lines (scenes_spec_scenario.cpp) to @p totals, (site, at) -> [count, spec ids], and its
+    HOLD-SITE-DROPPED count, when not zero, to @p dropped."""
+    if spec_id == SITE_TABLE_SPEC:
+        return
+    for line in lines:
+        if line.startswith("HOLD-SITE-DROPPED "):
+            fields = dict(
+                word.split("=", 1) for word in line.split()[2:] if "=" in word
+            )
+            if int(fields.get("n", "0")) != 0:
+                dropped[spec_id] = int(fields["n"])
+            continue
+        if not line.startswith("HOLD-SITE "):
+            continue
+        fields = dict(word.split("=", 1) for word in line.split()[2:] if "=" in word)
+        at = fields.get("at", "-")
+        if at != "-":
+            path, _, number = at.rpartition(":")
+            resolved = Path(path)
+            if resolved.is_absolute():
+                try:
+                    path = resolved.relative_to(root).as_posix()
+                except ValueError:
+                    pass
+            while path.startswith(("./", "../")):
+                path = path.split("/", 1)[1]
+            at = f"{path}:{number}"
+        total = totals.setdefault((fields.get("site", "?"), at), [0, set()])
+        total[0] += int(fields.get("count", "0"))
+        total[1].add(spec_id)
+
+
 def run(gate) -> None:
     cards = _cards(gate.root)
     listed = _listed(gate)
@@ -119,8 +156,11 @@ def run(gate) -> None:
             "no scenes spec file ran: the entry table and tests/integration/ui/scenes share none"
         )
     passed = 0
+    hold_sites: dict = {}
+    hold_drops: dict = {}
     for spec_id in sorted(in_table & files):
         run = _run_spec(gate, spec_id, cards)
+        _hold_sites(gate.root, spec_id, run.lines, hold_sites, hold_drops)
         # The lane and record writes the file made outside the one recorded path: they fail it
         # (scenes_spec_scenario.cpp)
         for line in run.lines:
@@ -134,6 +174,19 @@ def run(gate) -> None:
         else:
             _report(gate, spec_id, run)
     gate.say(f"{passed}/{len(in_table & files)} scenes spec files passed")
+    # Each hold of the render the files made, under its site, over all files: informational, it fails nothing
+    for (site, at), (count, spec_files) in sorted(
+        hold_sites.items(), key=lambda item: (-item[1][0], item[0])
+    ):
+        gate.say(
+            f"HOLD-SITE-TOTAL site={site} at={at} count={count} files={len(spec_files)}"
+        )
+    # The holds no site had room for: the totals above leave them out, so their count is said beside them
+    gate.say(
+        f"HOLD-SITE-DROPPED-TOTAL n={sum(hold_drops.values())} files={len(hold_drops)}"
+    )
+    for spec_id, n in sorted(hold_drops.items()):
+        gate.say(f"HOLD-SITE-DROPPED-AT {spec_id} n={n}")
 
     for spec_id, should_pass in (
         ("selftest/pass_spec", True),

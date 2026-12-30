@@ -31,6 +31,7 @@
 #include "project/doc_clip.h"
 #include "project/doc_clip_fields.h"
 #include "project/drum_structure.h"
+#include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_access.h"
@@ -235,8 +236,8 @@ public:
 	OutputStructure output_structure;        // per-output identity records (name/colour…), keyed by Output::id
 	/// The song's own settings as set: tempo, clock scale, sync scaling, groove, reverb, disabled scales, knob mode.
 	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
-	NotedRecord<SongSettings> settings{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
-	                                   Shared<SongSettings>::make()};
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	NotedRecord<SongSettings, ModelEdit::Settings> settings{Shared<SongSettings>::make()};
 	/// What matching an external clock adds to the clock scale while the song plays: the clock's, published for what
 	/// shows; never saved, never undone.
 	int32_t clock_match = 0; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)

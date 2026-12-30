@@ -123,7 +123,7 @@ struct OwnHook {
 /// @brief A song's one record of a kind (the master chain, the mapping table): a Record each of whose writes and
 /// restores tells what notes it (a transaction's sink, transaction.cppm) first, with the version it holds, as a
 /// RecordStore's do. Its key is std::monostate: there is one.
-template <class T>
+template <class T, ModelEdit kSwap = ModelEdit::Nodes>
 class NotedRecord {
 public:
 	/// @brief What runs before the record is written or restored, with the version it holds.
@@ -163,7 +163,7 @@ private:
 		}
 	}
 
-	Record<T> record_;
+	Record<T, kSwap> record_;
 };
 
 /// @brief Owner records by key. A copy shares every record (a trial copy costs counts, not payloads); a copy or a

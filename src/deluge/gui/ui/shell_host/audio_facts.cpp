@@ -10,7 +10,6 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
 
-#include "effects/state.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 import std.compat;
 
@@ -39,7 +38,7 @@ public:
 		return currentSong != nullptr ? static_cast<int32_t>(currentSong->thresholdRecordingMode) : 0;
 	}
 	[[nodiscard]] plugin::SyncType reverb_sidechain_sync_type() const override {
-		return AudioEngine::reverbSidechainSettings.sync_type;
+		return AudioEngine::reverbSidechainSyncType;
 	}
 	[[nodiscard]] bool audio_busy() const override { return AudioEngine::audioBusy(); }
 	[[nodiscard]] deluge::ui::scenes::bind::ForegroundRecording foreground_recording() const override {

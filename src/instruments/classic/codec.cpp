@@ -1314,9 +1314,9 @@ serialization::Value dump_state(const SoundState& state) {
 	return dump_flat(state, to_flat(state));
 }
 
-void settle_as_written(SoundState& state, const FirmwareVersion& firmware) {
+void settle_as_written(SoundState& state, const serialization::version::FirmwareVersion& firmware) {
 	if (synth_mode(state) == SynthMode::Fm
-	    && firmware < FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
+	    && firmware < serialization::version::FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
 		sound_effects(state).filter.hpf_mode = effects::HpfMode::Off;
 		sound_effects(state).filter.lpf_mode = effects::LpfMode::Off;
 	}

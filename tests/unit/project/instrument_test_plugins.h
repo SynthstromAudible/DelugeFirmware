@@ -30,7 +30,7 @@ namespace deluge::project::test {
 namespace detail {
 
 inline plugin::StateHandle decode_instrument(const serialization::Value& element, int32_t tick_magnitude,
-                                             const FirmwareVersion& firmware) {
+                                             const serialization::version::FirmwareVersion& firmware) {
 	instruments::classic::SoundState state;
 	(void)instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
 	instruments::classic::settle_as_written(state, serialization::firmware_of(element, firmware));

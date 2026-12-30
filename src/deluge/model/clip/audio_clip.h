@@ -31,6 +31,7 @@
 #include "project/record_store.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
+#include "util/render_model_writes.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
@@ -238,6 +239,7 @@ public:
 
 	/// @return This clip's descriptor record, to read; null while unbound. Valid until the record's next write.
 	[[nodiscard]] const deluge::project::DocAudioClip* doc() const {
+		deluge::note_clip_field_read();
 		return audioClips_ != nullptr ? audioClips_->find(id()) : nullptr;
 	}
 	/// @return A write of this clip's descriptor record. @pre The clip is bound: its record is made with it (the

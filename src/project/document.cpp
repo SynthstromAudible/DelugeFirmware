@@ -346,8 +346,8 @@ void read_drum_params(const Value& drum, uint32_t id, Document& document, Params
 ///         id once every output is read; nullopt otherwise.
 template <typename Document>
 std::optional<int64_t> decode_output(const NamedChild& output, Document& document, IdMinter& outputIds,
-                                     IdMinter& drumIds, int32_t magnitude, const FirmwareVersion& firmware,
-                                     ParamsRead& params) {
+                                     IdMinter& drumIds, int32_t magnitude,
+                                     const serialization::version::FirmwareVersion& firmware, ParamsRead& params) {
 	const CodecPlugins& plugins = *params.plugins;
 	SongDocument::OutputEntry entry{
 	    .id = outputIds.id_of(*output.node), .element = std::string(output.name), .drums = {}};
@@ -459,7 +459,8 @@ void see_ids(std::initializer_list<const std::vector<NamedChild>*> clip_lists, c
 /// Reads the song's outputs into @p document; an audio track that records from another, which the file names by its
 /// place, holds the other's id.
 void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_t magnitude,
-                    const FirmwareVersion& firmware, ParamsRead& params, SongDocument& document) {
+                    const serialization::version::FirmwareVersion& firmware, ParamsRead& params,
+                    SongDocument& document) {
 	std::vector<std::pair<uint32_t, int64_t>> recordingFrom; ///< an audio track's id, and its source's index
 	for (const NamedChild& output : outputs) {
 		if (!is_output_element(output.name) || !output.node->is_map()) {
@@ -766,7 +767,7 @@ ParamsRead::LaneForm lane_form_of(const Value& song, SongSource source) {
 	}
 	const std::string* earliest = text_of(song.find("earliestCompatibleFirmware"));
 	if (source == SongSource::MainXml && earliest != nullptr
-	    && FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware) {
+	    && serialization::version::FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware) {
 		return ParamsRead::LaneForm::Absolute;
 	}
 	return ParamsRead::LaneForm::Values;
@@ -1328,7 +1329,8 @@ std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const 
 		// other output to record from, so a recording index has nothing to name.
 		ParamsRead params{.plugins = &plugins, .form = ParamsRead::LaneForm::Values, .tables = {}};
 		(void)decode_output(NamedChild{.name = element, .node = node}, document, outputIds, drumIds, tick_magnitude,
-		                    serialization::firmware_of(*node, FirmwareVersion::official({})), params);
+		                    serialization::firmware_of(*node, serialization::version::FirmwareVersion::official({})),
+		                    params);
 		if (params.out_of_memory) {
 			return std::unexpected(LoadError::OutOfMemory);
 		}

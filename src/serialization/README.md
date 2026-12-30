@@ -11,8 +11,9 @@ Modules:
   schema dumped as data for the schema lock.
 - `deluge.serialization.json` (`json.cppm`, `json/`): JSON read and written in stream (`JsonReader`, `JsonWriter`),
   the codec that ties them to a record (`encode_json`, `decode_json`), and the string escape.
-- `deluge.serialization.version` (`version.cppm`, `version/`): semantic versions, the firmware version a document
-  records, and the version string the UI shows. `release_version.h` is generated at configure time and imports it.
+- `deluge.serialization.version` (`version.cppm`, `version/`), in `deluge::serialization::version`: semantic
+  versions (`SemVer`), the firmware version a document records (`FirmwareVersion`), and the version string the UI
+  shows (`DisplayVersion`). `release_version.h` is generated at configure time and imports it.
 
 Legacy headers, each marked with the step that removes it: `parse_xml.h` and `tree.h` (main's XML and the helpers over
 a parsed tree, B); `parse_json.h`, `write_json.h` and, in `schema/`, `value_reader.h`, `value_writer.h` and

@@ -430,6 +430,8 @@ const char* kindName(StructuralContainer kind) {
 		return "lanenodes";
 	case StructuralContainer::ROW_RECORD:
 		return "rowrecord";
+	case StructuralContainer::SETTINGS_RECORD:
+		return "settingsrecord";
 	case StructuralContainer::COUNT_:
 		break;
 	}
