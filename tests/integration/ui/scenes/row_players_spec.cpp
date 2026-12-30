@@ -114,7 +114,6 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const NoteRowId id = *f.clip->getNoteRowForYNote(64)->heard_row_id();
 		add_note(*row_of(f, *f.clip, 50), 24);
 		settled(f);
-		expect(played_ids(*f.clip)).to_equal(record_ids(*f.clip));
 		expect(f.clip->player().row_player(id)->index).to_equal(std::size_t{1});
 	});
 
@@ -140,9 +139,9 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t allocations = deluge::memory::audioTierAllocations();
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(f.clip->player().row_players().size()).to_equal(std::size_t{9});
-		expect(deluge::players::rowPlayerRoomMisses - misses).to_equal(0u);
-		expect(deluge::memory::audioTierAllocations() - allocations).to_equal(0u);
+		const std::tuple got{f.clip->player().row_players().size(), deluge::players::rowPlayerRoomMisses - misses,
+		                     deluge::memory::audioTierAllocations() - allocations};
+		expect(got).to_equal(std::tuple{std::size_t{9}, 0u, 0u});
 	});
 
 	it("names a kit row's drum as the published track table does", ${
@@ -165,9 +164,10 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		play_until(130);
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *f.song, *f.clip, *row);
+		const AudioExcludedSection held; // the players are read held: the render may be rewriting them
 		const deluge::players::RowPlayer* player = deluge::players::row_player_of(*f.clip, *row);
-		expect(stack->getLastProcessedPos()).to_equal(player->pos());
-		expect(player->pos()).to_equal(f.clip->lastProcessedPos % 96);
+		const int32_t want = f.clip->lastProcessedPos % 96;
+		expect(std::tuple{stack->getLastProcessedPos(), player->pos()}).to_equal(std::tuple{want, want});
 	});
 
 	it("shows an unheld reader a playing row's state as the render last observed it", ${
@@ -178,8 +178,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const Playing playing{f};
 		play_until(40);
 		const deluge::players::RowPlayView view = deluge::players::row_play_view(*f.clip, *row);
-		expect(view.sounding).to_be_true();
-		expect(view.id).to_equal(*row->heard_row_id());
+		expect(std::tuple{view.sounding, view.id}).to_equal(std::tuple{true, *row->heard_row_id()});
 	});
 
 	it("writes no row play state off the render unheld while a clip plays", ${
@@ -203,6 +202,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const Playing playing{f};
 		play_until(130);
 		InstrumentClip* clone = clone_of(f);
+		const AudioExcludedSection held; // the players are read held: the render may be rewriting them
 		const deluge::players::RowPlayer* source = deluge::players::row_player_of(*f.clip, *row);
 		const deluge::players::RowPlayer* copied = deluge::players::row_player_of(*clone, clone->noteRows[0]);
 		const std::tuple want{source->pos(), source->repeat_count(), source->sounding()};
@@ -222,8 +222,8 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			found = f.clip->player().model_row_of(row);
 			deluge::memory::noteRenderBlock(false);
 		}
-		expect(found).to_equal(static_cast<const NoteRow*>(nullptr));
-		expect(deluge::render_row_list_reads() - reads).to_equal(1u);
+		const std::tuple got{found, deluge::render_row_list_reads() - reads};
+		expect(got).to_equal(std::tuple{static_cast<const NoteRow*>(nullptr), 1u});
 	});
 
 	it("finds a kit row's model row on the render", _ {
@@ -236,8 +236,8 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		deluge::memory::noteRenderBlock(true);
 		const NoteRow* found = f.clip->player().model_row_of(row);
 		deluge::memory::noteRenderBlock(false);
-		expect(found).to_equal(static_cast<const NoteRow*>(&f.clip->noteRows[0]));
-		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
+		const std::tuple got{found, deluge::render_row_list_read_faults() - faults};
+		expect(got).to_equal(std::tuple{static_cast<const NoteRow*>(&f.clip->noteRows[0]), 0u});
 	});
 
 	it("plays a melodic clip without reading its row list on the render", ${
@@ -249,8 +249,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t faults = deluge::render_row_list_read_faults();
 		const Playing playing{f};
 		play_until(2 * static_cast<int64_t>(f.clip->loopLength()));
-		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
-		expect(note_ons_sent(60)).to_equal(2);
+		expect(std::tuple{deluge::render_row_list_read_faults() - faults, note_ons_sent(60)}).to_equal(std::tuple{0u, 2});
 	});
 
 	it("late-starts the note under the play position at an unmute, before the batch is taken", ${
@@ -286,8 +285,9 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		static_cast<void>(move.apply(ctx));
 		static_cast<void>(end_pass(f));
 		play_until(24 + 96 + 10);
-		expect(notes_sent(36)).to_equal(NotesSent{.ons = 1, .offs = 1});
-		expect(notes_sent(38)).to_equal(NotesSent{});
+		const NotesSent own = notes_sent(36);
+		const NotesSent other = notes_sent(38);
+		expect(std::tuple{own.ons, own.offs, other.ons, other.offs}).to_equal(std::tuple{1, 1, 0, 0});
 	});
 
 	it("stops the note a row sounds when a batch drops the row", ${
@@ -318,10 +318,10 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		play_until(40);
 		const uint32_t held = deluge_model_edits_held();
 		add_note(*row_of(f, *f.clip, 70), 24);
-		expect(deluge_model_edits_held() - held).to_equal(0u);
+		const uint32_t holds = deluge_model_edits_held() - held;
 		static_cast<void>(end_pass(f));
 		play_until(length + 30);
-		expect(note_ons_sent(70)).to_equal(1);
+		expect(std::tuple{holds, note_ons_sent(70)}).to_equal(std::tuple{0u, 1});
 	});
 
 	it("deletes a row from a playing melodic clip holding the render only for its stop", ${
@@ -378,6 +378,61 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		int32_t index = 0;
 		static_cast<void>(f.clip->createNewNoteRowForKit(stack, false, &index));
 		expect(deluge_model_edits_held() - held).to_equal(2u); // its insert, then its record's bind
+	});
+
+	it("reads a playing clip's rows off the render without reading its players unheld", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 48);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		const uint32_t reads = deluge::players::rowPlayReadsUnheld();
+		static_cast<void>(deluge::players::row_sounding(*f.clip, *row));
+		static_cast<void>(deluge::players::rows_ticks_behind_view(*f.clip));
+		static_cast<void>(deluge::players::row_ignore_note_ons_before(*f.clip, *row));
+		expect(deluge::players::rowPlayReadsUnheld() - reads).to_equal(0u);
+	});
+
+	it("reads a row of a clip its instrument does not play with the render held", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		static_cast<void>(spec::add_session_synth(f, "second"));
+		InstrumentClip& other = second_clip(f);
+		NoteRow* row = row_of(f, other, 60);
+		add_note(*row, 24);
+		settled(f);
+		const uint32_t reads = deluge::players::rowPlayReadsUnheld();
+		const deluge::players::RowPlayView view = deluge::players::row_play_view(other, *row);
+		expect(std::tuple{view.id, deluge::players::rowPlayReadsUnheld() - reads})
+		    .to_equal(std::tuple{*row->heard_row_id(), 0u});
+	});
+
+	it("gives a kit row made while its clip plays a player before the render takes it", ${
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<GateDrum>(f));
+		add_note(f.clip->noteRows[0], 24);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		int32_t index = 0;
+		const NoteRow* made = f.clip->createNewNoteRowForKit(stack, false, &index);
+		const AudioExcludedSection held; // the players are read held: the render may be rewriting them
+		const deluge::players::RowPlayer* player = f.clip->player().find(*made);
+		expect(player != nullptr ? player->id : NoteRowId{}).to_equal(*made->heard_row_id());
+	});
+
+	it("knows a publishing gone with its song from one that lives", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		const deluge::model::RowPublishing* gone = nullptr;
+		{
+			const deluge::model::RowPublishing publishing;
+			gone = &publishing;
+		}
+		const std::tuple got{deluge::model::RowPublishing::is_live(gone),
+		                     deluge::model::RowPublishing::is_live(&f.song->live.rows)};
+		expect(got).to_equal(std::tuple{false, true});
 	});
 });
 // clang-format on

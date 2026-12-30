@@ -80,8 +80,8 @@ public:
 
 	/// @brief [interaction, the render held off] Room for @p rows rows (grown, never shrunk): a bind on the render
 	///        plays only the rows it has room for.
-	/// @return Whether room was made.
-	bool reserve_rows(int32_t rows);
+	/// @return Whether room was made: false where there was room already, or no memory for more.
+	bool reserve_rows(int32_t rows) noexcept;
 	[[nodiscard]] int32_t row_capacity() const { return static_cast<int32_t>(rows_.size()); }
 	/// How many row blocks are bound now.
 	[[nodiscard]] int32_t rows_bound() const { return rows_bound_; }

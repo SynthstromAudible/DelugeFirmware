@@ -10,7 +10,7 @@
 // sequence instead, the red case for the harness itself.
 //
 // With the argument "rows" it runs the row-list leg instead: the editor inserts, erases and swaps the rows of a list
-// the render does not walk (a melodic clip's, whose edits are ModelEdit::RowList with no hold) and stages a copy of its
+// the render does not walk (a melodic clip's, whose edits report ModelEdit::RowListUnwalked) and stages a copy of its
 // records each round, as a clip publishes its row table; the walker plays each table it takes, never the list. With
 // STRESS_WALK_MODEL the walker reads the list instead.
 //

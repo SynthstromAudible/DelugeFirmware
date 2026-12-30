@@ -40,7 +40,16 @@ public:
 
 	/// @brief [audio] Make @p value the newest: one copy and one atomic exchange; never waits.
 	void publish(const T& value) noexcept {
-		buffers_[back_] = value;
+		publish_with([&](T& back) noexcept { back = value; });
+	}
+
+	/// @brief [audio] Make the value @p fill writes the newest: @p fill (called as `fill(T&)`) writes it in place,
+	///        over whatever that buffer held, so a large value with a part in use is not copied whole; then one atomic
+	///        exchange. Never waits.
+	template <class Fill>
+	requires std::is_nothrow_invocable_v<Fill, T&>
+	void publish_with(Fill&& fill) noexcept {
+		std::forward<Fill>(fill)(buffers_[back_]);
 		const std::uint8_t old = middle_.exchange(static_cast<std::uint8_t>(back_ | kFresh), std::memory_order_acq_rel);
 		back_ = static_cast<std::uint8_t>(old & kIndex);
 		sequence_.store(sequence_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);

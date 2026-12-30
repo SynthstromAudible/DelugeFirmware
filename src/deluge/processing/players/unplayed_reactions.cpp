@@ -26,11 +26,8 @@ void ccReaction(Song& song, MIDIInstrument& instrument, int32_t key, int32_t old
 
 void expressionReaction(InstrumentClip& clip, std::optional<RowTarget> row, int32_t key, int32_t old_value,
                         int32_t new_value) {
-	// As model::expressionReceiverOf(): a kit's row tells its drum, any other clip its instrument
-	const bool kit = clip.output->type == OutputType::KIT;
-	const model::ExpressionReceiver receiver =
-	    kit ? model::ExpressionReceiver{.drum = row ? row->drum : nullptr}
-		    : model::ExpressionReceiver{.melodic = static_cast<MelodicInstrument*>(clip.output)};
+	// A kit's row tells its drum, any other clip its instrument
+	const model::ExpressionReceiver receiver = model::expressionReceiverOfDrum(clip, row ? row->drum : nullptr);
 	if (receiver.drum != nullptr) {
 		if (old_value != new_value) {
 			DELUGE_COUNT_REACTION(expression);

@@ -98,13 +98,13 @@ using deluge::project::Iterance;
 
 namespace {
 
-/// @return The player of @p row in its clip @p timeline, claimed off the render and found on it; else @p scratch,
-///         fresh, whose state goes with it.
 /// The player of the clip @p timeline names, which plays its rows.
 deluge::players::ClipPlayer& clip_player_of(TimelineCounter* timeline) {
 	return static_cast<InstrumentClip*>(timeline)->player();
 }
 
+/// @return The player of @p row in its clip @p timeline, claimed off the render and found on it; else @p scratch,
+///         fresh, whose state goes with it.
 RowPlayer& player_of(TimelineCounter* timeline, const NoteRow& row, RowPlayer& scratch) {
 	RowPlayer* player = deluge::players::row_player_to_write(*static_cast<InstrumentClip*>(timeline), row);
 	return player != nullptr ? *player : scratch;
@@ -3094,9 +3094,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
                                               deluge::project::WhileRecording whileRecording) {
 
 	uint32_t livePos = modelStack->getLivePos();
-	const RowPlayer* player =
-	    deluge::players::row_player_of(*static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), *this);
-	if (player != nullptr && livePos < player->ignore_note_ons_before()) {
+	if (livePos < deluge::players::row_ignore_note_ons_before(
+	        *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), *this)) {
 		return false;
 	}
 

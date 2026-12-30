@@ -199,8 +199,9 @@ public:
 	/// @brief [interaction] Tells the row list whether the render walks it in the model: a kit's rows, a take's and an
 	///        arrangement-only clip's (which an arrangement recording may walk), not a melodic session clip's, which
 	///        it plays as published once it has handed the render a table. Its edits hold the render only while it
-	///        does (NoteRowVector::render_walks()).
-	void sync_row_list_walk() noexcept;
+	///        does (NoteRowVector::render_walks()). Walked too where @p take_source: a take reads its source's rows on
+	///        the render (RowPublishing::point_heard() finds the sources).
+	void sync_row_list_walk(bool take_source = false) noexcept;
 	/// @return Whether the render walks the row list in the model however the clip publishes it: a kit's, a take's,
 	///         a linearly recording clip's and an arrangement-only clip's (a take's source's is RowPublishing's call).
 	[[nodiscard]] bool render_needs_row_list() const noexcept;
@@ -415,7 +416,7 @@ private:
 	InstrumentClip* instrumentWasLoadedByReferenceFromClip{};
 	/// The song's clip mode records, which hold this clip's by its id (bound at construction).
 	deluge::project::ClipModes* clipModes_{nullptr};
-	/// The clip's play state: a clone's starts fresh.
+	/// The clip's play state: a clone's starts where its source's stands (ClipPlayer::copy_rows_from()).
 	deluge::players::ClipPlayer player_{*this};
 
 	void deleteEmptyNoteRowsAtEitherEnd(bool onlyIfNoDrum, ModelStackWithTimelineCounter* modelStack,
@@ -439,6 +440,9 @@ private:
 	/// open
 	///        capture frame holds that it was made.
 	void bindNoteRowStructure(NoteRow& nr, std::optional<deluge::project::NoteRowId> given = std::nullopt);
+	/// @brief [interaction] or [storage] @p row, just bound, of a list the render walks: its player is made now, the
+	///        render held (ClipPlayer::claim()), so the render plays it with its state from its first step.
+	void claim_walked_row(const NoteRow& row);
 	/// @brief [interaction] Room for @p rows rows of this clip in its own player and in its instrument's active sets,
 	///        made before a row can be bound (the render binds only into room made off it). Nothing on the render.
 	void reserveRowRoom(int32_t rows);

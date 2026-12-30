@@ -61,6 +61,24 @@ describe observation("deluge.base.concurrency.Observation<T>", $ {
 		}
 		expect(o.sequence()).to_equal(3u);
 	});
+
+	it("gives the value a publish_with wrote in place", _ {
+		Observation<Reading> o;
+		o.publish_with([](Reading& back) noexcept { back.a = 6; back.b = 60; });
+		expect(o.latest().b).to_equal(60);
+	});
+
+	it("leaves a publish_with's unwritten part as its buffer held it", _ {
+		Observation<Reading> o;
+		o.publish_with([](Reading& back) noexcept { back.a = 7; });
+		expect(o.latest().b).to_equal(0);
+	});
+
+	it("counts a publish_with as a publish", _ {
+		Observation<Reading> o;
+		o.publish_with([](Reading& back) noexcept { back.a = 8; });
+		expect(o.sequence()).to_equal(1u);
+	});
 });
 
 CPPSPEC_SPEC(observation)

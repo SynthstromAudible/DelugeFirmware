@@ -573,14 +573,18 @@ render walks that list ("Row players", below).
 
 Each instrument clip owns a render-owned clip player (`players::ClipPlayer`, `InstrumentClip::player()`), which holds
 one row player per published row (`players::RowPlayer`): the row's id, its record and entry in the table the render
-took, and its play state (position, repeat count, the note it sounds, its probability memory). The render's take
-rebinds them (`ClipPlayer::take_rows`): a player is found by its row's id, a row the batch dropped has its sounding
-note ended and its player let go, and a row the batch made gets a player in room its publish made, so a take
-allocates nothing. A clip that is not its instrument's active clip has players too, so a pre-seek in the arrangement or
+took, and its play state (position, repeat count, the note it sounds); the clip player keeps the clip's probability
+memory, which its rows share. The render's take rebinds them (`ClipPlayer::take_rows`): a player is found by its row's
+id, a row the batch dropped has its sounding note ended and its player let go, and a row the batch made gets a player
+in room its publish made, so a take allocates nothing. A row of a list the render walks gets its player when it is
+bound (`InstrumentClip::claim_walked_row`), so the render plays it with its state from its first step; a row made
+since the table the render took, which a seek or step passed over, seeks where the clip stands when a take first
+finds it (`ClipPlayer::reseek_row`). A clip that is not its instrument's active clip has players too, so a pre-seek in the arrangement or
 a take's clone handing back to its original (`ClipPlayer::resume_row_from_clone_at_y`) moves the rows of a clip
-nothing plays yet. The interaction tier reads a row's play state as the render last observed it
-(`players::row_play_view`), and writes it only with the render held off (`ClipPlayer::claim`, counted per scene as
-`ROW-PLAY-AUDIT unheld=`).
+nothing plays yet. The interaction tier reads a row's play state as the render last observed it, by the row's id
+(`players::row_play_view`), or, for a clip its instrument does not play or a row past those observed, from its player
+with the render held; it reads and writes the players themselves only with the render held off (`ClipPlayer::find`,
+`ClipPlayer::claim`, counted per scene as `ROW-PLAY-AUDIT reads_unheld=` and `unheld=`).
 
 The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic
 clip's rows from their published records alone (`players::PlayedRow`): the render reads no melodic row list. A kit's
@@ -593,13 +597,20 @@ handovers run with the render live (`ModelEdit::RowListUnwalked`, probe containe
 while the song records (`deluge_model_row_lists_walked`), they hold it off (`ModelEdit::RowList`). The interaction tier
 points such a list's rows at the table the render plays (`point_rows`), not the take. A seek of such a clip on the render
 (`setPos`, `setPosForParamManagers`, `reGetParameterAutomation`) moves its rows' sets through the instrument's row
-blocks (`ActiveClipSets::seek_rows_of`), not the rows' managers.
+blocks (`ActiveClipSets::seek_rows_of`), not the rows' managers. The two seeks differ in one order: a walked list's
+managers seek before the rows with their own positions do (`ClipPlayer::seek_rows`), so a reversed or pingpong
+independent row's automation seeks with the direction the row had, as on next, while the row blocks seek after them,
+with the direction the row now has.
 
 A row's expression set rides its table entry (`ClipRows::Entry::expression`), so the instrument binds its row blocks
 from the players, by row id. A deleted row's set is marked gone with the render held for that alone, then waits in its
 song's publishing, linked through itself (`ParamCollection::RetireLink`), until the render has taken a batch past it
 (`model::retire_row_set`, `RowPublishing::reclaim_sets`): retiring allocates nothing, and runs from SRAM, since a
-manager's destructor, which the render reaches, calls it. In host builds a render reach into a list it does not walk
+manager's destructor, which the render reaches, calls it. The publishing is the one whose table named the set
+(`ParamCollection::tabled_by`), not the current song's, so a set of a song armed but not yet swapped in waits for that
+song's batches; where that publishing has gone with its song, every table it handed over went too, and the set is
+freed at once (`RowPublishing::is_live`). Only the interaction tier retires: a set a live publishing may name is never
+freed elsewhere (E493). In host builds a render reach into a list it does not walk
 is a counted fault (`render_row_list_read()`), reported per scene as `RENDER-ROW-LIST-READ` and failing the scene.
 
 ## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)

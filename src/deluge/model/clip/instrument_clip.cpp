@@ -1200,6 +1200,17 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr, std::optional<deluge::pro
 	// load reads the row), is kept in step from then on
 	nr.bindDocNoteRow(&d, model_, noteRows.edits_hold());
 	nr.sync_kit_row();
+	claim_walked_row(nr);
+}
+
+void InstrumentClip::claim_walked_row(const NoteRow& row) {
+	// The render plays a row of a list it walks from its first step: its player is made now, with the render held,
+	// or each step would play it from a scratch that keeps no state (a sounding note, its own position)
+	if (deluge::memory::onRenderTier() || !noteRows.render_walks() || !player_.reachable()) {
+		return;
+	}
+	const AudioExcludedSection section;
+	static_cast<void>(player_.claim(row));
 }
 
 void InstrumentClip::colour_new_row(NoteRow& row, const Song& song) {
@@ -1226,6 +1237,7 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back(record);
 	d.clip = deluge::project::ClipId{id()};
 	nr.bindDocNoteRow(&d, model_, noteRows.edits_hold());
+	claim_walked_row(nr);
 }
 
 // On note-row delete, unbind (the row takes its notes back from its record) and erase its DocNoteRow from the pool,
@@ -1462,9 +1474,9 @@ bool InstrumentClip::render_needs_row_list() const noexcept {
 	       || currentlyRecordingLinearly || isArrangementOnlyClip();
 }
 
-void InstrumentClip::sync_row_list_walk() noexcept {
+void InstrumentClip::sync_row_list_walk(bool take_source) noexcept {
 	// Walked until the render plays a table of the clip's: before that it reaches the rows only in the model
-	noteRows.set_render_walks(render_needs_row_list() || !player_.reachable());
+	noteRows.set_render_walks(take_source || render_needs_row_list() || !player_.reachable());
 }
 
 Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* song, ParamManager* newParamManager) {

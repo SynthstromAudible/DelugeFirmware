@@ -91,7 +91,8 @@ void ClipPlayer::for_each_row(Fn fn) {
 		const RowListOffLimits off_limits; // the rows play from their records: a model row read is a fault
 		for (RowPlayer& player : rows_) {
 			if (player.pending || player.record == nullptr) {
-				continue; // made since the table the render took: it plays from the next
+				player.missed_steps = true; // made since the table the render took: it plays from the next, sought
+				continue;
 			}
 			PlayedRow row{.player = &player, .record = player.record, .stack_id = player.record->y};
 			fn(row);
@@ -125,7 +126,7 @@ int32_t ClipPlayer::last_pos(const PlayedRow& row) const noexcept {
 }
 
 int32_t ClipPlayer::repeat_count_of(const PlayedRow& row) const noexcept {
-	return row.independent() ? row.player->repeat_count() : clip_.repeatCount;
+	return row.independent() && row.player != nullptr ? row.player->repeat_count() : clip_.repeatCount;
 }
 
 SequenceDirection ClipPlayer::direction_of(const PlayedRow& row) const noexcept {
@@ -781,7 +782,7 @@ doNewProbability:
 
 			// If it's an iteration dependence...
 			if (iterance != project::kIteranceOff) [[unlikely]] {
-				conditionPassed = iterance.passes(static_cast<uint32_t>(repeat_count_of(pending.row)), ending);
+				conditionPassed = iterance.passes(static_cast<uint32_t>(pending.repeat_count), ending);
 			}
 
 			// lastly, if after checking iteration we still have a note on
@@ -878,8 +879,9 @@ doSentNoteForMelodicInstrument:
 storePendingNoteOn:
 					PendingNoteOn& pending = pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count];
 					pending.row = row;
+					pending.repeat_count = repeat_count_of(row); // read now: a scratch is gone once the step ends
 					if (row.scratch) {
-						pending.row.player = nullptr; // the scratch is gone once the row's step ends
+						pending.row.player = nullptr;
 					}
 					pending.velocity = thisNote->velocity;
 					pending.probability = thisNote->probability;
@@ -1191,45 +1193,54 @@ void ClipPlayer::advance_rows(int32_t ticks) {
 }
 
 void ClipPlayer::seek_rows(int32_t new_pos) {
-	for_each_row([&](PlayedRow& row) {
-		// Some setting up for rows with independent play-positions
-		if (!row.independent() || row.scratch) {
-			return; // a row with no player plays from nothing
-		}
-		RowPlayer& player = *row.player;
-		int32_t effectiveLoopLength = length(row);
-
-		// The below basically mirrors the code / logic in Clip::setPos()
-		player.set_repeat_count(static_cast<int32_t>((uint32_t)new_pos / (uint32_t)effectiveLoopLength));
-
-		SequenceDirection effectiveSequenceDirectionMode = direction_of(row);
-
-		// Syncing pingponging with repeatCount is particularly important for when resuming after
-		// recording a clone of this Clip from session to arranger.
-		player.set_reversed(
-		    effectiveSequenceDirectionMode == SequenceDirection::REVERSE
-		    || (effectiveSequenceDirectionMode == SequenceDirection::PINGPONG && (player.repeat_count() & 1)));
-
-		player.set_pos(new_pos - player.repeat_count() * effectiveLoopLength);
-		if (player.reversed()) {
-			if (player.pos()) {
-				player.set_pos(effectiveLoopLength - player.pos());
-			}
-			else {
-				player.set_repeat_count(player.repeat_count() - 1);
-			}
-		}
-	});
+	for_each_row([&](PlayedRow& row) { seek_row(row, new_pos); });
 	observe();
 }
 
-void ClipPlayer::stop_dropped(RowPlayer& row) {
+void ClipPlayer::seek_row(PlayedRow& row, int32_t new_pos) {
+	// Some setting up for rows with independent play-positions
+	if (!row.independent() || row.scratch) {
+		return; // a row with no player plays from nothing
+	}
+	RowPlayer& player = *row.player;
+	int32_t effectiveLoopLength = length(row);
+
+	// The below basically mirrors the code / logic in Clip::setPos()
+	player.set_repeat_count(static_cast<int32_t>((uint32_t)new_pos / (uint32_t)effectiveLoopLength));
+
+	SequenceDirection effectiveSequenceDirectionMode = direction_of(row);
+
+	// Syncing pingponging with repeatCount is particularly important for when resuming after
+	// recording a clone of this Clip from session to arranger.
+	player.set_reversed(
+	    effectiveSequenceDirectionMode == SequenceDirection::REVERSE
+	    || (effectiveSequenceDirectionMode == SequenceDirection::PINGPONG && (player.repeat_count() & 1)));
+
+	player.set_pos(new_pos - player.repeat_count() * effectiveLoopLength);
+	if (player.reversed()) {
+		if (player.pos()) {
+			player.set_pos(effectiveLoopLength - player.pos());
+		}
+		else {
+			player.set_repeat_count(player.repeat_count() - 1);
+		}
+	}
+}
+
+void ClipPlayer::reseek_row(RowPlayer& player) {
+	PlayedRow row{.player = &player, .record = player.record, .stack_id = player.record->y};
+	// Where the clip stands, as from its start: what a seek to the clip's position gives the row
+	seek_row(row, std::max<int32_t>(clip_.repeatCount, 0) * clip_.loopLength()
+	                  + clip_.getCurrentPosAsIfPlayingInForwardDirection());
+}
+
+void ClipPlayer::stop_dropped(::Song& song, RowPlayer& row) {
 	// A kit's row is the model's while it plays: its delete stops its note
 	if (!row.sounding() || row.record == nullptr || clip_.output == nullptr || clip_.output->type == OutputType::KIT) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip_);
+	ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, &song, &clip_);
 	PlayedRow played{.player = &row, .record = row.record, .stack_id = row.record->y};
 	stop_row(*clip_stack->addNoteRow(played.stack_id, nullptr), played, true);
 }

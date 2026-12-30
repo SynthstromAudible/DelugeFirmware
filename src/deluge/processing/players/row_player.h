@@ -43,7 +43,8 @@ struct RowPlayView {
 /// The most rows of a clip its observation carries: a reader of a row past them reads the row's player itself.
 inline constexpr std::size_t kObservedRows = 64;
 
-/// @brief A clip's rows' play state, as the render last published it for the interaction tier to read unheld.
+/// @brief A clip's rows' play state, as the render last published it for the interaction tier to read unheld: the
+///        first count rows hold it (the render writes only those, in place).
 struct ClipPlayView {
 	const InstrumentClip* clip{nullptr};
 	int32_t rows_ticks_behind{0};
@@ -55,10 +56,12 @@ struct ClipPlayView {
 ///        kit row's drum, and where the row stands. Keyed by the row's id, so it keeps its state across a reorder of
 ///        the rows around it.
 ///
-///        Tiers: the render writes the play state; off the render it is written only with the render held, through
-///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()). Each field is read and written whole
-///        (relaxed atomics), so an unheld read is never torn; a reader wanting the rows together reads its clip's
-///        observation.
+///        Tiers: the render writes the play state, and the identity (id, record, index, drum, expression, pending,
+///        made_after) at each take; off the render either is written only with the render held, through
+///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()), and read only with the render held
+///        (ClipPlayer::find() counts an unheld one: rowPlayReadsUnheld()). The play state's fields are relaxed
+///        atomics, so the render's own reads never tear across a held write; a reader off the render with the render
+///        live reads its clip's observation (row_play_view()).
 class RowPlayer {
 public:
 	project::NoteRowId id{};
@@ -77,6 +80,9 @@ public:
 	bool pending{false};
 	/// For a pending player: the newest table handed over for its clip when it was made (null: none yet).
 	const void* made_after{nullptr};
+	/// [render] For a pending player: a seek or step passed it over, so the take that finds it seeks it where the
+	/// clip stands (ClipPlayer::reseek_row()).
+	bool missed_steps{false};
 
 	/// @brief The row starts afresh as @p row: nothing played yet.
 	void reset(project::NoteRowId row) noexcept;
@@ -122,9 +128,13 @@ private:
 
 /// @return Host builds: the claims of a row player to write off the render with the render not held, since boot.
 [[nodiscard]] uint32_t rowPlayWritesUnheld() noexcept;
+/// @return Host builds: the finds of a row player off the render with the render not held, for a clip it reaches.
+[[nodiscard]] uint32_t rowPlayReadsUnheld() noexcept;
 #ifdef DELUGE_HOST
 /// Counts a claim to write off the render with the render not held.
 void note_unheld_row_play_write() noexcept;
+/// Counts a find off the render with the render not held, for a clip the render reaches.
+void note_unheld_row_play_read() noexcept;
 #endif
 
 } // namespace deluge::players

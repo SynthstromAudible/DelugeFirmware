@@ -142,8 +142,9 @@ ActiveClipSets::~ActiveClipSets() {
 	}
 }
 
-bool ActiveClipSets::reserve_rows(int32_t rows) {
-	if (rows <= row_capacity()) {
+bool ActiveClipSets::reserve_rows(int32_t rows) noexcept {
+	const int32_t had = row_capacity();
+	if (rows <= had) {
 		return false;
 	}
 	using Observed = base::concurrency::Observation<ClipPlayView>;
@@ -154,14 +155,18 @@ bool ActiveClipSets::reserve_rows(int32_t rows) {
 	if (observation != nullptr) {
 		observation_ = std::construct_at(observation);
 	}
-	rows_.reserve(static_cast<std::size_t>(rows));
-	while (row_capacity() < rows) {
-		auto block = std::make_unique<RowBlock>();
-		block->owner = this;
-		block->set().listen(block.get(), SetKind::EXPRESSION);
-		rows_.push_back(std::move(block));
+	try {
+		rows_.reserve(static_cast<std::size_t>(rows));
+		while (row_capacity() < rows) {
+			auto block = std::make_unique<RowBlock>();
+			block->owner = this;
+			block->set().listen(block.get(), SetKind::EXPRESSION);
+			rows_.push_back(std::move(block));
+		}
+	} catch (...) {
+		// Out of memory: the room made so far stays, and a bind plays only the rows it has room for
 	}
-	return true;
+	return row_capacity() > had;
 }
 
 void ActiveClipSets::observe(const ClipPlayer& player) noexcept {
@@ -171,14 +176,18 @@ void ActiveClipSets::observe(const ClipPlayer& player) noexcept {
 	if (!memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && player.reachable()) {
 		return; // the render is the writer
 	}
-	ClipPlayView view{.clip = clip_, .rows_ticks_behind = player.rows_ticks_behind()};
-	for (const RowPlayer& row : player.row_players()) {
-		if (view.count == kObservedRows) {
-			break;
+	// Written in place, only the rows there are: a reader reads the first count
+	observation_->publish_with([&](ClipPlayView& view) noexcept {
+		view.clip = clip_;
+		view.rows_ticks_behind = player.rows_ticks_behind();
+		view.count = 0;
+		for (const RowPlayer& row : player.row_players()) {
+			if (view.count == kObservedRows) {
+				break;
+			}
+			view.rows[view.count++] = row.view();
 		}
-		view.rows[view.count++] = row.view();
-	}
-	observation_->publish(view);
+	});
 }
 
 std::optional<RowPlayView> ActiveClipSets::observed(const InstrumentClip& clip, project::NoteRowId id) noexcept {

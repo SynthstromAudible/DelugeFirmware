@@ -40,17 +40,21 @@ uint32_t rowPlayerRoomMisses = 0;
 uint32_t unobservedRowReads = 0;
 #endif
 
-bool ClipPlayer::reserve_rows(int32_t rows) {
+bool ClipPlayer::reserve_rows(int32_t rows) noexcept {
 	if (rows <= row_capacity()) {
 		return false;
 	}
 	// The render may be walking the players: they move as the room grows
 	AudioExcludedSection section;
-	rows_.reserve(static_cast<std::size_t>(rows));
+	try {
+		rows_.reserve(static_cast<std::size_t>(rows));
+	} catch (...) {
+		return false; // out of memory: a row past the room plays nothing, counted where it is missed
+	}
 	return true;
 }
 
-void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept {
+void ClipPlayer::take_rows(::Song& song, const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept {
 	const std::span<const model::ClipRows::Entry> entries =
 	    rows != nullptr ? rows->entries() : std::span<const model::ClipRows::Entry>{};
 	std::size_t taken = 0;
@@ -78,7 +82,7 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 			rows_[i].reset(entry.id);
 		}
 		else if (i < rows_.size()) {
-			stop_dropped(rows_[i]);
+			stop_dropped(song, rows_[i]);
 			rows_[i].reset(entry.id); // no room for both: the player here goes
 		}
 		else {
@@ -94,6 +98,9 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 		player.made_after = nullptr;
 		player.drum = tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
 		player.expression = entry.expression;
+		if (std::exchange(player.missed_steps, false)) {
+			reseek_row(player); // a seek or step passed it over while pending: it stands where the clip does
+		}
 		++taken;
 	}
 	// The rows after are gone from the table, but a pending row made since the table was built
@@ -106,7 +113,7 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 			++kept;
 		}
 		else {
-			stop_dropped(rows_[j]); // the row is gone: its note must not stick
+			stop_dropped(song, rows_[j]); // the row is gone: its note must not stick
 		}
 	}
 	rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(kept), rows_.end());
@@ -124,6 +131,11 @@ RowPlayer* ClipPlayer::find(const NoteRow& row) noexcept {
 }
 
 const RowPlayer* ClipPlayer::find(const NoteRow& row) const noexcept {
+#ifdef DELUGE_HOST
+	if (!memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && reachable()) {
+		note_unheld_row_play_read(); // the render may be rewriting the players: an unheld reader reads the observation
+	}
+#endif
 	const std::optional<project::NoteRowId> id = row.heard_row_id();
 	if (!id) {
 		return nullptr;
@@ -139,22 +151,21 @@ const RowPlayer* ClipPlayer::find(const NoteRow& row) const noexcept {
 }
 
 RowPlayer* ClipPlayer::claim(const NoteRow& row) noexcept {
-	RowPlayer* player = find(row);
 	if (memory::onRenderTier()) {
-		return player;
+		return find(row);
 	}
-	const bool unheld = reachable() && deluge_audio_excluded_depth() == 0;
+	if (reachable() && deluge_audio_excluded_depth() == 0) {
 #ifdef DELUGE_HOST
-	if (unheld) {
 		note_unheld_row_play_write();
-	}
 #endif
-	if (player != nullptr) {
+		return nullptr; // the render may be rewriting the players: a write unheld goes nowhere
+	}
+	if (RowPlayer* player = find(row)) {
 		return player;
 	}
 	const std::optional<project::NoteRowId> id = row.heard_row_id();
-	if (!id || unheld) {
-		return nullptr; // unbound; or the render may be walking the players, which a new one would move
+	if (!id) {
+		return nullptr; // unbound
 	}
 	if (rows_.size() == rows_.capacity()) {
 #ifdef DELUGE_HOST
@@ -170,6 +181,7 @@ RowPlayer* ClipPlayer::claim(const NoteRow& row) noexcept {
 }
 
 void ClipPlayer::copy_rows_from(const ClipPlayer& source) noexcept {
+	const AudioExcludedSection section; // the render may be playing the source's players
 	const NoteRowVector& rows = clip_.noteRows;
 	const NoteRowVector& from = source.clip_.noteRows;
 	for (std::size_t i = 0; i < rows.size() && i < from.size(); ++i) {
@@ -191,7 +203,9 @@ void ClipPlayer::observe() const noexcept {
 }
 
 bool ClipPlayer::reachable() const noexcept {
-	return clip_.newest_rows != nullptr || clip_.played_rows.load(std::memory_order_relaxed) != nullptr;
+	// The render reads only the table it took: the newest one handed over is the interaction tier's
+	return clip_.played_rows.load(std::memory_order_relaxed) != nullptr
+	       || (!memory::onRenderTier() && clip_.newest_rows != nullptr);
 }
 
 RowPlayer* ClipPlayer::row_player(project::NoteRowId id) noexcept {
@@ -236,6 +250,7 @@ void RowPlayer::copy_play_state(const RowPlayer& other) noexcept {
 namespace {
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> unheld_writes{0};
+std::atomic<uint32_t> unheld_reads{0};
 #endif
 } // namespace
 
@@ -243,7 +258,19 @@ std::atomic<uint32_t> unheld_writes{0};
 void note_unheld_row_play_write() noexcept {
 	unheld_writes.fetch_add(1, std::memory_order_relaxed);
 }
+
+void note_unheld_row_play_read() noexcept {
+	unheld_reads.fetch_add(1, std::memory_order_relaxed);
+}
 #endif
+
+uint32_t rowPlayReadsUnheld() noexcept {
+#ifdef DELUGE_HOST
+	return unheld_reads.load(std::memory_order_relaxed);
+#else
+	return 0;
+#endif
+}
 
 uint32_t rowPlayWritesUnheld() noexcept {
 #ifdef DELUGE_HOST
@@ -280,34 +307,63 @@ bool reads_observed(const InstrumentClip& clip) {
 }
 } // namespace
 
-RowPlayView row_play_view(const InstrumentClip& clip, const NoteRow& row) noexcept {
+namespace {
+/// @p row's player's view, read where nothing else may be writing it: the caller is the render, or holds it off.
+RowPlayView view_of(const InstrumentClip& clip, const NoteRow& row) noexcept {
 	const RowPlayer* player = clip.player().find(row);
-	if (player == nullptr) {
-		return {};
-	}
-	if (!reads_observed(clip) || clip.output == nullptr || clip.output->type == OutputType::AUDIO) {
-		return player->view();
+	return player != nullptr ? player->view() : RowPlayView{};
+}
+
+/// The instrument's sets playing @p clip, or null: a reader off the render finds its rows' state observed there.
+ActiveClipSets* observing_sets(const InstrumentClip& clip) noexcept {
+	if (clip.output == nullptr || clip.output->type == OutputType::AUDIO) {
+		return nullptr;
 	}
 	ActiveClipSets& sets = static_cast<Instrument*>(clip.output)->active_sets();
-	if (sets.clip() != &clip) {
-		return player->view(); // a clip its instrument does not play: the render seeks it only with the render held
+	return sets.clip() == &clip ? &sets : nullptr;
+}
+} // namespace
+
+RowPlayView row_play_view(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	if (!reads_observed(clip)) {
+		return view_of(clip, row);
 	}
-	if (const std::optional<RowPlayView> view = sets.observed(clip, player->id)) {
-		return *view;
-	}
+	// The render may be rewriting the players: the observation, keyed by the row's id, or the players held
+	if (ActiveClipSets* sets = observing_sets(clip)) {
+		const std::optional<project::NoteRowId> id = row.heard_row_id();
+		if (!id) {
+			return {};
+		}
+		if (const std::optional<RowPlayView> view = sets->observed(clip, *id)) {
+			return *view;
+		}
 #ifdef DELUGE_HOST
-	unobservedRowReads++;
+		unobservedRowReads++;
 #endif
-	return player->view();
+	}
+	const AudioExcludedSection section; // a clip its instrument does not play, or a row past those observed
+	return view_of(clip, row);
+}
+
+uint32_t row_ignore_note_ons_before(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	std::optional<AudioExcludedSection> section;
+	if (reads_observed(clip)) {
+		section.emplace(); // the render may be rewriting the players
+	}
+	const RowPlayer* player = clip.player().find(row);
+	return player != nullptr ? player->ignore_note_ons_before() : 0;
 }
 
 int32_t rows_ticks_behind_view(const InstrumentClip& clip) noexcept {
-	if (reads_observed(clip) && clip.output != nullptr && clip.output->type != OutputType::AUDIO) {
-		if (const std::optional<int32_t> behind =
-		        static_cast<Instrument*>(clip.output)->active_sets().observed_rows_ticks_behind(clip)) {
+	if (!reads_observed(clip)) {
+		return clip.player().rows_ticks_behind();
+	}
+	if (ActiveClipSets* sets = observing_sets(clip)) {
+		if (const std::optional<int32_t> behind = sets->observed_rows_ticks_behind(clip)) {
 			return *behind;
 		}
 	}
+	const AudioExcludedSection section;
 	return clip.player().rows_ticks_behind();
 }
 

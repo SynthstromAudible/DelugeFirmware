@@ -70,7 +70,8 @@ struct PlayedRow {
 
 /// A note-on a row's step found, sent once every row has stepped and its probability is decided.
 struct PendingNoteOn {
-	PlayedRow row; ///< its player null where the row played from a scratch
+	PlayedRow row;          ///< its player null where the row played from a scratch
+	int32_t repeat_count{}; ///< the row's repeat count when the note-on was found: what its iterance tests
 	uint32_t sampleSyncLength{};
 	int32_t ticksLate{};
 	uint8_t probability{};

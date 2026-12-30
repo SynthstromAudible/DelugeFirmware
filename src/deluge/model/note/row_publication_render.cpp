@@ -35,6 +35,11 @@
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
 
+import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+
 namespace deluge::model {
 
 void destroy_row_set(ParamCollection& set) noexcept {
@@ -47,16 +52,31 @@ void RowPublishing::retire_set(ParamCollection& set) noexcept {
 	retiring_ = &set;
 }
 
+bool RowPublishing::is_live(const RowPublishing* publishing) noexcept {
+	for (const RowPublishing* live = newest_live_; live != nullptr; live = live->older_live_) {
+		if (live == publishing) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void retire_row_set(ParamCollection& set) noexcept {
+	RowPublishing* owner = nullptr;
 	{
 		const AudioExcludedSection section;
 		set.mark_gone();
+		owner = RowPublishing::is_live(set.tabled_by()) ? set.tabled_by() : nullptr;
 	}
-	if (deluge_tier_current() == DELUGE_TIER_INTERACTION && currentSong != nullptr) {
-		currentSong->live.rows.retire_set(set);
+	if (owner == nullptr) {
+		destroy_row_set(set); // its publishing has gone, and every table that named the set with it
 		return;
 	}
-	destroy_row_set(set);
+	// A table its publishing handed over may name it still: only the interaction tier retires it
+	contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E493"_f);
+	if (deluge_tier_current() == DELUGE_TIER_INTERACTION) {
+		owner->retire_set(set);
+	}
 }
 
 void point_rows(InstrumentClip& clip, const ClipRows* rows) noexcept {
@@ -114,9 +134,9 @@ void RowPublishing::take(::Song& song) noexcept {
 			point_rows(*entry.clip, entry.rows); // a list it does not walk is pointed by the interaction tier
 		}
 		const TrackTable* tracks = tracks_table_of(song);
-		entry.clip->player().take_rows(entry.rows, tracks != nullptr && entry.clip->output != nullptr
-		                                               ? tracks->find(*entry.clip->output)
-													   : nullptr);
+		entry.clip->player().take_rows(
+		    song, entry.rows,
+		    tracks != nullptr && entry.clip->output != nullptr ? tracks->find(*entry.clip->output) : nullptr);
 		if (entry.expect) {
 			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
 			entry.clip->player().expect_rows();

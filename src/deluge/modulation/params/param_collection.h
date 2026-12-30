@@ -48,6 +48,9 @@ class ModelStackWithAutoParam;
 namespace deluge::bridge {
 struct LaneTarget;
 } // namespace deluge::bridge
+namespace deluge::model {
+class RowPublishing;
+} // namespace deluge::model
 class ModelStackWithParamId;
 class ModelStackWithParamCollection;
 class ParamCollectionSummary;
@@ -251,11 +254,14 @@ public:
 	/// @brief [render] Whether this collection's row has gone while a published row table may still name it: a bind
 	///        skips it, and its memory waits for a table that names it no longer (model::RowPublishing::retire_set).
 	[[nodiscard]] bool gone() const noexcept { return gone_.load(std::memory_order_acquire); }
-	/// @brief [interaction] A melodic row's set named by a row table its clip published: when its row goes, it is
-	///        retired, not freed at once (ParamManager).
-	void mark_row_tabled() noexcept { rowTabled_ = true; }
+	/// @brief [interaction] A melodic row's set named by a row table @p by (its song's publishing) published: when its
+	///        row goes, it is retired there, not freed at once (ParamManager).
+	void mark_row_tabled(deluge::model::RowPublishing& by) noexcept { tabledBy_ = &by; }
 	/// @return Whether a published row table may name this set.
-	[[nodiscard]] bool row_tabled() const noexcept { return rowTabled_; }
+	[[nodiscard]] bool row_tabled() const noexcept { return tabledBy_ != nullptr; }
+	/// @return The publishing whose tables may name this set (null: none), which may be gone since
+	///         (model::RowPublishing::is_live()).
+	[[nodiscard]] deluge::model::RowPublishing* tabled_by() const noexcept { return tabledBy_; }
 	/// @brief [interaction], the render held off: this set's row has gone. Its player lets go of it first.
 	void mark_gone() noexcept;
 	/// @brief [interaction] Where a gone set waits in its song's publishing for the batch that lets it go
@@ -326,9 +332,9 @@ private:
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};
 	bool playedByPlayers_{};
-	bool rowTabled_{};              ///< see row_tabled()
-	std::atomic<bool> gone_{false}; ///< see gone()
-	RetireLink retireLink_;         ///< see retire_link()
+	deluge::model::RowPublishing* tabledBy_{}; ///< see tabled_by()
+	std::atomic<bool> gone_{false};            ///< see gone()
+	RetireLink retireLink_;                    ///< see retire_link()
 	bool positioned_{};
 	int32_t lastPlayedPos_{};
 	int32_t lastPlayedLength_{2147483647};

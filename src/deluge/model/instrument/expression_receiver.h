@@ -38,4 +38,8 @@ struct ExpressionReceiver {
 /// A kit's own lanes and a kit row without a drum have none.
 [[nodiscard]] ExpressionReceiver expressionReceiverOf(const InstrumentClip& clip, const NoteRow* noteRow);
 
+/// @brief As expressionReceiverOf(clip, noteRow), for a row named by its drum alone (a row played from its published
+///        record, with no model row): @p row_drum is the row's drum, null for a clip's own lanes or a melodic row.
+[[nodiscard]] ExpressionReceiver expressionReceiverOfDrum(const InstrumentClip& clip, Drum* row_drum);
+
 } // namespace deluge::model

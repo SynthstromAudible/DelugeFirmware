@@ -939,8 +939,8 @@ fn hard_exit(mut code: i32) -> ! {
             code = 3;
         }
     }
-    // Reaches the render made into a clip's row list, which it walks only for a kit or a take
-    // (`processing/players/clip_player.h`): any fails an otherwise passing run (exit 3, as above).
+    // Reaches the render made into a clip's row list it does not walk (`players::render_walks_rows` in
+    // `processing/players/clip_player.h` names those it does): any fails an otherwise passing run (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
     let render_row_lists = unsafe { deluge_render_row_list_read_faults() };
     if render_row_lists != 0 {

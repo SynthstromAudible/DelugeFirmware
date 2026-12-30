@@ -29,6 +29,7 @@ class InstrumentClip;
 class ModelStackWithNoteRow;
 class ModelStackWithTimelineCounter;
 class NoteRow;
+class Song;
 class SoundInstrument;
 
 namespace deluge::model {
@@ -57,8 +58,10 @@ struct ProbabilityMemory {
 ///        position, repeat count, launch and arm state join it later, leaving the output only its binding to its
 ///        active clip (ActiveClipSets).
 ///
-///        Tiers: the render plays it; off the render it is read and written only with the render held, and room is
-///        made only off the render, so the render allocates nothing in it.
+///        Tiers: the render plays it, and rewrites its players at each take; off the render it is read and written
+///        only with the render held (counted: rowPlayReadsUnheld(), rowPlayWritesUnheld()), but for a reader of the
+///        rows' play state, which reads its clip's observation (row_play_view()). Room is made only off the render,
+///        so the render allocates nothing in it.
 class ClipPlayer {
 public:
 	explicit ClipPlayer(InstrumentClip& clip) : clip_(clip) {}
@@ -68,27 +71,33 @@ public:
 	[[nodiscard]] InstrumentClip& clip() const noexcept { return clip_; }
 
 	/// @brief [interaction] Room for @p rows row players, grown and never shrunk, the render held off while it grows.
-	/// @return Whether room was made.
-	bool reserve_rows(int32_t rows);
+	/// @return Whether room was made: false where there was room already, or no memory for more.
+	bool reserve_rows(int32_t rows) noexcept;
 	[[nodiscard]] int32_t row_capacity() const noexcept { return static_cast<int32_t>(rows_.capacity()); }
 
 	/// @brief [render], or [interaction] with the render held off: plays @p rows from now on (null: none), each row's
 	///        player found by its id. A row kept keeps its state; a new row starts afresh; a kit row's drum is the one
-	///        @p tracks names for its kit row. Rows past the room made play nothing (counted: rowPlayerRoomMisses).
-	void take_rows(const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept;
+	///        @p tracks names for its kit row; a pending one a seek or step passed over seeks where the clip stands.
+	///        Rows past the room made play nothing (counted: rowPlayerRoomMisses). A row dropped while it sounds stops,
+	///        in @p song, the clip's.
+	void take_rows(::Song& song, const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept;
 
 	/// @return @p row's player, or null where the clip has none for it (an unbound row, or one made off the render
-	///         and not claimed). The row's place in the clip's row list is the first place looked.
+	///         and not claimed). The row's place in the clip's row list is the first place looked. [render], or off it
+	///         with the render held: an unheld read off it is counted (rowPlayReadsUnheld()).
 	[[nodiscard]] RowPlayer* find(const NoteRow& row) noexcept;
 	[[nodiscard]] const RowPlayer* find(const NoteRow& row) const noexcept;
 	/// @brief [interaction], the render held off, or for a clip the render cannot reach yet: @p row's player, made
 	///        (pending: see RowPlayer::pending) where the row has none and room was made for it. Null for an unbound
-	///        row, or with no room (counted: rowPlayerRoomMisses). On the render, find().
+	///        row, with no room (counted: rowPlayerRoomMisses), or unheld for a clip the render reaches (counted:
+	///        rowPlayWritesUnheld()). On the render, find().
 	[[nodiscard]] RowPlayer* claim(const NoteRow& row) noexcept;
 	/// @brief [interaction] Each of @p source's rows' play state, for the row at the same place in this clip's row
-	///        list: a clone starts where its source stands. This clip must be one the render cannot reach yet.
+	///        list: a clone starts where its source stands, read with the render held. This clip must be one the
+	///        render cannot reach yet.
 	void copy_rows_from(const ClipPlayer& source) noexcept;
-	/// @return Whether the render may reach this clip's players: it has handed the render a table.
+	/// @return Whether the render may reach this clip's players: it has handed the render a table (on the render: the
+	///         render has taken one).
 	[[nodiscard]] bool reachable() const noexcept;
 
 	/// The ticks to the next event of any row: the rows are processed when it reaches 0.
@@ -191,8 +200,14 @@ private:
 	void resume_row(ModelStackWithNoteRow& stack, PlayedRow& row, bool may_make_sound);
 	void silently_resume(ModelStackWithNoteRow& stack, PlayedRow& row);
 	[[nodiscard]] uint32_t live_pos(const PlayedRow& row, bool playing_reversed) const;
-	/// @brief [render] A row a take drops while its note sounds: the note ends (a melodic row's, from its record).
-	void stop_dropped(RowPlayer& row);
+	/// @brief [render] A row a take drops while its note sounds: the note ends (a melodic row's, from its record), in
+	///        @p song, the clip's.
+	void stop_dropped(::Song& song, RowPlayer& row);
+	/// @brief The clip sought @p new_pos: @p row, where it has its own position, seeks it (seek_rows()).
+	void seek_row(PlayedRow& row, int32_t new_pos);
+	/// @brief [render] @p player, a pending row's that a seek or step passed over, now in a table: seeks where the
+	///        clip stands.
+	void reseek_row(RowPlayer& player);
 
 	InstrumentClip& clip_;
 	/// The rows played, in table order, then any pending ones; room (capacity) made off the render.
@@ -206,12 +221,14 @@ private:
 ///        rows), or a take an arrangement recording is making (its staged repeats are swapped through its rows).
 [[nodiscard]] bool render_walks_rows(const InstrumentClip& clip);
 
-/// @brief [either tier] The player of @p row in @p clip, or null (an unbound row, or one with no player yet).
+/// @brief [render], or off it with the render held: the player of @p row in @p clip, or null (an unbound row, or one
+///        with no player yet). A reader off the render with the render live reads row_play_view() instead.
 [[nodiscard]] RowPlayer* row_player_of(InstrumentClip& clip, const NoteRow& row) noexcept;
 [[nodiscard]] const RowPlayer* row_player_of(const InstrumentClip& clip, const NoteRow& row) noexcept;
 /// @brief [either tier] @p row's play state in @p clip: its player's on the render or with the render held, else as
-///        last observed where @p clip is the one its instrument plays; fresh state for a row with no player. A row
-///        past those observed is read from its player (counted: unobservedRowReads).
+///        last observed, by the row's id, where @p clip is the one its instrument plays; fresh state for a row with
+///        no player. A row past those observed (counted: unobservedRowReads), or of a clip its instrument does not
+///        play, is read from its player with the render held.
 [[nodiscard]] RowPlayView row_play_view(const InstrumentClip& clip, const NoteRow& row) noexcept;
 /// @return Whether the sequencer sounds a note of @p row in @p clip now, read as row_play_view() reads.
 [[nodiscard]] inline bool row_sounding(const InstrumentClip& clip, const NoteRow& row) noexcept {
@@ -219,6 +236,9 @@ private:
 }
 /// @brief [either tier] The ticks @p clip has moved since its rows were processed, read as row_play_view() reads.
 [[nodiscard]] int32_t rows_ticks_behind_view(const InstrumentClip& clip) noexcept;
+/// @brief [either tier] The position before which @p row's note-ons are ignored (RowPlayer::ignore_note_ons_before()),
+///        0 for a row with no player; read with the render held where it may be rewriting the players.
+[[nodiscard]] uint32_t row_ignore_note_ons_before(const InstrumentClip& clip, const NoteRow& row) noexcept;
 
 /// @brief The player a write to @p row's play state goes to: claimed off the render (ClipPlayer::claim()), found on
 ///        it; null for none.

@@ -50,7 +50,7 @@ constexpr std::size_t kBatchRetireRoom = 12;
 
 /// @brief @p clip's rows as a new table: the rows @p changed names (or every row, when @p all) as new versions, the
 ///        others sharing @p previous's.
-std::unique_ptr<ClipRows> build(const InstrumentClip& clip, const ClipRows* previous, bool all,
+std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip, const ClipRows* previous, bool all,
                                 std::span<const project::NoteRowId> changed) {
 	auto rows = std::make_unique<ClipRows>();
 	const int32_t count = static_cast<int32_t>(clip.noteRows.size());
@@ -79,7 +79,7 @@ std::unique_ptr<ClipRows> build(const InstrumentClip& clip, const ClipRows* prev
 		if (!clip.render_needs_row_list()) {
 			expression = const_cast<NoteRow*>(row)->paramManager.getExpressionParamSet();
 			if (expression != nullptr) {
-				expression->mark_row_tabled();
+				expression->mark_row_tabled(owner);
 			}
 		}
 		rows->rows.push_back({.id = id, .source = record, .record = std::move(version), .expression = expression});
@@ -155,7 +155,21 @@ const ClipRows* played_rows(const InstrumentClip& clip) noexcept {
 	return clip.played_rows.load(std::memory_order_acquire);
 }
 
+RowPublishing::RowPublishing() {
+	const AudioExcludedSection section;
+	older_live_ = std::exchange(newest_live_, this);
+}
+
 RowPublishing::~RowPublishing() {
+	{
+		const AudioExcludedSection section;
+		for (RowPublishing** link = &newest_live_; *link != nullptr; link = &(*link)->older_live_) {
+			if (*link == this) {
+				*link = older_live_;
+				break;
+			}
+		}
+	}
 	const auto released = batch_.release_all();
 	delete released.current;
 	delete released.staged;
@@ -192,16 +206,36 @@ void RowPublishing::reclaim_sets() noexcept {
 }
 
 void RowPublishing::point_heard(::Song& song) noexcept {
-	// Each list's walk as its clip stands now: an edit of a list the render plays only as published holds it no more
-	for_each_instrument_clip(song, [](InstrumentClip& clip) { clip.sync_row_list_walk(); });
-	// A take's source too, which the take reads on the render
-	// (InstrumentClip::duplicateModelStackForClipBeingRecordedFrom)
-	for_each_instrument_clip(song, [](InstrumentClip& clip) {
+	// A take's source's list is walked too, which the take reads on the render
+	// (InstrumentClip::duplicateModelStackForClipBeingRecordedFrom): the takes are found first, so each list's walk is
+	// written once, never cleared for a moment on a list the render walks
+	constexpr std::size_t kSourcesHeld = 8;
+	std::array<const Clip*, kSourcesHeld> sources{};
+	std::size_t source_count = 0;
+	for_each_instrument_clip(song, [&](InstrumentClip& clip) {
 		if (clip.beingRecordedFromClip != nullptr && clip.beingRecordedFromClip->type == ClipType::INSTRUMENT) {
-			static_cast<InstrumentClip*>(clip.beingRecordedFromClip)->noteRows.set_render_walks(true);
+			source_count++;
+			if (source_count <= kSourcesHeld) {
+				sources[source_count - 1] = clip.beingRecordedFromClip;
+			}
 		}
 	});
-	for_each_instrument_clip(song, [](InstrumentClip& clip) {
+	const auto take_source = [&](const InstrumentClip& clip) {
+		if (source_count == 0) {
+			return false;
+		}
+		if (source_count <= kSourcesHeld) {
+			return std::ranges::contains(std::span{sources}.first(source_count), &clip);
+		}
+		bool found = false; // more takes than held: each clip asks the song
+		for_each_instrument_clip(song,
+		                         [&](InstrumentClip& take) { found = found || take.beingRecordedFromClip == &clip; });
+		return found;
+	};
+	// Each list's walk as its clip stands now, then its rows pointed: an edit of a list the render plays only as
+	// published holds it no more
+	for_each_instrument_clip(song, [&](InstrumentClip& clip) {
+		clip.sync_row_list_walk(take_source(clip));
 		if (clip.noteRows.render_walks()) {
 			clip.heard_rows =
 			    nullptr; // the take points its rows: a later table at a freed one's address is pointed again
@@ -338,7 +372,7 @@ bool RowPublishing::publish(::Song& song) {
 				continue; // gone, or not an instrument clip
 			}
 			// Shares the newest table's rows, which a take running now may not have made the played one yet
-			std::unique_ptr<ClipRows> table = build(*clip, clip->newest_rows, all, rows);
+			std::unique_ptr<ClipRows> table = build(*this, *clip, clip->newest_rows, all, rows);
 			// The render takes the table's rows into room made here
 			(void)clip->player().reserve_rows(static_cast<int32_t>(table->entries().size()));
 			batch->entries.push_back(
