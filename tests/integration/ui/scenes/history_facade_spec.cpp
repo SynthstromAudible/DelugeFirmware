@@ -9,9 +9,19 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/history.h"
+#include "model/action/step_label.h"
 #include "model/action/step_views.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
+#include "model/edits/commit.h"
+#include "model/edits/edit.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "project/capture_stores.h"
 #include "project/doc_output.h"
@@ -19,6 +29,7 @@
 #include "project/recorder.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "support/song_fixture.h"
 
 #include <cstddef>
@@ -108,6 +119,81 @@ private:
 	NoRoomViews views_;
 	deluge::model::StepViews* outer_;
 };
+
+/// A plain Edit naming an output, through the transaction its apply is given.
+class RenameOutput final : public deluge::edits::Edit {
+public:
+	RenameOutput(uint32_t output, std::string name) : output_{output}, name_{std::move(name)} {}
+	Error apply(deluge::edits::Context& ctx) override {
+		ctx.model.output_structure.write(output_, deluge::edits::sink<OutputRecords>(ctx.model))
+		    ->identity.write()
+		    .name = name_;
+		return Error::NONE;
+	}
+
+private:
+	uint32_t output_;
+	std::string name_;
+};
+
+/// A plain Edit naming an output twice: once through the helper, inside its own apply, then itself.
+class RenameTwice final : public deluge::edits::Edit {
+public:
+	RenameTwice(uint32_t output, std::string inner, std::string outer)
+	    : inner_{output, std::move(inner)}, outer_{output, std::move(outer)} {}
+	Error apply(deluge::edits::Context& ctx) override {
+		if (const Error error = deluge::edits::apply(ctx, inner_, deluge::model::StepLabel{.type = ActionType::MISC});
+		    error != Error::NONE) {
+			return error;
+		}
+		return outer_.apply(ctx);
+	}
+
+private:
+	RenameOutput inner_;
+	RenameOutput outer_;
+};
+
+/// @return The track order pairs the newest step's record pairs hold.
+std::size_t newest_order_pairs() {
+	for (Consequence* c = actionLogger.firstAction[BEFORE]->firstConsequence; c != nullptr; c = c->next) {
+		if (c->type == Consequence::CONSEQUENCE_EDIT) {
+			if (const auto* inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+			    inverse != nullptr && inverse->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
+				return static_cast<const deluge::edits::RecordPairs*>(inverse)
+				    ->pairs()
+				    .of<deluge::project::TrackOrderRecord>()
+				    .size();
+			}
+		}
+	}
+	return 0;
+}
+
+/// @return The song's track ids in its order.
+std::vector<uint32_t> track_order() {
+	std::vector<uint32_t> out;
+	for (const deluge::project::Track& track : currentSong->project.topology.tracks()) {
+		out.push_back(std::to_underlying(track.id));
+	}
+	return out;
+}
+
+/// While alive, the arrangement records: no step may open.
+class ArrangementRecording {
+public:
+	ArrangementRecording() : outer_{playbackHandler.recording} {
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	}
+	~ArrangementRecording() { playbackHandler.recording = outer_; }
+	ArrangementRecording(const ArrangementRecording&) = delete;
+	ArrangementRecording& operator=(const ArrangementRecording&) = delete;
+
+private:
+	RecordingMode outer_;
+};
+
+constexpr deluge::model::StepLabel kTrackLabel{.type = ActionType::TRACK_EDIT};
 
 } // namespace
 
@@ -368,6 +454,124 @@ describe history_facade("the history's API over the action logger", ${
 		rename(f, tx, "visited");
 		visit.record(std::move(tx));
 		expect(std::pair{visit.cancel(), name_of(f)}).to_equal(std::pair{deluge::commands::VisitEnd::PutBack, before});
+		fresh();
+	});
+	it("records a versioned edit's pairs as the StepOpening path does", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SECOND");
+		fresh();
+		const deluge::project::TrackId first{track_order().front()};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::MoveTrack old_way{first, 1};
+		expect(deluge::edits::apply(ctx, old_way, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		const auto by_opening = std::pair{newest_order_pairs(), actionLogger.firstAction[BEFORE]->type};
+		(void)history().undo();
+		history().clear();
+		deluge::edits::MoveTrack new_way{first, 1};
+		expect(deluge::edits::apply(ctx, new_way, kTrackLabel)).to_equal(Error::NONE);
+		expect(std::pair{newest_order_pairs(), actionLogger.firstAction[BEFORE]->type}).to_equal(by_opening);
+		fresh();
+	});
+
+	it("refuses a write the gate refuses under Refuse, nothing changed", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SECOND");
+		fresh();
+		const std::vector<uint32_t> before = track_order();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::MoveTrack move{deluge::project::TrackId{before.front()}, 1};
+		Error got = Error::NONE;
+		{
+			const ArrangementRecording recording;
+			got = deluge::edits::apply(ctx, move, kTrackLabel, nullptr, NoStep::Refuse);
+		}
+		expect(std::tuple{got, track_order(), history().next_undo()})
+		    .to_equal(std::tuple{Error::UNSPECIFIED, before, std::optional<StepId>{}});
+		fresh();
+	});
+
+	it("folds a plain edit the gate refuses into the newest", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const std::string before = name_of(f);
+		const StepId step = commit_rename(f, "one");
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		RenameOutput rename_edit{output_of(f), "two"};
+		{
+			const ArrangementRecording recording;
+			expect(deluge::edits::apply(ctx, rename_edit, kTrackLabel)).to_equal(Error::NONE);
+		}
+		expect(std::pair{name_of(f), history().next_undo()}).to_equal(std::pair{std::string{"two"}, std::optional{step}});
+		(void)history().undo();
+		expect(name_of(f)).to_equal(before);
+		fresh();
+	});
+
+	it("breaks the history of a versioned edit the gate refuses under BreakHistory", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SECOND");
+		fresh();
+		(void)commit_rename(f, "one");
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::MoveTrack move{deluge::project::TrackId{track_order().front()}, 1};
+		{
+			const ArrangementRecording recording;
+			expect(deluge::edits::apply(ctx, move, kTrackLabel, nullptr, NoStep::BreakHistory)).to_equal(Error::NONE);
+		}
+		expect(actionLogger.history_broken()).to_be_true();
+		fresh();
+	});
+
+	it("labels the step a plain edit commits", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		RenameOutput rename_edit{output_of(f), "one"};
+		expect(deluge::edits::apply(ctx, rename_edit, deluge::model::StepLabel{.type = ActionType::NOTE_EDIT}))
+		    .to_equal(Error::NONE);
+		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::NOTE_EDIT);
+		fresh();
+	});
+
+	it("lets a legacy join of its label join a labelled step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		RenameOutput rename_edit{output_of(f), "one"};
+		expect(deluge::edits::apply(ctx, rename_edit, deluge::model::StepLabel{.type = ActionType::NOTE_EDIT}))
+		    .to_equal(Error::NONE);
+		Action* const labelled = actionLogger.firstAction[BEFORE];
+		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).to_equal(labelled);
+		fresh();
+	});
+
+	it("joins a run's edits into one step through the helper", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const std::string before = name_of(f);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		Run run = history().begin_run();
+		RenameOutput one{output_of(f), "one"};
+		RenameOutput two{output_of(f), "two"};
+		(void)deluge::edits::apply(ctx, one, kTrackLabel, &run);
+		const std::optional<StepId> step = history().next_undo();
+		(void)deluge::edits::apply(ctx, two, kTrackLabel, &run);
+		expect(history().next_undo()).to_equal(step);
+		(void)history().undo();
+		expect(name_of(f)).to_equal(before);
+		fresh();
+	});
+	it("applies an edit inside another's transaction as part of it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const std::string before = name_of(f);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		RenameTwice twice{output_of(f), "inner", "outer"};
+		expect(deluge::edits::apply(ctx, twice, kTrackLabel)).to_equal(Error::NONE);
+		const std::optional<StepId> step = history().next_undo();
+		(void)history().undo();
+		expect(std::tuple{name_of(f), history().next_undo(), history().next_redo()})
+		    .to_equal(std::tuple{before, std::optional<StepId>{}, step});
 		fresh();
 	});
 });

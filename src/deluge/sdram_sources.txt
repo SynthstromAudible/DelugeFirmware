@@ -20,6 +20,7 @@ model/edits/audio_input_for.cpp
 model/edits/clear_clip.cpp
 model/edits/clear_note_row.cpp
 model/edits/clear_song_automation.cpp
+model/edits/commit.cpp
 model/edits/expression_set.cpp
 model/edits/learn_mapping.cpp
 model/edits/move_mod_knob_cc.cpp
