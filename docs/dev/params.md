@@ -858,6 +858,11 @@ The instrument's patching (`synth::matrix::kParamRules`, `src/synth/matrix/descr
 chain, curve, `patching_bipolar` rule, neutral and range. They are not published: a host never sees how cables
 combine.
 
+A CV track's outputs follow its channel by one rule (`project::cv_play_modes`, `src/project/cv_mode.h`): on one,
+gate 1 and CV 1's pitch; on two, gate 2 and CV 2's pitch; on both, gate 1 with gate 2 as its trigger and CV 1's pitch;
+CV 2 carries its record's source (`cv2_source`), which a channel change sets to the channel's (aftertouch on both,
+`cv_channel_modes`). The engine (`CVInstrument`) and what the render plays from the records use it alike.
+
 ## The arpeggiator's params
 
 An arp's sixteen values (gate, rate, rhythm, sequence length, chord polyphony, ratchet amount, the probabilities, the
@@ -879,6 +884,9 @@ A knob may move an arp param on any owner: a MIDI knob is a song mapping to its 
 (`ControllerMapping::target`, the sound's `ModKnob::target`) is the arp's `ParamTarget` too, saved by the arp's file name.
 The instrument's knob pairs (`KnobPairs`) name the plugin's own params alone; `writeKnobPairs` keeps an arp knob its
 change leaves alone, and a page puts it in its slot as it is (`sound_page`).
+An arp in place (`ArpeggiatorSettings`) is its settings (`ArpSettings`: what its record holds, a value the render can
+be handed whole) and what it generated as it played (`ArpGeneratedState`: the randomizer's locked values, the note
+pattern), with the restart its next render takes; assigning the settings leaves what it generated alone.
 Saves keep their attributes: a sound's and a kit's in its param block, a MIDI or CV clip's and a MIDI or gate row's on
 its `<arpeggiator>` element (the unsigned values word + 2^31, `arp::word_of_field`).
 
