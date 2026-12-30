@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/note/note_row.h"
 #include "model/note/note_vector.h"
+#include "model/note/row_params.h"
 #include "processing/players/row_player.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
@@ -66,6 +67,13 @@ struct PlayedRow {
 		return model != nullptr ? model->played_until(length) : static_cast<int32_t>(std::ssize(record->notes));
 	}
 	[[nodiscard]] Drum* drum() const noexcept { return model != nullptr ? model->drum : player->drum; }
+	/// The row's params: its model row's, else its player's box (a kit row played as published), else none.
+	[[nodiscard]] ParamManagerForTimeline* params() const noexcept {
+		if (model != nullptr) {
+			return &model->params();
+		}
+		return player != nullptr && player->params != nullptr ? &player->params->manager : nullptr;
+	}
 };
 
 /// A note-on a row's step found, sent once every row has stepped and its probability is decided.

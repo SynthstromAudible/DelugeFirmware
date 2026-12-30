@@ -12,6 +12,7 @@
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/row_mute.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
@@ -84,6 +85,13 @@ InstrumentClip& second_clip(spec::SongFixture& f) {
 		}
 	}
 	return *f.clip;
+}
+
+/// @p f's clip made its instrument's active clip, as a launch makes it.
+void launched(spec::SongFixture& f) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	static_cast<void>(
+	    f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip), PgmChangeSend::NEVER));
 }
 
 } // namespace
@@ -161,6 +169,44 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		settled(f);
 		const deluge::players::RowPlayer* row = f.clip->player().row_player_of(*drum);
 		expect(row->params).to_equal(&f.clip->noteRows[0].params_box());
+	});
+
+	it("finds a sound drum's played params through its row player on the render", ${
+		const deluge::players::ScopedKitRowsUnwalked unwalked;
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		launched(f);
+		settled(f);
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		const uint32_t faults = deluge::render_row_list_read_faults();
+		deluge::memory::noteRenderBlock(true);
+		const ParamManagerForTimeline* played = kit.played_params(*drum);
+		deluge::memory::noteRenderBlock(false);
+		expect(played).to_equal(&f.clip->noteRows[0].params());
+		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
+	});
+
+	it("finds no played params for a drum whose row the taken table drops", ${
+		const deluge::players::ScopedKitRowsUnwalked unwalked;
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<SoundDrum>(f));
+		SoundDrum* dropped = spec::add_drum<SoundDrum>(f);
+		launched(f);
+		settled(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			int32_t index = 0;
+			static_cast<void>(f.clip->getNoteRowForDrum(dropped, &index));
+			f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), index);
+		}
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		deluge::memory::noteRenderBlock(true);
+		const ParamManagerForTimeline* played = kit.played_params(*dropped);
+		deluge::memory::noteRenderBlock(false);
+		expect(played).to_equal(static_cast<const ParamManagerForTimeline*>(nullptr));
 	});
 
 	it("finds a kit row's player by its drum after a reorder", ${

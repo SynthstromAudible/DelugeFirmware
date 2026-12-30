@@ -193,6 +193,9 @@ private:
 	[[nodiscard]] bool walks() const noexcept;
 	/// @return Where the set of @p row (or, null, of the row player @p id) plays from now.
 	[[nodiscard]] Position position_of(NoteRow* row, std::optional<project::NoteRowId> id) const;
+	/// @return Whether @p block's row is a MIDI or gate drum's, which steps by ticks (its model row's drum, or its row
+	///        player's where the block names its row by id).
+	[[nodiscard]] bool steps_by_ticks(const Block& block) const;
 	/// Point each row block at the row holding its set, if a change was announced since it last looked: a row inserted,
 	/// deleted or moved moves the rows after it, and a reaction (on either tier) must not reach a moved row's
 	/// neighbour.

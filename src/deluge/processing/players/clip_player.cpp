@@ -298,8 +298,30 @@ uint32_t rowPlayWritesUnheld() noexcept {
 #endif
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<int32_t> kit_rows_unwalked{0};
+} // namespace
+
+ScopedKitRowsUnwalked::ScopedKitRowsUnwalked() noexcept {
+	kit_rows_unwalked.fetch_add(1, std::memory_order_relaxed);
+}
+
+ScopedKitRowsUnwalked::~ScopedKitRowsUnwalked() {
+	kit_rows_unwalked.fetch_sub(1, std::memory_order_relaxed);
+}
+#endif
+
+bool kit_rows_walked() noexcept {
+#ifdef DELUGE_HOST
+	return kit_rows_unwalked.load(std::memory_order_relaxed) == 0;
+#else
+	return true;
+#endif
+}
+
 bool render_walks_rows(const InstrumentClip& clip) {
-	const bool walks = (clip.output != nullptr && clip.output->type == OutputType::KIT)
+	const bool walks = (clip.output != nullptr && clip.output->type == OutputType::KIT && kit_rows_walked())
 	                   || clip.beingRecordedFromClip != nullptr
 	                   || (clip.isArrangementOnlyClip() && playbackHandler.recording == RecordingMode::ARRANGEMENT);
 #ifdef DELUGE_HOST

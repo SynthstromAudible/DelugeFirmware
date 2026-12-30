@@ -29,7 +29,9 @@ import deluge.midi.device;
 #include "model/instrument/rendering_drums.h"
 #include "model/output.h"
 #include "modulation/arpeggiator.h"
+#include "processing/players/binding.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_player.h"
 #include "processing/players/sound_player.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -157,9 +159,13 @@ public:
 	/// @brief @p drum's part of the switch routine: bound to its row in the active clip, else its clipless set (none
 	///        while the clip has no row for it), its patching from its player.
 	void bindDrum(SoundDrum& drum);
-	/// @brief The params @p drum's player binds to: its row's in the active clip; none with an active clip and no row;
-	///        its clipless set with no active clip.
-	[[nodiscard]] ParamManagerForTimeline* drumParams(SoundDrum& drum);
+	/// @brief The params @p drum plays: its row's in the active clip (on the render, where it plays the clip's rows as
+	///        published, its row player's box: model::RowParams); none with an active clip and no row (or no row
+	///        player); a sound drum's clipless set with no active clip.
+	[[nodiscard]] ParamManagerForTimeline* played_params(Drum& drum) noexcept;
+	/// @brief [render] The sound drum's player of the kit row @p row plays as published, where it plays the row's
+	///        params; null for any other row.
+	[[nodiscard]] deluge::players::Binding* drum_player_of(const deluge::players::RowPlayer& row);
 	/// @brief [render] The kit's own player where it plays @p clip's sets, and the clip player.
 	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
 	/// @brief [render] The row's sound drum's player where it plays @p row's sets, and the clip player's of the row.

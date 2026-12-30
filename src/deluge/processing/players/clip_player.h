@@ -45,6 +45,18 @@ struct PendingNoteOn;
 struct PendingNoteOnList;
 struct PlayedRow;
 
+/// @brief Where a row played from its published record stands (ClipPlayer::slot_play()), as a model stack that names
+///        no model row reads it.
+struct SlotPlay {
+	int32_t pos{0};          ///< its last processed position
+	int32_t live_pos{0};     ///< its position now, between ticks
+	int32_t length{0};       ///< its loop length: its own, else the clip's
+	int32_t repeat_count{0}; ///< its repeat count
+	bool reversed{false};    ///< whether it plays reversed now
+	bool independent{false}; ///< whether it plays from its own position
+	project::SequenceDirection direction{project::SequenceDirection::OBEY_PARENT}; ///< its effective direction
+};
+
 /// @brief What a clip's probability draws remember: each value's last result and the clip position it was drawn at
 ///        (-1: none since playback started), so the rows that share a value share the draw at one position.
 struct ProbabilityMemory {
@@ -119,6 +131,25 @@ public:
 	///         (Drum::rowPlayerHint) is looked at first, then the rows; the hint is rewritten where it missed.
 	///         [render], or off it with the render held, as find().
 	[[nodiscard]] RowPlayer* row_player_of(const Drum& drum) noexcept;
+	/// @return Whether the render plays this clip's rows from their published records: on the render, for a clip whose
+	///         render no longer walks its rows and that has handed the render a table.
+	[[nodiscard]] bool plays_published() const;
+	/// @return The player at @p slot (a kit row's model stack id where the stack names no model row), or null for none
+	///         there, or one pending.
+	[[nodiscard]] const RowPlayer* slot_player(int32_t slot) const noexcept;
+	[[nodiscard]] RowPlayer* slot_player(int32_t slot) noexcept {
+		return const_cast<RowPlayer*>(std::as_const(*this).slot_player(slot));
+	}
+	/// @return Where the row at @p slot stands, or none (slot_player()).
+	[[nodiscard]] std::optional<SlotPlay> slot_play(int32_t slot) const;
+	/// @brief [render] For a kit clip played as published: each row's params (its box) seek @p pos, as the walk seeks
+	///        each model row's manager.
+	/// @param stack The clip's stack.
+	/// @return Whether it did (false: not a kit's rows played as published).
+	bool seek_kit_params(ModelStackWithTimelineCounter& stack, uint32_t pos);
+	/// @return Whether the kit row at @p stack's slot (a stack naming no model row, the render playing the rows as
+	///         published) allows note tails, by its player's drum and params; true for a slot with neither.
+	[[nodiscard]] bool slot_allows_note_tails(ModelStackWithNoteRow& stack) const;
 	/// @return @p player's place in the rows: its row's place in the published table's order.
 	[[nodiscard]] int32_t slot_of(const RowPlayer& player) const noexcept {
 		return static_cast<int32_t>(&player - rows_.data());
@@ -228,6 +259,20 @@ private:
 /// @brief Whether the render still walks @p clip's row list in the model: a kit's (its param managers live in its
 ///        rows), or a take an arrangement recording is making (its staged repeats are swapped through its rows).
 [[nodiscard]] bool render_walks_rows(const InstrumentClip& clip);
+
+/// @return Whether the render walks a kit's rows in the model: true, but in a host spec under ScopedKitRowsUnwalked.
+[[nodiscard]] bool kit_rows_walked() noexcept;
+
+#ifdef DELUGE_HOST
+/// @brief Host specs: while it lives, a kit's rows play as published, as a melodic clip's do (kit_rows_walked()).
+class ScopedKitRowsUnwalked {
+public:
+	ScopedKitRowsUnwalked() noexcept;
+	~ScopedKitRowsUnwalked();
+	ScopedKitRowsUnwalked(const ScopedKitRowsUnwalked&) = delete;
+	ScopedKitRowsUnwalked& operator=(const ScopedKitRowsUnwalked&) = delete;
+};
+#endif
 
 /// @brief [render], or off it with the render held: the player of @p row in @p clip, or null (an unbound row, or one
 ///        with no player yet). A reader off the render with the render live reads row_play_view() instead.

@@ -50,6 +50,7 @@
 #include "model/model_stack.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -68,9 +69,12 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/lane_write_scope.h"
@@ -740,6 +744,10 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
                         bool shouldLimitDelayFeedback, bool isClipActive, int32_t amplitudeAtStart,
                         int32_t amplitudeAtEnd) {
 	bool rendered = false;
+	// The render plays the active clip's rows as published (its row players, each naming its row's params box) once
+	// it no longer walks the clip's rows
+	auto* const clip = static_cast<InstrumentClip*>(activeClip);
+	const bool published = clip != nullptr && clip->player().plays_published();
 	// Render Drums. The walk copes with a drum that stops rendering (leaves the list) as it renders, and with one whose
 	// render removes the next (see RenderingDrums::walk).
 	renderingDrums.walk([&](SoundDrum* soundDrum) {
@@ -761,7 +769,17 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 		NoteRow* thisNoteRow = nullptr;
 		int32_t noteRowIndex = 0;
 
-		if (activeClip) {
+		if (published) {
+			deluge::players::RowPlayer* player = clip->player().row_player_of(*thisDrum);
+			// A drum still sounding that the clip's taken table has no row of (a new clip launched, or the row gone)
+			if (player == nullptr || player->params == nullptr) {
+				soundDrum->killAllVoices();
+				return;
+			}
+			noteRowIndex = clip->player().slot_of(*player);
+			drumParamManager = &player->params->manager;
+		}
+		else if (activeClip) {
 			thisNoteRow = ((InstrumentClip*)activeClip)->getNoteRowForDrum(thisDrum, &noteRowIndex);
 
 			// If a new Clip had just launched on this Kit, but an old Drum was still sounding which isn't present in
@@ -790,10 +808,18 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 	// Tick ParamManagers
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 
-		NoteRowVector* noteRows = &((InstrumentClip*)activeClip)->noteRows;
 		// The sound-drum rows' expression: the kit's expression player ticks it
 		active_sets().tick_samples(static_cast<int32_t>(buffer.size()));
 
+		if (published) {
+			for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+				if (row.drum != nullptr && row.drum->type == DrumType::SOUND && !row.pending) {
+					static_cast<SoundDrum*>(row.drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
+				}
+			}
+			return rendered;
+		}
+		NoteRowVector* noteRows = &((InstrumentClip*)activeClip)->noteRows;
 		for (int32_t i = 0; i < std::ssize(*noteRows); i++) {
 			NoteRow* thisNoteRow = &(*noteRows)[i];
 
@@ -1130,7 +1156,17 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 	if (clipChanged) {
 
 		resetDrumTempValues();
-		if (modelStack) {
+		auto* const clip =
+		    modelStack != nullptr ? static_cast<InstrumentClip*>(modelStack->getTimelineCounter()) : nullptr;
+		if (clip != nullptr && clip->player().plays_published()) {
+			for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+				if (row.drum != nullptr && !row.pending) {
+					row.drum->noteRowAssignedTemp = true;
+					row.drum->earlyNoteVelocity = 0;
+				}
+			}
+		}
+		else if (modelStack) {
 			NoteRowVector* noteRows = &((InstrumentClip*)modelStack->getTimelineCounter())->noteRows;
 			for (int32_t i = 0; i < std::ssize(*noteRows); i++) {
 				NoteRow* thisNoteRow = &(*noteRows)[i];
@@ -1189,20 +1225,48 @@ deluge::players::OwnerPlayers Kit::playersFor(InstrumentClip& clip, NoteRow& row
 	return players;
 }
 
-ParamManagerForTimeline* Kit::drumParams(SoundDrum& drum) {
-	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
-	return row != nullptr ? &row->params() : activeClip != nullptr ? nullptr : drum.clipless_params();
+ParamManagerForTimeline* Kit::played_params(Drum& drum) noexcept {
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr) {
+		return drum.type == DrumType::SOUND ? static_cast<SoundDrum&>(drum).clipless_params() : nullptr;
+	}
+	if (clip->player().plays_published()) {
+		const deluge::players::RowPlayer* player = clip->player().row_player_of(drum);
+		return player != nullptr && player->params != nullptr ? &player->params->manager : nullptr;
+	}
+	NoteRow* row = clip->getNoteRowForDrum(&drum);
+	return row != nullptr ? &row->params() : nullptr;
+}
+
+deluge::players::Binding* Kit::drum_player_of(const deluge::players::RowPlayer& row) {
+	if (row.drum == nullptr || row.drum->type != DrumType::SOUND || row.params == nullptr) {
+		return nullptr;
+	}
+	deluge::players::SoundPlayer& drum = static_cast<SoundDrum*>(row.drum)->player();
+	return drum.plays(row.params->manager) ? &drum : nullptr;
 }
 
 void Kit::bindDrum(SoundDrum& drum) {
-	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	// Where the drum's row stands: its row player's, on the render where it plays the clip's rows as published
+	bool in_clip = false;
+	deluge::players::Position at{};
+	if (clip != nullptr && clip->player().plays_published()) {
+		const deluge::players::RowPlayer* player = clip->player().row_player_of(drum);
+		in_clip = player != nullptr && player->params != nullptr;
+		at = deluge::players::positionOf(*clip, in_clip ? clip->player().slot_of(*player) : -1);
+	}
+	else {
+		NoteRow* row = clip != nullptr ? clip->getNoteRowForDrum(&drum) : nullptr;
+		in_clip = row != nullptr;
+		at = deluge::players::positionOf(activeClip, row);
+	}
 	const std::optional<deluge::project::OwnerKey> owner =
 	    drum.id() ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum.id()),
-		                                                    .clip_id = row != nullptr ? std::optional{activeClip->id()}
-		                                                                              : std::nullopt}}
+		                                                    .clip_id = in_clip ? std::optional{activeClip->id()}
+		                                                                       : std::nullopt}}
 		          : std::nullopt;
-	deluge::players::bindTo(drum.player(), drumParams(drum), row != nullptr,
-	                        deluge::players::positionOf(activeClip, row), owner);
+	deluge::players::bindTo(drum.player(), played_params(drum), in_clip, at, owner);
 	if (drum.player().bound()) {
 		drum.performInitialPatching(drum.matrixBlock(drum.player(), Sound::PresetGather::ALL));
 	}
@@ -1535,6 +1599,14 @@ deluge::model::ReverbCandidate Kit::reverbCandidate(deluge::model::ReverbCandida
 	const deluge::players::ManagerReads kitReads{activeClip->paramManager};
 	best = channel_.reverbCandidate(best, track_reads(kitReads));
 	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip->player().plays_published()) {
+		for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+			if (!row.pending && row.params != nullptr && row.drum != nullptr && row.drum->type == DrumType::SOUND) {
+				best = static_cast<SoundDrum*>(row.drum)->reverbCandidate(best, row.params->manager);
+			}
+		}
+		return best;
+	}
 	for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 		NoteRow* thisNoteRow = &clip->noteRows[i];
 		if (!thisNoteRow->drum || thisNoteRow->drum->type != DrumType::SOUND) {

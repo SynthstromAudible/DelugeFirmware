@@ -49,6 +49,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -610,6 +611,7 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 	// A list the render does not walk: its rows' sets seek through the instrument's row blocks, once the rows stand
 	// at their new positions
 	const bool published = deluge::memory::onRenderTier() && !noteRows.render_walks();
+	const bool kit_published = published && player_.seek_kit_params(*modelStack, posForParamManagers);
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 
@@ -624,7 +626,7 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 	}
 	player_.seek_rows(
 	    newPos); // the rows with their own play-positions, after their param managers read where they were
-	if (published) {
+	if (published && !kit_published) {
 		static_cast<void>(seek_published_row_sets());
 	}
 }
@@ -694,7 +696,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 void InstrumentClip::setPosForParamManagers(ModelStackWithTimelineCounter* modelStack, bool useActualPos) {
 
 	uint32_t pos = useActualPos ? getLivePos() : lastProcessedPos;
-	const bool published = seek_published_row_sets();
+	const bool published = player_.seek_kit_params(*modelStack, pos) || seek_published_row_sets();
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		if (thisNoteRow->params().mightContainAutomation()) {
@@ -719,7 +721,7 @@ void InstrumentClip::reGetParameterAutomation(ModelStackWithTimelineCounter* mod
 	Clip::reGetParameterAutomation(modelStack);
 
 	uint32_t actualPos = getLivePos();
-	const bool published = seek_published_row_sets();
+	const bool published = player_.seek_kit_params(*modelStack, actualPos) || seek_published_row_sets();
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		if (thisNoteRow->params().mightContainAutomation()) {
@@ -918,6 +920,25 @@ bool InstrumentClip::wantsToBeginLinearRecording(Song* song) {
 void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* /*modelStack*/) {
 	// Each row that plays from the clip's position turns round with it, in the players its sets play from
 	Instrument& instrument = *static_cast<Instrument*>(output);
+	if (player_.plays_published()) {
+		// The rows as the render plays them: by their players, each row's sets found by its id
+		deluge::players::ActiveClipSets& sets = instrument.active_sets();
+		for (deluge::players::RowPlayer& row : player_.row_players()) {
+			const std::optional<deluge::players::SlotPlay> at = player_.slot_play(player_.slot_of(row));
+			if (!at || at->independent) {
+				continue;
+			}
+			const deluge::players::OwnerPlayers players{
+			    .instance =
+			        output->type == OutputType::KIT ? static_cast<Kit&>(instrument).drum_player_of(row) : nullptr,
+			    .clip = sets.clip() == this ? &sets : nullptr,
+			    .row_id = row.id};
+			if (players.has_automation()) {
+				players.pingponged();
+			}
+		}
+		return;
+	}
 	for (NoteRow& row : noteRows) {
 		if (!row.hasIndependentPlayPos()) {
 			if (const deluge::players::OwnerPlayers players = instrument.playersFor(*this, row);
@@ -1473,8 +1494,8 @@ bool InstrumentClip::seek_published_row_sets() {
 }
 
 bool InstrumentClip::render_needs_row_list() const noexcept {
-	return output == nullptr || output->type == OutputType::KIT || beingRecordedFromClip != nullptr
-	       || currentlyRecordingLinearly || isArrangementOnlyClip();
+	return output == nullptr || (output->type == OutputType::KIT && deluge::players::kit_rows_walked())
+	       || beingRecordedFromClip != nullptr || currentlyRecordingLinearly || isArrangementOnlyClip();
 }
 
 void InstrumentClip::sync_row_list_walk(bool take_source) noexcept {
@@ -2296,6 +2317,9 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 
 	// Or if kit...
 	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
+	if (noteRow == nullptr && player_.plays_published()) {
+		return player_.slot_allows_note_tails(*modelStack); // a row the render plays as published
+	}
 	if (!noteRow || !noteRow->drum) {
 		return true;
 	}

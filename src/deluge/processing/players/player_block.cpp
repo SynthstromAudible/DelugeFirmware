@@ -25,6 +25,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -172,6 +173,14 @@ Position positionOf(Clip* clip, NoteRow* row) {
 	return {.pos = clip->lastProcessedPos, .length = clip->loopLength(), .reversed = clip->currentlyPlayingReversed};
 }
 
+Position positionOf(InstrumentClip& clip, int32_t slot) {
+	const std::optional<SlotPlay> row = clip.player().slot_play(slot);
+	if (row && row->independent) {
+		return {.pos = row->pos, .length = row->length, .reversed = row->reversed};
+	}
+	return {.pos = clip.lastProcessedPos, .length = clip.loopLength(), .reversed = clip.currentlyPlayingReversed};
+}
+
 namespace {
 
 template <class Player, class Sources>
@@ -212,8 +221,8 @@ ParamManagerForTimeline* own_sets(Output& output) {
 	return static_cast<ParamManagerForTimeline*>(bridge::held_params(output, nullptr));
 }
 
-/// Call @p visit with each sound-family player of @p song, the sets its instance renders from, its clip and row (where
-/// it stands, worked out only when needed), and its switch routine.
+/// Call @p visit with each sound-family player of @p song, the sets its instance renders from, where it stands (a
+/// callable, worked out only when needed), and its switch routine.
 template <class Visit>
 void forEachPlayer(::Song& song, Visit visit) {
 	deluge::model::for_each_output(song, [&](Output& each) {
@@ -221,39 +230,66 @@ void forEachPlayer(::Song& song, Visit visit) {
 		Clip* clip = output->getActiveClip();
 		if (output->type == OutputType::SYNTH) {
 			auto& synth = *static_cast<SoundInstrument*>(output);
-			visit(synth.player(), own_sets(*output), clip, nullptr, [&] { synth.bindPlayer(); });
+			visit(
+			    synth.player(), own_sets(*output), [&] { return positionOf(clip, nullptr); },
+			    [&] { synth.bindPlayer(); });
 		}
 		else if (output->type == OutputType::KIT) {
 			auto& kit = *static_cast<Kit*>(output);
-			visit(kit.track_player(), own_sets(*output), clip, nullptr, [&] { kit.bindTrack(); });
-			if (clip != nullptr) {
+			visit(
+			    kit.track_player(), own_sets(*output), [&] { return positionOf(clip, nullptr); },
+			    [&] { kit.bindTrack(); });
+			auto* kit_clip = static_cast<InstrumentClip*>(clip);
+			if (kit_clip != nullptr && kit_clip->player().plays_published()) {
+				// The drums the clip plays, by its row players (a drum with no row is not rendered while it plays)
+				ClipPlayer& rows = kit_clip->player();
+				for (RowPlayer& row : rows.row_players()) {
+					if (row.pending || row.params == nullptr || row.drum == nullptr
+					    || row.drum->type != DrumType::SOUND) {
+						continue;
+					}
+					auto& sound = *static_cast<SoundDrum*>(row.drum);
+					const int32_t slot = rows.slot_of(row);
+					visit(
+					    sound.player(), &row.params->manager, [&] { return positionOf(*kit_clip, slot); },
+					    [&] { kit.bindDrum(sound); });
+				}
+			}
+			else if (kit_clip != nullptr) {
 				// The drums the clip plays, by its rows (a drum with no row is not rendered while it plays)
-				for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
+				for (NoteRow& row : kit_clip->noteRows) {
 					if (row.drum == nullptr || row.drum->type != DrumType::SOUND) {
 						continue;
 					}
 					auto& sound = *static_cast<SoundDrum*>(row.drum);
-					visit(sound.player(), &row.params(), clip, &row, [&] { kit.bindDrum(sound); });
+					visit(
+					    sound.player(), &row.params(), [&] { return positionOf(clip, &row); },
+					    [&] { kit.bindDrum(sound); });
 				}
 			}
 			else {
 				for (Drum* drum : kit.drums()) {
 					if (drum->type == DrumType::SOUND) {
 						auto& sound = *static_cast<SoundDrum*>(drum);
-						visit(sound.player(), sound.clipless_params(), nullptr, nullptr, [&] { kit.bindDrum(sound); });
+						visit(
+						    sound.player(), sound.clipless_params(), [] { return positionOf(nullptr, nullptr); },
+						    [&] { kit.bindDrum(sound); });
 					}
 				}
 			}
 		}
 		else if (output->type == OutputType::AUDIO) {
 			auto& audio = *static_cast<AudioOutput*>(output);
-			visit(audio.track_player(), own_sets(*output), clip, nullptr, [&] { audio.bindPlayer(); });
+			visit(
+			    audio.track_player(), own_sets(*output), [&] { return positionOf(clip, nullptr); },
+			    [&] { audio.bindPlayer(); });
 		}
 	});
 	// The sample preview's drum, on its own params
 	if (AudioEngine::sampleForPreview != nullptr) {
-		visit(AudioEngine::sampleForPreview->player(), AudioEngine::paramManagerForSamplePreview, nullptr, nullptr,
-		      [] { AudioEngine::bindPreviewPlayer(); });
+		visit(
+		    AudioEngine::sampleForPreview->player(), AudioEngine::paramManagerForSamplePreview,
+		    [] { return positionOf(nullptr, nullptr); }, [] { AudioEngine::bindPreviewPlayer(); });
 	}
 }
 
@@ -397,7 +433,7 @@ void playBlock(::Song& song) {
 		// Nothing was published and no structure changed (a row, a drum, a clip's sets: each edit announces itself
 		// through ParamCollection::noteSetChanged): every player already plays what it should, so no walk
 #ifdef DELUGE_HOST
-		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip*, NoteRow*, auto&&) {
+		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, auto&&, auto&&) {
 			if (manager != nullptr && manager->containsAnyMainParamCollections()
 			    && (!player.plays(*manager) || !player.playsExpressionOf(*manager))) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
@@ -418,7 +454,7 @@ void playBlock(::Song& song) {
 		}
 		player.follow(); // and what was published in the same window (a kept set's lanes may have moved)
 	});
-	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip* clip, NoteRow* row, auto&& rebind) {
+	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, auto&& at, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
 			return;
 		}
@@ -429,7 +465,7 @@ void playBlock(::Song& song) {
 			rebind();
 		}
 		else if (changed) {
-			player.follow(positionOf(clip, row)); // a moved row keeps its sets: the player plays on from them
+			player.follow(at()); // a moved row keeps its sets: the player plays on from them
 			if (!player.playsExpressionOf(*manager)) {
 				player.followExpression(*manager); // an expression set made or gone beside them (each announces)
 			}
