@@ -371,7 +371,13 @@ new one, sharing the lanes that did not change, swaps it in with the render held
 next event forward so the render re-reads at its next block. A song is published before it is handed to the render (the load's arm, a cleared song's
 swap, the boot song). The replaced snapshot and lanes are retired (`AudioEngine::retireMemory`, freed two blocks on);
 a destroyed collection's are freed at once, being out of the render's reach with it. Out of memory, the old snapshot
-stays published and the collection stays marked.
+stays published and the collection stays marked. A publish reads its collection once: one walk of its stored lanes
+(`gatherRows`), with the store resolved once for the walk and the owner's baseline table once
+(`ParamCollection::BaselineReader`), gives a row per lane -- key, lane, clip offset, baseline -- sorted by key (a cable
+set walks in cable order); the comparison with the published snapshot and the new snapshot are both made from those
+rows. Before, a publish walked the lanes up to six times and resolved the store and two baseline maps on every probe.
+On the device, a Glitchy_2 arm publishes 148 collections in 26 ms (72 ms before), and its settle step takes 40 ms (84 ms
+before); the stream bench's `STREAM-BENCH-ARMED` line reports both (`arm_publish_us`, `arm_publishes`).
 
 The render writes no model lane. A node
 at or past a published lane's length is played without it, and a value set on
