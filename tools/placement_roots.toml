@@ -87,6 +87,10 @@ allow = [
   '^deluge::model::session_model::\(anonymous namespace\)::CloneAudioTrack$',
   '^deluge::storage::load::\(anonymous namespace\)::MidiDefinitionLoad$',
   '^deluge::storage::BlockingSampleLoad$',
+  # The history's step store over the action logger and its visits (model/action/logger_steps.cpp): only the
+  # interaction tier's history (model::history()) calls through them; commit refuses the render tier (contract CmRt).
+  '^deluge::model::LoggerSteps$',
+  '^deluge::model::\(anonymous namespace\)::LoggerVisit$',
 ]
 
 # Virtuals whose code sdram_sources.txt lists, in classes the audio tier does call through: only the interaction tier

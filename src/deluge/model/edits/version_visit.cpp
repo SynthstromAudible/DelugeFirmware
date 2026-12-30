@@ -139,12 +139,19 @@ bool VersionVisit::adopt_newest() {
 	return true;
 }
 
-void VersionVisit::commit() {
+void VersionVisit::record(project::CapturedVersions pairs) {
+	if (is_open() && !pairs.empty()) {
+		record_pairs(*held_, *song_, std::move(pairs));
+	}
+}
+
+uint32_t VersionVisit::commit() {
 	if (!is_open()) {
-		return;
+		return 0;
 	}
 	actionLogger.forget_visit(*this);
 	Action* const step = std::exchange(held_, nullptr);
+	uint32_t linked = 0;
 	if (step->empty()) {
 		actionLogger.free_held_step(step);
 	}
@@ -160,8 +167,10 @@ void VersionVisit::commit() {
 			}
 		}
 		actionLogger.link_step(step);
+		linked = step->id;
 	}
 	settle_kept_drums(*song_);
+	return linked;
 }
 
 VisitCancel VersionVisit::cancel() {

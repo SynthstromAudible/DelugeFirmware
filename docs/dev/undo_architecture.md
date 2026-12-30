@@ -285,9 +285,30 @@ events become writes to the note records, and an undo applies a transaction's in
   - The logger's rules for the newest step hold for a step found by owner: it ends the redo history, takes the view as
     its after-state only when newest, and the budget spares every open pass step. An aborted take's start-only step is
     dropped wherever later passes' steps put it.
-- **Gesture runs are still "the newest step holding my run"** (`join_same_scope_only`). They move onto `step_for` with
-  an owner of their own next.
-- **Legacy records left:**
-  - the tempo record;
-  - the audio sample record (by id);
-  - the clip begin/overdub records (by id).
+- **Gesture runs are `commands::Run` handles**, converted site by site (lane R). A run's commits join its step while
+  that step is the newest, takes more and the UI's joinable veto allows it; dropping the handle ends the run. A held
+  track's moves are the first; the others are still "the newest step holding my run" (`join_same_scope_only`) until
+  their sites convert.
+- **Every legacy record is converted.** The tempo, the audio sample and the clip begin/overdub records are records'
+  versions; `ConsequenceEdit` is the only consequence left.
+
+## The history's API
+
+`src/commands` (`deluge::commands`, `src/commands/README.md`) is the history's API: `History` commits a write's
+`project::Transaction` as a step, or into a `Run`'s step, and undoes, redoes, reads the heads (`next_undo`,
+`next_redo`), holds a `Visit` and clears. It holds no step kind and no gate.
+
+- **The step store is a seam.** `History` runs over `commands::Steps`. Until the history keeps its own steps, the app's
+  store is `model::LoggerSteps` (`src/deluge/model/action/logger_steps.h`) over the action logger, and
+  `model::history()` is the app's history. A commit opens its step after the write; with no room, `NoStep` says whether
+  the newest step takes the pairs, the pairs are put back, or the history breaks.
+- **A step's kind is the frontend's, keyed by its `StepId`.** The caller says what a step is when it commits it
+  (`model::StepLabel`: its type, and whether a menu made it). Once committed, the label is recorded against the
+  returned id (`model::label_step`; the step's `Action::type` until the step views keep it).
+- **The gates are the caller's.** `edits::apply(ctx, edit, StepLabel, run, no_step)` (`model/edits/commit.h`) lands
+  the render's queued mapping writes first (a versioned edit's too, which `StepOpening` did not), then asks
+  `ActionLogger::may_open_step` with the label before the write. The step holds every record the edit replaced, the
+  param managers' included, as a `StepOpening` step does; a step the write only folds into keeps its own label. When it refuses, `NoStep::Refuse` writes nothing; a
+  plain Edit otherwise folds into the newest step; a versioned edit applies unrecorded, and under `BreakHistory` the
+  history breaks. The UI's step gates (`send_step_gates`) read the heads by id and find each one's view in the
+  frontend's own record.
