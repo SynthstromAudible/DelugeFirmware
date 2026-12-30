@@ -54,7 +54,6 @@ enum class MergeKey : uint8_t {
 	                   ///< take in the next edit's, keeping each record's oldest version.
 	SETTING_RUN,  ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
 	              ///< run).
-	TrackOrder,   ///< A run of one held track's moves through the song's order: one step (scoped by the track).
 	PresetRun,    ///< A run of preset steps on one track: one step (scoped by the track the run started from).
 	Preview,      ///< A browser's preview: one step (scoped by the preview, edits::PreviewScope).
 	KitRowRelink, ///< A run of replacements of one kit row in a step (a scroll through a row's sounds): one relink of

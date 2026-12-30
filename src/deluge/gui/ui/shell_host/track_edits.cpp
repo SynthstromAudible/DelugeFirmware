@@ -29,8 +29,12 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
+#include "model/action/history.h"
+#include "model/action/step_label.h"
+#include "model/action/step_views.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/audio_input_for.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/instrument.h"
@@ -470,6 +474,28 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	return {};
 }
 
+namespace {
+
+/// A held track's moves: one run, its step the moves', which the release ends.
+struct TrackMoves {
+	project::TrackId track;
+	commands::Run run;
+};
+
+/// @return The held track's moves, while a track is held and has moved.
+std::optional<TrackMoves>& held_moves() {
+	static std::optional<TrackMoves> moves;
+	return moves;
+}
+
+/// @return The held moves of @p track, or null when another track's (or none) are held.
+TrackMoves* moves_of(project::TrackId track) {
+	std::optional<TrackMoves>& moves = held_moves();
+	return moves && moves->track == track ? &*moves : nullptr;
+}
+
+} // namespace
+
 bool move_track(project::TrackId track, int8_t direction) {
 	::Output* const output = output_for(track);
 	if (output == nullptr || (direction != 1 && direction != -1)) {
@@ -480,34 +506,34 @@ bool move_track(project::TrackId track, int8_t direction) {
 	if (tracks.empty() || (direction > 0 ? tracks.back().id == track : tracks.front().id == track)) {
 		return false;
 	}
-	// One undo step for the held track's moves, which its release closes
+	// One undo step for the held track's moves, which its release closes; a move of another track ends the run
+	TrackMoves* moves = moves_of(track);
+	if (moves == nullptr) {
+		held_moves().reset();
+		moves = &held_moves().emplace(TrackMoves{.track = track, .run = ::deluge::model::history().begin_run()});
+	}
 	edits::Context ctx{*currentSong, currentSong->project};
 	edits::MoveTrack move{track, direction};
-	return edits::apply(ctx, move, edits::track_order_step(track)) == Error::NONE;
+	// With no step to open (a menu up), the history breaks, as a track gesture's does
+	return edits::apply(ctx, move, ::deluge::model::StepLabel{.type = edits::kTrackStep.type}, &moves->run,
+	                    commands::NoStep::BreakHistory)
+	       == Error::NONE;
 }
-
-namespace {
-
-/// @return The newest step, while it holds @p track's moves and takes more; else null.
-Action* open_moves_of(project::TrackId track) {
-	Action* const newest = actionLogger.firstAction[BEFORE];
-	return newest != nullptr && newest->type == edits::kTrackStep.type && newest->openForAdditions
-	               && edits::holds_run(*newest, edits::track_order_run(track))
-	           ? newest
-			   : nullptr;
-}
-
-} // namespace
 
 void track_moves_scrolled(project::TrackId track) {
-	if (Action* const step = open_moves_of(track)) {
-		actionLogger.updateAction(step); // a redo scrolls as the turns did
+	const TrackMoves* const moves = moves_of(track);
+	::deluge::model::StepViews* const views = actionLogger.step_views();
+	if (moves == nullptr || views == nullptr) {
+		return;
+	}
+	if (const std::optional<commands::StepId> step = ::deluge::model::history().run_step(moves->run)) {
+		views->updated(*step); // a redo scrolls as the turns did
 	}
 }
 
 void end_track_moves(project::TrackId track) {
-	if (open_moves_of(track) != nullptr) {
-		actionLogger.closeAction(edits::kTrackStep.type);
+	if (moves_of(track) != nullptr) {
+		held_moves().reset(); // the run ends: its step takes no more
 	}
 }
 
