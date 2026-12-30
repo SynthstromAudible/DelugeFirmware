@@ -16,7 +16,6 @@
  */
 
 #include "model/edits/version_visit.h"
-#include "board_config.h" // PLACE_SDRAM_TEXT: the history's visits, interaction tier only
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -140,7 +139,7 @@ bool VersionVisit::adopt_newest() {
 	return true;
 }
 
-PLACE_SDRAM_TEXT void VersionVisit::record(project::CapturedVersions pairs) {
+void VersionVisit::record(project::CapturedVersions pairs) {
 	if (is_open() && !pairs.empty()) {
 		record_pairs(*held_, *song_, std::move(pairs));
 	}
