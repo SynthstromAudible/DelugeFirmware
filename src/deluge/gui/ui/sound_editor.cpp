@@ -1791,10 +1791,53 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			}
 
 			enterOrUpdateSoundEditor(on);
+			blinkModButtonFor((MenuItem*)item);
 		}
 	}
 
 	return ActionResult::DEALT_WITH;
+}
+
+/// Briefly blink the mod button that puts the parameter this item edits on a gold knob, if one does.
+void SoundEditor::blinkModButtonFor(MenuItem* item) {
+	if (!runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::GoldKnobHighlight)
+	    // The mod buttons do nothing in the automation editor
+	    || (getRootUI() == &automationView && automationView.inAutomationEditor())) {
+		return;
+	}
+	modulation::params::Kind kind = item->getParamKind();
+	if (kind == modulation::params::Kind::NONE) {
+		return;
+	}
+	uint32_t paramId = item->getParamIndex();
+
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* modelStack = getCurrentModelStack(modelStackMemory);
+	ModControllable* modControllable = modelStack->modControllable;
+	uint8_t* modKnobMode = (modControllable != nullptr) ? modControllable->getModKnobMode() : nullptr;
+	if (modKnobMode == nullptr) {
+		return;
+	}
+
+	// What a gold knob controls is only known for the selected mod button, so look through them all, then put it back
+	const uint8_t selectedModButton = *modKnobMode;
+	int32_t found = -1;
+	for (int32_t button = 0; button < kNumModButtons && found < 0; button++) {
+		*modKnobMode = button;
+		for (int32_t knob = 0; knob < kNumPhysicalModKnobs; knob++) {
+			ModelStackWithAutoParam* param = modControllable->getParamFromModEncoder(knob, modelStack, false);
+			if (param != nullptr && param->paramCollection != nullptr && param->paramId == paramId
+			    && param->paramCollection->getParamKind() == kind) {
+				found = button;
+			}
+		}
+	}
+	*modKnobMode = selectedModButton;
+
+	// One that's blinking already may be showing that the VU meter is on, and would stop
+	if (found >= 0 && indicator_leds::getLedBlinkerIndex(indicator_leds::modLed[found]) == 255) {
+		indicator_leds::blinkLed(indicator_leds::modLed[found], 4);
+	}
 }
 
 void SoundEditor::enterOrUpdateSoundEditor(bool on) {

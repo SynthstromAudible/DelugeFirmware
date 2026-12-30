@@ -29,6 +29,7 @@
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
 #include "gui/ui/load/load_song_ui.h"
+#include "gui/ui/menus.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save/save_song_ui.h"
 #include "gui/ui/sound_editor.h"
@@ -1670,6 +1671,7 @@ void View::modButtonAction(uint8_t whichButton, bool on) {
 
 				setKnobIndicatorLevels();
 				setModLedStates();
+				startModButtonPadBlink(whichButton);
 			}
 		}
 		else {
@@ -1677,6 +1679,90 @@ void View::modButtonAction(uint8_t whichButton, bool on) {
 			    whichButton, false, (ParamManagerForTimeline*)activeModControllableModelStack.paramManager);
 		}
 	}
+}
+
+// The pad whose shortcut edits what a gold knob controls, if there is one.
+View::ShortcutPad View::findShortcutPadForModEncoder(int32_t whichModEncoder) {
+	ModelStackWithAutoParam* modelStackWithParam =
+	    activeModControllableModelStack.modControllable->getParamFromModEncoder(
+	        whichModEncoder, &activeModControllableModelStack, false);
+	if (modelStackWithParam == nullptr || modelStackWithParam->paramCollection == nullptr) {
+		return {};
+	}
+
+	uint32_t paramId = modelStackWithParam->paramId;
+	const uint32_t(*shortcuts)[kDisplayHeight] = nullptr;
+	const MenuItem* cableShortcut = nullptr;
+
+	switch (modelStackWithParam->paramCollection->getParamKind()) {
+	case params::Kind::PATCHED: {
+		ShortcutPad pad;
+		bool isSecondLayer;
+		soundEditor.findPatchedParam(paramId, &pad.x, &pad.y, &isSecondLayer);
+		return pad;
+	}
+	case params::Kind::UNPATCHED_SOUND:
+		shortcuts = params::unpatchedNonGlobalParamShortcuts;
+		break;
+	case params::Kind::UNPATCHED_GLOBAL:
+		shortcuts = params::unpatchedGlobalParamShortcuts;
+		break;
+	case params::Kind::PATCH_CABLE:
+		cableShortcut = getShortcutForPatchCable(ParamDescriptor(paramId));
+		break;
+	default:
+		break;
+	}
+
+	for (int32_t x = 0; x < kDisplayWidth; x++) {
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			if ((shortcuts != nullptr && shortcuts[x][y] == paramId)
+			    || (cableShortcut != nullptr && paramShortcutsForSounds[x][y] == cableShortcut)) {
+				return {x, y};
+			}
+		}
+	}
+	return {};
+}
+
+void View::startModButtonPadBlink(uint8_t whichButton) {
+	uiTimerManager.unsetTimer(TimerName::MOD_BUTTON_PAD_BLINK);
+	RootUI* rootUI = getRootUI();
+	// Only where SHIFT + pad opens a shortcut
+	if (!runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::GoldKnobHighlight) || !rootUIIsClipMinderScreen()) {
+		return;
+	}
+	for (int32_t i = 0; i < kNumPhysicalModKnobs; i++) {
+		ShortcutPad pad = findShortcutPadForModEncoder(i);
+		// The automation view has pads for parameters that have no menu to open in the clip, e.g. a kit's stutter rate
+		if (pad.x != kNoSelection && rootUI != &automationView
+		    && std::get<0>(
+		           SoundEditor::get_basic_shortcut_action(pad.x, pad.y, SoundEditor::shouldEditKitAffectEntire()))
+		           == nullptr) {
+			pad = {};
+		}
+		modButtonPads[i] = pad;
+	}
+	modButtonBlinking = whichButton;
+	modButtonTopPadNext = true;
+	blinkModButtonPads();
+}
+
+void View::blinkModButtonPads() {
+	// Until the button is released, or something opens over the clip
+	if (!Buttons::isButtonPressed(
+	        deluge::hid::button::fromXY(modButtonX[modButtonBlinking], modButtonY[modButtonBlinking]))
+	    || getCurrentUI() != getRootUI() || !rootUIIsClipMinderScreen()) {
+		return;
+	}
+
+	// The top knob's pad in red, then the bottom's in yellow: two pads on the same row can't flash at the same time
+	ShortcutPad pad = modButtonPads[modButtonTopPadNext ? 1 : 0];
+	if (pad.x != kNoSelection) {
+		PadLEDs::flashMainPad(pad.x, pad.y, modButtonTopPadNext ? 0b01 : 0b11);
+	}
+	modButtonTopPadNext = !modButtonTopPadNext;
+	uiTimerManager.setTimer(TimerName::MOD_BUTTON_PAD_BLINK, 120);
 }
 
 void View::setModLedStates() {

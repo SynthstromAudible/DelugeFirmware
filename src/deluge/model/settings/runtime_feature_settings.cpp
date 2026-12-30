@@ -226,6 +226,11 @@ void RuntimeFeatureSettings::init() {
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::MasterLimiter], STRING_FOR_COMMUNITY_FEATURE_MASTER_LIMITER,
 	                  "masterLimiter", RuntimeFeatureStateToggle::Off);
 
+	// Gold knob highlight: lights show which shortcut pad and which gold knob edit the same parameter
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::GoldKnobHighlight],
+	                  STRING_FOR_COMMUNITY_FEATURE_GOLD_KNOB_HIGHLIGHT, "goldKnobHighlight",
+	                  RuntimeFeatureStateToggle::Off);
+
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];
 	overlay.displayName = STRING_FOR_COMMUNITY_FEATURE_SHORTCUT_OVERLAY;

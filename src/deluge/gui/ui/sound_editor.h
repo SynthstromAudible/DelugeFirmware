@@ -148,6 +148,7 @@ public:
 	bool setup(Clip* clip = nullptr, const MenuItem* item = nullptr, int32_t sourceIndex = 0,
 	           KitTarget kitTarget = KitTarget::FROM_AFFECT_ENTIRE);
 	void enterOrUpdateSoundEditor(bool on);
+	void blinkModButtonFor(MenuItem* item);
 	void blinkShortcut();
 	ActionResult potentialShortcutPadAction(int32_t x, int32_t y, bool on);
 	bool editingReverbSidechain();
