@@ -89,6 +89,9 @@ public:
 	CVMode getCV2Mode() { return modes_.cv[1]; }
 	/// @brief What the track's CV outputs and gates play.
 	[[nodiscard]] const deluge::project::CvPlayModes& playModes() const { return modes_; }
+	/// @return [audio] [interaction] What CV output @p i (0 or 1) carries: on the render as the take published it,
+	///         else the engine's.
+	[[nodiscard]] CVMode cvMode(std::size_t i) const;
 
 	void setCV2Mode(CVMode mode);
 

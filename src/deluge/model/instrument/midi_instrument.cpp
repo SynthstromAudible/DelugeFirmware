@@ -16,12 +16,14 @@
  */
 
 #include "model/instrument/midi_instrument.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 #include "io/midi/ui_receivers.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/midi_cc_model.h"
@@ -232,7 +234,8 @@ void MIDIInstrument::readPresetCcValues(Deserializer& reader) {
 	std::ranges::sort(presetCcValues_);
 }
 
-std::vector<std::pair<uint8_t, int32_t>> MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
+PLACE_SDRAM_TEXT std::vector<std::pair<uint8_t, int32_t>>
+MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
 	std::vector<std::pair<uint8_t, int32_t>> given;
 	for (const auto& [cc, value] : presetCcValues_) {
 		if (ccs.params.getParamFromCC(cc) != nullptr) {
@@ -444,7 +447,7 @@ void MIDIInstrument::writePresetCcValues(Serializer& writer, Clip& clip, const S
 	writer.closeTag();
 }
 
-void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFileNameToPresetOrSong) {
+PLACE_SDRAM_TEXT void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFileNameToPresetOrSong) {
 	writer.writeOpeningTagBeginning("midiDevice");
 	writer.writeOpeningTagEnd();
 
@@ -581,8 +584,9 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 
 // paramManager is sometimes NULL (when called from the above function), for reasons I've kinda forgotten, yet
 // everything seems to still work...
-Error MIDIInstrument::readModKnobAssignmentsFromFile(Deserializer& reader, int32_t readAutomationUpToPos,
-                                                     ParamManagerForTimeline* paramManager) {
+PLACE_SDRAM_TEXT Error MIDIInstrument::readModKnobAssignmentsFromFile(Deserializer& reader,
+                                                                      int32_t readAutomationUpToPos,
+                                                                      ParamManagerForTimeline* paramManager) {
 	int32_t m = 0;
 	char const* tagName;
 	reader.match('{'); // descend into the <modKnobs> object (needed for JSON; a no-op in XML)
@@ -611,7 +615,7 @@ Error MIDIInstrument::readModKnobAssignmentsFromFile(Deserializer& reader, int32
 	return Error::NONE;
 }
 
-Error MIDIInstrument::readDeviceDefinitionFile(Deserializer& reader) {
+PLACE_SDRAM_TEXT Error MIDIInstrument::readDeviceDefinitionFile(Deserializer& reader) {
 	Error error = Error::FILE_UNREADABLE;
 
 	char const* tagName;
@@ -699,8 +703,8 @@ Error MIDIInstrument::readHideUnlabeledCCFromFile(Deserializer& reader) {
 // -- Pre-V2.0 files, so we know there's no mention of bend or aftertouch in this case where we have a ParamManager.
 // -- When reading a MIDIInstrument, so we know there's no ParamManager (I checked), so no need to actually read the
 // param.
-Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAutomationUpToPos,
-                                            MIDIParamCollection* midiParamCollection, int8_t* getCC) {
+PLACE_SDRAM_TEXT Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAutomationUpToPos,
+                                                             MIDIParamCollection* midiParamCollection, int8_t* getCC) {
 
 	char const* tagName;
 	int32_t cc = CC_NUMBER_NONE;
@@ -762,7 +766,7 @@ Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAu
 /// Definition menu, then this function will skip over any CC's that do not have a label assigned to them. By default,
 /// if you haven't labeled anything and you hide unlabeled CC's, then this function will restrict you to select "NONE"
 /// or the "EXPRESSION" CC's.
-int32_t MIDIInstrument::getNextSelectableCC(int32_t cc, int32_t offset, bool includeNoCC) {
+PLACE_SDRAM_TEXT int32_t MIDIInstrument::getNextSelectableCC(int32_t cc, int32_t offset, bool includeNoCC) {
 	if (offset == 0) {
 		return cc;
 	}
@@ -813,7 +817,8 @@ int32_t MIDIInstrument::getNextSelectableCC(int32_t cc, int32_t offset, bool inc
 	return cc;
 }
 
-int32_t MIDIInstrument::changeControlNumberForModKnob(int32_t offset, int32_t whichModEncoder, int32_t modKnobMode) {
+PLACE_SDRAM_TEXT int32_t MIDIInstrument::changeControlNumberForModKnob(int32_t offset, int32_t whichModEncoder,
+                                                                       int32_t modKnobMode) {
 	const int32_t knob = modKnobMode * kNumPhysicalModKnobs + whichModEncoder;
 	const int32_t newCC = getNextSelectableCC(modKnobCCAssignments[knob], offset, true);
 	if (currentSong != nullptr && doc() != nullptr) {
@@ -884,7 +889,7 @@ Error MIDIInstrument::moveAutomationToDifferentCC(::Song& song, const deluge::pr
 	                                      static_cast<uint8_t>(oldCC), static_cast<uint8_t>(newCC));
 }
 
-int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song, bool move) {
+PLACE_SDRAM_TEXT int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song, bool move) {
 	const int32_t oldCC = modKnobCCAssignments[knob];
 	if (oldCC >= CC_NUMBER_NONE) {
 		return -1;
@@ -1093,7 +1098,7 @@ void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesT
 	{ // Y
 		int32_t outputValue7 = mpeValuesToUse[1] >> 9;
 		mpeOutputMemberChannels[outputMemberChannel].lastYAndZValuesSent[0] = outputValue7;
-		midiEngine.sendCC(this, outputMemberChannel, outputMPEY, outputValue7 + 64, channel);
+		midiEngine.sendCC(this, outputMemberChannel, mpeYCc(), outputValue7 + 64, channel);
 	}
 
 	{ // Z
@@ -1113,13 +1118,13 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 	else if (!sendsToMPE()) {
 		midiEngine.sendNote(this, false, noteCodePostArp, velocity, channel, kMIDIOutputFilterNoMPE);
 
-		if (collapseAftertouch) {
+		if (collapsesAftertouch()) {
 
 			combineMPEtoMono(0, Z_PRESSURE);
 		}
 		// this immediately sets pitch bend and modwheel back to 0, which is not the normal MPE behaviour but
 		// behaves more intuitively with multiple notes and mod wheel onto a single midi channel
-		if (collapseMPE) {
+		if (collapsesMpe()) {
 			combineMPEtoMono(0, X_PITCH_BEND);
 			// This is CC74 value of 0
 			combineMPEtoMono(0, Y_SLIDE_TIMBRE);
@@ -1213,7 +1218,7 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 	// If we don't have MPE output...
 	else if (!sendsToMPE()) {
 		if (expressionDimension == 2) {
-			if (!collapseAftertouch) {
+			if (!collapsesAftertouch()) {
 				// We can only send Z - and that's as polyphonic aftertouch
 				midiEngine.sendPolyphonicAftertouch(this, channel, value32 >> 24, noteCodeAfterArpeggiation,
 				                                    kMIDIOutputFilterNoMPE);
@@ -1223,7 +1228,7 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 				combineMPEtoMono(value32, expressionDimension);
 			}
 		}
-		else if (collapseMPE) {
+		else if (collapsesMpe()) {
 			combineMPEtoMono(value32, expressionDimension);
 		}
 	}
@@ -1281,7 +1286,7 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 		case 1: { // Y
 			int32_t value7 = value32 >> 25;
 			mpeOutputMemberChannels[memberChannel].lastYAndZValuesSent[0] = value7;
-			midiEngine.sendCC(this, memberChannel, outputMPEY, value7 + 64, channel);
+			midiEngine.sendCC(this, memberChannel, mpeYCc(), value7 + 64, channel);
 			break;
 		}
 
@@ -1381,4 +1386,16 @@ void MIDIInstrument::setNameForCC(int32_t cc, std::string_view name) {
 	if (cc >= 0 && cc < kNumRealCCNumbers) {
 		labels[cc] = name;
 	}
+}
+
+bool MIDIInstrument::collapsesAftertouch() const {
+	return deluge::memory::onRenderTier() ? played().collapse_aftertouch : collapseAftertouch;
+}
+
+bool MIDIInstrument::collapsesMpe() const {
+	return deluge::memory::onRenderTier() ? played().collapse_mpe : collapseMPE;
+}
+
+CCNumber MIDIInstrument::mpeYCc() const {
+	return deluge::memory::onRenderTier() ? static_cast<CCNumber>(played().output_mpe_y) : outputMPEY;
 }

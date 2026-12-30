@@ -62,7 +62,8 @@ public:
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
 
 	virtual void setChannel(int newChannel);
-	inline int32_t getChannel() const { return channel; }
+	/// @return [audio] [interaction] The track's channel: on the render as the take published it, else the engine's.
+	[[nodiscard]] int32_t getChannel() const;
 
 	/// @brief Reseeds the record's channel from the current native value.
 	///

@@ -340,7 +340,9 @@ public:
 
 	virtual bool needsEarlyPlayback() const { return false; }
 	bool hasRecorder() { return recorder; }
-	bool shouldRenderInSong() { return !(recorderIsEchoing); }
+	/// @return [audio] [interaction] Whether the song renders this output itself: no audio track monitors it. On the
+	///         render as the take published it (the records' rule, OutputPlays::monitored), else the engine's claim.
+	bool shouldRenderInSong() const;
 
 	/// disable rendering to the song buffer if this clip is the input to an audio output that's monitoring
 	void setRenderingToAudioOutput(bool monitoring, Output* output) {

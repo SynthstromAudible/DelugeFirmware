@@ -17,6 +17,7 @@
 
 #include "model/drum/non_audio_drum.h"
 #include "definitions.h"
+#include "memory/heaps.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "project/doc_drum.h"
@@ -34,7 +35,7 @@ uint8_t NonAudioDrum::channel() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3C"_f);
 	}
-	return channel_;
+	return deluge::memory::onRenderTier() ? played().channel : channel_;
 }
 
 void NonAudioDrum::setChannel(uint8_t newChannel) {

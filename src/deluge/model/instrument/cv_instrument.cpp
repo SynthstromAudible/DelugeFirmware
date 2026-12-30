@@ -17,6 +17,7 @@
 
 #include "model/instrument/cv_instrument.h"
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/drum/drum.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -76,7 +77,7 @@ void CVInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int3
 	arpNote->outputMemberChannel[noteIndex] = channel;
 
 	cvEngine.sendNote(true, channel, noteCodePostArp);
-	if (modes_.cv[1] == CVMode::VELOCITY) {
+	if (cvMode(1) == CVMode::VELOCITY) {
 		cvEngine.sendVoltageOut(1, arpNote->velocity << 8);
 	}
 }
@@ -209,7 +210,7 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 	    as_floor<deluge::dsp::Q<15>>(add_sat(deluge::dsp::Q<31>::from_raw(lastCombinedPolyExpression[dimension]),
 		                                     deluge::dsp::Q<31>::from_raw(lastMonoExpression[dimension])))
 	        .raw();
-	switch (modes_.cv[1]) {
+	switch (cvMode(1)) {
 
 	case CVMode::OFF:
 		break;
@@ -234,4 +235,8 @@ void CVInstrument::setCV2Mode(CVMode mode) {
 	if (doc() != nullptr) {
 		writeDoc()->device.write().cv2_source = mode;
 	}
+}
+
+CVMode CVInstrument::cvMode(std::size_t i) const {
+	return deluge::memory::onRenderTier() ? played().cv.cv[i] : modes_.cv[i];
 }

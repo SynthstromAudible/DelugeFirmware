@@ -267,10 +267,10 @@ void AudioOutput::resetEnvelope() {
 }
 
 bool AudioOutput::modeAllowsMonitoring() const {
-	if (mode == AudioOutputMode::player) {
+	if (playedMode() == AudioOutputMode::player) {
 		return false;
 	}
-	if (mode == AudioOutputMode::sampler) {
+	if (playedMode() == AudioOutputMode::sampler) {
 		// Reachable with a null activeClip via the SPECIFIC_OUTPUT branch, which renders a record-source output
 		// directly and so bypasses the inValidState guard in Song::renderAudio.
 		if (!activeClip) {
@@ -279,7 +279,7 @@ bool AudioOutput::modeAllowsMonitoring() const {
 		auto& activeAudioClip = static_cast<AudioClip&>(*activeClip);
 		return activeAudioClip.isEmpty();
 	}
-	if (mode == AudioOutputMode::looper) {
+	if (playedMode() == AudioOutputMode::looper) {
 		return true;
 	}
 	return false;
@@ -374,12 +374,13 @@ renderEnvelope:
 	const deluge::dsp::Q<31> monitoring_gain_end =
 	    AudioEngine::inputMonitor.gain(AudioEngine::audioSampleTimer + render.size());
 	if (monitoring_gain_end != deluge::dsp::Q<31>{} && modeAllowsMonitoring()
-	    && modelStack->song->isOutputActiveInArrangement(this) && inputChannel != AudioInputChannel::SPECIFIC_OUTPUT) {
+	    && modelStack->song->isOutputActiveInArrangement(this)
+	    && playedInputChannel() != AudioInputChannel::SPECIFIC_OUTPUT) {
 		rendered = true;
-		int32_t const* __restrict__ input_ptr = AudioEngine::getInputReadPos(inputChannel);
-		int32_t const* const input_end = AudioEngine::getInputBufferEnd(inputChannel);
+		int32_t const* __restrict__ input_ptr = AudioEngine::getInputReadPos(playedInputChannel());
+		int32_t const* const input_end = AudioEngine::getInputBufferEnd(playedInputChannel());
 
-		AudioInputChannel input_channel = this->inputChannel;
+		AudioInputChannel input_channel = playedInputChannel();
 		if (input_channel == AudioInputChannel::USB) {
 			input_channel = AudioInputChannel::STEREO; // Just a stereo input, from a different buffer
 			AudioEngine::usbInputMonitoredByTrack = true;
@@ -438,13 +439,13 @@ renderEnvelope:
 	// Only render the record-source if it has an active clip: Output::renderOutput is documented to be called only
 	// when there's an activeClip, but this branch bypasses the inValidState guard in Song::renderAudio.
 	else if (modeAllowsMonitoring() && modelStack->song->isOutputActiveInArrangement(this)
-	         && inputChannel == AudioInputChannel::SPECIFIC_OUTPUT && (outputRecordingFrom != nullptr)
-	         && (outputRecordingFrom->getActiveClip() != nullptr)) {
+	         && inputChannel == AudioInputChannel::SPECIFIC_OUTPUT && (playedSource() != nullptr)
+	         && (playedSource()->getActiveClip() != nullptr)) {
 		rendered = true;
 		alignas(ModelStackWithAutoParam) std::byte modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* songModelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-		outputRecordingFrom->renderOutput(songModelStack, output, reverbBuffer, adjustments.reverbAmount(),
-		                                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive);
+		playedSource()->renderOutput(songModelStack, output, reverbBuffer, adjustments.reverbAmount(),
+		                             sideChainHitPending, shouldLimitDelayFeedback, isClipActive);
 	}
 	return rendered;
 }
@@ -606,7 +607,7 @@ Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) 
 }
 
 bool AudioOutput::wantsToBeginArrangementRecording() {
-	return (inputChannel > AudioInputChannel::NONE && Output::wantsToBeginArrangementRecording());
+	return (playedInputChannel() > AudioInputChannel::NONE && Output::wantsToBeginArrangementRecording());
 }
 
 bool AudioOutput::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
@@ -638,5 +639,17 @@ void AudioOutput::bindPlayer() {
 }
 
 bool AudioOutput::isSkippingRendering() {
-	return mode == AudioOutputMode::player && (!activeClip || !((AudioClip*)activeClip)->voiceSample);
+	return playedMode() == AudioOutputMode::player && (!activeClip || !((AudioClip*)activeClip)->voiceSample);
+}
+
+AudioOutputMode AudioOutput::playedMode() const {
+	return deluge::memory::onRenderTier() ? static_cast<AudioOutputMode>(played().audio_mode) : mode;
+}
+
+AudioInputChannel AudioOutput::playedInputChannel() const {
+	return deluge::memory::onRenderTier() ? played().input_channel : inputChannel;
+}
+
+Output* AudioOutput::playedSource() const {
+	return deluge::memory::onRenderTier() ? played().recording_from : outputRecordingFrom;
 }

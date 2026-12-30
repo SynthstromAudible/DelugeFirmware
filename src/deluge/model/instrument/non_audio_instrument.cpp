@@ -17,6 +17,7 @@
 
 #include "model/instrument/non_audio_instrument.h"
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -289,5 +290,9 @@ bool NonAudioInstrument::readTagFromFile(Deserializer& reader, char const* tagNa
 }
 
 bool NonAudioInstrument::needsEarlyPlayback() const {
-	return (type == OutputType::MIDI_OUT && channel == MIDI_CHANNEL_TRANSPOSE);
+	return (type == OutputType::MIDI_OUT && getChannel() == MIDI_CHANNEL_TRANSPOSE);
+}
+
+int32_t NonAudioInstrument::getChannel() const {
+	return deluge::memory::onRenderTier() ? played().channel : channel;
 }

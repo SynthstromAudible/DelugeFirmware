@@ -164,6 +164,13 @@ public:
 	bool collapseAftertouch{false};
 	bool collapseMPE{true};
 	CCNumber outputMPEY{CC_EXTERNAL_MPE_Y};
+	/// @return [audio] [interaction] Whether the track folds aftertouch to channel pressure: on the render as the take
+	///         published it, else the engine's.
+	[[nodiscard]] bool collapsesAftertouch() const;
+	/// @return [audio] [interaction] Whether the track folds MPE to one channel, as collapsesAftertouch() reads.
+	[[nodiscard]] bool collapsesMpe() const;
+	/// @return [audio] [interaction] The CC the track sends MPE Y on, as collapsesAftertouch() reads.
+	[[nodiscard]] CCNumber mpeYCc() const;
 	float ratio{}; // for combining per finger and global bend
 
 	std::array<int8_t, kNumModButtons * kNumPhysicalModKnobs> modKnobCCAssignments{};

@@ -19,6 +19,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_engine.h"
+#include "memory/heaps.h"
 #include "model/drum/drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/model_stack.h"
@@ -48,7 +49,7 @@ uint8_t MIDIDrum::note() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3T"_f);
 	}
-	return note_;
+	return deluge::memory::onRenderTier() ? played().note : note_;
 }
 
 void MIDIDrum::setNote(uint8_t newNote) {

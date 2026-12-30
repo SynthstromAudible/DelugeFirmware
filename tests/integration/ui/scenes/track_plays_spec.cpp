@@ -8,20 +8,28 @@
 #include "model/drum/midi_drum.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/model_stack.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/output_plays.h"
 #include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
 #include "modulation/arpeggiator.h"
+#include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/cv_mode.h"
 #include "project/lane_write_scope.h"
+#include "project/note.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "util/render_model_writes.h"
 
+#include "support/card_access.h"
 #include "support/current_song.h"
+#include "support/midi_out_tap.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -64,6 +72,55 @@ auto on_render(const Owner& owner) {
 	auto played = owner.played();
 	deluge::memory::noteRenderBlock(false);
 	return played;
+}
+
+/// @brief @p f's song playing on the internal clock from its start for the scope, stopped on exit.
+struct Playing {
+	spec::QuietAudio quiet;
+	explicit Playing(spec::SongFixture& f) {
+		deluge::test::make_current(f.song);
+		playbackHandler.playbackState = 0;
+		playbackHandler.recording = RecordingMode::OFF;
+		AudioEngine::audioSampleTimer = 10 * 44100;
+		playbackHandler.timeNextTimerTickBig = 0;
+		playbackHandler.timeLastTimerTickBig = 0;
+		playbackHandler.lastTimerTickActioned = 0;
+		playbackHandler.nextTimerTickScheduled = 0;
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
+		spec::midi_out::clear();
+	}
+	Playing(const Playing&) = delete;
+	Playing& operator=(const Playing&) = delete;
+	~Playing() { playbackHandler.endPlayback(); }
+};
+
+/// @brief Renders windows, each taking the waiting batch first as the render does, until the clock has actioned
+///        @p tick.
+void play_until(int64_t tick) {
+	constexpr size_t kWindowFrames = 128;
+	for (int32_t i = 0; i < 1 << 20 && playbackHandler.getActualSwungTickCount() < tick; ++i) {
+		AudioEngine::audioSampleTimer += kWindowFrames;
+		deluge::memory::noteRenderBlock(true);
+		currentSong->live.rows.take(*currentSong);
+		size_t frames = kWindowFrames;
+		AudioEngine::tickSongFinalizeWindows(frames);
+		deluge::memory::noteRenderBlock(false);
+	}
+}
+
+/// @return The status byte of each note message for @p pitch the MIDI out sent since the last call, in order.
+std::vector<std::string> note_statuses(int32_t pitch) {
+	std::istringstream bytes{spec::midi_out::take()};
+	std::vector<std::string> found;
+	std::string status;
+	std::string key;
+	while (bytes >> status) {
+		if (status.size() == 2 && (status[0] == '8' || status[0] == '9') && bytes >> key
+		    && std::stoi(key, nullptr, 16) == pitch) {
+			found.push_back(status);
+		}
+	}
+	return found;
 }
 
 /// A MIDI song settled: its first table taken.
@@ -282,6 +339,128 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		f.song->deleteOutputThatIsInMainList(source);
 		const Output* after = on_render(*audio).recording_from;
 		expect(std::tuple{before, after}).to_equal(std::tuple{named, static_cast<const Output*>(nullptr)});
+	});
+
+	it("collapses MPE as the take says", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		const auto collapses = [&] {
+			deluge::memory::noteRenderBlock(true);
+			const bool v = midi.collapsesMpe();
+			deluge::memory::noteRenderBlock(false);
+			return v;
+		};
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setCollapseMPE(false);
+		}
+		pass(*f.song);
+		const bool before = collapses();
+		take(*f.song);
+		expect(std::tuple{before, collapses()}).to_equal(std::tuple{true, false});
+	});
+
+	it("plays the CV2 mode the take brought", _ {
+		spec::SongFixture f = spec::make_cv_song();
+		pass(*f.song);
+		take(*f.song);
+		auto& cv = static_cast<CVInstrument&>(*f.instrument);
+		const auto mode = [&] {
+			deluge::memory::noteRenderBlock(true);
+			const deluge::project::CVMode m = cv.cvMode(1);
+			deluge::memory::noteRenderBlock(false);
+			return m;
+		};
+		const deluge::project::CVMode old = mode();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			cv.setCV2Mode(deluge::project::CVMode::VELOCITY);
+		}
+		pass(*f.song);
+		const deluge::project::CVMode before = mode();
+		take(*f.song);
+		expect(std::tuple{before, mode()}).to_equal(std::tuple{old, deluge::project::CVMode::VELOCITY});
+	});
+
+	it("switches an audio track's source and its monitoring in one take", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		AudioOutput* audio = f.song->createNewAudioOutput();
+		pass(*f.song);
+		take(*f.song);
+		const auto seen = [&] {
+			deluge::memory::noteRenderBlock(true);
+			const auto v = std::tuple{static_cast<const Output*>(audio->playedSource()), f.instrument->shouldRenderInSong()};
+			deluge::memory::noteRenderBlock(false);
+			return v;
+		};
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			audio->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			audio->setOutputRecordingFrom(f.instrument);
+			audio->setMode(AudioOutputMode::looper);
+		}
+		pass(*f.song);
+		const auto before = seen();
+		take(*f.song);
+		const auto after = seen();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			audio->setMode(AudioOutputMode::player); // the scene ends with no track monitoring the synth
+		}
+		const Output* synth = f.instrument;
+		expect(std::tuple{before, after})
+		    .to_equal(std::tuple{std::tuple{static_cast<const Output*>(nullptr), true}, std::tuple{synth, false}});
+	});
+
+	it("plays a MIDI kit row's note from the take", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		const auto note = [&] {
+			deluge::memory::noteRenderBlock(true);
+			const uint8_t n = drum->note();
+			deluge::memory::noteRenderBlock(false);
+			return n;
+		};
+		const uint8_t old = note();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			drum->setNote(64);
+		}
+		pass(*f.song);
+		const uint8_t before = note();
+		take(*f.song);
+		expect(std::tuple{before, note()}).to_equal(std::tuple{old, uint8_t{64}});
+	});
+
+	it("sends a channel change's note-off where next does", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		NoteRow* row = f.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			if (const auto at = row->write_notes().insert_sorted(0)) {
+				row->write_notes()[static_cast<std::size_t>(*at)] =
+				    deluge::project::new_note(0, 48, static_cast<uint8_t>(90));
+			}
+		}
+		f.song->live.rows.mark(deluge::project::ClipId{f.clip->id()}, std::nullopt);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		play_until(24); // the note sounds on the first channel
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(1);
+		}
+		pass(*f.song);
+		play_until(60); // taken, then the note's end
+		// next sends the off on the new channel, as the engine plays it at the note's end, and leaves the first
+		// channel's note on: the take does as next does
+		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "81"});
 	});
 });
 // clang-format on

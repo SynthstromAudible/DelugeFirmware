@@ -107,6 +107,12 @@ public:
 	void projectRecord(Song& song) override;
 
 	Output* getOutputRecordingFrom() override { return outputRecordingFrom; }
+	/// @return [audio] [interaction] The track's mode: on the render as the take published it, else the engine's.
+	[[nodiscard]] AudioOutputMode playedMode() const;
+	/// @return [audio] [interaction] The track's input, as playedMode() reads.
+	[[nodiscard]] AudioInputChannel playedInputChannel() const;
+	/// @return [audio] [interaction] The track it records from, as playedMode() reads; nullptr for none.
+	[[nodiscard]] Output* playedSource() const;
 	void clearRecordingFrom() override { setOutputRecordingFrom(nullptr); }
 	/// The most tracks a chain of record-from links may hold behind a track: each renders the one it records from
 	/// inside its own render, so a long chain overflows the stack as a cycle does (main #5385).
