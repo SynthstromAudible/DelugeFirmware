@@ -186,6 +186,53 @@ inline PhysicalRouting stringToPhysicalRouting(char const* string) {
 /// The most a modulator's ratio goes to, in hundredths
 inline constexpr int32_t kMaxWarpRatio = 3200;
 
+/// What turning a modulator's ratio changes it by, in hundredths
+inline constexpr int32_t kWarpRatioStep = 50;
+
+/// The subharmonics 1/2 to 1/12 as ratios in hundredths, each to the nearest: these stand for them exactly
+/// (warpRatio()). 1/13 would be 1/12's 8
+inline constexpr std::array<uint8_t, 11> kSubharmonicRatios{50, 33, 25, 20, 17, 14, 13, 11, 10, 9, 8};
+
+/// Which subharmonic a ratio of @p hundredths is: n for 1/n, or 0 for none
+constexpr int32_t subharmonicOf(int32_t hundredths) {
+	const auto found = std::ranges::find(kSubharmonicRatios, hundredths);
+	return found == kSubharmonicRatios.end() ? 0 : static_cast<int32_t>(found - kSubharmonicRatios.begin()) + 2;
+}
+
+/// The ratio @p hundredths plays at
+constexpr float warpRatio(int32_t hundredths) {
+	const int32_t subharmonic = subharmonicOf(hundredths);
+	return subharmonic != 0 ? 1.f / static_cast<float>(subharmonic) : static_cast<float>(hundredths) * 0.01f;
+}
+
+/// A ratio of @p hundredths turned by @p steps: by halves down to 1/2, then by subharmonics to 1/12. From between two
+/// it lands on the next that way
+constexpr int32_t steppedWarpRatio(int32_t hundredths, int32_t steps) {
+	for (; steps > 0; steps--) {
+		if (hundredths >= kWarpRatioStep) {
+			hundredths += kWarpRatioStep - (hundredths % kWarpRatioStep);
+			continue;
+		}
+		// The smallest above it, from the end: the first is above everything here
+		auto next = kSubharmonicRatios.end() - 1;
+		while (*next <= hundredths) {
+			next--;
+		}
+		hundredths = *next;
+	}
+	for (; steps < 0; steps++) {
+		if (hundredths > kWarpRatioStep) {
+			hundredths = (hundredths - 1) / kWarpRatioStep * kWarpRatioStep;
+			continue;
+		}
+		const auto next = std::ranges::find_if(kSubharmonicRatios, [&](int32_t ratio) { return ratio < hundredths; });
+		if (next != kSubharmonicRatios.end()) {
+			hundredths = *next;
+		}
+	}
+	return std::min(hundredths, kMaxWarpRatio);
+}
+
 /// A modulator's pitch as a ratio of its target's, in hundredths: @p stored (Sound::analogWarpRatios) once it's set,
 /// before that its transpose (@p transpose semitones and @p cents) as a ratio, to the nearest hundredth
 inline int32_t warpRatioHundredths(int32_t stored, int32_t transpose, int32_t cents) {
@@ -205,8 +252,11 @@ inline int32_t warpRatioHundredths(int32_t stored, int32_t transpose, int32_t ce
 constexpr uint32_t bendsInStep(uint32_t oscillatorPhase, int32_t ratioHundredths, int32_t pitchAdjust,
                                uint32_t position) {
 	constexpr uint64_t kMostBends = static_cast<uint64_t>(kMaxWarpRatio / 100) << 24;
+	const auto pitch = static_cast<uint32_t>(pitchAdjust);
+	const auto subharmonic = static_cast<uint32_t>(subharmonicOf(ratioHundredths));
 	const uint64_t bends =
-	    std::min(static_cast<uint64_t>(ratioHundredths) * static_cast<uint32_t>(pitchAdjust) / 100u, kMostBends); // Q24
+	    std::min(subharmonic != 0 ? pitch / subharmonic : static_cast<uint64_t>(ratioHundredths) * pitch / 100u,
+	             kMostBends); // Q24
 	return static_cast<uint32_t>((oscillatorPhase * bends) >> 24) + position;
 }
 

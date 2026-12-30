@@ -144,8 +144,7 @@ PairedSourceBlock virtualAnalogBlock(const Sound& sound) {
 		const int32_t hundredths =
 		    warpRatioHundredths(sound.analogWarpRatios[m], sound.modulatorTranspose[m], sound.modulatorCents[m]);
 		// With the 2^-24 its pitch's patching (a factor, 2^24 for none) is scaled by
-		block.warperScales[m] =
-		    static_cast<float>(hundredths) * 0.01f * 0x1p-24f * warpDetuneFactor(sound.analogWarpDetunes[m]);
+		block.warperScales[m] = warpRatio(hundredths) * 0x1p-24f * warpDetuneFactor(sound.analogWarpDetunes[m]);
 	}
 	return block;
 }

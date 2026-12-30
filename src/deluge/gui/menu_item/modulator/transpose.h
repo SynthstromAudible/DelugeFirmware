@@ -28,8 +28,8 @@
 namespace deluge::gui::menu_item::modulator {
 
 /// In SynthMode::VIRTUAL_ANALOG and PHYSICAL this is the modulator's ratio (Sound::analogWarpRatios): its pitch as a
-/// ratio of its target's, in hundredths. Turning steps by halves (landing on them from a finer ratio), unless a finer
-/// or coarser digit is picked
+/// ratio of its target's, in hundredths. Turning steps by halves, and below 1/2 by subharmonics (steppedWarpRatio()),
+/// unless a finer or coarser digit is picked
 class Transpose final : public source::Transpose, public FormattedTitle {
 public:
 	Transpose(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
@@ -51,15 +51,31 @@ public:
 	}
 
 	void selectEncoderAction(int32_t offset) override {
-		if (editingPairedSound() && getNumberEditSize() == kHalf) {
-			// From between halves, the first step lands on the next half that way
-			const int32_t value = this->getValue();
-			const int32_t past = value % kHalf;
-			if (past != 0) {
-				this->setValue(offset > 0 ? value - past : value + kHalf - past);
-			}
+		if (editingPairedSound() && getNumberEditSize() == kWarpRatioStep) {
+			this->setValue(steppedWarpRatio(this->getValue(), offset));
+			offset = 0; // it's moved
 		}
 		source::Transpose::selectEncoderAction(offset);
+	}
+
+	void renderInHorizontalMenu(const SlotPosition& slot) override {
+		if (subharmonic() == 0) {
+			source::Transpose::renderInHorizontalMenu(slot);
+			return;
+		}
+		DEF_STACK_STRING_BUF(fraction, 10);
+		getNotificationValue(fraction);
+		hid::display::OLED::main.drawStringCentered(fraction.data(), slot.start_x,
+		                                            slot.start_y + kHorizontalMenuSlotYOffset, kTextSpacingX,
+		                                            kTextSpacingY, slot.width);
+	}
+	void getNotificationValue(StringBuf& valueBuf) override {
+		if (subharmonic() == 0) {
+			source::Transpose::getNotificationValue(valueBuf);
+			return;
+		}
+		valueBuf.append("1/");
+		valueBuf.appendInt(subharmonic());
 	}
 
 	void readCurrentValue() override {
@@ -121,14 +137,26 @@ public:
 	}
 
 protected:
+	void drawPixelsForOled() override {
+		// A subharmonic as a fraction, but for while another digit is picked: then its digits, for the cursor
+		if (subharmonic() == 0 || soundEditor.numberEditPos != getDefaultEditPos()) {
+			source::Transpose::drawPixelsForOled();
+			return;
+		}
+		DEF_STACK_STRING_BUF(fraction, 10);
+		getNotificationValue(fraction);
+		hid::display::OLED::main.drawStringCentred(fraction.data(), 20, kTextHugeSpacingX, kTextHugeSizeY);
+	}
+
 	/// The digit turning changes: a whole ratio's becomes a half's
 	int32_t getNumberEditSize() override {
 		const int32_t size = source::Transpose::getNumberEditSize();
-		return editingPairedSound() && size == 2 * kHalf ? kHalf : size;
+		return editingPairedSound() && size == 2 * kWarpRatioStep ? kWarpRatioStep : size;
 	}
 
 private:
-	static constexpr int32_t kHalf = 50; ///< Half a ratio, in hundredths
+	/// The subharmonic the ratio's at, n for 1/n, or 0
+	int32_t subharmonic() { return editingPairedSound() ? subharmonicOf(this->getValue()) : 0; }
 
 	/// Sets the ratio: the kit's paired-source sounds' too if affect-entire is held
 	void writeRatio(int32_t ratio) {
