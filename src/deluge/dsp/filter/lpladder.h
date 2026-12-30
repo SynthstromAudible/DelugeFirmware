@@ -68,7 +68,9 @@ private:
 	[[nodiscard]] bool feedsBack() const {
 		return processedResonance != 0 || divideByTotalMoveabilityAndProcessedResonance != (1 << 30);
 	}
-	template <size_t kStages, bool kFeedback>
+	template <size_t kStages, size_t kIncrement>
+	static void renderPlain(q31_t* sample, size_t numSamples, LpLadderState& state, q31_t moves);
+	template <size_t kStages>
 	q31_t runLinear(q31_t input, LpLadderState& state, q31_t moves) const;
 	template <size_t kStages, size_t kIncrement>
 	void renderSaturated(q31_t* sample, size_t numSamples, LpLadderState& state, float m) const;

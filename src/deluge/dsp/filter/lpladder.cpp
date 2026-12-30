@@ -124,13 +124,13 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 		int32_t moveabilityNegative = moveability - 1073741824;
 		lpf2Feedback = multiply_32x32_rshift32_rounded(moveabilityNegative, divideBy1PlusTannedFrequency) << 1;
 		lpf1Feedback = multiply_32x32_rshift32_rounded(lpf2Feedback, moveability) << 1;
-		divideByTotalMoveabilityAndProcessedResonance =
-		    (int64_t)67108864 * 1073741824
-		    / (67108864
-		       + multiply_32x32_rshift32_rounded(
-		           processedResonance,
-		           multiply_32x32_rshift32_rounded(moveabilityNegative,
-		                                           multiply_32x32_rshift32_rounded(moveability, moveability))));
+		// 1 represented as 67108864
+		int32_t onePlusThing = 67108864
+		                       + multiply_32x32_rshift32_rounded(
+		                           processedResonance,
+		                           multiply_32x32_rshift32_rounded(
+		                               moveabilityNegative, multiply_32x32_rshift32_rounded(moveability, moveability)));
+		divideByTotalMoveabilityAndProcessedResonance = (q31_t)(0x1p56 / (double)onePlusThing);
 	}
 
 	// Full ladder
@@ -147,7 +147,7 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 		        multiply_32x32_rshift32_rounded(
 		            moveability, multiply_32x32_rshift32_rounded(
 		                             moveability, multiply_32x32_rshift32_rounded(moveability, processedResonance)))));
-		divideByTotalMoveabilityAndProcessedResonance = (q31_t)(72057594037927936.0 / (double)onePlusThing);
+		divideByTotalMoveabilityAndProcessedResonance = (q31_t)(0x1p56 / (double)onePlusThing);
 	}
 
 	if (lpfMode != FilterMode::TRANSISTOR_24DB_DRIVE) { // Cold transistor ladder only
@@ -179,7 +179,9 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 //
 // Straight down, a sample of the ladder is one long chain: the feedback waits for the last stage, the input for the
 // feedback, the tanh for the input, and each stage for the one before it. Most of the time went on waiting, not on
-// arithmetic. There are three ways round that here, picked once per buffer:
+// arithmetic. There are four ways round that here, picked once per buffer:
+//  - With no resonance or saturation (the cold ladders) nothing's fed back, so renderPlain() takes a sample through the
+//    last stages next to the following one through the first.
 //  - With no saturation (morph 0, resonance up to about 6 of 50, the cold ladders) the ladder is linear, so FourStep
 //    works out four samples at once.
 //  - With it, renderSaturated() and renderDrive() look ahead. What the stages will feed back next sample is a weighted
@@ -523,13 +525,65 @@ oneStep(float m, float gain, const std::array<float, kStages>& feedback) {
 	        .outFromInput = outFromX * gain};
 }
 
-/// The cold ladders without saturation
+/// The cold ladders without resonance or saturation. A sample goes through its last stages next to the one after it
+/// going through the first, in the order they run in (FILTER_NO_REORDER).
+///
+/// Each stage's output is at half its input's scale (halvingStage()), so state i is kept 2^(i + 1) down
+template <size_t kStages, size_t kIncrement>
+[[gnu::noinline, FILTER_NO_REORDER]] void LpLadderFilter::renderPlain(q31_t* sample, size_t numSamples,
+                                                                      LpLadderState& state, q31_t moves) {
+	auto& stages = state.stages;
+	q31_t s0 = stages[0] >> 1; // Not in an array, so they stay in registers
+	q31_t s1 = stages[1] >> 2;
+	q31_t s2 = stages[2] >> 3;
+	q31_t s3 = kStages == 4 ? stages[3] >> 4 : 0;
+
+	q31_t one = halvingStage(s0, *sample, moves);
+	s0 = halvingStageNext(s0, one);
+	q31_t two = halvingStage(s1, one, moves);
+	s1 = halvingStageNext(s1, two);
+	// The last sample of all has none after it to take along
+	const q31_t* const end = sample + (numSamples - 1) * kIncrement;
+	while (sample != end) {
+		const q31_t three = halvingStage(s2, two, moves);
+		one = halvingStage(s0, sample[kIncrement], moves);
+		s2 = halvingStageNext(s2, three);
+		q31_t out;
+		if constexpr (kStages == 4) {
+			const q31_t four = halvingStage(s3, three, moves);
+			s0 = halvingStageNext(s0, one);
+			two = halvingStage(s1, one, moves);
+			s3 = halvingStageNext(s3, four);
+			out = four << 5;
+		}
+		else {
+			// The 12dB ladder's last stage is an allpass
+			out = ((three << 2) - two) << 3;
+			s0 = halvingStageNext(s0, one);
+			two = halvingStage(s1, one, moves);
+		}
+		*sample = out;
+		s1 = halvingStageNext(s1, two);
+		sample += kIncrement;
+	}
+	const q31_t three = halvingStage(s2, two, moves);
+	q31_t out = ((three << 2) - two) << 3;
+	if constexpr (kStages == 4) {
+		const q31_t four = halvingStage(s3, three, moves);
+		stages[3] = halvingStageNext(s3, four) << 4;
+		out = four << 5;
+	}
+	*sample = out;
+	stages[0] = s0 << 1;
+	stages[1] = s1 << 2;
+	stages[2] = halvingStageNext(s2, three) << 3;
+}
+
+/// The cold ladders with resonance, but without saturation
 template <size_t kStages, bool kStereo>
 [[gnu::always_inline]] inline void LpLadderFilter::renderLinear(q31_t* sample, size_t numFrames, float m) {
 	using Block = FourStep<kStages>;
-	const bool feedback = feedsBack();
-	// Without feedback a sample at a time is quicker than otherwise, and so for longer
-	if (numFrames >= (kStereo || feedback ? 16 : 28)) {
+	if (numFrames >= 16) {
 		const float gain = inputGain();
 		const Block block{oneStep<kStages>(m, gain, feedbacks<kStages>(gain * resonanceGain()))};
 		const size_t inFours = numFrames & ~3;
@@ -543,40 +597,29 @@ template <size_t kStages, bool kStereo>
 		numFrames -= inFours;
 	}
 	const q31_t moves = toFixed(m, 0x1p31f);
-	auto oneByOne = [&]<bool kFeedback>() __attribute__((always_inline)) {
-		for (; numFrames != 0; numFrames--) {
-			*sample = runLinear<kStages, kFeedback>(*sample, l, moves);
+	for (; numFrames != 0; numFrames--) {
+		*sample = runLinear<kStages>(*sample, l, moves);
+		sample++;
+		if constexpr (kStereo) {
+			*sample = runLinear<kStages>(*sample, r, moves);
 			sample++;
-			if constexpr (kStereo) {
-				*sample = runLinear<kStages, kFeedback>(*sample, r, moves);
-				sample++;
-			}
 		}
-	};
-	if (feedback) {
-		oneByOne.template operator()<true>();
-	}
-	else {
-		oneByOne.template operator()<false>();
 	}
 }
 
 /// A sample of one, directly
-template <size_t kStages, bool kFeedback>
+template <size_t kStages>
 [[gnu::always_inline]] inline q31_t LpLadderFilter::runLinear(q31_t input, LpLadderState& state, q31_t moves) const {
 	auto& stages = state.stages;
-	q31_t x = input;
-	if constexpr (kFeedback) {
-		q31_t fedBack =
-		    multiply_32x32_rshift32_rounded(stages[0], lpf1Feedback)
-		    + multiply_32x32_rshift32_rounded(stages[1], lpf2Feedback)
-		    + multiply_32x32_rshift32_rounded(stages[2], kStages == 4 ? lpf3Feedback : divideBy1PlusTannedFrequency);
-		if constexpr (kStages == 4) {
-			fedBack += multiply_32x32_rshift32_rounded(stages[3], divideBy1PlusTannedFrequency);
-		}
-		x -= multiply_32x32_rshift32_rounded(fedBack << 2, processedResonance) << 3;
-		x = multiply_32x32_rshift32_rounded(x, divideByTotalMoveabilityAndProcessedResonance) << 2;
+	q31_t fedBack =
+	    multiply_32x32_rshift32_rounded(stages[0], lpf1Feedback)
+	    + multiply_32x32_rshift32_rounded(stages[1], lpf2Feedback)
+	    + multiply_32x32_rshift32_rounded(stages[2], kStages == 4 ? lpf3Feedback : divideBy1PlusTannedFrequency);
+	if constexpr (kStages == 4) {
+		fedBack += multiply_32x32_rshift32_rounded(stages[3], divideBy1PlusTannedFrequency);
 	}
+	q31_t x = input - (multiply_32x32_rshift32_rounded(fedBack << 2, processedResonance) << 3);
+	x = multiply_32x32_rshift32_rounded(x, divideByTotalMoveabilityAndProcessedResonance) << 2;
 	x = runStage(stages[0], x, moves);
 	x = runStage(stages[1], x, moves);
 	const q31_t last = runStage(stages[2], x, moves);
@@ -742,8 +785,13 @@ template <bool kStereo>
 				renderSaturated<4, kIncrement>(start, numFrames, state, m);
 			});
 		}
-		else {
+		else if (feedsBack()) {
 			renderLinear<4, kStereo>(sample, numFrames, m);
+		}
+		else {
+			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
+				renderPlain<4, kIncrement>(start, numFrames, state, toFixed(m, 0x1p31f));
+			});
 		}
 	}
 	else if (lpfMode == FilterMode::TRANSISTOR_12DB) {
@@ -753,8 +801,13 @@ template <bool kStereo>
 				renderSaturated<3, kIncrement>(start, numFrames, state, m);
 			});
 		}
-		else {
+		else if (feedsBack()) {
 			renderLinear<3, kStereo>(sample, numFrames, m);
+		}
+		else {
+			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
+				renderPlain<3, kIncrement>(start, numFrames, state, toFixed(m, 0x1p31f));
+			});
 		}
 	}
 }

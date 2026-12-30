@@ -598,6 +598,32 @@ TEST(SoundRender, LaddersAreTheSameWhateverTheRenderLength) {
 	}
 }
 
+// With no resonance at all the cold ladders have a loop of their own. Turning it up a touch mustn't change the sound
+TEST(SoundRender, LaddersSoundTheSameWithoutResonanceAsWithHardlyAny) {
+	using namespace deluge::dsp::filter;
+	for (FilterMode mode : {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB}) {
+		for (int32_t frequency : {200000, 8000000, 40000000}) {
+			for (bool in_stereo : {false, true}) {
+				for (size_t frames : {1, 7, 16, 128}) {
+					auto render = [&](int32_t resonance) {
+						FilterSet filters;
+						filters.setConfig(frequency, resonance, mode, 0, 0, 0, FilterMode::OFF, 0, 1 << 28,
+						                  FilterRoute::HIGH_TO_LOW, false, nullptr);
+						return filterNoise(filters, in_stereo, 8000, 5, [frames] { return frames; });
+					};
+					const std::vector<int32_t> without = render(0);
+					const std::vector<int32_t> with = render(100000);
+					std::vector<int32_t> difference(without.size());
+					std::ranges::transform(without, with, difference.begin(), std::minus{});
+					// The noise on the cutoff makes for some
+					CHECK_TRUE(power(without) > 0);
+					CHECK_TRUE(power(difference) < 0.05 * 0.05 * power(without));
+				}
+			}
+		}
+	}
+}
+
 // With enough resonance the drive ladder sounds by itself, but only once something has gone through it
 TEST(SoundRender, DriveLadderIsSilentUntilSomethingPlays) {
 	using namespace deluge::dsp::filter;
