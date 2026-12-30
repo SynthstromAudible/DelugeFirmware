@@ -51,14 +51,14 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace mpe = deluge::ui::test::note_expression;
 namespace project = deluge::project;
 using deluge::ui::scenes::spec::RecordingClipEdits;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
-using diff::Step;
+using script::Step;
 
 namespace {
 

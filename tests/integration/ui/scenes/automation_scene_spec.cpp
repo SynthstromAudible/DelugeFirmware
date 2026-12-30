@@ -344,7 +344,7 @@ std::vector<project::ParamNode> pan_nodes_after(const Steps& steps) {
 } // namespace
 
 // clang-format off
-describe automation_differential("scenes/automation the automation view against main's behaviour", $ {
+describe automation_scene("scenes/automation the automation view against main's behaviour", $ {
 	it("lands a select turn where main's walk does, wrapping both ways and entering from nothing selected", _ {
 		using deluge::ui::scenes::automation::walk_index;
 		expect(walk_index(5, 1, 1).value_or(99)).to_equal(size_t{2});
@@ -364,16 +364,16 @@ describe automation_differential("scenes/automation the automation view against 
 	// begins one is not this scene's yet.
 	it("marks the auditioned row edited on a SHIFT colour turn, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
 		auto& session = deluge::gui::ui::shared_note_edit_session();
 		session.audition_press(ne::kNoteRows[0], project::PitchRow{.clip = project::ClipId{getCurrentClip()->id()},
 		                                                          .pitch = 60});
 		expect(session.row_edited()).to_be_false("before the turn");
-		uint32_t at = diff::kFirstFrameMs;
-		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
-		scene.feed(diff::Step::turn(EncoderRole::Vertical, 1), ++at);
-		scene.feed(diff::Step::press(ButtonId::Shift, false), ++at);
+		uint32_t at = script::kFirstFrameMs;
+		scene.feed(script::Step::press(ButtonId::Shift, true), ++at);
+		scene.feed(script::Step::turn(EncoderRole::Vertical, 1), ++at);
+		scene.feed(script::Step::press(ButtonId::Shift, false), ++at);
 		expect(session.row_edited()).to_be_true("after the turn");
 		session.end_auditions();
 	});
@@ -411,16 +411,16 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 
 		am::Rig rig{K::KIT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
 		expect(pin_colour()).to_be_true("the row pinned again");
 		auto& session = deluge::gui::ui::shared_note_edit_session();
 		session.audition_press(y, deluge::ports::shown_row_address(y));
-		uint32_t at = diff::kFirstFrameMs;
-		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
-		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
-		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
-		scene.feed(diff::Step::press(ButtonId::Shift, false), ++at);
+		uint32_t at = script::kFirstFrameMs;
+		scene.feed(script::Step::press(ButtonId::Shift, true), ++at);
+		scene.feed(script::Step::turn(EncoderRole::Vertical, -10), ++at);
+		scene.feed(script::Step::turn(EncoderRole::Vertical, -10), ++at);
+		scene.feed(script::Step::press(ButtonId::Shift, false), ++at);
 		session.end_auditions();
 		expect(row_colour()).to_equal(std::optional<int32_t>{70}, "the session's audition: wrapping at 72");
 		expect(undo_step_filed()).to_be_false("the session's audition: no undo step");
@@ -431,9 +431,9 @@ describe automation_differential("scenes/automation the automation view against 
 	   _ {
 		const auto menu_after_select = [](const Steps& steps, size_t select_at, K k = K::SYNTH) {
 			am::Rig rig{k};
-			am::ShimSide scene{rig};
+			am::AppSide scene{rig};
 			scene.enter();
-			uint32_t at = diff::kFirstFrameMs;
+			uint32_t at = script::kFirstFrameMs;
 			std::string model;
 			for (size_t i = 0; i < steps.s.size(); ++i) {
 				scene.feed(steps.s[i], ++at);
@@ -502,15 +502,15 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 
 		am::Rig rig{K::KIT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
-		for (const diff::Step& step : editor(K::KIT).s) {
+		uint32_t at = script::kFirstFrameMs;
+		for (const script::Step& step : editor(K::KIT).s) {
 			scene.feed(step, ++at);
 		}
 		expect(scene.frame(++at).model).to_contain(std::string{" mode=p "}, "the scene's editor");
 		const ::Drum* const before = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
-		for (const diff::Step& step : Steps{}.pad(kAudition, other).s) {
+		for (const script::Step& step : Steps{}.pad(kAudition, other).s) {
 			scene.feed(step, ++at);
 		}
 		expect(static_cast<Kit*>(getCurrentClip()->output)->selected_drum())
@@ -588,15 +588,15 @@ describe automation_differential("scenes/automation the automation view against 
 		// CLIP's press opens the view; its release would be the scene's first input, so the case ends before it.
 		const Steps steps = note_editor(K::SYNTH).tap(ButtonId::Clip).turn(EncoderRole::Vertical, 5).hold(ButtonId::Clip);
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
-		for (const diff::Step& step : steps.s) {
+		for (const script::Step& step : steps.s) {
 			side.feed(step, ++at);
 			(void)side.frame(++at);
 		}
-		expect(static_cast<int>(am::ShimSide::scene().mode()))
+		expect(static_cast<int>(am::AppSide::scene().mode()))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the view resumed into the note editor");
 		const uint8_t selected = deluge::ports::note_edit::selected_y().value_or(0);
 		expect(getCurrentInstrumentClip()->getNoteRowOnScreen(selected, currentSong))
@@ -674,11 +674,11 @@ describe automation_differential("scenes/automation the automation view against 
 			automation_navigation_restored();
 			expect(RootRun::scene().sliding()).to_be_true(what + ": the restored navigation slides");
 			run.at_ms += 1;
-			run.side.feed(diff::Step::pad(9, 6, true), run.at_ms);
+			run.side.feed(script::Step::pad(9, 6, true), run.at_ms);
 			run.settle();
 			expect(run.last.model).to_contain(std::string{" presses=0 "}, what + ": the press during the slide is not taken");
 			expect(RootRun::scene().sliding()).to_be_false(what + ": the slide ended with the frame");
-			run.step(diff::Step::pad(9, 6, false));
+			run.step(script::Step::pad(9, 6, false));
 			nav.xScroll[NAVIGATION_CLIP] = scroll;
 			nav.xZoom[NAVIGATION_CLIP] = zoomed;
 		}
@@ -935,17 +935,17 @@ describe automation_differential("scenes/automation the automation view against 
 	// mutes that track, and the track moved and then removed leaves its rows as the arrangement now has them.
 	it("follows the arrangement's tracks as they are added, moved and removed beneath it", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const bind::ArrangementRows& rows = deluge::ports::arrangement_rows();
 		const auto lit = [&] {
 			// The rows' change asks for the pads again, as the command that makes it does.
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			const diff::Frame f = scene.frame(++at);
+			const script::Frame f = scene.frame(++at);
 			std::string column;
-			for (size_t row = 0; row < diff::kPadRows; ++row) {
-				column += f.pads[row][kMute] == diff::Frame::Rgb{} ? '.' : '#';
+			for (size_t row = 0; row < script::kPadRows; ++row) {
+				column += f.pads[row][kMute] == script::Frame::Rgb{} ? '.' : '#';
 			}
 			return column;
 		};
@@ -959,7 +959,7 @@ describe automation_differential("scenes/automation the automation view against 
 			return std::nullopt;
 		};
 		const auto tap = [&](uint8_t y) {
-			for (const diff::Step& step : Steps{}.pad(kMute, y).s) {
+			for (const script::Step& step : Steps{}.pad(kMute, y).s) {
 				scene.feed(step, ++at);
 			}
 		};
@@ -1004,28 +1004,28 @@ describe automation_differential("scenes/automation the automation view against 
 	// between frames runs none.
 	it("runs the arrangement's frame once per frame period, stopped, whatever ticks between", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		expect(am::ShimSide::scene().frame_driven()).to_be_true("the arrangement context is frame-driven");
+		expect(am::AppSide::scene().frame_driven()).to_be_true("the arrangement context is frame-driven");
 		// The entry's tick ran the first frame; ticks every millisecond for ten frame periods run ten more.
 		expect(scene.arrangement_frames(1, 10 * deluge::ui::shell::kGraphicsRoutineMs)).to_equal(10u);
 	});
 
 	it("runs no arrangement frame in a clip's context", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		expect(am::ShimSide::scene().frame_driven()).to_be_false("a clip's context is not frame-driven");
+		expect(am::AppSide::scene().frame_driven()).to_be_false("a clip's context is not frame-driven");
 		expect(scene.arrangement_frames(1, 10 * deluge::ui::shell::kGraphicsRoutineMs)).to_equal(0u);
 	});
 
 	// The song's VU meter on: the arrangement's status and audition pads take no press, the track left as it was.
 	it("leaves the arrangement's sidebar alone under the VU meter, as main does", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide scene{rig};
-		const std::vector<diff::Step> steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s;
+		am::AppSide scene{rig};
+		const std::vector<script::Step> steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s;
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
-		const std::vector<diff::Frame> frames = diff::record(steps, scene);
+		const std::vector<script::Frame> frames = script::record(steps, scene);
 		const bool muted_any = std::ranges::any_of(deluge::ports::arrangement_rows().tracks(),
 		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
@@ -1040,28 +1040,28 @@ describe automation_differential("scenes/automation the automation view against 
 	// track still on the screen and its audition pad still red, until its own release ends it.
 	it("keeps a row's audition held through CLIP, SESSION and KEYBOARD, as main does", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto feed = [&](const Steps& steps) {
-			for (const diff::Step& step : steps.s) {
+			for (const script::Step& step : steps.s) {
 				scene.feed(step, ++at);
 			}
 			return scene.frame(++at);
 		};
-		const auto audition_pad = [](const diff::Frame& f) {
-			const diff::Frame::Rgb c = f.pads[0][kAudition];
+		const auto audition_pad = [](const script::Frame& f) {
+			const script::Frame::Rgb c = f.pads[0][kAudition];
 			return std::format("{},{},{}", c.r, c.g, c.b);
 		};
-		const diff::Frame overview = scene.frame(++at);
-		const diff::Frame held = feed(Steps{}.down(kAudition, 0));
+		const script::Frame overview = scene.frame(++at);
+		const script::Frame held = feed(Steps{}.down(kAudition, 0));
 		expect(held.oled).not_().to_equal(overview.oled, "the press shows its track");
 		expect(audition_pad(held)).to_equal(std::string{"255,0,0"}, "the audition pad lit red");
-		const diff::Frame after = feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Session).tap(ButtonId::Keyboard));
+		const script::Frame after = feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Session).tap(ButtonId::Keyboard));
 		expect(after.model).to_contain(std::string{" root=t "}, "the view is still the root");
 		expect(after.oled).to_equal(held.oled, "the track still on the screen");
 		expect(audition_pad(after)).to_equal(std::string{"255,0,0"}, "the audition pad still red");
-		const diff::Frame released = feed(Steps{}.up(kAudition, 0));
+		const script::Frame released = feed(Steps{}.up(kAudition, 0));
 		expect(released.oled).to_equal(overview.oled, "the release ends the hold");
 		expect(audition_pad(released)).to_equal(std::string{"0,0,0"}, "the audition pad dark again");
 	});
@@ -1070,17 +1070,17 @@ describe automation_differential("scenes/automation the automation view against 
 	// press's quick release keeps the note, as main's `setVelocity` clears the press's delete-on-release.
 	it("keeps the note a midpoint edited when the first press is let go quickly, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
-		for (const diff::Step& step : note_editor(K::SYNTH).s) {
+		uint32_t at = script::kFirstFrameMs;
+		for (const script::Step& step : note_editor(K::SYNTH).s) {
 			scene.feed(step, ++at);
 		}
 		const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
 		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0)), am::clip_window()).squares[2]; };
 		expect(static_cast<int>(square().highest)).to_equal(60);
-		for (const diff::Step& step : Steps{}.down(2, 3).down(2, 6).up(2, 6).up(2, 3).s) {
+		for (const script::Step& step : Steps{}.down(2, 3).down(2, 6).up(2, 6).up(2, 3).s) {
 			scene.feed(step, ++at);
 		}
 		(void)scene.frame(++at);
@@ -1096,17 +1096,17 @@ describe automation_differential("scenes/automation the automation view against 
 	// whose short release deletes it.
 	it("keeps the note a lower-pad tap sets, and deletes it for a tap on its own velocity's pad, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
-		for (const diff::Step& step : note_editor(K::SYNTH).s) {
+		uint32_t at = script::kFirstFrameMs;
+		for (const script::Step& step : note_editor(K::SYNTH).s) {
 			scene.feed(step, ++at);
 		}
 		const bind::VelocityFacts& facts = deluge::ports::velocity_facts();
 		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
 		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0)), am::clip_window()).squares[2]; };
 		expect(static_cast<int>(square().highest)).to_equal(60);
-		for (const diff::Step& step : Steps{}.pad(2, 1).s) {
+		for (const script::Step& step : Steps{}.pad(2, 1).s) {
 			scene.feed(step, ++at);
 		}
 		(void)scene.frame(++at);
@@ -1114,7 +1114,7 @@ describe automation_differential("scenes/automation the automation view against 
 		// `velocityEditPadAction` sets a lower pad's `getVelocityFromY`: `padPressValues` (0, 18, 37, …) at row 1.
 		expect(static_cast<int>(square().highest)).to_equal(18, "at the lower pad's velocity");
 		// The same pad again: now the square's own velocity's pad.
-		for (const diff::Step& step : Steps{}.pad(2, 1).s) {
+		for (const script::Step& step : Steps{}.pad(2, 1).s) {
 			scene.feed(step, ++at);
 		}
 		(void)scene.frame(++at);
@@ -1134,11 +1134,11 @@ describe automation_differential("scenes/automation the automation view against 
 		const uint8_t velocity = deluge::ui::scenes::automation::velocity_for_row(6);
 
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto feed = [&](const Steps& steps) {
-			for (const diff::Step& step : steps.s) {
+			for (const script::Step& step : steps.s) {
 				scene.feed(step, ++at);
 				(void)scene.frame(++at);
 			}
@@ -1162,15 +1162,15 @@ describe automation_differential("scenes/automation the automation view against 
 	// The audition pad's strike reaches the scene's audition: a row struck at 100 sounds at 100.
 	it("auditions a row at the strike its pad brings, past the rig's usual 64", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const uint8_t row = note_row(K::SYNTH, 0);
 		scene.strike_at(100);
-		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
+		scene.feed(script::Step::pad(kAudition, row, true), ++at);
 		(void)scene.frame(++at);
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(row)).to_equal(std::optional<uint8_t>{100});
-		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
+		scene.feed(script::Step::pad(kAudition, row, false), ++at);
 		(void)scene.frame(++at);
 	});
 
@@ -1178,16 +1178,16 @@ describe automation_differential("scenes/automation the automation view against 
 	// The quantize is held for the scene: the rig's root leaves the tempo encoder to the host.
 	it("auditions a row silently while the tempo encoder quantizes, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const uint8_t row = note_row(K::SYNTH, 0);
 		deluge::ui::scenes::spec::HeldGestures quantizing{{deluge::ui::shell::Gesture::Quantizing}};
-		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
+		scene.feed(script::Step::pad(kAudition, row, true), ++at);
 		(void)scene.frame(++at);
 		expect(deluge::ports::note_edit::silent()).to_be_true("the audition is silent");
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(row)).to_equal(std::optional<uint8_t>{});
-		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
+		scene.feed(script::Step::pad(kAudition, row, false), ++at);
 		(void)scene.frame(++at);
 	});
 
@@ -1453,15 +1453,15 @@ describe automation_differential("scenes/automation the automation view against 
 	// frames, ticked here over a frame period.
 	it("follows the play cursor in the arrangement's follow mode, CROSS_SCREEN alone toggling it", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
 		// The arrangement played from its start, as PLAY in the arranger plays it.
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 		am::Rig::play();
 		expect(arrangement.hasPlaybackActive()).to_be_true("the arrangement plays");
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto feed = [&](const Steps& steps) {
-			for (const diff::Step& step : steps.s) {
+			for (const script::Step& step : steps.s) {
 				scene.feed(step, ++at);
 			}
 		};
@@ -1490,7 +1490,7 @@ describe automation_differential("scenes/automation the automation view against 
 	// `ArrangerView::setLedStates` lights CROSS SCREEN while the arrangement's follow mode is on.
 	it("lights CROSS SCREEN over the arrangement while its follow mode is on, as main does", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide scene{rig};
+		am::AppSide scene{rig};
 		scene.enter();
 		bind::ArrangementScroll& scroll = deluge::ports::arrangement_scroll();
 		const bool was = scroll.follow_mode();
@@ -1508,7 +1508,7 @@ describe automation_differential("scenes/automation the automation view against 
 	it("leaves the arrangement's screen where the follow left it when playback stops, near the start and far", _ {
 		for (const int32_t columns : {3, 40}) {
 			am::Rig rig{K::ARRANGEMENT};
-			am::ShimSide scene{rig};
+			am::AppSide scene{rig};
 			scene.enter();
 			currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 			am::Rig::play();
@@ -1516,7 +1516,7 @@ describe automation_differential("scenes/automation the automation view against 
 			const bind::ArrangementRows& rows = deluge::ports::arrangement_rows();
 			const auto zoom = static_cast<int32_t>(rows.navigation().x_zoom);
 			arrangement.lastProcessedPos = zoom * columns;
-			uint32_t at = diff::kFirstFrameMs;
+			uint32_t at = script::kFirstFrameMs;
 			(void)scene.arrangement_frames(at + 1, at + 40);
 			const int32_t left_at = rows.navigation().x_scroll;
 			playbackHandler.endPlayback();
@@ -1634,4 +1634,4 @@ describe automation_differential("scenes/automation the automation view against 
 });
 // clang-format on
 
-DELUGE_SPEC(automation_differential_spec, automation_differential)
+DELUGE_SPEC(automation_scene_spec, automation_scene)

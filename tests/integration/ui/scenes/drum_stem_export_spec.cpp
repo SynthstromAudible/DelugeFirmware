@@ -33,7 +33,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -44,8 +44,8 @@ using deluge::ui::shell::ButtonId;
 namespace {
 
 /// @brief Feeds @p steps to @p side, a millisecond apart plus each step's wait.
-void feed(diff::Side& side, const cn::Steps& steps, uint32_t& at) {
-	for (const diff::Step& step : steps.s) {
+void feed(script::Side& side, const cn::Steps& steps, uint32_t& at) {
+	for (const script::Step& step : steps.s) {
 		at += 1;
 		side.feed(step, at);
 		at += step.wait_ms;
@@ -56,12 +56,12 @@ void feed(diff::Side& side, const cn::Steps& steps, uint32_t& at) {
 ///        opens and the audio facts recorded.
 struct ExportRig {
 	ne::Rig rig;
-	cn::LiveSide live;
+	cn::AppSide live;
 	bind::test::RecordingSongActions actions;
 	bind::test::RecordingRootViews views;
 	bind::test::FakeAudioFacts audio;
 	bind::Ports ports = deluge::ports::host_ports();
-	uint32_t at = diff::kFirstFrameMs;
+	uint32_t at = script::kFirstFrameMs;
 
 	ExportRig(ne::SongKind kind, ic::SongKind song) : rig{kind}, live{configured(rig, song)} {
 		live.enter();
@@ -85,9 +85,9 @@ struct ExportRig {
 /// @brief The live clip view on a kit song, on the host's own ports: RECORD with SAVE held starts a real export.
 struct LiveExport {
 	ne::Rig rig{ne::SongKind::KIT};
-	cn::LiveSide live{configured(rig)};
+	cn::AppSide live{configured(rig)};
 	deluge::ui::test::StemExportGuard guard;
-	uint32_t at = diff::kFirstFrameMs;
+	uint32_t at = script::kFirstFrameMs;
 
 	LiveExport() { live.enter(); }
 	static ne::Rig& configured(ne::Rig& rig) {

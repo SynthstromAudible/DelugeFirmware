@@ -45,7 +45,7 @@ import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace host = deluge::ports;
 namespace gui = deluge::gui;
@@ -62,13 +62,13 @@ using O = ne::ClipOpensIn;
 
 /// @brief A transition case's steps as the differential spec builds them: the open, its animation run out, then
 ///        SESSION tapped and that animation run out.
-std::vector<diff::Step> case_steps(S start, bool audio) {
-	std::vector<diff::Step> s;
+std::vector<script::Step> case_steps(S start, bool audio) {
+	std::vector<script::Step> s;
 	const auto pad = [&](uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, false));
 	};
-	const auto idle = [&] { s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(600)); };
+	const auto idle = [&] { s.push_back(script::Step::turn(ne::kIdle, 0).then_wait(600)); };
 	switch (start) {
 	case S::SESSION_ROWS:
 		pad(3, audio ? 7 : 6);
@@ -82,8 +82,8 @@ std::vector<diff::Step> case_steps(S start, bool audio) {
 		break;
 	}
 	idle();
-	s.push_back(diff::Step::press(ButtonId::Session, true));
-	s.push_back(diff::Step::press(ButtonId::Session, false));
+	s.push_back(script::Step::press(ButtonId::Session, true));
+	s.push_back(script::Step::press(ButtonId::Session, false));
 	idle();
 	return s;
 }
@@ -103,13 +103,13 @@ Triggers triggers(S start, bool back_on_release) {
 /// @brief One transition case, walked up to an animation's step and the frame drawn there by the host.
 struct Walk {
 	ne::Rig rig{K::SYNTH};
-	ne::LiveSide live{rig};
+	ne::AppSide live{rig};
 
-	/// @brief The case's start entered, then its steps fed and read as `diff::record` feeds and reads them, up to the
+	/// @brief The case's start entered, then its steps fed and read as `script::record` feeds and reads them, up to the
 	///        step at @p trigger (not fed).
-	void to(const std::vector<diff::Step>& steps, size_t trigger) {
+	void to(const std::vector<script::Step>& steps, size_t trigger) {
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)live.frame(at);
 		for (size_t i = 0; i < trigger; ++i) {
 			at += 1;
@@ -155,7 +155,7 @@ describe clip_frames("a clip view's transition source, as legacy's transition st
 		w.rig.kind = K::SYNTH;
 		w.rig.start = S::SESSION_ROWS;
 		w.rig.opens_in = O::AUTOMATION;
-		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		const std::vector<script::Step> steps = case_steps(S::SESSION_ROWS, false);
 		w.to(steps, triggers(S::SESSION_ROWS, false).open);
 		::Clip& clip = *getCurrentClip();
 		const auto shortcut_of = [&clip] {
@@ -187,7 +187,7 @@ describe clip_frames("a clip view's transition source, as legacy's transition st
 		w.rig.kind = K::SYNTH;
 		w.rig.start = S::SESSION_ROWS;
 		w.rig.opens_in = O::AUTOMATION;
-		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		const std::vector<script::Step> steps = case_steps(S::SESSION_ROWS, false);
 		w.to(steps, triggers(S::SESSION_ROWS, false).open);
 		::Clip& clip = *getCurrentClip();
 		clip.selectedParam = deluge::bridge::pluginParamOf(deluge::modulation::params::Kind::Patched,
@@ -238,7 +238,7 @@ describe clip_frames("a clip view's transition source, as legacy's transition st
 		   w.rig.kind = K::SYNTH;
 		   w.rig.start = S::SESSION_ROWS;
 		   w.rig.opens_in = O::AUTOMATION;
-		   const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		   const std::vector<script::Step> steps = case_steps(S::SESSION_ROWS, false);
 		   w.to(steps, triggers(S::SESSION_ROWS, false).open);
 		   ::Clip& clip = *getCurrentClip();
 		   // The velocity shortcut remembered with no param selected: the note editor.

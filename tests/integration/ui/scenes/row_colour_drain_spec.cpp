@@ -46,7 +46,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -60,7 +60,7 @@ namespace {
 /// @brief The synth song on the clip view, nothing pending.
 struct OnClipView {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	cn::LiveSide live{rig};
+	cn::AppSide live{rig};
 	OnClipView() {
 		ic::configure(rig, ic::SongKind::SYNTH, false);
 		live.enter();
@@ -178,11 +178,11 @@ describe row_colour_drain("row colours: the model's fact and the hook that follo
 	it("draws an undone kit row drag in the colours its rows' pitches have, with no recalculation of its own", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto play = [&](const cn::Steps& steps) {
-			for (const diff::Step& step : steps.s) {
+			for (const script::Step& step : steps.s) {
 				at += 1;
 				live.feed(step, at);
 				at += step.wait_ms;
@@ -190,21 +190,21 @@ describe row_colour_drain("row colours: the model's fact and the hook that follo
 			return live.frame(at);
 		};
 		const cn::Rows k = cn::rows_of(cn::SongKind::KIT);
-		const diff::Frame before = play(cn::Steps{}.idle(100));
-		const diff::Frame dragged = play(cn::Steps{}
+		const script::Frame before = play(cn::Steps{}.idle(100));
+		const script::Frame dragged = play(cn::Steps{}
 		                                     .down(17, k.r0)
 		                                     .down(16, k.r0)
 		                                     .turn(EncoderRole::Vertical, 1)
 		                                     .up(16, k.r0)
 		                                     .up(17, k.r0)
 		                                     .idle(200));
-		expect(diff::describe_pads(dragged)).not_().to_equal(diff::describe_pads(before), "the drag moves rows");
-		const diff::Frame undone = play(cn::Steps{}.back().idle(500));
+		expect(script::describe_pads(dragged)).not_().to_equal(script::describe_pads(before), "the drag moves rows");
+		const script::Frame undone = play(cn::Steps{}.back().idle(500));
 		// The same rows drawn again from colours worked out afresh.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		deluge::ports::view::redraw_grid();
-		const diff::Frame fresh = play(cn::Steps{}.idle(100));
-		expect(diff::describe_pads(undone)).to_equal(diff::describe_pads(fresh));
+		const script::Frame fresh = play(cn::Steps{}.idle(100));
+		expect(script::describe_pads(undone)).to_equal(script::describe_pads(fresh));
 	});
 });
 // clang-format on

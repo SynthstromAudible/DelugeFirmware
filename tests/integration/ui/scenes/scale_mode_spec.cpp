@@ -96,7 +96,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("leaves scale mode keeping the root note on its pad row, at every scroll", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		for (int32_t scroll = -6; scroll <= 6; scroll += 3) {
 			live.enter();
 			auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
@@ -120,7 +120,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("enters scale mode keeping a pinned row's pitch, or the root's lowest row, at every scroll", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		for (int32_t scroll = -6; scroll <= 6; scroll += 3) {
 			for (const std::optional<int32_t> pin : {std::optional<int32_t>{5}, std::optional<int32_t>{}}) {
 				live.enter();
@@ -150,7 +150,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("moves the key's root keeping the pinned row's pitch, in one undo step", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const int32_t pitch = clip.getYNoteFromYDisplay(3, currentSong);
@@ -164,7 +164,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("leaving scale mode is one step and keeps older steps", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		bind::ClipEdits& edits = deluge::ports::clip_edits();
@@ -191,7 +191,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 	it("a clone of a scale-mode clip is in scale mode, and the original deleted and undone still is", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const uint32_t id = clip.id();
@@ -221,7 +221,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 
 	it("an exit through MIDI transpose is one step after the transposes' run, which it leaves", _ {
 		ne::Rig rig{ne::SongKind::MIDI};
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
@@ -264,7 +264,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 
 	it("leaves a MIDI transpose clip in scale mode while an undo runs, so the redo stays", _ {
 		ne::Rig rig{ne::SongKind::MIDI};
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
@@ -303,7 +303,7 @@ describe scale_mode_host("the host ClipEdits scale commands", $ {
 	it("answers an entry, a root from a row and a learn with what the scene shows", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		bind::ClipEdits& edits = deluge::ports::clip_edits();
@@ -331,7 +331,7 @@ describe scale_mode_host("the host ClipEdits scale commands", $ {
 
 	it("refuses scale mode on a MIDI clip on the transpose channel while MIDI transpose is chromatic", _ {
 		ne::Rig rig{ne::SongKind::MIDI};
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);

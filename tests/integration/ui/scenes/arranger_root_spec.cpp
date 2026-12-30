@@ -65,7 +65,7 @@
 /// @brief The global MIDI command waiting for the playback's slow routine (`playback/playback_handler.cpp`, no header).
 extern GlobalMIDICommand pendingGlobalMIDICommand;
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ar = deluge::ui::test::arranger;
 
 namespace {
@@ -85,23 +85,23 @@ namespace {
 
 /// @brief Builds a case's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	/// @brief A pad pressed and still held @p ms later.
 	Steps& wait_down(uint8_t x, uint8_t y, uint16_t ms) {
-		s.push_back(diff::Step::pad(x, y, true).then_wait(ms));
+		s.push_back(script::Step::pad(x, y, true).then_wait(ms));
 		return *this;
 	}
 	Steps& turn(EncoderRole role, int8_t detents) {
-		s.push_back(diff::Step::turn(role, detents));
+		s.push_back(script::Step::turn(role, detents));
 		return *this;
 	}
 };
@@ -132,7 +132,7 @@ void write_presets_once() {
 } // namespace
 
 // clang-format off
-describe arranger_differential("scenes/arranger: the arranger hosted as the root", $ {
+describe arranger_root("scenes/arranger: the arranger hosted as the root", $ {
 	write_presets_once();
 
 	it("claims the status column for the same-moment path, and no main or audition pad", _ {
@@ -147,17 +147,17 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 
 	it("makes a held track's moves one undo step, and a second hold of it a step of its own", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		const deluge::project::TrackId held = ar::track(1);
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto hold_and_turn = [&](int8_t detents) {
-			for (const diff::Step& step : Steps{}.down(kAudition, 1).turn(EncoderRole::Vertical, detents).s) {
+			for (const script::Step& step : Steps{}.down(kAudition, 1).turn(EncoderRole::Vertical, detents).s) {
 				side.feed(step, ++at);
 				(void)side.frame(at += 10);
 			}
 			// The rows scrolled with the track, so it is still under the finger: the pad let go is the one pressed
-			for (const diff::Step& step : Steps{}.up(kAudition, 1).s) {
+			for (const script::Step& step : Steps{}.up(kAudition, 1).s) {
 				side.feed(step, ++at);
 				(void)side.frame(at += 10);
 			}
@@ -176,11 +176,11 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 
 	it("closes a held track's moves when the view ends the hold, so its next hold is a step of its own", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto feed = [&](const Steps& steps) {
-			for (const diff::Step& step : steps.s) {
+			for (const script::Step& step : steps.s) {
 				side.feed(step, ++at);
 				(void)side.frame(at += 10);
 			}
@@ -199,10 +199,10 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 
 	it("refuses a MIDI undo while an instance is held, and takes one once let go", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
-		for (const diff::Step& step : Steps{}.pad(6, 1).pad(3, 1).wait_down(6, 1, 600).s) {
+		uint32_t at = script::kFirstFrameMs;
+		for (const script::Step& step : Steps{}.pad(6, 1).pad(3, 1).wait_down(6, 1, 600).s) {
 			side.feed(step, ++at);
 		}
 		(void)side.frame(at += 600);
@@ -213,7 +213,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		(void)side.frame(++at);
 		expect(ar::instances(1).size()).to_equal(made);
 		expect(ar::undo_depth()).to_equal(steps);
-		side.feed(diff::Step::pad(6, 1, false), ++at);
+		side.feed(script::Step::pad(6, 1, false), ++at);
 		pendingGlobalMIDICommand = GlobalMIDICommand::UNDO;
 		playbackHandler.slowRoutine();
 		(void)side.frame(++at);
@@ -222,7 +222,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 
 	it("mutes a track from its status pad at the press, and makes a main pad's instance at the press", _ {
 		ar::Rig rig;
-		ar::ShimSide scene{rig};
+		ar::AppSide scene{rig};
 		scene.enter();
 		deluge::ui::test::root_input::pad(kStatus, 1, 64);
 		expect(currentSong->getOutputFromIndex(1)->mutedInArrangementMode).to_be_true("muted at the press");
@@ -236,13 +236,13 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 
 	it("ends a held track's audition when the view is left", _ {
 		ar::Rig rig;
-		ar::ShimSide scene{rig};
+		ar::AppSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
-		(void)scene.frame(diff::kFirstFrameMs);
+		(void)scene.frame(script::kFirstFrameMs);
 		// The kit's row: its audition drum's flag shows the note.
-		scene.feed(diff::Step::pad(kAudition, 1, true), diff::kFirstFrameMs + 1);
-		(void)scene.frame(diff::kFirstFrameMs + 2);
+		scene.feed(script::Step::pad(kAudition, 1, true), script::kFirstFrameMs + 1);
+		(void)scene.frame(script::kFirstFrameMs + 2);
 		const auto auditioning = [] {
 			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
 			bool any = false;
@@ -254,7 +254,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Left with the pad still down, as a song load or another root opened from outside the view leaves it.
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
-		ar::ShimSide::drain();
+		ar::AppSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
 
@@ -262,10 +262,10 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 	   "takes its place",
 	   _ {
 		   ar::Rig rig;
-		   ar::ShimSide scene{rig};
+		   ar::AppSide scene{rig};
 		   scene.song = ar::SongKind::ARRANGED;
 		   scene.enter();
-		   uint32_t at = diff::kFirstFrameMs;
+		   uint32_t at = script::kFirstFrameMs;
 		   (void)scene.frame(at);
 		   Output* const kit = currentSong->getOutputFromIndex(1);
 		   const auto row_of = [](Output* output) {
@@ -273,17 +273,17 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			                               - currentSong->persistentView.arrangementYScroll);
 		   };
 		   const auto tap = [&](uint8_t x, uint8_t y, uint32_t hold_ms) {
-			   scene.feed(diff::Step::pad(x, y, true), ++at);
+			   scene.feed(script::Step::pad(x, y, true), ++at);
 			   (void)scene.frame(++at);
 			   at += hold_ms;
-			   scene.feed(diff::Step::pad(x, y, false), ++at);
+			   scene.feed(script::Step::pad(x, y, false), ++at);
 			   (void)scene.frame(++at);
 		   };
 		   // The kit's empty time at square 8, where the synth holds an arrangement-only instance, held past a tap:
 		   // the kit's new instance there, with its own clip, is the last touched.
 		   tap(8, row_of(kit), 600);
 		   // A track made at the first place: the synth now holds the place the kit held.
-		   scene.feed(diff::Step::turn(EncoderRole::Vertical, -1), ++at);
+		   scene.feed(script::Step::turn(EncoderRole::Vertical, -1), ++at);
 		   (void)scene.frame(++at);
 		   tap(kAudition, 0, 400);
 		   ar::settle_loads();
@@ -306,10 +306,10 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		   enum class Then : uint8_t { RELEASE, SELECT, TYPE };
 		   for (const Then then : {Then::RELEASE, Then::SELECT, Then::TYPE}) {
 			   ar::Rig rig;
-			   ar::ShimSide scene{rig};
+			   ar::AppSide scene{rig};
 			   scene.song = ar::SongKind::ARRANGED;
 			   scene.enter();
-			   uint32_t at = diff::kFirstFrameMs;
+			   uint32_t at = script::kFirstFrameMs;
 			   (void)scene.frame(at);
 			   const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 			   auto* const midi = static_cast<NonAudioInstrument*>(currentSong->getOutputFromIndex(2));
@@ -340,11 +340,11 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 				   const std::optional<uint8_t> row = held->y;
 				   return std::format("{} row {}", held->track == midi_id ? "midi" : "other", row ? int{*row} : -1);
 			   };
-			   scene.feed(diff::Step::pad(kAudition, 2, true), ++at);
+			   scene.feed(script::Step::pad(kAudition, 2, true), ++at);
 			   (void)scene.frame(++at);
 			   // Two detents: the MIDI track moves two places, past the CV and the audio track, and the rows scroll
 			   // two, so it stays on the pressed row, the audio track on the row below.
-			   scene.feed(diff::Step::turn(EncoderRole::Vertical, 2), ++at);
+			   scene.feed(script::Step::turn(EncoderRole::Vertical, 2), ++at);
 			   (void)scene.frame(++at);
 			   const int32_t scroll = currentSong->persistentView.arrangementYScroll;
 			   expect(std::format("{}; midi at {} on row {}, audio on row {}", hold(), currentSong->getOutputIndex(midi),
@@ -356,8 +356,8 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 				   expect(midi->isAnyAuditioningHappening()).to_equal(true);
 				   // The held row's own status pad does nothing; the row below's mutes the audio track there.
 				   for (const uint8_t y : {uint8_t{2}, uint8_t{1}}) {
-					   scene.feed(diff::Step::pad(kStatus, y, true), ++at);
-					   scene.feed(diff::Step::pad(kStatus, y, false), ++at);
+					   scene.feed(script::Step::pad(kStatus, y, true), ++at);
+					   scene.feed(script::Step::pad(kStatus, y, false), ++at);
 					   (void)scene.frame(++at);
 				   }
 				   expect(std::format("midi {} audio {}", midi->mutedInArrangementMode, audio->mutedInArrangementMode))
@@ -365,7 +365,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 				   break;
 			   }
 			   case Then::SELECT:
-				   scene.feed(diff::Step::turn(EncoderRole::Select, 1), ++at);
+				   scene.feed(script::Step::turn(EncoderRole::Select, 1), ++at);
 				   (void)scene.frame(++at);
 				   expect(midi->getChannel()).not_().to_equal(channel);
 				   expect(passed()).to_equal(untouched);
@@ -374,8 +374,8 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 				   expect(screen_text()).to_equal(std::string{"MIDI / 2 / "});
 				   break;
 			   case Then::TYPE:
-				   scene.feed(diff::Step::press(ButtonId::Cv, true), ++at);
-				   scene.feed(diff::Step::press(ButtonId::Cv, false), ++at);
+				   scene.feed(script::Step::press(ButtonId::Cv, true), ++at);
+				   scene.feed(script::Step::press(ButtonId::Cv, false), ++at);
 				   (void)scene.frame(++at);
 				   expect(std::format("{} at 4", static_cast<int>(currentSong->getOutputFromIndex(4)->type)))
 				       .to_equal(std::format("{} at 4", static_cast<int>(OutputType::CV)));
@@ -384,7 +384,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			   // The audio track the MIDI track passed: still audio, still at the place below it.
 			   expect(std::format("{} {}", static_cast<int>(audio->type), currentSong->getOutputIndex(audio)))
 			       .to_equal(std::format("{} 3", static_cast<int>(OutputType::AUDIO)));
-			   scene.feed(diff::Step::pad(kAudition, 2, false), ++at);
+			   scene.feed(script::Step::pad(kAudition, 2, false), ++at);
 			   (void)scene.frame(++at);
 			   expect(arranger.held_track().has_value()).to_equal(false);
 			   if (then != Then::TYPE) {
@@ -398,17 +398,17 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 	   "the finger",
 	   _ {
 		   ar::Rig rig;
-		   ar::ShimSide scene{rig};
+		   ar::AppSide scene{rig};
 		   scene.song = ar::SongKind::ARRANGED;
 		   scene.enter();
-		   uint32_t at = diff::kFirstFrameMs;
+		   uint32_t at = script::kFirstFrameMs;
 		   (void)scene.frame(at);
 		   const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		   // The CV track, with its empty session clip, held on row 3 and converted.
-		   scene.feed(diff::Step::pad(kAudition, 3, true), ++at);
+		   scene.feed(script::Step::pad(kAudition, 3, true), ++at);
 		   (void)scene.frame(++at);
-		   scene.feed(diff::Step::press(ButtonId::SelectEnc, true), ++at);
-		   scene.feed(diff::Step::press(ButtonId::SelectEnc, false), ++at);
+		   scene.feed(script::Step::press(ButtonId::SelectEnc, true), ++at);
+		   scene.feed(script::Step::press(ButtonId::SelectEnc, false), ++at);
 		   (void)scene.frame(++at);
 		   Output* const audio = currentSong->getOutputFromIndex(3);
 		   const auto where = [&] {
@@ -422,20 +422,20 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		   const int kAudio = static_cast<int>(OutputType::AUDIO);
 		   expect(where()).to_equal(std::format("{} at 3 on row 3, held true row 3", kAudio));
 		   // One detent: the audio track moves a place, the rows scroll one, and it stays on the held row.
-		   scene.feed(diff::Step::turn(EncoderRole::Vertical, 1), ++at);
+		   scene.feed(script::Step::turn(EncoderRole::Vertical, 1), ++at);
 		   (void)scene.frame(++at);
 		   expect(where()).to_equal(std::format("{} at 4 on row 3, held true row 3", kAudio));
-		   scene.feed(diff::Step::pad(kAudition, 3, false), ++at);
+		   scene.feed(script::Step::pad(kAudition, 3, false), ++at);
 		   (void)scene.frame(++at);
 		   expect(arranger.held_track().has_value()).to_equal(false);
 	   });
 
 	it("ends a track held under the performance view when another root opens from outside the view", _ {
 		ar::Rig rig;
-		ar::ShimSide scene{rig};
+		ar::AppSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)scene.frame(at);
 		const auto auditioning = [] {
 			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
@@ -446,16 +446,16 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			return std::format("{}", any);
 		};
 		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
-		scene.feed(diff::Step::press(ButtonId::Keyboard, true), ++at);
-		scene.feed(diff::Step::press(ButtonId::Keyboard, false), ++at);
+		scene.feed(script::Step::press(ButtonId::Keyboard, true), ++at);
+		scene.feed(script::Step::press(ButtonId::Keyboard, false), ++at);
 		(void)scene.frame(at += 300);
 		expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::PERFORMANCE));
-		scene.feed(diff::Step::pad(kAudition, 1, true), ++at);
+		scene.feed(script::Step::pad(kAudition, 1, true), ++at);
 		(void)scene.frame(++at);
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Not the view's LEAVE (a song load, say): nothing carries the hold, so the view's exit ends it.
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
-		ar::ShimSide::drain();
+		ar::AppSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 		expect(arranger.held_track().has_value()).to_equal(false);
 	});
@@ -464,31 +464,31 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 	   "menu, the track landing under the menu or after it closed", _ {
 		for (const bool lands_under_menu : {true, false}) {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.song = ar::SongKind::ARRANGED;
 			side.enter();
-			uint32_t at = diff::kFirstFrameMs;
+			uint32_t at = script::kFirstFrameMs;
 			(void)side.frame(at);
 			const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 			const int32_t tracks = currentSong->getNumOutputs();
 			const auto row = static_cast<uint8_t>(tracks - currentSong->persistentView.arrangementYScroll);
-			side.feed(diff::Step::pad(kAudition, row, true), ++at);
+			side.feed(script::Step::pad(kAudition, row, true), ++at);
 			// SELECT while the track acquires its preset: nothing is held yet, so the song's menu opens.
-			side.feed(diff::Step::press(ButtonId::SelectEnc, true), ++at);
-			side.feed(diff::Step::press(ButtonId::SelectEnc, false), ++at);
+			side.feed(script::Step::press(ButtonId::SelectEnc, true), ++at);
+			side.feed(script::Step::press(ButtonId::SelectEnc, false), ++at);
 			(void)side.frame(++at);
 			expect(deluge::app::ui_host().current_host()).not_().to_equal(deluge::app::ui_host().root_host());
-			side.feed(diff::Step::pad(kAudition, row, false), ++at);
+			side.feed(script::Step::pad(kAudition, row, false), ++at);
 			if (!lands_under_menu) {
-				side.feed(diff::Step::press(ButtonId::Back, true), ++at);
-				side.feed(diff::Step::press(ButtonId::Back, false), ++at);
+				side.feed(script::Step::press(ButtonId::Back, true), ++at);
+				side.feed(script::Step::press(ButtonId::Back, false), ++at);
 				(void)side.frame(++at);
 			}
 			ar::settle_loads();
 			(void)side.frame(++at);
 			if (lands_under_menu) {
-				side.feed(diff::Step::press(ButtonId::Back, true), ++at);
-				side.feed(diff::Step::press(ButtonId::Back, false), ++at);
+				side.feed(script::Step::press(ButtonId::Back, true), ++at);
+				side.feed(script::Step::press(ButtonId::Back, false), ++at);
 				(void)side.frame(++at);
 			}
 			expect(deluge::app::ui_host().current_host()).to_equal(deluge::app::ui_host().root_host());
@@ -500,15 +500,15 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 
 	it("begins no hold on a track that lands after a new track's landing was read with the rows, its pad still down", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.song = ar::SongKind::ARRANGED;
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
 		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		const int32_t tracks = currentSong->getNumOutputs();
 		const auto row = static_cast<uint8_t>(tracks - currentSong->persistentView.arrangementYScroll);
-		side.feed(diff::Step::pad(kAudition, row, true), ++at);
+		side.feed(script::Step::pad(kAudition, row, true), ++at);
 		// The track lands and the rows are read again from outside the scene (an undo's, a linear take's) before the
 		// scene hears of the change: the landing is over, unheld.
 		ar::settle_loads();
@@ -523,23 +523,23 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		expect(currentSong->getNumOutputs()).to_equal(tracks + 2);
 		expect(std::format("held {} then {}", held_after_refresh, arranger.held_track().has_value()))
 		    .to_equal(std::string{"held false then false"});
-		side.feed(diff::Step::pad(kAudition, row, false), ++at);
+		side.feed(script::Step::pad(kAudition, row, false), ++at);
 		(void)side.frame(++at);
 	});
 
 	it("lands a track made from an empty row's audition pad under the automation view's arranger context: held, its "
 	   "names shown, while its pad is down, and not held once let go before it landed", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.song = ar::SongKind::ARRANGED;
 		side.settle = true;
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
 		const auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		for (const bool let_go_first : {false, true}) {
-			side.feed(diff::Step::press(ButtonId::Clip, true), ++at);
-			side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
+			side.feed(script::Step::press(ButtonId::Clip, true), ++at);
+			side.feed(script::Step::press(ButtonId::Clip, false), ++at);
 			expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::AUTOMATION));
 			expect(automation_on_arranger_view()).to_be_true("the arranger context");
 			const int32_t tracks = currentSong->getNumOutputs();
@@ -573,9 +573,9 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 				(void)side.frame(++at);
 				expect(screen()).to_equal(before);
 			}
-			side.feed(diff::Step::press(ButtonId::Session, true), ++at);
-			side.feed(diff::Step::press(ButtonId::Session, false), ++at);
-			ar::ShimSide::back_to_arranger();
+			side.feed(script::Step::press(ButtonId::Session, true), ++at);
+			side.feed(script::Step::press(ButtonId::Session, false), ++at);
+			ar::AppSide::back_to_arranger();
 		}
 	});
 
@@ -583,15 +583,15 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 	// that row's release as its own, so the audition the row's track now gets from the view is let go with it.
 	it("drops a row press the arranger took under the automation view and ended elsewhere, as the view opens", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.song = ar::SongKind::ARRANGED;
 		side.settle = true;
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
 		const auto tap = [&](ButtonId b) {
-			side.feed(diff::Step::press(b, true), ++at);
-			side.feed(diff::Step::press(b, false), ++at);
+			side.feed(script::Step::press(b, true), ++at);
+			side.feed(script::Step::press(b, false), ++at);
 		};
 		tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_be_true("the arranger context");
@@ -602,7 +602,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		// The hold ends as the view is left with the pad down: the release lands under the arranger.
 		deluge::ui::scenes::spec::stage({});
 		tap(ButtonId::Session);
-		ar::ShimSide::back_to_arranger();
+		ar::AppSide::back_to_arranger();
 		board_pad(kAudition, row, 0);
 		tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_be_true("the view again");
@@ -617,29 +617,29 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 	it("learns a track's input from a note while LEARN and its audition pad are held, the note reaching the learn "
 	   "through the root view", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.song = ar::SongKind::ARRANGED;
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
 		const auto learned = [] { return deluge::ports::arrangement_rows().tracks()[0].input_learned; };
 		expect(learned()).to_be_false("nothing learned yet");
-		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
-		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
+		side.feed(script::Step::press(ButtonId::Learn, true), ++at);
+		side.feed(script::Step::pad(kAudition, 0, true), ++at);
 		(void)side.frame(at += 100);
 		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), deluge::midi::Kind::NoteOn, 1, 60, 100)).to_be_true("the learn took it");
 		expect(learned()).to_be_true("the synth's input learned");
-		side.feed(diff::Step::pad(kAudition, 0, false), ++at);
-		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
+		side.feed(script::Step::pad(kAudition, 0, false), ++at);
+		side.feed(script::Step::press(ButtonId::Learn, false), ++at);
 		(void)side.frame(at += 100);
 	});
 
 	it("draws the render a UI's closing brings after a track changed under that UI", _ {
 		ar::Rig rig;
-		ar::ShimSide scene{rig};
+		ar::AppSide scene{rig};
 		scene.song = ar::SongKind::ARRANGED;
 		scene.enter();
-		(void)scene.frame(diff::kFirstFrameMs);
+		(void)scene.frame(script::kFirstFrameMs);
 		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		(void)arranger.take_song_screen_rendered();
 		// A track changed while a UI is open over the view (the MIDI track converted to audio): the scene redraws for
@@ -655,4 +655,4 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 });
 // clang-format on
 
-DELUGE_SPEC(arranger_differential_spec, arranger_differential)
+DELUGE_SPEC(arranger_root_spec, arranger_root)

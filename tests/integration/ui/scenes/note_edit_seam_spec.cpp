@@ -69,7 +69,7 @@
 
 namespace note_edit = deluge::ports::note_edit;
 namespace services = deluge::ui::scenes::services;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::gui::ui::shared_note_edit_session;
 using deluge::ui::shell::ButtonId;
@@ -116,16 +116,16 @@ struct RestoreSession {
 ///        that opens on the instrument clip view; each input a tenth of a second after the last.
 struct LiveViews {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	ne::LiveSide live{rig};
+	ne::AppSide live{rig};
 	uint32_t at_ms = 0;
 	LiveViews() { live.enter(); }
-	void feed(const diff::Step& step) { live.feed(step, at_ms += 100); }
+	void feed(const script::Step& step) { live.feed(step, at_ms += 100); }
 	void tap(ButtonId b) {
-		feed(diff::Step::press(b, true));
-		feed(diff::Step::press(b, false));
+		feed(script::Step::press(b, true));
+		feed(script::Step::press(b, false));
 	}
-	void down(uint8_t x, uint8_t y) { feed(diff::Step::pad(x, y, true)); }
-	void up(uint8_t x, uint8_t y) { feed(diff::Step::pad(x, y, false)); }
+	void down(uint8_t x, uint8_t y) { feed(script::Step::pad(x, y, true)); }
+	void up(uint8_t x, uint8_t y) { feed(script::Step::pad(x, y, false)); }
 	/// @brief Time passes to @p ms later and a frame is drawn: the timers due run (a transition's animation).
 	void settle(uint32_t ms) { (void)live.frame(at_ms += ms); }
 };
@@ -433,7 +433,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		{
 			LiveViews views;
 			views.down(kAuditionX, kRowY);
-			views.feed(diff::Step::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1)); // quantize begins
+			views.feed(script::Step::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1)); // quantize begins
 			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_true();
 			views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
 			views.up(kShortcutX, kShortcutY);

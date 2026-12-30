@@ -471,7 +471,7 @@ describe menu_mode_gates_buttons("the board's buttons under the menu -- SoundEdi
 		                              std::nullopt))
 		    .to_be_true();
 		deluge::ui::scenes::spec::stage({});
-		spec::ShiftHeld shift_held; // legacy's side of the Shift the shortcut pad's gate reads
+		spec::ShiftHeld shift_held; // the Shift the shortcut pad's gate reads
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::pad(8, 7, 127);
 		deluge::ui::test::root_input::tick();

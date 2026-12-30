@@ -163,7 +163,7 @@ describe arranger_walk_behaviour("scenes/arranger: seeded gesture walks", $ {
 	it("keeps the arrangement's invariants through six seeded walks, and undoes and redoes each exactly", _ {
 		for (const int seed : {1, 2, 3, 4, 5, 6}) {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.stay_in_arranger = true;
 			side.enter();
 			Hand hand{side};

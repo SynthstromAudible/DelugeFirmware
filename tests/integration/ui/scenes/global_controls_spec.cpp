@@ -156,8 +156,8 @@ int32_t& pending_global_midi_clusters() {
 /// routine's contract: every comparison is on `PlaybackHandler`'s own state, which
 /// `playButtonPressed` writes on the interaction tier.
 ///
-/// Process-scoped rather than example-scoped because both sides of every comparison need it and
-/// the legacy side is driven outside any rig.
+/// Process-scoped rather than example-scoped because every example needs it and some drive the
+/// transport outside any rig.
 spec::QuietAudio& quiet_audio() {
 	static spec::QuietAudio instance;
 	return instance;

@@ -99,7 +99,7 @@
 
 namespace am = deluge::ui::test::automation;
 namespace am_ledger = deluge::ui::test::automation_steps;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
 namespace midi_out = deluge::ui::scenes::spec::midi_out;
@@ -129,29 +129,29 @@ using K = am::SongKind;
 
 /// @brief Builds a gesture's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& tap(ButtonId b) { return hold(b).release(b); }
 	Steps& hold(ButtonId b) {
-		s.push_back(diff::Step::press(b, true));
+		s.push_back(script::Step::press(b, true));
 		return *this;
 	}
 	Steps& release(ButtonId b) {
-		s.push_back(diff::Step::press(b, false));
+		s.push_back(script::Step::press(b, false));
 		return *this;
 	}
 	/// @brief @p held down, @p b tapped, @p held up.
 	Steps& chord(ButtonId held, ButtonId b) { return hold(held).tap(b).release(held); }
 	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	Steps& turn(EncoderRole role, int8_t detents) {
-		s.push_back(diff::Step::turn(role, detents));
+		s.push_back(script::Step::turn(role, detents));
 		return *this;
 	}
 	Steps& then(const Steps& more) {
@@ -1141,7 +1141,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 	   });
 
 	// Main's delete finds a missing lane it can make, since its lookup makes it; ours makes nothing and still says so
-	// (a lane none can make shows nothing: automation_differential_spec's full mod matrix case).
+	// (a lane none can make shows nothing: automation_scene_spec's full mod matrix case).
 	it("shows AUTOMATION DELETED for a CC its MIDI clip does not hold, making nothing and taking no undo step", _ {
 		RootRun run{K::MIDI};
 		const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);

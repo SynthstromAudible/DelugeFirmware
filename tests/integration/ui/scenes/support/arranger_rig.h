@@ -113,7 +113,7 @@ extern AudioInputChannel defaultAudioOutputInputChannel;
 
 namespace deluge::ui::test::arranger {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace spec = deluge::ui::scenes::spec;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -206,7 +206,7 @@ inline void settle_loads() {
 
 /// @brief The arranger's instance last touched, in the digest's form: its track's place in the song's order now, the
 ///        position, the section, and the position a switch to the arrangement starts at; none read as -1, no track
-///        as the first, a track the song no longer has as -1, and a section none as legacy's 255.
+///        as the first, a track the song no longer has as -1, and a section none as 255.
 [[nodiscard]] inline std::string last_digest() {
 	const deluge::ui::scenes::arranger::LastInteraction& last =
 	    deluge::ui::scenes::arranger::arranger_scene().last_interaction();
@@ -514,17 +514,17 @@ inline void run_timers_until(uint32_t now) {
 	Rig::run_ticks_until(now);
 }
 
-/// @brief The arranger's root view, driven as the device's input reaches it, through the shared shell: ticked through
+/// @brief The arranger's root view, driven as the board's input reaches it, through the app's shell: ticked through
 ///        its graphics routine, and read back through the root's render hooks and the shell's OLED. The root is the
 ///        arranger scene; the status column goes live at the press, and the view's own graphics routine and focus run.
-class ShimSide final : public diff::Side {
+class AppSide final : public script::Side {
 public:
-	explicit ShimSide(Rig& rig)
+	explicit AppSide(Rig& rig)
 	    : rig_(rig), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()),
 	      flash_cursor_(FlashStorage::flashCursor) {
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
-	~ShimSide() override {
+	~AppSide() override {
 		Rig::stop();
 		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		deluge::app::take_down_uis();
@@ -536,8 +536,8 @@ public:
 		AudioEngine::audioSampleTimer = saved_samples_;
 		FlashStorage::flashCursor = flash_cursor_;
 	}
-	ShimSide(const ShimSide&) = delete;
-	ShimSide& operator=(const ShimSide&) = delete;
+	AppSide(const AppSide&) = delete;
+	AppSide& operator=(const AppSide&) = delete;
 
 	/// @brief The song the next case plays on, and whether it plays from the start.
 	SongKind song = SongKind::ARRANGED;
@@ -559,7 +559,7 @@ public:
 	void enter() override {
 		deluge::app::ui_host().shell().discard_pending_input();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			session::legacy_hold(static_cast<ButtonId>(b), false);
+			session::hold_button(static_cast<ButtonId>(b), false);
 		}
 		deluge::app::cancel_wake();
 		deluge::ui::scenes::spec::stage({});
@@ -600,10 +600,10 @@ public:
 		// No popup carried from an earlier case: its owner would read it as still up.
 		deluge::base::notify::notices().popup_slot_taken();
 		popups_.clear();
-		last_ms_ = diff::kFirstFrameMs;
+		last_ms_ = script::kFirstFrameMs;
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
+	void feed(const script::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
 		// The input is a job, and the app loop's two steps before every job run before it: what the render asked for
 		// applied, then what it recorded taken into the model the input reads (a take's instances, its recorded values
@@ -612,13 +612,13 @@ public:
 		deluge::playback::applyRenderRequests();
 		deluge::modulation::commitBeforeJob(*currentSong);
 		switch (s.kind) {
-		case diff::Step::Kind::Button:
+		case script::Step::Kind::Button:
 			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
-		case diff::Step::Kind::Pad:
+		case script::Step::Kind::Pad:
 			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
-		case diff::Step::Kind::Encoder:
+		case script::Step::Kind::Encoder:
 			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
@@ -630,7 +630,7 @@ public:
 		}
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		// The UI timers and the transport's ticks due across the wait, in the order they fall due.
 		run_timers_until(base_samples_ + at_ms * kSamplesPerMs);
 		if (settle && at_ms - last_ms_ >= session::LoadSettler::kWaitMs) {
@@ -654,7 +654,7 @@ public:
 			deluge::app::root_frame();
 			deluge::ui::test::root_input::tick();
 		}
-		diff::Frame out;
+		script::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		deluge::ui::scenes::spec::shell_pads(out.pads);
 		out.model =
@@ -662,14 +662,14 @@ public:
 		if (record_store) {
 			out.model += "\n" + note_edit::store_digest();
 		}
-		out.popups = diff::popups_text(popups_.events());
+		out.popups = script::popups_text(popups_.events());
 		popups_.clear();
 		return out;
 	}
 
 	/// @brief The app loop's drain, as it runs after input and before each frame: the redraws the model's changes ask
-	///        for, the count-in's mode, and the notices shown on legacy's display (the popup capture records each
-	///        once). Playback's start and stop reach the scenes through the shell's own fan-out, in `frame()`'s tick.
+	///        for, the count-in's mode, and the notices shown (the popup capture records each once). Playback's start
+	///        and stop reach the scenes through the shell's own fan-out, in `frame()`'s tick.
 	static void drain() { drain_notifications(); }
 
 	/// @brief The arranger opened again as the root when a step has left it: every UI over it taken down, an animation

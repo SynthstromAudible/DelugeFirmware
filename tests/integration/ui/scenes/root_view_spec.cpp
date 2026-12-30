@@ -228,8 +228,8 @@ deluge::ui::shell::SceneStack& stack() {
 } // namespace
 
 // clang-format off
-describe root_view_spec_body("the root view over the shared shell", $ {
-	it("opens its scene as the root of the shared shell, on the current clip, and runs the View half of its focus", _ {
+describe root_view_spec_body("the root view over the app's shell", $ {
+	it("opens its scene as the root of the app's shell, on the current clip, and runs the View half of its focus", _ {
 		Guard guard;
 		Rig r;
 		CountingRootSteps steps;
@@ -387,7 +387,7 @@ bool open_performance_root(Rig& r) {
 
 // clang-format off
 describe root_view_performance("the root view over the performance scene", $ {
-	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+	it("opens the scene as the root of the app's shell, a menu over it closing back to it", _ {
 		Guard guard;
 		Rig r;
 		LateLayouts layouts;
@@ -609,7 +609,7 @@ describe root_view_keyboard("the root view over the keyboard scene", $ {
 	using deluge::ui::scenes::keyboard::keyboard_scene;
 	using deluge::ui::scenes::keyboard::kKeyboardSceneKind;
 
-	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+	it("opens the scene as the root of the app's shell, a menu over it closing back to it", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
@@ -686,13 +686,13 @@ describe root_view_keyboard("the root view over the keyboard scene", $ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::keyboard::hold_button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::tick();
 		expect(deluge::app::ui_host().shell().lowering().shift()).to_be_true();
 		// SHIFT goes up under the clip view, which feeds the shell nothing.
 		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		deluge::ui::test::keyboard::legacy_hold(deluge::ui::shell::ButtonId::Shift, false);
+		deluge::ui::test::keyboard::hold_button(deluge::ui::shell::ButtonId::Shift, false);
 		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard)).to_be_true();
 		deluge::ui::test::root_input::tick();
@@ -974,7 +974,7 @@ describe root_view_instrument_clip("the root view over the instrument clip scene
 		audition_pad(2, false);
 	});
 
-	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+	it("opens the scene as the root of the app's shell, a menu over it closing back to it", _ {
 		Guard guard;
 		ClipHostGuard host;
 		deluge::ui::test::keyboard::Rig r;
@@ -1073,7 +1073,7 @@ describe root_view_instrument_clip("the root view over the instrument clip scene
 
 namespace {
 
-/// @brief The session's root view as the shared shell's root, over the eight-clip song.
+/// @brief The session's root view as the app's shell's root, over the eight-clip song.
 bool open_session_root() {
 	deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 	return deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
@@ -1091,7 +1091,7 @@ describe root_view_session("the root view over the session scene", $ {
 	using deluge::ui::scenes::session::kSessionSceneKind;
 	using deluge::ui::scenes::session::session_scene;
 
-	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+	it("opens the scene as the root of the app's shell, a menu over it closing back to it", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
@@ -1488,17 +1488,17 @@ describe root_view_session("the root view over the session scene", $ {
 
 describe root_view_arranger("the root view over the arranger scene", $ {
 	namespace ar = deluge::ui::test::arranger;
-	namespace diff = deluge::ui::test::differential;
+	namespace script = deluge::ui::test::scene_steps;
 	using deluge::ui::scenes::arranger::arranger_scene;
 	using deluge::ui::scenes::arranger::kArrangerSceneKind;
 	using deluge::ui::shell::ButtonId;
 
 	/// The arranger's song, the scene's root view its root as the rig opens it.
-	const auto opened = [](ar::ShimSide& side, bool playing = false) {
+	const auto opened = [](ar::AppSide& side, bool playing = false) {
 		side.song = ar::SongKind::ARRANGED;
 		side.playing = playing;
 		side.enter();
-		(void)side.frame(diff::kFirstFrameMs);
+		(void)side.frame(script::kFirstFrameMs);
 	};
 	const auto muted = [](int32_t index) { return currentSong->getOutputFromIndex(index)->mutedInArrangementMode; };
 	const auto kit_auditioning = [] {
@@ -1523,9 +1523,9 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		return pads;
 	};
 
-	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+	it("opens the scene as the root of the app's shell, a menu over it closing back to it", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 		expect(stack().depth()).to_equal(size_t{1});
@@ -1545,7 +1545,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 
 	it("mutes from a status pad at the press, and gives a status pad to the menu over it, not the live path", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
 		deluge::ui::test::root_input::pad(kDisplayWidth, 1, 64);
 		expect(muted(1)).to_be_true("muted at the press");
@@ -1560,7 +1560,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 
 	it("answers the arranger's own traits: the song's knobs, no clip screen, the arranger's type", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
 		expect(static_cast<int>(deluge::app::root_scene().root_facts().knobs))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Song));
@@ -1570,7 +1570,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 
 	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
 		deluge::app::guest().uis_taken_down();
 		expect(stack().depth()).to_equal(size_t{0});
@@ -1585,10 +1585,10 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 
 	it("follows under the automation view's arranger context only in the modes legacy's view followed in", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side, true);
 		currentSong->persistentView.arrangerAutoScrollModeActive = true;
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		const auto& persistent = currentSong->persistentView;
 		// The play cursor moved on by a few squares, still on the screen: a follow scrolls after it.
@@ -1611,15 +1611,15 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::NotesHeld);
 		arrangerFrameUnderAnotherRoot();
 		expect(persistent.xScroll[NAVIGATION_ARRANGEMENT]).not_().to_equal(held_scroll);
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
+		side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 4);
 	});
 
 	it("takes no audition press under the automation view's arranger context in a mode legacy's view took none in, and "
 	   "learns from an audition pad under MIDI learn", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		// An automation pad held (the automation editor's mode for it): the mixin does not audition.
 		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::NotesHeld);
@@ -1645,23 +1645,23 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		expect(static_cast<int>(learn.pressed().kind))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::NONE));
 		learn.end();
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
+		side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 4);
 	});
 
 	it("takes no status press on the auditioned row's own pad under the automation view's arranger context, as "
 	   "legacy's view took none, and mutes another row's", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
-		uint32_t at = diff::kFirstFrameMs + 1;
-		side.feed(diff::Step::press(ButtonId::Clip, true), at);
-		side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
+		uint32_t at = script::kFirstFrameMs + 1;
+		side.feed(script::Step::press(ButtonId::Clip, true), at);
+		side.feed(script::Step::press(ButtonId::Clip, false), ++at);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		const auto audition = [&](int32_t y, int32_t velocity) {
-			side.feed(diff::Step::pad(kDisplayWidth + 1, y, velocity != 0), ++at);
+			side.feed(script::Step::pad(kDisplayWidth + 1, y, velocity != 0), ++at);
 		};
 		const auto status = [&](int32_t y, int32_t velocity) {
-			side.feed(diff::Step::pad(kDisplayWidth, y, velocity != 0), ++at);
+			side.feed(script::Step::pad(kDisplayWidth, y, velocity != 0), ++at);
 		};
 		audition(1, 64);
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::ArrangementRowHeld)).to_be_true();
@@ -1683,14 +1683,14 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 	   "a status pad or RECORD's 500 ms, blinking, ended by RECORD's release", _ {
 		using deluge::ui::scenes::arranger::Mode;
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
+		side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 2);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		constexpr uint32_t kSamplesPerMs = 44;
-		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
-		uint32_t ms = diff::kFirstFrameMs + 2;
+		const uint32_t base = AudioEngine::audioSampleTimer - (script::kFirstFrameMs + 2) * kSamplesPerMs;
+		uint32_t ms = script::kFirstFrameMs + 2;
 		std::vector<std::string> sidebars;
 		// The root's tick every 15 ms, up to @p to: the automation view's runs the arranger context's frame.
 		const auto routine_until = [&](uint32_t to) {
@@ -1702,7 +1702,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 			}
 		};
 		const auto record = [&](bool on) {
-			side.feed(diff::Step::press(ButtonId::Record, on), ms + 1);
+			side.feed(script::Step::press(ButtonId::Record, on), ms + 1);
 			routine_until(ms + 1);
 		};
 		const auto flips = [&] {
@@ -1716,9 +1716,9 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		// RECORD held, then the kit's status pad: the kit armed and the view open at once; its blink steps.
 		record(true);
 		routine_until(ms + 100);
-		side.feed(diff::Step::pad(kDisplayWidth, 1, true), ms + 1);
+		side.feed(script::Step::pad(kDisplayWidth, 1, true), ms + 1);
 		routine_until(ms + 1);
-		side.feed(diff::Step::pad(kDisplayWidth, 1, false), ms + 1);
+		side.feed(script::Step::pad(kDisplayWidth, 1, false), ms + 1);
 		routine_until(ms + 1);
 		expect(currentSong->getOutputFromIndex(1)->armedForRecording).to_be_true("the kit armed");
 		expect(arming()).to_be_true("the view open at the press");
@@ -1744,8 +1744,8 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		record(false);
 		expect(arming()).to_be_false("ended by RECORD's release");
 		// Back in the arranger, nothing of it left.
-		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
-		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		side.feed(script::Step::press(ButtonId::Clip, true), ms + 1);
+		side.feed(script::Step::press(ButtonId::Clip, false), ms + 2);
 		root_tick(); // the root the press asked for opens after the view's tick
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 		expect(arranger_scene().mode()).not_().to_equal(Mode::ArmingView, "not open in the arranger");
@@ -1756,14 +1756,14 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 	   "mode while the view is open, and reads SAVE at RECORD's press alone", _ {
 		using deluge::ui::scenes::arranger::Mode;
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
+		side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 2);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		constexpr uint32_t kSamplesPerMs = 44;
-		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
-		uint32_t ms = diff::kFirstFrameMs + 2;
+		const uint32_t base = AudioEngine::audioSampleTimer - (script::kFirstFrameMs + 2) * kSamplesPerMs;
+		uint32_t ms = script::kFirstFrameMs + 2;
 		// The root's tick every 15 ms, up to @p to: the automation view's runs the arranger's frame.
 		const auto routine_until = [&](uint32_t to) {
 			while (ms < to) {
@@ -1777,7 +1777,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		// RECORD pressed, the routine first seeing it 14 ms on: the view opens 500 ms from the press, not the poll. The
 		// scene's 500 ms count on the shell's clock from the press.
 		const uint32_t pressed = ms + 1;
-		side.feed(diff::Step::press(ButtonId::Record, true), pressed);
+		side.feed(script::Step::press(ButtonId::Record, true), pressed);
 		const uint32_t press_ms = deluge::app::ui_host().now_ms();
 		const auto shell_routine_until = [&](uint32_t after_press_ms) {
 			const uint32_t to = press_ms + after_press_ms;
@@ -1795,23 +1795,23 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		expect(arming()).to_be_true("open 500 ms from the press");
 		expect(mode()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::ViewingRecordArming}.bits());
 		// CLIP leaves the automation view only with no mode held, as the arranger's arming view keeps it.
-		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
-		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		side.feed(script::Step::press(ButtonId::Clip, true), ms + 1);
+		side.feed(script::Step::press(ButtonId::Clip, false), ms + 2);
 		routine_until(ms + 2);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		// SAVE pressed and let go with RECORD held: RECORD still held, the view still open.
-		side.feed(diff::Step::press(ButtonId::Save, true), ms + 1);
+		side.feed(script::Step::press(ButtonId::Save, true), ms + 1);
 		routine_until(ms + 30);
 		expect(arming()).to_be_true("SAVE's press is not RECORD's release");
-		side.feed(diff::Step::press(ButtonId::Save, false), ms + 1);
+		side.feed(script::Step::press(ButtonId::Save, false), ms + 1);
 		routine_until(ms + 30);
 		expect(arming()).to_be_true("still open after SAVE's release");
-		side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
+		side.feed(script::Step::press(ButtonId::Record, false), ms + 1);
 		routine_until(ms + 1);
 		expect(arming()).to_be_false("ended by RECORD's release");
 		expect(mode()).to_equal(0u);
-		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
-		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		side.feed(script::Step::press(ButtonId::Clip, true), ms + 1);
+		side.feed(script::Step::press(ButtonId::Clip, false), ms + 2);
 		root_tick(); // the root the press asked for opens after the view's tick
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 	});
@@ -1821,14 +1821,14 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 	   _ {
 		   using deluge::ui::scenes::arranger::Mode;
 		   ar::Rig rig;
-		   ar::ShimSide side{rig};
+		   ar::AppSide side{rig};
 		   opened(side);
-		   side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		   side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		   side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
+		   side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 2);
 		   expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		   constexpr uint32_t kSamplesPerMs = 44;
-		   const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
-		   uint32_t ms = diff::kFirstFrameMs + 2;
+		   const uint32_t base = AudioEngine::audioSampleTimer - (script::kFirstFrameMs + 2) * kSamplesPerMs;
+		   uint32_t ms = script::kFirstFrameMs + 2;
 		   const auto run_until = [&](uint32_t to, bool routine) {
 			   while (ms < to) {
 				   ms = std::min(ms + 15, to);
@@ -1843,18 +1843,18 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		   const auto y = static_cast<int32_t>(empty - rows.begin());
 		   expect(y).to_be_less_than(static_cast<int32_t>(rows.size()), "the song leaves a row empty");
 		   // RECORD held, an empty row's audition pressed and let go, RECORD let go: all before RECORD's 500 ms.
-		   side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Record, true), ms + 1);
 		   run_until(ms + 60, true);
-		   side.feed(diff::Step::pad(kDisplayWidth + 1, y, true), ms + 1);
+		   side.feed(script::Step::pad(kDisplayWidth + 1, y, true), ms + 1);
 		   run_until(ms + 30, true);
-		   side.feed(diff::Step::pad(kDisplayWidth + 1, y, false), ms + 1);
+		   side.feed(script::Step::pad(kDisplayWidth + 1, y, false), ms + 1);
 		   run_until(ms + 30, true);
-		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Record, false), ms + 1);
 		   run_until(ms + 30, true);
 		   expect(deluge::ui::scenes::automation::automation_scene().arming()).to_be_false("no arming view there");
 		   // The arranger opens: nothing of RECORD's hold is left to open the arming view at its 500 ms.
-		   side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
-		   side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		   side.feed(script::Step::press(ButtonId::Clip, true), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Clip, false), ms + 2);
 		   root_tick(); // the root the press asked for opens after the view's tick
 		   expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 		   run_until(ms + 700, false);
@@ -1868,14 +1868,14 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 	   _ {
 		   using deluge::ui::scenes::arranger::Mode;
 		   ar::Rig rig;
-		   ar::ShimSide side{rig};
+		   ar::AppSide side{rig};
 		   opened(side);
-		   side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		   side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		   side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
+		   side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 2);
 		   expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		   constexpr uint32_t kSamplesPerMs = 44;
-		   const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
-		   uint32_t ms = diff::kFirstFrameMs + 2;
+		   const uint32_t base = AudioEngine::audioSampleTimer - (script::kFirstFrameMs + 2) * kSamplesPerMs;
+		   uint32_t ms = script::kFirstFrameMs + 2;
 		   const auto routine_until = [&](uint32_t to) {
 			   while (ms < to) {
 				   ms = std::min(ms + 15, to);
@@ -1885,11 +1885,11 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 		   };
 		   const auto automation_arming = [] { return deluge::ui::scenes::automation::automation_scene().arming(); };
 		   const auto arranger_arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
-		   side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Record, true), ms + 1);
 		   routine_until(ms + 600);
 		   expect(automation_arming()).to_be_true("open under the automation view");
 		   expect(arranger_arming()).to_be_true("the arranger's scene sees the same view open");
-		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Record, false), ms + 1);
 		   routine_until(ms + 1);
 		   expect(automation_arming()).to_be_false("ended by RECORD's release");
 		   expect(arranger_arming()).to_be_false("ended for the arranger's scene too");
@@ -1900,14 +1900,14 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 	   "there, the arranger opening later with no arming view and its status pad muting", _ {
 		using deluge::ui::scenes::arranger::Mode;
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		opened(side);
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
+		side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 2);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		constexpr uint32_t kSamplesPerMs = 44;
-		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
-		uint32_t ms = diff::kFirstFrameMs + 2;
+		const uint32_t base = AudioEngine::audioSampleTimer - (script::kFirstFrameMs + 2) * kSamplesPerMs;
+		uint32_t ms = script::kFirstFrameMs + 2;
 		const auto run_until = [&](uint32_t to, bool routine) {
 			while (ms < to) {
 				ms = std::min(ms + 15, to);
@@ -1918,15 +1918,15 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 			}
 		};
 		// RECORD held and seen there, then KEYBOARD to the performance view before its 500 ms, RECORD let go there.
-		side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		side.feed(script::Step::press(ButtonId::Record, true), ms + 1);
 		run_until(ms + 100, true);
-		side.feed(diff::Step::press(ButtonId::Keyboard, true), ms + 1);
+		side.feed(script::Step::press(ButtonId::Keyboard, true), ms + 1);
 		root_tick(); // the root the press asked for opens after the view's tick
-		side.feed(diff::Step::press(ButtonId::Keyboard, false), ms + 2);
+		side.feed(script::Step::press(ButtonId::Keyboard, false), ms + 2);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kPerformance});
 		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
 		expect(arming()).to_be_false("no arming view under the performance view");
-		side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
+		side.feed(script::Step::press(ButtonId::Record, false), ms + 3);
 		run_until(ms + 100, false);
 		// The arranger opens: no arming view at its 500 ms, and a status pad mutes rather than arms.
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
@@ -1946,14 +1946,14 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 	   "there, the automation view opened again later with no arming view",
 	   _ {
 		   ar::Rig rig;
-		   ar::ShimSide side{rig};
+		   ar::AppSide side{rig};
 		   opened(side);
-		   side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
-		   side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		   side.feed(script::Step::press(ButtonId::Clip, true), script::kFirstFrameMs + 1);
+		   side.feed(script::Step::press(ButtonId::Clip, false), script::kFirstFrameMs + 2);
 		   expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		   constexpr uint32_t kSamplesPerMs = 44;
-		   const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
-		   uint32_t ms = diff::kFirstFrameMs + 2;
+		   const uint32_t base = AudioEngine::audioSampleTimer - (script::kFirstFrameMs + 2) * kSamplesPerMs;
+		   uint32_t ms = script::kFirstFrameMs + 2;
 		   const auto run_until = [&](uint32_t to, bool routine) {
 			   while (ms < to) {
 				   ms = std::min(ms + 15, to);
@@ -1964,13 +1964,13 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 			   }
 		   };
 		   // RECORD held and seen there, then KEYBOARD to the performance view before its 500 ms, RECORD let go there.
-		   side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Record, true), ms + 1);
 		   run_until(ms + 100, true);
-		   side.feed(diff::Step::press(ButtonId::Keyboard, true), ms + 1);
+		   side.feed(script::Step::press(ButtonId::Keyboard, true), ms + 1);
 		   root_tick(); // the root the press asked for opens after the view's tick
-		   side.feed(diff::Step::press(ButtonId::Keyboard, false), ms + 2);
+		   side.feed(script::Step::press(ButtonId::Keyboard, false), ms + 2);
 		   expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kPerformance});
-		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
+		   side.feed(script::Step::press(ButtonId::Record, false), ms + 3);
 		   run_until(ms + 100, false);
 		   // The automation view opened again on its arranger context: no arming view at RECORD's 500 ms there either.
 		   deluge::app::change_root(deluge::ui::scenes::root_kind::kAutomation);
@@ -1984,7 +1984,7 @@ describe root_view_arranger("the root view over the arranger scene", $ {
 
 describe root_view_automation("the root view over the automation scene", $ {
 	namespace am = deluge::ui::test::automation;
-	namespace diff = deluge::ui::test::differential;
+	namespace script = deluge::ui::test::scene_steps;
 	using K = am::SongKind;
 	using deluge::ui::scenes::automation::automation_scene;
 	using deluge::ui::scenes::automation::kAutomationSceneKind;
@@ -1992,9 +1992,9 @@ describe root_view_automation("the root view over the automation scene", $ {
 
 	/// The context's song, the automation view hosted on the scene's root view and opened in the context as the rig
 	/// opens it.
-	const auto opened = [](am::ShimSide& side) {
+	const auto opened = [](am::AppSide& side) {
 		side.enter();
-		(void)side.frame(diff::kFirstFrameMs);
+		(void)side.frame(script::kFirstFrameMs);
 	};
 	/// The param editor on the overview's pad (8, 7), as a press and release there opens it.
 	const auto open_editor = [] {
@@ -2003,9 +2003,9 @@ describe root_view_automation("the root view over the automation scene", $ {
 		deluge::ui::test::root_input::tick();
 	};
 
-	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+	it("opens the scene as the root of the app's shell, a menu over it closing back to it", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		expect(stack().depth()).to_equal(size_t{1});
@@ -2031,7 +2031,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 		                          Expected{K::AUDIO, UIType::AUDIO_CLIP, deluge::ui::scenes::KnobsOn::Clip, true},
 		                          Expected{K::ARRANGEMENT, UIType::ARRANGER, deluge::ui::scenes::KnobsOn::Song, false}}) {
 			am::Rig rig{e.kind};
-			am::ShimSide side{rig};
+			am::AppSide side{rig};
 			opened(side);
 			const std::string name = std::string{am::context_text(e.kind == K::ARRANGEMENT)};
 			expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::AUTOMATION), name);
@@ -2055,11 +2055,11 @@ describe root_view_automation("the root view over the automation scene", $ {
 	   "arm while SAVE is held, and changes nothing on LOAD + KIT, whose arm acts only with no UI mode", _ {
 		using deluge::ui::shell::ButtonId;
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		const auto press = [&](ButtonId b, bool on) {
-			side.feed(diff::Step::press(b, on), ++ms);
+			side.feed(script::Step::press(b, on), ++ms);
 			(void)side.frame(++ms);
 		};
 		const Output* const output = currentSong->getCurrentClip()->output;
@@ -2080,7 +2080,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 
 	it("edits the editor's param from the gold knobs, as the current UI and under the menu over it", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		open_editor();
 		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Param));
@@ -2146,7 +2146,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	   "end as none, as main's view does",
 	   _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		expect(automation_on_arranger_view()).to_be_true();
 		open_editor();
@@ -2176,7 +2176,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	   "the menu view closes, as main's does",
 	   _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		open_editor();
 		expect(automation_scene().interpolation()).to_be_true();
@@ -2223,11 +2223,11 @@ describe root_view_automation("the root view over the automation scene", $ {
 		expect(flashes_at(t0 + 2 * kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(0, "nor 3 s on");
 		// SHIFT + SESSION's overview is `initParameterSelection` then `blinkShortcuts`: a flash at once, the next 3 s on.
 		using deluge::ui::shell::ButtonId;
-		uint32_t ms = diff::kFirstFrameMs + 1000;
-		side.feed(diff::Step::press(ButtonId::Shift, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Session, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Session, false), ++ms);
-		side.feed(diff::Step::press(ButtonId::Shift, false), ++ms);
+		uint32_t ms = script::kFirstFrameMs + 1000;
+		side.feed(script::Step::press(ButtonId::Shift, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Session, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Session, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Shift, false), ++ms);
 		expect(flashes_at(t0 + 2 * kToggleFlashMs + 60, kInterpolationX, kInterpolationY)).to_equal(1, "SHIFT+SESSION");
 		expect(flashes_at(t0 + 3 * kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(0, "a new phase");
 		expect(flashes_at(t0 + 3 * kToggleFlashMs + 60, kInterpolationX, kInterpolationY)).to_equal(1);
@@ -2240,7 +2240,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	   "main's does",
 	   _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		open_editor();
 		expect(automation_scene().interpolation()).to_be_true();
@@ -2255,9 +2255,9 @@ describe root_view_automation("the root view over the automation scene", $ {
 			    }));
 		};
 		using deluge::ui::scenes::automation::kToggleFlashMs;
-		uint32_t ms = diff::kFirstFrameMs + 1000;
-		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, true), ++ms);
-		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, false), ++ms);
+		uint32_t ms = script::kFirstFrameMs + 1000;
+		side.feed(script::Step::press(deluge::ui::shell::ButtonId::SelectEnc, true), ++ms);
+		side.feed(script::Step::press(deluge::ui::shell::ButtonId::SelectEnc, false), ++ms);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind, "SELECT opened the menu");
 		const uint32_t t0 = deluge::app::ui_host().now_ms() + 1000000;
 		expect(flashes_at(t0)).to_equal(0, "under the menu");
@@ -2271,7 +2271,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// param's lane and starts no blink, so the toggles stay dark until the menu closes.
 	it("flashes no interpolation shortcut as the menu SELECT opened moves onto a param, as main's does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		open_editor();
 		const auto flashes_at = [](uint32_t now) {
@@ -2290,9 +2290,9 @@ describe root_view_automation("the root view over the automation scene", $ {
 		if (!param) {
 			return;
 		}
-		uint32_t ms = diff::kFirstFrameMs + 1000;
-		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, true), ++ms);
-		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, false), ++ms);
+		uint32_t ms = script::kFirstFrameMs + 1000;
+		side.feed(script::Step::press(deluge::ui::shell::ButtonId::SelectEnc, true), ++ms);
+		side.feed(script::Step::press(deluge::ui::shell::ButtonId::SelectEnc, false), ++ms);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind, "SELECT opened the menu");
 		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Overview));
 		// The menu's move onto a param reaches the view through its glue's `automation_select_param`.
@@ -2347,7 +2347,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// `blinkShortcuts`: the selected param's shortcut starts its blink afresh.
 	it("starts the selected param's shortcut blink afresh as a menu over the view closes, as main's does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		open_editor();
 		const uint32_t t0 = deluge::app::ui_host().now_ms() + 1000000;
@@ -2363,7 +2363,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	it("starts the selected param's shortcut blink afresh when SHIFT selects the param already shown, as main's does",
 	   _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		open_editor();
 		const uint32_t t0 = deluge::app::ui_host().now_ms() + 1000000;
@@ -2379,7 +2379,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// (`parameterShortcutBlinking`): the velocity shortcut keeps its phase through the fold.
 	it("keeps the velocity shortcut's blink phase as AFFECT ENTIRE folds the note editor, as main's does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		deluge::ui::test::root_input::pad(17, 0, 64);
 		deluge::ui::test::root_input::pad(15, 1, 64);
@@ -2403,24 +2403,24 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// follows in its next frame.
 	it("repaints its pads as a Vertical turn in the note editor menu over it scrolls the clip's rows, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
-		uint32_t ms = diff::kFirstFrameMs + 1000;
-		const auto feed = [&](const diff::Step& step) {
+		uint32_t ms = script::kFirstFrameMs + 1000;
+		const auto feed = [&](const script::Step& step) {
 			side.feed(step, ++ms);
 			(void)side.frame(++ms);
 		};
 		using deluge::ui::shell::ButtonId;
-		feed(diff::Step::pad(8, 7, true));
-		feed(diff::Step::pad(8, 7, false));
-		feed(diff::Step::press(ButtonId::Shift, true));
-		feed(diff::Step::pad(0, 7, true));
-		feed(diff::Step::pad(0, 7, false));
-		feed(diff::Step::press(ButtonId::Shift, false));
-		feed(diff::Step::pad(4, 3, true));
-		feed(diff::Step::press(ButtonId::SelectEnc, true));
-		feed(diff::Step::press(ButtonId::SelectEnc, false));
-		feed(diff::Step::pad(4, 3, false));
+		feed(script::Step::pad(8, 7, true));
+		feed(script::Step::pad(8, 7, false));
+		feed(script::Step::press(ButtonId::Shift, true));
+		feed(script::Step::pad(0, 7, true));
+		feed(script::Step::pad(0, 7, false));
+		feed(script::Step::press(ButtonId::Shift, false));
+		feed(script::Step::pad(4, 3, true));
+		feed(script::Step::press(ButtonId::SelectEnc, true));
+		feed(script::Step::press(ButtonId::SelectEnc, false));
+		feed(script::Step::pad(4, 3, false));
 		expect(static_cast<int>(note_mode()))
 		    .to_equal(static_cast<int>(MenuNoteMode::NoteEditor), "the note editor menu");
 		(void)deluge::base::notify::dirty().drain();
@@ -2442,7 +2442,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 
 	/// The param editor opened, a pad of its lane written (an undo step the view made), then CLIP out of the view; the
 	/// address of the editor's lane.
-	const auto edit_then_leave = [open_editor](am::ShimSide& side) {
+	const auto edit_then_leave = [open_editor](am::AppSide& side) {
 		open_editor();
 		const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&automation_scene().editor());
 		const std::optional<deluge::project::ParamAddress> lane =
@@ -2450,9 +2450,9 @@ describe root_view_automation("the root view over the automation scene", $ {
 		deluge::ui::test::root_input::pad(2, 4, 64);
 		deluge::ui::test::root_input::pad(2, 4, 0);
 		deluge::ui::test::root_input::tick();
-		uint32_t ms = diff::kFirstFrameMs + 1000;
-		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::Clip, true), ++ms);
-		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::Clip, false), ++ms);
+		uint32_t ms = script::kFirstFrameMs + 1000;
+		side.feed(script::Step::press(deluge::ui::shell::ButtonId::Clip, true), ++ms);
+		side.feed(script::Step::press(deluge::ui::shell::ButtonId::Clip, false), ++ms);
 		return lane;
 	};
 
@@ -2460,7 +2460,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// `deluge::app::change_root(deluge::ui::scenes::root_kind::kAutomation)`, whose `opened` keeps the context the view last showed.
 	it("comes back through an undo from the instrument clip view on the clip context and the editor it left", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		const std::optional<deluge::project::ClipAddress> clip = automation_scene().clip();
 		const std::optional<deluge::project::ParamAddress> lane = edit_then_leave(side);
@@ -2480,7 +2480,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 
 	it("opens an undo's re-entry on the context it resumes, not on an entry asked for before the switch away", _ {
 		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		(void)edit_then_leave(side);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip}, "CLIP left the view");
@@ -2501,7 +2501,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// its clip context for a clip that shows it.
 	it("comes back through an undo from the arranger on the clip context, as main's view left the arrangement", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		expect(automation_on_arranger_view()).to_be_true();
 		expect(edit_then_leave(side).has_value()).to_be_true("the editor opened");
@@ -2520,7 +2520,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	it("comes back as the root a song load opens, on the loaded song's clip context, though the view showed the arrangement", _ {
 		for (const K kind : {K::SYNTH, K::KIT, K::MIDI, K::CV, K::AUDIO}) {
 			am::Rig rig{K::ARRANGEMENT};
-			am::ShimSide side{rig};
+			am::AppSide side{rig};
 			opened(side);
 			expect(automation_on_arranger_view()).to_be_true();
 			deluge::app::guest().uis_taken_down();
@@ -2546,7 +2546,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 	// song is the one the arrangement context was entered on, so the view comes back in it.
 	it("comes back as the root a failed load restores, in the arrangement context the view showed", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::ShimSide side{rig};
+		am::AppSide side{rig};
 		opened(side);
 		expect(automation_on_arranger_view()).to_be_true();
 		deluge::app::guest().uis_taken_down();
@@ -2565,7 +2565,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 describe root_view_readouts("the tempo and the song's key, shown by the scene on top", $ {
 	using deluge::base::notify::Dirty;
 	namespace ar = deluge::ui::test::arranger;
-	namespace diff = deluge::ui::test::differential;
+	namespace script = deluge::ui::test::scene_steps;
 
 	/// What an action raised: whether it asked the song's screen to draw again, and the text of each popup.
 	struct Shown {
@@ -2594,11 +2594,11 @@ describe root_view_readouts("the tempo and the song's key, shown by the scene on
 		return std::string{name.c_str()};
 	};
 	/// The arranger's song, the scene's root view its root.
-	const auto open_arranger = [](ar::ShimSide& side) {
+	const auto open_arranger = [](ar::AppSide& side) {
 		side.song = ar::SongKind::ARRANGED;
 		side.playing = false;
 		side.enter();
-		(void)side.frame(diff::kFirstFrameMs);
+		(void)side.frame(script::kFirstFrameMs);
 	};
 
 	it("shows both on the session's screen, with no popup", _ {
@@ -2615,7 +2615,7 @@ describe root_view_readouts("the tempo and the song's key, shown by the scene on
 
 	it("shows both on the arranger's song screen, with no popup", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		open_arranger(side);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(1);
@@ -2627,7 +2627,7 @@ describe root_view_readouts("the tempo and the song's key, shown by the scene on
 
 	it("shows the key on the arranger's screen and the tempo in a popup while an instance is held alone", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		open_arranger(side);
 		deluge::ui::test::root_input::pad(1, 0, 64);
 		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
@@ -2645,7 +2645,7 @@ describe root_view_readouts("the tempo and the song's key, shown by the scene on
 		// `origin/main:src/deluge/playback/playback_handler.cpp` `displayTempoBPM` takes the popup only when the UI
 		// mode is the hold alone, and a stutter adds a mode bit to it.
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		open_arranger(side);
 		deluge::ui::test::root_input::pad(1, 0, 64);
 		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Stuttering);
@@ -2715,7 +2715,7 @@ describe root_view_readouts("the tempo and the song's key, shown by the scene on
 // clang-format off
 describe root_view_tempo_turn("the tempo encoder's turn, through the UIs the shell hosts", $ {
 	namespace ar = deluge::ui::test::arranger;
-	namespace diff = deluge::ui::test::differential;
+	namespace script = deluge::ui::test::scene_steps;
 
 	const auto turn = [] { deluge::test::ShellDrive::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1); };
 	const auto timer_tick = [] { return currentSong->getTimePerTimerTickRounded(); };
@@ -2771,11 +2771,11 @@ describe root_view_tempo_turn("the tempo encoder's turn, through the UIs the she
 	// shown in a popup first, as on any screen that is not the song's.
 	it("shows the tempo in a popup and edits nothing on a turn while an arranger instance is held", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.song = ar::SongKind::ARRANGED;
 		side.playing = false;
 		side.enter();
-		(void)side.frame(diff::kFirstFrameMs);
+		(void)side.frame(script::kFirstFrameMs);
 		deluge::ui::test::root_input::pad(1, 0, 64);
 		deluge::ui::test::root_input::tick();
 		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);

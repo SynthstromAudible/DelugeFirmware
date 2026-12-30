@@ -35,7 +35,7 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -50,9 +50,9 @@ constexpr uint8_t kMuteColumn = 16;
 /// @brief A song of kind @p kind with the instrument clip scene open on it, fed one step at a time.
 struct Run {
 	ne::Rig rig;
-	cn::LiveSide live;
+	cn::AppSide live;
 	cn::Rows rows;
-	uint32_t at = diff::kFirstFrameMs;
+	uint32_t at = script::kFirstFrameMs;
 
 	explicit Run(ic::SongKind kind)
 	    : rig{ne::SongKind::SYNTH}, live{(ic::configure(rig, kind, false), rig)},
@@ -62,7 +62,7 @@ struct Run {
 
 	/// @brief Every step of @p steps, then a frame.
 	void play(const cn::Steps& steps) {
-		for (const diff::Step& step : steps.s) {
+		for (const script::Step& step : steps.s) {
 			at += 1;
 			live.feed(step, at);
 			at += step.wait_ms;

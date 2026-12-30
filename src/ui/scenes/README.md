@@ -764,7 +764,7 @@ answering the session or the arranger as its context (`deluge/ports/performance_
   view goes back (the peek: `deluge::ports::performance_opened_by_keyboard`); any KEYBOARD press ends the peek.
 * **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it.
 * **Its specs**: `performance_behaviour_spec.cpp` asserts its pads, rows and editing modes and the layout files it
-  reads, saves and loads, through its ports; `performance_differential_spec.cpp` asserts the sidebars beneath it, its
+  reads, saves and loads, through its ports; `performance_scene_spec.cpp` asserts the sidebars beneath it, its
   layout file's reader and undo following its columns, on its own shell and through the root view.
 
 ### The keyboard view (`keyboard/`)
@@ -826,7 +826,7 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
   LEDs of a held clip, not it.
 * **The code outside the view** calls `session_root.h`'s functions (rendering, the playback's layout reads, the MIDI
   learn and macros modes, the transitions).
-* **Its spec**, `session_differential_spec.cpp`, asserts the scene on its own shell and through the root view. Its
+* **Its spec**, `session_hosts_spec.cpp`, asserts the scene on its own shell and through the root view. Its
   differences from `main`: the song macros window shows
   a selected slot's kind at once, and a pending overdub's row shows dim red from the moment it is armed, where `main`
   redraws neither until its next draw.
@@ -943,7 +943,7 @@ note editor is the instrument clip's alone.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the root scene's pad claim
     (`RootScene::root_pad_claimed`), its affect-entire fact (`RootFacts::affect_entire`), and `Shell::grid_renders`
     (test observability).
-* **Its specs**: `tests/integration/ui/scenes/automation_differential_spec.cpp` asserts the scene, and
+* **Its specs**: `tests/integration/ui/scenes/automation_scene_spec.cpp` asserts the scene, and
   `velocity_edits_spec.cpp` covers the velocity editor's writes. Its differences from `main` are pinned by those specs.
 
 ### The waveform views

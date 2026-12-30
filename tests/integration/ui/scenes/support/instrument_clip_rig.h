@@ -3,7 +3,7 @@
 /// @brief The instrument clip view's rig: the clip note rig's songs plus a kit of sixteen rows, the
 ///        clip view's own state in each frame's model, and the notes a case recorded.
 ///
-/// A frame's model is the clip note rig's (`clip_note::LiveSide`: the song, the views' press and audition state, the
+/// A frame's model is the clip note rig's (`clip_note::AppSide`: the song, the views' press and audition state, the
 /// repaint digest, the LEDs), then the clip view's state (`view_digest`: scroll, scale mode, root and scale, each row's
 /// colour offset and kit row), then the notes the case has added to the clip so far (`note_log`), exact to the tick.
 
@@ -52,7 +52,7 @@
 
 namespace deluge::ui::test::instrument_clip {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace spec = deluge::ui::scenes::spec;
@@ -216,7 +216,7 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 
 /// @brief The model both sides of a compared case are read on, from the live song: the note-editing state
 ///        (`note_edit::ui_digest`), the clip view's state, the undo log's depth and the notes the case added. The
-///        repaint digest and the LEDs are legacy's own mechanisms and stay out.
+///        repaint digest and the LEDs stay out: the shell's frame and the flows hold them.
 [[nodiscard]] inline std::string compared_digest(const std::vector<NoteKey>& start) {
 	return ne::ui_digest() + " | " + view_digest() + std::format(" undo={}", ne::undo_steps()) + "\n"
 	       + note_log(start, clip_notes());
@@ -235,7 +235,7 @@ struct RunPopups {
 		if (!capture) {
 			return {};
 		}
-		std::string out = diff::popups_text(capture->events());
+		std::string out = script::popups_text(capture->events());
 		capture->clear();
 		return out;
 	}
@@ -244,26 +244,26 @@ struct RunPopups {
 /// @brief A frame taken while a UI is open over the clip (a browser, a menu), or another root is (the keyboard, the
 ///        automation view): its screen is that UI's on both sides, which its own specs compare, as the session
 ///        rig's are.
-inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
+inline void blank_ui_over_view(script::Frame& out, bool scene_over) {
 	if (scene_over || !deluge::ports::view::root_takes_input()
 	    || !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
 	    || deluge::app::ui_host().shell().stack().has_input_scene_above_root()) {
 		out.oled = session::kUiOverView;
 		out.pads = {};
 	}
-	// A pad animation (SESSION's collapse, an implode) owns the pads, as legacy's renderMainPads then draws nothing
+	// A pad animation (SESSION's collapse, an implode) owns the pads, and the view's own frame holds none
 	if (deluge::ui::scenes::spec::transition_leaving()) {
 		out.pads = {};
 	}
 }
 
-/// @brief The instrument clip view, the scene as the firmware hosts a root: the live views
-///        (`clip_note::LiveSide`) with the clip opened on the scene's root view on the firmware's shell, each step
-///        through legacy's hooks to the current UI, each frame the shell's, the model `compared_digest`.
-class ShimSide final : public diff::Side {
+/// @brief The instrument clip view, the scene as the app hosts a root: the app's side (`clip_note::AppSide`) with the
+///        clip opened on the scene's root view, each step pressed on the board, each frame the app's shell's, the
+///        model `compared_digest`.
+class AppSide final : public script::Side {
 public:
-	ShimSide(ne::Rig& rig, RunPopups& popups) : inner_(rig), popups_(popups) {}
-	~ShimSide() override {
+	AppSide(ne::Rig& rig, RunPopups& popups) : inner_(rig), popups_(popups) {}
+	~AppSide() override {
 		// The run's capture goes first: it was made over the captures the sides hold inside, which outlive it.
 		popups_.capture.reset();
 		deluge::app::take_down_uis();
@@ -272,8 +272,8 @@ public:
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
 	}
-	ShimSide(const ShimSide&) = delete;
-	ShimSide& operator=(const ShimSide&) = delete;
+	AppSide(const AppSide&) = delete;
+	AppSide& operator=(const AppSide&) = delete;
 
 	void enter() override {
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
@@ -282,22 +282,22 @@ public:
 		popups_.begin();
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
+	void feed(const script::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		if (deluge::app::ui_host().root_host().has_value()) {
 			// The main loop runs the root's graphics routine before it renders, the clock brought to the frame first.
-			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
+			inner_.feed(script::Step::turn(ne::kIdle, 0), at_ms);
 			deluge::app::root_frame();
 		}
-		// A row collapse draws a step on the shell's refresh; legacy's side draws one at every frame read, so the step
-		// due at this read is drawn
+		// A row collapse draws a step on the shell's refresh; a frame read draws the step due at the read, so frames
+		// taken between refreshes still move
 		if (deluge::ui::scenes::instrument_clip::instrument_clip_scene().collapsing(deluge::app::ui_host().now_ms())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		}
-		diff::Frame out = inner_.frame(at_ms);
+		script::Frame out = inner_.frame(at_ms);
 		// The shell took the steps on the frame's tick; a scroll or zoom slide they started (an undo's navigation among
-		// them) ends at once, the frame read again settled, as the legacy side's frames are drawn
+		// them) ends at once, the frame read again settled
 		if (auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene(); scene.sliding()) {
 			scene.finish_slides();
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
@@ -310,7 +310,7 @@ public:
 	}
 
 private:
-	cn::LiveSide inner_;
+	cn::AppSide inner_;
 	RunPopups& popups_;
 	std::vector<NoteKey> start_;
 };

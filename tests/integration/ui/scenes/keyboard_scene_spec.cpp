@@ -321,7 +321,7 @@ describe keyboard_scene("scenes/keyboard KeyboardScene's recording tick square",
 			deluge::ui::scenes::spec::PopupCapture capture{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
 			(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 64, .on = true}, ctx);
 			(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 0, .on = false}, ctx);
-			return deluge::ui::test::differential::popups_text(capture.events());
+			return deluge::ui::test::scene_steps::popups_text(capture.events());
 		};
 		expect(popups(true)).to_equal(std::string{"popup G#3\ncancel\n"});
 		expect(popups(false)).to_equal(std::string{"cancel\n"});

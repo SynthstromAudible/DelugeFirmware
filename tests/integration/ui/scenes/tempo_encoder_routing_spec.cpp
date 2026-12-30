@@ -26,10 +26,10 @@
 #include "support/spec_main.h"
 
 namespace ne = deluge::ui::test::note_edit;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
-using diff::Step;
+using script::Step;
 
 namespace {
 

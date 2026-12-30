@@ -436,7 +436,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	// --- the OLED page --------------------------------------------------------------------------
 
-	it("starts a name too wide to fit from its start each time the view opens, as legacy's side-scroller did", _ {
+	it("starts a name too wide to fit from its start each time the view opens, as main's side-scroller did", _ {
 		Rig r;
 		name_track(r, "A TRACK NAME FAR TOO WIDE");
 		name_clip(r, "AND A CLIP NAME FAR TOO WIDE TO FIT");

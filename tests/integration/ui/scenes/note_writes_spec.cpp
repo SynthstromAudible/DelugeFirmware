@@ -65,7 +65,7 @@
 import deluge.base.containers.fixed_vector;
 
 namespace bind = deluge::ui::scenes::bind;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::test::note_expression::expression_at;
 using deluge::ui::test::note_expression::kPressure;
@@ -75,7 +75,7 @@ namespace project = deluge::project;
 using deluge::ui::scenes::spec::RecordingNoteWrites;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
-using diff::Step;
+using script::Step;
 
 static_assert(bind::kMaxMovedNotes == deluge::ui::scenes::services::kMaxEditPresses,
               "a move answers as many notes as edit pads can be held");

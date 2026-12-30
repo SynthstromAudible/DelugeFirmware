@@ -399,10 +399,8 @@ UiEvent button_event(ButtonId b, bool on) {
 
 /// @brief A scene that counts what it was handed and claims everything, unless told not to.
 ///
-/// `claim` is what makes this rig able to stand in for both sides of legacy's dispatch: a UI that
-/// *overrides* `modEncoderAction`/`modButtonAction` (claim = true) and one that inherits `UI`'s
-/// base implementation and so drops through to `view` (claim = false, the router's `mod_knobs`
-/// step).
+/// `claim` makes it either a scene that takes the mod encoders and buttons itself (claim = true)
+/// or one that leaves them to the router's next step, `mod_knobs` (claim = false).
 class RecordingScene final : public Scene {
 public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }

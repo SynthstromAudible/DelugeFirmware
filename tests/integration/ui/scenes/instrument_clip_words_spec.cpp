@@ -1,5 +1,5 @@
 /// @file
-/// @brief The instrument clip scene's own words against the legacy view's, as main words them: the quantize and
+/// @brief The instrument clip scene's own words, as main words them: the quantize and
 /// humanize popups at every
 ///        amount and reach, as `appendQuantizeMode` and `commandQuantizeNotes` word them; the nudge and drum name
 ///        popups as the view writes them.
@@ -54,7 +54,7 @@ std::string legacy_amount(int8_t amount, LegacyMode mode) {
 
 // clang-format off
 describe instrument_clip_words("ui/scenes/instrument_clip words", $ {
-	it("words a quantize as it starts and at every amount, either reach, as the legacy view does", _ {
+	it("words a quantize as it starts and at every amount, either reach, as main's view does", _ {
 		for (const auto& [mode, reach] : {std::pair{LegacyMode::Quantize, services::QuantizeReach::Held},
 		                                  std::pair{LegacyMode::QuantizeAll, services::QuantizeReach::All}}) {
 			for (int8_t direction : {int8_t{-1}, int8_t{1}}) {
@@ -70,7 +70,7 @@ describe instrument_clip_words("ui/scenes/instrument_clip words", $ {
 		}
 	});
 
-	it("words a nudge as the legacy view does, one note or several", _ {
+	it("words a nudge as main's view does, one note or several", _ {
 		expect(ic::nudge_popup(true, 1).text).to_equal(std::string{"Nudged notes right"});
 		expect(ic::nudge_popup(true, -1).text).to_equal(std::string{"Nudged notes left"});
 		expect(ic::nudge_popup(false, 12).text).to_equal(std::string{"Note nudge: 12"});

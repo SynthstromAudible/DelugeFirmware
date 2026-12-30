@@ -43,7 +43,7 @@ import deluge.ui.gfx.color;
 
 using deluge::ui::gfx::Color;
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::shell::ButtonId;
 
@@ -61,11 +61,11 @@ constexpr uint32_t kSamplesPerMs = 44;
 /// @brief A case's steps: the clip's pad (the grid's section pad first), its animation run out, then SESSION tapped.
 ///        In the session the audio clip is the instrument clip's neighbour: the row above it, the track right of it;
 ///        the arranger has the one clip arranged at its start, its track on the bottom row.
-std::vector<diff::Step> case_steps(S start, bool audio) {
-	std::vector<diff::Step> s;
+std::vector<script::Step> case_steps(S start, bool audio) {
+	std::vector<script::Step> s;
 	const auto pad = [&](uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, false));
 	};
 	if (start == S::ARRANGER || start == S::ARRANGER_AUDIO) {
 		pad(4, 0);
@@ -77,9 +77,9 @@ std::vector<diff::Step> case_steps(S start, bool audio) {
 	else {
 		pad(3, audio ? 7 : 6);
 	}
-	s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(kWatchMs + 100));
-	s.push_back(diff::Step::press(ButtonId::Session, true));
-	s.push_back(diff::Step::press(ButtonId::Session, false));
+	s.push_back(script::Step::turn(ne::kIdle, 0).then_wait(kWatchMs + 100));
+	s.push_back(script::Step::press(ButtonId::Session, true));
+	s.push_back(script::Step::press(ButtonId::Session, false));
 	return s;
 }
 
@@ -113,14 +113,14 @@ std::string pads_text() {
 ///        pads watched as they change.
 struct Walk {
 	ne::Rig rig{K::SYNTH};
-	ne::LiveSide live{rig};
+	ne::AppSide live{rig};
 
 	/// @return The frames the pads show from the trigger on, each with the ms it first showed at; @p during, if given,
 	///         runs once the watch reaches @p during_ms.
-	std::string watch(const std::vector<diff::Step>& steps, size_t trigger, uint32_t during_ms = 0,
+	std::string watch(const std::vector<script::Step>& steps, size_t trigger, uint32_t during_ms = 0,
 	                  void (*during)() = nullptr) {
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)live.frame(at);
 		for (size_t i = 0; i < trigger; ++i) {
 			at += 1;
@@ -227,7 +227,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 					w.rig.opens_in = o;
 					w.rig.playing = false;
 					w.rig.prepare = nullptr;
-					const std::vector<diff::Step> steps = case_steps(start, false);
+					const std::vector<script::Step> steps = case_steps(start, false);
 					const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
 					const std::string open = w.watch(steps, t.open);
 					const std::string back = w.watch(steps, t.back);
@@ -245,7 +245,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 				w.rig.opens_in = O::INSTRUMENT_CLIP;
 				w.rig.playing = false;
 				w.rig.prepare = sample ? nullptr : &without_sample;
-				const std::vector<diff::Step> steps = case_steps(start, true);
+				const std::vector<script::Step> steps = case_steps(start, true);
 				const Triggers t = triggers(start, true);
 				const std::string open = w.watch(steps, t.open);
 				const std::string back = w.watch(steps, t.back);
@@ -260,7 +260,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 			w.rig.opens_in = O::INSTRUMENT_CLIP;
 			w.rig.playing = false;
 			w.rig.prepare = &audio_in_automation;
-			const std::vector<diff::Step> steps = case_steps(start, true);
+			const std::vector<script::Step> steps = case_steps(start, true);
 			const Triggers t = triggers(start, false);
 			const std::string open = w.watch(steps, t.open);
 			const std::string back = w.watch(steps, t.back);
@@ -280,7 +280,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 				w.rig.opens_in = o;
 				w.rig.playing = false;
 				w.rig.prepare = nullptr;
-				const std::vector<diff::Step> steps = case_steps(S::ARRANGER, false);
+				const std::vector<script::Step> steps = case_steps(S::ARRANGER, false);
 				const Triggers t = triggers(S::ARRANGER, o == O::INSTRUMENT_CLIP);
 				const std::string open = w.watch(steps, t.open);
 				const std::string back = w.watch(steps, t.back);
@@ -295,7 +295,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 			w.rig.opens_in = O::INSTRUMENT_CLIP;
 			w.rig.playing = false;
 			w.rig.prepare = automation ? &audio_in_automation : nullptr;
-			const std::vector<diff::Step> steps = case_steps(S::ARRANGER_AUDIO, true);
+			const std::vector<script::Step> steps = case_steps(S::ARRANGER_AUDIO, true);
 			const Triggers t = triggers(S::ARRANGER_AUDIO, !automation);
 			const std::string open = w.watch(steps, t.open);
 			const std::string back = w.watch(steps, t.back);
@@ -311,7 +311,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 		w.rig.start = S::SESSION_ROWS;
 		w.rig.opens_in = O::INSTRUMENT_CLIP;
 		w.rig.playing = false;
-		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		const std::vector<script::Step> steps = case_steps(S::SESSION_ROWS, false);
 		const std::string walked = w.watch(steps, triggers(S::SESSION_ROWS, true).open, 50,
 		                                   [] { deluge::ui::scenes::spec::stage({}); });
 		expect(landing(walked)).to_equal(std::string{"landed on session, mode 0, done\n"});
@@ -323,7 +323,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 		w.rig.start = S::ARRANGER;
 		w.rig.opens_in = O::INSTRUMENT_CLIP;
 		w.rig.playing = false;
-		const std::vector<diff::Step> steps = case_steps(S::ARRANGER, false);
+		const std::vector<script::Step> steps = case_steps(S::ARRANGER, false);
 		const Triggers t = triggers(S::ARRANGER, true);
 		(void)w.watch(steps, t.open);
 		const std::string faded = w.watch(steps, t.back);

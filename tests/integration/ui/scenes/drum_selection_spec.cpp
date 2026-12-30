@@ -23,7 +23,7 @@
 
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -65,7 +65,7 @@ struct SelectKitRowGuard {
 /// @brief The kit song with the clip view open.
 struct KitView {
 	ne::Rig rig{ne::SongKind::KIT};
-	cn::LiveSide live{rig};
+	cn::AppSide live{rig};
 	KitView() {
 		ic::configure(rig, ic::SongKind::KIT, false);
 		live.enter();

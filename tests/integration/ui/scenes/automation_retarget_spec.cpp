@@ -520,7 +520,7 @@ deluge::ui::test::root_input::gold(1, 8);
 		expect(fx.clip->yScroll).to_equal(moved);
 	});
 });
-describe automation_sound_menu("the legacy views see the menu scene as the sound menu", $ {
+describe automation_sound_menu("the root views see the menu scene as the sound menu", $ {
 	it("reads the menu scene over the automation view as the open sound menu, and not once it is gone", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);

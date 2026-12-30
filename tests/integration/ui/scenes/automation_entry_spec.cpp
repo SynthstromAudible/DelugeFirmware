@@ -1,6 +1,6 @@
 /// @file
 /// @brief `bind::RootViews::to_automation(AutomationEntry)` and `to_instrument_clip()` through the host, each compared
-///        with the legacy view's own gesture on a copy of the song (`ne::TwinRun`); and the automation view's param
+///        with the view's own gesture on a copy of the song (`ne::TwinRun`); and the automation view's param
 ///        editor going back to its overview inside the kit's drum change, whoever changed the drum.
 ///
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`). The kit song's three drums are on
@@ -64,12 +64,12 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::scenes::bind::AutomationEntry;
 using deluge::ui::scenes::bind::ShortcutPad;
 using deluge::ui::shell::ButtonId;
-using diff::Step;
+using script::Step;
 
 namespace {
 
@@ -98,7 +98,7 @@ std::string entry_state() {
 }
 
 /// @brief The pads and the display at `kFrameMs`, which one run of a twin compares with the other's.
-diff::Frame frame_of(ne::TwinRun& run) {
+script::Frame frame_of(ne::TwinRun& run) {
 	return run.live.frame(kFrameMs);
 }
 

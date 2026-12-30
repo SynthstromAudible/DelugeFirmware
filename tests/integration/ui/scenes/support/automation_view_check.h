@@ -43,7 +43,7 @@ import deluge.ui.gfx.oled.canvas;
 namespace deluge::ui::test::automation_view {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 
 /// @brief The knob positions at which a row lights, from the bottom row up, for a param and a cable's depth
 ///        (`main`'s editor_layout/mod_controllable.cpp tables).
@@ -121,14 +121,14 @@ inline std::array<int32_t, 16> steps(const ShownLane& lane, int32_t first_column
 ///        the overview's white.
 enum class PadLook : uint8_t { Off, Grey, Dim, Bright, Cursor, White };
 
-inline PadLook look_of(diff::Frame::Rgb c) {
-	if (c == diff::Frame::Rgb{0, 0, 0}) {
+inline PadLook look_of(script::Frame::Rgb c) {
+	if (c == script::Frame::Rgb{0, 0, 0}) {
 		return PadLook::Off;
 	}
-	if (c == diff::Frame::Rgb{7, 7, 7}) {
+	if (c == script::Frame::Rgb{7, 7, 7}) {
 		return PadLook::Grey;
 	}
-	if (c == diff::Frame::Rgb{130, 120, 130}) {
+	if (c == script::Frame::Rgb{130, 120, 130}) {
 		return PadLook::White;
 	}
 	// The tail colours peak at 53, the cursor's at 111 and the bright ones at 146 or more.
@@ -173,7 +173,7 @@ inline PadLook expected_look(Row row, bool cursor, bool automated) {
 	return automated ? PadLook::Bright : PadLook::Dim;
 }
 
-inline std::string grid_misrendered(const ShownLane& lane, const diff::Frame& frame,
+inline std::string grid_misrendered(const ShownLane& lane, const script::Frame& frame,
                                     const std::vector<int32_t>& cursors) {
 	std::string wrong;
 	for (int32_t x = 0; x < 16; ++x) {
@@ -319,7 +319,7 @@ inline std::string name_misrendered(const char* name) {
 /// @brief What the param editor shows wrongly of its lane in @p frame, the last frame read: empty if nothing. @p shown
 ///        the pads whose value the screen and the rings show (none for the value now, one at its middle, two as a
 ///        range); @p cursors the pads pad selection's cursor is on.
-inline std::string misrendered(const diff::Frame& frame, const std::vector<int32_t>& shown,
+inline std::string misrendered(const script::Frame& frame, const std::vector<int32_t>& shown,
                                const std::vector<int32_t>& cursors) {
 	const std::optional<ShownLane> lane = shown_lane();
 	if (!lane) {
@@ -332,7 +332,7 @@ inline std::string misrendered(const diff::Frame& frame, const std::vector<int32
 
 /// @brief What the overview shows wrongly of which params hold automation: each of @p automated's pads, and no other,
 ///        white (`main`'s `overviewMisrendered`).
-inline std::string overview_misrendered(const diff::Frame& frame,
+inline std::string overview_misrendered(const script::Frame& frame,
                                         const std::vector<std::array<int32_t, 2>>& automated) {
 	std::string wrong;
 	for (int32_t x = 0; x < 16; ++x) {

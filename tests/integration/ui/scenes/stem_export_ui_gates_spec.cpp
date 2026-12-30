@@ -43,7 +43,7 @@
 
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using deluge::ui::shell::ButtonId;
 
 namespace {
@@ -52,7 +52,7 @@ namespace {
 ///        exit acts on. Restores the channel and method at its end.
 struct TransposeClip {
 	ne::Rig rig{ne::SongKind::MIDI};
-	cn::LiveSide live{rig};
+	cn::AppSide live{rig};
 	InstrumentClip* clip = nullptr;
 	NonAudioInstrument* midi = nullptr;
 	int32_t channel = 0;
@@ -167,7 +167,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 
 		it("counts in a PLAY from the clip's idle root when the song asks for a count-in", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
-			cn::LiveSide live{rig};
+			cn::AppSide live{rig};
 			live.enter();
 			const CountIn count_in{1};
 			playbackHandler.recording = RecordingMode::NORMAL;
@@ -179,7 +179,7 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 
 		it("starts an export's playback with no count-in, whatever count-in the song asks for", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
-			cn::LiveSide live{rig};
+			cn::AppSide live{rig};
 			live.enter();
 			const CountIn count_in{1};
 			const deluge::ui::test::StemExportGuard guard;
@@ -193,12 +193,12 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 
 		it("leaves the knobs' section alone on a mod button during a record count-in", _ {
 			ne::Rig rig{ne::SongKind::SYNTH};
-			cn::LiveSide live{rig};
+			cn::AppSide live{rig};
 			live.enter();
-			uint32_t at = diff::kFirstFrameMs;
+			uint32_t at = script::kFirstFrameMs;
 			const auto press = [&](ButtonId b) {
-				live.feed(diff::Step::press(b, true), ++at);
-				live.feed(diff::Step::press(b, false), ++at);
+				live.feed(script::Step::press(b, true), ++at);
+				live.feed(script::Step::press(b, false), ++at);
 			};
 			press(ButtonId::Mod2);
 			expect(deluge::ports::knob_mode()).to_equal(2, "the control: a mod button picks its section");

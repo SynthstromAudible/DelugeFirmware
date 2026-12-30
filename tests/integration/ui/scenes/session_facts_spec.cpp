@@ -40,7 +40,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ss = deluge::ui::test::session;
 using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::SessionClipFact;
@@ -137,24 +137,24 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		expect(facts.row_image(clips[0].clip).waveform.has_value()).to_be_false();
 	});
 
-	it("reads a launch the legacy view makes on its next read", _ {
+	it("reads a launch the view makes through the app on its next read", _ {
 		ss::Rig rig;
 		g_rig = &rig;
 		g_playing = false;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		ss::ShimSide legacy{enter_eight_clips, popups};
-		legacy.enter();
+		ss::AppSide app{enter_eight_clips, popups};
+		app.enter();
 		const SessionFacts& facts = deluge::ports::session_facts();
 		expect(facts.clips()[7].active).to_equal(true);
-		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
-		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
+		app.feed(script::Step::pad(16, 7, true), script::kFirstFrameMs + 1);
+		app.feed(script::Step::pad(16, 7, false), script::kFirstFrameMs + 2);
 		expect(facts.clips()[7].active).to_equal(false);
 		expect(facts.launch_countdown().has_value()).to_equal(false);
 
 		g_playing = true;
-		legacy.enter();
-		legacy.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
-		legacy.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
+		app.enter();
+		app.feed(script::Step::pad(16, 7, true), script::kFirstFrameMs + 1);
+		app.feed(script::Step::pad(16, 7, false), script::kFirstFrameMs + 2);
 		expect(facts.clips()[7].armed).to_equal(true);
 		expect(facts.launch_countdown().has_value()).to_equal(true);
 		expect(facts.launch_countdown().value_or(0)).to_be_greater_than(0);
@@ -162,7 +162,7 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		g_rig = nullptr;
 	});
 
-	it("lays the grid's tracks out as legacy's grid does and finds a track's clip in a section", _ {
+	it("lays the grid's tracks out as main's grid does and finds a track's clip in a section", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		const SessionFacts& facts = deluge::ports::session_facts();
 		const auto tracks = facts.grid_tracks();
@@ -214,13 +214,13 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		for (const UnnamedChannels& round : rounds) {
 			g_channels = round;
 			scene.enter();
-			scene.feed(diff::Step::pad(0, 5, true), diff::kFirstFrameMs + 1);
+			scene.feed(script::Step::pad(0, 5, true), script::kFirstFrameMs + 1);
 			seen += held_name() + " / ";
-			scene.feed(diff::Step::pad(0, 5, false), diff::kFirstFrameMs + 2);
+			scene.feed(script::Step::pad(0, 5, false), script::kFirstFrameMs + 2);
 			scene.enter();
-			scene.feed(diff::Step::pad(0, 6, true), diff::kFirstFrameMs + 1);
+			scene.feed(script::Step::pad(0, 6, true), script::kFirstFrameMs + 1);
 			seen += held_name() + "; ";
-			scene.feed(diff::Step::pad(0, 6, false), diff::kFirstFrameMs + 2);
+			scene.feed(script::Step::pad(0, 6, false), script::kFirstFrameMs + 2);
 		}
 		expect(seen).to_equal(std::string{"1 / 1; 1A / 2; 16C / 1 and 2; 0 / 1; Lower / 1; Upper / 1; Transpose / 1; "});
 		g_channels = {};
@@ -236,13 +236,13 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		for (const AudioOutputMode mode : {AudioOutputMode::player, AudioOutputMode::sampler, AudioOutputMode::looper}) {
 			g_audio_mode = mode;
 			scene.enter();
-			scene.feed(diff::Step::pad(0, 7, true), diff::kFirstFrameMs + 1);
+			scene.feed(script::Step::pad(0, 7, true), script::kFirstFrameMs + 1);
 			const deluge::ui::views::oled::SessionMain screen =
 			    deluge::ui::scenes::session::session_scene().present_oled();
 			const auto* const names = std::get_if<deluge::ui::views::oled::ClipNameScreen>(&screen);
 			seen += names != nullptr ? std::string{names->type_text} : std::string{"not the names"};
 			seen += "; ";
-			scene.feed(diff::Step::pad(0, 7, false), diff::kFirstFrameMs + 2);
+			scene.feed(script::Step::pad(0, 7, false), script::kFirstFrameMs + 2);
 		}
 		expect(seen).to_equal(std::string{"Audio Player; Audio Sampler; Audio Looper; "});
 		g_audio_mode = AudioOutputMode::player;

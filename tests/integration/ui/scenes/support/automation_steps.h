@@ -57,7 +57,7 @@
 
 namespace deluge::ui::test::automation_steps {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace am = deluge::ui::test::automation;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
@@ -69,31 +69,31 @@ using K = am::SongKind;
 
 /// @brief Builds a case's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& tap(ButtonId b) { return hold(b).release(b); }
 	Steps& hold(ButtonId b) {
-		s.push_back(diff::Step::press(b, true));
+		s.push_back(script::Step::press(b, true));
 		return *this;
 	}
 	Steps& release(ButtonId b) {
-		s.push_back(diff::Step::press(b, false));
+		s.push_back(script::Step::press(b, false));
 		return *this;
 	}
 	/// @brief @p held down, @p b tapped, @p held up.
 	Steps& chord(ButtonId held, ButtonId b) { return hold(held).tap(b).release(held); }
 	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	/// @brief SHIFT held while pad (@p x, @p y) is tapped.
 	Steps& shift_pad(uint8_t x, uint8_t y) { return hold(ButtonId::Shift).pad(x, y).release(ButtonId::Shift); }
 	Steps& turn(EncoderRole role, int8_t detents) {
-		s.push_back(diff::Step::turn(role, detents));
+		s.push_back(script::Step::turn(role, detents));
 		return *this;
 	}
 	/// @brief The last step's frame read @p ms later: a hold's timer, an animation's end.
@@ -103,7 +103,7 @@ struct Steps {
 	}
 	/// @brief A step that presses nothing (`note_edit::kIdle`), its frame read @p ms later.
 	Steps& idle(uint16_t ms) {
-		s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(ms));
+		s.push_back(script::Step::turn(ne::kIdle, 0).then_wait(ms));
 		return *this;
 	}
 	Steps& then(const Steps& more) {

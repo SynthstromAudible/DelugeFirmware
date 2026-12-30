@@ -34,7 +34,7 @@ import deluge.ui.gfx.color;
 
 using deluge::ui::gfx::Color;
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -58,14 +58,14 @@ enum class Group : uint8_t {
 
 /// @brief Builds a case's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 };
@@ -82,7 +82,7 @@ void audio_on_automation() {
 } // namespace
 
 // clang-format off
-describe note_edit_differential("scenes/note editing: the live clip and automation views' transitions", $ {
+describe note_edit_transitions("scenes/note editing: the live clip and automation views' transitions", $ {
 
 	// The explode is the destination's: the automation view's pads gathered into the clip's grid square, not the
 	// one-square waveform explode an audio clip opened in its own view plays.
@@ -99,24 +99,24 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 			return out;
 		};
 		ne::Rig rig{ne::SongKind::SYNTH};
-		ne::LiveSide live{rig};
+		ne::AppSide live{rig};
 		rig.start = ne::Start::SESSION_GRID;
 		rig.prepare = audio_on_automation;
 		live.enter();
-		const std::vector<diff::Step> steps = Steps{}.pad(17, 6).pad(1, 7).s;
-		uint32_t at = diff::kFirstFrameMs;
-		for (const diff::Step& step : steps) {
+		const std::vector<script::Step> steps = Steps{}.pad(17, 6).pad(1, 7).s;
+		uint32_t at = script::kFirstFrameMs;
+		for (const script::Step& step : steps) {
 			at += 1;
 			live.feed(step, at);
 		}
 		using Kind = deluge::ui::scenes::services::ClipTransitionSpec::Kind;
 		expect(deluge::ui::scenes::services::clip_transition().spec().kind).to_equal(Kind::Explode);
 		// The explode's first frame: the automation view's pads gathered into the clip's square.
-		const diff::Frame first = live.frame(at);
+		const script::Frame first = live.frame(at);
 		std::string shown;
 		for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {
-				const diff::Frame::Rgb& c = first.pads[y][x];
+				const script::Frame::Rgb& c = first.pads[y][x];
 				shown += std::format("{}{:02x}{:02x}{:02x}", x == 0 ? "" : " ", c.r, c.g, c.b);
 			}
 			shown += '\n';
@@ -127,4 +127,4 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 });
 // clang-format on
 
-DELUGE_SPEC(note_edit_differential_spec, note_edit_differential)
+DELUGE_SPEC(note_edit_transitions_spec, note_edit_transitions)

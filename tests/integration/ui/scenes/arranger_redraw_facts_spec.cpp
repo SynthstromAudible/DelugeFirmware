@@ -73,7 +73,7 @@ DirtySet only(Dirty fact) {
 describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 	it("ends the hold it was in when a take makes a new output", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -86,7 +86,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("ends the stutter the knobs hold, with the hold, when a take makes a new output", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -100,7 +100,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 	it("points the knobs at the held track again when its row may play another clip", _ {
 		for (const Dirty fact : {Dirty::ActiveClipChanged, Dirty::OutputChanged}) {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			hand.down(kAudition, 1);
@@ -120,7 +120,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("leaves the stutter alone when the change makes no new track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		FakedPorts faked{true};
 		scene().on_model_changed(only(Dirty::OutputChanged));
@@ -129,7 +129,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("leaves the hold and the stutter to the UI over the view", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -143,7 +143,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("keeps the hold through a change to the output that makes no new track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -154,7 +154,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("reads its rows again from the row scroll an undo puts back", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		currentSong->persistentView.arrangementYScroll = -2;
 		scene().on_model_changed(only(Dirty::GridMain));

@@ -76,7 +76,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace fx = deluge::ui::scenes::spec;
@@ -142,7 +142,7 @@ constexpr const char* kResonancePasted =
 ///        routed as the button routine routes them, the popups recorded.
 struct KnobRun {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	cn::LiveSide live{rig};
+	cn::AppSide live{rig};
 	uint32_t at_ms = 0;
 	std::optional<fx::PopupCapture> capture;
 
@@ -152,7 +152,7 @@ struct KnobRun {
 	}
 	/// @brief @p steps fed, each 20 ms after the one before, a frame read after each.
 	void feed(const Steps& steps) {
-		for (const diff::Step& step : steps.s) {
+		for (const script::Step& step : steps.s) {
 			at_ms += 20;
 			live.feed(step, at_ms);
 			at_ms += step.wait_ms;

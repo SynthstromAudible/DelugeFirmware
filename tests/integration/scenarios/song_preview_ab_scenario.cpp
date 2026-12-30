@@ -1973,7 +1973,7 @@ void runAcquireTick() {
 		// release was injected), so the held mode being set proves beginHoldingClipPress() actually ran
 		// after the acquisition.
 		// Whether the landed clip is held is the session scene's (its pending track), which
-		// session_differential_spec checks against legacy's frozen frames.
+		// session_hosts_spec checks against legacy's frozen frames.
 		g_acquireStep = AcquireStep::SessionNavigate;
 		break;
 	}
@@ -2058,7 +2058,7 @@ void runAcquireTick() {
 		// it. A completion that re-read gridFirstPressedX/Y would have taken the released branch and
 		// left currentUIMode (`origin/main:src/deluge/gui/ui/ui.h`) alone.
 		// Whether the landed clip is held is the session scene's (its pending grid track), which
-		// session_differential_spec checks against legacy's frozen frames.
+		// session_hosts_spec checks against legacy's frozen frames.
 		g_acquireStep = AcquireStep::ViewNewInstrument;
 		break;
 	}

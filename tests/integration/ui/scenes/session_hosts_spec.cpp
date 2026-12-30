@@ -35,7 +35,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ss = deluge::ui::test::session;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -48,26 +48,26 @@ enum class Mode : uint8_t { None, MenuLearn, MenuLearnGrid, Macros };
 
 /// @brief Builds a case's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& hold(ButtonId b) {
-		s.push_back(diff::Step::press(b, true));
+		s.push_back(script::Step::press(b, true));
 		return *this;
 	}
 	Steps& release(ButtonId b) {
-		s.push_back(diff::Step::press(b, false));
+		s.push_back(script::Step::press(b, false));
 		return *this;
 	}
 	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	Steps& turn(EncoderRole role, int8_t detents) {
-		s.push_back(diff::Step::turn(role, detents));
+		s.push_back(script::Step::turn(role, detents));
 		return *this;
 	}
 	/// @brief SESSION held while SELECT turns @p detents: the other layout.
@@ -85,7 +85,7 @@ bool g_playing = false;
 void (*g_prepare)() = nullptr;
 
 /// @brief The view's entry for every case: a fresh song of the case's kind, playing if the run plays.
-void enter_legacy_view() {
+void enter_case_view() {
 	g_rig->reseed(g_song);
 	if (g_prepare != nullptr) {
 		g_prepare();
@@ -153,7 +153,7 @@ std::vector<Exit> mode_exits() {
 };
 }
 
-describe session_differential("scenes/session SessionScene on its shell and through its root view", $ {
+describe session_hosts("scenes/session SessionScene on its shell and through its root view", $ {
 	write_presets_once();
 
 	it("reaches the grid layout when SESSION is held and SELECT turned, on its own shell and through the root view", _ {
@@ -162,13 +162,13 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		ss::SceneSide scene{enter_legacy_view, popups};
-		ss::ShimSide shim{enter_legacy_view, popups};
-		const std::vector<diff::Step> to_grid = Steps{}.layout().s;
-		for (diff::Side* side : {static_cast<diff::Side*>(&scene), static_cast<diff::Side*>(&shim)}) {
+		ss::SceneSide scene{enter_case_view, popups};
+		ss::AppSide shim{enter_case_view, popups};
+		const std::vector<script::Step> to_grid = Steps{}.layout().s;
+		for (script::Side* side : {static_cast<script::Side*>(&scene), static_cast<script::Side*>(&shim)}) {
 			side->enter();
-			uint32_t at = diff::kFirstFrameMs;
-			for (const diff::Step& step : to_grid) {
+			uint32_t at = script::kFirstFrameMs;
+			for (const script::Step& step : to_grid) {
 				side->feed(step, ++at);
 			}
 			expect(side->frame(at).model).to_contain("layout=1");
@@ -194,21 +194,21 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		ss::ShimSide side{enter_legacy_view, popups};
+		ss::AppSide side{enter_case_view, popups};
 		g_playing = false;
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
 		Clip* const clip = currentSong->live.clips.session_clips[0];
 		expect(clip->muteMIDICommand.containsSomething()).to_be_false("nothing learned yet");
-		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
-		side.feed(diff::Step::pad(16, 0, true), ++at);
+		side.feed(script::Step::press(ButtonId::Learn, true), ++at);
+		side.feed(script::Step::pad(16, 0, true), ++at);
 		(void)side.frame(at += 100);
 		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), deluge::midi::Kind::NoteOn, 1, 60, 100))
 		    .to_be_true("the learn took it");
 		expect(clip->muteMIDICommand.containsSomething()).to_be_true("the clip's launch learned");
-		side.feed(diff::Step::pad(16, 0, false), ++at);
-		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
+		side.feed(script::Step::pad(16, 0, false), ++at);
+		side.feed(script::Step::press(ButtonId::Learn, false), ++at);
 		(void)side.frame(at += 100);
 		g_rig = nullptr;
 	});
@@ -219,24 +219,24 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 		g_rig = &rig;
 		g_song = ss::SongKind::EightClips;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		ss::ShimSide side{enter_legacy_view, popups};
+		ss::AppSide side{enter_case_view, popups};
 		g_playing = false;
 		side.enter();
-		const diff::Frame stopped = side.frame(diff::kFirstFrameMs);
-		side.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
-		side.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
-		const diff::Frame toggled = side.frame(diff::kFirstFrameMs + 2);
+		const script::Frame stopped = side.frame(script::kFirstFrameMs);
+		side.feed(script::Step::pad(16, 7, true), script::kFirstFrameMs + 1);
+		side.feed(script::Step::pad(16, 7, false), script::kFirstFrameMs + 2);
+		const script::Frame toggled = side.frame(script::kFirstFrameMs + 2);
 		// The pad's row is the eight-clip song's last clip, its audio clip.
 		expect(stopped.model).to_contain(" 7aA----/0/0 ");
 		expect(toggled.model).to_contain(" 7a-----/0/0 ");
-		expect(diff::describe_pads(toggled)).not_().to_equal(diff::describe_pads(stopped));
+		expect(script::describe_pads(toggled)).not_().to_equal(script::describe_pads(stopped));
 
 		g_playing = true;
 		side.enter();
-		(void)side.frame(diff::kFirstFrameMs);
-		side.feed(diff::Step::pad(16, 7, true), diff::kFirstFrameMs + 1);
-		side.feed(diff::Step::pad(16, 7, false), diff::kFirstFrameMs + 2);
-		const diff::Frame armed = side.frame(diff::kFirstFrameMs + 2);
+		(void)side.frame(script::kFirstFrameMs);
+		side.feed(script::Step::pad(16, 7, true), script::kFirstFrameMs + 1);
+		side.feed(script::Step::pad(16, 7, false), script::kFirstFrameMs + 2);
+		const script::Frame armed = side.frame(script::kFirstFrameMs + 2);
 		expect(armed.model).to_contain(" 7aAo---/0/0 ");
 		expect(armed.model).not_().to_contain("queued=0 ");
 		g_playing = false;
@@ -250,12 +250,12 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 		g_song = ss::SongKind::EightClips;
 		g_playing = false;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		ss::ShimSide side{enter_legacy_view, popups};
+		ss::AppSide side{enter_case_view, popups};
 		side.enter();
-		const diff::Frame rest = side.frame(diff::kFirstFrameMs);
-		side.feed(diff::Step::pad(17, 5, true), diff::kFirstFrameMs + 1);
-		const diff::Frame pressed = side.frame(diff::kFirstFrameMs + 1);
-		const diff::Frame held = side.frame(diff::kFirstFrameMs + 400);
+		const script::Frame rest = side.frame(script::kFirstFrameMs);
+		side.feed(script::Step::pad(17, 5, true), script::kFirstFrameMs + 1);
+		const script::Frame pressed = side.frame(script::kFirstFrameMs + 1);
+		const script::Frame held = side.frame(script::kFirstFrameMs + 400);
 		expect(pressed.popups).to_equal(rest.popups);
 		expect(held.popups).to_equal(std::string{"popup Repeats: infinite\n"});
 		g_rig = nullptr;
@@ -263,4 +263,4 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 });
 // clang-format on
 
-DELUGE_SPEC(session_differential_spec, session_differential)
+DELUGE_SPEC(session_hosts_spec, session_hosts)

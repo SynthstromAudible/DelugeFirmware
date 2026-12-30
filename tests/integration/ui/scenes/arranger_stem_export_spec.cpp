@@ -56,7 +56,7 @@ struct ExportPorts {
 describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 	it("reads its rows again from the scroll the export left, when the export ends", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		ExportPorts p;
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
@@ -77,7 +77,7 @@ describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 	it("ends the SAVE hold when SAVE and RECORD start the export, so the release opens no save browser", _ {
 		using deluge::ui::scenes::services::GlobalControls;
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		ExportPorts p;
 		GlobalControls& controls = deluge::gui::ui::sharedGlobalControls();

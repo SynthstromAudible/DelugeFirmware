@@ -84,7 +84,7 @@
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
@@ -110,31 +110,31 @@ constexpr uint8_t kCableY = 2;
 /// @brief A live run into the automation view, opened on the overview in its context.
 struct ViewRun {
 	am::Rig rig;
-	am::ShimSide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
-	diff::Frame last;
+	am::AppSide side{rig};
+	uint32_t at_ms = script::kFirstFrameMs;
+	script::Frame last;
 
 	explicit ViewRun(K kind) : rig(kind) {
 		side.enter();
 		last = side.frame(at_ms);
 	}
-	void step(const diff::Step& step) {
+	void step(const script::Step& step) {
 		at_ms += 1;
 		side.feed(step, at_ms);
 		at_ms += step.wait_ms;
 		last = side.frame(at_ms);
 	}
 	void pad(uint8_t x, uint8_t y) {
-		step(diff::Step::pad(x, y, true));
-		step(diff::Step::pad(x, y, false));
+		step(script::Step::pad(x, y, true));
+		step(script::Step::pad(x, y, false));
 	}
-	void select(int8_t detents) { step(diff::Step::turn(EncoderRole::Select, detents)); }
+	void select(int8_t detents) { step(script::Step::turn(EncoderRole::Select, detents)); }
 	/// @brief SHIFT + CLIP: back to the overview.
 	void to_overview() {
-		step(diff::Step::press(ButtonId::Shift, true));
-		step(diff::Step::press(ButtonId::Clip, true));
-		step(diff::Step::press(ButtonId::Clip, false));
-		step(diff::Step::press(ButtonId::Shift, false));
+		step(script::Step::press(ButtonId::Shift, true));
+		step(script::Step::press(ButtonId::Clip, true));
+		step(script::Step::press(ButtonId::Clip, false));
+		step(script::Step::press(ButtonId::Shift, false));
 	}
 	/// @brief Into the editor on the context's first param (the low-pass filter's pad, or a CV clip's first
 	///        expression param by the select encoder), a pad written, back to the overview.

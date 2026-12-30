@@ -42,7 +42,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ss = deluge::ui::test::session;
 namespace ar = deluge::ui::test::arranger;
 using deluge::project::ClipAddress;
@@ -68,14 +68,14 @@ ClipAddress clip_at(int32_t index) {
 /// @brief One legacy press and the port call that stands for it.
 struct Pair {
 	std::string name;
-	std::vector<diff::Step> legacy;
+	std::vector<script::Step> legacy;
 	std::function<void(deluge::ui::scenes::bind::LaunchActions&)> port;
 	bool acts_stopped = true; ///< legacy's press changes the song or the log with the song stopped
 	bool acts_playing = true; ///< and with it playing
 };
 
 std::vector<Pair> pairs() {
-	using diff::Step;
+	using script::Step;
 	auto& p = Step::pad;
 	return {
 	    {"tap", {p(16, 7, true), p(16, 7, false)}, [](auto& a) { a.toggle(clip_at(7), false); }},
@@ -106,11 +106,11 @@ std::vector<Pair> pairs() {
 }
 
 /// @brief The launch log and the song after @p steps fed to the session view, a frame (its tick) after each.
-std::string legacy_after(ss::ShimSide& legacy, const std::vector<diff::Step>& steps) {
+std::string legacy_after(ss::AppSide& legacy, const std::vector<script::Step>& steps) {
 	legacy.enter();
-	uint32_t at = diff::kFirstFrameMs;
+	uint32_t at = script::kFirstFrameMs;
 	(void)legacy.frame(at);
-	for (const diff::Step& s : steps) {
+	for (const script::Step& s : steps) {
 		legacy.feed(s, ++at);
 		(void)legacy.frame(at); // a frame after each step, as the differential reads them
 	}
@@ -143,7 +143,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 		ss::Rig rig;
 		g_rig = &rig;
 		deluge::ui::scenes::spec::PopupCapture popups;
-		ss::ShimSide legacy{enter_eight_clips, popups};
+		ss::AppSide legacy{enter_eight_clips, popups};
 		for (const bool playing : {false, true}) {
 			g_playing = playing;
 			for (const Pair& pair : pairs()) {
@@ -166,7 +166,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 		// launch tick a device bench would time is out of reach here. What the shell itself adds under load is pinned: a
 		// claimed status pad goes live at the press unless input is already waiting in the tick, when it is routed at
 		// the frame instead (`Shell::live_pad_open`). Both must leave the same launch, stopped and playing, plain and
-		// with SHIFT (the immediate launch). The press going live at once is legacy's, by `session_differential_spec`.
+		// with SHIFT (the immediate launch). The press going live at once is legacy's, by `session_hosts_spec`.
 		const auto log_after = [](bool playing, bool shift, bool behind_another) {
 			deluge::ui::test::session::Rig r{ss::SongKind::EightClips};
 			if (playing) {
@@ -213,10 +213,10 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 		// arranger once, as written): the kit stops and resumes; the synth's solo stops every other track, and its
 		// end resumes each one whose instance is under the playhead.
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		live.playing = true;
 		live.enter();
-		(void)live.frame(diff::kFirstFrameMs + 200);
+		(void)live.frame(script::kFirstFrameMs + 200);
 		const auto clips = [] {
 			std::string out;
 			for (const Output* output = currentSong->live.media.first_output; output != nullptr;
@@ -245,7 +245,7 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 
 	it("leaves no track soloing after a solo twice, stopped and playing", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		auto& launch = deluge::ports::launch_actions();
 		for (const bool playing : {false, true}) {
 			live.playing = playing;

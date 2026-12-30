@@ -73,7 +73,7 @@ import deluge.ui.gfx.palette;
 
 using deluge::ui::gfx::Color;
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace perf = deluge::ui::test::performance;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -82,54 +82,54 @@ namespace {
 
 /// @brief Builds a case's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& tap(ButtonId b) {
-		s.push_back(diff::Step::press(b, true));
-		s.push_back(diff::Step::press(b, false));
+		s.push_back(script::Step::press(b, true));
+		s.push_back(script::Step::press(b, false));
 		return *this;
 	}
 	/// @brief @p held down, @p b tapped, @p held up.
 	Steps& chord(ButtonId held, ButtonId b) {
-		s.push_back(diff::Step::press(held, true));
+		s.push_back(script::Step::press(held, true));
 		tap(b);
-		s.push_back(diff::Step::press(held, false));
+		s.push_back(script::Step::press(held, false));
 		return *this;
 	}
 	Steps& pad(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	Steps& turn(EncoderRole role, int8_t detents) {
-		s.push_back(diff::Step::turn(role, detents));
+		s.push_back(script::Step::turn(role, detents));
 		return *this;
 	}
 	Steps& hold(ButtonId b) {
-		s.push_back(diff::Step::press(b, true));
+		s.push_back(script::Step::press(b, true));
 		return *this;
 	}
 	Steps& release(ButtonId b) {
-		s.push_back(diff::Step::press(b, false));
+		s.push_back(script::Step::press(b, false));
 		return *this;
 	}
 	/// @brief A pad pressed and still held @p ms later.
 	Steps& wait_down(uint8_t x, uint8_t y, uint16_t ms) {
-		s.push_back(diff::Step::pad(x, y, true).then_wait(ms));
+		s.push_back(script::Step::pad(x, y, true).then_wait(ms));
 		return *this;
 	}
 };
 
 /// @brief Pad (@p x, @p y) of @p f as hex.
-std::string main_pads_of(const diff::Frame& f, size_t x, size_t y) {
-	const diff::Frame::Rgb& c = f.pads[y][x];
+std::string main_pads_of(const script::Frame& f, size_t x, size_t y) {
+	const script::Frame::Rgb& c = f.pads[y][x];
 	return std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b);
 }
 
@@ -151,12 +151,12 @@ describe performance_session_sidebar("scenes/performance the session's sidebar u
 		auto frames = [&](perf::Rig::SessionSong song, const Steps& steps) {
 			rig.session_song = song;
 			perf::SceneSide side{reseed_song, rig.popups};
-			return diff::record(steps.s, side);
+			return script::record(steps.s, side);
 		};
 		const perf::Rig::SessionSong stopped{};
 		const perf::Rig::SessionSong playing{.playing = true};
 
-		// X held over a status pad solos its clip (the kit clip on row 4), as `session_differential_spec`'s status_solo.
+		// X held over a status pad solos its clip (the kit clip on row 4), as `session_hosts_spec`'s status_solo.
 		const auto solo = frames(stopped, Steps{}.hold(ButtonId::XEnc).down(16, 4));
 		expect(solo.back().model).to_contain(" 4k--S--/0/1 ");
 
@@ -175,15 +175,15 @@ describe performance_session_sidebar("scenes/performance the session's sidebar u
 		rig.session_song = stopped;
 		perf::SceneSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)side.frame(at);
-		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
-		side.feed(diff::Step::pad(16, 7, true), ++at);
+		side.feed(script::Step::press(ButtonId::Learn, true), ++at);
+		side.feed(script::Step::pad(16, 7, true), ++at);
 		(void)side.frame(++at);
 		expect(static_cast<int>(side.learn().pressed().kind))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::CLIP));
-		side.feed(diff::Step::pad(16, 7, false), ++at);
-		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
+		side.feed(script::Step::pad(16, 7, false), ++at);
+		side.feed(script::Step::press(ButtonId::Learn, false), ++at);
 
 		rig.session_song.reset();
 		g_rig = nullptr;
@@ -197,7 +197,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		rig.arranged = true;
 		const Steps steps =
 		    Steps{}.hold(ButtonId::XEnc).pad(16, 1).down(17, 2).up(17, 2).release(ButtonId::XEnc).pad(16, 0);
-		const auto check = [&](const std::vector<diff::Frame>& frames) {
+		const auto check = [&](const std::vector<script::Frame>& frames) {
 			// The kit (row 1) solos; the MIDI track's audition pad lights nothing; with X let go, the synth mutes.
 			expect(frames[2].model).to_contain("[1 t2 k 'KIT000' -S--:");
 			expect(frames[2].model).to_contain("[0 t1 s 'SYNT001' ----:");
@@ -206,11 +206,11 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		};
 		{
 			perf::SceneSide side{reseed_song, rig.popups};
-			check(diff::record(steps.s, side));
+			check(script::record(steps.s, side));
 		}
 		{
-			perf::ShimSide side{reseed_song, rig.popups};
-			check(diff::record(steps.s, side));
+			perf::AppSide side{reseed_song, rig.popups};
+			check(script::record(steps.s, side));
 		}
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -221,7 +221,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		g_rig = &rig;
 		rig.arranged = true;
 		const Steps steps = Steps{}.down(17, 1).hold(ButtonId::XEnc).release(ButtonId::XEnc).up(17, 1);
-		const auto check = [&](const std::vector<diff::Frame>& frames) {
+		const auto check = [&](const std::vector<script::Frame>& frames) {
 			const std::string held = main_pads_of(frames[1], 17, 1);
 			expect(held).not_().to_equal(std::string{"000000"});
 			expect(main_pads_of(frames[2], 17, 1)).to_equal(std::string{"000000"});
@@ -230,28 +230,28 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		};
 		{
 			perf::SceneSide side{reseed_song, rig.popups};
-			check(diff::record(steps.s, side));
+			check(script::record(steps.s, side));
 		}
 		{
-			perf::ShimSide side{reseed_song, rig.popups};
-			check(diff::record(steps.s, side));
+			perf::AppSide side{reseed_song, rig.popups};
+			check(script::record(steps.s, side));
 		}
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
 
-	it("draws the VU meter into the sidebar it sends, as legacy's sidebar render drew it", _ {
+	it("draws the VU meter into the sidebar it sends, as main's sidebar render drew it", _ {
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
@@ -268,9 +268,9 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		}
 		deluge::app::root_frame();
 		// A turn repaints the whole frame: the meter is in it.
-		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
-		const diff::Frame f = side.frame(ms);
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
+		side.feed(script::Step::turn(EncoderRole::Select, 1), ++ms);
+		const script::Frame f = side.frame(ms);
+		for (size_t y = 0; y < script::kPadRows; ++y) {
 			for (size_t x = 16; x < 18; ++x) {
 				const Color c = meter[y][x]; // no greyout and no slow flash over the view: drawn as painted
 				expect(main_pads_of(f, x, y)).to_equal(std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b));
@@ -288,23 +288,23 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
-		const diff::Frame opened = side.frame(ms);
-		side.feed(diff::Step::pad(17, 6, true), ++ms);
+		uint32_t ms = script::kFirstFrameMs;
+		const script::Frame opened = side.frame(ms);
+		side.feed(script::Step::pad(17, 6, true), ++ms);
 		(void)side.frame(ms);
 		deluge::ui::test::arranger::settle_loads();
 		ms += 400;
 		(void)side.frame(ms);
 		// The landing is drawn at the frame after it.
-		const diff::Frame landed = side.frame(ms += 50);
+		const script::Frame landed = side.frame(ms += 50);
 		// A seventh track, in the place the row stands for, its row's status pad lit and its audition pad pressed.
 		expect(landed.model).to_contain("[6 t");
 		expect(main_pads_of(landed, 16, 6)).not_().to_equal(std::string{"000000"});
 		expect(main_pads_of(landed, 17, 6)).not_().to_equal(std::string{"000000"});
 		expect(landed.oled).not_().to_equal(opened.oled);
-		side.feed(diff::Step::pad(17, 6, false), ++ms);
+		side.feed(script::Step::pad(17, 6, false), ++ms);
 		expect(main_pads_of(side.frame(ms), 17, 6)).to_equal(std::string{"000000"});
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -317,15 +317,15 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		rig.arranged = true;
 		namespace ss = deluge::ui::test::session;
 		const auto led = [](ButtonId b) { return std::format("b{}", static_cast<int>(b)); };
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
 		// The synth's preset stepped on SELECT, its pad let go before the new one lands.
 		const auto land = [&] {
-			side.feed(diff::Step::pad(17, 0, true), ++ms);
-			side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
-			side.feed(diff::Step::pad(17, 0, false), ++ms);
+			side.feed(script::Step::pad(17, 0, true), ++ms);
+			side.feed(script::Step::turn(EncoderRole::Select, 1), ++ms);
+			side.feed(script::Step::pad(17, 0, false), ++ms);
 			(void)side.frame(ms);
 			deluge::ui::test::arranger::settle_loads();
 			(void)side.frame(ms += 400);
@@ -362,16 +362,16 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
-		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		side.feed(script::Step::pad(17, 1, true), ++ms);
 		(void)side.frame(ms);
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(true);
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT);
-		side.feed(diff::Step::press(ButtonId::Keyboard, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Keyboard, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Keyboard, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Keyboard, false), ++ms);
 		(void)side.frame(ms);
 		expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::AUTOMATION));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
@@ -385,30 +385,30 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
 		const auto perf_state = []() -> const auto& {
 			return deluge::ui::scenes::performance::performance_scene().state();
 		};
 		// A column's press kept as the last one, then the kit's track held: CLIP releases nothing and goes nowhere.
-		side.feed(diff::Step::pad(0, 4, true), ++ms);
+		side.feed(script::Step::pad(0, 4, true), ++ms);
 		(void)side.frame(ms);
-		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		side.feed(script::Step::pad(17, 1, true), ++ms);
 		(void)side.frame(ms);
 		ms += 600;
-		side.feed(diff::Step::pad(0, 4, false), ms);
+		side.feed(script::Step::pad(0, 4, false), ms);
 		(void)side.frame(ms);
 		expect(perf_state().last_press.active).to_equal(true);
 		expect(deluge::ports::performance_root().clip_may_leave()).to_equal(false);
-		side.feed(diff::Step::press(ButtonId::Clip, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Clip, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Clip, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Clip, false), ++ms);
 		(void)side.frame(ms);
 		expect(perf_state().last_press.active).to_equal(true);
 		expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::PERFORMANCE));
 		// Let go, CLIP may act again.
-		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		side.feed(script::Step::pad(17, 1, false), ++ms);
 		(void)side.frame(ms);
 		expect(deluge::ports::performance_root().clip_may_leave()).to_equal(true);
 		rig.arranged = false;
@@ -420,20 +420,20 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
 		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		// The empty row's pad down makes a track that is still loading; the view is left before it lands.
-		side.feed(diff::Step::pad(17, 6, true), ++ms);
+		side.feed(script::Step::pad(17, 6, true), ++ms);
 		(void)side.frame(ms);
 		arranger.performance_left();
 		deluge::ui::test::arranger::settle_loads();
 		(void)side.frame(ms += 400);
 		(void)side.frame(ms += 50);
 		expect(arranger.held_track().has_value()).to_equal(false);
-		side.feed(diff::Step::pad(17, 6, false), ++ms);
+		side.feed(script::Step::pad(17, 6, false), ++ms);
 		(void)side.frame(ms);
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -443,9 +443,9 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
 		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		const auto auditioning = [] {
@@ -456,14 +456,14 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 			}
 			return std::format("{}", any);
 		};
-		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		side.feed(script::Step::pad(17, 1, true), ++ms);
 		(void)side.frame(ms);
 		expect(arranger.held_track().has_value()).to_equal(true);
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		arranger.performance_entered();
 		expect(arranger.held_track().has_value()).to_equal(false);
 		expect("entered: " + auditioning()).to_equal(std::string{"entered: false"});
-		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		side.feed(script::Step::pad(17, 1, false), ++ms);
 		(void)side.frame(ms);
 		deluge::ui::scenes::spec::stage({});
 		rig.arranged = false;
@@ -474,28 +474,28 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
+		uint32_t ms = script::kFirstFrameMs;
 		(void)side.frame(ms);
 		// Off: no meter.
 		expect(deluge::ports::vu_meter().shows()).to_equal(false);
 		// MOD 0 pressed twice: the meter on, the knobs on level/pan.
-		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
 		expect(deluge::ports::knob_mode()).to_equal(0);
 		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		// Another knob mode on the song's knobs: none.
-		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod1, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod1, false), ++ms);
 		(void)side.frame(++ms);
 		expect(deluge::ports::knob_mode()).to_equal(1);
 		expect(deluge::ports::vu_meter().shows()).to_equal(false);
-		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
 		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		// The graphics routine's level, one sample a frame.
@@ -511,20 +511,20 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		// The synth's track held, its session clip the one for selection (the meter off the sidebar while it is
 		// pressed, as main's pad guard has it, then back on the clip's knobs): the routine takes no level, and the
 		// meter reads the level as it stands, not the one taken before.
-		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
-		side.feed(diff::Step::pad(17, 0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod1, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod1, false), ++ms);
+		side.feed(script::Step::pad(17, 0, true), ++ms);
 		(void)side.frame(ms);
 		expect(deluge::ui::scenes::arranger::arranger_scene().clip_for_selection().has_value()).to_equal(true);
-		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
-		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(script::Step::press(ButtonId::Mod0, false), ++ms);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		(void)side.frame(++ms);
 		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		AudioEngine::approxRMSLevel.l = 10.0f;
 		deluge::app::root_frame();
 		expect(left()).to_equal(std::format("{}", 10.0f));
-		side.feed(diff::Step::pad(17, 0, false), ++ms);
+		side.feed(script::Step::pad(17, 0, false), ++ms);
 		(void)side.frame(ms);
 		AudioEngine::approxRMSLevel.l = 0;
 		AudioEngine::approxRMSLevel.r = 0;
@@ -538,25 +538,25 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		perf::Rig rig;
 		g_rig = &rig;
 		rig.arranged = true;
-		perf::ShimSide side{reseed_song, rig.popups};
+		perf::AppSide side{reseed_song, rig.popups};
 		side.enter();
-		uint32_t ms = diff::kFirstFrameMs;
-		const diff::Frame opened = side.frame(ms);
-		side.feed(diff::Step::pad(17, 0, true), ++ms);
-		const diff::Frame held = side.frame(ms);
-		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
+		uint32_t ms = script::kFirstFrameMs;
+		const script::Frame opened = side.frame(ms);
+		side.feed(script::Step::pad(17, 0, true), ++ms);
+		const script::Frame held = side.frame(ms);
+		side.feed(script::Step::turn(EncoderRole::Select, 1), ++ms);
 		(void)side.frame(ms);
 		deluge::ui::test::arranger::settle_loads();
 		ms += 400;
 		(void)side.frame(ms);
 		// The landing is drawn at the frame after it.
-		const diff::Frame stepped = side.frame(ms += 50);
+		const script::Frame stepped = side.frame(ms += 50);
 		expect(stepped.model).not_().to_contain("[0 t1 s 'SYNT001'");
 		expect(stepped.model).to_contain("[0 t");
 		expect(stepped.oled).not_().to_equal(held.oled);
 		expect(stepped.oled).not_().to_equal(opened.oled);
 		expect(main_pads_of(stepped, 17, 0)).to_equal(main_pads_of(held, 17, 0));
-		side.feed(diff::Step::pad(17, 0, false), ++ms);
+		side.feed(script::Step::pad(17, 0, false), ++ms);
 		expect(main_pads_of(side.frame(ms), 17, 0)).to_equal(std::string{"000000"});
 		rig.arranged = false;
 		g_rig = nullptr;
@@ -579,13 +579,13 @@ describe performance_layout_file(
 /// @brief The scene's own shell from a fresh visit, fed step by step, each step followed by its frame.
 struct Played {
 	perf::SceneSide& scene;
-	uint32_t ms = diff::kFirstFrameMs;
+	uint32_t ms = script::kFirstFrameMs;
 	explicit Played(perf::SceneSide& side) : scene(side) {
 		scene.enter();
 		(void)scene.frame(ms);
 	}
-	void steps(const std::vector<diff::Step>& steps) {
-		for (const diff::Step& st : steps) {
+	void steps(const std::vector<script::Step>& steps) {
+		for (const script::Step& st : steps) {
 			scene.feed(st, ++ms);
 			(void)scene.frame(ms);
 		}
@@ -655,5 +655,5 @@ describe performance_undo_follows(
     });
 // clang-format on
 
-DELUGE_SPEC(performance_differential_spec, performance_layout_file, performance_undo_follows,
-            performance_session_sidebar, performance_arranger_sidebar)
+DELUGE_SPEC(performance_scene_spec, performance_layout_file, performance_undo_follows, performance_session_sidebar,
+            performance_arranger_sidebar)

@@ -86,11 +86,11 @@ std::string default_root_rows(const bind::ClipSidebarFact& fact) {
 }
 
 /// @brief Pad rows 0 to 7 of @p frame's audition column, '#' where the pad is lit.
-std::string lit_audition_rows(const diff::Frame& frame) {
+std::string lit_audition_rows(const script::Frame& frame) {
 	constexpr size_t kAuditionX = kDisplayWidth + 1;
 	std::string rows;
 	for (size_t y = 0; y < kDisplayHeight; ++y) {
-		rows += frame.pads[y][kAuditionX] != diff::Frame::Rgb{} ? '#' : '.';
+		rows += frame.pads[y][kAuditionX] != script::Frame::Rgb{} ? '#' : '.';
 	}
 	return rows;
 }
@@ -112,8 +112,8 @@ void three_ranges() {
 }
 
 /// @brief The main grid's 16 columns of @p frame, the sidebar left out (the default root's flash blinks there).
-std::vector<diff::Frame::Rgb> main_pads(const diff::Frame& frame) {
-	std::vector<diff::Frame::Rgb> pads;
+std::vector<script::Frame::Rgb> main_pads(const script::Frame& frame) {
+	std::vector<script::Frame::Rgb> pads;
 	for (const auto& row : frame.pads) {
 		pads.insert(pads.end(), row.begin(), row.begin() + 16);
 	}
@@ -132,7 +132,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 	it("holds the scale-button mode while SCALE is held, the default root note flashing on its rows, as main does", _ {
 		RootRun run{K::SYNTH};
 		expect(sidebar().scale_mode_button).to_equal(false, "before the press");
-		run.step(diff::Step::press(ButtonId::Scale, true));
+		run.step(script::Step::press(ButtonId::Scale, true));
 		const bind::ClipSidebarFact held = sidebar();
 		expect(held.scale_mode_button).to_equal(true, "SCALE held");
 		// `commandFlashRootNote` takes the song's root (`scale_commands::default_root`: C) and turns its flash on at the
@@ -147,7 +147,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		expect(lit_audition_rows(run.last)).to_equal(std::string{"........"}, "dark a flash time on");
 		run.settle(static_cast<uint32_t>(deluge::ui::widgets::core::kFlashTime));
 		expect(lit_audition_rows(run.last)).to_equal(std::string{"#......#"}, "lit again");
-		run.step(diff::Step::press(ButtonId::Scale, false));
+		run.step(script::Step::press(ButtonId::Scale, false));
 		expect(sidebar().scale_mode_button).to_equal(false, "SCALE let go");
 	});
 
@@ -162,7 +162,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 			// Held past the hold time: its release toggles no scale mode.
 			run.feed(Steps{}.hold(ButtonId::Scale).wait(500));
 			expect(sidebar().scale_mode_button).to_equal(true, "SCALE held");
-			const std::vector<diff::Frame::Rgb> before = main_pads(run.last);
+			const std::vector<script::Frame::Rgb> before = main_pads(run.last);
 			run.feed(Steps{}.pad(3, 5).pad(9, 2));
 			expect(main_pads(run.last) == before).to_equal(true, notes ? "the note editor" : "the param editor");
 			run.feed(Steps{}.release(ButtonId::Scale));
