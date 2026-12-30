@@ -91,10 +91,12 @@ InstrumentClip& second_clip(spec::SongFixture& f) {
 	return *f.clip;
 }
 
-/// @brief @p f's clip active on its instrument and armed, live notes recorded quantized at @p level for the scope.
+/// @brief @p f's clip active on its instrument and armed, and the song recording (begun with record()), live notes
+///        quantized at @p level, for the scope.
 class RecordingLive {
 public:
-	RecordingLive(spec::SongFixture& f, uint8_t level) : f_{f}, saved_{FlashStorage::recordQuantizeLevel} {
+	RecordingLive(spec::SongFixture& f, uint8_t level)
+	    : f_{f}, saved_{FlashStorage::recordQuantizeLevel}, saved_mode_{playbackHandler.recording} {
 		FlashStorage::recordQuantizeLevel = level;
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		static_cast<void>(f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
@@ -104,9 +106,13 @@ public:
 	RecordingLive(const RecordingLive&) = delete;
 	RecordingLive& operator=(const RecordingLive&) = delete;
 	~RecordingLive() {
+		playbackHandler.recording = saved_mode_;
 		f_.clip->armedForRecording = false;
 		FlashStorage::recordQuantizeLevel = saved_;
 	}
+
+	/// The song recording, as RECORD pressed while it plays has it (playback's start sets recording off).
+	void record() const { playbackHandler.recording = RecordingMode::NORMAL; }
 
 	/// @return The ticks between the quantize grid's lines, as recording a note reckons them.
 	[[nodiscard]] int32_t grid() const {
@@ -117,6 +123,7 @@ public:
 private:
 	spec::SongFixture& f_;
 	uint8_t saved_;
+	RecordingMode saved_mode_;
 };
 
 /// @brief CatchNotes as @p on says, for the scope.
@@ -534,14 +541,13 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const RecordingLive recording{f, 5};
 		const int32_t grid = recording.grid();
 		const Playing playing{f};
-		playbackHandler.recording = RecordingMode::NORMAL;
+		recording.record();
 		play_until(2 * grid + (3 * grid / 4)); // past the grid's middle: the note is placed at the next line
 		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
 		live_note(f, 60, true);
 		live_note(f, 60, false); // lifted before the line: the note's end is not recorded there
 		const uint32_t ignored = deluge::players::row_ignore_note_ons_before(*f.clip, *row);
 		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
-		playbackHandler.recording = RecordingMode::OFF;
 		expect(std::tuple{ignored, writes_unheld}).to_equal(std::tuple{static_cast<uint32_t>(3 * grid + 1), 0u});
 	});
 

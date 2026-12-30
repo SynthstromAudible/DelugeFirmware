@@ -1126,11 +1126,8 @@ uint32_t ClipPlayer::live_pos(const PlayedRow& row, bool playing_reversed) const
 uint32_t ClipPlayer::live_pos(const ModelStackWithNoteRow& stack, NoteRow& row) {
 	RowPlayer scratch;
 	// Off the render the row's position is the one the render last observed (row_play_view()): no player is claimed,
-	// which unheld would go nowhere
-	const PlayedRow played =
-	    memory::onRenderTier()
-	        ? played_row(row, stack.noteRowId, scratch)
-	        : PlayedRow{.player = &scratch, .model = &row, .stack_id = stack.noteRowId, .scratch = true};
+	// which unheld would go nowhere. live_pos() reads the model row, never the player
+	const PlayedRow played{.player = &scratch, .model = &row, .stack_id = stack.noteRowId, .scratch = true};
 	return live_pos(played, stack.isCurrentlyPlayingReversed());
 }
 

@@ -2851,7 +2851,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
-				const AudioExcludedSection held; // the row's play state is the render's
+				const AudioExcludedSection section; // the row's play state is the render's
 				if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row)) {
 					player->set_sounding(true);
 				}
@@ -3296,7 +3296,8 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	NoteRow& row = *modelStack->getNoteRow();
 	const uint32_t off = getLivePos();
-	// Just about to pass the recorded note itself, or nothing to end: not ended here
+	// Just about to pass the recorded note itself, or nothing to end: not ended here. Read and cleared under separate
+	// holds: the render only ever clears it, to the same 0
 	if (off < deluge::players::row_ignore_note_ons_before(*this, row) || row.notes().empty()) {
 		return;
 	}
