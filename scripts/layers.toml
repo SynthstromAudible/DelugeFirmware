@@ -51,6 +51,10 @@ target = "legacy: shrinks to zero by rewrite, then is deleted"
 path = "project"
 
 [[directory]]
+path = "commands"
+clean = true
+
+[[directory]]
 path = "effects"
 clean = true
 
@@ -430,6 +434,20 @@ may_include = [
     "base/numeric/",
     # caseless names
     "base/text/",
+]
+
+# The undo history's API (deluge::commands): writes' transactions become steps, which undo and redo restore. It names
+# the project's transactions and nothing of the app; the step store under it is the app's until the history holds its
+# own steps.
+[[library]]
+name = "commands"
+root = "src/commands"
+prefix = "commands/"
+clean = true
+may_include = [
+    "project/",
+    "base/error.h",
+    "base/contract/",
 ]
 
 # The host's MIDI runtime: what a received control does, over the MIDI library's message and the project's target
@@ -841,6 +859,12 @@ namespace = "deluge::note_devices::arp::params"
 memory = "sdram"
 reason = "the arp's param table, read when an arp's set is made, loaded or saved; the engine reads the set's words. Only its params namespace: the arp's runtime stays in SRAM when it joins this directory"
 min_data = 512
+
+[[placement]]
+path = "src/commands"
+memory = "sdram"
+match = "defined"
+reason = "the undo history's API, at gesture rate on the UI tier"
 
 [[placement]]
 path = "src/ui"

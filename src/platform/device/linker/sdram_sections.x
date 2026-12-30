@@ -50,6 +50,9 @@ SECTIONS {
         __placement_note_devices_arp_bss_start = .;
         *(.bss.*6deluge12note_devices3arp6params*)
         __placement_note_devices_arp_bss_end = .;
+        __placement_commands_bss_start = .;
+        *(.bss.*_ZN6deluge8commands* .bss.*_ZZN6deluge8commands* .bss.*_ZZNK6deluge8commands* .bss.*_ZGVN6deluge8commands* .bss.*_ZGVZN6deluge8commands* .bss.*_ZGVZNK6deluge8commands*)
+        __placement_commands_bss_end = .;
         __placement_ui_bss_start = .;
         *(.bss.*6deluge2ui*)
         __placement_ui_bss_end = .;
@@ -110,6 +113,10 @@ SECTIONS {
         __placement_note_devices_arp_text_start = .;
         *(.text.*6deluge12note_devices3arp6params*)
         __placement_note_devices_arp_text_end = .;
+        /* deluge::commands: the undo history's API, at gesture rate on the UI tier */
+        __placement_commands_text_start = .;
+        *(.text.*_ZN6deluge8commands* .text.*_ZNK6deluge8commands* .text.*_ZZN6deluge8commands* .text.*_ZZNK6deluge8commands*)
+        __placement_commands_text_end = .;
         /* deluge::ui: the UI tier, at menu and input rate; it reaches the audio tier only through base/notify queues */
         __placement_ui_text_start = .;
         *(.text.*6deluge2ui*)
@@ -169,6 +176,9 @@ SECTIONS {
         __placement_note_devices_arp_data_start = .;
         *(.rodata.*6deluge12note_devices3arp6params* .data.*6deluge12note_devices3arp6params*)
         __placement_note_devices_arp_data_end = .;
+        __placement_commands_data_start = .;
+        *(.rodata.*_ZN6deluge8commands* .rodata.*_ZNK6deluge8commands* .rodata.*_ZZN6deluge8commands* .rodata.*_ZZNK6deluge8commands* .rodata.*_ZTVN6deluge8commands* .rodata.*_ZTIN6deluge8commands* .rodata.*_ZTSN6deluge8commands* .data.*_ZN6deluge8commands* .data.*_ZNK6deluge8commands* .data.*_ZZN6deluge8commands* .data.*_ZZNK6deluge8commands* .data.*_ZTVN6deluge8commands* .data.*_ZTIN6deluge8commands* .data.*_ZTSN6deluge8commands*)
+        __placement_commands_data_end = .;
         __placement_ui_data_start = .;
         *(.rodata.*6deluge2ui* .data.*6deluge2ui*)
         __placement_ui_data_end = .;
