@@ -594,3 +594,156 @@ TEST(KeosEngine, keyFollowOpensTheCutoffOnTheNote) {
 	renderNote(track, 36, 100, 8, &lLowTrack, &rLowTrack);
 	CHECK(brightness(lLowTrack) > brightness(lLowDry));
 }
+
+TEST(KeosEngine, theQ31RenderMatchesTheFloatRenderExactly) {
+	// The Q31 renderers (renderQ31 / renderMonoQ31) write int32 straight into the Deluge's oscBuffer instead of
+	// rendering float into a scratch and converting in a separate loop. They must be bit-identical to
+	// q31FromFloat() of the matching float render — in both overwrite modes (= store, += over the Deluge's noise)
+	// and in both widths. A rich patch (saw + sub + unison + width) exercises the whole DSP path.
+	keos::init(kRate);
+	keos::KeosParams p = neutral();
+	p.o1_shape = 2; // saw: rich in harmonics
+	p.sub_lvl = 60; // sub on
+	p.sub_oct = -1;
+	p.uni_mix = 90; // pseudo-unison on
+	p.uni_detune = 40;
+	p.uni_haas = 30;
+	p.width = 127; // the side pair on (stereo path)
+	constexpr int kBlocks = 8;
+	constexpr int kTotal = kBlocks * kBlock;
+	constexpr int kNote = 84;
+
+	// the float references: stereo (render, L/R separate) and mono (renderMono), each from its own identically
+	// seeded voice — the engine is deterministic, so the Q31 renders below match them sample-for-sample
+	std::vector<float> lF, rF;
+	renderNote(p, kNote, 100, kBlocks, &lF, &rF);
+	std::vector<float> mF(kTotal, 0.0f);
+	{
+		keos::KeosVoice vm{};
+		keos::noteOn(&vm, p, kNote, 100);
+		for (int b = 0; b < kBlocks; b++)
+			keos::renderMono(&vm, p, kBlock, mF.data() + b * kBlock);
+	}
+
+	// stereo, overwrite (=): interleaved L,R into a zeroed buffer
+	{
+		keos::KeosVoice v{};
+		keos::noteOn(&v, p, kNote, 100);
+		std::vector<int32_t> q31(kTotal * 2, 0);
+		for (int b = 0; b < kBlocks; b++)
+			keos::renderQ31(&v, p, kBlock, q31.data() + b * kBlock * 2, true);
+		bool ok = true;
+		for (int i = 0; i < kTotal && ok; i++) {
+			ok = (q31[2 * i] == keos::q31FromFloat(lF[i])) && (q31[2 * i + 1] == keos::q31FromFloat(rF[i]));
+		}
+		CHECK(ok);
+	}
+
+	// stereo, accumulate (+=) over a known "noise" prefill: result == prefill + q31FromFloat(float). The prefill
+	// is kept small and the patch's output moderate so the int32 sum cannot overflow.
+	{
+		keos::KeosVoice v{};
+		keos::noteOn(&v, p, kNote, 100);
+		std::vector<int32_t> prefill(kTotal * 2), q31(kTotal * 2);
+		for (int i = 0; i < kTotal * 2; i++) {
+			prefill[i] = (int32_t)((i * 1103515245u + 12345u) % 200u) - 100; // a small deterministic "noise"
+			q31[i] = prefill[i];
+		}
+		for (int b = 0; b < kBlocks; b++)
+			keos::renderQ31(&v, p, kBlock, q31.data() + b * kBlock * 2, false);
+		bool ok = true;
+		for (int i = 0; i < kTotal && ok; i++) {
+			int64_t eL = (int64_t)prefill[2 * i] + keos::q31FromFloat(lF[i]);
+			int64_t eR = (int64_t)prefill[2 * i + 1] + keos::q31FromFloat(rF[i]);
+			ok = ((int64_t)q31[2 * i] == eL) && ((int64_t)q31[2 * i + 1] == eR);
+		}
+		CHECK(ok);
+	}
+
+	// mono, overwrite (=)
+	{
+		keos::KeosVoice v{};
+		keos::noteOn(&v, p, kNote, 100);
+		std::vector<int32_t> q31(kTotal, 0);
+		for (int b = 0; b < kBlocks; b++)
+			keos::renderMonoQ31(&v, p, kBlock, q31.data() + b * kBlock, true);
+		bool ok = true;
+		for (int i = 0; i < kTotal && ok; i++)
+			ok = (q31[i] == keos::q31FromFloat(mF[i]));
+		CHECK(ok);
+	}
+
+	// mono, accumulate (+=) over a prefill
+	{
+		keos::KeosVoice v{};
+		keos::noteOn(&v, p, kNote, 100);
+		std::vector<int32_t> prefill(kTotal), q31(kTotal);
+		for (int i = 0; i < kTotal; i++) {
+			prefill[i] = (int32_t)((i * 1103515245u + 12345u) % 200u) - 100;
+			q31[i] = prefill[i];
+		}
+		for (int b = 0; b < kBlocks; b++)
+			keos::renderMonoQ31(&v, p, kBlock, q31.data() + b * kBlock, false);
+		bool ok = true;
+		for (int i = 0; i < kTotal && ok; i++) {
+			int64_t e = (int64_t)prefill[i] + keos::q31FromFloat(mF[i]);
+			ok = ((int64_t)q31[i] == e);
+		}
+		CHECK(ok);
+	}
+
+	// and the Q31 output stays in range (the conversion clamps): no sample exceeds full scale
+	{
+		keos::KeosVoice v{};
+		keos::noteOn(&v, p, kNote, 100);
+		std::vector<int32_t> q31(kTotal * 2, 0);
+		for (int b = 0; b < kBlocks; b++)
+			keos::renderQ31(&v, p, kBlock, q31.data() + b * kBlock * 2, true);
+		for (int32_t x : q31)
+			CHECK(x >= -2147483648LL && x <= 2147483647LL);
+	}
+}
+
+TEST(KeosEngine, theQ31OverwriteRenderSilencesUnwrittenSamples) {
+	// In overwrite mode the engine owns the whole output buffer (the sound layer's paired-sources path does not
+	// clear it). A voice that is dead — or that stops mid-block — must leave silence in the samples it does not
+	// render, not whatever the buffer held. On the Deluge a voice never dies mid-render (noteOff is never called
+	// and the amp envelope is a neutral gate), so this is a contract check on the engine, not a device path.
+	keos::init(kRate);
+	keos::KeosParams p = neutral();
+	p.aenv_r = 0; // fastest release: the voice dies within a block or two of noteOff
+	keos::KeosVoice v{};
+	keos::noteOn(&v, p, 60, 100);
+
+	// render live blocks, then release, and keep rendering until the voice is dead
+	std::vector<int32_t> buf(8 * kBlock * 2, 0);
+	for (int b = 0; b < 4; b++)
+		keos::renderQ31(&v, p, kBlock, buf.data() + b * kBlock * 2, true);
+	keos::noteOff(&v);
+	int deathBlock = -1;
+	for (int b = 4; b < 8; b++) {
+		keos::renderQ31(&v, p, kBlock, buf.data() + b * kBlock * 2, true);
+		if (!v.active) {
+			deathBlock = b;
+			break;
+		}
+	}
+	CHECK(deathBlock >= 4); // the voice did die within the render
+
+	// the dead voice now renders nothing: prefill a block with garbage and render once (overwrite) — every sample
+	// must come back silence, proving the dead-voice path silences the buffer it does not render
+	std::vector<int32_t> dead(kBlock * 2, 0x5A5A5A5A);
+	keos::renderQ31(&v, p, kBlock, dead.data(), true);
+	bool allSilent = true;
+	for (int32_t x : dead)
+		allSilent = allSilent && (x == 0);
+	CHECK(allSilent);
+
+	// and in accumulate mode the dead voice must leave the buffer untouched (it adds nothing) — the prefill stays
+	std::vector<int32_t> acc(kBlock * 2, 0x5A5A5A5A);
+	keos::renderQ31(&v, p, kBlock, acc.data(), false);
+	bool untouched = true;
+	for (int32_t x : acc)
+		untouched = untouched && (x == 0x5A5A5A5A);
+	CHECK(untouched);
+}

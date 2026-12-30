@@ -121,4 +121,28 @@ void renderMono(KeosVoice* v, const KeosParams& p, int numSamples, float* out);
 /// One cycle of a wavetable shape, phase 0..1: the UI's wave strip. Returns about +-1.
 float wtRead(uint16_t shape, float phase);
 
+/// float to Q31, clamped — the Deluge's oscBuffer format. The engine's output is about +-1 (its volume param caps
+/// it near 0.25, the exciter adds on top), and oscBuffer is Q31 full scale. Shared by the Q31 renderers below and by
+/// the unit tests that check they match the float render sample-for-sample.
+inline int32_t q31FromFloat(float x) {
+	// Scale first, then clamp the scaled value: two compares instead of three. A x just under 1 can round up to
+	// 2^31 in float, and x = -1 lands exactly on -2^31 (INT_MIN): both ends are guarded
+	float scaled = x * 2147483648.0f;
+	if (scaled >= 2147483648.0f) {
+		return 0x7FFFFFFF;
+	}
+	if (scaled <= -2147483648.0f) {
+		return (int32_t)0x80000000;
+	}
+	return (int32_t)scaled;
+}
+
+/// Q31 direct renders: the same DSP as render() / renderMono(), but each sample is converted to Q31 and written
+/// straight into the Deluge's int32 oscBuffer, skipping the float scratch buffer and the separate convert loop.
+/// renderQ31's @p out is interleaved L,R (2 * numSamples int32); renderMonoQ31's is a single channel (numSamples).
+/// @p overwrite true stores (=), false accumulates (+=) over the Deluge's noise already in the buffer. The output is
+/// bit-identical to q31FromFloat() of the matching float render.
+void renderQ31(KeosVoice* v, const KeosParams& p, int numSamples, int32_t* out, bool overwrite);
+void renderMonoQ31(KeosVoice* v, const KeosParams& p, int numSamples, int32_t* out, bool overwrite);
+
 } // namespace keos

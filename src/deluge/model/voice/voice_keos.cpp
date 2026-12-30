@@ -17,9 +17,9 @@
 
 /// @file
 /// @brief SynthMode::KEOS's voice glue: the Keos engine (src/dsp/keos, the user's own spectral-hybrid code) driven
-/// from the Deluge's voice. The engine is float32 and owns one note's state per Voice; this file maps the voice's
-/// resolved param values onto the engine's patch, renders into a float scratch, and converts to Q31 at the
-/// oscBuffer boundary, as renderPhysical() does for the exciters.
+/// from the Deluge's voice. The engine owns one note's state per Voice; this file maps the voice's resolved param
+/// values onto the engine's patch and renders Q31 straight into the oscBuffer (the engine's renderQ31 /
+/// renderMonoQ31 convert each sample and store or accumulate over the Deluge's noise, skipping a float scratch).
 ///
 /// The boundary with the Deluge's voice pipeline (phase 2 — the real param set replaces the stub below):
 /// - Amplitude: the Deluge's envelope 0 × LOCAL_VOLUME (overallOscAmplitude, applied after the filter) gates the
@@ -50,13 +50,6 @@ struct KeosBootInit {
 	KeosBootInit() { keos::init(kSampleRate); }
 };
 KeosBootInit keosBootInit;
-
-/// The engine renders into float scratch(es), then the voice converts to Q31 into oscBuffer. Voices render one after
-/// another, so shared buffers are enough; the engine accumulates into them, so renderKeos() zeroes the region it's
-/// about to render first. One buffer for the mono render; two when the voice's Width knob is up and the output is
-/// stereo (the engine's side pair renders per channel, interleaved into oscBuffer).
-alignas(32) float keosScratch[SSI_TX_BUFFER_NUM_SAMPLES];
-alignas(32) float keosScratchR[SSI_TX_BUFFER_NUM_SAMPLES];
 
 /// Map the voice's resolved param values onto the engine's patch. The unipolar params' final values span 0..2^30
 /// over the whole knob (functions.cpp), scaled here to the engine's 0..127 bytes — 0..511 for shape — so no half of
@@ -117,21 +110,6 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 	return p;
 }
 
-/// float to Q31, clamped: the engine's output is about +-1 (its volume param caps it near 0.25, the exciter adds on
-/// top), and oscBuffer is Q31 full scale
-inline int32_t q31FromFloat(float x) {
-	// Scale first, then clamp the scaled value: two compares instead of three. A x just under 1 can round up to
-	// 2^31 in float, and x = -1 lands exactly on -2^31 (INT_MIN): both ends are guarded
-	float scaled = x * 2147483648.0f;
-	if (scaled >= 2147483648.0f) {
-		return 0x7FFFFFFF;
-	}
-	if (scaled <= -2147483648.0f) {
-		return (int32_t)0x80000000;
-	}
-	return (int32_t)scaled;
-}
-
 } // namespace
 
 void Voice::keosNoteOn(int32_t note, uint8_t velocity) {
@@ -155,45 +133,18 @@ void Voice::renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSample
 		return;
 	}
 
-	// The engine accumulates into the scratch (out[i] += ...), and the scratch is shared and reused across voices
-	// and blocks: zero the region we're about to render, or this block's output rides on the previous voice's tail
-	std::memset(keosScratch, 0, numSamples * sizeof(float));
-
 	const keos::KeosParams p = keosParamsFromFinalValues(paramFinalValues);
 
 	if (stereo) {
 		// The voice's Width knob is up and the output is stereo: the engine's side pair renders per channel (the
-		// filtered core stays identical in both), interleaved into oscBuffer
-		std::memset(keosScratchR, 0, numSamples * sizeof(float));
-		keos::render(&keos_, p, numSamples, keosScratch, keosScratchR);
-		if (overwrite) {
-			for (int32_t i = 0; i < numSamples; i++) {
-				oscBuffer[2 * i] = q31FromFloat(keosScratch[i]);
-				oscBuffer[2 * i + 1] = q31FromFloat(keosScratchR[i]);
-			}
-		}
-		else {
-			// The Deluge's noise is in the buffer (written per slot before the render, uncorrelated per channel):
-			// accumulate over it, interleaved
-			for (int32_t i = 0; i < numSamples; i++) {
-				oscBuffer[2 * i] += q31FromFloat(keosScratch[i]);
-				oscBuffer[2 * i + 1] += q31FromFloat(keosScratchR[i]);
-			}
-		}
+		// filtered core stays identical in both), converted to Q31 and interleaved straight into oscBuffer. The
+		// engine stores (=) or accumulates (+=) over the Deluge's noise per @p overwrite — no float scratch, no
+		// separate convert loop.
+		keos::renderQ31(&keos_, p, numSamples, oscBuffer, overwrite);
 	}
 	else {
 		// Render mono: width 0 (or a mono output), so the engine's stereo split and the side pair would be wasted
 		// work — renderMono collapses it (the two pan gains averaged) in one pass, and skips the side entirely
-		keos::renderMono(&keos_, p, numSamples, keosScratch);
-		if (overwrite) {
-			for (int32_t i = 0; i < numSamples; i++) {
-				oscBuffer[i] = q31FromFloat(keosScratch[i]);
-			}
-		}
-		else {
-			for (int32_t i = 0; i < numSamples; i++) {
-				oscBuffer[i] += q31FromFloat(keosScratch[i]);
-			}
-		}
+		keos::renderMonoQ31(&keos_, p, numSamples, oscBuffer, overwrite);
 	}
 }

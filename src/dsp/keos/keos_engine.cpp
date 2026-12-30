@@ -2,7 +2,9 @@
  * code). See keos_engine.h for what is kept and what is cut. Float32, no libm, no Deluge dependencies. */
 #include "keos_engine.h"
 #include "fastmath.h"
+#include <stdint.h>
 #include <string.h>
+#include <type_traits>
 
 namespace {
 
@@ -572,20 +574,46 @@ void noteOff(KeosVoice* v) {
 
 /* The sample loop, templated on the output width so the Deluge's mono path and the (test-facing) stereo path share
  * one body. kStereo writes outA/outR with the two pan gains; mono writes outA with the averaged gain (gl+gr)/2 —
- * exactly what the Deluge's (L+R)/2 collapse produces, with the osc centre-panned. Both accumulate (+=), so the
- * caller zeroes the buffer first (a voice that ends mid-block leaves the tail silent). */
-template <bool kStereo>
+ * exactly what the Deluge's (L+R)/2 collapse produces, with the osc centre-panned.
+ *
+ * OutT is the output sample type. float (render / renderMono): accumulates (+=), so the caller zeroes the buffer
+ * first (a voice that ends mid-block leaves the tail silent); @p overwrite is ignored. int32 Q31 (renderQ31 /
+ * renderMonoQ31): each sample is converted with q31FromFloat and stored (=) or accumulated (+=) over the Deluge's
+ * noise per @p overwrite; the output is bit-identical to q31FromFloat() of the matching float render. Templating on
+ * the buffer type keeps the __restrict hint on the float instantiation exactly as it was. */
+template <bool kStereo, typename OutT>
 // __restrict: the output buffers never alias the voice's state (every caller keeps them apart), so GCC can hold
 // the ~15 float state fields in registers instead of reloading them after every output store — the sample loop's
 // biggest single win.
-static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamples, float* __restrict outA,
-                       float* __restrict outB) {
-	if (!v->active || v->stage == ST_OFF)
+static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamples, OutT* __restrict outA,
+                       OutT* __restrict outB, [[maybe_unused]] bool overwrite) {
+	// In Q31 overwrite mode the engine owns the whole output buffer (the sound layer's paired-sources path does
+	// not clear it — that is the point of overwrite). A voice that renders nothing at all, or stops mid-block,
+	// must still leave silence in the samples it did not write, exactly what the old float-scratch path produced
+	// (its memset + full-length convert loop). On the Deluge these exits never run — noteOff is never called and
+	// the amp envelope is a neutral gate at val=1 — so this is dead code there; it keeps the API's contract
+	// explicit, and the zeroing runs once at note end, never in the steady-state loop.
+	auto silenceUnwritten = [&](int fromSample) {
+		if constexpr (std::is_same_v<OutT, int32_t>) {
+			if (overwrite) {
+				int first = fromSample * (kStereo ? 2 : 1);
+				int last = numSamples * (kStereo ? 2 : 1);
+				for (int j = first; j < last; j++)
+					outA[j] = 0;
+			}
+		}
+	};
+
+	if (!v->active || v->stage == ST_OFF) {
+		silenceUnwritten(0);
 		return;
+	}
 	// A voice decayed to silence and held or sustained renders nothing: skip it (its state is frozen, and
 	// noteOn resets it). ST_REL is never skipped — a releasing voice must render to reach ST_OFF.
-	if (v->val <= 0.0f && (v->stage == ST_SUS || v->stage == ST_HOLD))
+	if (v->val <= 0.0f && (v->stage == ST_SUS || v->stage == ST_HOLD)) {
+		silenceUnwritten(0);
 		return;
+	}
 
 	const float fsf = (float)g_fs;
 	const int ftype = p.filt_type;
@@ -749,7 +777,8 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 		float amp;
 		if (envRuns) {
 			if (envStep(&v->val, &v->stage, ra, rd, rr, sus)) {
-				v->active = 0; // the voice is free for the next note
+				v->active = 0;       // the voice is free for the next note
+				silenceUnwritten(i); // sample i was not rendered: silence the rest of the buffer (Q31 overwrite)
 				break;
 			}
 			amp = v->val * baseAmp;
@@ -847,6 +876,9 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 			out += fm_tanhf(hp * exDrv) * exMix;
 		}
 
+		// the channel values: computed once, identically for both output formats, so the Q31 output is exactly
+		// q31FromFloat() of the float output (unit-tested)
+		float lVal, rVal;
 		if constexpr (kStereo) {
 			if (widthOn) {
 				// the side pair: each channel gets its own +-8-cent copy of o1's waveform, mixed over the
@@ -863,26 +895,69 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 					pwR -= wrapW ? 1.0f : (float)(int)pwR;
 				v->phWR = pwR;
 				float sg = sideGain * amp;
-				outA[i] += (out + wtReadWSide(ws1, pwL) * sg) * gl;
-				outB[i] += (out + wtReadWSide(ws1, pwR) * sg) * gr;
+				lVal = (out + wtReadWSide(ws1, pwL) * sg) * gl;
+				rVal = (out + wtReadWSide(ws1, pwR) * sg) * gr;
 			}
 			else {
-				outA[i] += out * gl;
-				outB[i] += out * gr;
+				lVal = out * gl;
+				rVal = out * gr;
 			}
 		}
 		else {
-			outA[i] += out * gsum;
+			lVal = out * gsum;
+		}
+
+		if constexpr (std::is_same_v<OutT, int32_t>) {
+			// Q31 direct: convert and store (or accumulate over the Deluge's noise). Stereo interleaves L,R into
+			// outA (outB is unused); mono is a single channel.
+			if constexpr (kStereo) {
+				int32_t ql = q31FromFloat(lVal);
+				int32_t qr = q31FromFloat(rVal);
+				if (overwrite) {
+					outA[2 * i] = ql;
+					outA[2 * i + 1] = qr;
+				}
+				else {
+					outA[2 * i] += ql;
+					outA[2 * i + 1] += qr;
+				}
+			}
+			else {
+				int32_t q = q31FromFloat(lVal);
+				if (overwrite) {
+					outA[i] = q;
+				}
+				else {
+					outA[i] += q;
+				}
+			}
+		}
+		else {
+			if constexpr (kStereo) {
+				outA[i] += lVal;
+				outB[i] += rVal;
+			}
+			else {
+				outA[i] += lVal;
+			}
 		}
 	}
 }
 
 void render(KeosVoice* v, const KeosParams& p, int numSamples, float* outL, float* outR) {
-	renderImpl<true>(v, p, numSamples, outL, outR);
+	renderImpl<true, float>(v, p, numSamples, outL, outR, false);
 }
 
 void renderMono(KeosVoice* v, const KeosParams& p, int numSamples, float* out) {
-	renderImpl<false>(v, p, numSamples, out, nullptr);
+	renderImpl<false, float>(v, p, numSamples, out, nullptr, false);
+}
+
+void renderQ31(KeosVoice* v, const KeosParams& p, int numSamples, int32_t* out, bool overwrite) {
+	renderImpl<true, int32_t>(v, p, numSamples, out, nullptr, overwrite);
+}
+
+void renderMonoQ31(KeosVoice* v, const KeosParams& p, int numSamples, int32_t* out, bool overwrite) {
+	renderImpl<false, int32_t>(v, p, numSamples, out, nullptr, overwrite);
 }
 
 } // namespace keos

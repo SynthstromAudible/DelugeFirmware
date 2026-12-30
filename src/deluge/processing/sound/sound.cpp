@@ -6134,6 +6134,13 @@ bool Sound::renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack) {
 		return false;
 	}
 
+	// KEOS renders its stereo width (side pair) per channel, so its voices must render in stereo for the
+	// WIDTH knob to do anything. The per-voice keosWide gate (voice.cpp) still decides whether a given
+	// voice actually uses the side pair - width 0 stays on the cheap mono render and upmixes safely.
+	if (synth_mode::usesKeosModels(synthMode)) {
+		return true;
+	}
+
 	// Stereo live-input
 	if ((sources[0].oscType == OscType::INPUT_STEREO || sources[1].oscType == OscType::INPUT_STEREO)
 	    && (AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn)) {
