@@ -62,14 +62,10 @@
 /// (`origin/main:src/deluge/gui/menu_item/menu_item.h`) returns `NOT_DEALT_WITH`, and nothing on that path names
 /// `view`.
 ///
-/// @warning **Before the gate, the divergence was live and its only protection was an accident.**
-///          `ButtonId::Back` is claimed unconditionally by the `BACK` arm, so an ungated service
-///          would fire undo/redo from inside any non-root scene that does not claim `Back` itself.
-///          What masked it was `ActionLogger::allowedToDoReversion` (`model/action/action_logger.cpp`),
-///          which *itself* tests `getCurrentUI() == getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`) -- an
-///          undocumented legacy-global read that goes stale the moment the shell drives the device and `numUIsOpen`
-///          stops tracking the scene stack. The gate is what makes the port's own answer load-bearing;
-///          do not remove it on the grounds that "the action logger refuses anyway".
+/// @warning `ButtonId::Back` is claimed unconditionally by the `BACK` arm, so an ungated service would fire
+///          undo/redo from inside any non-root scene that does not claim `Back` itself. The gate is the only guard:
+///          `ActionLogger::allowedToDoReversion` (`model/action/action_logger.cpp`) does not look at the scene
+///          stack.
 ///
 /// @note The chain runs the scene first and `mod_knobs` after it, which is *why* this service can
 ///       be written as legacy's tail rather than as a pre-filter.

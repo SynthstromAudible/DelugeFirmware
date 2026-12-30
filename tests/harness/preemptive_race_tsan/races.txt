@@ -30,7 +30,6 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::getNewRecorder
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderReverb\(unsigned long\)$	audio×interaction	state: global 'AudioEngine::mustUpdateReverbParamsBeforeNextRender'
 open	src/deluge/deluge.cpp	^deleteOldSongBeforeLoadingNew\(\)$	audio×interaction	state: global 'currentSong'
 open	src/deluge/processing/recording/foreground_recording.cpp	^deluge::recording::beginOutputRecording\(AudioRecordingFolder, AudioInputChannel, bool, bool\)$	audio×interaction	state: global 'AudioEngine::bypassCulling'
-open	src/app/hosts.cpp	^deluge::app::take_down_uis\(\)$	audio×interaction	state: global 'numUIsOpen'
 open	src/deluge/io/debug/resource_clock.cpp	^deluge_debug_now_frames$	audio×storage	state: global 'AudioEngine::audioSampleTimer'
 open	src/deluge/model/output.cpp	^Output::setActiveClip\(ModelStackWithTimelineCounter\*, PgmChangeSend\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL'
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::doSongSwap\(bool\)$	audio×interaction	state: global 'AudioEngine::bypassCulling'
@@ -42,7 +41,6 @@ open	src/deluge/modulation/arpeggiator.cpp	^ArpeggiatorSettings::cloneFrom\(Arpe
 open	src/deluge/deluge.cpp	^inputRoutine\(\)$	audio×interaction	state: global 'AudioEngine::renderInStereo' (render-routine global read by the input routine; first seen in the C1 gate run)
 open	src/deluge/model/fx/chain_inputs.cpp	^deluge::model::hostFxInputs\(	audio×interaction	state: global 'AudioEngine::renderInStereo' (render-routine global, read per block to choose the delay's ping-pong routing)
 open	src/deluge/storage/load/song_loader.cpp	^SongLoader::isLoadingSong\(\) const$	audio×interaction	state: global 'songLoader' (load state polled across tiers; first seen in the C1 gate run)
-open	src/deluge/gui/ui/shell_runtime.cpp	^deluge::gui::ui::ShellRuntime::nowMs\(\) const$	audio×interaction	state: global 'AudioEngine::audioSampleTimer' (the shell's clock, read by a root view's OLED render while the render advances it; first seen 2026-12-29)
 open	library/core/src/str/validations.rs	^core::str::validations::run_utf8_validation$	-	state: a string validated while another tier writes it (its tiers are not recorded)
 open	src/deluge/model/song/song.cpp	^Song::renderAudio\(std::span<((deluge::dsp::)?StereoSample|deluge::dsp::StereoPair<deluge::base::numeric::Fixed<int, 31> ?>), 18446744073709551615ul>, (int|deluge::(dsp|base::numeric)::Fixed<int, 31>)\*, int\)$	audio×interaction	state: global 'AudioEngine::firstRecorder' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27; the reverb buffer's type widened to Fixed<int, 31>* on next, 2026-12, which the pattern now takes)
 open	src/deluge/model/sample/sample_recorder.cpp	^SampleRecorder::feedAudio\(std::span<((deluge::dsp::)?StereoSample|deluge::dsp::StereoPair<deluge::base::numeric::Fixed<int, 31> ?>), 18446744073709551615ul>, bool, unsigned char\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27)
@@ -88,15 +86,13 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     bypassCulling): deluge_app_render, AudioEngine::renderAppBlock,
 #     getNumSamplesLeftToOutputFromPreviousRender, UITimerManager::workOutNextEventTime, deluge_debug_now_frames, PadLEDs::reassessGreyout (`origin/main:src/deluge/hid/led/pad_leds.h`),
 #     Sound::renderingVoicesInStereo, deluge::model::hostFxInputs, inputRoutine, deluge::recording::beginOutputRecording, PlaybackHandler::doSongSwap,
-#     deluge::sample::advance_peak_scan, AudioEngine::setDireness, ShellRuntime::nowMs
+#     deluge::sample::advance_peak_scan, AudioEngine::setDireness
 #   Reverb: none open (P5-5 plan W5: the render's working copies are set only at the take of the song's settings part,
 #     and knobs it takes while a model change is under way wait for its commit; the rescan request is an atomic the
 #     render exchanges; the model reaches the render through
 #     begin_change/commit inside AudioExcludedSections, and a song swap at a launch rebuilds it on the audio tier.)
 #   The current song (currentSong, songLoader): renderAudio, deleteOldSongBeforeLoadingNew, SongLoader::isLoadingSong; playbackHandler: setupPlayback, setupPlaybackUsingInternalClock;
 #     Output::setActiveClip
-#   The UI navigation stack (uiNavigationHierarchy, numUIsOpen): getCurrentUI (`origin/main:src/deluge/gui/ui/ui.h`), uiStackEmpty, openUI, setRootUILowLevel, nullifyUIs,
-#     changeRootUI
 #   The recorder list and monitoring (AudioEngine::firstRecorder, the foreground recording): getNewRecorder, setMonitoringMode,
 #     Song::renderAudio, SampleRecorder::feedAudio, AudioEngine::setForegroundRecording, AudioEngine::outputStage
 #   Memory the render read, freed and reused by the interaction tier (heap arena; TSan sees a constructor writing
