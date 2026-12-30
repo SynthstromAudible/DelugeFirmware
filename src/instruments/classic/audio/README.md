@@ -3,21 +3,37 @@
 `deluge_instruments_classic_audio`: what a classic sound renders with, built ARM with the library flags on the device.
 It is private to the instrument: the host and the UI reach it through the instrument's public modules only.
 
-- `sources/` — the sources a unison part's two slots hold: the virtual-analog oscillators (`va/`), supersaw,
-  wavetable, the DX7, the sample and the live input, the source table and slot, the Fixed backend they are written over
-  (`backend.h`), and the ports through which they read the outside world (sample playback, audio input, DX7 voice).
-- `engines/` — a voice's timbre generators over its unison parts: subtractive, FM, ring modulation, dual-source, the
-  slot and DX7 engines, the engine table and set, and what the voice derives for an engine each block (its controls,
-  block controls, source levels, pitch).
-- `voice/` — the voice kernel, its inputs, the param view it reads, unison and its parts, the sound's config and the
-  block values.
-- `matrix/` — the modulation matrix: its descriptors, the compiler and the evaluator.
-- `modulation/` — the envelopes and LFOs, the cable depth, the param plane and the patch routing.
+Its modules, each `<name>.cppm` with its partitions in `<name>/`:
+
+- `deluge.instruments.classic.audio.backend`: the `Fixed` backend the tier is written over, the block values and
+  source blocks, interpolation and the table rows' walks.
+- `deluge.instruments.classic.audio.engine_table`: the engines a sound renders with, one row each, and their lookup
+  by mode.
+- `deluge.instruments.classic.audio.controls`: what a voice derives each block for an engine and a source: block and
+  engine controls, source levels, pitch.
+- `deluge.instruments.classic.audio.ports`: what the sources read the outside world through: sample playback, audio
+  input and its ring, the DX7 voice, the live inputs and the pitch shifter.
+- `deluge.instruments.classic.audio.sources`: the sources a unison part's two slots hold: virtual analog (its shapes
+  in `sources/va/`), supersaw, wavetable, the DX7, and the source table and slot. The sample and live-input sources
+  are family headers (`sources/sample/`, `sources/input/`).
+- `deluge.instruments.classic.audio.voicing`: how a note is voiced: the param view a voice reads, unison and its
+  parts, the sound's config.
+- `deluge.instruments.classic.audio.engines`: the engines over a voice's unison parts: dual-source, FM, ring
+  modulation, subtractive and the engine set. The slot and DX7 engines are family headers (`engines/`).
+
+And its family headers:
+
+- `voice/`: the voice kernel and its inputs.
+- `matrix/`: the modulation matrix: its descriptors, the compiler and the evaluator.
+- `modulation/`: the envelopes and LFOs, the cable depth, the param plane and the patch routing.
 
 Rules:
 - Its words are the instrument's public modules (`deluge.instruments.classic.types`, `.state`, `.patch`) and the synth
   contracts (`deluge.synth.source`, `.engine`, `.voice`); it includes the DSP library, the base, the plugin types and
   the standard library (`scripts/layers.toml`, library `instruments-classic-audio`).
+- Nothing outside `src/instruments/classic` includes or imports it (`classic-audio-private`): the legacy runtime's
+  includes and imports, and the integration scenarios' that drive it, are counted in `scripts/layers_baseline.txt` and
+  only fall.
 - `classic-audio-boundary` allows only three app headers, reached through `src/deluge` on the tier's private include
   path: the param runtime's numbering (`modulation/params/param.h`), the lookup tables and the allocator interface.
   `classic-audio-no-definitions` keeps `definitions_cxx.hpp` out.

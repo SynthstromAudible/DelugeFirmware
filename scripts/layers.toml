@@ -448,6 +448,15 @@ may_include = [
     "base/function_ref.h",
 ]
 
+# The voice-building library's contracts, what every instrument's code implements: sources, engines and the voice seam.
+# They name no backend and no instrument.
+[[library]]
+name = "synth"
+root = "src/synth"
+prefix = "synth/"
+clean = true
+may_include = ["dsp/", "base/", "plugin/types/"]
+
 # The Deluge instrument's render tier: its backend, sources, engines and voice, its matrix, envelopes and LFOs. Its words
 # are the instrument's public modules and the synth contracts; the classic-audio-boundary rule holds its remaining
 # legacy includes to an allowlist.
@@ -807,6 +816,17 @@ allow = [
 ]
 transitive = true
 reason = "classic's render tier reaches no app layer or the platform, directly or through another header"
+
+[[rule]]
+name = "classic-audio-private"
+files = ["src/**", "tests/integration/**"]
+exclude = ["src/instruments/classic/**"]
+# An import counts as an include of the module's file, so this holds deluge.instruments.classic.audio.* too. The
+# legacy runtime's includes and imports of the tier, and those of the integration scenarios that drive it, are its debt,
+# counted in the baseline.
+pattern = '^instruments/classic/audio/'
+shrink_only = true
+reason = "classic's render tier is private to the instrument: the host and the UI see it through its public modules"
 
 [[rule]]
 name = "classic-audio-no-definitions"

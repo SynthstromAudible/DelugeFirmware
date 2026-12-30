@@ -6,7 +6,15 @@ components' states (`composed_state.h`, `sound_state.h`, `flat_sound_state.h`), 
 `cable_acceptance.h`, `mod_matrix.h` — the `deluge.mod_matrix/1` extension), its file codec and the names files use
 (`codec.h`, `cable_codec.h`, `naming.h`, `element_names.h`, `route_key.h`, `set_layout.h`, `schema/`), the edits to a
 sound's record (`record_edit.h`), what its voices read each block (`block_facts.h`) and its voice pool
-(`voice_pool.h`). `deluge_synth.h` is the plugin.
+(`voice_pool.h`). `deluge_synth.h` is the plugin. `deluge.instruments.classic.drawing` (`drawing.cppm`, `drawing/`) is
+its drawing data: the waveform and cycle a source draws and the FM operator boxes, with the frame cache they render
+through; the UI's views import it. This glue builds Thumb on the device.
+
+## The render tier
+
+`audio/` (`deluge_instruments_classic_audio`) is what a sound renders with, built ARM: the `Fixed` backend, the
+sources, engines and voicing, the voice kernel, the matrix and the modulation. It is private to the instrument
+(`audio/README.md`).
 
 ## Public modules
 
@@ -34,6 +42,7 @@ Rules:
   host, the project model or the UI.
 - Include only `plugin/`, `effects/`, `serialization/`, `base/panic.h`, `base/numeric/`, the `synth/` and `dsp/`
   headers its `scripts/layers.toml` row names one by one, and the standard library.
+- Outside `src/instruments/classic`, nothing includes or imports `audio/` (`classic-audio-private`).
 - Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down
   into `synth/` or `dsp/` (`docs/dev/code_layout_north_star.md`).
 - Param ids are pinned forever by `tests/unit/instruments/classic/params_spec.cpp`: an id never changes, is never

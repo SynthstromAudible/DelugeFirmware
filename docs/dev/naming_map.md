@@ -49,6 +49,8 @@ for routing edges and summing buffers.
 | the sound's persistent records (`synth::SlotState` and its sources' states, the engines' states, `VoicingState`, `EnvelopeState`, `LfoState`) | `instruments::classic::state` (`deluge.instruments.classic.state`) | done | what the codec writes and the model reads |
 | `instruments::classic::param::kX` and the table (`params.h`) | `instruments::classic::params::kX` (`deluge.instruments.classic.params`) | done | the ids are pinned forever; the runtime's collection rows by kind and index are `host::params` (`host/params/rows.h`) |
 | `synth::PatchSource`, `CableTarget`, `CablePolarity`, `CableRecord`, `kMaxCables` | `instruments::classic::patch` (`deluge.instruments.classic.patch`) | done | `definitions_cxx.hpp` re-exports the source words to the app |
+| the synth library's classic code (`synth::` backend, engine table, controls, ports, sources, voicing, engines) | `instruments::classic::audio::{backend, engine_table, controls, ports, sources, voicing, engines}` (`deluge.instruments.classic.audio.*`) | done | classic's render tier, private to the instrument; `synth` keeps only the contracts (`deluge.synth.source`, `.engine`, `.voice`) |
+| `synth::drawing` (the waveform, cycle and FM-box drawing data) | `instruments::classic::drawing` (`deluge.instruments.classic.drawing`) | done | the instrument's glue, built Thumb |
 
 ## Slot
 
