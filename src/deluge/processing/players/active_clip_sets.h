@@ -106,6 +106,9 @@ public:
 	[[nodiscard]] std::optional<note_devices::arp::params::Values> arp_values() const;
 	/// @brief The values @p row's arp set plays (a kit's MIDI or gate drum row's), where this player plays it.
 	[[nodiscard]] std::optional<note_devices::arp::params::Values> row_arp_values(const NoteRow& row) const;
+	/// @return As row_arp_values(const NoteRow&), for the row a block names by its id (a list the render does not
+	///         walk).
+	[[nodiscard]] std::optional<note_devices::arp::params::Values> row_arp_values(project::NoteRowId id) const;
 	/// @brief [interaction] The row the set played from @p collection reacts for (null: the clip's own set, or not
 	/// played
 	///        here).

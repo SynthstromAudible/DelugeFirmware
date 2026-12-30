@@ -441,6 +441,8 @@ std::expected<Inverse, Error> MoveNoteRow::apply(Context& ctx) {
 	for (int32_t at = *from; at != to; at += to > at ? 1 : -1) {
 		clip->noteRows.swapRows(at, at + (to > at ? 1 : -1));
 	}
+	// A kit row's place is no record's: the clip's rows are handed over again in their new order
+	ctx.song.live.rows.mark(clip_, std::nullopt);
 	return inverse;
 }
 

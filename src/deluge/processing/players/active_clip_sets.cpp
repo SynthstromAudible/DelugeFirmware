@@ -577,17 +577,34 @@ std::optional<note_devices::arp::params::Values> ActiveClipSets::arp_values() co
 	return values;
 }
 
+namespace {
+/// @return The arp values @p block's set plays.
+note_devices::arp::params::Values arp_values_of(const PlayedSetCore& set) {
+	note_devices::arp::params::Values values;
+	for (std::size_t p = 0; p < note_devices::arp::params::kParamCount; p++) {
+		const int32_t slot = set.slot_of(static_cast<int32_t>(p));
+		values.words[p] = slot >= 0 ? set.value(slot) : 0;
+	}
+	return values;
+}
+} // namespace
+
 std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(const NoteRow& row) const {
 	const_cast<ActiveClipSets*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		const Block& block = *rows_[i];
 		if (block.kind == &kRowArp && block.row == &row && block.set().bound()) {
-			note_devices::arp::params::Values values;
-			for (std::size_t p = 0; p < note_devices::arp::params::kParamCount; p++) {
-				const int32_t slot = block.set().slot_of(static_cast<int32_t>(p));
-				values.words[p] = slot >= 0 ? block.set().value(slot) : 0;
-			}
-			return values;
+			return arp_values_of(block.set());
+		}
+	}
+	return std::nullopt;
+}
+
+std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(project::NoteRowId id) const {
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		const Block& block = *rows_[i];
+		if (block.kind == &kRowArp && block.row == nullptr && block.row_id == id && block.set().bound()) {
+			return arp_values_of(block.set());
 		}
 	}
 	return std::nullopt;

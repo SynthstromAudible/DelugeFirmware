@@ -283,8 +283,22 @@ public:
 	///        arpeggiator (a note-on or note-off, the render's and the tick's step) does this first.
 	void rederive_arp();
 
+	/// @return The code the kit arpeggiator plays @p drum's row by: on the render, playing the active clip's rows as
+	///         published, the row's slot in the clip's player; else its place in the clip's row list. -1: the active
+	///         clip has no row for it. Held notes keep their lanes, so a code from either tier is made right again
+	///         at the arpeggiator's next use (rederive_arp()).
+	/// @param hint A stack whose row may be the drum's (the sequencer's and auditioning's), found without a search.
+	[[nodiscard]] int32_t arp_code_of(const Drum& drum, const ModelStackWithNoteRow* hint = nullptr);
+
 private:
-	NoteRow* getNoteRowForDrumInActiveClip(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t* index);
+	/// What a kit arpeggiator code plays: its row's drum and params, and its model row where the tier walks the rows.
+	struct ArpRow {
+		Drum* drum;
+		ParamManagerForTimeline* params;
+		NoteRow* row;
+	};
+	/// @return The row the code @p code names, as arp_code_of() codes it; none past the rows.
+	[[nodiscard]] std::optional<ArpRow> arp_row_at(int32_t code);
 	/// @brief Renders the kit's drums into its channel's buffer, each through its own effects.
 	/// @param modelStack The kit's model stack; its timeline counter may be null.
 	/// @param buffer The channel's buffer, zeroed; the drums add into it.

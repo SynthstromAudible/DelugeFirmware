@@ -10,6 +10,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -18,6 +19,7 @@
 #include "model/note/row_publication.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/arpeggiator.h"
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/row_player.h"
@@ -25,11 +27,13 @@
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "util/misc.h"
 #include "util/render_model_writes.h"
 
 #include "support/row_playing.h"
 #include "support/song_fixture.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -207,6 +211,118 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const ParamManagerForTimeline* played = kit.played_params(*dropped);
 		deluge::memory::noteRenderBlock(false);
 		expect(played).to_equal(static_cast<const ParamManagerForTimeline*>(nullptr));
+	});
+
+	it("plays a sound drum's row without reading the kit's row list on the render", ${
+		const deluge::players::ScopedKitRowsUnwalked unwalked;
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<SoundDrum>(f));
+		add_note(f.clip->noteRows[0], 0, 24);
+		settled(f);
+		const uint32_t faults = deluge::render_row_list_read_faults();
+		const Playing playing{f};
+		play_until(48);
+		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
+	});
+
+	it("ends a dropped kit row's note on its drum at the take", ${
+		const deluge::players::ScopedKitRowsUnwalked unwalked;
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 0, 96);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		{
+			// As a row's deletion does: unrecorded, the render held off
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			const AudioExcludedSection held;
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), 0);
+		}
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		expect(notes_sent(36)).to_equal(NotesSent{.ons = 1, .offs = 1});
+		expect(std::ranges::count_if(f.clip->player().row_players(), &deluge::players::RowPlayer::sounding))
+		    .to_equal(0);
+	});
+
+	it("ends a kit row's note at the take when the row goes with no stop of its own", ${
+		const deluge::players::ScopedKitRowsUnwalked unwalked;
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 0, 96);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		{
+			// As a records reconcile drops a row: the list loses it, and only the take can end its note
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			const AudioExcludedSection held;
+			f.clip->noteRows.deleteNoteRowAtIndex(0);
+		}
+		f.song->live.rows.mark(deluge::project::ClipId{f.clip->id()}, std::nullopt);
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		const NotesSent sent = notes_sent(36);
+		expect(std::tuple{sent.ons, sent.offs}).to_equal(std::tuple{1, 1});
+	});
+
+	it("keeps the kit arp's held note on its drum across a row move", ${
+		const deluge::players::ScopedKitRowsUnwalked unwalked;
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* first = spec::add_drum<MIDIDrum>(f);
+		MIDIDrum* second = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			first->setNote(36);
+			second->setNote(38);
+		}
+		f.clip->arpSettings.mode = ArpMode::ARP;
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(4);
+		const int16_t mpe[kNumExpressionDimensions]{};
+		kit.note_on_pre_arp(*f.song, *f.clip, *first->lane(), 64, mpe);
+		play_until(48);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::MoveNoteRow move{deluge::project::ClipId{f.clip->id()}, *f.clip->noteRows[0].heard_row_id(), 1};
+		expect(deluge::edits::apply(ctx, move, nullptr)).to_equal(Error::NONE);
+		static_cast<void>(end_pass(f));
+		play_until(96);
+		kit.note_off_pre_arp(*f.song, *f.clip, *first->lane());
+		play_until(192);
+		const NotesSent own = notes_sent(36);
+		const NotesSent other = notes_sent(38);
+		expect(own.ons).to_be_greater_than(0);
+		expect(own.offs).to_equal(own.ons);
+		expect(std::tuple{other.ons, other.offs}).to_equal(std::tuple{0, 0});
+
+		// Both held after the move: the render's arp steps through them in the rows' new order
+		kit.note_on_pre_arp(*f.song, *f.clip, *first->lane(), 64, mpe);
+		kit.note_on_pre_arp(*f.song, *f.clip, *second->lane(), 64, mpe);
+		play_until(240);
+		std::vector<Drum*> stepped;
+		for (const ArpNote& note : kit.arpeggiator.notes) {
+			const deluge::players::RowPlayer* row = f.clip->player().slot_player(
+			    note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)]);
+			stepped.push_back(row != nullptr ? row->drum : nullptr);
+		}
+		expect(stepped).to_equal(std::vector<Drum*>{second, first});
+		kit.note_off_pre_arp(*f.song, *f.clip, *first->lane());
+		kit.note_off_pre_arp(*f.song, *f.clip, *second->lane());
 	});
 
 	it("finds a kit row's player by its drum after a reorder", ${

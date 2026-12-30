@@ -1303,13 +1303,18 @@ void ClipPlayer::reseek_row(RowPlayer& player) {
 }
 
 void ClipPlayer::stop_dropped(::Song& song, RowPlayer& row) {
-	// A kit's row is the model's while it plays: its delete stops its note
-	if (!row.sounding() || row.record == nullptr || clip_.output == nullptr || clip_.output->type == OutputType::KIT) {
+	if (!row.sounding() || row.record == nullptr || clip_.output == nullptr) {
+		return;
+	}
+	const bool kit = clip_.output->type == OutputType::KIT;
+	// A kit row's note ends on the drum it sounds on: freed only through the retire queue after the batch that
+	// drops the row, it outlives this take
+	if (kit && (row.drum == nullptr || row.params == nullptr)) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, &song, &clip_);
-	PlayedRow played{.player = &row, .record = row.record, .stack_id = row.record->y};
+	PlayedRow played{.player = &row, .record = row.record, .stack_id = kit ? slot_of(row) : row.record->y};
 	stop_row(*row_stack_of(*clip_stack, played), played, true);
 }
 
