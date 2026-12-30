@@ -17,34 +17,30 @@
 
 #pragma once
 
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_specific/launch_control_xl_sysex.h"
+#include "io/midi/device_specific/specific_midi_device.h"
+#include "model/settings/runtime_feature_settings.h"
 #include <cstdint>
+#include <optional>
 
-/// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons MIDI Follow lights
-/// (MidiFollow::trackFeedbackChanged()). Plugged into the Deluge, it's one of these, known by its USB ID. Through a
-/// computer, it's whatever answers the identity request on USB port 3, the SysEx port
-class MIDIDeviceLaunchControlXL final : public MIDICableUSBHosted {
+/// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons this lights for MIDI Follow's Track1-8
+/// channels. Plugged into the Deluge, it's known by its USB ID. Through a computer, it's
+/// known by its reply to the identity request
+class MIDIDeviceLaunchControlXL final : public SpecificMidiDevice {
 public:
+	using SpecificMidiDevice::SpecificMidiDevice;
+
 	static bool matchesVendorProduct(uint16_t vendor_id, uint16_t product_id) {
 		return vendor_id == 0x1235 && product_id == 0x0061;
 	}
+	/// Whether its community feature is on
+	static bool isEnabled() { return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback); }
 	void hookOnConnected() override;
-
-	/// The cable to a connected unit, or null if there's none
-	static MIDICable* findConnected();
-	/// Set both rows of buttons' LEDs, in every template so whichever is selected shows them
-	static void sendLEDs(MIDICable& cable, launch_control_xl::Columns const& columns);
-
-	/// Ask for a unit through the computer. Called instead of sending the LEDs when there's no unit to send them to, so
-	/// it's never asked for on a timer, nor while the community feature is off
-	static void askUpstream();
-	/// A unit answered. Its reply can come in on any port, but it's port 3 which reached it
-	static void foundUpstream();
-	/// The computer was connected, so whatever was found before may be gone. Asks once it's had time to set up its MIDI
-	static void upstreamConnected();
-	static void upstreamDisconnected() { found_upstream = false; }
+	void hookOnChangeTrackState() override;
 
 private:
-	static bool found_upstream;
+	/// Set both rows of buttons' LEDs, in every template so whichever is selected shows them
+	void sendLEDs(launch_control_xl::Columns const& columns);
+
+	std::optional<launch_control_xl::Columns> last_sent; // Empty to send whatever it is
 };

@@ -1,5 +1,6 @@
 // What the tests built on the firmware (this directory) set and read of it in place of its hardware and the user.
 #pragma once
+#include "OSLikeStuff/scheduler_api.h"
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/ui/ui.h"
@@ -9,8 +10,10 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // The firmware's count of UIs open and the one it keeps for getCurrentUI() while none is, during a song's load
 // (gui/ui/ui.cpp). ui.h doesn't declare them.
@@ -55,6 +58,25 @@ std::string& popupTextShown();
 // Whether a USB host has started a multitrack session (usb_audio::multitrackActive()). None has, as no host is
 // connected, unless a test says so.
 bool& usbMultitrackSession();
+
+// Collects what the firmware schedules to run once (addOnceTask()) for as long as this lives, for the test to run when
+// it says so. Without one, scheduling fails the test, as the scheduler isn't built (unbuilt_scheduler.cpp).
+class OnceTasks {
+public:
+	OnceTasks();
+	OnceTasks(const OnceTasks&) = delete;
+	OnceTasks& operator=(const OnceTasks&) = delete;
+	OnceTasks(OnceTasks&&) = delete;
+	OnceTasks& operator=(OnceTasks&&) = delete;
+	~OnceTasks();
+	// Runs those scheduled so far, whatever they were to wait, and returns how many there were. What they schedule
+	// waits for the next call.
+	size_t run();
+	void add(TaskHandle task) { tasks_.push_back(task); }
+
+private:
+	std::vector<TaskHandle> tasks_;
+};
 
 // Playback running on the internal clock in session, as pressing play starts it, for as long as this lives. The audio
 // routine which would move it on isn't built (unbuilt_audio.cpp): a test says how many swung ticks the clock is past

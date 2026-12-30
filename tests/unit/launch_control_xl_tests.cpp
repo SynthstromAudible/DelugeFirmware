@@ -27,7 +27,8 @@ TEST(LaunchControlXLTests, RecognisesAnyDeviceIDAndFirmware) {
 }
 
 TEST(LaunchControlXLTests, IgnoresOtherSysEx) {
-	CHECK_FALSE(isIdentityReply(kIdentityRequest));
+	// The identity request itself
+	CHECK_FALSE(isIdentityReply(std::array<uint8_t, 6>{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7}));
 
 	auto other_model = kReply;
 	other_model[8] = 0x48;
@@ -48,7 +49,8 @@ TEST(LaunchControlXLTests, IgnoresATruncatedReply) {
 }
 
 TEST(LaunchControlXLTests, LightsEachColumnsButtons) {
-	LEDMessage const message = ledMessage({Column::PLAYING, Column::MUTED, Column::SOLOED}, 9);
+	LEDMessage const message =
+	    ledMessage({MIDIFollowTrackState::PLAYING, MIDIFollowTrackState::MUTED, MIDIFollowTrackState::SOLOED}, 9);
 	constexpr LEDMessage kExpected{0xF0, 0x00, 0x20, 0x29, 0x02, 0x11, 0x78, 9, // Header, template
 	                               24,   60,   32,   12,                        // Playing: green, off
 	                               25,   13,   33,   12,                        // Muted: dim red, off
