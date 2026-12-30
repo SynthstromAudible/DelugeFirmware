@@ -97,7 +97,7 @@ public:
 	[[nodiscard]] auto wakeable() const {
 		return parked() | std::views::filter([this](const Output* output) { return !held(*output); });
 	}
-	/// @return Whether an undo step holds @p output.
+	/// @return Whether a version retains @p output (the track store's retains on its track).
 	[[nodiscard]] bool held(const Output& output) const;
 
 	/// @brief Keeps @p instrument as the spare MIDI instrument, letting go of the one kept before.
@@ -106,13 +106,12 @@ public:
 	/// @return It, or nullptr when none is kept.
 	[[nodiscard]] MIDIInstrument* take_spare_midi(int32_t channel, int32_t suffix);
 
-	/// @brief Undo steps name the tracks @p ids in versions they hold: each one's output stays parked, and out of the
-	///        browser's reach, until every such hold is released. All or none: no room to hold them throws, holding
-	///        none.
-	void hold(std::span<const project::TrackId> ids);
-	/// @brief Releases one hold hold() took on @p id; with the last, a parked output with that id is settled: kept
-	///        when an edited instrument would be today, else deleted.
-	void release(::Song& song, project::TrackId id);
+	/// @brief The outputs of @p song's tracks stay parked, and out of the browser's reach, while a version retains
+	///        their tracks (the track store's retains); the last retain going settles one (released()).
+	void follow_retains(::Song& song);
+	/// @brief The last retain on @p id went: a parked output with that id is settled, kept when an edited instrument
+	///        would be today, else deleted.
+	void released(::Song& song, project::TrackId id);
 	/// @brief Settles every parked output no step holds.
 	void let_go_unheld_unparkable(::Song& song);
 	/// @brief Deletes the unheld parked instrument of @p type named @p name (a save over its preset): nothing when
@@ -135,7 +134,13 @@ private:
 	Output* first_{nullptr};
 	std::vector<Output*> handed_in_; ///< Outputs off every list the pool holds without parking them (hand_in()).
 	MIDIInstrument* spare_midi_{nullptr};
-	std::vector<std::pair<project::TrackId, int32_t>> holds_; ///< Each track undo steps hold, and how many hold it.
+	/// @brief The track store's released follower, bound to its song by follow_retains().
+	struct Released {
+		OutputPool* pool;
+		::Song* song;
+		void operator()(project::TrackId id) const { pool->released(*song, id); }
+	};
+	Released released_{.pool = this, .song = nullptr};
 };
 
 /// @return The outputs of @p listed, then those of @p parked, as one range of Output*.

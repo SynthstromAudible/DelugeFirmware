@@ -2034,6 +2034,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/preset_document.h" = ["model-decode-diff"]
 "src/project/record_store.h" = "all"
 "src/project/recorder.h" = "all"
+"src/project/retains.cppm" = { except = ["corpus-guard"] }
 "src/project/reverb_settings.h" = "all"
 "src/project/row_access.h" = "all"
 "src/project/sample_marker.h" = "all"
@@ -2059,6 +2060,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/song_settings.h" = "all"
 "src/project/sound_routing_codec.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clock-input", "container-guard", "corpus-guard", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "recorder-roundtrip", "recorder-take", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "settings-channel", "sound-lifetime", "staging-release", "stale-ui", "ui-menu-dump", "ui-scripts", "ui-timer-deadline", "xml-replay-diff"] }
 "src/project/sound_routing_codec.h" = { except = ["corpus-guard"] }
+"src/project/step_retain.cpp" = { except = ["corpus-guard"] }
+"src/project/step_retain.cppm" = { except = ["corpus-guard"] }
 "src/project/structure_codec.cpp" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/structure_codec.h" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/timeline_limits.h" = "all"

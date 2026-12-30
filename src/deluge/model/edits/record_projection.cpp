@@ -116,7 +116,7 @@ namespace {
 [[nodiscard]] bool drum_there(const Context& ctx, uint32_t id) {
 	const project::KitRowId row{id};
 	return ctx.song.drumForId(id) != nullptr || ctx.song.live.drum_hibernation.holds(row)
-	       || ctx.song.live.drum_hibernation.held(row);
+	       || ctx.song.live.retains.drums.retained(row);
 }
 
 } // namespace

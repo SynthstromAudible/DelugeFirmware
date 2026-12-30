@@ -156,12 +156,12 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		Scope scope;
 		const TrackId id = scope.id_of(*scope.sleeper);
 		const std::array ids{id};
-		scope.pool().hold(ids);
+		scope.song.song->live.retains.tracks.retain(ids);
 		expect(static_cast<Output*>(scope.song.song->getInstrumentFromPresetSlot(OutputType::SYNTH, 0, 0, "SYNT001",
 		                                                                          "SYNTHS", true, false)))
 		    .to_be_null();
 		expect(parked(scope.pool())).to_equal(std::vector<Output*>{scope.sleeper});
-		scope.pool().release(*scope.song.song, id);
+		scope.song.song->live.retains.tracks.release(id);
 		expect(scope.pool().find(id)).to_equal(static_cast<Output*>(scope.sleeper));
 	});
 
@@ -169,11 +169,11 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		Scope scope{false};
 		const TrackId id = scope.id_of(*scope.sleeper);
 		const std::array ids{id};
-		scope.pool().hold(ids);
-		scope.pool().hold(ids);
-		scope.pool().release(*scope.song.song, id);
+		scope.song.song->live.retains.tracks.retain(ids);
+		scope.song.song->live.retains.tracks.retain(ids);
+		scope.song.song->live.retains.tracks.release(id);
 		expect(scope.pool().find(id)).to_equal(static_cast<Output*>(scope.sleeper));
-		scope.pool().release(*scope.song.song, id);
+		scope.song.song->live.retains.tracks.release(id);
 		expect(scope.pool().find(id)).to_be_null();
 		expect(scope.song.song->project.output_structure.find(std::to_underlying(id))).to_be_null();
 	});
@@ -202,8 +202,8 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		}
 		const TrackId id = scope.id_of(*kit);
 		const std::array ids{id};
-		scope.pool().hold(ids);
-		scope.pool().release(*scope.song.song, id);
+		scope.song.song->live.retains.tracks.retain(ids);
+		scope.song.song->live.retains.tracks.release(id);
 		expect(scope.pool().find(id)).to_be_null();
 		expect(scope.song.song->live.drum_hibernation.holds(row)).to_be_false();
 	});
@@ -275,7 +275,7 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED}))
 		    .to_equal(Error::NONE);
-		expect(song.live.drum_hibernation.held(row)).to_be_true();
+		expect(song.live.retains.drums.retained(row)).to_be_true();
 		erase_in_step(song, id);                // the kit's track, a second step
 		erase_in_step(song, scope.id_of(*other)); // a third, newest: the budget keeps it
 		actionLogger.set_budget_for_test(1);
@@ -283,7 +283,7 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		actionLogger.reset_budget_for_test();
 		expect(scope.pool().find(id)).to_be_null();
 		expect(song.live.drum_hibernation.holds(row)).to_be_false();
-		expect(song.live.drum_hibernation.held(row)).to_be_false();
+		expect(song.live.retains.drums.retained(row)).to_be_false();
 	});
 
 	it("keeps a handed-in output whose last hold goes, and parks it at its operation's end", _ {
@@ -294,8 +294,8 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		const TrackId id{777};
 		scope.pool().hand_in(*loose);
 		const std::array ids{id};
-		scope.pool().hold(ids);
-		scope.pool().release(song, id);
+		scope.song.song->live.retains.tracks.retain(ids);
+		song.live.retains.tracks.release(id);
 		expect(scope.pool().find(id)).to_equal(static_cast<Output*>(loose));
 		expect(scope.pool().has(*loose)).to_be_true();
 		scope.pool().park_handed_in(song);
@@ -306,7 +306,7 @@ describe output_pool("the song's pool of outputs off its track list", $ {
 		Scope scope;
 		const TrackId id = scope.id_of(*scope.sleeper);
 		const std::array ids{id};
-		scope.pool().hold(ids);
+		scope.song.song->live.retains.tracks.retain(ids);
 		scope.pool().let_go_all(*scope.song.song);
 		expect(parked(scope.pool()).empty()).to_be_true();
 		expect(scope.pool().find(id)).to_be_null();

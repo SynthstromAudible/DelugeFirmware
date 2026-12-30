@@ -15,6 +15,7 @@
 
 import std.compat;
 import deluge.project.change_feed;
+import deluge.project.retains;
 
 /// @brief The parts of a song the engine holds as live objects, beside its model (`::Song::project`), until later
 /// work turns them into model data.
@@ -36,6 +37,10 @@ struct SongLive {
 	/// Snapshot of the global unpatched param values, captured while a param is held in automation mode so the live
 	/// (overridden) value can be restored afterwards.
 	std::array<int32_t, deluge::modulation::params::kMaxNumUnpatchedParams> unautomated_param_values{};
+	/// The retains of the versions steps hold (project::StepRetain): on each drum they name, and on each output of a
+	/// track they make or erase. A drum or an output stays while any is on it. Declared before the hibernation and the
+	/// parked outputs, which follow them.
+	deluge::project::StoreRetains retains;
 	/// Drums whose kit rows are gone, kept so a row re-added takes its drum back (the kit-row reconciler's).
 	deluge::model::DrumHibernation drum_hibernation;
 	/// Clips the model no longer holds, kept so a clip re-added under its id takes its object back (the clips stage's).
