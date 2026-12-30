@@ -579,7 +579,7 @@ std::optional<SelectedIndicators> select_automation_param(const project::PluginP
 		currentSong->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
 		currentSong->lastSelectedParamArrayPosition = position;
 	}
-	// The rings show the selected lane's value as a control shows it with no position selected (#5425's
+	// The knob indicators show the selected lane's value as a control shows it with no position selected (#5425's
 	// displayAutomation): the value playing while its clip plays its automation, else the clip value a turn edits.
 	const project::ParamAddress address = project::ParamAddress::of(owner.owner, selected->target, owner.clip_id);
 	if (const std::optional<int32_t> knob = facts.followed_knob(address)) {

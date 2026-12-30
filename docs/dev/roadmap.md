@@ -13,7 +13,7 @@ Items marked **(proposed)** are placements that no recorded plan or ruling fixes
   `feat/mca-ge-deletion`): an owner's effects are a `model::EffectsOwner`.
 - The scenes' direct runtime reads are held at their count by the R1 ratchet. The shell is the UI's root (step A of
   the root-view program): the app (`src/app`) owns it, the board's input is lowered straight into it, and
-  `src/deluge/gui` holds only l10n.
+  `src/deluge/gui` is gone: the legacy code the scenes still call lives in `src/deluge/ports`.
 - Each effect param is declared once (`effects/params.h`); the host chain's table (`host/chains`) and the
   instrument's effect rows are built from them (P3d-1d / params C4, merged 77a23d631).
 - Instrument events (Track A step 1b-i, `feat/instrument-events`): note tails are `Voiced`'s, an expression lane's

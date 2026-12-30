@@ -42,15 +42,9 @@ limit = 8192
 
 [vtables]
 # Classes whose vtables sit in SRAM with entries in SDRAM code, accepted because only the UI tier calls through them:
-# the legacy GUI (src/deluge/gui, whose code runs from SDRAM) — its namespaced classes, and its global-namespace UIs,
-# views, browsers and automation-editor layouts, named one by one so a new global class is never admitted unseen.
+# the ports' (src/deluge/ports, whose code runs from SDRAM) classes in `deluge::gui`.
 allow = [
   '^deluge::gui::',
-  '^\(anonymous namespace\)::EmptyStackUI$',
-  '^(UI|RootUI|QwertyUI|Browser|SlotBrowser)$',
-  '^(Load|LoadInstrumentPreset|LoadMidiDeviceDefinition|LoadPattern|LoadSong)UI$',
-  '^(Save|SaveInstrumentPreset|SaveKitRow|SaveMidiDeviceDefinition|SavePattern|SaveSong)UI$',
-  '^(Rename|RenameOutput)UI$',
   # The edits whose sources sdram_sources.txt lists: only SDRAM code (the GUI, loads, the session model) constructs
   # them, so no audio-tier tick applies them. An edit the tick may apply stays in SRAM, its class unnamed here.
   '^deluge::edits::\(anonymous namespace\)::PutDownExpression$',

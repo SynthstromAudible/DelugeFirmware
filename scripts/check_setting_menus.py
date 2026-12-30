@@ -222,7 +222,7 @@ SONG_STATE_ALLOWED: dict[str, dict[str, str]] = {
     },
 }
 DEFAULT_ROOTS = (
-    REPO / "src" / "deluge" / "gui",
+    REPO / "src" / "app",
     REPO / "src" / "deluge" / "ports",
     REPO / "src" / "ui" / "scenes",
 )

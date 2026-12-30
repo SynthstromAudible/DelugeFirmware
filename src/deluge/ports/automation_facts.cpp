@@ -804,9 +804,9 @@ public:
 		const ParamAddress at = lane_address(address);
 		const std::optional<bridge::LaneTarget> lane =
 		    currentSong != nullptr ? bridge::lane_at(*currentSong, at) : std::nullopt;
-		// A lane the owner does not hold yet shows its starting value, as `main`'s rings do.
+		// A lane the owner does not hold yet shows its starting value, as `main`'s knob indicators do.
 		const std::optional<int32_t> absent = lane ? std::nullopt : absent_knob(at);
-		// Legacy's editor leaves the rings alone while the knobs act on another timeline than the lane's.
+		// Legacy's editor leaves the knob indicators alone while the knobs act on another timeline than the lane's.
 		if ((!lane && !absent) || knobs_elsewhere(at)) {
 			return std::nullopt;
 		}
@@ -816,7 +816,7 @@ public:
 		if (deluge::gui::ui::knob_indicator_blinking()) {
 			return std::nullopt;
 		}
-		// A cable's depth swings both ways from zero: its ring is centred on 64.
+		// A cable's depth swings both ways from zero: its knob indicator is centred on 64.
 		const bool cable = is_cable_lane(at);
 		const auto level = [cable](int32_t knob) {
 			const int32_t pos = knob + kKnobPosOffset;
