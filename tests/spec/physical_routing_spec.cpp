@@ -549,7 +549,8 @@ describe physical_routing(
 					    buffer.fill(0); // add_output() adds
 					    samples.fill(0.f);
 					    std::copy_n(feed.data() + done, n, samples.data());
-					    engine::render_modal(n, samples.data(), samples.data(), 1.f, modes, body.state.resonator.modal);
+					    engine::render_modal<true, true>(n, samples.data(), samples.data(), 1.f, modes,
+					                                     body.state.resonator.modal);
 					    engine::add_output(buffer.data(), n, kFullLevel, samples.data());
 					    for (int32_t i = 0; i < n; i++) {
 						    want.push_back(buffer[i] * 0x1p-31);

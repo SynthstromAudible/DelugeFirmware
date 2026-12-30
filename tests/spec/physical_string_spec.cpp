@@ -671,6 +671,48 @@ describe physical_string(
 	        });
 
 	    it(
+	        "rings on its own just as it would with silence coming in", _ {
+		        const engine::StringCoeffs coeffs = engine::string_coeffs(100.3f, 0.7f, 0.4f);
+		        for (const int n : {8, 13, 20, 64, 101, 128}) {
+			        engine::StringState ringing_state{};
+			        engine::StringState fed_state{};
+			        std::vector<float> ringing_line(engine::kStringStorage, 0.f);
+			        const auto play = [&](engine::StringState& state, std::vector<float>& line, const float* input,
+			                              bool ringing, int32_t* out) {
+				        float* const start = line.data() + engine::kStringFront;
+				        return ringing ? engine::render_string_ringing(out, n, kFullLevel, coeffs, start, state)
+				                       : engine::render_string_wide<false>(out, n, kFullLevel, input, 1.f, coeffs,
+				                                                           coeffs, start, state);
+			        };
+			        // Something to ring
+			        alignas(16) std::array<float, engine::kMaxBlock> input{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> a{};
+			        for (int block = 0; block < 24; block++) {
+				        for (int i = 0; i < n; i++) {
+					        input[i] = std::sin(static_cast<float>((block * n) + i) * 0.37f) * 0.2f;
+				        }
+				        play(ringing_state, ringing_line, input.data(), false, a.data());
+			        }
+			        ringing_state.average.fill(0.f);
+			        fed_state = ringing_state;
+			        std::vector<float> fed_line = ringing_line;
+			        input.fill(0.f);
+			        bool heard = false;
+			        for (int block = 0; block < 24; block++) {
+				        a.fill(0);
+				        alignas(16) std::array<int32_t, engine::kMaxBlock> b{};
+				        const float loudest = play(ringing_state, ringing_line, nullptr, true, a.data());
+				        const float fed_loudest = play(fed_state, fed_line, input.data(), false, b.data());
+				        expect(alike(a.data(), b.data(), n)).to_be_true();
+				        expect(std::abs(loudest - fed_loudest)).to_be_less_than(1e-6);
+				        expect(ringing_state.write).to_equal(fed_state.write);
+				        heard = heard || loudest > 0.01f;
+			        }
+			        expect(heard).to_be_true();
+		        }
+	        });
+
+	    it(
 	        "scales its input by its gain as if it came in scaled", _ {
 		        constexpr float kGain = 0.37f;
 		        const engine::StringCoeffs coeffs = engine::string_coeffs(100.3f, 0.7f, 0.4f);

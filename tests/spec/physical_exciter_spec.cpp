@@ -176,6 +176,9 @@ describe physical_exciter(
 			        x[i] = (static_cast<float>(i) - 32.f) * (4.f * ceiling / 32.f); // −4 to +4 times the ceiling
 		        }
 		        std::array<float, 64> y = x;
+		        for (float& sample : y) {
+			        sample *= engine::exciter_internal::SoftClip{ceiling}.over; // what it takes in
+		        }
 		        engine::saturate(y.data(), static_cast<int32_t>(y.size()), ceiling);
 		        for (size_t i = 0; i < x.size(); i++) {
 			        expect(std::abs(static_cast<double>(y[i]))).to_be_less_than(ceiling * 1.0001);
@@ -638,16 +641,34 @@ describe physical_exciter(
 		        };
 		        constexpr std::array<Pinned, 6> kPinned{{
 		            {Exciter::NOISE, -1.f, 0x55A0FCA3F8FC0765u},
-		            {Exciter::NOISE, -0.5f, 0xE55B54DDBDFF0B40u},
-		            {Exciter::NOISE, 0.f, 0x6C4BACBEA3DE5ADFu},
-		            {Exciter::PLUCK, -1.f, 0xA0CEAA097B015089u},
-		            {Exciter::PLUCK, 0.f, 0x5A8F93D83E9E053Au},
-		            {Exciter::PLUCK, 1.f, 0x91702506C530E1FEu},
+		            {Exciter::NOISE, -0.5f, 0x6279C16EF19ECFE5u},
+		            {Exciter::NOISE, 0.f, 0x887CCFC563D27C2Bu},
+		            {Exciter::PLUCK, -1.f, 0x891F4772E7D6E7FAu},
+		            {Exciter::PLUCK, 0.f, 0x5EEAF3E27632F0A0u},
+		            {Exciter::PLUCK, 1.f, 0xDFED6F732669207Au},
 		        }};
 		        for (const Pinned& pinned : kPinned) {
 			        Voice voice{pinned.type, Resonator::OFF, 220., 0.f, 0.f, pinned.timbre, 0.f};
 			        const std::vector<double> out = voice.render(8820);
 			        expect(hash_of(out)).to_equal(pinned.hash);
+		        }
+	        });
+
+	    it(
+	        "makes plain noise just as it would noise held for no time", _ {
+		        for (const uint32_t threshold : {0u, 0x60000000u}) {
+			        engine::ExciterState plain = engine::SourceState::starting(3).exciter;
+			        engine::ExciterState held = plain;
+			        bool same = true;
+			        for (const int32_t n : {128, 37, 8, 1, 9, 16, 60}) {
+				        alignas(16) std::array<float, engine::kMaxBlock> a{};
+				        alignas(16) std::array<float, engine::kMaxBlock> b{};
+				        engine::exciter_internal::plain_noise(n, plain, a.data(), threshold);
+				        engine::exciter_internal::held_noise(n, held, b.data(), threshold, 0, 0, false);
+				        same = same && std::equal(a.begin(), a.begin() + n, b.begin()) && plain.held == held.held
+				               && std::ranges::equal(plain.noise, held.noise);
+			        }
+			        expect(same).to_be_true();
 		        }
 	        });
 
