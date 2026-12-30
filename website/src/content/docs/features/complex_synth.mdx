@@ -194,7 +194,9 @@ folding back on itself as deep `FM` does.
 
 A square only has its two edges to move, so with `TIMBRE` at 0 and a whole number for `RATIO` it's left as it is. Use
 `TIMBRE`, a `RATIO` between whole numbers, or some of the square's own `COLOUR` to make the phase distortion do
-something.
+something. A saw keeps its drop, which is most of its sound, and so isn't as dramatically affected as sines without timbre/colour/shape.
+With `TIMBRE` at 0 a whole number for `RATIO` thins only the harmonics that are multiples of it: the lowest few at 1,
+the even ones at 2, and little that you'd notice at 3 or more. Non integer ratios will be more obvious.
 
 ![A sine under a PHASE DIST modulator in a grid, COLOUR 20, 35 and 50 across and RATIO 1.00, 2.00 and 3.00 down, with SHAPE 20 and TIMBRE 0. More level bends the wave further, from close to a sine at 20 to a wave that climbs and falls in steps at 50. The ratio is how many bends there are in each cycle.](./assets/complex_synth/phase-distortion.svg)
 

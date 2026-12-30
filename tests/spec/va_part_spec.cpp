@@ -862,8 +862,8 @@ std::vector<uint32_t> distorted_phases(Model model, const Distortion& distortion
 double distorted(double x, Model model, const Distortion& distortion) {
 	auto centred = [](double cycles) { return cycles - std::floor(cycles + 0.5); }; // −½ to ½
 	const double u = 2. * centred(x + (model == Model::SQUARE ? 0.25 : 0.));
-	const double lean = u * (1. - u * u) * (1. - 3. * u * u / 7.);
-	const double h = x + (distortion.amount * distortion.symmetry * 0.37 * lean);
+	const double lean = u * (1. - std::abs(u));
+	const double h = x + (distortion.amount * distortion.symmetry * 0.42 * lean);
 	const double theta = centred(distortion.ratio * h);
 	const double width = std::pow(1. - (distortion.sharpness * (1. - std::sqrt(0.125))), 2.);
 	const double v = std::clamp(2. * theta / width, -1., 1.);

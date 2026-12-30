@@ -15,13 +15,17 @@ so f only rises.
 ### Why that smooth step
 
 It's the lowest order polynomial whose first and second derivatives are 0 at both ends. Same reasoning for the lean. The
-first and second derivatives being smooth means we can get away without any extra antialiasing.
+derivatives being smooth means we can get away without any extra antialiasing.
 
 ### Why the symmetry is a lean of the whole cycle
 
 Tilting each bend, so that it starts fast and ends slow, is close to inaudible on a saw. Leaning the cycle makes some
 bends quicker and others slower, which changes the balance of the harmonics. At even ratios a sine has no even ones
 without it.
+
+The lean is two parabolas, `u (1 − |u|)` with u from -1 to 1 over the cycle. They meet at the same slope, so the phase's
+speed is continuous, though its acceleration isn't. A quintic whose second derivative is continuous too was tried first.
+Surprisingly it sounded about the same despite this function theoretically aliasing. 
 
 For a saw and a sine it's centred on the wave's zero crossings, so it adds no DC. There it would leave a square exactly
 as it was, because a square's edges are all that a phase distortion can move. So a square's is a quarter of a cycle on,
@@ -57,8 +61,8 @@ It makes the offsets an FM warper would (`warp.h`), so the oscillators and their
 | | Cycles |
 | --- | --- |
 | Phase distortion, timbre at 0 | 1210 |
-| Phase distortion, with timbre | 2211 |
+| Phase distortion, with timbre | 1954 |
 | FM's modulator | 1937 |
 
 The phases are kept in 32 bits, so that rounding never moves f backwards by enough to matter, and the curves are worked
-out in 16, eight samples to a vector. With timbre at 0 a loop without the lean is used, as that's nearly half the work.
+out in 16, eight samples to a vector. With timbre at 0 a loop without the lean is used, as that's over a third of the work.

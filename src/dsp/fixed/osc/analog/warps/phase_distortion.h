@@ -37,12 +37,12 @@ namespace deluge::dsp::fixed::analog {
 ///   h = x + L · lean(x)                    the lean: one half of the cycle takes longer than the other
 ///   f = h + (a / r) · (step(r · h) − r · h)     the bends: r of them a cycle
 ///
-/// - lean(x) is a smooth odd wave, one a cycle, near enough a sine: u (1 − u²)(1 − 3u²/7), u = 2x. The 3/7 is what
-///   makes its curvature 0 at u = ±1, so it and its first two derivatives carry on across the wrap.
+/// - lean(x) is a smooth odd wave, one a cycle, near enough a sine: two parabolas, u (1 − |u|), u = 2x. They meet at
+/// the same slope, in the middle and across the wrap, so the phase's speed carries on through both.
 /// - step(θ) goes from −½ to ½ over each cycle of θ, all of it within the middle 1/g: half of 2gθ's smooth step
 ///   v (15 − 10v² + 3v⁴) / 8, whose first two derivatives are 0 where it's held, at v = ±1. So nothing has a corner.
 /// - Each step only ever rises, so for a up to 1 and |L| up to kLean so does f. Its slope, what the oscillator's pitch
-///   is multiplied by at that moment, is up to 15g/8 (times the lean's, up to 1.8) in the bend and 1 − a out of it.
+///   is multiplied by at that moment, is up to 15g/8 (times the lean's, up to 1.84) in the bend and 1 − a out of it.
 ///
 /// What each of its controls is:
 /// - Ratio is r, the bends a cycle. They're the warper's own phase, at that ratio of its oscillator's pitch, so between
@@ -68,9 +68,9 @@ struct PhaseDistortionWarp {
 	/// The most the bends' amount goes to. Short of 1, where the phase would stop between bends: a square whose edge
 	/// was there would chatter, the phase rounding either side of it
 	static constexpr float kMaxAmount = 0.94f;
-	/// The lean's most, in cycles for each unit of u (1 − u²)(1 − 3u²/7). Its slope there is from −8/7 to 1 in u, so
-	/// from −16/7 to 2 in x: at 0.37 h's slope is never below 0.15
-	static constexpr float kLean = 0.37f;
+	/// The lean's most, in cycles for each unit of u (1 − |u|). Its slope there is from −1 to 1 in u, so from −2
+	/// to 2 in x: at 0.42 h's slope is never below 0.16
+	static constexpr float kLean = 0.42f;
 	/// The sharpest bend's g is 1 / (1 − this)² = 8
 	static constexpr float kSharpness = 0.6464466f; // 1 − 1/√8
 	/// The fewest samples a bend may take, and the fewest a whole cycle at the bend's top speed may
@@ -101,7 +101,7 @@ struct PhaseDistortionWarp {
 	/// @param per_n 1 / @p n
 	static void render(const WarperSetup& warper, Model model, uint32_t phase, uint32_t pitch, int32_t n, float per_n,
 	                   uint32_t* offsets) {
-		// Most sounds have no lean, and it's nearly half the work
+		// Most sounds have no lean, and it's over a third of the work
 		if (warper.params.timbre.is_zero()) {
 			render_offsets<false>(warper, phase, pitch, n, per_n, offsets);
 		}
@@ -178,13 +178,9 @@ private:
 		return {{x.a.ShiftRightNarrow<16>(), x.b.ShiftRightNarrow<16>()},
 		        {y.a.ShiftRightNarrow<16>(), y.b.ShiftRightNarrow<16>()}};
 	}
-	/// u (1 − u²)(1 − 3u²/7)
+	/// u (1 − |u|). (−1's magnitude wraps, and what's taken away saturates: it comes to 2^-15, near enough its 0)
 	[[gnu::always_inline]] static Two lean_at(Two u) {
-		const Two u_squared = u.MultiplyRoundFixedQMax(u);
-		const Two pinned = u - u.MultiplyRoundFixedQMax(u_squared);
-		const Argon<int16_t> three_sevenths = splat_here(int16_t{14043});
-		const Two bend = u_squared.MultiplyRoundFixedQMax(Two{three_sevenths, three_sevenths});
-		return pinned - pinned.MultiplyRoundFixedQMax(bend);
+		return u - u.MultiplyRoundFixedQMax(Two{u.a.Absolute(), u.b.Absolute()});
 	}
 	/// v (15 − 10v² + 3v⁴) / 8, as v + v (½w + ⅜w²), w = 1 − v²: every part of it below 1
 	[[gnu::always_inline]] static Two step_at(Two v, Argon<int16_t> one) {
@@ -232,20 +228,14 @@ private:
 		for (int32_t i = 0; i < n; i += 16) {
 			Vec8<int32_t> theta0 = bends.next();
 			Vec8<int32_t> theta1 = bends.next();
-			Vec8<int32_t> leaning0{0};
-			Vec8<int32_t> leaning1{0};
+			Two lean{int16_t{0}};
 			if constexpr (kLeaning) {
 				const Vec8<int32_t> cycle0 = cycle.next(); // (named: arguments are made in any order)
 				const Vec8<int32_t> cycle1 = cycle.next();
-				const Two u = tops_down(cycle0, cycle1);
-				const Two lean = lean_at(u);
+				lean = lean_at(tops_down(cycle0, cycle1));
 				const Argon<int16_t> in_bends = lean_levels.in_bends();
 				theta0 = theta0 + products(lean.a, in_bends).template ShiftLeft<6>();
 				theta1 = theta1 + products(lean.b, in_bends).template ShiftLeft<6>();
-				const Argon<int16_t> in_cycles = lean_levels.in_cycles();
-				leaning0 = products(lean.a, in_cycles);
-				leaning1 = products(lean.b, in_cycles);
-				lean_levels.next();
 			}
 			// v = g θ, held to ±1 as it's narrowed: the shift is 3 short of 16, which is the eighth put back
 			const Vec8<int32_t> eighth0 = theta0.MultiplyRoundFixedQMax(sharpnesses.next());
@@ -258,16 +248,26 @@ private:
 			const Vec8<int32_t> amount0 = amounts.next();
 			const Vec8<int32_t> amount1 = amounts.next();
 			const Two level = tops(amount0, amount1);
-			const Vec8<int32_t> offset0 =
-			    (leaning0 + doubled_products(step.a, level.a)) - theta0.MultiplyRoundFixedQMax(amount0);
-			const Vec8<int32_t> offset1 =
-			    (leaning1 + doubled_products(step.b, level.b)) - theta1.MultiplyRoundFixedQMax(amount1);
+			Vec8<int32_t> offset0 = doubled_products(step.a, level.a);
+			Vec8<int32_t> offset1 = doubled_products(step.b, level.b);
+			if constexpr (kLeaning) {
+				const Argon<int16_t> in_cycles = lean_levels.in_cycles();
+				offset0 = add_products(offset0, lean.a, in_cycles);
+				offset1 = add_products(offset1, lean.b, in_cycles);
+				lean_levels.next();
+			}
+			offset0 = offset0 - theta0.MultiplyRoundFixedQMax(amount0);
+			offset1 = offset1 - theta1.MultiplyRoundFixedQMax(amount1);
 			offset0.template ShiftLeft<3>().template As<uint32_t>().StoreTo(offsets + i);
 			offset1.template ShiftLeft<3>().template As<uint32_t>().StoreTo(offsets + i + 8);
 		}
 		advance(state, bend_increment, n);
 	}
 
+	/// @p sum plus products()
+	[[gnu::always_inline]] static Vec8<int32_t> add_products(Vec8<int32_t> sum, Argon<int16_t> x, Argon<int16_t> y) {
+		return {sum.a.MultiplyAddLong(x.GetLow(), y.GetLow()), sum.b.MultiplyAddLong(x.GetHigh(), y.GetHigh())};
+	}
 	/// Twice products()
 	[[gnu::always_inline]] static Vec8<int32_t> doubled_products(Argon<int16_t> x, Argon<int16_t> y) {
 		return {x.GetLow().MultiplyDoubleSaturateLong(y.GetLow()), x.GetHigh().MultiplyDoubleSaturateLong(y.GetHigh())};
@@ -295,7 +295,7 @@ private:
 		// The share of a cycle the pitch wants each bend to take, where the lean's at its fastest: past 1 there isn't
 		// room for one
 		const Argon<float> lean = (amount * symmetry) * kLean;
-		const Argon<float> fastest = one.MultiplyAdd(lean.Absolute(), Argon<float>{16.f / 7.f});
+		const Argon<float> fastest = one.MultiplyAdd(lean.Absolute(), Argon<float>{2.f});
 		const Argon<float> per_sample = Argon<uint32_t>{pitch}.ConvertTo<float, 32>() * fastest;
 		const Argon<float> wanted =
 		    per_sample * (ratio * kSamplesPerBend).Max(Argon<float>{kSamplesPerCycle * kSteepest});
