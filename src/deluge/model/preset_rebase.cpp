@@ -38,6 +38,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -189,13 +190,31 @@ std::vector<StepOverflow> keep_records(const project::Song& model, const project
 	std::vector<StepOverflow> overflow;
 	for (Action* first : actionLogger.firstAction) {
 		for (Action* action = first; action != nullptr; action = action->nextAction) {
+			// A baseline several of the step's records hold overflows by the oldest's alone, which its undo gives back
+			// (the list runs newest first)
+			std::vector<deluge::edits::BaselineOverflow> of_step;
 			for (Consequence* c = action->firstConsequence; c != nullptr; c = c->next) {
-				if (c->type == Consequence::CONSEQUENCE_EDIT) {
-					for (const deluge::edits::BaselineOverflow& rest :
-					     keep_edit(model, rebase, kept, *static_cast<ConsequenceEdit*>(c))) {
-						overflow.push_back({.step = action, .rest = rest});
+				if (c->type != Consequence::CONSEQUENCE_EDIT) {
+					continue;
+				}
+				auto& record = *static_cast<ConsequenceEdit*>(c);
+				const deluge::edits::ReversibleEdit* const inverse = record.inverse();
+				if (inverse != nullptr && inverse->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
+					// An older record of an owner's baselines decides what the step gives back of them
+					const auto& older = static_cast<const deluge::edits::RecordPairs&>(*inverse).pairs();
+					for (const project::OwnerMove& move : rebase.moves) {
+						if (std::ranges::contains(older.of<project::BaselineRecords>(), move.owner,
+						                          &project::PairsOf<project::BaselineRecords>::value_type::key)) {
+							std::erase_if(of_step, [&](const deluge::edits::BaselineOverflow& held) {
+								return held.owner == move.owner;
+							});
+						}
 					}
 				}
+				std::ranges::move(keep_edit(model, rebase, kept, record), std::back_inserter(of_step));
+			}
+			for (const deluge::edits::BaselineOverflow& rest : of_step) {
+				overflow.push_back({.step = action, .rest = rest});
 			}
 		}
 	}

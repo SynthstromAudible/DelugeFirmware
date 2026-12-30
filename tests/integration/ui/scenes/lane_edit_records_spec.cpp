@@ -13,6 +13,7 @@
 #include "model/clip/clip.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
 #include "model/edits/expression_set.h"
 #include "model/edits/reset_param_values.h"
@@ -46,6 +47,7 @@
 #include "support/layered_songs.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
+#include "support/song_load.h"
 #include "support/step_records.h"
 
 #include <cstddef>
@@ -56,6 +58,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+#include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
@@ -184,6 +187,12 @@ void link(Song& song, const Output& output, bool on = true) {
 /// The route's baseline amount.
 int32_t route_baseline(const Song& song, const Loaded& loaded) {
 	return song.project.baselines.route(loaded.owner, deluge::bridge::cable_depth(kSource, kResonance)).amount;
+}
+
+/// How many cables @p clip's set lists.
+std::size_t cable_count(const Song& song, const Loaded& loaded, const Clip* clip) {
+	const project::DocParamManager* set = song.project.backed_params.find(loaded.owner, clip->id());
+	return set != nullptr ? set->cables.size() : 0;
 }
 
 /// Fill @p clip's set with cables of no route, to a voice's limit, as no step holds.
@@ -337,6 +346,7 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(redo()).to_be_true();
 			expect(route_polarity(song, loaded, clip))
 			    .to_equal(std::optional<uint8_t>{static_cast<uint8_t>(PatchCable::getDefaultPolarity(kSource))});
+			expect(clip_value_of(song, route_of(loaded, clip))).to_equal(std::optional<int64_t>{k});
 			spec::make_current(nullptr);
 		});
 
@@ -375,6 +385,10 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(undo()).to_be_true();
 			expect(route_polarity(song, loaded, clip).has_value()).to_equal(false);
 			expect(clip_value_of(song, lpf)).to_equal(std::optional<int64_t>{125});
+			expect(redo()).to_be_true();
+			expect(route_polarity(song, loaded, clip).has_value()).to_equal(true);
+			expect(clip_value_of(song, route_of(loaded, clip))).to_equal(std::optional<int64_t>{k});
+			expect(clip_value_of(song, lpf)).to_equal(std::optional<int64_t>{170});
 			spec::make_current(nullptr);
 		});
 
@@ -399,6 +413,29 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(actionLogger.history_broken()).to_equal(false);
 			expect(undo()).to_be_true();
 			expect(clip_value_of(song, tempo)).to_equal(std::optional<int64_t>{13000});
+			spec::make_current(nullptr);
+		});
+	});
+
+	context("a write no step holds", _ {
+		it("keeps out of an open step a clip value written with no step", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			end_step();
+			expect(set(song, lpf_of(loaded, loaded.clips[0]), 150)).to_equal(Error::NONE); // its step left open
+			deluge::edits::Context ctx{song, song.project};
+			deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
+			expect(deluge::edits::apply_unheld(ctx, volume)).to_equal(Error::NONE);
+			const std::optional<int64_t> written = clip_value_of(song, song_volume());
+			expect(actionLogger.history_broken()).to_equal(false);
+			end_step();
+			expect(undo()).to_be_true();
+			expect(clip_value_of(song, lpf_of(loaded, loaded.clips[0]))).to_equal(std::optional<int64_t>{125});
+			expect(clip_value_of(song, song_volume())).to_equal(written);
 			spec::make_current(nullptr);
 		});
 	});
@@ -453,6 +490,9 @@ describe lane_edit_records("Lane edits as records", ${
 			spec::PopupCapture popups;
 			expect(undo()).to_be_false();
 			expect(route_baseline(song, loaded)).to_equal(0);
+			expect(route_polarity(song, loaded, loaded.clips[0]).has_value()).to_equal(false);
+			expect(route_polarity(song, loaded, loaded.clips[1]).has_value()).to_equal(false);
+			expect(cable_count(song, loaded, loaded.clips[0])).to_equal(project::kMaxRoutesPerSet);
 			expect(popups.last(spec::PopupEvent::Kind::ERROR_CODE))
 			    .to_equal(std::optional<std::string>{std::to_string(static_cast<int32_t>(Error::TooManyPatchCables))});
 			spec::make_current(nullptr);
@@ -489,6 +529,46 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(undo()).to_be_true();
 			expect(values()).to_equal(std::pair{before.first + (saved.first - turned.first),
 			                                     before.second + (saved.second - turned.second)});
+			expect(redo()).to_be_true();
+			expect(values()).to_equal(saved);
+			spec::make_current(nullptr);
+		});
+	});
+
+	context("a Track Link turn of a CC", _ {
+		it("undoes and redoes a linked turn of a MIDI track's CC", _ {
+			Song* song = spec::load_song(spec::layered::fixture("MIDI_LAYERED.XML"));
+			expect(song).not_().to_be_null();
+			if (song == nullptr) {
+				return;
+			}
+			spec::make_current(song);
+			Output* midi = nullptr;
+			for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+				midi = output->type == OutputType::MIDI_OUT ? output : midi;
+			}
+			const std::vector<Clip*> clips = midi != nullptr ? clips_of(*song, midi) : std::vector<Clip*>{};
+			expect(clips.empty()).to_be_false();
+			if (clips.empty()) {
+				spec::make_current(nullptr);
+				return;
+			}
+			link(*song, *midi);
+			changeRootUI(&sessionView);
+			actionLogger.deleteAllLogs();
+			const project::OwnerId owner = project::OwnerId::instrument(*midi->id());
+			const int32_t before = song->project.baselines.cc(owner, 74);
+			const project::ParamAddress cc{.owner = project::OwnerId::clip(clips[0]->id()),
+			                               .space = project::ParamSpace::MIDI_CC,
+			                               .id = deluge::plugin::ParamId{74}};
+			expect(turn(*song, cc, 0x20000000)).to_equal(Error::NONE);
+			end_step();
+			const int32_t turned = song->project.baselines.cc(owner, 74);
+			expect(turned).not_().to_equal(before);
+			expect(undo()).to_be_true();
+			expect(song->project.baselines.cc(owner, 74)).to_equal(before);
+			expect(redo()).to_be_true();
+			expect(song->project.baselines.cc(owner, 74)).to_equal(turned);
 			spec::make_current(nullptr);
 		});
 	});
@@ -496,6 +576,7 @@ describe lane_edit_records("Lane edits as records", ${
 	context("a set's reset", _ {
 		it("holds a reset as pairs alone", _ {
 			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			if (loaded.clips.size() != 1) {
 				return;
 			}
@@ -526,6 +607,7 @@ describe lane_edit_records("Lane edits as records", ${
 
 		it("gives back a cable the reset took out, with its depth", _ {
 			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			if (loaded.clips.size() != 1) {
 				return;
 			}
@@ -563,10 +645,12 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(undo()).to_be_true();
 			expect(holds_cc(song, *f.clip, 74)).to_be_true();
 			expect(clip_value_of(song, cc)).to_equal(value);
+			spec::make_current(nullptr);
 		});
 
 		it("moves a reset's undo by a preset save between", _ {
 			Loaded loaded = open({lpf(0x10000000), lpf(0x30000000)});
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			if (loaded.clips.size() != 2) {
 				return;
 			}
@@ -647,4 +731,4 @@ describe lane_edit_records("Lane edits as records", ${
 });
 // clang-format on
 
-CPPSPEC_SPEC(lane_edit_records)
+DELUGE_SPEC(lane_edit_records_spec, lane_edit_records)

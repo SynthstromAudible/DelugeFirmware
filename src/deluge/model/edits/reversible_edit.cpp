@@ -292,12 +292,35 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured,
 
 } // namespace
 
+namespace {
+
+/// @return The oldest of @p step's record pairs holding a pair of lane @p address (the step's undo gives back its
+///         before), or null where none does.
+RecordPairs* oldest_holding_lane(Action& step, const project::ParamAddress& address) {
+	RecordPairs* oldest = nullptr;
+	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		ReversibleEdit* const inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+		    && std::ranges::contains(static_cast<RecordPairs*>(inverse)->pairs().of<project::ParamLaneRecords>(),
+		                             address,
+		                             &project::VersionPair<project::ParamAddress, project::DocAutoParam>::key)) {
+			oldest = static_cast<RecordPairs*>(inverse); // the list runs newest first
+		}
+	}
+	return oldest;
+}
+
+} // namespace
+
 void hold_baseline_overflow(Action& step, ::Song& song, const BaselineOverflow& overflow) {
-	RecordPairs* const held = lane_record_of(step);
 	project::CapturedVersions added;
 	for (const project::ParamAddress& address :
 	     project::lanes_of_baseline(song.project, overflow.owner, overflow.space, overflow.id)) {
-		if (held != nullptr && held->shift_lane_before(address, overflow.rest)) {
+		if (RecordPairs* const held = oldest_holding_lane(step, address)) {
+			(void)held->shift_lane_before(address, overflow.rest);
 			continue;
 		}
 		const project::Shared<project::DocAutoParam> live = project::ParamLaneRecords::live(song.project, address);
@@ -664,6 +687,10 @@ Action* joined_step = nullptr;
 class JoinedStep {
 public:
 	explicit JoinedStep(const StepOpening& opening) noexcept : outer_{joined_step} {
+		if (opening.owner) {
+			joined_step = actionLogger.open_step_of(*opening.owner); // a recording pass's step, where it has one open
+			return;
+		}
 		Action* const newest = actionLogger.firstAction[BEFORE];
 		joined_step = newest != nullptr && newest->openForAdditions && newest->type == opening.type
 		                      && opening.addition == ActionAddition::ALLOWED && !opening.join_same_scope_only
@@ -691,6 +718,7 @@ bool joined_step_holds_lane(const project::ParamAddress& address) noexcept {
 
 Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	if (opening.owner) {
+		const JoinedStep joined{opening};
 		EditInStep in_step{edit};
 		return apply_opening(ctx, in_step, opening, step, opening.run);
 	}

@@ -185,7 +185,7 @@ enum class FoldRule : uint8_t {
 /// @brief A preset save moved a baseline @p step gives back past what an int32 holds (@p overflow): each lane of it
 ///        the step holds gives back its clip offset moved by the rest, and each it does not hold is held so (its
 ///        before the lane as it stands, so moved; its after the lane as it stands), so the undo gives back the values
-///        the step left. A write since to such a lane refuses that undo (Kate, 2026-12-30: accepted).
+///        the step left. A write since to such a lane refuses that undo.
 void hold_baseline_overflow(Action& step, ::Song& song, const BaselineOverflow& overflow);
 
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's

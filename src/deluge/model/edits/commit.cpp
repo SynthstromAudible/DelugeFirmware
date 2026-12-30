@@ -32,6 +32,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.commands.history;
+import deluge.project.change_feed;
 import deluge.project.transaction;
 
 using namespace deluge::site::literals;
@@ -115,7 +116,8 @@ Error apply_unheld(Context& ctx, Edit& edit) {
 		const InTransaction in{ctx, &transaction};
 		return edit.apply(ctx);
 	}();
-	(void)transaction.take(); // no step holds them
+	// No step holds them; the engine's followers see the write as any made with no step to take it
+	ctx.song.live.feed.deliver(project::Change{transaction.take(), project::Cause::Write});
 	if (error == Error::NONE) {
 		edit.emitEvent(ctx);
 	}
