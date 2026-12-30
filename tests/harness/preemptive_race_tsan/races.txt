@@ -111,7 +111,9 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     where audio last read): Song::Song, the effects owners, AutoParam, FilterSet, the ladders' Linked, DelayBuffer,
 #     DelayTape, RmsFeedbackCompressor (ctor, setBlend), readButtonsAndPads — the cross-tier
 #     lifetime class: objects freed with no handover from the render. Candidate fix: retire + epoch reclamation.
-#   Arpeggiator settings: ArpeggiatorSettings::cloneFrom
+#   Arpeggiator settings: ArpeggiatorSettings::cloneFrom. A kit row's arp is the render's own since P5-5 W6a-ii (set
+#     from the track table it takes); Kit::getArpSettings, below, reads the kit clip's arp through activeClip and
+#     stays open for W6b.
 #   UI timers (audioSampleTimer read by the timer routine): UITimerManager::routine, workOutNextEventTime,
 #     setTimerSamples
 #   The playback handler and the sequencer tick (playbackHandler, the song's clips): actionTimerTick,

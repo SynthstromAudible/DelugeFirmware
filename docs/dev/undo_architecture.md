@@ -266,8 +266,18 @@ skips a store the change did not write.
       (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
       passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
       play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
-      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
-      moves it onto the records.
+      the claiming one letting go, differed (the engine's claim was the last claimant's) until W6a-ii, which plays the
+      records' rule.
+    - **The render plays the records (P5-5 plan W6a-ii).** The track table carries each track's and row's plays,
+      built from the records; the render copies them at the take, the swap's promote and the direct publish
+      (`apply_plays`), and reads only those copies. The setters write the record alone (the holder field while a load
+      has not adopted the object yet); off the render, the accessors read the record. What still follows a record on
+      the interaction tier is one function per value: `AudioOutput::followSource` (the source and its claim) and the
+      kit-row arp's silence in its setting applier. A write is heard from the block that takes its pass's batch, and a
+      kit row's arp restarts there when its preset, octave mode, note mode or chord type changes, an undo's included.
+      A kit row's arp is the render's working object: what it generated is saved from it (`Drum::arpAsSaved`), and a
+      record's generated values (a file's locked pattern) are taken when they change. The audit checks the records
+      against what the engine holds off the render.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the

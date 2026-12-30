@@ -41,7 +41,13 @@ racing tiers; its trailing index groups the sites by shared state. Every open si
   while the render ticks.
 - **The UI navigation stack** — `uiNavigationHierarchy`, `numUIsOpen`, read by the render.
 - **The recorder list and monitoring** — `AudioEngine::firstRecorder`, `audioRecorder`.
-- **Arpeggiator settings** — written or cloned by the UI while the render reads them.
+- **Arpeggiator settings** — a clip's arp (`InstrumentClip::arpSettings`, read through `Kit::getArpSettings` and
+  `activeClip`), written or cloned by the UI while the render reads it: W6b's. A kit row's arp is no longer one of
+  them (closed by P5-5 plan W6a-ii): the render's arp object is its own, set from the track table it takes.
+- **Track settings** — closed by P5-5 plan W6a-ii: a MIDI track's channel and MPE settings, a CV track's modes, an
+  audio track's input, mode, source and monitoring, and a kit row's channel, note and arp settings are read on the
+  render only as the track table it took publishes them (`model/topology/track_plays.h`, `apply_plays` at the take,
+  the swap's promote and the direct publish); the setters write the record alone.
 - **Memory the render read, then freed and reused by the interaction tier** — reported as a constructor writing
   heap-arena memory (`Song::Song`, the effects owners, `AutoParam`, filter/delay/compressor constructors). These
   are object-lifetime races (freed with no handover from the render), not field races.
