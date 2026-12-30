@@ -631,12 +631,13 @@ PLACE_SDRAM_TEXT void ActionLogger::close_step(uint32_t id) {
 	enforce_budget();
 }
 
-PLACE_SDRAM_TEXT void ActionLogger::close_pass(deluge::playback::RecordingPass pass) noexcept {
+PLACE_SDRAM_TEXT void ActionLogger::close_pass(deluge::playback::RecordingPass pass) {
 	for (Action* step = firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
 		if (step->owner == StepOwner{pass}) {
 			step->openForAdditions = false;
 		}
 	}
+	enforce_budget(); // a closed pass step is the budget's to drop
 }
 
 PLACE_SDRAM_TEXT bool ActionLogger::visit_refuses_reversion() const noexcept {

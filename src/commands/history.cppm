@@ -65,7 +65,7 @@ private:
 class History {
 public:
 	/// @brief A history over @p steps, which outlives it.
-	explicit History(Steps& steps) noexcept : steps_{steps} {}
+	constexpr explicit History(Steps& steps) noexcept : steps_{steps} {}
 	History(const History&) = delete;
 	History& operator=(const History&) = delete;
 	History(History&&) = delete;

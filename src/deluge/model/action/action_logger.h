@@ -140,8 +140,8 @@ public:
 	void label_step(uint32_t id, ActionType type) noexcept;
 	/// @brief Closes step @p id when it is the newest and takes more, then keeps to the budget.
 	void close_step(uint32_t id);
-	/// @brief Closes the open step of @p pass, wherever it stands.
-	void close_pass(deluge::playback::RecordingPass pass) noexcept;
+	/// @brief Closes the open steps of @p pass, wherever they stand, then keeps to the budget.
+	void close_pass(deluge::playback::RecordingPass pass);
 	/// @return Whether an open visit refuses undo and redo (a running take's).
 	[[nodiscard]] bool visit_refuses_reversion() const noexcept;
 

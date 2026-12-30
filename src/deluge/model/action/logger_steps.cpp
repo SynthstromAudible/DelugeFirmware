@@ -30,6 +30,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
+#include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
@@ -72,9 +73,18 @@ Action* joined_step(const commands::RunState& run) {
 class LoggerVisit final : public commands::VisitSteps {
 public:
 	LoggerVisit() : visit_{ActionType::MISC} {}
-	[[nodiscard]] bool open(::Song& song) { return visit_.open(song); }
+	[[nodiscard]] bool open(::Song& song) {
+		song_ = &song;
+		return visit_.open(song);
+	}
 	[[nodiscard]] bool is_open() const noexcept override { return visit_.is_open(); }
-	void record(project::Song& /*model*/, project::CapturedVersions pairs) override { visit_.record(std::move(pairs)); }
+	void record(project::Song& model, project::CapturedVersions pairs) override {
+		contract::check(song_ != nullptr && &song_->project == &model, "CmVm a visit's record of another model"_f);
+		if (song_ == nullptr || &song_->project != &model) {
+			return;
+		}
+		visit_.record(std::move(pairs));
+	}
 	[[nodiscard]] std::expected<commands::StepId, Error> commit() override { return visit_.commit(); }
 	commands::VisitEnd cancel() override {
 		switch (visit_.cancel()) {
@@ -90,11 +100,22 @@ public:
 
 private:
 	edits::VersionVisit visit_;
+	::Song* song_ = nullptr; ///< The song it was opened on.
 };
 
-/// @return Whether a revert ran: the logger's revert count moved past @p before.
-bool reverted_since(uint32_t before) {
-	return actionLogger.revertGeneration() != before;
+/// @brief What an undo or redo did, the logger's revert count having been @p before it.
+/// @param other The head of the list a reverted step goes to (the redo list's after an undo): the step reverted, an
+///              empty newest step the revert dropped on the way not counted.
+/// @return The step reverted; NO_ERROR_BUT_GET_OUT when none was; UNSPECIFIED when the revert failed part-way, which
+///         wipes the history.
+std::expected<commands::StepId, Error> reverted_onto(uint32_t before, std::optional<commands::StepId> other) {
+	if (actionLogger.revertGeneration() == before) {
+		return std::unexpected{Error::NO_ERROR_BUT_GET_OUT};
+	}
+	if (!other) {
+		return std::unexpected{Error::UNSPECIFIED};
+	}
+	return *other;
 }
 
 } // namespace
@@ -123,7 +144,7 @@ std::expected<commands::StepId, Error> LoggerSteps::commit(project::Song& model,
                                                            commands::RunState* run, commands::NoStep no_step) {
 	contract::check(!project::on_render_tier(), "CmRt a commit on the render tier"_f);
 	contract::check(currentSong != nullptr && &currentSong->project == &model, "CmMd a commit of another model"_f);
-	if (currentSong == nullptr || &currentSong->project != &model) {
+	if (project::on_render_tier() || currentSong == nullptr || &currentSong->project != &model) {
 		return std::unexpected{Error::BUG};
 	}
 	::Song& song = *currentSong;
@@ -132,6 +153,7 @@ std::expected<commands::StepId, Error> LoggerSteps::commit(project::Song& model,
 		step = actionLogger.step_for(ActionType::RECORD, StepOwner{pass_of(*run)});
 	}
 	else if (Action* const joined = run != nullptr ? joined_step(*run) : nullptr; joined != nullptr) {
+		playback::noteActionBegun();
 		actionLogger.deleteLog(AFTER); // a change recorded ends what there was to redo
 		actionLogger.updateAction(joined);
 		step = joined;
@@ -162,9 +184,12 @@ std::expected<commands::StepId, Error> LoggerSteps::commit(project::Song& model,
 		// What the write changed goes back, as an undo of a step holding only it would put it back
 		modulation::LaneOperation operation; // its lanes published for the render once it is whole
 		const project::LaneWriteScope scope{project::LaneWrite::Undo};
+		// Asking for the step already ended the redo history and closed the newest step, as a gesture's ask does
 		edits::RecordPairs back{std::move(pairs), &song};
 		edits::Context ctx{song, song.project};
-		(void)back.apply(ctx);
+		if (!back.apply(ctx)) {
+			actionLogger.note_record_failed(); // put back only in part: older steps must not replay onto it
+		}
 		return std::unexpected{Error::INSUFFICIENT_RAM};
 	}
 	}
@@ -172,23 +197,15 @@ std::expected<commands::StepId, Error> LoggerSteps::commit(project::Song& model,
 }
 
 std::expected<commands::StepId, Error> LoggerSteps::undo() {
-	const std::optional<commands::StepId> head = next_undo();
 	const uint32_t before = actionLogger.revertGeneration();
 	actionLogger.undo();
-	if (head && reverted_since(before)) {
-		return *head;
-	}
-	return std::unexpected{Error::NO_ERROR_BUT_GET_OUT};
+	return reverted_onto(before, next_redo());
 }
 
 std::expected<commands::StepId, Error> LoggerSteps::redo() {
-	const std::optional<commands::StepId> head = next_redo();
 	const uint32_t before = actionLogger.revertGeneration();
 	actionLogger.redo();
-	if (head && reverted_since(before)) {
-		return *head;
-	}
-	return std::unexpected{Error::NO_ERROR_BUT_GET_OUT};
+	return reverted_onto(before, next_undo());
 }
 
 Error LoggerSteps::undo_refusal() const {

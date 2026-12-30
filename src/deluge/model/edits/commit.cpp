@@ -40,14 +40,19 @@ namespace deluge::edits {
 
 namespace {
 
-/// @brief Commits @p transaction's pairs through the history's API and labels the step they went in.
+/// @brief Commits @p transaction's pairs through the history's API and labels the step they went in, when it is this
+///        commit's: one it opened, or its run's. A step the pairs only folded into (no room for one of their own) keeps
+///        the label its own commit gave it.
 /// @return The commit's error, or Error::NONE.
 Error commit(project::Transaction&& transaction, model::StepLabel label, commands::Run* run, commands::NoStep no_step) {
-	const std::expected<commands::StepId, Error> step = model::history().commit(std::move(transaction), run, no_step);
+	commands::History& history = model::history();
+	const commands::StepId newest = history.next_undo().value_or(commands::kNoStep);
+	const std::optional<commands::StepId> own = run != nullptr ? history.run_step(*run) : std::nullopt;
+	const std::expected<commands::StepId, Error> step = history.commit(std::move(transaction), run, no_step);
 	if (!step) {
 		return step.error();
 	}
-	if (*step != commands::kNoStep) {
+	if (*step != commands::kNoStep && (*step != newest || own == *step)) {
 		model::label_step(*step, label.type);
 	}
 	return Error::NONE;
@@ -68,22 +73,25 @@ Error apply(Context& ctx, Edit& edit, model::StepLabel label, commands::Run* run
 	}
 	modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	settle_before(ctx.song);
-	if (!actionLogger.may_open_step(label.type, label.from_menu)) {
-		if (no_step == commands::NoStep::Refuse) {
-			return Error::UNSPECIFIED; // refused before anything changed, keeping what there is to redo
-		}
-		return apply(ctx, edit); // no step may open: the newest holds what it replaced
+	const bool may_open = actionLogger.may_open_step(label.type, label.from_menu);
+	if (!may_open && no_step == commands::NoStep::Refuse) {
+		return Error::UNSPECIFIED; // refused before anything changed, keeping what there is to redo
 	}
+	// The step holds every record the edit replaced, the param managers' too, as a step a StepOpening opens does
 	project::Transaction transaction{ctx.model};
 	const Error error = [&] {
 		const RecordInto recording{transaction};
-		// A plain Edit undoes what it writes of the param managers by its own consequences: no pair holds those
-		const ParamStoresShield own_records{ctx.model};
 		const project::LaneWriteScope scope{project::LaneWrite::Edit};
 		const InTransaction in{ctx, &transaction};
 		return edit.apply(ctx);
 	}();
-	const Error committed = commit(std::move(transaction), label, run, no_step);
+	Error committed = Error::NONE;
+	if (may_open) {
+		committed = commit(std::move(transaction), label, run, no_step);
+	}
+	else {
+		fold_into_newest(ctx.song, transaction.take()); // no step may open: the newest holds what it replaced
+	}
 	if (error != Error::NONE) {
 		return error;
 	}

@@ -305,8 +305,10 @@ events become writes to the note records, and an undo applies a transaction's in
 - **A step's kind is the frontend's, keyed by its `StepId`.** The caller says what a step is when it commits it
   (`model::StepLabel`: its type, and whether a menu made it). Once committed, the label is recorded against the
   returned id (`model::label_step`; the step's `Action::type` until the step views keep it).
-- **The gates are the caller's.** `edits::apply(ctx, edit, StepLabel, run, no_step)` (`model/edits/commit.h`) asks
-  `ActionLogger::may_open_step` with the label before the write. When it refuses, `NoStep::Refuse` writes nothing; a
+- **The gates are the caller's.** `edits::apply(ctx, edit, StepLabel, run, no_step)` (`model/edits/commit.h`) lands
+  the render's queued mapping writes first (a versioned edit's too, which `StepOpening` did not), then asks
+  `ActionLogger::may_open_step` with the label before the write. The step holds every record the edit replaced, the
+  param managers' included, as a `StepOpening` step does; a step the write only folds into keeps its own label. When it refuses, `NoStep::Refuse` writes nothing; a
   plain Edit otherwise folds into the newest step; a versioned edit applies unrecorded, and under `BreakHistory` the
   history breaks. The UI's step gates (`send_step_gates`) read the heads by id and find each one's view in the
   frontend's own record.

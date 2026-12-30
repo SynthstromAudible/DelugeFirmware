@@ -23,9 +23,11 @@
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "project/backed_params.h"
 #include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
+#include "project/param_automation.h"
 #include "project/recorder.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
@@ -43,6 +45,7 @@
 import deluge.base.contract;
 import deluge.project.transaction;
 import deluge.commands.history;
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes;
 using deluge::Error;
@@ -153,6 +156,44 @@ private:
 	RenameOutput inner_;
 	RenameOutput outer_;
 };
+
+/// A plain Edit setting the fixture clip's low-pass lane's clip offset, in the backed param store.
+class SetLpfOffset final : public deluge::edits::Edit {
+public:
+	SetLpfOffset(deluge::project::BackedParamKey key, int64_t offset) : key_{key}, offset_{offset} {}
+	Error apply(deluge::edits::Context& ctx) override {
+		deluge::project::DocAutoParam* lane =
+		    ctx.model.backed_params
+		        .write(key_.owner, key_.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(ctx.model))
+		        .findEngineParam(deluge::instruments::classic::params::kLpfFrequency);
+		if (lane == nullptr) {
+			return Error::BUG;
+		}
+		lane->clip_offset = offset_;
+		return Error::NONE;
+	}
+
+private:
+	deluge::project::BackedParamKey key_;
+	int64_t offset_;
+};
+
+/// @return The record pairs of store @p S the newest step holds.
+template <class S>
+std::size_t newest_pairs_of() {
+	if (actionLogger.firstAction[BEFORE] == nullptr) {
+		return 0;
+	}
+	for (Consequence* c = actionLogger.firstAction[BEFORE]->firstConsequence; c != nullptr; c = c->next) {
+		if (c->type == Consequence::CONSEQUENCE_EDIT) {
+			if (const auto* inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+			    inverse != nullptr && inverse->merge_key() == deluge::edits::MergeKey::RECORD_PAIRS) {
+				return static_cast<const deluge::edits::RecordPairs*>(inverse)->pairs().of<S>().size();
+			}
+		}
+	}
+	return 0;
+}
 
 /// @return The track order pairs the newest step's record pairs hold.
 std::size_t newest_order_pairs() {
@@ -572,6 +613,67 @@ describe history_facade("the history's API over the action logger", ${
 		(void)history().undo();
 		expect(std::tuple{name_of(f), history().next_undo(), history().next_redo()})
 		    .to_equal(std::tuple{before, std::optional<StepId>{}, step});
+		fresh();
+	});
+	it("leaves the newest step's label alone when a write folds into it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		RenameOutput one{output_of(f), "one"};
+		expect(deluge::edits::apply(ctx, one, deluge::model::StepLabel{.type = ActionType::NOTE_EDIT})).to_equal(Error::NONE);
+		RenameOutput two{output_of(f), "two"};
+		{
+			const NoRoom no_room;
+			expect(deluge::edits::apply(ctx, two, kTrackLabel)).to_equal(Error::NONE);
+		}
+		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::NOTE_EDIT);
+		fresh();
+	});
+
+	it("records a plain edit's param store pairs as the StepOpening path does", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const deluge::project::BackedParamKey key{.owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
+		                                          .clip_id = f.clip->id()};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		SetLpfOffset old_way{key, 1000};
+		expect(deluge::edits::apply(ctx, old_way, deluge::edits::StepOpening{.type = ActionType::MISC}))
+		    .to_equal(Error::NONE);
+		const std::size_t by_opening = newest_pairs_of<deluge::project::BackedParamRecords>();
+		history().clear();
+		SetLpfOffset new_way{key, 2000};
+		expect(deluge::edits::apply(ctx, new_way, kTrackLabel)).to_equal(Error::NONE);
+		expect(newest_pairs_of<deluge::project::BackedParamRecords>()).to_equal(by_opening);
+		fresh();
+	});
+
+	it("gives an undo the step it undid, an empty newest dropped on the way", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const StepId step = commit_rename(f, "one");
+		expect(actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED)).not_().to_be_null(); // an empty take step, which a revert drops
+		expect(history().undo().value_or(kNoStep)).to_equal(step);
+		fresh();
+	});
+
+	it("refuses a visit's transaction of another model", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		deluge::project::Song copy = f.song->project;
+		deluge::commands::Visit visit = history().open_visit();
+		std::string violated;
+		try {
+			const deluge::contract::ExpectViolation scope;
+			Transaction tx{copy};
+			const LaneWriteScope edit{LaneWrite::Edit};
+			copy.output_structure.write(output_of(f), Recorder{tx}.sink<OutputRecords>(copy))->identity.write().name =
+			    "copy";
+			visit.record(std::move(tx));
+		} catch (const deluge::contract::Violation& violation) {
+			violated = violation.text.substr(0, 4);
+		}
+		expect(violated).to_equal(std::string{"CmVm"});
+		(void)visit.cancel();
 		fresh();
 	});
 });

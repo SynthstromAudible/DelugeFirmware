@@ -27,8 +27,10 @@ import deluge.commands.history;
 namespace deluge::model {
 
 commands::History& history() {
-	static LoggerSteps steps;
-	static commands::History held{steps};
+	// Constant-initialised: no guard on each call, and alive past every static a dynamic initialiser made (a held
+	// track's moves end their run on it at exit)
+	static constinit LoggerSteps steps;
+	static constinit commands::History held{steps};
 	return held;
 }
 
