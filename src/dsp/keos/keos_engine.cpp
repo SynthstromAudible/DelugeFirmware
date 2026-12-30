@@ -517,6 +517,12 @@ void noteOn(KeosVoice* v, const KeosParams& p, int note, int vel) {
 	v->lfsr = (uint32_t)v->note * 2654435761u + 0x1234ABCDu; // nonzero: the xorshift never sticks at zero
 	if (v->lfsr == 0)
 		v->lfsr = 1u;
+	// the per-note analog detune: a fixed random offset for this note (from the note's own LFSR seed, so a
+	// re-struck note lands on the same offset, like a real analog voice), shared by every oscillator in the
+	// voice. Byte 0 yields exact +0.0f, and the render then skips the whole thing bit-identically.
+	v->analogOct = p.analog ? ((float)(v->lfsr & 0xFFFFu) * (2.0f / 65536.0f) - 1.0f)
+	                              * ((float)p.analog * (10.0f / 127.0f)) * (1.0f / 1200.0f)
+	                        : 0.0f;
 	// the filters and the exciter start empty: a re-struck note must not click through stale state
 	v->s1 = v->s2 = v->up = 0.0f;
 	v->t1 = v->t2 = v->tup = 0.0f;
@@ -557,7 +563,12 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	const int fmode = ftype == 2 ? 1 : ftype == 3 ? 2 : 0; // BP, HP, else LP
 
 	// ---- per-block setup: everything the sample loop reads, computed once ----
-	const float f0 = g_freq[clampNote(v->note)];
+	// The per-note analog detune: this note's fixed random offset (set at noteOn), shared by every pitched
+	// oscillator below — chords shimmer, single notes feel alive. Byte 0: the exact table entry, no exp2f,
+	// bit-identical to before the feature existed. The ring (absolute Hz) and the cutoff (absolute semitones)
+	// correctly stay put.
+	const bool anaOn = v->analogOct != 0.0f;
+	const float f0 = anaOn ? g_freq[clampNote(v->note)] * fm_exp2f(v->analogOct) : g_freq[clampNote(v->note)];
 	const float inc1 = f0 * fm_exp2f((float)p.o1_octave) / fsf;
 	// the phase wrap: with the increment under 1 the phase stays under 2 (it's never negative), so a single
 	// -= 1.0f is exact; at or above 1 — octave +2 on top notes — the wrap takes the exact floor path instead
@@ -657,14 +668,22 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	const bool uniOn = p.uni_mix > 0;
 	const float uniInc =
 	    uniOn ? inc1 * fm_exp2f((float)p.uni_detune * (50.0f / 127.0f) * (1.0f / 1200.0f)) : 0.0f; // 0..50 cents
+	// the copy's octave: scale the increment, not the read phase — reading at pu*0.5 would traverse only half
+	// the table per copy cycle (f(0) != f(0.5)) and click at the wrap; a halved/doubled increment keeps the
+	// full cycle, just slower/faster. 0 = the same octave: uniInc * 1.0f is exact, bit-identical.
+	const float uniInc2 = uniOn ? uniInc * (p.uni_oct < 0 ? 0.5f : p.uni_oct > 0 ? 2.0f : 1.0f) : 0.0f;
 	// the copy's phase wrap: the drift LFO swings the increment by +-0.4%, so the flag keeps a 1% margin — below
 	// it the effective increment stays under 1 and a single -= 1.0f is exact; above it, the floor path
-	const bool wrapU = uniInc < 0.99f;
+	const bool wrapU = uniInc2 < 0.99f;
 	const float uniGain = (float)p.uni_mix * (1.5f / 127.0f) * lvl1; // the copy up to 1.5x o1's level
 	const int uniDlyN = uniOn ? clampI((int)(fsf * (float)p.uni_haas * (0.001f / 127.0f)), 0, 47) : 0; // 0..1 ms
 	// the drift LFO's rate: ~0.05..13 Hz (log), byte 63 the legacy 0.8 Hz centre — exp2f(0) is exactly 1, so the
 	// centre reproduces the old hardcoded rate bit-exactly; only while the module runs
 	const float driftInc = uniOn ? 0.8f * fm_exp2f(((float)p.uni_drift - 63.0f) * (8.0f / 127.0f)) / fsf : 0.0f;
+	// the copy's wavetable: o1's shape shifted by UNI SHAPE (0 = the same shape as o1 — the same table pair and
+	// lerp weight, bit-identical to ws1). A shape-shifted copy is what makes the mix read as a supersaw. Only
+	// while the module runs; one wtSetup per block, zero extra flops per sample.
+	const WtSetup wsU = uniOn ? wtSetup(fm_clampf(sh1 + (float)p.uni_shape, 0.0f, 511.0f)) : ws1;
 
 	// the pan (the filter is mono)
 	float panBase = ((float)p.o1_pan - 64.0f) * (1.0f / 63.0f);
@@ -745,11 +764,11 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 			v->uniLfo += driftInc;
 			if (v->uniLfo >= 1.0f)
 				v->uniLfo -= 1.0f;
-			float pu = v->phU + uniInc * (1.0f + 0.004f * fm_sin_turns(v->uniLfo));
+			float pu = v->phU + uniInc2 * (1.0f + 0.004f * fm_sin_turns(v->uniLfo));
 			if (pu >= 1.0f)
 				pu -= wrapU ? 1.0f : (float)(int)pu;
 			v->phU = pu;
-			float su = wtReadW(ws1, pu);
+			float su = wtReadW(wsU, pu);
 			v->uniDly[v->uniDlyIdx] = su;
 			uin += v->uniDly[(v->uniDlyIdx + 48 - uniDlyN) % 48] * uniGain;
 			v->uniDlyIdx = (uint8_t)((v->uniDlyIdx + 1) % 48);

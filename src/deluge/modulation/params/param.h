@@ -150,6 +150,9 @@ enum Local : ParamType {
 	LOCAL_KEOS_KEY_FOLLOW,    ///< How much the played note opens the cutoff, 0..127 (max: +36 semitones at the top)
 	LOCAL_KEOS_OCTAVE,        ///< The main osc's octave shift: -2..+2, five regions of the knob (centre = 0)
 	LOCAL_KEOS_UNI_DRIFT,     ///< The unison copy's drift rate, ~0.05..13 Hz (log), 63 = the legacy 0.8 Hz
+	LOCAL_KEOS_UNI_OCT,       ///< The unison copy's octave: -1, 0 or +1, three regions of the knob (centre = 0)
+	LOCAL_KEOS_UNI_SHAPE,     ///< The unison copy's ladder offset from osc 1's shape: -256..+256 (centre = 0)
+	LOCAL_KEOS_ANALOG,        ///< Per-note random detune: each note sits up to +-10 cents off (0 = perfect pitch)
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,

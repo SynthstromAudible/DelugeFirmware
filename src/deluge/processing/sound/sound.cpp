@@ -278,6 +278,9 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
 	keosDefault(params::LOCAL_KEOS_OCTAVE, 25);    // the osc is always audible: centre = 0 octaves = today's pitch
 	keosDefault(params::LOCAL_KEOS_UNI_DRIFT, 25); // centre = byte 63 = the legacy 0.8 Hz drift rate
+	keosDefault(params::LOCAL_KEOS_UNI_OCT, 25);   // centre = 0 octaves = the copy in the same octave as today
+	keosDefault(params::LOCAL_KEOS_UNI_SHAPE, 25); // centre = 0 = the copy reads osc 1's shape, as today
+	keosDefault(params::LOCAL_KEOS_ANALOG, 0);     // perfect pitch: existing patches are unchanged
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 }
@@ -517,7 +520,8 @@ constexpr KeosTagParam kKeosTagParams[] = {
     {"keosFoldA", params::LOCAL_KEOS_FOLD_A},           {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},
     {"keosCutoff", params::LOCAL_KEOS_CUTOFF},          {"keosResonance", params::LOCAL_KEOS_RESONANCE},
     {"keosOctave", params::LOCAL_KEOS_OCTAVE},          {"keosUniDrift", params::LOCAL_KEOS_UNI_DRIFT},
-    {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
+    {"keosUniOct", params::LOCAL_KEOS_UNI_OCT},         {"keosUniShape", params::LOCAL_KEOS_UNI_SHAPE},
+    {"keosAnalog", params::LOCAL_KEOS_ANALOG},          {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
 };
 
 /// Reads one of SynthMode::KEOS's params from its flat tag, dispatching on the table above. Returns false (having

@@ -158,6 +158,7 @@ patched_param::IntegerKeos keosDriveAMenu{STRING_FOR_PARAM_LOCAL_KEOS_DRIVE_A, p
 patched_param::IntegerKeos keosSubLevelMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_LEVEL, params::LOCAL_KEOS_SUB_LEVEL};
 patched_param::IntegerKeos keosSubOctaveMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_OCTAVE, params::LOCAL_KEOS_SUB_OCTAVE};
 patched_param::IntegerKeos keosOctaveMenu{STRING_FOR_PARAM_LOCAL_KEOS_OCTAVE, params::LOCAL_KEOS_OCTAVE};
+patched_param::IntegerKeos keosAnalogMenu{STRING_FOR_PARAM_LOCAL_KEOS_ANALOG, params::LOCAL_KEOS_ANALOG};
 patched_param::IntegerKeos keosAirAmountMenu{STRING_FOR_PARAM_LOCAL_KEOS_AIR_AMOUNT, params::LOCAL_KEOS_AIR_AMOUNT};
 patched_param::IntegerKeos keosAirToneMenu{STRING_FOR_PARAM_LOCAL_KEOS_AIR_TONE, params::LOCAL_KEOS_AIR_TONE};
 patched_param::IntegerKeos keosFilterTypeMenu{STRING_FOR_PARAM_LOCAL_KEOS_FILTER_TYPE, params::LOCAL_KEOS_FILTER_TYPE};
@@ -167,12 +168,14 @@ patched_param::IntegerKeos keosUnisonMixMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNISON_
 patched_param::IntegerKeos keosUnisonDetuneMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE, params::LOCAL_KEOS_UNISON_DETUNE};
 patched_param::IntegerKeos keosUnisonHaasMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS, params::LOCAL_KEOS_UNISON_HAAS};
 patched_param::IntegerKeos keosUniDriftMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNI_DRIFT, params::LOCAL_KEOS_UNI_DRIFT};
+patched_param::IntegerKeos keosUniOctMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNI_OCT, params::LOCAL_KEOS_UNI_OCT};
+patched_param::IntegerKeos keosUniShapeMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNI_SHAPE, params::LOCAL_KEOS_UNI_SHAPE};
 patched_param::IntegerKeos keosRingAmtMenu{STRING_FOR_PARAM_LOCAL_KEOS_RING_AMT, params::LOCAL_KEOS_RING_AMT};
 patched_param::IntegerKeos keosRingRateMenu{STRING_FOR_PARAM_LOCAL_KEOS_RING_RATE, params::LOCAL_KEOS_RING_RATE};
 patched_param::IntegerKeos keosSubShapeMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE, params::LOCAL_KEOS_SUB_SHAPE};
 patched_param::IntegerKeos keosKeyFollowMenu{STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW, params::LOCAL_KEOS_KEY_FOLLOW};
 patched_param::IntegerKeos keosLimiterMenu{STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER, params::GLOBAL_KEOS_LIMITER};
-std::array<MenuItem*, 37> child11 = {
+std::array<MenuItem*, 40> child11 = {
     &osc0TypeMenu,
     &deluge::gui::menu_item::file0SelectorMenu,
     &sample0RoundRobinMenu,
@@ -196,6 +199,7 @@ std::array<MenuItem*, 37> child11 = {
     &keosSubLevelMenu,
     &keosSubOctaveMenu,
     &keosOctaveMenu,
+    &keosAnalogMenu,
     &keosAirAmountMenu,
     &keosAirToneMenu,
     &keosFilterTypeMenu,
@@ -205,6 +209,8 @@ std::array<MenuItem*, 37> child11 = {
     &keosUnisonDetuneMenu,
     &keosUnisonHaasMenu,
     &keosUniDriftMenu,
+    &keosUniOctMenu,
+    &keosUniShapeMenu,
     &keosRingAmtMenu,
     &keosRingRateMenu,
     &keosSubShapeMenu,

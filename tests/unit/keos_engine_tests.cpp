@@ -389,6 +389,91 @@ TEST(KeosEngine, theOctaveKnobMovesThePitch) {
 	CHECK(peak > 0.0f && peak <= 1.5f); // bounded and finite
 }
 
+TEST(KeosEngine, theUniOctKnobMovesTheCopy) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	base.uni_mix = 90;
+	base.uni_detune = 40;
+	base.uni_haas = 0;
+	// the copy an octave below/above beats against o1 and the detuned copy in a wholly different pattern —
+	// all three settings are clearly distinct, and the octave only scales the copy's increment (per block)
+	std::vector<float> lZ, rZ, lD, rD, lU, rU;
+	renderNote(base, 96, 100, 16, &lZ, &rZ);
+	keos::KeosParams down = base;
+	down.uni_oct = -1;
+	renderNote(down, 96, 100, 16, &lD, &rD);
+	keos::KeosParams up = base;
+	up.uni_oct = 1;
+	float peak = renderNote(up, 96, 100, 16, &lU, &rU);
+	CHECK(meanAbsDiff(lZ, lD) > 0.005);
+	CHECK(meanAbsDiff(lZ, lU) > 0.005);
+	CHECK(meanAbsDiff(lD, lU) > 0.005);
+	CHECK(peak > 0.0f && peak <= 1.5f); // bounded
+	// the extreme: o1 at +2 octaves AND the copy at +1 on the top note — the copy's increment passes 1, so its
+	// phase wrap takes the exact slow (floor) path
+	keos::KeosParams combo = neutral();
+	combo.uni_mix = 90;
+	combo.o1_octave = 2;
+	combo.uni_oct = 1;
+	std::vector<float> lC, rC;
+	float peak2 = renderNote(combo, 127, 100, 8, &lC, &rC);
+	CHECK(peak2 > 0.0f && peak2 <= 1.5f); // bounded and finite
+}
+
+TEST(KeosEngine, theUniShapeKnobMovesTheCopy) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	base.o1_shape = 100; // a rich shape, so the copy reading elsewhere is clearly audible
+	base.uni_mix = 127;
+	base.uni_detune = 0;
+	base.uni_haas = 0;
+	// with the copy in phase and undelayed, a shape offset swaps its waveform outright: all three distinct
+	std::vector<float> lS, rS, lD, rD, lU, rU;
+	renderNote(base, 60, 100, 8, &lS, &rS); // uni_shape 0: the copy reads o1's shape
+	keos::KeosParams down = base;
+	down.uni_shape = -200;
+	renderNote(down, 60, 100, 8, &lD, &rD);
+	keos::KeosParams up = base;
+	up.uni_shape = 200;
+	float peak = renderNote(up, 60, 100, 8, &lU, &rU);
+	CHECK(meanAbsDiff(lS, lD) > 0.005);
+	CHECK(meanAbsDiff(lS, lU) > 0.005);
+	CHECK(meanAbsDiff(lD, lU) > 0.005);
+	CHECK(peak > 0.0f && peak <= 1.5f); // bounded
+}
+
+TEST(KeosEngine, theAnalogKnobDetunesEachNote) {
+	keos::init(kRate);
+	// Each note's offset comes from its own LFSR seed. Notes 96 and 100 happen to land near the top of the
+	// range (+9.4 / +9.6 cents at the knob's top), so over 46 ms the whole voice drifts about half a cycle
+	// against the in-tune render — clearly different (measured meanAbsDiff 0.018 and 0.031 vs the 0.005
+	// threshold), yet bounded. Low notes with small offsets need much longer renders to clear the same bar.
+	keos::KeosParams off = neutral();
+	keos::KeosParams on = neutral();
+	on.analog = 127;
+	std::vector<float> lOff, rOff, lOn, rOn;
+	renderNote(off, 96, 100, 16, &lOff, &rOff);
+	float peak = renderNote(on, 96, 100, 16, &lOn, &rOn);
+	CHECK(meanAbsDiff(lOff, lOn) > 0.005);
+	CHECK(peak > 0.0f && peak <= 1.5f);
+
+	// a different note lands on a different offset
+	std::vector<float> l2, r2, l3, r3;
+	renderNote(off, 100, 100, 16, &l2, &r2);
+	renderNote(on, 100, 100, 16, &l3, &r3);
+	CHECK(meanAbsDiff(l2, l3) > 0.005);
+
+	// the engine is deterministic — the same note, the same patch, renders identically (and byte 0 is the
+	// pre-feature path: analogOct is exactly 0 and the render skips the detune entirely)
+	std::vector<float> l0, r0, l0b, r0b;
+	renderNote(off, 60, 100, 16, &l0, &r0);
+	renderNote(off, 60, 100, 16, &l0b, &r0b);
+	bool identical = l0.size() == l0b.size();
+	for (size_t i = 0; identical && i < l0.size(); i++)
+		identical = l0[i] == l0b[i];
+	CHECK(identical);
+}
+
 TEST(KeosEngine, theRingModulatorChangesTheOutput) {
 	keos::init(kRate);
 	keos::KeosParams dry = neutral();
