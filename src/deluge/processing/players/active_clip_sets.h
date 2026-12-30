@@ -67,6 +67,10 @@ inline constexpr std::size_t kCCSlots = CC_NUMBER_NONE + 1;
 ///        clip's) and each note row's (per-note expression: a melodic row's, a kit's sound-drum row's), each on its own
 ///        schedule, since a row may play from its own position. The instrument holds it; a set's player reacts to its
 ///        changes as the set's manager did (the clip's or row's receiver: its instrument, or the row's drum).
+///
+///        A row block is named by its row's id. For a melodic clip the render plays only as published, the render binds
+///        the rows' sets from its row players' table entries and the interaction tier from the model rows, so neither
+///        walks the other's row list.
 class ActiveClipSets final : public Binding {
 public:
 	explicit ActiveClipSets(Instrument& owner) : owner_(owner) {}

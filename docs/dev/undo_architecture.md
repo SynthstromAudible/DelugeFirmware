@@ -208,6 +208,12 @@ events become writes to the note records, and an undo applies a transaction's in
       swaps a version in whole, and the render hears it with the next batch. An operation's topology snapshot and
       track table ride in the same batch (P5-5 plan B-iii-b-ii-b-i): a restore that adds or removes a track is heard
       whole, with its rows, from the block that takes the batch.
+    - **Row lists (P5-5 plan B-iii-b-ii-b-ii).** The render plays a melodic clip's rows through its row players, from
+      the published records alone, so an Edit or a restore that adds, drops or reorders a melodic clip's rows runs with
+      the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with the next batch. A kit's row
+      list, a take's and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
+      (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
+      stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
