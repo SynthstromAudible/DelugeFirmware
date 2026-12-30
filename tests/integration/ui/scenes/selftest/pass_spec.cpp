@@ -17,7 +17,7 @@
 
 /// The scenes_spec runner's own check: a file whose examples pass is reported as passing, and it runs before boot
 /// installs a root UI.
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -27,7 +27,7 @@ describe selftest_pass(
 	    it("passes", _ { expect(1).to_equal(1); });
 	    it(
 	        "runs before boot installs a root UI",
-	        _ { expect(deluge::gui::ui::shellRuntime().rootHost().has_value()).to_be_false(); });
+	        _ { expect(deluge::app::ui_host().root_host().has_value()).to_be_false(); });
     });
 
 DELUGE_SPEC(selftest_pass_spec, selftest_pass)

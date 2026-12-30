@@ -11,6 +11,7 @@
 /// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
 ///       `bindings_spec.cpp` runs under.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
@@ -19,7 +20,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -534,8 +534,8 @@ struct DirectCtx {
 
 /// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
 struct AppShift {
-	explicit AppShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
-	~AppShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	explicit AppShift(bool on) { deluge::app::ui_host().shell().lowering().toggle_shift(on, 0); }
+	~AppShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	AppShift(const AppShift&) = delete;
 	AppShift& operator=(const AppShift&) = delete;
 };

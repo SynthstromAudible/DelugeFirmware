@@ -25,6 +25,7 @@
 ///     `origin/main:src/deluge/gui/views/view.cpp`): no example compares its text with main's. The filter-aware naming
 ///     half of the context IS driven, below.
 
+#include "app/ui_host.h"
 #include "arp/params.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -36,7 +37,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/learned_midi.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
@@ -678,8 +678,8 @@ void report_indicators(const std::vector<std::string>& found) {
 
 /// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
 struct ShellShift {
-	explicit ShellShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
-	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	explicit ShellShift(bool on) { deluge::app::ui_host().shell().lowering().toggle_shift(on, 0); }
+	~ShellShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	ShellShift(const ShellShift&) = delete;
 	ShellShift& operator=(const ShellShift&) = delete;
 };

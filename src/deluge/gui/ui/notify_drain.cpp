@@ -1,6 +1,7 @@
 #include "gui/ui/notify_drain.h"
 #include "ports/view.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
@@ -8,7 +9,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
@@ -64,22 +64,22 @@ void drain_notifications() {
 	// load then a store: the audio path can set the flag again between the two.
 	if (AudioEngine::cull_alert_pending.exchange(false, std::memory_order_relaxed)) {
 		deluge::gui::ui::requestPlayAlert();
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 
 	// With no UI current (a song swap) nothing ticks the shell, and no scene may read the song; its notices still show,
 	// as legacy's display kept compositing its popups.
 	if (deluge::ports::view::between_songs()) {
-		deluge::gui::ui::shellRuntime().showNoticesWithNoUI();
+		deluge::app::ui_host().show_notices_with_no_ui();
 	}
 	// The shell keeps its own copy of every fact and shows every notice; a guest asleep when one arrives is woken for
 	// it, after this pass's own raises above.
 	shellHostUI.wakeForPendingFacts();
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
 	// turn's popup shows.
-	if (deluge::gui::ui::shellRuntime().rootHost() && !shellHostUI.isOpen()
+	if (deluge::app::ui_host().root_host() && !shellHostUI.isOpen()
 	    && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0
 	        || deluge::base::notify::outcomes().size() != 0)) {
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 }

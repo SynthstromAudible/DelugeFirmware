@@ -8,10 +8,10 @@
 /// Each record ends with where the transition landed: the root it left the UI on, the UI mode, and whether the shell is
 /// still playing it.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_runtime.h"
 #include "ports/view.h"
 #include "support/held_gestures.h"
 #include "support/root_view_is.h"
@@ -143,7 +143,7 @@ struct Walk {
 				last = now;
 			}
 		}
-		const const std::optional<deluge::gui::ui::Host> root = deluge::gui::ui::shellRuntime().rootHost();
+		const const std::optional<deluge::app::Host> root = deluge::app::ui_host().root_host();
 		const char* const root_name =
 		    deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)    ? "session"
 			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kKeyboard) ? "keyboard"

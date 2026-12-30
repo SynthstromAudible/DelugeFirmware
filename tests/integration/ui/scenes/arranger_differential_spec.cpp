@@ -3,11 +3,11 @@
 ///        auditions ended with the view, learn through the root view, and the render a closing UI brings.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/arrangement_rows.h"
@@ -477,7 +477,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			side.feed(diff::Step::press(ButtonId::SelectEnc, true), ++at);
 			side.feed(diff::Step::press(ButtonId::SelectEnc, false), ++at);
 			(void)side.frame(++at);
-			expect(deluge::gui::ui::shellRuntime().currentHost()).not_().to_equal(deluge::gui::ui::shellRuntime().rootHost());
+			expect(deluge::app::ui_host().current_host()).not_().to_equal(deluge::app::ui_host().root_host());
 			side.feed(diff::Step::pad(kAudition, row, false), ++at);
 			if (!lands_under_menu) {
 				side.feed(diff::Step::press(ButtonId::Back, true), ++at);
@@ -491,7 +491,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 				side.feed(diff::Step::press(ButtonId::Back, false), ++at);
 				(void)side.frame(++at);
 			}
-			expect(deluge::gui::ui::shellRuntime().currentHost()).to_equal(deluge::gui::ui::shellRuntime().rootHost());
+			expect(deluge::app::ui_host().current_host()).to_equal(deluge::app::ui_host().root_host());
 			expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
 			expect(std::format("held {} idle {}", arranger.held_track().has_value(), deluge::ports::view::none_held()))
 			    .to_equal(std::string{"held false idle true"});

@@ -23,6 +23,7 @@
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
@@ -30,7 +31,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -186,7 +186,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity) {
 		return ActionResult::DEALT_WITH;
 	}
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
-		deluge::gui::ui::padToRoot(x, y, velocity);
+		deluge::app::pad_to_root(x, y, velocity);
 		return ActionResult::DEALT_WITH;
 	}
 	if (deluge::ports::view::held_only(deluge::ports::view::Gesture::MidiLearn)) {
@@ -200,7 +200,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity) {
 	auto& scene = arranger_scene();
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
 	scene.performance_x_button(deluge::ports::view::held(deluge::ports::view::Gesture::XEncoderHeld));
-	(void)deluge::gui::ui::shellRuntime().with_board_context(
+	(void)deluge::app::ui_host().with_board_context(
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	held_track_changed(held_before);

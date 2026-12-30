@@ -45,9 +45,9 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "libdeluge/file_io.h"
 #include "ports/view.h"
 #include "project/lane_write_scope.h"
@@ -272,7 +272,7 @@ constexpr int32_t kSettingsTicks = 1000;
 
 /// cancel_in_stage: the song and the UI in front before the load, and the staging buffers parked when BACK was pressed.
 Song* g_songBefore = nullptr;
-std::optional<deluge::gui::ui::Host> g_uiBefore;
+std::optional<deluge::app::Host> g_uiBefore;
 int32_t g_orphansBefore = 0;
 int32_t g_cancelTicks = 0;
 /// cancel_after_begin: whether a cancel was tried past STAGE, and how it answered.
@@ -403,7 +403,7 @@ void runTick() {
 		// cancel_in_stage: the song plays while the load stages, with the byte channel holding its read.
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		g_songBefore = currentSong;
-		g_uiBefore = deluge::gui::ui::shellRuntime().currentHost();
+		g_uiBefore = deluge::app::ui_host().current_host();
 		g_orphansBefore = StorageManager::orphanedStagingCount();
 		// With LASTOPENED, a finished load records the song in the settings file. Start without one, so a write
 		// for a load that never happened shows up as the file appearing.
@@ -439,7 +439,7 @@ void runTick() {
 		const bool dropped = !songLoader.loadInFlight();
 		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
 		const bool browserStayed =
-		    deluge::gui::ui::shellRuntime().currentHost() == g_uiBefore && deluge::ports::view::none_held();
+		    deluge::app::ui_host().current_host() == g_uiBefore && deluge::ports::view::none_held();
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool animation = deluge::base::notify::working_up();
@@ -466,7 +466,7 @@ void runTick() {
 		}
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
-		const bool browserStayed = deluge::gui::ui::shellRuntime().currentHost() == g_uiBefore;
+		const bool browserStayed = deluge::app::ui_host().current_host() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
 		const deluge::storage::CancelResult idle = songLoader.cancelLoad();
 		printf("SL-CANCEL songKept=%d playing=%d browserStayed=%d inFlight=%d parked=%d idleCancel=%d\n",

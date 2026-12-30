@@ -2,11 +2,11 @@
 /// @brief `PerformanceScene` under the shell and through its root view on the firmware's shell: the session's and the
 ///        arranger's sidebars beneath it, its layout file's reader, and undo following its columns.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "host/chains/params.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
@@ -336,7 +336,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(leds).to_contain(led(ButtonId::Synth) + "* ");
 		expect(leds).not_().to_contain(led(ButtonId::Keyboard) + " ");
 		// The blink the view itself declares, not only the one the preset's load lit.
-		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
+		expect(deluge::app::ui_host().shell().led_blinking(
 		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
 		    .to_equal(true);
 		// Left, the blink goes with the view.
@@ -349,7 +349,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		arranger.performance_entered();
 		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(false);
 		(void)side.frame(ms += 50);
-		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
+		expect(deluge::app::ui_host().shell().led_blinking(
 		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
 		    .to_equal(false);
 		rig.arranged = false;

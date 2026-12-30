@@ -22,6 +22,7 @@
 ///       `nullifyUIs()` is the teardown for the views: it takes every scene down, as a load does.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
@@ -31,7 +32,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/lane_owner.h"
@@ -1088,12 +1088,12 @@ private:
 	///        root opens a press asked for.
 	static void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
-			const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
+			const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			deluge::gui::ui::tickCurrentHost();
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
-			if (deluge::gui::ui::shellRuntime().currentHost() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
+			if (deluge::app::ui_host().current_host() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
 				break;
 			}
 		}

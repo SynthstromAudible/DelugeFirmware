@@ -7,8 +7,8 @@
 /// pressure. The note-off writes the oldest reading kept, about half a second back, else a newer one.
 
 #include "ports/mpe_capture.h"
+#include "app/ui_host.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/note/held_region.h"
 #include "ports/knob_focus.h"
 #include "ui/scenes/services/mod_knobs.h"
@@ -108,7 +108,7 @@ void write_over_held_notes(ModelStackWithParamCollection& stack, int32_t dimensi
 	edits::Context ctx{*currentSong, currentSong->project};
 	edits::SetParamValue edit{*address,
 	                          value,
-	                          deluge::gui::ui::userWriteWhileRecording(),
+	                          deluge::app::user_write_while_recording(),
 	                          static_cast<int32_t>(deluge::ports::mod_pos()),
 	                          static_cast<int32_t>(deluge::ports::mod_length()),
 	                          edits::SetParamValue::Resolve::EXACT};

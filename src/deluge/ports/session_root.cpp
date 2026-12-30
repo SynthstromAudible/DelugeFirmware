@@ -21,6 +21,7 @@
 ///        shell plays.
 
 #include "ports/session_root.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "board_layout.hpp"
@@ -29,7 +30,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -83,7 +83,7 @@ void redraw(bool oled, bool main, bool side) {
 	if (side) {
 		deluge::base::notify::raise(Dirty::GridSidebar);
 	}
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 /// @brief The session clip the held press names, if the hosted view holds one.

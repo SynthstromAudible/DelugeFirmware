@@ -28,7 +28,7 @@
 /// end from (a browser closing on its claim). A step that presses and reads the result, or waits on a scene, ticks it
 /// here, moving the clock as it goes.
 #include "app/composition.h"
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "model/favourite/favourite_manager.h"
 #include "model/favourite/favourites_policy.h"
 #include "support/shell_drive.h"
@@ -53,7 +53,7 @@ namespace deluge::harness {
 /// it, with the app's ui tick at each. At least `ShellDrive::kSettleMs`: a wake falls due once the clock is past it,
 /// so the tick asked for a millisecond on runs at the second.
 inline void guestTick(uint32_t ms = 10) {
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 	deluge::test::ShellDrive::run(std::max(ms, deluge::test::ShellDrive::kSettleMs));
 }
 

@@ -44,10 +44,10 @@
 
 #include "gui/ui/menu_view_of.h"
 
+#include "app/ui_host.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
@@ -249,7 +249,7 @@ void refreshShellRootFacts() {
 
 bool menuCurrent() {
 	return shellHostUI.isOpen()
-	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
+	       && &deluge::app::ui_host().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
 }
 
 bool soundMenuOpen() {
@@ -284,7 +284,7 @@ bool drumSelectionFrozen() {
 	if (!shellHostUI.isOpen()) {
 		return false;
 	}
-	const deluge::ui::shell::Scene& top = deluge::gui::ui::shellRuntime().shell().stack().input_top();
+	const deluge::ui::shell::Scene& top = deluge::app::ui_host().shell().stack().input_top();
 	uint16_t which = 0;
 	if (&top == &deluge::ui::scenes::browser::browser_scene()) {
 		which = static_cast<uint16_t>(deluge::ui::scenes::browser::browser_scene().browser_id());
@@ -299,7 +299,7 @@ bool rangeDependentMenuOpen() {
 	if (!shellHostUI.isOpen()) {
 		return false;
 	}
-	const deluge::ui::shell::Scene* top = &deluge::gui::ui::shellRuntime().shell().stack().input_top();
+	const deluge::ui::shell::Scene* top = &deluge::app::ui_host().shell().stack().input_top();
 	const auto& browser = deluge::ui::scenes::browser::browser_scene();
 	if ((top == &browser && browser.browser_id() == deluge::ui::scenes::browser::BrowserId::Sample)
 	    || top == &deluge::ui::scenes::recorder::recorder_scene()) {
@@ -409,7 +409,7 @@ std::optional<int32_t> dxColumnFlashRow() {
 	if (!soundMenuOpen()) {
 		return std::nullopt;
 	}
-	return deluge::ui::scenes::menu_scene().dx_column_flash(deluge::gui::ui::shellRuntime().nowMs());
+	return deluge::ui::scenes::menu_scene().dx_column_flash(deluge::app::ui_host().now_ms());
 }
 
 void refreshShellDxColumn() {
@@ -426,7 +426,7 @@ void refreshShellDxColumn() {
 }
 
 void refreshShellSamplePreviewSounds() {
-	const deluge::ui::shell::Scene* top = &deluge::gui::ui::shellRuntime().shell().stack().input_top();
+	const deluge::ui::shell::Scene* top = &deluge::app::ui_host().shell().stack().input_top();
 	const auto& browser = deluge::ui::scenes::browser::browser_scene();
 	const auto& menu = deluge::ui::scenes::context_menu::context_menu_scene();
 	using deluge::ui::scenes::context_menu::DescriptorId;
@@ -618,7 +618,7 @@ public:
 		}
 		deluge::base::notify::notice(std::string_view(popupMsg));
 	}
-	bool immediate() override { return shellRuntime().shell().lowering().shift(); }
+	bool immediate() override { return deluge::app::ui_host().shell().lowering().shift(); }
 	bool shows_written_param(Clip* clip, const deluge::project::ParamAddress& address, int32_t knob_pos) override {
 		const std::optional<deluge::bridge::ParamLane> lane =
 		    deluge::bridge::paramLaneFollowingTake(*currentSong, address);
@@ -647,7 +647,7 @@ bool offerMidiLearn(deluge::midi::GroupRef from, deluge::midi::Kind kind, int32_
 	const bool learning = deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn);
 	const auto routed = [&](UiKind ui_kind, int32_t d2) {
 		return !deluge::ports::view::between_songs()
-		       && shellRuntime().route_midi_learn(ui_kind, from, channelOrZone, data1, d2);
+		       && deluge::app::ui_host().route_midi_learn(ui_kind, from, channelOrZone, data1, d2);
 	};
 	switch (kind) {
 	case deluge::midi::Kind::NoteOn:
@@ -700,7 +700,7 @@ public:
 		if (edge != Edge::Press) {
 			return;
 		}
-		const bool shift = shellRuntime().shell().lowering().shift();
+		const bool shift = deluge::app::ui_host().shell().lowering().shift();
 		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
 			playbackHandler.midiMappingPressed(*section);
 		}
@@ -711,7 +711,7 @@ public:
 
 	deluge::control::FollowView& follow_view() override { return follow_; }
 
-	deluge::project::WhileRecording while_recording() override { return userWriteWhileRecording(); }
+	deluge::project::WhileRecording while_recording() override { return deluge::app::user_write_while_recording(); }
 
 	void incoming_note(int32_t note, uint8_t value) override { deluge::ports::highlight_incoming_note(note, value); }
 
@@ -719,7 +719,7 @@ public:
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
 		const bool on = edge == Edge::Press;
-		sharedGlobalControls().midi_command(command, on, control.number, shellRuntime().nowMs());
+		sharedGlobalControls().midi_command(command, on, control.number, deluge::app::ui_host().now_ms());
 	}
 
 private:

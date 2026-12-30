@@ -44,9 +44,9 @@
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
+#include "app/ui_host.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -236,7 +236,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 
 	it("installs them on the one runtime shell, which the guest drives and every other host shares", _ {
 		deluge::gui::ui::wireShellGuestServices();
-		deluge::ui::shell::Shell& runtime_shell = deluge::gui::ui::shellRuntime().shell();
+		deluge::ui::shell::Shell& runtime_shell = deluge::app::ui_host().shell();
 		expect(&deluge::app::legacy_app().shell()).to_equal(&runtime_shell);
 		expect(runtime_shell.services().mod_knobs).not_().to_equal(&deluge::ui::shell::null_service());
 	});

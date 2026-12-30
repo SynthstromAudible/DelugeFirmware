@@ -5,8 +5,8 @@
 ///        the App's ui pass lowers it into the shell, and the ui tick runs on the audio sample clock the spec moves.
 
 #include "app/entry.h"
-#include "gui/ui/shell_clock.h"
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_clock.h"
+#include "app/ui_host.h"
 #include "libdeluge/control_surface.h"
 #include "processing/engines/audio_engine.h"
 #include "support/board_buttons.h"
@@ -98,13 +98,13 @@ public:
 	/// @brief Move the clock on @p ms, a millisecond at a time, running the ui tick's work at each.
 	static void run(uint32_t ms) {
 		for (uint32_t i = 0; i < ms; ++i) {
-			AudioEngine::audioSampleTimer += deluge::gui::ui::SampleClockMs::kSamplesPerMs;
+			AudioEngine::audioSampleTimer += deluge::app::UiClock::kSamplesPerMs;
 			(void)deluge::app::tick_ui();
 		}
 	}
 
 	/// @brief The shell's clock now, in milliseconds.
-	[[nodiscard]] static uint32_t now_ms() { return deluge::gui::ui::shellRuntime().nowMs(); }
+	[[nodiscard]] static uint32_t now_ms() { return deluge::app::ui_host().now_ms(); }
 };
 
 } // namespace deluge::test

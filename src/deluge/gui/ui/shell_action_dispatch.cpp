@@ -20,8 +20,8 @@
 
 #include "gui/ui/shell_action_dispatch.h"
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "processing/stem_export/stem_export.h"
@@ -72,19 +72,19 @@ void pushShellHighlighting() {
 	else if (stored == MenuHighlighting::NO_INVERSION) {
 		h = deluge::ui::widgets::core::Highlighting::NoInversion;
 	}
-	deluge::gui::ui::shellRuntime().shell().set_highlighting(h);
+	deluge::app::ui_host().shell().set_highlighting(h);
 }
 
 void pushShellRoundedCorners() {
 	const bool rounded = runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners);
-	deluge::gui::ui::shellRuntime().shell().set_rounded(rounded);
+	deluge::app::ui_host().shell().set_rounded(rounded);
 }
 
 void pushShellScreensaver() {
 	constexpr uint32_t kMillisecondsPerMinute = 60'000;
 	// Main arms its screensaver for the timeout in minutes, and never with the mode OFF
 	// (`origin/main:src/deluge/hid/display/screensaver.cpp`); the shell spells OFF as no idle time.
-	deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(
+	deluge::app::ui_host().shell().set_screensaver_idle_ms(
 	    FlashStorage::screensaverMode == ScreensaverMode::OFF
 	        ? 0u
 			: static_cast<uint32_t>(FlashStorage::screensaverTimeoutMinutes) * kMillisecondsPerMinute);
@@ -94,7 +94,7 @@ void reapplyLiveSettingsAfterReset() {
 	pushShellHighlighting();
 	pushShellScreensaver();
 	// The setting alone: a latch made before the reset stays, as `Buttons`' does in main.
-	deluge::gui::ui::shellRuntime().shell().lowering().adopt_shift_is_sticky(
+	deluge::app::ui_host().shell().lowering().adopt_shift_is_sticky(
 	    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky));
 	menu_scene().set_horizontal_menus(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::HorizontalMenus));
 }

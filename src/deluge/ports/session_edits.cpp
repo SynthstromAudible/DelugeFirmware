@@ -26,7 +26,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/session_menus.h"
 
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
@@ -272,7 +272,7 @@ public:
 				    deluge::outcome::OutcomeKind::OutputTypeBlink,
 				    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(OutputType::AUDIO), (*made)->id()});
 				base::notify::raise(base::notify::Dirty::OutputChanged);
-				gui::ui::ShellRuntime::armTickSoon();
+				deluge::app::arm_tick_soon();
 			}
 		}
 	}

@@ -2,10 +2,10 @@
 /// @brief The host's half of the root views' steps (`bind::RootSteps`), on the state the host still keeps for them.
 
 #include "ports/root_steps.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -29,7 +29,7 @@ public:
 	void session_focus(bool clip_held) override {
 		// `SessionView::opened` and `focusRegained`'s statements on the shared state
 		if (playbackHandler.playbackState != 0 && currentPlaybackMode == &arrangement) {
-			gui::ui::shellRuntime().shell().skip_greyout_fade();
+			deluge::app::ui_host().shell().skip_greyout_fade();
 		}
 		deluge::gui::ui::sharedModKnobs().view_leds_out();
 		if (!clip_held) {
@@ -46,7 +46,7 @@ public:
 		    tempo != shown_tempo_) {
 			shown_tempo_ = tempo;
 			base::notify::raise(base::notify::Dirty::Oled);
-			gui::ui::ShellRuntime::armTickSoon();
+			deluge::app::arm_tick_soon();
 		}
 	}
 
@@ -65,7 +65,7 @@ public:
 			const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
 			if (tempo != arranger_tempo_) {
 				base::notify::raise(base::notify::Dirty::Oled);
-				gui::ui::ShellRuntime::armTickSoon();
+				deluge::app::arm_tick_soon();
 			}
 			arranger_tempo_ = tempo;
 		}
@@ -78,7 +78,7 @@ public:
 		if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - arranger_tempo_) > 0.5f) {
 			arranger_tempo_ = tempo;
 			base::notify::raise(base::notify::Dirty::Oled);
-			gui::ui::ShellRuntime::armTickSoon();
+			deluge::app::arm_tick_soon();
 		}
 	}
 

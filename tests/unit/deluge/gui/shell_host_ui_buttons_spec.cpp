@@ -1,6 +1,6 @@
+#include "app/ui_host.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "gui/support/fake_legacy_ui.h"
-#include "gui/ui/shell_runtime.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "io/midi/device_registry.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
@@ -25,7 +25,7 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 	// ---- MIDI learn: the four learn offers ----------------------------------------------------------
 	//
 	// The host routes each offer through the shell's chain as one `UiEvent` and answers with the chain's answer
-	// (`ShellRuntime::route_midi_learn`); what it does when nothing in the chain used it is `learn_dispatch_spec`'s, and
+	// (`deluge::app::UiHost::route_midi_learn`); what it does when nothing in the chain used it is `learn_dispatch_spec`'s, and
 	// what the menu and `services::MidiLearn` do with the event is `tests/integration/ui/scenes`'s.
 
 	it("each learn offer routes one event carrying the message, and answers what the chain answers", _ {

@@ -1,8 +1,7 @@
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ports/instrument_clip_view.h"
@@ -47,10 +46,10 @@ public:
 
 	void release_pad_beneath(uint8_t x, uint8_t y) override {
 		// The root scene's own release, at once, under the UI that hands it here.
-		if (gui::ui::shellRuntime().rootKind() == std::nullopt) {
+		if (deluge::app::ui_host().root_kind() == std::nullopt) {
 			return;
 		}
-		gui::ui::padToRoot(x, y, 0);
+		deluge::app::pad_to_root(x, y, 0);
 	}
 };
 

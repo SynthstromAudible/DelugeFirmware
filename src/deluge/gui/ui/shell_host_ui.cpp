@@ -16,11 +16,11 @@
  */
 
 #include "gui/ui/shell_host_ui.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "ports/note_edit_seam.h"
@@ -75,7 +75,7 @@ using deluge::ui::shell::ShellConfig;
 using deluge::ui::shell::SurfaceRole;
 using deluge::ui::widgets::core::EncoderRole;
 
-ShellHostUI::ShellHostUI(ShellRuntime& runtime) : runtime_(runtime) {
+ShellHostUI::ShellHostUI(deluge::app::UiHost& runtime) : runtime_(runtime) {
 	// Nothing of the runtime is touched here: both are static-init globals in different files, so the runtime may not
 	// be built yet. Everything the guest reads of it is read later, through `shell()` and `surfaces()`.
 }
@@ -85,7 +85,7 @@ ShellHostUI::ShellHostUI(ShellRuntime& runtime) : runtime_(runtime) {
 // ---------------------------------------------------------------------------------------------
 
 bool ShellHostUI::opened() {
-	runtime_.setGuest(this);
+	runtime_.set_guest(this);
 	// A pad held from an earlier visit was released to legacy once that visit closed; this visit starts with none.
 	shell().lowering().forget_held_pads();
 	// Nor any input an earlier visit was fed and closed before a tick routed: a turn just before a direct close is the
@@ -280,7 +280,7 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// violates the re-arm's contract, not its caller's, and because the re-arm's nothing-armed branch arms a second
 	// time for the SD poll. `armTickSoon` is unguarded: its callers run while the guest is current, or (its focus
 	// coming back) must wake it as it becomes current.
-	runtime_.rearm(now, Host::Guest);
+	runtime_.rearm(now, deluge::app::Host::Guest);
 }
 
 void ShellHostUI::wakeForPendingFacts() {
@@ -301,7 +301,7 @@ void ShellHostUI::armTickSoon() {
 		(void)timerCallback();
 		return;
 	}
-	ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ void ShellHostUI::armTickSoon() {
 // ---------------------------------------------------------------------------------------------
 
 uint32_t ShellHostUI::nowMs() const {
-	return runtime_.nowMs();
+	return runtime_.now_ms();
 }
 
 std::optional<ActionResult> ShellHostUI::forwardRootScroll(bool horizontal, int32_t offset) {
@@ -427,7 +427,7 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 // ---------------------------------------------------------------------------------------------
 
 void ShellHostUI::tickShell(uint32_t now) {
-	runtime_.tick(now, Host::Guest);
+	runtime_.tick(now, deluge::app::Host::Guest);
 }
 
 void ShellHostUI::uisTakenDown() {
@@ -448,7 +448,7 @@ void ShellHostUI::uisTakenDown() {
 	deluge::ports::forgetRootViewOpens();
 	if (!isOpen()) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
-		if (runtime_.rootHost()) {
+		if (runtime_.root_host()) {
 			shell().stack().reset();
 		}
 		return;
@@ -577,7 +577,7 @@ ActionResult ShellHostUI::exitUI() {
 
 bool ShellHostUI::rootKeepsPopups() {
 	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
-	return runtime_.rootHost().has_value() && !scenes.empty() && scenes[0]->is_root();
+	return runtime_.root_host().has_value() && !scenes.empty() && scenes[0]->is_root();
 }
 
 void ShellHostUI::clearToRoot() {
@@ -595,7 +595,7 @@ void ShellHostUI::clearToRoot() {
 		for (size_t i = count; i-- > 0;) {
 			(void)shell().stack().remove(guest[i]);
 		}
-		runtime_.drawNoticePopupsFor(runtime_.rootHost());
+		runtime_.draw_notice_popups_for(runtime_.root_host());
 		return;
 	}
 	shell().stack().reset();
@@ -655,7 +655,7 @@ void ShellHostUI::closeGuest() {
 } // namespace deluge::gui::ui
 
 // SDRAM: the guest is menu-time state, never read by the audio tier or an interrupt. Its shell is the runtime's.
-PLACE_SDRAM_BSS deluge::gui::ui::ShellHostUI shellHostUI{deluge::gui::ui::shellRuntime()};
+PLACE_SDRAM_BSS deluge::gui::ui::ShellHostUI shellHostUI{deluge::app::ui_host()};
 
 namespace deluge::gui::ui {
 namespace {

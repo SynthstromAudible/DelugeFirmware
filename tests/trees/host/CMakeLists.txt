@@ -168,7 +168,7 @@ add_library(deluge_spec STATIC
   ${_src}/deluge/gui/ui/notify_drain_mapping.cpp
   ${_tests}/unit/deluge/gui/support/fake_legacy_hid.cpp
   ${_src}/deluge/gui/ui/shell_host_ui.cpp
-  ${_src}/deluge/gui/ui/shell_runtime.cpp
+  ${_src}/app/ui_host.cpp
   ${_tests}/unit/deluge/gui/support/fake_device_registry.cpp
   ${_tests}/unit/deluge/gui/support/fake_legacy_ui.cpp
   ${_src}/ui/scenes/menu/node_id.cpp

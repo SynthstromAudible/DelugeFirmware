@@ -9,9 +9,9 @@
 /// LEDs. A case's last step is `kUndoWalk`: its frame adds the undo log (`undo_log`), each step undone and redone in
 /// turn with the song after each, so a later host's steps are compared with legacy's step by step.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_runtime.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/view.h"
 #include "project/lane_write_scope.h"
@@ -229,7 +229,7 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
 	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
 	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
-	if (!deluge::gui::ui::shellRuntime().rootHost().has_value()) {
+	if (!deluge::app::ui_host().root_host().has_value()) {
 		return {0, 0};
 	}
 	return {redraw.main_rows ? 0xFFFFFFFFu : 0u, redraw.sidebar_rows ? 0xFFFFFFFFu : 0u};
@@ -291,7 +291,7 @@ public:
 		deluge_seed_noise(kNoiseSeed);
 		(void)take_repaint_masks();
 		before_.reset();
-		grid_renders_ = deluge::gui::ui::shellRuntime().shell().grid_renders();
+		grid_renders_ = deluge::app::ui_host().shell().grid_renders();
 		undo_log_.clear();
 	}
 
@@ -307,7 +307,7 @@ public:
 		// whole grid (`PadLEDs::renderZoom`, `TimelineView::scrollFinished`).
 		const auto& after = currentSong->persistentView;
 		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
-		    && deluge::gui::ui::shellRuntime().rootHost().has_value()) {
+		    && deluge::app::ui_host().root_host().has_value()) {
 			deluge::ports::view::redraw_grid(true, false);
 		}
 	}
@@ -316,7 +316,7 @@ public:
 		const deluge::base::notify::DirtySet drained = drain_pending_facts();
 		diff::Frame out = inner_.frame(at_ms);
 		const std::pair<uint32_t, uint32_t> masks = take_repaint_masks(drained);
-		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
+		const uint32_t renders = deluge::app::ui_host().shell().grid_renders();
 		const std::string repaint = shell_drawn_root() ? shell_repaint_digest(renders != grid_renders_, out, before_)
 		                                               : repaint_digest(masks, out, before_);
 		grid_renders_ = renders;

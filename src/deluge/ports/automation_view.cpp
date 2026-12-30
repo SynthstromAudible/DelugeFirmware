@@ -34,10 +34,10 @@
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
@@ -83,7 +83,7 @@ void redraw_scene() {
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 } // namespace
@@ -179,7 +179,7 @@ void automation_select_param(const deluge::project::PluginParam& param, bool cli
 
 void automation_navigation_restored() {
 	scene().navigation_restored();
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 void automation_follow_selection() {
@@ -256,7 +256,7 @@ void automation_redraw_screen(bool pad_selected) {
 	// current UI.
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 void automation_audio_clip_length_to_sample() {

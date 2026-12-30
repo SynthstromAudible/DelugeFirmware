@@ -4,14 +4,14 @@
 #include "app/composition.h"
 #include "app/rearm.h"
 #include "app/remote_display.h"
+#include "app/ui_clock.h" // deluge::app::UiClock
+#include "app/ui_host.h"
 #include "board_config.h"      // PLACE_SDRAM_DATA
 #include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_clock.h" // SampleClockMs
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
@@ -37,7 +37,7 @@ deluge::runtime::JobId& ui_job() {
 
 /// @brief The job: a pass on the shell's clock, then the loop asked for the next.
 void run_ui_pass() {
-	const uint32_t in_ms = deluge_app_ui_pass(deluge::gui::ui::shellRuntime().nowMs());
+	const uint32_t in_ms = deluge_app_ui_pass(deluge::app::ui_host().now_ms());
 	if (in_ms != 0) {
 		deluge::runtime::appLoop.requestAt(ui_job(), deluge::runtime::nowUs() + deluge::runtime::Micros{in_ms} * 1000);
 	}
@@ -88,7 +88,7 @@ void request_ui_tick(uint32_t /*in_ms*/) {
 		deluge::runtime::appLoop.request(ui_tick_job());
 		return;
 	}
-	const std::optional<uint32_t> wake = deluge::gui::ui::ShellRuntime::wakeSample();
+	const std::optional<uint32_t> wake = deluge::app::wake_sample();
 	const int32_t samples = wake.has_value() ? static_cast<int32_t>(*wake - AudioEngine::audioSampleTimer) : 0;
 	deluge::runtime::appLoop.requestAt(ui_tick_job(), deluge::runtime::nowUs() + tick_delay_us(samples));
 }
@@ -103,7 +103,7 @@ std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_
 		return std::nullopt;
 	}
 	if (fed) {
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 	return std::nullopt;
 }
@@ -138,8 +138,7 @@ void register_ui_job() {
 }
 
 void tell_screen_redraw() {
-	if (deluge::ports::view::take_screen_redraw()
-	    && deluge::gui::ui::shellRuntime().currentHost() == deluge::gui::ui::Host::Root) {
+	if (deluge::ports::view::take_screen_redraw() && deluge::app::ui_host().current_host() == deluge::app::Host::Root) {
 		deluge::gui::ui::shellRootView.wholeScreenRendered();
 	}
 }
@@ -162,8 +161,8 @@ void register_pending_ui_job() {
 }
 
 std::optional<uint32_t> tick_ui() {
-	using deluge::gui::ui::ShellRuntime;
-	if (ShellRuntime::takeDueWake()) {
+	using deluge::app::UiHost;
+	if (deluge::app::take_due_wake()) {
 		deluge::gui::ui::tickCurrentHost();
 	}
 	const uint32_t now = AudioEngine::audioSampleTimer;
@@ -172,10 +171,10 @@ std::optional<uint32_t> tick_ui() {
 		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
 			deluge::gui::ui::runRootFrame();
 		}
-		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::gui::ui::SampleClockMs::kSamplesPerMs);
+		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::app::UiClock::kSamplesPerMs);
 	}
 	std::optional<uint32_t> next = graphics;
-	if (const std::optional<uint32_t> wake = ShellRuntime::wakeSample();
+	if (const std::optional<uint32_t> wake = deluge::app::wake_sample();
 	    wake.has_value() && (!next.has_value() || static_cast<int32_t>(*wake - *next) < 0)) {
 		next = wake;
 	}
@@ -184,12 +183,12 @@ std::optional<uint32_t> tick_ui() {
 
 deluge::runtime::JobId register_ui_tick_job() {
 	ui_tick_job() = deluge::runtime::appLoop.add("ui tick", &run_ui_tick, deluge::runtime::kNever, 0);
-	deluge::gui::ui::ShellRuntime::setWakeRequest(&request_ui_tick);
+	deluge::app::set_wake_request(&request_ui_tick);
 	return ui_tick_job();
 }
 
 void start_graphics_routine(uint32_t in_ms) {
-	const uint32_t samples = in_ms * deluge::gui::ui::SampleClockMs::kSamplesPerMs;
+	const uint32_t samples = in_ms * deluge::app::UiClock::kSamplesPerMs;
 	next_graphics_sample() = AudioEngine::audioSampleTimer + samples;
 	deluge::runtime::appLoop.requestAt(ui_tick_job(),
 	                                   deluge::runtime::nowUs() + tick_delay_us(static_cast<int32_t>(samples)));

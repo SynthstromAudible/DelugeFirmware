@@ -17,12 +17,11 @@
 #include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 
+#include "app/ui_host.h"
 #include "board_controls.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -210,7 +209,7 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 	// clip selected.
 	if (deluge::ports::vu_meter().drawn() && !deluge::ports::view::root().clip_minder) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 	// The learned params' values may have changed: MIDI follow's CCs go again.
 	if (send_midi_feedback) {
@@ -221,7 +220,7 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 } // namespace
 
 void rewrite_view_leds() {
-	deluge::gui::ui::sharedModKnobs().rewrite_leds(deluge::gui::ui::shellRuntime().nowMs());
+	deluge::gui::ui::sharedModKnobs().rewrite_leds(deluge::app::ui_host().now_ms());
 }
 
 void focus_knobs_on(TimelineCounter* counter, bool send_midi_feedback) {

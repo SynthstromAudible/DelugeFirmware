@@ -8,6 +8,7 @@
 /// the firmware version page's diagnostics, the root's own pads.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
@@ -16,7 +17,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -175,7 +175,7 @@ using deluge::ui::shell::Scene;
 
 /// @brief The scene the menu hands the pad at (@p x, @p y), pressed at @p velocity or let go at 0, over @p root.
 Scene* pad_taker(Scene& root, int32_t x, int32_t y, int32_t velocity) {
-	return menu_scene().hand_on(deluge::gui::ui::padEvent(x, y, velocity), &root);
+	return menu_scene().hand_on(deluge::app::pad_event(x, y, velocity), &root);
 }
 Scene* scene_of(Scene& scene) {
 	return &scene;

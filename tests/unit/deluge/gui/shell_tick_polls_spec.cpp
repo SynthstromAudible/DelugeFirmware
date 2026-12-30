@@ -8,8 +8,8 @@
 /// record is a one-slot outbox that announces nothing (`MenuScene::take_transition`), so nothing in the shell or the
 /// scene fails when a tick skips the poll. Only these examples can.
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_runtime.h"
 #include "libdeluge/control_surface.h"
 #include "support/fake_legacy_hid.h"
 #include "support/fake_legacy_ui.h"
@@ -100,7 +100,7 @@ struct Rig {
 	ProbeScene base{};
 	std::array<Scene*, kMaxSceneKinds> table{};
 	SceneRegistry reg{std::span<Scene* const>{table}};
-	deluge::gui::ui::ShellRuntime runtime;
+	deluge::app::UiHost runtime;
 	ShellHostUI guest{runtime};
 
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
@@ -139,7 +139,8 @@ struct Rig {
 	}
 };
 
-/// @brief Put the guest's clock at \p ms: `ShellRuntime::nowMs()` counts legacy's audio-sample counter, 44 samples
+/// @brief Put the guest's clock at \p ms: `deluge::app::UiHost::now_ms()` counts legacy's audio-sample counter, 44
+/// samples
 ///        a millisecond.
 void set_clock_ms(uint32_t ms) {
 	AudioEngine::audioSampleTimer = ms * 44;

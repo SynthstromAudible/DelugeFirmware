@@ -17,10 +17,10 @@
 
 #include "ports/note_edit_seam.h"
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/instrument/audition_holds.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -400,7 +400,7 @@ std::optional<Surface> audition_owner(uint8_t y) {
 }
 
 uint32_t now_ms() {
-	return deluge::gui::ui::shellRuntime().nowMs();
+	return deluge::app::ui_host().now_ms();
 }
 
 deluge::ui::shell::Gestures gestures() {

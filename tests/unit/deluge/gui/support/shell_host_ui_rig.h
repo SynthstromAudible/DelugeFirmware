@@ -7,9 +7,9 @@
 #include "fake_legacy_hid.h"
 #include "fake_legacy_ui.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -39,8 +39,8 @@ import deluge.ui.gfx.grid.pad_grid;
 
 namespace shell_host_ui_rig {
 
+using deluge::app::UiHost;
 using deluge::gui::ui::ShellHostUI;
-using deluge::gui::ui::ShellRuntime;
 using namespace deluge::ui::shell;
 
 inline constexpr SceneKind kBase = SceneKind::FirstApp;
@@ -246,7 +246,7 @@ struct Rig {
 	PatternScene marker{deluge::ui::scenes::marker::kMarkerSceneKind};
 	std::array<Scene*, kMaxSceneKinds> table{};
 	SceneRegistry reg{std::span<Scene* const>{table}};
-	ShellRuntime runtime;
+	deluge::app::UiHost runtime;
 	ShellHostUI guest{runtime};
 
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
@@ -293,7 +293,7 @@ struct Rig {
 	}
 	/// @brief Strike the pad at (@p x, @p y) at @p velocity on the board, 0 letting it go.
 	void pad(uint8_t x, uint8_t y, int32_t velocity) {
-		runtime.shell().on_host_pad(x, y, static_cast<uint8_t>(velocity), false, runtime.nowMs());
+		runtime.shell().on_host_pad(x, y, static_cast<uint8_t>(velocity), false, runtime.now_ms());
 	}
 
 	/// @brief Stack `over` above the root with @p claim, handing every pad it leaves to `marker`, and reset the
@@ -388,7 +388,8 @@ public:
 	}
 };
 
-/// @brief Put the guest's clock at \p ms: `ShellRuntime::nowMs()` counts legacy's audio-sample counter, 44 samples
+/// @brief Put the guest's clock at \p ms: `deluge::app::UiHost::now_ms()` counts legacy's audio-sample counter, 44
+/// samples
 ///        a millisecond.
 inline void set_clock_ms(uint32_t ms) {
 	AudioEngine::audioSampleTimer = ms * 44;
@@ -410,7 +411,7 @@ inline std::vector<uint32_t> run_quiet(ShellHostUI& guest, uint32_t& now_ms, int
 		}
 		now_ms += static_cast<uint32_t>(in);
 		set_clock_ms(now_ms);
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		(void)guest.timerCallback();
 		fired.push_back(now_ms);
 	}

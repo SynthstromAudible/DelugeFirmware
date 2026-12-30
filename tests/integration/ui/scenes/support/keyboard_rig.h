@@ -7,12 +7,12 @@
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
+#include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -363,7 +363,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::shellRuntime().rootHost()) {
+		if (deluge::app::ui_host().current_host() != deluge::app::ui_host().root_host()) {
 			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
@@ -418,16 +418,15 @@ class ShimSide final : public diff::Side {
 public:
 	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
 	ShimSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : enter_view_(enter_view), popups_(popups),
-	      idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
+	    : enter_view_(enter_view), popups_(popups), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
 		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as on legacy's side.
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
 	~ShimSide() override {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		// The scene as the firmware leaves it, and the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::keyboard::keyboard_scene().reset();
@@ -447,10 +446,10 @@ public:
 		nullifyUIs();
 		// Nothing held on the runtime's lowering either: a case that opened a UI over the view may have taken a
 		// release the lowering never saw.
-		deluge::ui::shell::InputLowering& lowering = deluge::gui::ui::shellRuntime().shell().lowering();
-		lowering.clear_all_held(deluge::gui::ui::shellRuntime().nowMs());
+		deluge::ui::shell::InputLowering& lowering = deluge::app::ui_host().shell().lowering();
+		lowering.clear_all_held(deluge::app::ui_host().now_ms());
 		lowering.clear_shift_sticky();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		enter_view_();
 		deluge::gui::ui::wireShellGuestServices();
 		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
@@ -489,7 +488,7 @@ public:
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
 			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
 			stack.pop(deluge::ui::shell::SceneKind::Popup);
@@ -501,7 +500,7 @@ public:
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		deluge::ui::scenes::spec::shell_pads(out.pads);
-		if (deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::shellRuntime().rootHost()) {
+		if (deluge::app::ui_host().current_host() != deluge::app::ui_host().root_host()) {
 			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;

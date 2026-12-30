@@ -198,7 +198,7 @@ void give_up(Surface surface);
 /// @return What the note session is in the middle of: a row's audition, a held note.
 [[nodiscard]] deluge::ui::shell::Gestures gestures();
 
-/// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
+/// @brief The shell's clock, in milliseconds (`deluge::app::ui_host().now_ms()`).
 [[nodiscard]] uint32_t now_ms();
 
 } // namespace deluge::ports::note_edit

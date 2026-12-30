@@ -16,8 +16,8 @@
  */
 
 #pragma once
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_runtime.h"
 #include "ui/shell/host_forwards.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
@@ -54,7 +54,7 @@ namespace deluge::gui::ui {
 /// So a guest that asked for no wake is a guest that is frozen, however much legacy is feeding
 /// it -- which is why the ask is made again in every place legacy can cancel it, not only in `opened()`.
 ///
-/// The wake is the shared runtime's (`ShellRuntime::wakeAt`), and the ui pass runs it on the current host. It is
+/// The wake is the shared runtime's (`deluge::app::wake_at`), and the ui pass runs it on the current host. It is
 /// cancelled at three places -- `change_root`, `guestClosed` and `openGuest` (`gui/ui/ui.cpp`) -- each *before* the
 /// `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe. The deadline's conversion into
 /// the scheduler's delay, and why its floor is 1 ms, are `app/rearm.h`'s.
@@ -97,8 +97,8 @@ namespace deluge::gui::ui {
 class ShellHostUI final {
 public:
 	/// @brief Build the guest over @p runtime's shell.
-	/// @param runtime The shell, surfaces and clock the guest drives; the firmware's is `shellRuntime()`.
-	explicit ShellHostUI(ShellRuntime& runtime);
+	/// @param runtime The shell, surfaces and clock the guest drives; the firmware's is `deluge::app::ui_host()`.
+	explicit ShellHostUI(deluge::app::UiHost& runtime);
 
 	/// @name The scene the guest opens on
 	/// @{
@@ -176,14 +176,15 @@ public:
 	UIType getUIType() { return UIType::SHELL_HOST; }
 
 private:
-	/// @brief The runtime's clock (`ShellRuntime::nowMs`).
+	/// @brief The runtime's clock (`deluge::app::UiHost::now_ms`).
 	uint32_t nowMs() const;
 
-	/// @brief The runtime's re-arm for this guest (`ShellRuntime::rearm`), from `timerCallback` and nowhere else.
+	/// @brief The runtime's re-arm for this guest (`deluge::app::UiHost::rearm`), from `timerCallback` and nowhere
+	/// else.
 	/// @param nowMs The clock the tick just ran on.
 	void rearmTimer(uint32_t nowMs);
 
-	/// @brief The runtime's "tick soon" (`ShellRuntime::armTickSoon`), for every path that changes the shell's state
+	/// @brief The runtime's "tick soon" (`deluge::app::arm_tick_soon`), for every path that changes the shell's state
 	///        from outside a tick.
 	void armTickSoon();
 
@@ -198,7 +199,7 @@ private:
 	/// Asks for no wake: `guestClosed` cancels the wake itself. Callers must not ask after it.
 	void closeGuest();
 	/// @brief Empty the stack down to the root scene of the root view that is still the root
-	/// (`ShellRuntime::rootHost`),
+	/// (`deluge::app::UiHost::root_host`),
 	///        or entirely when there is none.
 	void clearToRoot();
 	/// @brief Run the tick a close would otherwise skip: input fed since the last tick reaches the scenes it was fed
@@ -224,7 +225,7 @@ private:
 	/// The hook `closeGuest()` runs; see `CloseHook`.
 	static inline CloseHook closeHook_ = nullptr;
 	/// The shell, its surfaces and its clock: shared with every other host of scenes.
-	ShellRuntime& runtime_;
+	deluge::app::UiHost& runtime_;
 };
 
 } // namespace deluge::gui::ui

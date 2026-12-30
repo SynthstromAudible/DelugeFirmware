@@ -1,8 +1,8 @@
 #include "project/device_settings.h"
+#include "app/ui_host.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_runtime.h"
 #include "hid/led/pad_timing.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/midi_device_manager.h"
@@ -297,7 +297,7 @@ void store_feature(const FeatureInfo& info, int32_t stored) {
 		if (value != 0) {
 			runtimeFeatureSettings.set(RuntimeFeatureSettingType::LightShiftLed, RuntimeFeatureStateToggle::On);
 		}
-		deluge::gui::ui::shellRuntime().shell().lowering().set_shift_is_sticky(value != 0);
+		deluge::app::ui_host().shell().lowering().set_shift_is_sticky(value != 0);
 		if (value == 0) {
 			deluge::ports::board::clear_shift_sticky();
 		}

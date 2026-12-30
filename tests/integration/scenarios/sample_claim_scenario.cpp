@@ -52,9 +52,9 @@
 #include "support/sound_fixtures.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -3419,7 +3419,7 @@ void nextLeg() {
 	g_report.count(deluge::harness::expectSongCoherent(*currentSong, legName(g_leg)));
 	// SC-NOTICE: what the leg's claims and imports showed. A "Working" the leg raised is down by its end. What the leg
 	// reported reaches the presenters first, as the shell's next tick would take it.
-	deluge::gui::ui::shellRuntime().shell().drain_outcomes();
+	deluge::app::ui_host().shell().drain_outcomes();
 	printf("SC-NOTICE leg=%s seq=%s\n", legName(g_leg), g_noticeSeq.c_str());
 	if (const size_t working = g_noticeSeq.rfind('W');
 	    working != std::string::npos && g_noticeSeq.find('C', working) == std::string::npos) {

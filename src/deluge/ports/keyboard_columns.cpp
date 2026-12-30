@@ -3,10 +3,10 @@
 ///        legacy columns, which call them too until they go.
 
 #include "ports/keyboard_columns.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
@@ -56,7 +56,7 @@ public:
 		ModelStackWithTimelineCounter* stack =
 		    setupModelStackWithSong(memory, currentSong)->addTimelineCounter(getCurrentClip());
 		getCurrentInstrument()->processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, static_cast<int32_t>(value), stack,
-		                                                         deluge::gui::ui::userWriteWhileRecording());
+		                                                         deluge::app::user_write_while_recording());
 	}
 
 	[[nodiscard]] DxColumnFacts dx() const override {

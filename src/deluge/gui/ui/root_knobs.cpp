@@ -28,11 +28,11 @@
 #include "project/param_address.h"
 #include "ui/controls/board.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
 #include "ports/automation_view.h"
 #include "ports/host_ports.h"
 #include "ports/performance_root.h"
@@ -83,7 +83,7 @@ public:
 	void show_value_popup(const ModTurn& turn, PatchSource source1, PatchSource source2,
 	                      const deluge::ui::scenes::overlay::PopupContext& context, uint32_t now_ms) override {
 		if (sharedModKnobs().show_value_popup_on_shell(turn, source1, source2, context, now_ms)) {
-			ShellRuntime::armTickSoon();
+			deluge::app::arm_tick_soon();
 		}
 	}
 	void value_written() override { deluge::ports::refresh_knob_owner(); }
@@ -93,7 +93,7 @@ public:
 	void vu_sidebar_changed() override {
 		if (deluge::ports::vu_meter().drawn()) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			ShellRuntime::armTickSoon();
+			deluge::app::arm_tick_soon();
 		}
 	}
 	/// @brief The main pads of a timeline view (main's `View::modEncoderAction_existentParam`,
@@ -153,7 +153,7 @@ void turn(int32_t knob, int32_t offset) {
 		return;
 	}
 	if (ModKnobs* knobs = knobs_now()) {
-		knobs->turn(slot->index, offset, deluge::gui::ui::shellRuntime().nowMs(), root_presentation);
+		knobs->turn(slot->index, offset, deluge::app::ui_host().now_ms(), root_presentation);
 	}
 }
 
@@ -205,7 +205,7 @@ void refresh_indicators() {
 		deluge::ports::refresh_knob_owner();
 	}
 	// The knobs declare their indicators on the shell's next frame.
-	ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 std::optional<deluge::project::ParamAddress> knob_address(int32_t knob) {

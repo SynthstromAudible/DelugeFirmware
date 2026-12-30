@@ -140,7 +140,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/shell_action_dispatch.h" = "all"
 "src/deluge/gui/ui/shell_automation_glue.cpp" = ["audio-load-ab", "load-cancel", "param-target-check", "path-operations", "pattern-load", "preset-load", "recorder-take", "sample-claim", "song-load-channel", "song-preview-ab", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/ui/shell_automation_glue.h" = "all"
-"src/deluge/gui/ui/shell_clock.h" = "all"
 "src/deluge/gui/ui/shell_drum_creator.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "engine-settings", "favourites-channel", "golden-synth", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-dump", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "peak-sidecars", "playhead-moves", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "sound-lifetime", "staging-release", "ui-menu-dump", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
 "src/deluge/gui/ui/shell_drum_creator.h" = "all"
 "src/deluge/gui/ui/shell_guest_follow.h" = { except = ["corpus-guard"] }
@@ -310,8 +309,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/shell_pad_forward.cpp" = ["edit-undo-redo", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/ui/shell_pad_forward.h" = "all"
 "src/deluge/gui/ui/shell_root_view.h" = "all"
-"src/deluge/gui/ui/shell_runtime.cpp" = "all"
-"src/deluge/gui/ui/shell_runtime.h" = "all"
 "src/deluge/gui/ui/shell_slice_ops.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_slice_ops.h" = "all"
 "src/deluge/gui/ui/song_browsers.h" = { except = ["corpus-guard"] }

@@ -3,11 +3,11 @@
 ///        `setParameterValue` do.
 
 #include "ui/scenes/bind/ports/performance_params.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
-#include "gui/ui/shell_runtime.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -83,7 +83,7 @@ public:
 		    {.region_length = static_cast<int32_t>(deluge::ports::mod_length()),
 			 .performance = true,
 			 .region_pos = static_cast<int32_t>(deluge::ports::mod_pos())},
-		    deluge::gui::ui::userWriteWhileRecording());
+		    deluge::app::user_write_while_recording());
 		return true;
 	}
 

@@ -4,13 +4,13 @@
 ///        pads and the select and vertical turns are the session's or arranger's scene's own.
 
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
@@ -90,7 +90,7 @@ public:
 		if (rows != vu_rows_) {
 			vu_rows_ = rows;
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			deluge::gui::ui::ShellRuntime::armTickSoon();
+			deluge::app::arm_tick_soon();
 		}
 	}
 
@@ -195,7 +195,7 @@ public:
 		case Open::SESSION_GRID:
 			// The session the root, the mode pad's press its own.
 			sessionAsRoot();
-			deluge::gui::ui::padToRoot(grid_pad_.x, grid_pad_.y, grid_pad_.on);
+			deluge::app::pad_to_root(grid_pad_.x, grid_pad_.y, grid_pad_.on);
 			break;
 		case Open::NONE:
 			break;
@@ -255,13 +255,13 @@ bool performance_shows_param(deluge::plugin::ParamId param, int32_t knob_pos) {
 			scene.expect_own_render();
 		}
 		base::notify::raise(base::notify::Dirty::Oled);
-		gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 	return shown;
 }
 
 void performance_opened_by_keyboard() {
-	deluge::ui::scenes::performance::performance_scene().keyboard_peek_from(gui::ui::shellRuntime().nowMs());
+	deluge::ui::scenes::performance::performance_scene().keyboard_peek_from(deluge::app::ui_host().now_ms());
 }
 
 } // namespace deluge::ports

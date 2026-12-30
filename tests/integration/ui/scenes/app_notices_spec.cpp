@@ -10,12 +10,12 @@
 /// this executable links the real `deluge_app`.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "processing/engines/audio_engine.h"
 #include "support/root_input.h"
@@ -172,7 +172,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 
 		deluge::base::notify::notice_text("SD CARD ERROR");
 		deluge::ui::test::root_input::tick(); // the guest's shell pops it into its own popup
-		const uint32_t shown_at = deluge::gui::ui::shellRuntime().nowMs();
+		const uint32_t shown_at = deluge::app::ui_host().now_ms();
 
 		// 300 ms on, the menu leaves and nothing that takes input is left, so the guest's next tick closes it.
 		AudioEngine::audioSampleTimer += 300 * 44;
@@ -180,12 +180,12 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::ui::test::root_input::tick();
 		expect(shellHostUI.isOpen()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
-		    deluge::app::legacy_app().shell().notices().shown_popup(deluge::gui::ui::shellRuntime().nowMs());
+		    deluge::app::legacy_app().shell().notices().shown_popup(deluge::app::ui_host().now_ms());
 		expect(shown.has_value()).to_be_true();
 		if (shown) {
 			expect(shown->text).to_equal(std::string{"SD CARD ERROR"});
 			// 800 ms (`Notices::timeout_for`) less what it already showed: the 300 and the ticks' milliseconds.
-			const uint32_t showed = deluge::gui::ui::shellRuntime().nowMs() - shown_at;
+			const uint32_t showed = deluge::app::ui_host().now_ms() - shown_at;
 			expect(showed).to_be_greater_than(300u);
 			expect(shown->remaining_ms).to_equal(std::optional<uint32_t>{800 - showed});
 		}

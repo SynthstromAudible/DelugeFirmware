@@ -2,12 +2,12 @@
 // while held and ending on release or on leaving the view, its value shown as a length when the song's stutter is
 // quantized, and the gold knob's popup suppressed for the param the view already shows.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -87,8 +87,8 @@ struct PerformanceRig {
 		deluge::ui::scenes::spec::stage({});
 		deluge::ports::release_knobs();
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		scene().reset();
 		deluge::test::make_current(saved_song);
 		AudioEngine::audioSampleTimer = saved_samples; // the examples move the clock

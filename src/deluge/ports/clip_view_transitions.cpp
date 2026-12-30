@@ -3,11 +3,11 @@
 ///        delivered around the shell's tick.
 
 #include "ports/clip_view_transitions.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -173,7 +173,7 @@ deluge::ports::view::RootKind clip_view_root(ClipView view) {
 }
 
 MarginedImage shown_pads(uint8_t first_row, bool keyboard) {
-	const deluge::ui::gfx::grid::PadGrid& grid = deluge::gui::ui::shellRuntime().surfaces().grid().grid();
+	const deluge::ui::gfx::grid::PadGrid& grid = deluge::app::ui_host().surfaces().grid().grid();
 	MarginedImage m;
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
@@ -251,11 +251,11 @@ bool clip_arrival_would_zoom() {
 void play_clip_transition(const services::ClipTransitionSpec& spec, ClipTransitionHold mode, ClipArrival arrival) {
 	g_hold = mode;
 	g_playing = {.arrival = arrival, .fades = spec.then_fade_ms != 0, .held_mode = mode};
-	deluge::gui::ui::ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
+	deluge::app::UiHost& runtime = deluge::app::ui_host();
 	services::clip_transition().start(
-	    runtime.shell(), spec, runtime.nowMs(),
+	    runtime.shell(), spec, runtime.now_ms(),
 	    {.arrived = &transition_arrived, .landed = &transition_landed, .held = &transition_held});
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 bool clip_transition_holds() {
@@ -284,13 +284,13 @@ bool clip_transition_running() {
 }
 
 void forget_clip_transitions() {
-	deluge::ui::scenes::services::clip_transition().forget(ui::shellRuntime().shell());
+	deluge::ui::scenes::services::clip_transition().forget(deluge::app::ui_host().shell());
 	g_playing = {};
 	g_hold = ClipTransitionHold::None;
 }
 
 void clip_transition_before_tick(uint32_t now_ms) {
-	services::clip_transition().before_tick(deluge::gui::ui::shellRuntime().shell(), now_ms);
+	services::clip_transition().before_tick(deluge::app::ui_host().shell(), now_ms);
 }
 
 void clip_transition_after_tick() {

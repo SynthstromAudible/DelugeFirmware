@@ -33,7 +33,7 @@ legacy's pre-arms and BACK's long press.
 
 What the host still supplies around the pass, each set by `register_ui_job`:
 
-* **The tick host.** The shell still ticks inside the legacy runtime that hosts it (`ShellRuntime`); a pass that
+* **The tick host.** The shell still ticks inside the legacy runtime that hosts it (`deluge::app::UiHost`); a pass that
   lowered input asks that runtime to tick soon.
 * **The board observer.** It keeps what legacy still reads of the board: the held buttons, pads and SHIFT, a touch for
   the screensaver, and SHIFT's LED.

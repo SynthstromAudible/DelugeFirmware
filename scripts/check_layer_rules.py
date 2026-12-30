@@ -161,8 +161,6 @@ LEGACY_PORT_SEAMS = (
     "src/deluge/deluge.cpp",
     "src/deluge/gui/ui/shell_host_ui.h",
     "src/deluge/gui/ui/shell_host_ui.cpp",
-    "src/deluge/gui/ui/shell_runtime.h",
-    "src/deluge/gui/ui/shell_runtime.cpp",
     "src/deluge/gui/ui/shell_root_view.h",
     # The one root view's instance and its traits by root kind, which name the kinds the view hosts.
     "src/deluge/gui/ui/shell_root_view.cpp",

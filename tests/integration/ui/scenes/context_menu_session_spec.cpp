@@ -39,7 +39,7 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "ports/session_root.h"
 #include "ui/scenes/session/session_scene.h"
 
@@ -211,7 +211,7 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		expect(session.idle()).to_equal(true);
 		expect(r.menu_up()).to_equal(true);
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 	});
 
 	it("converts an instrument clip to an audio clip and closes", _ {

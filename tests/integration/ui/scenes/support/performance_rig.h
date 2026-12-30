@@ -48,8 +48,8 @@
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
+#include "app/ui_host.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -266,7 +266,7 @@ struct Rig {
 		nullifyUIs();
 		// Legacy's mode and its timer, which a case's arm (RECORD's arming view, a section's hold) can leave set.
 		deluge::ui::scenes::spec::stage({});
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ports::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
@@ -304,16 +304,16 @@ class ShimSide final : public diff::Side {
 public:
 	/// @param reseed Puts a fresh song in place for each case (the same as legacy's side uses).
 	ShimSide(void (*reseed)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : reseed_(reseed), popups_(popups), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
+	    : reseed_(reseed), popups_(popups), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
 		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as it does on legacy's
 		// side.
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
 	~ShimSide() override {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit, and
 		// the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();
@@ -331,8 +331,8 @@ public:
 		nullifyUIs();
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// hands it to whatever root is up by then.
-		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().discard_pending_input();
+		deluge::app::ui_host().shell().stack().reset();
 		reseed_();
 		deluge::gui::ui::wireShellGuestServices();
 		ports_ = deluge::ports::host_ports();
@@ -377,7 +377,7 @@ public:
 		// read: legacy's side draws none. The knob value popup, legacy's display drew on its popup layer, is taken down
 		// unrecorded.
 		bool took = false;
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1
 		       && (stack.top().kind() == deluge::ui::shell::SceneKind::Popup || stack.top().in_popup_slot())) {
 			if (stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {

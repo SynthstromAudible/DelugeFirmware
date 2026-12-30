@@ -6,8 +6,8 @@
 ///        through the app's ui pass, and the tick it asks for runs before the step returns, so a gesture's effect is
 ///        there to read.
 
+#include "app/ui_host.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "libdeluge/control_surface.h"
 #include "support/shell_drive.h"
 #include "ui/scenes/root_kinds.h"
@@ -21,7 +21,7 @@ namespace deluge::ui::test::root_input {
 /// @brief A tick asked for, then a few milliseconds of the ui tick: the scene takes what came in, draws, and a press's
 ///        view or UI change opens over it.
 inline void tick() {
-	deluge::gui::ui::ShellRuntime::armTickSoon(); // a tick due whether or not the shell asked for one
+	deluge::app::arm_tick_soon(); // a tick due whether or not the shell asked for one
 	deluge::test::ShellDrive::run(deluge::test::ShellDrive::kSettleMs);
 }
 

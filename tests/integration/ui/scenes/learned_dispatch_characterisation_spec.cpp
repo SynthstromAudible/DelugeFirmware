@@ -7,9 +7,9 @@
 /// The writes are observed from outside the dispatch: the undo log lists each param written, in write order, and every
 /// value is read back through the param's address. Nothing here reads an owner's knob list.
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -505,9 +505,9 @@ struct ArrangementRecording {
 struct ShellShift {
 	explicit ShellShift(bool on) {
 		deluge::gui::ui::installUiReceivers();
-		deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0);
+		deluge::app::ui_host().shell().lowering().toggle_shift(on, 0);
 	}
-	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	~ShellShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	ShellShift(const ShellShift&) = delete;
 	ShellShift& operator=(const ShellShift&) = delete;
 };

@@ -3,7 +3,7 @@
 
 #include "app/app.h"
 #include "app/composition.h"
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/profiles/deluge.h"
@@ -29,7 +29,7 @@ namespace {
 /// @brief A shell of its own, so installing a spec's services leaves the firmware's shell alone.
 struct OwnShell {
 	deluge::ui::shell::SceneRegistry reg = deluge::ui::scenes::scene_registry();
-	deluge::gui::ui::ShellRuntime runtime{reg, deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::app::UiHost runtime{reg, deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
 };
 
 /// @brief What the last pass told its tick (`App::Tick`).
@@ -45,7 +45,7 @@ std::optional<uint32_t> record_fed(deluge::ui::shell::Shell& /*shell*/, uint32_t
 // clang-format off
 describe app_object("deluge::app::App", $ {
 	it("is the firmware's over the shell the legacy runtime keeps", _ {
-		expect(&deluge::app::legacy_app().shell()).to_equal(&deluge::gui::ui::shellRuntime().shell());
+		expect(&deluge::app::legacy_app().shell()).to_equal(&deluge::app::ui_host().shell());
 	});
 
 	it("serves the shell it was built over", _ {

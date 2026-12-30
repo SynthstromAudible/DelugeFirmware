@@ -20,12 +20,12 @@
 /// runs the app's.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
@@ -410,7 +410,7 @@ struct PerformViewGuard {
 	PerformViewGuard() = default;
 	~PerformViewGuard() {
 		deluge::ui::scenes::performance::performance_scene().reset();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 	}
 };
 
@@ -506,7 +506,7 @@ struct UiSpecificTimerGuard {
 	UiSpecificTimerGuard(const UiSpecificTimerGuard&) = delete;
 	UiSpecificTimerGuard& operator=(const UiSpecificTimerGuard&) = delete;
 	UiSpecificTimerGuard() = default;
-	~UiSpecificTimerGuard() { deluge::gui::ui::ShellRuntime::cancelWake(); }
+	~UiSpecificTimerGuard() { deluge::app::cancel_wake(); }
 };
 
 /// @brief A song verb's item, the list it sits in, and the song action its press performs, counted.

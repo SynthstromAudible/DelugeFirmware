@@ -21,9 +21,9 @@
 ///        use a source of their own; the UI's examples save the song from each root view, with a UI over it and with
 ///        the save browser up, and read the same three facts back out of the file.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "integration/scenarios/drivers/driver.h"
@@ -147,7 +147,7 @@ std::string hex_of(const Picture& pic) {
 
 /// @brief Puts @p pic on the pads, as the shell's grid.
 void put_image(const Picture& pic) {
-	deluge::ui::gfx::grid::PadGrid& grid = deluge::gui::ui::shellRuntime().surfaces().grid().grid();
+	deluge::ui::gfx::grid::PadGrid& grid = deluge::app::ui_host().surfaces().grid().grid();
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 			grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) = pic[y][x];
@@ -169,8 +169,8 @@ struct Guard {
 	~Guard() {
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		g_reported = {};
 		deluge::ports::installEngineHost();
 	}

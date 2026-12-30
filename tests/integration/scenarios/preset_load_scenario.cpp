@@ -52,10 +52,10 @@
 #include "support/sound_fixtures.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/file.hpp"
 #include "libdeluge/audio_load.h"     // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
@@ -1863,7 +1863,7 @@ void checkNavWrapMachine() {
 /// The main panel's frame as the shell last drew it, byte for byte.
 std::vector<uint8_t> oledMainImage() {
 	const deluge::ui::shell::OledSurface* main =
-	    deluge::gui::ui::shellRuntime().surfaces().oled(deluge::ui::shell::SurfaceRole::Main);
+	    deluge::app::ui_host().surfaces().oled(deluge::ui::shell::SurfaceRole::Main);
 	if (main == nullptr) {
 		return {};
 	}

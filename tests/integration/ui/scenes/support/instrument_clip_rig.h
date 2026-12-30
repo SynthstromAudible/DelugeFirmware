@@ -26,8 +26,8 @@
 #include "support/song_fixture.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/edits/clip_address_for.h"
 #include "ports/instrument_clip_view.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
@@ -247,7 +247,7 @@ struct RunPopups {
 inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
 	if (scene_over || !deluge::ports::view::root_takes_input()
 	    || !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
-	    || deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
+	    || deluge::app::ui_host().shell().stack().has_input_scene_above_root()) {
 		out.oled = session::kUiOverView;
 		out.pads = {};
 	}
@@ -267,7 +267,7 @@ public:
 		// The run's capture goes first: it was made over the captures the sides hold inside, which outlive it.
 		popups_.capture.reset();
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		// The scene as the firmware leaves it.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();
@@ -285,15 +285,14 @@ public:
 	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		if (deluge::gui::ui::shellRuntime().rootHost().has_value()) {
+		if (deluge::app::ui_host().root_host().has_value()) {
 			// The main loop runs the root's graphics routine before it renders, the clock brought to the frame first.
 			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
 			deluge::gui::ui::shellRootView.graphicsRoutine();
 		}
 		// A row collapse draws a step on the shell's refresh; legacy's side draws one at every frame read, so the step
 		// due at this read is drawn
-		if (deluge::ui::scenes::instrument_clip::instrument_clip_scene().collapsing(
-		        deluge::gui::ui::shellRuntime().nowMs())) {
+		if (deluge::ui::scenes::instrument_clip::instrument_clip_scene().collapsing(deluge::app::ui_host().now_ms())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		}
 		diff::Frame out = inner_.frame(at_ms);

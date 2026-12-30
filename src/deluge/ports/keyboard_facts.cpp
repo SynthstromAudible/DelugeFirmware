@@ -3,10 +3,10 @@
 ///        square, which the legacy keyboard reads from here too, so each has one copy.
 
 #include "ports/keyboard_facts.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_runtime.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
@@ -86,7 +86,7 @@ void set_highlight(std::array<uint8_t, kHighestKeyboardNote>& notes, int32_t not
 	++highlights().generation;
 	if (deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 }
 

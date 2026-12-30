@@ -33,6 +33,7 @@
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -42,7 +43,6 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
@@ -1453,7 +1453,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		browser::browser_scene().finish_slide();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::ui::test::root_input::tick();
-		const deluge::ui::gfx::grid::PadGrid& grid = deluge::gui::ui::shellRuntime().surfaces().grid().grid();
+		const deluge::ui::gfx::grid::PadGrid& grid = deluge::app::ui_host().surfaces().grid().grid();
 		int32_t lit = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {

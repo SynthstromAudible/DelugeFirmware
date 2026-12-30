@@ -45,7 +45,7 @@
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -89,7 +89,7 @@ using deluge::ui::shell::ButtonId;
 ///        reads as legacy's arranger's hold mode), and the song's current clip by
 ///        session index (`-1` for none or one outside the session).
 inline std::string view_digest() {
-	const std::optional<deluge::gui::ui::Host> root = deluge::gui::ui::shellRuntime().rootHost();
+	const std::optional<deluge::app::Host> root = deluge::app::ui_host().root_host();
 	char r = '?';
 	if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)) {
 		r = 's';
@@ -141,7 +141,7 @@ inline std::string board_leds();
 inline std::string model_digest() {
 	// Under a UI over the session the LEDs are the UI's, which legacy's side never ticks (the guest drives a menu's).
 	if (g_digest_leds && deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)
-	    && deluge::gui::ui::shellRuntime().shell().stack().depth() <= 1) {
+	    && deluge::app::ui_host().shell().stack().depth() <= 1) {
 		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), board_leds());
 	}
 	return std::format("{} | {} | {}", song_digest(), launch_log(), view_digest());
@@ -533,16 +533,15 @@ class ShimSide final : public diff::Side {
 public:
 	/// @param enter_view Runs the view's entry for a case, as legacy's side does: a fresh song of the case's kind.
 	ShimSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : enter_view_(enter_view), popups_(popups),
-	      idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
+	    : enter_view_(enter_view), popups_(popups), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
 		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as on legacy's side.
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
 	~ShimSide() override {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
@@ -556,16 +555,16 @@ public:
 	void enter() override {
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// would hand it to the fresh scene (a tap into a clip, from a pad the last case let go).
-		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
+		deluge::app::ui_host().shell().discard_pending_input();
 		// The scene side's services were the shared ones for its last case: the firmware reads its own.
 		deluge::gui::ui::installSharedServices(nullptr, nullptr, nullptr);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		deluge::ui::scenes::spec::stage({});
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		enter_view_();
@@ -640,7 +639,7 @@ public:
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
 			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
 			stack.pop(deluge::ui::shell::SceneKind::Popup);
@@ -652,7 +651,7 @@ public:
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		deluge::ui::scenes::spec::shell_pads(out.pads);
-		if (stack.depth() > 1 || deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::Host::Root) {
+		if (stack.depth() > 1 || deluge::app::ui_host().current_host() != deluge::app::Host::Root) {
 			out.oled = kUiOverView;
 			out.pads = {};
 		}

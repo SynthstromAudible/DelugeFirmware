@@ -22,12 +22,12 @@
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
 #include "gui/ui/ui.h"
 #include "model/clip/clip.h"
@@ -570,7 +570,7 @@ bool openShellNoteRowEditor(Clip* clip, bool onPlayDirection) {
 		return false;
 	}
 	// The editor takes the audition pads' releases, as `main`'s current UI does: its held audition is its row.
-	shellRuntime().shell().forget_live_pads();
+	deluge::app::ui_host().shell().forget_live_pads();
 	return true;
 }
 

@@ -25,7 +25,8 @@ import deluge.midi.device;
 /// and that table odr-uses every scene -- the whole `deluge_ui_scenes` closure this suite does
 /// not build. The fake returns an empty registry, so the global exists and is inert; every example
 /// builds its own `ShellHostUI` over its own table.
-/// @brief Legacy's audio-sample counter, which `ShellRuntime::nowMs()` reads at 44 samples a millisecond. Defined
+/// @brief Legacy's audio-sample counter, which `deluge::app::UiHost::now_ms()` reads at 44 samples a millisecond.
+/// Defined
 ///        here, as the engine that counts it is not built: a spec sets it, and `reset()` puts it back to 0.
 namespace AudioEngine {
 extern uint32_t audioSampleTimer;
@@ -41,7 +42,7 @@ extern int closed;
 
 /// @name The shell's wake
 /// @{
-/// @brief The delay, in milliseconds, of the shell's wake the guest last asked for (`ShellRuntime::wakeIn`), or -1 for
+/// @brief The delay, in milliseconds, of the shell's wake the guest last asked for (`deluge::app::wake_in`), or -1 for
 ///        none.
 int32_t wake_asked_ms();
 /// @brief How many times the shell's wake was asked for since `reset`.

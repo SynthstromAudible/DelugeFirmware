@@ -3,12 +3,12 @@
 ///        SHIFT from the shell's shift, and what follow reads of the screen (the clip held or shown, SHIFT, whether
 ///        the written param is on screen) is the UI's answer. Each is shown refused and accepted.
 
+#include "app/ui_host.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_midi.h"
@@ -56,9 +56,9 @@ using deluge::control::Edge;
 struct ShellShift {
 	explicit ShellShift(bool on) {
 		deluge::gui::ui::installUiReceivers();
-		deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0);
+		deluge::app::ui_host().shell().lowering().toggle_shift(on, 0);
 	}
-	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	~ShellShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	ShellShift(const ShellShift&) = delete;
 	ShellShift& operator=(const ShellShift&) = delete;
 };

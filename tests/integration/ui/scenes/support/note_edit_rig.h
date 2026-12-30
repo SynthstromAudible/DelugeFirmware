@@ -43,11 +43,11 @@
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -147,8 +147,8 @@ enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 /// @brief A root view's notice popups left out of the frames' screens while in scope: the shell still shows, times and
 ///        replaces them, and the popup capture is where examples read them.
 struct RootNoticePopupsHidden {
-	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
-	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
+	RootNoticePopupsHidden() { deluge::app::ui_host().set_root_notice_popups_drawn(false); }
+	~RootNoticePopupsHidden() { deluge::app::ui_host().set_root_notice_popups_drawn(true); }
 	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
 	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
 };
@@ -227,7 +227,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 /// @brief One letter for @p host: `s` session, `a` arranger, `i` instrument clip, `t` automation, `k` keyboard, `u`
 /// audio
 ///        clip, `m` the guest (a menu or browser), `-` none, `?` anything else.
-[[nodiscard]] inline char ui_letter(std::optional<deluge::gui::ui::Host> ui) {
+[[nodiscard]] inline char ui_letter(std::optional<deluge::app::Host> ui) {
 	if (!ui) {
 		return '-';
 	}
@@ -249,7 +249,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kAudioClip)) {
 		return 'u';
 	}
-	if (ui == deluge::gui::ui::Host::Guest) {
+	if (ui == deluge::app::Host::Guest) {
 		return 'm';
 	}
 	return '?';
@@ -258,9 +258,9 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 /// @brief The current UI's letter (`ui_letter`), where a scene the shared shell holds over a root view (the settings
 ///        menu SHIFT + SELECT opens there) is the guest legacy opened for it.
 [[nodiscard]] inline char current_ui_letter() {
-	const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
-	if (ui && ui == deluge::gui::ui::shellRuntime().rootHost()
-	    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
+	const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
+	if (ui && ui == deluge::app::ui_host().root_host()
+	    && deluge::app::ui_host().shell().stack().has_input_scene_above_root()) {
 		return 'm';
 	}
 	return ui_letter(ui);
@@ -350,7 +350,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
 	                   held, deluge::ports::note_edit::selected_y().value_or(0), drum, mode,
-	                   ui_letter(deluge::gui::ui::shellRuntime().rootHost()), current_ui_letter(), editor, current);
+	                   ui_letter(deluge::app::ui_host().root_host()), current_ui_letter(), editor, current);
 }
 
 /// @brief A transition image's margined rows 0-9 (the eight screen rows and the off-screen row on either side), one a
@@ -604,12 +604,12 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 ///         the shortcut blinks, the root note's flash, a mod knob's pending popup, the automation display); none for
 ///         no wake.
 [[nodiscard]] inline std::optional<uint32_t> wake_due_sample() {
-	return deluge::gui::ui::ShellRuntime::wakeSample();
+	return deluge::app::wake_sample();
 }
 
 /// @brief The shell's wake, run as the ui pass runs it once due: the current host's tick; none between songs.
 inline void run_wake() {
-	deluge::gui::ui::ShellRuntime::cancelWake();
+	deluge::app::cancel_wake();
 	deluge::gui::ui::tickCurrentHost();
 }
 
@@ -629,9 +629,9 @@ inline void run_timers_until(uint32_t now) {
 }
 
 /// @brief Whether @p host draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
-[[nodiscard]] inline bool shell_drawn(std::optional<deluge::gui::ui::Host> host) {
-	return host == deluge::gui::ui::Host::Guest
-	       || (host == deluge::gui::ui::Host::Root
+[[nodiscard]] inline bool shell_drawn(std::optional<deluge::app::Host> host) {
+	return host == deluge::app::Host::Guest
+	       || (host == deluge::app::Host::Root
 	           && !deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance));
 }
 
@@ -642,15 +642,15 @@ inline void run_timers_until(uint32_t now) {
 ///        the current UI's OLED (the shell's, for the guest or a hosted root).
 class LiveSide final : public diff::Side {
 public:
-	explicit LiveSide(Rig& rig) : rig_(rig), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+	explicit LiveSide(Rig& rig) : rig_(rig), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
 	~LiveSide() override {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		::FlashStorage::flashCursor = saved_flash_cursor_;
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
@@ -666,20 +666,20 @@ public:
 	void enter() override {
 		// Nothing held on the runtime's lowering: a case that ends holding a button (LEARN) leaves the next case none,
 		// its synthetic releases dropped with the rest of the pending input.
-		deluge::ui::shell::InputLowering& lowering = deluge::gui::ui::shellRuntime().shell().lowering();
-		lowering.clear_all_held(deluge::gui::ui::shellRuntime().nowMs());
+		deluge::ui::shell::InputLowering& lowering = deluge::app::ui_host().shell().lowering();
+		lowering.clear_all_held(deluge::app::ui_host().now_ms());
 		lowering.clear_shift_sticky();
-		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
+		deluge::app::ui_host().shell().discard_pending_input();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		// The menu as a boot leaves it: no submenu's row remembered from the case before, and the sticky kit-global
 		// effects latch (a press on a kit with affect-entire on sets it) down.
 		deluge::ui::scenes::menu_scene().reset_process_state();
@@ -772,8 +772,8 @@ public:
 		settle();
 		finish_clip_slides();
 		diff::Frame out;
-		const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
-		const std::optional<deluge::gui::ui::Host> root = deluge::gui::ui::shellRuntime().rootHost();
+		const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
+		const std::optional<deluge::app::Host> root = deluge::app::ui_host().root_host();
 		if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kArranger)) {
 			// The whole-screen render the frame is read through, which the arranger's root hears of, then its
 			// shell's frame drawn.
@@ -782,11 +782,11 @@ public:
 		}
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)
-		    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
+		    && deluge::app::ui_host().shell().stack().has_input_scene_above_root()) {
 			// A scene over the clip view (the menu) draws its own pads on the shell; the frame holds the clip view's,
 			// which it draws alone.
 			deluge::ui::test::GridRig g;
-			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
+			g.begin_tick(deluge::app::ui_host().now_ms());
 			deluge::ui::scenes::instrument_clip::instrument_clip_scene().render_grid(g.frame);
 			for (uint8_t y = 0; y < diff::kPadRows; ++y) {
 				for (uint8_t x = 0; x < diff::kPadColumns; ++x) {
@@ -877,7 +877,7 @@ private:
 		}
 		scene.finish_slides();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
+		const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 		if (shell_drawn(ui)) {
 			deluge::gui::ui::tickCurrentHost();
 		}
@@ -889,15 +889,14 @@ private:
 	void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
 			follow_cursor_setting();
-			const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
+			const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)) {
 				deluge::gui::ui::tickCurrentHost();
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
-			if (deluge::gui::ui::shellRuntime().currentHost() == ui
-			    && deluge::ui::scenes::spec::app_root_kind() == root) {
+			if (deluge::app::ui_host().current_host() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
 				break;
 			}
 		}

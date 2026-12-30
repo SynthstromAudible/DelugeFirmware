@@ -87,11 +87,11 @@
 #include "support/shell_drive.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
@@ -172,7 +172,7 @@ const deluge::ui::shell::Scene* g_rootBefore = nullptr;
 
 /// @return Whether @p scene is on the app's scene stack.
 bool onStack(const deluge::ui::shell::Scene* scene) {
-	return scene != nullptr && std::ranges::contains(deluge::gui::ui::shellRuntime().shell().stack().scenes(), scene);
+	return scene != nullptr && std::ranges::contains(deluge::app::ui_host().shell().stack().scenes(), scene);
 }
 
 enum class Stage : uint8_t {
@@ -425,7 +425,7 @@ void deliverEverything() {
 	ShellDrive::queue_turn(EncoderRole::Vertical, 1);
 	ShellDrive::queue_turn(EncoderRole::GoldLower, 1);
 	ShellDrive::pass();
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 void stepLoading() {
@@ -455,8 +455,8 @@ void stepListing() {
 		g_stage = Stage::Report;
 		return;
 	}
-	g_probeScene = &deluge::gui::ui::shellRuntime().shell().stack().input_top();
-	g_rootBefore = deluge::gui::ui::shellRuntime().shell().stack().root();
+	g_probeScene = &deluge::app::ui_host().shell().stack().input_top();
+	g_rootBefore = deluge::app::ui_host().shell().stack().root();
 	g_songBefore = currentSong;
 	g_scriptPath = writeNextSongScript();
 	g_events = g_scriptPath.empty() ? -1 : deluge_host_midi_script_start(g_scriptPath.c_str());
@@ -474,7 +474,7 @@ void stepInertRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (songLoader.loadInFlight() && stackEmpty()) {
 		g_emptySteps++;
-		if (deluge::gui::ui::shellRuntime().currentHost().has_value()) {
+		if (deluge::app::ui_host().current_host().has_value()) {
 			g_staleCurrent++;
 		}
 		deliverEverything();
@@ -493,7 +493,7 @@ void stepInertRun() {
 			g_popupTried = true;
 			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::GoldLower, 1);
 			deluge::test::ShellDrive::pass();
-			deluge::gui::ui::shellRuntime().shell().drain_outcomes();
+			deluge::app::ui_host().shell().drain_outcomes();
 			g_popupKept = loadingPopupUp();
 		}
 		// A mod encoder button held across the swap: pressed on the playing song, released once it is swapped out.
@@ -606,7 +606,7 @@ void stepEditorRun() {
 		if (!swapped && !g_externalAuditioned && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_externalAuditioned = auditionFromExternalMidi(g_clipBefore->output);
 		}
-		if (deluge::gui::ui::shellRuntime().currentHost().has_value() || onStack(&deluge::ui::scenes::menu_scene())) {
+		if (deluge::app::ui_host().current_host().has_value() || onStack(&deluge::ui::scenes::menu_scene())) {
 			g_staleEditor++;
 		}
 		if (swapped && (KnobOwner{}.counter() == g_clipBefore || KnobOwner{}.owner() == g_modBefore)) {
@@ -718,7 +718,7 @@ void stepAuditionRun() {
 	if (!g_auditionChecked && songLoader.loadInFlight() && stackEmpty() && currentSong == g_songBefore) {
 		g_auditionChecked = true;
 		g_padStillPressed = deluge::ports::note_edit::row_auditioned(0)
-		                    || deluge::gui::ui::shellRuntime().shell().lowering().held_pads().test(kAuditionX, 0);
+		                    || deluge::app::ui_host().shell().lowering().held_pads().test(kAuditionX, 0);
 		g_stillAuditioning = g_auditioned->isAnyAuditioningHappening();
 	}
 	if (songLoader.loadInFlight() && stackEmpty()) {
@@ -776,7 +776,7 @@ void stepNoteSetup() {
 	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
 	deluge::harness::guestPad(kNoteX, kNoteY, 0, 1);
 	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
-	g_noteTapped = deluge::gui::ui::shellRuntime().shell().lowering().held_pads().test(kNoteX, kNoteY);
+	g_noteTapped = deluge::app::ui_host().shell().lowering().held_pads().test(kNoteX, kNoteY);
 	g_songBefore = currentSong;
 	g_loadSeen = false;
 	currentSong->loadNextSong();
@@ -809,8 +809,8 @@ void stepHoldStart() {
 	g_songBefore = currentSong;
 	g_loadSeen = false;
 	// The press the browser takes: LOAD is held on the board before the browser's LOAD begins the load.
-	deluge::gui::ui::ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
-	runtime.shell().lowering().adopt_held(deluge::ui::shell::ButtonId::Load, runtime.nowMs());
+	deluge::app::UiHost& runtime = deluge::app::ui_host();
+	runtime.shell().lowering().adopt_held(deluge::ui::shell::ButtonId::Load, runtime.now_ms());
 	songLoader.beginLoad(currentSong->getSongFullPath());
 	startWait("HOLD the load held on LOAD, ending once LOAD is released");
 	g_stage = Stage::HoldRelease;
@@ -827,7 +827,7 @@ void stepHoldRelease() {
 		if (g_wait.expired()) {
 			printf("SU-HOLD loadSeen=%d unarmedSeen=%d mode=%u steps=%d\n", g_loadSeen ? 1 : 0, g_unarmedSeen ? 1 : 0,
 			       deluge::ports::view::gestures().bits(), g_wait.ticks());
-			if (deluge::gui::ui::shellRuntime().shell().lowering().held().has(deluge::ui::shell::ButtonId::Load)) {
+			if (deluge::app::ui_host().shell().lowering().held().has(deluge::ui::shell::ButtonId::Load)) {
 				deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::Load, false);
 				deluge::test::ShellDrive::pass();
 			}

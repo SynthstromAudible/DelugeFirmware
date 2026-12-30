@@ -6,6 +6,7 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/session/session_scene.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
@@ -16,7 +17,6 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "io/midi/device_specific/specific_midi_device.h"
@@ -131,7 +131,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	using base::notify::FollowUp;
 	switch (follow.what) {
 	case FollowUp::EndHeldPresses:
-		deluge::gui::ui::shellRuntime().releaseHeldPads();
+		deluge::app::ui_host().release_held_pads();
 		return;
 	case FollowUp::ReleaseUis:
 		nullifyUIs();
@@ -144,7 +144,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		base::notify::raise(base::notify::Dirty::GridMain);
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 		base::notify::raise(base::notify::Dirty::Oled);
-		gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 		return;
 	case FollowUp::KeyboardLayout:
 		// The layout is the current clip's: only while the gesture's clip is still current.
@@ -173,7 +173,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
 		return;
 	case FollowUp::ArmTickSoon:
-		gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 		return;
 	case FollowUp::OutputChangedUnderRoot:
 		// Under a browser the screen is the browser's.
@@ -280,7 +280,7 @@ PLACE_SDRAM_BSS uint32_t g_list_animation;
 
 /// @return Where @p what shows now: on the screen of the scene on top, or in a popup.
 ::deluge::ui::scenes::services::ReadoutPlace readoutPlace(::deluge::ui::shell::SongReadout what) {
-	return ::deluge::ui::scenes::services::place_of(gui::ui::shellRuntime().shell().stack().input_top(), what,
+	return ::deluge::ui::scenes::services::place_of(deluge::app::ui_host().shell().stack().input_top(), what,
 	                                                {.root_current = deluge::ports::view::root_takes_input()});
 }
 
@@ -439,7 +439,7 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	}
 	case OutcomeKind::SyncScalingChanged:
 		deluge::gui::ui::requestSyncScalingAlert();
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 		return;
 	case OutcomeKind::TempoShown:
 		if (const auto* tempo = base::notify::payload_of<base::notify::TempoOutcome>(outcome)) {

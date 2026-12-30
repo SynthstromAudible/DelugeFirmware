@@ -279,7 +279,7 @@ deleted.
 
 The shell writes the board itself (`BoardSurfaceSet`): the whole stack's grid, its greyout, the OLED and every LED.
 
-**One shell, two hosts.** `gui::ui::ShellRuntime` (`gui/ui/shell_runtime.h`) owns the one `Shell`, its surfaces and its
+**One shell, two hosts.** `deluge::app::UiHost` (`app/ui_host.h`) owns the one `Shell`, its surfaces and its
 clock. `ShellHostUI` is its guest; `gui::ui::shellRootView` (`gui/ui/shell_root_view.h`) is the one legacy root view, whose
 body is whichever root scene sits at the bottom of the same stack. A menu
 the guest opens over a root scene goes on top of it and closes back to it, and a pad the menu leaves reaches the root

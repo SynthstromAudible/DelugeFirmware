@@ -9,11 +9,11 @@
 /// not be seen.
 
 #include "app/composition.h"
+#include "app/ui_host.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h" // nullifyUIs, openGuest
+#include "gui/ui/ui.h"            // nullifyUIs, openGuest
 #include "support/root_input.h"
 
 #include "ui/scenes/menu/context.h"
@@ -55,7 +55,7 @@ struct GlobalGuestGuard {
 	~GlobalGuestGuard() {
 		deluge::ui::test::root_input::let_go();
 		empty_guest_stack();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 	}
 	/// Pop every scene off `shellHostUI`'s stack, for an example that re-opens mid-way.
 	static void empty_guest_stack() {

@@ -3,7 +3,7 @@
 /// @file
 /// @brief What the board shows, read where the shell puts it: the panel's last frame, the pads, and the button LEDs.
 
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
@@ -24,13 +24,13 @@ namespace deluge::ui::scenes::spec {
 
 /// @brief Ticks the shell now, so the board shows what the scenes declare after the last step.
 inline void tick_shell() {
-	gui::ui::ShellRuntime& runtime = gui::ui::shellRuntime();
-	runtime.tick(runtime.nowMs(), runtime.currentHost());
+	deluge::app::UiHost& runtime = deluge::app::ui_host();
+	runtime.tick(runtime.now_ms(), runtime.current_host());
 }
 
 /// @return The frame the shell last drew for the main panel, page-major; empty before the surfaces are built.
 inline std::span<const uint8_t> shell_oled() {
-	const shell::OledSurface* main = gui::ui::shellRuntime().surfaces().oled(shell::SurfaceRole::Main);
+	const shell::OledSurface* main = deluge::app::ui_host().surfaces().oled(shell::SurfaceRole::Main);
 	return main != nullptr ? std::span<const uint8_t>{main->canvas.bytes()} : std::span<const uint8_t>{};
 }
 
@@ -38,11 +38,11 @@ inline std::span<const uint8_t> shell_oled() {
 ///        fade still running is finished and the grid drawn again first, as legacy's `PadLEDs::skipGreyoutFade`.
 template <typename Rows>
 void shell_pads(Rows& out) {
-	gui::ui::ShellRuntime& runtime = gui::ui::shellRuntime();
+	deluge::app::UiHost& runtime = deluge::app::ui_host();
 	if (runtime.shell().greyout_fading()) {
 		// Settled and drawn again at the shell's own clock, so no time passes for anything else that ticks.
 		runtime.shell().skip_greyout_fade();
-		runtime.tick(runtime.shell().last_tick_ms(), runtime.currentHost());
+		runtime.tick(runtime.shell().last_tick_ms(), runtime.current_host());
 	}
 	shell::GridSurface& surface = runtime.surfaces().grid();
 	if (!surface.grid_storage.has_value()) {
@@ -69,7 +69,7 @@ inline bool led_lit(shell::ButtonId button) {
 
 /// @return Whether the shell blinks @p button's LED.
 inline bool led_blinking(shell::ButtonId button) {
-	return gui::ui::shellRuntime().shell().led_blinking(static_cast<widgets::core::LedId>(button));
+	return deluge::app::ui_host().shell().led_blinking(static_cast<widgets::core::LedId>(button));
 }
 
 } // namespace deluge::ui::scenes::spec

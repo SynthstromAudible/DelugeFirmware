@@ -17,7 +17,7 @@
 
 #include "ports/saved_view.h"
 
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "ports/view.h"
 
 #include "board_config.h"
@@ -41,7 +41,7 @@ PLACE_SDRAM_BSS bool g_kept_valid;
 /// @brief The pads as the shell last drew them, each row of the song's picture as wide as the board's grid allows.
 Preview pads_now() {
 	Preview out{};
-	deluge::ui::shell::GridSurface& surface = shellRuntime().surfaces().grid();
+	deluge::ui::shell::GridSurface& surface = deluge::app::ui_host().surfaces().grid();
 	if (!surface.grid_storage.has_value()) {
 		return out;
 	}

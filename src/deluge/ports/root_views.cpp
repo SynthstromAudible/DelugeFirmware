@@ -1,8 +1,8 @@
 #include "ui/scenes/bind/ports/root_views.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "model/clip/audio_clip.h"
@@ -324,7 +324,7 @@ void dispatchRootViewOpens() {
 	switch (open) {
 	case HostRootViews::Open::SESSION_OR_ARRANGER:
 		// `AudioClipView::buttonAction`'s SESSION short-press arm: its timer goes before the transition starts.
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		if (deluge::ports::view::root().clip_minder) {
 			transitionToArrangerOrSession();
 		}

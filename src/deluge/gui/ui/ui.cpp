@@ -16,11 +16,11 @@
  */
 
 #include "gui/ui/ui.h"
+#include "app/ui_host.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 import std.compat;
@@ -30,7 +30,7 @@ namespace {
 
 /// @return The kind of the app's root scene; none with no root scene up.
 std::optional<deluge::ports::view::RootKind> app_root_kind() {
-	return deluge::gui::ui::shellRuntime().rootKind();
+	return deluge::app::ui_host().root_kind();
 }
 
 /// @brief The root is about to change: the outgoing root's note surface goes with it, and the incoming clip view takes
@@ -46,14 +46,14 @@ void give_up_root_surface() {
 // Called when we navigate between "root" UIs: the session and arranger, the clip views, automation, performance,
 // the keyboard. The guest over the old root goes with it, as the new root's stack replaces everything but the popups.
 bool change_root(deluge::ports::view::RootKind kind) {
-	if (!deluge::gui::ui::shellRuntime().hasRootScene(kind)) {
+	if (!deluge::app::ui_host().has_root_scene(kind)) {
 		return false;
 	}
 	give_up_root_surface();
 	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 
-	deluge::gui::ui::ShellRuntime::cancelWake();
+	deluge::app::cancel_wake();
 	(void)deluge::gui::ui::shellRootView.open(kind);
 	// What PLAY starts from follows the shell's root, which the view's opening moved.
 	deluge::gui::ui::send_play_target();
@@ -68,7 +68,7 @@ deluge::gui::ui::ShellRootView* root_view_if(deluge::ports::view::RootKind kind)
 
 void seat_root(deluge::ports::view::RootKind kind) {
 	give_up_root_surface();
-	deluge::gui::ui::shellRuntime().seatRoot(kind, false);
+	deluge::app::ui_host().seat_root(kind, false);
 	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
@@ -76,7 +76,7 @@ void seat_root(deluge::ports::view::RootKind kind) {
 
 void seat_root_beneath(deluge::ports::view::RootKind kind) {
 	give_up_root_surface();
-	deluge::gui::ui::shellRuntime().seatRoot(kind, true);
+	deluge::app::ui_host().seat_root(kind, true);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 }
@@ -94,17 +94,18 @@ void guestClosed() {
 	shellHostUI.setOpen(false);
 	send_engine_decisions();
 
-	ShellRuntime::cancelWake();
+	deluge::app::cancel_wake();
 	shellRootView.focusRegained();
 	deluge::ports::view::redraw_screen();
 }
 
 void tickCurrentHost() {
-	switch (const std::optional<Host> host = shellRuntime().currentHost(); host.value_or(Host::Root)) {
-	case Host::Guest:
+	switch (const std::optional<deluge::app::Host> host = deluge::app::ui_host().current_host();
+	        host.value_or(deluge::app::Host::Root)) {
+	case deluge::app::Host::Guest:
 		(void)shellHostUI.timerCallback();
 		break;
-	case Host::Root:
+	case deluge::app::Host::Root:
 		if (host) {
 			(void)shellRootView.timerCallback();
 		}
@@ -113,7 +114,7 @@ void tickCurrentHost() {
 }
 
 void runRootFrame() {
-	if (shellRuntime().currentHost() == Host::Root) {
+	if (deluge::app::ui_host().current_host() == deluge::app::Host::Root) {
 		shellRootView.graphicsRoutine();
 	}
 }
@@ -124,16 +125,17 @@ bool openGuest() {
 	shellHostUI.setOpen(true);
 	send_engine_decisions();
 
-	ShellRuntime::cancelWake();
+	deluge::app::cancel_wake();
 	const bool success = shellHostUI.opened();
 
 	if (!success) {
 		shellHostUI.setOpen(wasOpen);
 		send_engine_decisions();
-		if (const std::optional<Host> current = shellRuntime().currentHost(); current == Host::Guest) {
+		if (const std::optional<deluge::app::Host> current = deluge::app::ui_host().current_host();
+		    current == deluge::app::Host::Guest) {
 			shellHostUI.focusRegained();
 		}
-		else if (current == Host::Root) {
+		else if (current == deluge::app::Host::Root) {
 			shellRootView.focusRegained();
 		}
 	}
@@ -156,7 +158,7 @@ void nullifyUIs() {
 		uiTeardownHook();
 	}
 	// Every UI down, the root's scene too, whatever the hook did: the root view that follows opens its own.
-	deluge::gui::ui::shellRuntime().takeDownScenes();
+	deluge::app::ui_host().take_down_scenes();
 	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_play_target();
 	give_up_root_surface();

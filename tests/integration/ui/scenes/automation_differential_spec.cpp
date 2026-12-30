@@ -4,12 +4,12 @@
 ///        write and its undo, the velocity folds) and the view's own gestures. With `AUTOMATION_FIXES_OUT` naming a
 ///        file the fix examples write the digests they read there.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "ports/audition_voices.h"
@@ -488,7 +488,7 @@ describe automation_differential("scenes/automation the automation view against 
 			const ::Drum* const after = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
 			expect(after).not_().to_equal(before, "the mute press selects the other drum");
 			// `main`'s `handleMutePadAction` runs `initParameterSelection` and no `blinkShortcuts`: dark.
-			const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
+			const uint32_t t0 = deluge::app::ui_host().now_ms() + 1000000;
 			for (const uint32_t at : {t0, t0 + 3000}) {
 				deluge::ui::test::GridRig g;
 				g.begin_tick(at);
@@ -545,7 +545,7 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
 		run.settle();
 		expect(deluge::gui::ui::shared_note_edit_session().readout().up()).to_be_true("the drum's name up while the pad is held: " + run.popups);
-		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
+		const uint32_t t0 = deluge::app::ui_host().now_ms() + 1000000;
 		expect(interpolation_flashes_at(t0)).to_equal(0, "no interpolation flash after the drum change");
 		expect(interpolation_flashes_at(t0 + 3000)).to_equal(0, "nor 3 s on");
 		run.feed(Steps{}.up(kAudition, other).pad(kLpfX, kLpfY));
@@ -570,7 +570,7 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(editor(K::KIT));
 		run.feed(Steps{}.down(kAudition, other));
 		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
-		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
+		const uint32_t t0 = deluge::app::ui_host().now_ms() + 1000000;
 		expect(interpolation_flashes_at(t0)).to_equal(0, "dark after the drum change");
 		run.feed(Steps{}.up(kAudition, other).hold(ButtonId::Shift).pad(kInterpolationX, kInterpolationY));
 		expect(RootRun::scene().interpolation()).to_be_false("SHIFT and its shortcut turned it off");

@@ -12,11 +12,11 @@
 ///   LAYER also pass in a record count-in.
 /// - A stem export held its own UI mode, which closed every gate that asks for a mode.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
@@ -474,10 +474,10 @@ describe midi_shift("a learned MIDI SHIFT command", $ {
 			Rig rig;
 			rig.bind(GlobalCommand::SHIFT);
 			rig.press();
-			const Held during = held_of(deluge::gui::ui::shellRuntime().shell().lowering().shift());
+			const Held during = held_of(deluge::app::ui_host().shell().lowering().shift());
 			rig.release();
 			expect(during).to_equal(Held::Yes);
-			expect(held_of(deluge::gui::ui::shellRuntime().shell().lowering().shift())).to_equal(Held::No);
+			expect(held_of(deluge::app::ui_host().shell().lowering().shift())).to_equal(Held::No);
 		});
 });
 // clang-format on

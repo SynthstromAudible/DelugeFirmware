@@ -1,8 +1,8 @@
 #include "ports/view.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/song/song.h"
 #include "ports/clip_transition_running.h"
 #include "ports/engine_host.h"
@@ -70,7 +70,7 @@ void redraw_if_root(RootKind kind) {
 	}
 	base::notify::raise(base::notify::Dirty::GridMain);
 	base::notify::raise(base::notify::Dirty::GridSidebar);
-	gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 namespace {
@@ -99,7 +99,7 @@ void redraw_grid(bool main_pads, bool sidebar) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	}
 	if (main_pads || sidebar) {
-		deluge::gui::ui::ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 }
 
@@ -198,11 +198,11 @@ bool none_held() {
 }
 
 bool button_held(deluge::ui::shell::ButtonId b) {
-	return gui::ui::shellRuntime().shell().lowering().held().has(b);
+	return deluge::app::ui_host().shell().lowering().held().has(b);
 }
 
 bool shift_held() {
-	return gui::ui::shellRuntime().shell().lowering().shift();
+	return deluge::app::ui_host().shell().lowering().shift();
 }
 
 bool held_within(deluge::ui::shell::Gestures allowed) {

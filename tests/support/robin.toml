@@ -38,7 +38,7 @@ sources = [
     "../../src/deluge/gui/ui/notify_drain_mapping.cpp",
     "../unit/deluge/gui/support/fake_legacy_hid.cpp",
     "../../src/deluge/gui/ui/shell_host_ui.cpp",
-    "../../src/deluge/gui/ui/shell_runtime.cpp",
+    "../../src/app/ui_host.cpp",
     "../unit/deluge/gui/support/fake_device_registry.cpp",
     "../unit/deluge/gui/support/fake_legacy_ui.cpp",
     "../../src/ui/scenes/menu/node_id.cpp",

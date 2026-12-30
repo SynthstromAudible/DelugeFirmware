@@ -23,12 +23,12 @@
 #include "gui/ui/root_knobs.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
-#include "gui/ui/shell_runtime.h"
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -97,8 +97,8 @@ using deluge::ui::widgets::core::EncoderRole;
 
 /// @brief @p event to the root scene.
 void toRoot(const UiEvent& event) {
-	ShellRuntime& rt = shellRuntime();
-	(void)rt.shell().route_to_root(event, rt.nowMs());
+	deluge::app::UiHost& rt = deluge::app::ui_host();
+	(void)rt.shell().route_to_root(event, rt.now_ms());
 }
 
 /// @brief A turn of @p role's encoder, @p offset detents, to the root scene.
@@ -115,15 +115,15 @@ void rootButton(deluge::ui::shell::ButtonId b, bool on) {
 
 /// @return The root scene, which the stack always holds under a UI that hands it input.
 deluge::ui::scenes::RootScene& rootScene() {
-	return *static_cast<deluge::ui::scenes::RootScene*>(shellRuntime().shell().stack().root());
+	return *static_cast<deluge::ui::scenes::RootScene*>(deluge::app::ui_host().shell().stack().root());
 }
 
 /// @brief A gold knob's turn: the root scene's if it claims it, else the knobs' over the root, as every root takes it.
 void rootKnobTurn(int32_t which, int32_t offset) {
-	ShellRuntime& rt = shellRuntime();
-	rt.shell().note_activity(rt.nowMs());
+	deluge::app::UiHost& rt = deluge::app::ui_host();
+	rt.shell().note_activity(rt.now_ms());
 	if (rootScene().root_knob_turn_claimed(which, offset)) {
-		ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 		return;
 	}
 	root_knobs::turn(which, offset);
@@ -131,8 +131,8 @@ void rootKnobTurn(int32_t which, int32_t offset) {
 
 /// @brief A gold knob's push: the root scene's if it takes it (woken for what that raised), else the knobs'.
 void rootKnobPush(uint8_t which, bool on) {
-	ShellRuntime& rt = shellRuntime();
-	rt.shell().note_activity(rt.nowMs());
+	deluge::app::UiHost& rt = deluge::app::ui_host();
+	rt.shell().note_activity(rt.now_ms());
 	using deluge::base::notify::DirtyConsumer;
 	const uint32_t before = deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell);
 	const bool claimed = rt.shell().route_to_root(
@@ -140,9 +140,9 @@ void rootKnobPush(uint8_t which, bool on) {
 		                           .on = on,
 		                           .button = which == 0 ? deluge::ui::shell::ButtonId::ModEnc0
 		                                                : deluge::ui::shell::ButtonId::ModEnc1},
-	    rt.nowMs());
+	    rt.now_ms());
 	if ((deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell) & ~before) != 0) {
-		ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 	if (!claimed) {
 		root_knobs::push(which, on);
@@ -163,7 +163,7 @@ std::optional<AutomationParam> paramOf(const Node* node) {
 
 /// Whether the menu is what takes the guest's input (not a scene it opened over itself).
 bool menuTakesInput() {
-	return &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
+	return &deluge::app::ui_host().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
 }
 
 /// Whether `Automation::buttonAction` acts at all: over a clip minder, or the arranger. @p clipMinder is set to which.
@@ -406,27 +406,26 @@ std::optional<ActionResult> forwardMenuVertical(int32_t offset) {
 
 bool browserTakesRecord() {
 	const deluge::ui::scenes::browser::BrowserScene& browser = deluge::ui::scenes::browser::browser_scene();
-	return &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &browser
+	return &deluge::app::ui_host().shell().stack().input_top() == &browser
 	       && browser.browser_id() == deluge::ui::scenes::browser::BrowserId::Sample
 	       && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE && getCurrentClip() != nullptr
 	       && getCurrentClip()->type != ClipType::AUDIO;
 }
 
 bool patternBrowserTakesPlay() {
-	return &deluge::gui::ui::shellRuntime().shell().stack().input_top()
+	return &deluge::app::ui_host().shell().stack().input_top()
 	       == &deluge::ui::scenes::pattern_load::pattern_load_scene();
 }
 
 bool recorderTakesRecord(bool on) {
 	const deluge::ui::scenes::recorder::RecorderScene& recorder = deluge::ui::scenes::recorder::recorder_scene();
-	return on && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &recorder && recorder.recording();
+	return on && &deluge::app::ui_host().shell().stack().input_top() == &recorder && recorder.recording();
 }
 
 bool recorderPassesFillRelease(deluge::ui::shell::ButtonId b, bool on) {
 	return !on && b == deluge::ui::shell::ButtonId::SyncScaling && currentSong != nullptr
 	       && currentSong->isFillModeActive()
-	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top()
-	              == &deluge::ui::scenes::recorder::recorder_scene();
+	       && &deluge::app::ui_host().shell().stack().input_top() == &deluge::ui::scenes::recorder::recorder_scene();
 }
 
 ActionResult rootViewButtonAction(deluge::ui::shell::ButtonId b, bool on) {
@@ -436,7 +435,7 @@ ActionResult rootViewButtonAction(deluge::ui::shell::ButtonId b, bool on) {
 
 std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 	const deluge::ui::scenes::browser::BrowserScene& browser = deluge::ui::scenes::browser::browser_scene();
-	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &browser
+	if (&deluge::app::ui_host().shell().stack().input_top() != &browser
 	    || browser.browser_id() != deluge::ui::scenes::browser::BrowserId::Sample || deluge::ports::view::shift_held()
 	    || !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		return std::nullopt;
@@ -449,7 +448,7 @@ std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 }
 
 std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
-	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &deluge::ui::scenes::marker::marker_scene()) {
+	if (&deluge::app::ui_host().shell().stack().input_top() != &deluge::ui::scenes::marker::marker_scene()) {
 		return std::nullopt;
 	}
 	const Clip* clip = getCurrentClip();

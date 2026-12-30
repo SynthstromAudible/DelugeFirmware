@@ -7,8 +7,8 @@
 /// The synth song's rows r1, r2 and r3 are on pad rows 1, 3 and 5, a square 24 ticks: r1 has notes at 48, 72 and 336,
 /// r2 at 120 and 288, r3 at 216, all on the grid. The examples move r2's first note to 125 and r3's to 211 first.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_runtime.h"
 #include "modulation/action/action_type.h"
 #include "ports/clip_edits.h"
 #include "ports/host_ports.h"
@@ -263,13 +263,13 @@ describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port 
 
 		run.feed({Step::pad(kAudition, 3, true), Step::press(ButtonId::TempoEnc, true),
 		          Step::turn(EncoderRole::Tempo, 1)});
-		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
+		const uint32_t renders = deluge::app::ui_host().shell().grid_renders();
 		run.feed({Step::turn(EncoderRole::Tempo, 1)});
 
 		expect(fake.calls).to_equal(
 		    std::vector<std::string>{std::format("quantize {} all +1 24", current_clip().clip_id)});
 		// The scene draws the whole grid from the model, so the answered rows are in the grid it draws after the turn.
-		expect(deluge::gui::ui::shellRuntime().shell().grid_renders()).not_().to_equal(renders);
+		expect(deluge::app::ui_host().shell().grid_renders()).not_().to_equal(renders);
 	});
 });
 // clang-format on

@@ -4,11 +4,11 @@
 ///        learned members, and the facts a dispatch reads (the playing outputs, a kit's sound rows, the takeover's
 ///        inputs, the held step region, a param that does not exist yet).
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -502,7 +502,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		expect(session.display).to_be_false("the session's display");
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		scene.reset(); // the held column let go with the rest
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 });

@@ -2,11 +2,11 @@
 /// @brief The engine host's own arms: the UI modes, LEDs and model facts it sets at the raise, and what it does with an
 ///        outcome whose payload is not its kind's. What the presenters show is song_load_outcomes_spec's and the
 ///        presenter specs'.
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/song/song.h"
 #include "ports/engine_host.h"
 #include "ports/view.h"
@@ -46,9 +46,9 @@ describe engine_host_outcomes("the engine host's arms", $ {
 	});
 
 	it("blinks SYNC SCALING on the shell's next tick when the sync-scaling clip refuses an edit", _ {
-		deluge::gui::ui::ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
+		deluge::app::UiHost& runtime = deluge::app::ui_host();
 		handle(OutcomeKind::SyncScalingChanged);
-		runtime.tick(runtime.nowMs(), runtime.currentHost());
+		runtime.tick(runtime.now_ms(), runtime.current_host());
 		expect(deluge::ui::scenes::spec::led_blinking(deluge::ui::shell::ButtonId::SyncScaling)).to_be_true();
 	});
 

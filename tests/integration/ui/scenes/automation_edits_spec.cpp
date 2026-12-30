@@ -17,7 +17,7 @@
 #include "support/scene_steps.h"
 #include "support/transport_ticks.h"
 
-#include "gui/ui/shell_runtime.h"
+#include "app/ui_host.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -1432,7 +1432,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 			                         {},
 			                         false,
 			                         false,
-			                         deluge::gui::ui::shellRuntime().nowMs(),
+			                         deluge::app::ui_host().now_ms(),
 			                         deluge::ui::scenes::deluge_profile()});
 			run.settle();
 			expect(run.last.oled).to_equal(held_oled, what + ": the screen while held");

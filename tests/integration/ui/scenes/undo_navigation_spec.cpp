@@ -9,10 +9,10 @@
 /// record's exception, and the two gates main read the step's root for (joining the open step; refusing a revert
 /// that would change the view while a UI mode is on).
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
@@ -67,8 +67,8 @@ struct Guard {
 	~Guard() {
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		actionLogger.deleteAllLogs();
 		ports::installEngineHost();
 	}

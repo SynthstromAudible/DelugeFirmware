@@ -1,7 +1,7 @@
 #include "ui/scenes/bind/ports/ui_facts.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/shell_runtime.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -48,7 +48,7 @@ public:
 	}
 	[[nodiscard]] bool popup_showing() const override {
 		// `display->hasPopup()` for the guest: its popups and notifications are scenes on its stack.
-		for (const deluge::ui::shell::Scene* scene : deluge::gui::ui::shellRuntime().shell().stack().scenes()) {
+		for (const deluge::ui::shell::Scene* scene : deluge::app::ui_host().shell().stack().scenes()) {
 			if (scene->kind() == deluge::ui::shell::SceneKind::Popup
 			    || scene->kind() == deluge::ui::shell::SceneKind::Notification) {
 				return true;

@@ -24,9 +24,9 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -324,7 +324,7 @@ void checkSong() {
 void checkGate() {
 	const bool released = deluge::ports::view::none_held();
 	// A press the UI must accept: with a gesture stranded, every gate asking for none would refuse it.
-	const bool accepted = released && deluge::gui::ui::shellRuntime().currentHost().has_value();
+	const bool accepted = released && deluge::app::ui_host().current_host().has_value();
 	printf("CS-GATE released=%d accepted=%d\n", released ? 1 : 0, accepted ? 1 : 0);
 	if (!released || !accepted) {
 		g_report.fail("GATE the clear left the UI-mode gate closed behind it");

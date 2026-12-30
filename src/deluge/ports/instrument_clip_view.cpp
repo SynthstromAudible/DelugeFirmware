@@ -31,8 +31,8 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_runtime.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -95,7 +95,7 @@ void redraw_scene() {
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 } // namespace
@@ -110,7 +110,7 @@ void instrumentClipSwapInBackground() {
 
 void instrumentClipNavigationRestored() {
 	instrument_clip_scene().navigation_restored();
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::app::arm_tick_soon();
 }
 
 InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, OutputType newOutputType, bool is_dx,

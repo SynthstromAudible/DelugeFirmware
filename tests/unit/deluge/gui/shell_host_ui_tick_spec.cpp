@@ -1,8 +1,9 @@
+#include "app/rearm.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/support/fake_legacy_hid.h"
 #include "gui/support/fake_legacy_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "support/shell_host_ui_rig.h"
 
 #include "ui/shell/profile.h"
@@ -36,7 +37,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(r.open()).to_be_true();
 		// Nothing above `opened()` armed a deadline, so the ask is the floor rather than a
 		// conversion (`ShellHostUI::armTickSoon`).
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// The same guest shape, varying only the one thing the refusal is about: no initial scene,
 		// so `Shell::init`'s push is refused and `opened()` returns false. `openGuest` then puts the
@@ -69,7 +70,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(r.open()).to_be_true();
 		set_clock_ms(500);
 		(void)r.guest.timerCallback();
-		deluge::gui::ui::ShellRuntime::cancelWake(); // the timer fired; nothing re-armed it
+		deluge::app::cancel_wake(); // the timer fired; nothing re-armed it
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
 		// A menu re-read's shape: a legacy callback raises a fact while the guest sleeps, and
@@ -77,7 +78,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 		r.guest.wakeForPendingFacts();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		const int changed = r.base.model_changed;
 		set_clock_ms(501);
@@ -87,7 +88,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 
 	it("arms NOTHING when it is no longer the current UI, however loudly the shell asks for a wake", _ {
 		// **The guard at `ShellHostUI::rearmTimer`'s top**.
-		// The wake is the *current* host's -- the ui pass ticks `ShellRuntime::currentHost()` and never whatever
+		// The wake is the *current* host's -- the ui pass ticks `deluge::app::UiHost::current_host()` and never whatever
 		// asked -- so asking for it while the guest is not the current host hands its tick to another.
 		Rig r;
 		// A scene that wants a wake on every tick, so "nothing was armed" cannot be the shell simply
@@ -134,7 +135,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		// The deadline really is `now`, so the clamp is what is being tested and not an accident of
 		// the deadline being one millisecond away.
 		expect(r.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(500));
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// A wake at zero would run the shell's whole tick on every pass of the app loop for as long as
 		// this scene is stacked. The 1 ms floor is what stops that; the chain must still make progress.
@@ -168,11 +169,11 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
 		// And the guest is not wedged: a press the ui pass feeds re-arms it (the pass's tick asks for one,
-		// `ShellRuntime::armTickSoon`), which is the only reason a press ever reaches a scene -- routing happens in
+		// `deluge::app::arm_tick_soon`), which is the only reason a press ever reaches a scene -- routing happens in
 		// `Shell::pump_input`, which only `tick()` calls.
 		r.pad(3, 4, 200);
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		deluge::app::arm_tick_soon();
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 		expect(r.base.seen.empty()).to_be_true(); // nothing routed yet: the tick has not run
 		const std::vector<uint32_t> after = run_quiet(r.guest, now, 2);
 		expect(after.empty()).to_be_false();
@@ -188,10 +189,10 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 
 		// What `openGuest` does when it rolls back a refused open with the guest already open: it cancels the
 		// wake and then hands focus back. Without the ask the guest would never tick again.
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		r.guest.focusRegained();
 
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 	});
 
 	it("arms on exitUI when the guest survives the pop, and not when it closes", _ {
@@ -204,7 +205,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 
 		// Reached from outside a tick, so nothing has asked for the next and the stack has just changed.
 		expect(survive.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
 		// The close path, varying only the stack depth. `guestClosed` cancels the wake itself
 		// (`gui/ui/ui.cpp`) -- so asking here would be undone one line later, or worse, handed to the root.

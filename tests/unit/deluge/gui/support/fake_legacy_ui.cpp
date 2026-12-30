@@ -1,9 +1,9 @@
 #include "fake_legacy_ui.h"
 #include "ui/shell/profile.h"
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -61,7 +61,7 @@ bool slicer_release_saw_close = false;
 int wake_asks = 0;
 
 int32_t wake_asked_ms() {
-	return deluge::gui::ui::ShellRuntime::wakeIn().value_or(-1);
+	return deluge::app::wake_in().value_or(-1);
 }
 
 void reset() {
@@ -89,9 +89,9 @@ void reset() {
 	slice_out = false;
 	slicer_releases = 0;
 	slicer_release_saw_close = false;
-	deluge::gui::ui::ShellRuntime::cancelWake();
+	deluge::app::cancel_wake();
 	wake_asks = 0;
-	deluge::gui::ui::ShellRuntime::setWakeRequest([](uint32_t /*in_ms*/) { ++wake_asks; });
+	deluge::app::set_wake_request([](uint32_t /*in_ms*/) { ++wake_asks; });
 	// `ShellHostUI::opened()` reads `ShiftIsSticky` out of the global below, and a spec that left it
 	// set would change how a *later* example's shift tap behaves -- with the clock at 0, every tap
 	// is shorter than `hold_time_ms` and would latch. `Rig` calls this in its constructor, so an

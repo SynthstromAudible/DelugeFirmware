@@ -1,11 +1,11 @@
 #include "ports/edit_sink.h"
+#include "app/ui_host.h"
 #include "base/error.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_runtime.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
@@ -274,8 +274,8 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	    where.affect_entire && where.kit_output && request.target.whole_kit && where.clip && where.slot
 	            && where.slot->kind == project::SlotAddress::Kind::DRUM
 	        ? deluge::model::control_write_kit(*currentSong, *where.kit_output, where.clip->clip_id, write, {},
-	                                           deluge::gui::ui::userWriteWhileRecording())
-	        : deluge::model::control_write(*currentSong, write, {}, deluge::gui::ui::userWriteWhileRecording());
+	                                           deluge::app::user_write_while_recording())
+	        : deluge::model::control_write(*currentSong, write, {}, deluge::app::user_write_while_recording());
 	if (error != Error::NONE) {
 		refusals_++;
 		ui_log::info("menu write refused: param {}"_f, static_cast<unsigned>(address->id.value));
@@ -310,7 +310,7 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 	                                  .value = request.param_value,
 	                                  .source = deluge::model::ControlSource::CableMenu,
 	                                  .polarity = polarity},
-	                                 {}, deluge::gui::ui::userWriteWhileRecording())
+	                                 {}, deluge::app::user_write_while_recording())
 	    != Error::NONE) {
 		refusals_++;
 	}
@@ -347,7 +347,7 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	if (deluge::model::control_write(
 	        *currentSong, {.address = address, .value = value, .source = source},
 	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos},
-	        deluge::gui::ui::userWriteWhileRecording())
+	        deluge::app::user_write_while_recording())
 	    != Error::NONE) {
 		refusals_++;
 		return false;

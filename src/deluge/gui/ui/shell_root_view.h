@@ -21,12 +21,12 @@
 /// @brief The legacy root view: one host over whichever root scene sits at the bottom of the shared shell's stack. It
 ///        feeds the scene, ticks the shell and serves what the shell drew to legacy's renderers.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -60,7 +60,7 @@ struct RootViewTraits {
 /// @return The constant answers of the root view of @p kind.
 [[nodiscard]] RootViewTraits root_view_traits(deluge::ui::shell::SceneKind kind);
 
-/// @brief The legacy root view: whichever root scene is the root of the shared shell (`ShellRuntime`).
+/// @brief The legacy root view: whichever root scene is the root of the shared shell (`deluge::app::UiHost`).
 ///
 /// A menu the guest opens over the root goes on top of the scene, and closes back to it. While this view is the
 /// current UI it feeds the shell like the guest does; while a menu is open over it, the input the guest passes down to
@@ -71,7 +71,7 @@ struct RootViewTraits {
 class ShellRootView final {
 public:
 	/// @param runtime The shell it hosts the root scene on.
-	explicit ShellRootView(ShellRuntime& (*runtime)() = &shellRuntime) : runtime_(runtime) {}
+	explicit ShellRootView(deluge::app::UiHost& (*runtime)() = &deluge::app::ui_host) : runtime_(runtime) {}
 
 	/// @return The root scene; the view is up only while the stack has one.
 	[[nodiscard]] deluge::ui::scenes::RootScene& rootScene() const {
@@ -81,7 +81,7 @@ public:
 	/// @brief The root scene of @p kind opened as the root, on the current clip, and the view's focus taken.
 	/// @return Whether the stack took it; false for a kind with no root scene.
 	bool open(deluge::ui::shell::SceneKind kind) {
-		ShellRuntime& rt = runtime_();
+		deluge::app::UiHost& rt = runtime_();
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel())) {
 			return false;
 		}
@@ -96,7 +96,7 @@ public:
 	///        `openedInBackground`): the scene opens on the current clip at the shell's root, under what the shell
 	///        already shows, with no focus.
 	void openInBackground(deluge::ui::shell::SceneKind kind) {
-		ShellRuntime& rt = runtime_();
+		deluge::app::UiHost& rt = runtime_();
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel(), true)) {
 			return;
 		}
@@ -104,14 +104,14 @@ public:
 		refreshShellRootFacts();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 
 	void focusRegained() {
 		// The meter is not drawn until the view's next frame.
 		deluge::ports::vu_meter().reset();
 		rootScene().root_focus_regained();
-		ShellRuntime& rt = runtime_();
+		deluge::app::UiHost& rt = runtime_();
 		// The view showed whichever clip is current; undo comes back to it on another clip without opening it again.
 		(void)followCurrentClip();
 		if (rt.shell().stack().depth() > 0) {
@@ -119,7 +119,7 @@ public:
 		}
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 
 	/// @brief Opens the scene on the current clip when it is open on another: one a kit swap handed the current clip
@@ -143,7 +143,7 @@ public:
 	///        `TimelineView::initiateXScroll` and `initiateXZoom` did.
 	void navigationRestored() {
 		rootScene().navigation_restored();
-		ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 	}
 
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
@@ -161,16 +161,16 @@ public:
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH;
 		}
-		ShellRuntime& rt = runtime_();
-		const uint32_t now = rt.nowMs();
+		deluge::app::UiHost& rt = runtime_();
+		const uint32_t now = rt.now_ms();
 		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
-		rt.tick(now, Host::Root);
+		rt.tick(now, deluge::app::Host::Root);
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::ports::dispatchRootViewOpens();
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}
-		rt.rearm(now, Host::Root);
+		rt.rearm(now, deluge::app::Host::Root);
 		return ActionResult::DEALT_WITH;
 	}
 
@@ -188,9 +188,9 @@ public:
 	/// @brief A whole-screen redraw (`ports::view::redraw_screen`: a UI over the view closed, a popup ended, a mod
 	///        encoder's push): the root scene is told, and redraws on the next frame when its screen changed for it.
 	void wholeScreenRendered() {
-		if (rootScene().whole_screen_rendered(runtime_().nowMs())) {
+		if (rootScene().whole_screen_rendered(runtime_().now_ms())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-			ShellRuntime::armTickSoon();
+			deluge::app::arm_tick_soon();
 		}
 	}
 
@@ -209,14 +209,14 @@ public:
 	}
 	/// @return Whether the root scene of @p kind took the pad.
 	bool routePadToScene(deluge::ui::shell::SceneKind kind, int32_t x, int32_t y, int32_t velocity) {
-		return routeToScene(kind, padEvent(x, y, velocity));
+		return routeToScene(kind, deluge::app::pad_event(x, y, velocity));
 	}
 	/// @}
 
 private:
 	bool routeToScene(deluge::ui::shell::SceneKind kind, const deluge::ui::shell::UiEvent& event) {
 		const bool handled = deliverToScene(kind, event);
-		ShellRuntime::armTickSoon();
+		deluge::app::arm_tick_soon();
 		return handled;
 	}
 
@@ -241,16 +241,16 @@ private:
 	}
 
 	/// @return Whether this view is the current UI (nothing open over it).
-	[[nodiscard]] bool current() const { return runtime_().currentHost() == Host::Root; }
+	[[nodiscard]] bool current() const { return runtime_().current_host() == deluge::app::Host::Root; }
 
 	/// @brief @p event, which a UI names this view for, to the view's scene: through the shell's root while this view
 	///        is the root, else to the scene itself on the current clip, as `main`'s UIs drive a view by name whichever
 	///        view is the root (the preset browser's and the marker editor's clip view over the keyboard).
 	/// @return Whether the scene took it.
 	bool deliverToScene(deluge::ui::shell::SceneKind kind, const deluge::ui::shell::UiEvent& event) {
-		ShellRuntime& rt = runtime_();
-		if (rt.rootKind() == kind) {
-			return rt.shell().route_to_root(event, rt.nowMs());
+		deluge::app::UiHost& rt = runtime_();
+		if (rt.root_kind() == kind) {
+			return rt.shell().route_to_root(event, rt.now_ms());
 		}
 		deluge::ui::scenes::RootScene* const scene = deluge::ui::scenes::root_scene_of(rt.shell().stack(), kind);
 		if (currentSong == nullptr || scene == nullptr) {
@@ -262,16 +262,16 @@ private:
 		if (at != scene->clip()) {
 			scene->open(at, &currentSong->project);
 		}
-		return rt.shell().route_to(*scene, event, rt.nowMs());
+		return rt.shell().route_to(*scene, event, rt.now_ms());
 	}
 
 	/// @return The constant answers of the root view up now.
 	[[nodiscard]] RootViewTraits traits() const {
-		const std::optional<deluge::ui::shell::SceneKind> kind = runtime_().rootKind();
+		const std::optional<deluge::ui::shell::SceneKind> kind = runtime_().root_kind();
 		return kind ? root_view_traits(*kind) : RootViewTraits{.type = UIType::NONE};
 	}
 
-	ShellRuntime& (*runtime_)();
+	deluge::app::UiHost& (*runtime_)();
 };
 
 /// @brief The root view: up while the shell's stack has a root scene.
@@ -281,13 +281,13 @@ extern ShellRootView shellRootView;
 ///        own editor claims the gold knobs ahead of the shared ones.
 /// @return Whether the root scene took it.
 inline bool routeGoldTurnToRoot(int32_t which, int32_t offset) {
-	auto& rt = shellRuntime();
+	auto& rt = deluge::app::ui_host();
 	return rt.shell().route_to_root(
 	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
 		                           .encoder = which == 0 ? deluge::ui::widgets::core::EncoderRole::GoldLower
 		                                                 : deluge::ui::widgets::core::EncoderRole::GoldUpper,
 		                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
-	    rt.nowMs());
+	    rt.now_ms());
 }
 
 } // namespace deluge::gui::ui

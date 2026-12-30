@@ -14,10 +14,10 @@
 /// `ui_digest` holds the mode, the context, the press count and held auditions in the note-edit session, the UI
 /// mode's bits, the root and current UI, the interpolation and pad-selection toggles, and the lit LEDs.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_runtime.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
@@ -409,7 +409,7 @@ template <typename Lit>
 [[nodiscard]] inline std::string menu_root_text() {
 	using deluge::ui::scenes::menu::MenuScene;
 	auto& menu = deluge::ui::scenes::menu_scene();
-	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &menu) {
+	if (&deluge::app::ui_host().shell().stack().input_top() != &menu) {
 		return {};
 	}
 	const deluge::ui::scenes::menu::Node* const root = menu.state().path[0];
@@ -486,7 +486,7 @@ public:
 		counting.inner = ports.automation_arrangement;
 		ports.automation_arrangement = &counting;
 		scene().set_ports(&ports);
-		const uint32_t now = deluge::gui::ui::shellRuntime().nowMs();
+		const uint32_t now = deluge::app::ui_host().now_ms();
 		for (uint32_t ms = first_ms; ms <= last_ms; ++ms) {
 			scene().tick_at(now + ms, 1);
 		}
@@ -536,7 +536,7 @@ public:
 		if (screens_over_ && shell_over) {
 			// Legacy's frames under a UI over the view hold the view's own main pads, drawn by it alone.
 			deluge::ui::test::GridRig g;
-			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
+			g.begin_tick(deluge::app::ui_host().now_ms());
 			scene().render_grid(g.frame);
 			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
 				for (uint8_t x = 0; x < kDisplayWidth; ++x) {
@@ -551,9 +551,9 @@ public:
 			out.pads = {};
 		}
 		ViewState v{.arrangement = automation_on_arranger_view(),
-		            .root = ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost()),
-		            .current = shell_over ? ne::ui_letter(deluge::gui::ui::Host::Guest)
-		                                  : ne::ui_letter(deluge::gui::ui::shellRuntime().currentHost()),
+		            .root = ne::ui_letter(deluge::app::ui_host().root_host()),
+		            .current = shell_over ? ne::ui_letter(deluge::app::Host::Guest)
+		                                  : ne::ui_letter(deluge::app::ui_host().current_host()),
 		            .interpolation = scene().interpolation(),
 		            .pad_selection = scene().pad_selection_mode(),
 		            .menu_view = automation_on_menu_view()};
@@ -569,7 +569,7 @@ public:
 private:
 	/// @brief The popups the shared shell put up over the view recorded and taken down.
 	void take_shell_popups() {
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
 			popups().shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
 			stack.pop(deluge::ui::shell::SceneKind::Popup);
@@ -578,7 +578,7 @@ private:
 
 	/// @brief Whether the shared shell holds a scene over the view's own as the one input goes to.
 	[[nodiscard]] static bool shell_holds_over_view() {
-		return deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
+		return deluge::app::ui_host().shell().stack().has_input_scene_above_root();
 	}
 
 	/// @brief The owned LEDs as the board shows them: `*` for a blink, `1` for lit.

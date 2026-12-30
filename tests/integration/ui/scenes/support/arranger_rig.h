@@ -49,10 +49,10 @@
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
+#include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -275,15 +275,15 @@ inline void settle_loads() {
 /// @brief The view: the root and current UI (`ui_letter`, `p` the performance view, `a` the arranger), the animation
 ///        under way (`spec::transition_name`, `-` for none) and the current clip's id.
 [[nodiscard]] inline std::string view_digest() {
-	const auto letter = [](std::optional<deluge::gui::ui::Host> ui) {
+	const auto letter = [](std::optional<deluge::app::Host> ui) {
 		return deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)
 		           ? 'p'
 				   : note_edit::ui_letter(ui);
 	};
 	const std::string_view anim = deluge::ui::scenes::spec::transition_name(deluge::gui::clip_transition_hold());
 	const Clip* const clip = currentSong->getCurrentClip();
-	return std::format("root={} ui={} anim={} clip={}", letter(deluge::gui::ui::shellRuntime().rootHost()),
-	                   letter(deluge::gui::ui::shellRuntime().currentHost()), anim,
+	return std::format("root={} ui={} anim={} clip={}", letter(deluge::app::ui_host().root_host()),
+	                   letter(deluge::app::ui_host().current_host()), anim,
 	                   clip != nullptr ? std::format("c{}", clip->id()) : std::string{"-"});
 }
 
@@ -521,16 +521,16 @@ inline void run_timers_until(uint32_t now) {
 class ShimSide final : public diff::Side {
 public:
 	explicit ShimSide(Rig& rig)
-	    : rig_(rig), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()),
+	    : rig_(rig), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()),
 	      flash_cursor_(FlashStorage::flashCursor) {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
 	~ShimSide() override {
 		Rig::stop();
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		deluge::ui::scenes::arranger::arranger_scene().reset();
@@ -558,18 +558,18 @@ public:
 	[[nodiscard]] spec::PopupCapture& popups() { return popups_; }
 
 	void enter() override {
-		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
+		deluge::app::ui_host().shell().discard_pending_input();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		deluge::gui::ui::ShellRuntime::cancelWake();
+		deluge::app::cancel_wake();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
 		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		deluge::ui::scenes::menu_scene().reset_process_state();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
@@ -680,7 +680,7 @@ public:
 		if (deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kArranger) && !animating) {
 			return;
 		}
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::wireShellGuestServices();
@@ -691,9 +691,7 @@ private:
 	/// @brief The root this side drives.
 	[[nodiscard]] static deluge::gui::ui::ShellRootView& root() { return deluge::gui::ui::shellRootView; }
 	/// @brief Whether @p ui draws through the shell: the guest, a hosted root, the arranger's.
-	[[nodiscard]] static bool shell_drawn(std::optional<deluge::gui::ui::Host> ui) {
-		return note_edit::shell_drawn(ui);
-	}
+	[[nodiscard]] static bool shell_drawn(std::optional<deluge::app::Host> ui) { return note_edit::shell_drawn(ui); }
 
 	static constexpr uint32_t kSamplesPerMs = 44;
 
@@ -704,7 +702,7 @@ private:
 	///        root opens a press asked for.
 	static void settle_ui() {
 		for (int32_t i = 0; i < 4; ++i) {
-			const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
+			const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)
 			    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
@@ -712,8 +710,7 @@ private:
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
-			if (deluge::gui::ui::shellRuntime().currentHost() == ui
-			    && deluge::ui::scenes::spec::app_root_kind() == root) {
+			if (deluge::app::ui_host().current_host() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
 				break;
 			}
 		}
