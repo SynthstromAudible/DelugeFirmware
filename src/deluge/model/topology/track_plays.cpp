@@ -26,6 +26,7 @@
 #include "model/topology/drum_plays.h"
 #include "model/topology/output_plays.h"
 #include "model/topology/track_table.h"
+#include "modulation/arpeggiator.h"
 #include "processing/audio_output.h"
 #include "project/cv_mode.h"
 #include "project/doc_drum.h"
@@ -121,15 +122,24 @@ OutputPlays plays_from_records(::Song& song, const ::Output& output) {
 	return plays;
 }
 
+ArpeggiatorSettings recorded_arp(const ::Drum& drum) {
+	ArpeggiatorSettings arp = new_row_arp(drum.type);
+	const project::DocDrum* record = drum.doc();
+	if (record != nullptr && record->arp) {
+		bridge::applyArpRecord(arp, *record->arp, drum.type != DrumType::SOUND);
+	}
+	return arp;
+}
+
 DrumPlays plays_from_records(const ::Drum& drum) {
 	DrumPlays plays;
 	const project::DocDrum* record = drum.doc();
-	ArpeggiatorSettings arp = new_row_arp(drum.type);
+	const ArpeggiatorSettings arp = recorded_arp(drum);
 	if (record != nullptr) {
 		plays.channel = record->identity->channel;
 		plays.note = record->identity->note;
-		if (record->arp) {
-			bridge::applyArpRecord(arp, *record->arp, drum.type != DrumType::SOUND);
+		if (record->arp && record->arp->generated) {
+			plays.generated = static_cast<const ArpGeneratedState&>(arp);
 		}
 	}
 	plays.arp = arp;

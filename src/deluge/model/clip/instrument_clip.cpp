@@ -4369,7 +4369,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 					if (error != Error::NONE) {
 						return error;
 					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
+					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->recordedArp().host_values);
 				}
 			}
 			// Otherwise the file named the drum by its id
@@ -4451,7 +4451,7 @@ haveNoDrum:
 					if (error != Error::NONE) {
 						return error;
 					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
+					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->recordedArp().host_values);
 				}
 			}
 			noteRowCount++;

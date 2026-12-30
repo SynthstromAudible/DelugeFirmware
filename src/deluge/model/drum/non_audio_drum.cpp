@@ -104,7 +104,7 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 
 void NonAudioDrum::writeArpeggiatorToFile(Serializer& writer) {
 	writer.writeOpeningTagBeginning("arpeggiator");
-	deluge::bridge::writeArpAttributes(writer, arpSettings, doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr,
+	deluge::bridge::writeArpAttributes(writer, arpAsSaved(), doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr,
 	                                   true, std::nullopt);
 	writer.closeTag();
 }
@@ -116,19 +116,25 @@ bool NonAudioDrum::readDrumTagFromFile(Deserializer& reader, char const* tagName
 		reader.exitTag("channel");
 	}
 	else if (!strcmp(tagName, "arpeggiator")) {
+		// A bound drum's arp is the render's: the read starts from the arp as saved (its record, and what it generated:
+		// a file may hold some of that alone) and goes to the record, which the take
+		// brings to the arp. An unbound drum's arp holds what is read until its adoption records it.
+		const bool bound = doc() != nullptr;
+		ArpeggiatorSettings read = bound ? arpAsSaved() : ArpeggiatorSettings{ArpeggiatorSettings::UndrawnPattern{}};
+		ArpeggiatorSettings& arp = bound ? read : arpSettings;
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
-			bool readAndExited = arpSettings.readCommonTagsFromFile(reader, tagName, nullptr);
+			bool readAndExited = arp.readCommonTagsFromFile(reader, tagName, nullptr);
 			if (!readAndExited) {
-				readAndExited = arpSettings.readNonAudioTagsFromFile(reader, tagName);
+				readAndExited = arp.readNonAudioTagsFromFile(reader, tagName);
 			}
 			if (!readAndExited) {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.match('}'); // End arpeggiator value object.
-		if (doc() != nullptr) {
-			writeDoc()->arp.write() = deluge::bridge::arpRecordOf(arpSettings, true);
+		if (bound) {
+			writeDoc()->arp.write() = deluge::bridge::arpRecordOf(read, true);
 		}
 	}
 	else if (Drum::readDrumTagFromFile(reader, tagName)) {}

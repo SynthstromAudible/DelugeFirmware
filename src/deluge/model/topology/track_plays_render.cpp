@@ -16,12 +16,22 @@
  */
 #include "model/drum/drum.h"
 #include "model/output.h"
+#include "model/topology/drum_plays.h"
 #include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
+#include "modulation/arpeggiator.h"
 
 import std.compat;
 
 namespace deluge::model {
+
+namespace {
+/// Whether a change from @p was to @p now restarts the arp (Kate, 2026-12-29: whenever these fields change).
+bool restarts(const ArpSettings& was, const ArpSettings& now) noexcept {
+	return was.preset != now.preset || was.octaveMode != now.octaveMode || was.noteMode != now.noteMode
+	       || was.chordTypeIndex != now.chordTypeIndex;
+}
+} // namespace
 
 // In SRAM with the render's code (not in sdram_sources.txt): the take runs it at the top of a block
 void apply_plays(const TrackTable& table) noexcept {
@@ -34,3 +44,21 @@ void apply_plays(const TrackTable& table) noexcept {
 }
 
 } // namespace deluge::model
+
+// In SRAM with the render's code: apply_plays runs it
+void Drum::playFrom(const deluge::model::DrumPlays& plays) noexcept {
+	ArpSettings& settings = arpSettings;
+	if (!(settings == plays.arp)) {
+		if (deluge::model::restarts(settings, plays.arp)) {
+			arpSettings.flagForceArpRestart = true;
+		}
+		settings = plays.arp;
+	}
+	if (plays.generated != played_.generated && plays.generated) {
+		static_cast<ArpGeneratedState&>(arpSettings) = *plays.generated;
+	}
+	played_ = plays;
+#ifdef DELUGE_HOST
+	playsSeeded_ = true;
+#endif
+}

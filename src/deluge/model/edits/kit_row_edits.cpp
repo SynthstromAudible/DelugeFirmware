@@ -224,7 +224,7 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 		ctx.model.drum_structure
 		    .write(std::to_underlying(id_), deluge::edits::sink<deluge::project::DrumRecords>(ctx.model))
 		    ->arp.write()
-		    ->generated = bridge::generatedOf(drum->arpSettings);
+		    ->generated = bridge::generatedOf(drum->arpAsSaved());
 	}
 	writes::remove_kit_row(ctx, *kit, id_);
 	return Inverse{};
@@ -335,7 +335,7 @@ std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 		ctx.model.drum_structure
 		    .write(std::to_underlying(*replaces_), deluge::edits::sink<deluge::project::DrumRecords>(ctx.model))
 		    ->arp.write()
-		    ->generated = bridge::generatedOf(old->arpSettings);
+		    ->generated = bridge::generatedOf(old->arpAsSaved());
 	}
 	writes::remove_kit_row(ctx, *kit, *replaces_);
 	// The kit's rows come back by the step's versions; its clips' rows' links by this

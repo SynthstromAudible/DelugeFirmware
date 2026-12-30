@@ -2,6 +2,7 @@
 // sound, MIDI and gate alike, whose row's conditions hold in its own lane; for the kit arp, a sound drum only where it
 // can hold note tails. The kit clip's own arp is left alone.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -12,6 +13,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/track_plays.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
@@ -83,7 +85,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 			expect(lane(l, *drum, "arpeggiator/numOctaves")).to_equal("3");
 		}
 		expect(lane(l, *l.gate, "arpeggiator/numOctaves")).not_().to_equal("3");
-		expect(static_cast<int>(l.midi->arpSettings.numOctaves)).to_equal(3);
+		expect(static_cast<int>(l.midi->recordedArp().numOctaves)).to_equal(3); // what the render plays from the take
 		expect(kit_clip(l, "arpeggiator/numOctaves")).to_equal(clip_before);
 	});
 
@@ -125,15 +127,16 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 		expect(lane(l, *l.midi, "arpeggiator/numOctaves")).to_equal(before);
 	});
 
-	it("seeds each lane's record from its drum's arp before writing", _ {
+	it("seeds each lane's record with the arp its row plays before writing", _ {
 		Lanes l;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			l.midi->writeDoc()->arp.write().reset();
 		}
-		l.midi->arpSettings.numOctaves = 5;
+		l.midi->arpSettings.numOctaves = 5; // the render's working arp, which no seed reads
 		(void)apply(l, "arpeggiator/stepRepeat", Value::make_integer(2));
-		expect(lane(l, *l.midi, "arpeggiator/numOctaves")).to_equal("5");
+		expect(lane(l, *l.midi, "arpeggiator/numOctaves"))
+		    .to_equal(std::to_string(deluge::model::new_row_arp(DrumType::MIDI).numOctaves));
 	});
 });
 

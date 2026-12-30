@@ -717,7 +717,7 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 	    lane != nullptr && address.group == project::SettingGroupId::LANE_ARP) {
 		::Drum* drum = drumWithId(song, lane->drum_id);
 		if (drum != nullptr && drum->doc() != nullptr) {
-			seedArpRecord(drum->writeDoc()->arp.write(), drum->arpSettings, drum->type != DrumType::SOUND);
+			seedArpRecord(drum->writeDoc()->arp.write(), drum->recordedArp(), drum->type != DrumType::SOUND);
 		}
 		return;
 	}
@@ -955,7 +955,14 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 			return Error::UNSPECIFIED;
 		}
 		auto* kit = static_cast<::Kit*>(findOutput(song, lane.kit_id));
-		return applyArpSetting(drum->arpSettings, {.drum = drum, .kit = kit}, song, path, *value);
+		// The row's arp is the render's, which takes the record at the take: the engine follows here only in the
+		// silence of a mode turned on or off, which the setting applied to a copy of the arp as played gives.
+		ArpeggiatorSettings played{ArpeggiatorSettings::UndrawnPattern{}};
+		{
+			const AudioExcludedSection section; // the render's arp
+			static_cast<ArpSettings&>(played) = drum->arpSettings;
+		}
+		return applyArpSetting(played, {.drum = drum, .kit = kit}, song, path, *value);
 	}
 	case SettingGroupId::SOUND_ROUTING: {
 		// A bound sound plays its record's routing: projecting is setting the runtime's copies from it.
@@ -1089,6 +1096,7 @@ std::optional<Value> engineAudioClipValue(::AudioClip& clip, std::string_view pa
 std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddress& address, std::string_view path) {
 	if (address.group == SettingGroupId::CLIP_ARP || address.group == SettingGroupId::LANE_ARP) {
 		::ArpeggiatorSettings* arp = nullptr;
+		std::optional<::ArpeggiatorSettings> recorded;
 		ArpOwner owner;
 		if (address.group == SettingGroupId::CLIP_ARP) {
 			owner.clip = static_cast<::InstrumentClip*>(
@@ -1098,7 +1106,10 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		else {
 			const auto& lane = std::get<project::LaneAddress>(address.owner);
 			owner.drum = findDrum(song, lane.kit_id, lane.drum_id);
-			arp = owner.drum != nullptr ? &owner.drum->arpSettings : nullptr;
+			if (owner.drum != nullptr) {
+				recorded = owner.drum->recordedArp(); // the row's arp as the render plays it from the take
+				arp = &*recorded;
+			}
 		}
 		const bool host = plugin::find_setting(plugin::kArpHostRows, path) != nullptr;
 		if (arp == nullptr || (host && !arpHostValuesAreSettings(owner))) {

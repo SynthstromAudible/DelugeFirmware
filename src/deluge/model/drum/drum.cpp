@@ -16,6 +16,7 @@
  */
 
 #include "model/drum/drum.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "io/midi/learned_midi.h"
 #include "io/midi/ui_receivers.h"
 #include "libdeluge/system.h"
@@ -31,6 +32,7 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/track_plays.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
 #include "project/capture_stores.h"
@@ -214,4 +216,24 @@ void Drum::setId(uint32_t id) {
 		deluge::bridge::mark_topology_dirty();
 	}
 	id_ = id;
+}
+
+PLACE_SDRAM_TEXT ArpGeneratedState Drum::arpGeneratedAsPlayed() const {
+	const AudioExcludedSection section; // the render's arp generates as it plays
+	return static_cast<const ArpGeneratedState&>(arpSettings);
+}
+
+PLACE_SDRAM_TEXT ArpeggiatorSettings Drum::recordedArp() const {
+	if (doc() == nullptr) {
+		return arpSettings; // the holder of a drum not yet bound, which the render does not reach
+	}
+	return deluge::model::recorded_arp(*this);
+}
+
+PLACE_SDRAM_TEXT ArpeggiatorSettings Drum::arpAsSaved() const {
+	ArpeggiatorSettings arp = recordedArp();
+	if (doc() != nullptr) {
+		static_cast<ArpGeneratedState&>(arp) = arpGeneratedAsPlayed();
+	}
+	return arp;
 }

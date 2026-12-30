@@ -170,13 +170,21 @@ public:
 	/// @return The drum's record, to write. Precondition: bound, with an id.
 	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocDrum> writeDoc();
 	/// @brief [audio], or [interaction] with the render held off: the render plays @p plays from here on, as the track
-	///        table it takes publishes them (model::apply_plays).
-	void playFrom(const deluge::model::DrumPlays& plays) noexcept {
-		played_ = plays;
-#ifdef DELUGE_HOST
-		playsSeeded_ = true;
-#endif
-	}
+	///        table it takes publishes them (model::apply_plays). The arp, the render's working object, takes the
+	///        plays' settings where they differ, and restarts when its preset, octave mode, note mode or chord type
+	///        changed; it takes what the record holds of what it generated when that changed since the last plays,
+	///        and otherwise keeps what it generates.
+	void playFrom(const deluge::model::DrumPlays& plays) noexcept;
+	/// @return [interaction] What the drum's arp generated as it plays (its randomizer's locked values and its note
+	///         pattern), copied with the render held off.
+	[[nodiscard]] ArpGeneratedState arpGeneratedAsPlayed() const;
+	/// @return [interaction] The arp's settings as an off-render read takes them: its record's (model::recorded_arp),
+	///         or, for a drum not yet bound, the arp itself, which holds what a load read until the drum is adopted
+	///         (the render reaches no unbound drum).
+	[[nodiscard]] ArpeggiatorSettings recordedArp() const;
+	/// @return [interaction] The arp a save writes: its settings as recordedArp(), and what it generated as it played
+	///         (arpGeneratedAsPlayed()).
+	[[nodiscard]] ArpeggiatorSettings arpAsSaved() const;
 	/// @return [audio] What the render plays from this drum: the plays the last table it took carried, or its seed.
 	[[nodiscard]] const deluge::model::DrumPlays& played() const noexcept {
 #ifdef DELUGE_HOST

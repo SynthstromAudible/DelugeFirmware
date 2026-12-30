@@ -30,13 +30,18 @@ void note_plays_unseeded() noexcept;
 
 namespace deluge::model {
 
-/// @brief What the render plays from one kit row: its MIDI or gate channel, its MIDI note and its arp's settings.
+/// @brief What the render plays from one kit row: its MIDI or gate channel, its MIDI note, its arp's settings and what
+///        its record holds of what the arp generated.
 struct DrumPlays {
 	uint8_t channel{0}; ///< A MIDI or gate row's.
 	uint8_t note{0};    ///< A MIDI row's.
 	/// The arp's settings. A sound row's host values are not what it plays (its arp values are its ArpParamSet's):
 	/// they hold the defaults here and in the engine alike.
 	ArpSettings arp;
+	/// What the record holds of what the arp generated (a file's locked values and note pattern, or what a removed
+	/// row's arp had generated), when it holds that. The render's arp takes it when it changes (Drum::playFrom), and
+	/// generates on from there.
+	std::optional<ArpGeneratedState> generated;
 
 	bool operator==(const DrumPlays&) const = default;
 };

@@ -40,6 +40,11 @@ namespace deluge::model {
 /// @param drum A kit row bound to its record.
 [[nodiscard]] DrumPlays plays_from_records(const ::Drum& drum);
 
+/// @brief [interaction] The arp @p drum's record holds, on the arp a row of its type starts with (new_row_arp): what
+///        the render plays from the drum's next take, and what an off-render read of its arp's settings reads.
+/// @param drum A kit row bound to its record.
+[[nodiscard]] ArpeggiatorSettings recorded_arp(const ::Drum& drum);
+
 /// @brief [interaction] The arp a new kit row of @p type plays before anything is written to it: the arp its type
 ///        constructs (a gate row's kGateRowArpOctaves), whose sync level follows the song being loaded, else the
 ///        current song (the ArpeggiatorSettings constructor). It draws no note pattern: building plays leaves the

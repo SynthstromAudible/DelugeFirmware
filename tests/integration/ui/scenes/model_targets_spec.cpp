@@ -5,6 +5,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/topology/track_plays.h"
 #include "modulation/params/param.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
@@ -199,7 +200,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		write(ctx, SettingGroupId::CLIP_ARP, "arpeggiator/numOctaves", 4);
 		expect(recorded(*f.song, {SettingGroupId::LANE_ARP, *ctx.addresses.lane}, "arpeggiator/numOctaves"))
 		    .to_equal(stored_text(SettingGroupId::LANE_ARP, "arpeggiator/numOctaves", 4));
-		expect(static_cast<int32_t>(drum->arpSettings.numOctaves))
+		expect(static_cast<int32_t>(drum->recordedArp().numOctaves)) // what the render plays from the take
 		    .to_equal(std::stoi(stored_text(SettingGroupId::LANE_ARP, "arpeggiator/numOctaves", 4)));
 		expect(recorded(*f.song, {SettingGroupId::CLIP_ARP, *ctx.addresses.clip}, "arpeggiator/numOctaves"))
 		    .to_equal(kit_before);
@@ -219,18 +220,18 @@ describe model_targets("a model target's write reaches the record its menu names
 		}
 	});
 
-	it("seeds a lane's arp record from its drum before writing one of its settings", _ {
+	it("seeds a lane's arp record with the arp its row plays before writing one of its settings", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		auto* drum = spec::add_drum<MIDIDrum>(f);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			drum->writeDoc()->arp.write().reset(); // as a lane the song never recorded an arp for
 		}
-		drum->arpSettings.numOctaves = 3;
+		drum->arpSettings.numOctaves = 3; // the render's working arp, which no seed reads
 		const MenuContext ctx = clip_root(*f.song, f.clip);
 		write(ctx, SettingGroupId::CLIP_ARP, "arpeggiator/stepRepeat", 2);
 		expect(recorded(*f.song, {SettingGroupId::LANE_ARP, *ctx.addresses.lane}, "arpeggiator/numOctaves"))
-		    .to_equal("3");
+		    .to_equal(std::to_string(deluge::model::new_row_arp(DrumType::MIDI).numOctaves));
 	});
 
 	it("answers a clip's played bend ranges, a kit row's note tails and an arp's preset as the engine holds them", _ {

@@ -6,6 +6,7 @@
 #include "memory/heaps.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/arp_setting_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/instrument/cv_instrument.h"
@@ -22,6 +23,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/arp_record.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
 #include "project/cv_mode.h"
@@ -50,6 +52,7 @@ namespace spec = deluge::ui::scenes::spec;
 using deluge::model::audit_plays;
 using deluge::model::plays_from_engine;
 using deluge::model::plays_from_records;
+using deluge::serialization::Value;
 
 /// @brief The fields @p song's audit finds the records would play otherwise, as "owner:field".
 std::vector<std::string> mismatches(Song& song) {
@@ -510,6 +513,94 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		// channel's note on: the take does as next does
 		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "81"});
 	});
+	it("plays a kit row's arp setting from the take", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		const ArpMode old = gate->arpSettings.mode;
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/arpMode", Value::make_text("arp"));
+		pass(*f.song);
+		const ArpMode before = gate->arpSettings.mode;
+		take(*f.song);
+		expect(std::tuple{before, gate->arpSettings.mode}).to_equal(std::tuple{old, ArpMode::ARP});
+	});
+
+	it("restarts a kit row's arp once when a restart field changes", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		gate->arpSettings.flagForceArpRestart = false;
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/octaveMode", Value::make_text("down"));
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/numOctaves", Value::make_integer(3));
+		pass(*f.song);
+		take(*f.song);
+		const bool restarted = gate->arpSettings.flagForceArpRestart;
+		gate->arpSettings.flagForceArpRestart = false;
+		pass(*f.song);
+		take(*f.song);
+		expect(std::tuple{restarted, gate->arpSettings.flagForceArpRestart}).to_equal(std::tuple{true, false});
+	});
+
+	it("restarts nothing for a change of a field that asks none", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		gate->arpSettings.flagForceArpRestart = false;
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/numOctaves", Value::make_integer(3));
+		pass(*f.song);
+		take(*f.song);
+		expect(std::tuple{gate->arpSettings.numOctaves, gate->arpSettings.flagForceArpRestart})
+		    .to_equal(std::tuple{uint8_t{3}, false});
+	});
+
+	it("keeps what the render's arp generated across a settings take", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		gate->arpSettings.lockedNoteProbabilityValues[0] = 11; // the render's arp, as it generates
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/numOctaves", Value::make_integer(3));
+		pass(*f.song);
+		take(*f.song);
+		expect(std::tuple{gate->arpSettings.numOctaves, gate->arpSettings.lockedNoteProbabilityValues[0]})
+		    .to_equal(std::tuple{uint8_t{3}, int8_t{11}});
+	});
+
+	it("brings a record's generated values to the working arp at the take", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		const int8_t prior = gate->arpSettings.notePattern[0];
+		const int8_t wanted = prior == 3 ? int8_t{4} : int8_t{3};
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			std::optional<deluge::project::ArpRecord>& arp = gate->writeDoc()->arp.write();
+			if (!arp) {
+				arp.emplace();
+			}
+			deluge::project::ArpGenerated generated;
+			generated.note_pattern[0] = wanted;
+			arp->generated = generated;
+		}
+		pass(*f.song);
+		const int8_t before = gate->arpSettings.notePattern[0];
+		take(*f.song);
+		expect(std::tuple{before, gate->arpSettings.notePattern[0]}).to_equal(std::tuple{prior, wanted});
+	});
+
+	it("saves what the kit row's arp generated as it played", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		gate->arpSettings.lockedNoteProbabilityValues[0] = 13; // the render's arp, as it generates
+		expect(gate->arpGeneratedAsPlayed().lockedNoteProbabilityValues[0]).to_equal(int8_t{13});
+	});
+
 	it("reads a loaded MIDI track's settings from its record", _ {
 		Song* const before = currentSong;
 		Song* song = spec::load_song(midi_song_xml(R"(<polyToMonoConversion aftertouch="0" mpe="0" yCC="1" />)"));
