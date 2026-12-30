@@ -77,7 +77,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 		// A row of a list the render plays only as published: its set rides the table, and outlives it (retire_set)
 		ParamCollection* expression = nullptr;
 		if (!clip.render_needs_row_list()) {
-			expression = const_cast<NoteRow*>(row)->paramManager.getExpressionParamSet();
+			expression = const_cast<NoteRow*>(row)->params().getExpressionParamSet();
 			if (expression != nullptr) {
 				expression->mark_row_tabled(owner);
 			}
@@ -275,7 +275,7 @@ void RowPublishing::mark_set_changes(::Song& song) {
 				continue; // a row the table has yet to hold: marked when made
 			}
 			at = static_cast<std::size_t>(it - entries.begin()) + 1;
-			if (it->expression != row.paramManager.getExpressionParamSet()) {
+			if (it->expression != row.params().getExpressionParamSet()) {
 				mark(clip_id_of(clip), *id);
 			}
 		}

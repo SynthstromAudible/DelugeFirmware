@@ -345,7 +345,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		spec::SongFixture f = spec::make_synth_song();
 		for (const int32_t y : {60, 62}) {
 			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
-			static_cast<void>(row_of(f, *f.clip, y)->paramManager.getOrCreateExpressionParamSet());
+			static_cast<void>(row_of(f, *f.clip, y)->params().getOrCreateExpressionParamSet());
 		}
 		settled(f);
 		deluge::players::ActiveClipSets& sets = static_cast<Instrument*>(f.clip->output)->active_sets();

@@ -405,7 +405,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			spec::make_current(previous);
 			return;
 		}
-		const ParamCollection& row_set = *row->paramManager.getPatchedParamSet();
+		const ParamCollection& row_set = *row->params().getPatchedParamSet();
 		// A drum's filter starts open, at the top: lowered first, so a move up shows
 		const int32_t drum_low = kit.song->project.baselines.param(drum_owner, ip::kLpfFrequency) - (1 << 24);
 		{

@@ -304,7 +304,7 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		NoteRow* row = f.clip->getNoteRowForDrum(drum);
 		std::string first;
 		const int32_t found = disagreements_everywhere(
-		    *drum, *f.song, row->paramManager,
+		    *drum, *f.song, row->params(),
 		    deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, true, first);
 		expect(first).to_equal(std::string{});
 		expect(found).to_equal(0);

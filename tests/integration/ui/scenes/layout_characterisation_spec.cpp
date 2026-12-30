@@ -251,7 +251,7 @@ void expect_synth_layout(auto& self, spec::SongFixture& f, const Layout& want) {
 void expect_row_layout(auto& self, spec::SongFixture& f, SoundDrum& drum, const Layout& want) {
 	NoteRow* row = f.clip->getNoteRowForDrum(&drum);
 	expect_layout(
-	    self, drum, f.song, [&] { drum.writeToFileAsInstrument(false, row != nullptr ? &row->paramManager : nullptr); },
+	    self, drum, f.song, [&] { drum.writeToFileAsInstrument(false, row != nullptr ? &row->params() : nullptr); },
 	    want);
 }
 
@@ -631,7 +631,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			// them, so it zeroes nothing; without a clip it runs
 			// `Sound::ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails`, which zeroes a pitch
 			// adjust no knob names. The pitch adjust on mod button 6 is what keeps a sample row's from being zeroed.
-			PatchedParamSet* patched = row->paramManager.getPatchedParamSet();
+			PatchedParamSet* patched = row->params().getPatchedParamSet();
 			const auto seed = [&] {
 				for (const int32_t p : {params::LOCAL_PITCH_ADJUST, params::LOCAL_OSC_A_PITCH_ADJUST}) {
 					patched->params[p].setBase(*patched->docForParam(p), patched->baselineOf(p), 1 << 26);
@@ -644,7 +644,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			kit->setupPatching(setupModelStackWithTimelineCounter(patch_memory, f.song, f.clip));
 			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
 			expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(1 << 26);
-			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->paramManager, f.song);
+			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->params(), f.song);
 			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
 			expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(0);
 
@@ -652,7 +652,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			set_pair(self, *drum, *f.song, 6, unpatched_knob(params::UNPATCHED_PORTAMENTO),
 			         unpatched_knob(params::UNPATCHED_STUTTER_RATE));
 			seed();
-			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->paramManager, f.song);
+			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->params(), f.song);
 			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(0);
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
@@ -669,7 +669,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			spec::SongFixture f;
 			MIDIDrum* drum = kit_with_drum<MIDIDrum>(f);
 			NoteRow* row = f.clip->getNoteRowForDrum(drum);
-			expect_no_knobs(self, f, row != nullptr ? &row->paramManager : nullptr);
+			expect_no_knobs(self, f, row != nullptr ? &row->params() : nullptr);
 
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
@@ -694,7 +694,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			spec::SongFixture f;
 			GateDrum* drum = kit_with_drum<GateDrum>(f);
 			NoteRow* row = f.clip->getNoteRowForDrum(drum);
-			expect_no_knobs(self, f, row != nullptr ? &row->paramManager : nullptr);
+			expect_no_knobs(self, f, row != nullptr ? &row->params() : nullptr);
 
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);

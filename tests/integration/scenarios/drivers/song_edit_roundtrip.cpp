@@ -748,13 +748,13 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 					for (int32_t n = 0; n < std::ssize(ic->noteRows); n++) {
 						NoteRow& nr = ic->noteRows[n];
 						if (nr.drum != nullptr && nr.drum->type == DrumType::SOUND
-						    && nr.paramManager.containsAnyMainParamCollections()) {
+						    && nr.params().containsAnyMainParamCollections()) {
 							drumSeen++; // a SoundDrum row binds unpatched + patched
-							drumBound += bothBound(nr.paramManager) ? 1 : 0;
-							drumScalarOk += bothScalarOk(nr.paramManager) ? 1 : 0;
+							drumBound += bothBound(nr.params()) ? 1 : 0;
+							drumScalarOk += bothScalarOk(nr.params()) ? 1 : 0;
 							if (nr.drum->id()) {
 								drumIdSeen++;
-								ParamSet* du = nr.paramManager.getUnpatchedParamSet();
+								ParamSet* du = nr.params().getUnpatchedParamSet();
 								deluge::project::ParamAddress addr = deluge::bridge::addressOf(
 								    deluge::project::OwnerId::drum(*nr.drum->id()), du->getParamKind(), 0, clip->id());
 								drumIdOk +=
@@ -762,10 +762,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 								        ? 1
 										: 0;
 							}
-							if (nr.paramManager.getPatchCableSet()->numPatchCables > 0) {
+							if (nr.params().getPatchCableSet()->numPatchCables > 0) {
 								cableSeen++; // ...and its patch cables
-								cableBound += cablesBound(nr.paramManager) ? 1 : 0;
-								cableScalarOkCount += cableScalarOk(nr.paramManager) ? 1 : 0;
+								cableBound += cablesBound(nr.params()) ? 1 : 0;
+								cableScalarOkCount += cableScalarOk(nr.params()) ? 1 : 0;
 							}
 						}
 					}
@@ -1203,7 +1203,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				for (int32_t n = 0; n < std::ssize(ic->noteRows); n++) {
 					NoteRow& nr = ic->noteRows[n];
 					if (nr.drum == nullptr || nr.drum->type != DrumType::SOUND
-					    || !nr.paramManager.containsAnyMainParamCollections()) {
+					    || !nr.params().containsAnyMainParamCollections()) {
 						continue;
 					}
 					drumRows++;
@@ -1212,7 +1212,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 						const deluge::project::DocParamManager* mgr =
 						    reloaded->project.backed_params.find(deluge::project::OwnerId::drum(*drumId), *clipId);
 						if (mgr != nullptr && unpatchedStore(*mgr)
-						    && nr.paramManager.getUnpatchedParamSet()->domStore() == &*unpatchedStore(*mgr)) {
+						    && nr.params().getUnpatchedParamSet()->domStore() == &*unpatchedStore(*mgr)) {
 							treeResident++;
 						}
 					}
@@ -1266,7 +1266,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 							continue;
 						}
 						if (std::optional<uint32_t> drumId = nr.drum->id()) {
-							checkExpression(nr.paramManager, deluge::project::OwnerId::drum(*drumId), clipId);
+							checkExpression(nr.params(), deluge::project::OwnerId::drum(*drumId), clipId);
 						}
 					}
 				}
@@ -1316,14 +1316,14 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				for (int32_t n = 0; n < std::ssize(ic->noteRows); n++) {
 					NoteRow& nr = ic->noteRows[n];
 					if (nr.drum == nullptr || nr.drum->type != DrumType::SOUND
-					    || !nr.paramManager.containsAnyMainParamCollections()) {
+					    || !nr.params().containsAnyMainParamCollections()) {
 						continue;
 					}
 					alignas(ModelStackWithAutoParam) char dbuf[MODEL_STACK_MAX_SIZE]{};
 					ModelStackWithThreeMainThings* dm3 = setupModelStackWithThreeMainThingsIncludingNoteRow(
 					    dbuf, reloaded, clip, n, &nr, deluge::model::owner_of(*static_cast<SoundDrum*>(nr.drum)),
-					    &nr.paramManager);
-					if (!consistent(nr.paramManager, dm3->getUnpatchedAutoParamFromId(0))) {
+					    &nr.params());
+					if (!consistent(nr.params(), dm3->getUnpatchedAutoParamFromId(0))) {
 						std::fprintf(io.err, "S3g FAIL: drum doc() != bound store (misclassified as kit-level)\n");
 						return 3;
 					}
@@ -1385,7 +1385,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 							continue;
 						}
 						if (std::optional<uint32_t> drumId = nr.drum->id()) {
-							checkCables(nr.paramManager, deluge::project::OwnerId::drum(*drumId), clipId);
+							checkCables(nr.params(), deluge::project::OwnerId::drum(*drumId), clipId);
 						}
 					}
 				}

@@ -1043,7 +1043,7 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->params())
 	        ->getPatchedAutoParamFromId(id);
 	deluge::edits::Context context{*currentSong, currentSong->project};
 	deluge::edits::SetParamValue edit{
@@ -1052,7 +1052,7 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	const bool applied = deluge::edits::apply(context, edit) == Error::NONE;
 	g_knobsApplied += applied ? 1 : 0;
 	// The turn reaches the row's player at once: what it plays now
-	const std::optional<int32_t> played = deluge::players::playingValue(*row->paramManager.getPatchedParamSet(), id);
+	const std::optional<int32_t> played = deluge::players::playingValue(*row->params().getPatchedParamSet(), id);
 	printf("RS-KNOB block=%llu param=%d value=%d row=1 applied=%d played=%d\n", static_cast<unsigned long long>(block),
 	       id, turn.value, applied ? 1 : 0, played.value_or(-1));
 }
@@ -1102,7 +1102,7 @@ void editSource(uint64_t block) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->params())
 	        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 	const int32_t eighth = clip->loopLength() / 8;
 	deluge::edits::Context context{*currentSong, currentSong->project};
@@ -1128,7 +1128,7 @@ void forEachCollection(Clip& clip, Visit visit) {
 		auto& instrumentClip = static_cast<InstrumentClip&>(clip);
 		int32_t r = 0;
 		for (NoteRow& row : instrumentClip.noteRows) {
-			visitManager(row.paramManager, r++);
+			visitManager(row.params(), r++);
 		}
 	}
 }
@@ -1174,7 +1174,7 @@ void forEachPairedManager(InstrumentClip& take, InstrumentClip& source, Visit vi
 		for (int32_t t = 0; t < std::ssize(take.noteRows); t++) {
 			NoteRow& takeRow = take.noteRows[t];
 			if (kit ? t == r : takeRow.heard_y() == sourceRow.heard_y()) {
-				visit(takeRow.paramManager, sourceRow.paramManager, r);
+				visit(takeRow.params(), sourceRow.params(), r);
 				break;
 			}
 		}
@@ -1244,7 +1244,7 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 	NoteRow& sourceRow = source->noteRows[r]; // a kit's: the take's rows are its source's, by index
 	const int32_t newLength = row->heard_loop_length();
 	const int32_t sourceLength = sourceRow.heard_loop_length();
-	checkRepeatPlayed(row->paramManager, sourceRow.paramManager, newLength - sourceLength, newLength, t,
+	checkRepeatPlayed(row->params(), sourceRow.params(), newLength - sourceLength, newLength, t,
 	                  newLength / sourceLength - 1, r);
 }
 

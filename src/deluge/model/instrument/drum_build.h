@@ -32,7 +32,7 @@ namespace deluge::model {
 ///        record's), a sound playing the record's state and routing, its knobs and arp settings the record's. The
 ///        drum is not in @p kit's pool and loads no sample: the caller does both.
 ///
-/// A kit row's params are not the drum's: they are each clip row's (`NoteRow::paramManager`), or, for a drum no row
+/// A kit row's params are not the drum's: they are each clip row's (`NoteRow::params()`), or, for a drum no row
 /// plays, the drum's clipless set (`SoundDrum::clipless_params()`).
 /// @param song The song whose `project.drum_structure` holds the record.
 /// @param kit  The kit the drum will join.
