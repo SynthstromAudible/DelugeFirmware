@@ -295,8 +295,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		g_exit = 1;
 	}
 	// What the render plays from each track and kit row, built from the records, against the engine
-	// (model/topology/track_plays.h): report only until the records hold every value
-	static_cast<void>(deluge_plays_record_audit(id));
+	// (model/topology/track_plays.h): a value the records would play otherwise fails the scene
+	if (deluge_plays_record_audit(id) != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

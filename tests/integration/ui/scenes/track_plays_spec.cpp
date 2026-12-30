@@ -3,12 +3,15 @@
 /// plays.
 
 #include "definitions_cxx.hpp"
+#include "model/drum/gate_drum.h"
+#include "model/drum/midi_drum.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "model/topology/track_plays.h"
 #include "modulation/arpeggiator.h"
 #include "processing/audio_output.h"
+#include "processing/sound/sound_drum.h"
 #include "project/cv_mode.h"
 #include "project/lane_write_scope.h"
 
@@ -111,6 +114,23 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		std::ranges::copy(mismatches(*audio.song), std::back_inserter(found));
 		expect(found).to_equal(std::vector<std::string>{});
+	});
+
+	it("audits a kit's rows with no mismatch", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		spec::add_drum<GateDrum>(f);
+		spec::add_drum<MIDIDrum>(f);
+		spec::add_drum<SoundDrum>(f);
+		expect(mismatches(*f.song)).to_equal(std::vector<std::string>{});
+	});
+
+	it("finds a row whose engine plays otherwise than its record", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		gate->arpSettings.numOctaves = 5; // the engine alone: no record write
+		expect(mismatches(*f.song))
+		    .to_equal(std::vector<std::string>{std::format("drum {}:arp.num_octaves", gate->id().value_or(0))});
+		gate->arpSettings.numOctaves = 1;
 	});
 });
 // clang-format on
