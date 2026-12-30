@@ -170,7 +170,7 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 
 void NoteRegrouper::stopRow(NoteRow& row, int32_t rowIndex) {
 	ModelStackWithNoteRow* withRow = modelStack_->addNoteRow(clip_.getNoteRowId(&row, rowIndex), &row);
-	row.stopCurrentlyPlayingNote(withRow); // otherwise a MIDI note would be left playing
+	clip_.player().stop_row(*withRow, row); // otherwise a MIDI note would be left playing
 }
 
 void NoteRegrouper::moveRow(NoteRow& row, int32_t rowIndex, int32_t newY) {

@@ -267,6 +267,7 @@ unsafe extern "C" {
     fn deluge_render_model_reads() -> u32;
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
+    fn deluge_render_row_list_read_faults() -> u32;
     fn deluge_render_clip_field_reads() -> u32;
     fn deluge_render_clip_list_reads() -> u32;
     fn deluge_render_output_list_reads() -> u32;
@@ -935,6 +936,16 @@ fn hard_exit(mut code: i32) -> ! {
     let render_settings_reads = unsafe { deluge_render_settings_read_faults() };
     if render_settings_reads != 0 {
         println!("RENDER-SETTINGS-READ n={render_settings_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Reaches the render made into a clip's row list it does not walk (`players::render_walks_rows` in
+    // `processing/players/clip_player.h` names those it does): any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_row_lists = unsafe { deluge_render_row_list_read_faults() };
+    if render_row_lists != 0 {
+        println!("RENDER-ROW-LIST-READ n={render_row_lists}");
         if code == 0 {
             code = 3;
         }

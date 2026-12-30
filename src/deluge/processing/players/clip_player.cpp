@@ -16,693 +16,359 @@
  */
 
 #include "processing/players/clip_player.h"
-#include "definitions.h"
+
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
-#include "model/drum/drum.h"
-#include "model/instrument/expression_receiver.h"
 #include "model/instrument/instrument.h"
-#include "model/instrument/melodic_instrument.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/note/note_row.h"
-#include "model/song/song.h"
-#include "modulation/automation/auto_param.h"
-#include "modulation/midi/midi_param_collection.h"
-#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
-#include "modulation/params/param_manager.h"
-#include "modulation/params/param_set.h"
+#include "model/note/row_publication.h"
+#include "model/output.h"
+#include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
-#include "processing/players/binding.h"
-#include "processing/players/lane_engine.h"
-#include "processing/players/played_set.h"
-#include "processing/players/player_block.h"
-#include "processing/players/player_commands.h"
-#include "processing/players/playing_value.h"
-#include "processing/players/set_kind.h"
-#include "processing/players/unplayed_reactions.h"
-#include "project/lane_play.h"
-#include "project/param_address.h"
-import std.compat;
-import deluge.note_devices.arp.params;
+#include "processing/players/active_clip_sets.h"
+#include "processing/players/row_player.h"
+#include "project/doc_note_row.h"
+#include "project/topology/ids.h"
+#include "util/render_model_writes.h"
 
 namespace deluge::players {
 
-namespace {
-constexpr std::array<int32_t, kNumExpressionDimensions> kKeys = [] {
-	std::array<int32_t, kNumExpressionDimensions> keys{};
-	for (int32_t d = 0; d < kNumExpressionDimensions; d++) {
-		keys[d] = d;
-	}
-	return keys;
-}();
+#ifdef DELUGE_HOST
+uint32_t rowPlayerRoomMisses = 0;
+uint32_t unobservedRowReads = 0;
+#endif
 
-/// The expression set of @p manager, or null.
-ParamCollection* expression_of(ParamManagerForTimeline& manager) {
-	return manager.getExpressionParamSet();
-}
-
-/// Whether @p clip's own expression set is played here: a melodic clip's (a kit's own lanes have no receiver).
-bool clipExpressionPlayed(const InstrumentClip& clip) {
-	return clip.output != nullptr && clip.output->type != OutputType::KIT;
-}
-} // namespace
-
-bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row) {
-	if (clip.output == nullptr) {
-		return false;
-	}
-	switch (clip.output->type) {
-	case OutputType::KIT:
-		return row.drum != nullptr; // a sound, MIDI or gate drum's row: the receiver is its drum
-	case OutputType::SYNTH:
-	case OutputType::MIDI_OUT:
-	case OutputType::CV:
-		return true;
-	default:
-		return false;
-	}
-}
-
-namespace {
-/// Call @p visit with each row set of @p clip a clip player plays, and its kind: each row's expression set, and a kit's
-/// MIDI or gate drum row's arp set.
-template <class Visit>
-void forEachRowSet(InstrumentClip& clip, Visit visit) {
-	const bool kit = clip.output != nullptr && clip.output->type == OutputType::KIT;
-	for (NoteRow& row : clip.noteRows) {
-		if (rowExpressionPlayed(clip, row)) {
-			if (ParamCollection* set = row.paramManager.getExpressionParamSet()) {
-				visit(row, *set, kRowExpression);
-			}
-		}
-		if (kit && row.drum != nullptr && (row.drum->type == DrumType::MIDI || row.drum->type == DrumType::GATE)) {
-			if (ParamCollection* set = row.paramManager.getArpParamSet()) {
-				visit(row, *set, kRowArp);
-			}
-		}
-	}
-}
-} // namespace
-
-ClipPlayer::~ClipPlayer() {
-	unbind();
-}
-
-bool ClipPlayer::reserve_rows(int32_t rows) {
+bool ClipPlayer::reserve_rows(int32_t rows) noexcept {
 	if (rows <= row_capacity()) {
 		return false;
 	}
-	// Room is made off the render: the render may be stepping the blocks already there, which do not move
+	// The render may be walking the players: they move as the room grows
 	AudioExcludedSection section;
-	rows_.reserve(static_cast<std::size_t>(rows));
-	while (row_capacity() < rows) {
-		auto block = std::make_unique<RowBlock>();
-		block->owner = this;
-		block->set().listen(block.get(), SetKind::EXPRESSION);
-		rows_.push_back(std::move(block));
+	try {
+		rows_.reserve(static_cast<std::size_t>(rows));
+	} catch (...) {
+		return false; // out of memory: a row past the room plays nothing, counted where it is missed
 	}
 	return true;
 }
 
-void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {
-	std::array<int32_t, kCCSlots> scratch{};
-	const std::span<const int32_t> keys = kind.keys(collection, scratch);
-	if (Binding* previous = collection.binding(); previous != nullptr && previous != this) {
-		previous->sourceGone(collection); // one player per set
-	}
-	block.owner = this;
-	block.kind = &kind;
-	block.row = row;
-	block.is_row = row != nullptr;
-	const Position at = positionOf(clip_, row);
-	block.engine.reset(at);
-	block.set().listen(&block, kind.kind);
-	block.set().bind(PublishedSource{collection}, keys, at, {});
-	if (kind.kind == SetKind::CCS) {
-		// The interpolating flag a MIDI collection's summary never set: the set's first tick by ticks follows a still
-		// flag, as the manager's did
-		block.set().mirror_interpolating(false);
-	}
-	collection.setBinding(this);
-}
-
-template <class Fn>
-void ClipPlayer::for_each_bound(Fn fn) {
-	if (mono_.set().bound()) {
-		fn(mono_);
-	}
-	if (ccs_.set().bound()) {
-		fn(ccs_);
-	}
-	if (clip_arp_.set().bound()) {
-		fn(clip_arp_);
-	}
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->set().bound()) {
-			fn(*rows_[i]);
-		}
-	}
-}
-
-void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set) {
-	const auto release = [&] {
-		if (!block.set().bound()) {
-			return;
-		}
-		ParamCollection* old = block.set().source().collection();
-		old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
-		if (old->binding() == this) {
-			old->setBinding(nullptr);
-		}
-		block.set().unbind();
-	};
-	if (set == nullptr) {
-		release();
-		return;
-	}
-	if (block.set().source().collection() != set) {
-		release();
-		bind_block(block, kind, *set, nullptr);
-		return;
-	}
-	rekey_clip_block(block, kind, *set);
-}
-
-void ClipPlayer::rekey_clip_block(Block& block, const BlockKind& kind, ParamCollection& set) {
-	// The same set: re-keyed where its lanes changed (a CC lane made while playing), each kept slot where it stands
-	std::array<int32_t, kCCSlots> scratch{};
-	const std::span<const int32_t> keys = kind.keys(set, scratch);
-	bool same = std::cmp_equal(keys.size(), block.set().count());
-	for (std::size_t k = 0; same && k < keys.size(); k++) {
-		same = block.set().key(static_cast<int32_t>(k)) == keys[k];
-	}
-	if (same) {
-		return;
-	}
-	std::array<int32_t, kCCSlots> keptKeys{};
-	std::array<project::lane_play::PlayState, kCCSlots> keptStates{};
-	const auto keptCount = static_cast<std::size_t>(block.set().count());
-	block.set().copy_cursors(keptKeys, keptStates);
-	const Position at = block.engine.at();
-	block.set().bind(PublishedSource{set}, keys, at, {});
-	(void)block.set().keep_from(std::span{keptKeys}.first(keptCount), std::span{keptStates}.first(keptCount));
-}
-
-void ClipPlayer::keys_changed(const ParamCollection& collection) {
-	Block* block = block_of(collection);
-	if (block == nullptr || block->kind == nullptr) {
-		return;
-	}
-	std::optional<AudioExcludedSection> section;
-	if (!memory::onRenderTier()) {
-		section.emplace();
-	}
-	bind_clip_block(*block, *block->kind, const_cast<ParamCollection*>(&collection));
-}
-
-void ClipPlayer::bind(InstrumentClip* clip) {
-	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
-	std::optional<AudioExcludedSection> section;
-	if (!memory::onRenderTier()) {
-		section.emplace();
-	}
-	if (clip != clip_) {
-		unbind();
-		clip_ = clip;
-	}
-	if (clip_ == nullptr) {
-		return;
-	}
-	mono_.owner = this;
-	mono_.set().listen(&mono_, SetKind::EXPRESSION);
-	if (ParamCollection* set = clipExpressionPlayed(*clip_) ? expression_of(clip_->paramManager) : nullptr) {
-		if (mono_.set().source().collection() != set) {
-			bind_block(mono_, kMonoExpression, *set, nullptr);
-		}
-	}
-	else if (mono_.set().bound()) {
-		mono_.set().unbind();
-	}
-	// A MIDI clip's CCs, a MIDI or CV clip's own arp set
-	const OutputType type = clip_->output != nullptr ? clip_->output->type : OutputType::NONE;
-	bind_clip_block(ccs_, kClipCCs,
-	                type == OutputType::MIDI_OUT ? clip_->paramManager.getMIDIParamCollection() : nullptr);
-	bind_clip_block(clip_arp_, kClipArp,
-	                type == OutputType::MIDI_OUT || type == OutputType::CV ? clip_->paramManager.getArpParamSet()
-	                                                                       : nullptr);
-	// The same clip again (its rows changed): a row whose set is played already keeps its block and where it stands,
-	// pointed at the row where it now is; a block whose set is gone is freed; a new row takes a free block where there
-	// is room, and is otherwise left to its manager (never taking a bound row's block)
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		rows_[i]->row = nullptr; // unseen until a row holds its set
-	}
-	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
-		if (Block* block = block_of(set)) {
-			block->row = &row;
-		}
-	});
-	// Free the unseen: swap each to the end of the bound blocks
-	for (int32_t i = 0; i < rows_bound_;) {
-		Block& block = *rows_[i];
-		if (block.row != nullptr) {
-			i++;
-			continue;
-		}
-		if (block.set().bound()) {
-			ParamCollection* old = block.set().source().collection();
-			old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
-			if (old->binding() == this) {
-				old->setBinding(nullptr);
-			}
-			block.set().unbind();
-		}
-		std::swap(rows_[i], rows_[rows_bound_ - 1]);
-		rows_bound_--;
-	}
-	// New rows into free blocks, while there is room
-	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& kind) {
-		if (block_of(set) != nullptr) {
-			return;
-		}
-		// No room: the rest stay on their managers until room is made (counted: the interaction tier makes room before
-		// a row can be bound)
-		if (rows_bound_ >= row_capacity()) {
-#ifdef DELUGE_HOST
-			playerRoomMisses++;
-#endif
-			return;
-		}
-		bind_block(*rows_[rows_bound_], kind, set, &row);
-		rows_bound_++;
-	});
-	pointed_ = ParamCollection::anySetChanges();
-}
-
-void ClipPlayer::repoint() {
-	const uint32_t changes = ParamCollection::anySetChanges();
-	if (changes == pointed_ || clip_ == nullptr) {
-		return;
-	}
-	pointed_ = changes;
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		Block& block = *rows_[i];
-		block.row = nullptr;
-		if (!block.set().bound()) {
-			continue;
-		}
-		for (NoteRow& row : clip_->noteRows) {
-			ParamCollection* set = block.set().source().collection();
-			if (row.paramManager.getExpressionParamSet() == set
-			    || (row.drum != nullptr && row.drum->type != DrumType::SOUND
-			        && row.paramManager.getArpParamSet() == set)) {
-				block.row = &row;
+void ClipPlayer::take_rows(::Song& song, const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept {
+	const std::span<const model::ClipRows::Entry> entries =
+	    rows != nullptr ? rows->entries() : std::span<const model::ClipRows::Entry>{};
+	std::size_t taken = 0;
+	for (const model::ClipRows::Entry& entry : entries) {
+		const std::size_t i = taken;
+		// The row's player where it stood (usually here), moved here; else a fresh one
+		std::size_t found = rows_.size();
+		for (std::size_t j = i; j < rows_.size(); ++j) {
+			if (rows_[j].id == entry.id) {
+				found = j;
 				break;
 			}
 		}
-	}
-}
-
-void ClipPlayer::unbind() {
-	std::optional<AudioExcludedSection> section;
-	if (!memory::onRenderTier()) {
-		section.emplace();
-	}
-	const auto release = [&](Block& block) {
-		if (!block.set().bound()) {
-			return;
+		if (found < rows_.size()) {
+			std::swap(rows_[i], rows_[found]);
 		}
-		ParamCollection* collection = block.set().source().collection();
-		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
-		if (collection->binding() == this) {
-			collection->setBinding(nullptr);
-		}
-		block.set().unbind();
-		block.row = nullptr;
-	};
-	release(mono_);
-	release(ccs_);
-	release(clip_arp_);
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		release(*rows_[i]);
-	}
-	rows_bound_ = 0;
-	clip_ = nullptr;
-}
-
-bool ClipPlayer::plays(const InstrumentClip& clip) const {
-	if (clip_ != &clip) {
-		return false;
-	}
-	ParamCollection* own =
-	    clipExpressionPlayed(clip) ? const_cast<InstrumentClip&>(clip).paramManager.getExpressionParamSet() : nullptr;
-	if (own != nullptr ? mono_.set().source().collection() != own : mono_.set().bound()) {
-		return false;
-	}
-	auto& manager = const_cast<InstrumentClip&>(clip).paramManager;
-	const OutputType type = clip.output != nullptr ? clip.output->type : OutputType::NONE;
-	MIDIParamCollection* ccs = type == OutputType::MIDI_OUT ? manager.getMIDIParamCollection() : nullptr;
-	if (ccs != nullptr ? (ccs_.set().source().collection() != ccs
-	                      || std::cmp_not_equal(std::min(ccs->params.size(), kCCSlots), ccs_.set().count()))
-	                   : ccs_.set().bound()) {
-		return false; // its CC lanes changed (made or gone) since it bound them
-	}
-	ParamCollection* arp = type == OutputType::MIDI_OUT || type == OutputType::CV ? manager.getArpParamSet() : nullptr;
-	if (arp != nullptr ? clip_arp_.set().source().collection() != arp : clip_arp_.set().bound()) {
-		return false;
-	}
-	int32_t played = 0;
-	bool pairs = true;
-	forEachRowSet(
-	    const_cast<InstrumentClip&>(clip), [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
-		    const Block* block = block_of(set);
-		    if (block == nullptr) {
-			    pairs = pairs && rows_bound_ >= row_capacity(); // a set with room for it that it does not play
-			    return;
-		    }
-		    pairs = pairs && block->row == &row;
-		    played++;
-	    });
-	return pairs && played == rows_bound_;
-}
-
-std::optional<int32_t> ClipPlayer::row_value(const NoteRow& row, int32_t dimension) const {
-	const_cast<ClipPlayer*>(this)->repoint();
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->row == &row && rows_[i]->set().bound()) {
-			return rows_[i]->set().value(dimension);
-		}
-	}
-	return std::nullopt;
-}
-
-void ClipPlayer::tick_samples(int32_t samples) {
-	repoint(); // the row each row block is in now, if rows moved since
-	for_each_bound([&](Block& block) {
-		// A MIDI or gate drum's row steps by ticks (NoteRow::processCurrentPos does not let it interpolate by samples):
-		// its slots moved here as well would move twice
-		if (block.is_row && block.row != nullptr && block.row->drum != nullptr
-		    && block.row->drum->type != DrumType::SOUND) {
-			return;
-		}
-		PlayedSetCore* set = &block.set();
-		block.engine.tick_samples(samples, std::span<PlayedSetCore* const>{&set, 1});
-	});
-}
-
-std::optional<note_devices::arp::params::Values> ClipPlayer::arp_values() const {
-	if (!clip_arp_.set().bound()) {
-		return std::nullopt;
-	}
-	note_devices::arp::params::Values values;
-	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
-		const int32_t slot = clip_arp_.set().slot_of(static_cast<int32_t>(i));
-		values.words[i] = slot >= 0 ? clip_arp_.set().value(slot) : 0;
-	}
-	return values;
-}
-
-std::optional<note_devices::arp::params::Values> ClipPlayer::row_arp_values(const NoteRow& row) const {
-	const_cast<ClipPlayer*>(this)->repoint();
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		const Block& block = *rows_[i];
-		if (block.kind == &kRowArp && block.row == &row && block.set().bound()) {
-			note_devices::arp::params::Values values;
-			for (std::size_t p = 0; p < note_devices::arp::params::kParamCount; p++) {
-				const int32_t slot = block.set().slot_of(static_cast<int32_t>(p));
-				values.words[p] = slot >= 0 ? block.set().value(slot) : 0;
+		else if (rows_.size() < rows_.capacity()) {
+			// The player here may be a row found further on: it moves to the end, where the search still finds it
+			if (i < rows_.size()) {
+				rows_.push_back(rows_[i]);
 			}
-			return values;
+			else {
+				rows_.emplace_back();
+			}
+			rows_[i].reset(entry.id);
+		}
+		else if (i < rows_.size()) {
+			stop_dropped(song, rows_[i]);
+			rows_[i].reset(entry.id); // no room for both: the player here goes
+		}
+		else {
+#ifdef DELUGE_HOST
+			rowPlayerRoomMisses += static_cast<uint32_t>(entries.size() - i);
+#endif
+			break;
+		}
+		RowPlayer& player = rows_[i];
+		player.record = entry.record.get();
+		player.index = i;
+		player.pending = false;
+		player.made_after = nullptr;
+		player.drum = tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
+		player.expression = entry.expression;
+		if (std::exchange(player.missed_steps, false)) {
+			reseek_row(player); // a seek or step passed it over while pending: it stands where the clip does
+		}
+		++taken;
+	}
+	// The rows after are gone from the table, but a pending row made since the table was built
+	std::size_t kept = taken;
+	for (std::size_t j = taken; j < rows_.size(); ++j) {
+		if (rows_[j].pending && rows_[j].made_after == rows) {
+			if (j != kept) {
+				rows_[kept] = rows_[j];
+			}
+			++kept;
+		}
+		else {
+			stop_dropped(song, rows_[j]); // the row is gone: its note must not stick
 		}
 	}
-	return std::nullopt;
+	rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(kept), rows_.end());
 }
 
-const NoteRow* ClipPlayer::row_of(const ParamCollection& collection) const {
-	const_cast<ClipPlayer*>(this)->repoint();
-	const Block* block = block_of(collection);
-	return block != nullptr ? block->row : nullptr;
+std::size_t ClipPlayer::place_of(const NoteRow& row) const noexcept {
+	const NoteRowVector& rows = clip_.noteRows;
+	const NoteRow* first = rows.size() != 0 ? std::to_address(rows.begin()) : nullptr;
+	return first != nullptr && &row >= first && &row < first + rows.size() ? static_cast<std::size_t>(&row - first)
+	                                                                       : rows_.size();
 }
 
-bool ClipPlayer::current(const ParamCollection& collection) const {
-	const Block* block = block_of(collection);
-	return block != nullptr && block->set().current();
+RowPlayer* ClipPlayer::find(const NoteRow& row) noexcept {
+	return const_cast<RowPlayer*>(std::as_const(*this).find(row));
 }
 
-void ClipPlayer::follow() {
-	repoint();
-	for_each_bound([&](Block& block) { block.set().follow(positionOf(clip_, block.row)); });
-}
-
-ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) {
-	for (Block* block : {static_cast<Block*>(&mono_), static_cast<Block*>(&ccs_), static_cast<Block*>(&clip_arp_)}) {
-		if (block->set().bound() && block->set().source().collection() == &collection) {
-			return block;
+const RowPlayer* ClipPlayer::find(const NoteRow& row) const noexcept {
+#ifdef DELUGE_HOST
+	if (!memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && reachable()) {
+		note_unheld_row_play_read(); // the render may be rewriting the players: an unheld reader reads the observation
+	}
+#endif
+	const std::optional<project::NoteRowId> id = row.heard_row_id();
+	if (!id) {
+		return nullptr;
+	}
+	// A row made or dropped above this one moves it by one
+	const std::size_t at = place_of(row);
+	for (const std::size_t hint : {at, at + 1, at - 1}) {
+		if (hint < rows_.size() && rows_[hint].id == *id) {
+			return &rows_[hint];
 		}
 	}
-	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->set().bound() && rows_[i]->set().source().collection() == &collection) {
-			return rows_[i].get();
+	return row_player(*id);
+}
+
+RowPlayer* ClipPlayer::claim(const NoteRow& row) noexcept {
+	if (memory::onRenderTier()) {
+		return find(row);
+	}
+	if (reachable() && deluge_audio_excluded_depth() == 0) {
+#ifdef DELUGE_HOST
+		note_unheld_row_play_write();
+#endif
+		return nullptr; // the render may be rewriting the players: a write unheld goes nowhere
+	}
+	if (RowPlayer* player = find(row)) {
+		return player;
+	}
+	const std::optional<project::NoteRowId> id = row.heard_row_id();
+	if (!id) {
+		return nullptr; // unbound
+	}
+	if (rows_.size() == rows_.capacity()) {
+#ifdef DELUGE_HOST
+		rowPlayerRoomMisses++;
+#endif
+		return nullptr;
+	}
+	RowPlayer& made = rows_.emplace_back();
+	made.reset(*id);
+	made.pending = true;
+	made.made_after = clip_.newest_rows;
+	return &made;
+}
+
+void ClipPlayer::copy_rows_from(const ClipPlayer& source) noexcept {
+	const AudioExcludedSection section; // the render may be playing the source's players
+	const NoteRowVector& rows = clip_.noteRows;
+	const NoteRowVector& from = source.clip_.noteRows;
+	for (std::size_t i = 0; i < rows.size() && i < from.size(); ++i) {
+		const RowPlayer* had = source.find(from[i]);
+		RowPlayer* player = had != nullptr ? claim(rows[i]) : nullptr;
+		if (player != nullptr) {
+			player->copy_play_state(*had);
+		}
+	}
+	ticks_til_next_row_event_ = source.ticks_til_next_row_event_;
+	rows_ticks_behind_ = source.rows_ticks_behind_;
+	probability_ = source.probability_;
+}
+
+void ClipPlayer::observe() const noexcept {
+	if (clip_.output != nullptr && clip_.output->type != OutputType::AUDIO) {
+		static_cast<Instrument*>(clip_.output)->active_sets().observe(*this);
+	}
+}
+
+bool ClipPlayer::reachable() const noexcept {
+	// The render reads only the table it took: the newest one handed over is the interaction tier's
+	return clip_.played_rows.load(std::memory_order_relaxed) != nullptr
+	       || (!memory::onRenderTier() && clip_.newest_rows != nullptr);
+}
+
+RowPlayer* ClipPlayer::row_player(project::NoteRowId id) noexcept {
+	return const_cast<RowPlayer*>(std::as_const(*this).row_player(id));
+}
+
+const RowPlayer* ClipPlayer::row_player(project::NoteRowId id) const noexcept {
+	const auto it = std::ranges::find(rows_, id, &RowPlayer::id);
+	return it != rows_.end() ? &*it : nullptr;
+}
+
+NoteRow* ClipPlayer::model_row_of(const RowPlayer& row) noexcept {
+	if (memory::onRenderTier() && !render_walks_rows(clip_)) {
+		render_row_list_read();
+		return nullptr;
+	}
+	NoteRowVector& rows = clip_.noteRows;
+	if (row.index < rows.size() && rows[row.index].heard_row_id() == row.id) {
+		return &rows[row.index];
+	}
+	for (NoteRow& each : rows) {
+		if (each.heard_row_id() == row.id) {
+			return &each;
 		}
 	}
 	return nullptr;
 }
 
-const ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) const {
-	return const_cast<ClipPlayer*>(this)->block_of(collection);
+void RowPlayer::reset(project::NoteRowId row) noexcept {
+	*this = RowPlayer{};
+	id = row;
 }
 
-void ClipPlayer::sourceGone(const ParamCollection& collection) {
-	if (Block* block = block_of(collection)) {
-		block->set().unbind();
-		block->row = nullptr;
-	}
-}
-
-template <class Fn>
-void ClipPlayer::for_each_of(const NoteRow* row, Fn fn) {
-	if (row == nullptr) {
-		for (Block* block :
-		     {static_cast<Block*>(&ccs_), static_cast<Block*>(&mono_), static_cast<Block*>(&clip_arp_)}) {
-			if (block->set().bound()) {
-				fn(*block);
-			}
-		}
-		return;
-	}
-	repoint(); // the row each row block is in now, if rows moved since
-	// How many of the row's sets this player plays (its expression set, a MIDI or gate drum row's arp set): the scan
-	// stops once it has them, and a row with none costs nothing
-	auto& params = const_cast<NoteRow*>(row)->paramManager;
-	int32_t wanted = 0;
-	for (const ParamCollection* set : {static_cast<const ParamCollection*>(params.getExpressionParamSet()),
-	                                   static_cast<const ParamCollection*>(params.getArpParamSet())}) {
-		wanted += set != nullptr && set->binding() == this ? 1 : 0;
-	}
-	// From the last row's first block: rows tick in order and are bound in order, so the next row's blocks follow
-	const int32_t start = rows_bound_ > 0 ? row_hint_.load(std::memory_order_relaxed) % rows_bound_ : 0;
-	bool first = true;
-	for (int32_t n = 0; n < rows_bound_ && wanted > 0; n++) {
-		const int32_t i = (start + n) % rows_bound_;
-		Block& block = *rows_[i];
-		if (block.is_row && block.row == row && block.set().bound()) {
-			if (first) {
-				row_hint_.store(i, std::memory_order_relaxed); // the same row asked again starts here
-				first = false;
-			}
-			fn(block);
-			wanted--;
-		}
-	}
-}
-
-bool ClipPlayer::has_automation_of(const NoteRow* row) {
-	bool any = false;
-	for_each_of(row, [&](Block& block) {
-		PlayedSetCore* set = &block.set();
-		any = any || block.engine.has_automation(std::span<PlayedSetCore* const>{&set, 1});
-	});
-	return any;
-}
-
-void ClipPlayer::pingponged_of(const NoteRow* row) {
-	for_each_of(row, [](Block& block) {
-		block.set().reverse_interpolations();
-		block.set().schedule_now();
-		block.engine.schedule_now();
-	});
-}
-
-std::optional<int32_t> ClipPlayer::advance_of(const NoteRow* row, const Advance& advance) {
-	std::optional<int32_t> next;
-	for_each_of(row, [&](Block& block) {
-		PlayedSetCore* set = &block.set();
-		if (const std::optional<int32_t> ticks =
-		        block.engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1})) {
-			next = std::min(next.value_or(*ticks), *ticks);
-		}
-	});
-	return next;
-}
-
-std::optional<int32_t> ClipPlayer::advance(const Advance& /*advance*/) {
-	return std::nullopt; // each set keeps its own schedule: advance_set steps it
-}
-
-std::optional<int32_t> ClipPlayer::advance_set(const ParamCollection& collection, const Advance& advance) {
-	Block* block = block_of(collection);
-	if (block == nullptr) {
-		return std::nullopt;
-	}
-	PlayedSetCore* set = &block->set();
-	return block->engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1});
-}
-
-bool ClipPlayer::has_automation() {
-	bool any = false;
-	for_each_bound([&](Block& block) {
-		PlayedSetCore* set = &block.set();
-		any = any || block.engine.has_automation(std::span<PlayedSetCore* const>{&set, 1});
-	});
-	return any;
-}
-
-void ClipPlayer::schedule_now(const ParamCollection& collection) {
-	if (Block* block = block_of(collection)) {
-		block->set().schedule_now();
-	}
-}
-
-void ClipPlayer::pingponged(const ParamCollection& collection) {
-	if (Block* block = block_of(collection)) {
-		block->set().reverse_interpolations();
-	}
-}
-
-void ClipPlayer::schedule_all_now() {
-	for_each_bound([](Block& block) { block.engine.schedule_now(); });
-}
-
-void ClipPlayer::sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) {
-	if (Block* block = block_of(collection)) {
-		seekSlot(block->set(), key, where);
-	}
-}
-
-void ClipPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
-	if (Block* block = block_of(collection)) {
-		grabSlot(block->set(), key, pos, length);
-	}
-}
-
-std::optional<int32_t> ClipPlayer::played(const ParamCollection& collection, int32_t key) const {
-	const Block* block = block_of(collection);
-	const int32_t slot = block != nullptr ? block->set().slot_of(key) : -1;
-	return slot >= 0 ? std::optional{block->set().value(slot)} : std::nullopt;
-}
-
-bool ClipPlayer::overriding(const ParamCollection& collection, int32_t key) const {
-	const Block* block = block_of(collection);
-	const int32_t slot = block != nullptr ? block->set().slot_of(key) : -1;
-	return slot >= 0 && block->set().state(slot).overriding != 0;
-}
-
-void ClipPlayer::apply(const PlayerCommand& command) {
-	if (Block* block = block_of(*command.collection)) {
-		applyCommand(block->set(), command);
-	}
-}
-
-void ClipPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_value, int32_t new_value) {
-#if ALPHA_OR_BETA_VERSION
-	playerReactions++;
-#endif
-	owner->repoint(); // the row this set is now in, if rows moved since
-	InstrumentClip* clip = owner->clip_;
-	if (kind == nullptr || clip == nullptr || !clip->isActiveOnOutput() || (is_row && row == nullptr)) {
-		return;
-	}
-	kind->react(*owner, row, key, old_value, new_value);
+void RowPlayer::copy_play_state(const RowPlayer& other) noexcept {
+	pos_ = other.pos();
+	repeat_count_ = other.repeat_count();
+	reversed_ = other.reversed();
+	sounding_ = other.sounding();
+	ignore_note_ons_before_ = other.ignore_note_ons_before();
 }
 
 namespace {
-std::span<const int32_t> expression_keys(const ParamCollection& /*collection*/, std::span<int32_t> /*scratch*/) {
-	return kKeys;
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> unheld_writes{0};
+std::atomic<uint32_t> unheld_reads{0};
+#endif
+} // namespace
+
+#ifdef DELUGE_HOST
+void note_unheld_row_play_write() noexcept {
+	unheld_writes.fetch_add(1, std::memory_order_relaxed);
 }
 
-/// A MIDI clip's CC lanes, keyed by their CC numbers (those past the room are left out).
-std::span<const int32_t> cc_keys(const ParamCollection& collection, std::span<int32_t> scratch) {
-	const auto& ccs = static_cast<const MIDIParamCollection&>(collection);
-	const std::size_t count = std::min(ccs.params.size(), scratch.size());
-	for (std::size_t i = 0; i < count; i++) {
-		scratch[i] = ccs.params[i].cc;
+void note_unheld_row_play_read() noexcept {
+	unheld_reads.fetch_add(1, std::memory_order_relaxed);
+}
+#endif
+
+uint32_t rowPlayReadsUnheld() noexcept {
+#ifdef DELUGE_HOST
+	return unheld_reads.load(std::memory_order_relaxed);
+#else
+	return 0;
+#endif
+}
+
+uint32_t rowPlayWritesUnheld() noexcept {
+#ifdef DELUGE_HOST
+	return unheld_writes.load(std::memory_order_relaxed);
+#else
+	return 0;
+#endif
+}
+
+bool render_walks_rows(const InstrumentClip& clip) {
+	const bool walks = (clip.output != nullptr && clip.output->type == OutputType::KIT)
+	                   || clip.beingRecordedFromClip != nullptr
+	                   || (clip.isArrangementOnlyClip() && playbackHandler.recording == RecordingMode::ARRANGEMENT);
+#ifdef DELUGE_HOST
+	if (walks && !clip.noteRows.edits_hold() && memory::onRenderTier()) {
+		render_row_list_read(); // a walk of a list whose edits no longer hold the render (sync_row_list_walk())
 	}
-	return scratch.first(count);
+#endif
+	return walks;
 }
 
-/// The owner of @p clip's sets (@p row's, given one), as the view knows it: a kit row's drum or a melodic row in the
-/// clip, a synth's or kit's clip, a MIDI or CV clip itself. None for one with no id.
-std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const NoteRow* row) {
-	const uint32_t clipId = clip.id();
-	if (row != nullptr) {
-		if (row->drum == nullptr) {
-			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->heard_y())};
-		}
-		const std::optional<uint32_t> drum = row->drum->id();
-		return drum ? std::optional{project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clipId}}
-		            : std::nullopt;
-	}
-	if (clip.output != nullptr && (clip.output->type == OutputType::SYNTH || clip.output->type == OutputType::KIT)) {
-		const std::optional<uint32_t> output = clip.output->id();
-		return output
-		           ? std::optional{project::OwnerKey{.owner = project::OwnerId::instrument(*output), .clip_id = clipId}}
-				   : std::nullopt;
-	}
-	return project::OwnerKey{.owner = project::OwnerId::clip(clipId)};
+RowPlayer* row_player_of(InstrumentClip& clip, const NoteRow& row) noexcept {
+	return clip.player().find(row);
 }
 
-/// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
-void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
-	InstrumentClip& clip = *player.clip();
-	if (currentSong != nullptr) {
-		ccReaction(*currentSong, *static_cast<MIDIInstrument*>(clip.output), key, old_value, new_value);
-	}
-	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, nullptr));
+const RowPlayer* row_player_of(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	return clip.player().find(row);
 }
 
-constexpr std::array<int32_t, note_devices::arp::params::kParamCount> kArpKeys = [] {
-	std::array<int32_t, note_devices::arp::params::kParamCount> keys{};
-	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
-		keys[i] = static_cast<int32_t>(i);
-	}
-	return keys;
-}();
-
-std::span<const int32_t> arp_keys(const ParamCollection& collection, std::span<int32_t> /*scratch*/) {
-	const auto count =
-	    static_cast<std::size_t>(const_cast<ParamSet&>(static_cast<const ParamSet&>(collection)).getNumParams());
-	return std::span<const int32_t>{kArpKeys}.first(std::min(count, kArpKeys.size()));
-}
-
-/// A clip's arp set is read each block by its arpeggiator: a change raises the view flag alone.
-void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
-	modulation::tellViewPlayedValueChanged(ownerKeyOf(*player.clip(), row));
-}
-
-/// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
-/// the clip's instrument (a row's per-note event, or the clip's mono event).
-void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
-	InstrumentClip& clip = *player.clip();
-	expressionReaction(clip, row, key, old_value, new_value);
-	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, row));
+namespace {
+/// Whether a reader off the render must read the observation: the render may be writing the players.
+bool reads_observed(const InstrumentClip& clip) {
+	return !memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && clip.player().reachable();
 }
 } // namespace
 
-const BlockKind kMonoExpression{.kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression};
-const BlockKind kRowExpression{.kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression};
-const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc};
-const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp};
-const BlockKind kRowArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp};
+namespace {
+/// @p row's player's view, read where nothing else may be writing it: the caller is the render, or holds it off.
+RowPlayView view_of(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	const RowPlayer* player = clip.player().find(row);
+	return player != nullptr ? player->view() : RowPlayView{};
+}
+
+/// The instrument's sets playing @p clip, or null: a reader off the render finds its rows' state observed there.
+ActiveClipSets* observing_sets(const InstrumentClip& clip) noexcept {
+	if (clip.output == nullptr || clip.output->type == OutputType::AUDIO) {
+		return nullptr;
+	}
+	ActiveClipSets& sets = static_cast<Instrument*>(clip.output)->active_sets();
+	return sets.clip() == &clip ? &sets : nullptr;
+}
+} // namespace
+
+RowPlayView row_play_view(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	if (!reads_observed(clip)) {
+		return view_of(clip, row);
+	}
+	// The render may be rewriting the players: the observation, keyed by the row's id, or the players held
+	if (ActiveClipSets* sets = observing_sets(clip)) {
+		const std::optional<project::NoteRowId> id = row.heard_row_id();
+		if (!id) {
+			return {};
+		}
+		if (const std::optional<RowPlayView> view = sets->observed(clip, *id)) {
+			return *view;
+		}
+#ifdef DELUGE_HOST
+		unobservedRowReads++;
+#endif
+	}
+	const AudioExcludedSection section; // a clip its instrument does not play, or a row past those observed
+	return view_of(clip, row);
+}
+
+uint32_t row_ignore_note_ons_before(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	std::optional<AudioExcludedSection> section;
+	if (reads_observed(clip)) {
+		section.emplace(); // the render may be rewriting the players
+	}
+	const RowPlayer* player = clip.player().find(row);
+	return player != nullptr ? player->ignore_note_ons_before() : 0;
+}
+
+int32_t rows_ticks_behind_view(const InstrumentClip& clip) noexcept {
+	if (!reads_observed(clip)) {
+		return clip.player().rows_ticks_behind();
+	}
+	if (ActiveClipSets* sets = observing_sets(clip)) {
+		if (const std::optional<int32_t> behind = sets->observed_rows_ticks_behind(clip)) {
+			return *behind;
+		}
+	}
+	const AudioExcludedSection section;
+	return clip.player().rows_ticks_behind();
+}
+
+RowPlayer* row_player_to_write(InstrumentClip& clip, const NoteRow& row) noexcept {
+	return clip.player().claim(row);
+}
 
 } // namespace deluge::players

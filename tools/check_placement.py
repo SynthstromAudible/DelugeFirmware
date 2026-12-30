@@ -11,10 +11,11 @@ Rules, with roots from tools/placement_roots.toml:
 - hot: no function the audio tier, the streaming tier or an interrupt reaches lies in SDRAM, where every fetch
   competes with sample streaming for the one 16-bit bus. Besides direct calls, this walk follows the entries of every
   SRAM vtable whose address a reached function loads: code that builds an object can run its virtuals.
-- vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed. The walks follow
-  direct branches and lld's long-branch thunks, and the hot walk the vtables hot code loads, so a virtual call on an
-  object built elsewhere and handed to a hot root is invisible to them; this is where such a call shows, for a class
-  whose vtable is in SRAM. A placement entry with match = "defined" moves its
+- vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed, or the function
+  that entry names is (`[vtables] entries`: a virtual no audio-tier code calls, in a class the render does call). The
+  walks follow direct branches and lld's long-branch thunks, and the hot walk the vtables hot code loads, so a virtual
+  call on an object built elsewhere and handed to a hot root is invisible to them; this is where such a call shows,
+  for a class whose vtable is in SRAM. A placement entry with match = "defined" moves its
   namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
 - frame: no function reserves more stack than `[frame] limit` bytes, counted as the sum of its `sub sp` immediates (an
   upper bound when it adjusts sp more than once). Not a placement rule, but it reads the same disassembly: the program
@@ -264,6 +265,17 @@ def _ranges_holding(constants: set[int], ranges, starts: list[int]) -> set[int]:
     return hit
 
 
+def unexcused_hits(
+    hits: list[int], names_by_address: dict[int, str], entries: list[re.Pattern]
+) -> list[int]:
+    """The vtable words of @p hits that name a function no `[vtables] entries` pattern excuses."""
+    return [
+        w
+        for w in hits
+        if not any(e.search(names_by_address.get(w & ~1, "")) for e in entries)
+    ]
+
+
 def apply_known(
     findings: list[Violation], known: list[dict], demangled: dict[str, str]
 ) -> tuple[list[Violation], list[Violation], list[dict]]:
@@ -475,10 +487,14 @@ def main(argv: list[str] | None = None) -> int:
 
     lo, hi = syms["__sdram_text_start"][0], syms["__sdram_text_end"][0]
     allow = [re.compile(a) for a in config.get("vtables", {}).get("allow", [])]
+    entries = [re.compile(e) for e in config.get("vtables", {}).get("entries", [])]
+    names_by_address = {fn.address: fn_names[n] for n, fn in fns.items()}
     for cls, hits in sorted(vtable_hits(words, lo, hi).items()):
-        if not any(a.search(cls) for a in allow):
+        if any(a.search(cls) for a in allow):
+            continue
+        if left := unexcused_hits(hits, names_by_address, entries):
             findings.append(
-                Violation("vtable", cls, [f"{len(hits)} entries in SDRAM code"])
+                Violation("vtable", cls, [f"{len(left)} entries in SDRAM code"])
             )
 
     findings += oversized_frames(fns, frame_limit)

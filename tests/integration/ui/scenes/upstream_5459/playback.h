@@ -48,12 +48,12 @@ inline void interpolate(uint32_t samples) {
 	case OutputType::SYNTH: {
 		auto* const synth = static_cast<SoundInstrument*>(output);
 		synth->player().tick_samples(n);
-		synth->clip_player().tick_samples(n);
+		synth->active_sets().tick_samples(n);
 		break;
 	}
 	case OutputType::KIT: {
 		auto* const kit = static_cast<Kit*>(output);
-		kit->clip_player().tick_samples(n);
+		kit->active_sets().tick_samples(n);
 		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
 			if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
 				static_cast<SoundDrum*>(row.drum)->player().tick_samples(n);

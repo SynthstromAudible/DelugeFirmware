@@ -35,4 +35,13 @@ public:
 	/// @param a Index of the first row.
 	/// @param b Index of the second row.
 	void swapRows(int32_t a, int32_t b);
+
+	/// @brief [interaction], or [render] to let go of a walk: whether the render walks this list in the model (a kit's
+	///        rows, a take's) or plays it only as its clip published it (a melodic clip's). Its edits hold the render
+	///        only while it walks it. Every list starts walked, a copy too.
+	void set_render_walks(bool walks) noexcept { set_walks(walks); }
+	/// @return Whether the render walks this list in the model.
+	[[nodiscard]] bool render_walks() const noexcept { return walks(); }
+	/// @return Whether an edit of this list holds the render off: while it walks it, or while a recording may.
+	[[nodiscard]] bool edits_hold() const noexcept { return holds(); }
 };

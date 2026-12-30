@@ -979,7 +979,7 @@ std::span<const Case> fft_inverse_list() {
 /// @brief The mod-matrix list.
 std::span<const Case> mod_matrix_list() {
 	static const auto mod_matrix = [] {
-		CaseArray<29> list;
+		CaseArray<30> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, matrix_q31_typical, MatrixCase{ModMatrixKind::TYPICAL});
 		DELUGE_BENCH_CASE(list, matrix_q31_all, MatrixCase{ModMatrixKind::ALL});
@@ -1009,6 +1009,7 @@ std::span<const Case> mod_matrix_list() {
 		DELUGE_BENCH_CASE(list, note_row_walk_long, LongRowCase{LongRow::Walk});
 		DELUGE_BENCH_CASE(list, note_insert_long, LongRowCase{LongRow::InsertErase});
 		DELUGE_BENCH_CASE(list, note_undo_long, LongRowCase{LongRow::Undo});
+		DELUGE_BENCH_CASE(list, note_row_play_long, LongRowCase{LongRow::Play});
 		return list;
 	}();
 	return mod_matrix.cases();

@@ -34,10 +34,12 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/binding.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
+#include "processing/players/row_player.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -79,7 +81,8 @@ bool onRenderTier() {
 }
 
 bool OwnerPlayers::has_automation() const {
-	return (instance != nullptr && instance->has_automation()) || (clip != nullptr && clip->has_automation_of(row));
+	return (instance != nullptr && instance->has_automation())
+	       || (clip != nullptr && (row_id ? clip->has_automation_of_id(*row_id) : clip->has_automation_of(row)));
 }
 
 void OwnerPlayers::pingponged() const {
@@ -87,7 +90,12 @@ void OwnerPlayers::pingponged() const {
 		instance->pingponged_all();
 	}
 	if (clip != nullptr) {
-		clip->pingponged_of(row);
+		if (row_id) {
+			clip->pingponged_of_id(*row_id);
+		}
+		else {
+			clip->pingponged_of(row);
+		}
 	}
 }
 
@@ -102,7 +110,7 @@ std::optional<int32_t> OwnerPlayers::advance(const Advance& advance) const {
 		earliest(instance->advance(advance));
 	}
 	if (clip != nullptr) {
-		earliest(clip->advance_of(row, advance));
+		earliest(row_id ? clip->advance_of_id(*row_id, advance) : clip->advance_of(row, advance));
 	}
 	return next;
 }
@@ -158,9 +166,8 @@ Position positionOf(Clip* clip, NoteRow* row) {
 	}
 	if (row != nullptr && row->hasIndependentPlayPos()) {
 		const int32_t length = row->heard_loop_length();
-		return {.pos = row->lastProcessedPosIfIndependent,
-		        .length = length != 0 ? length : clip->loopLength(),
-		        .reversed = row->currentlyPlayingReversedIfIndependent};
+		const RowPlayView view = row_play_view(*static_cast<InstrumentClip*>(clip), *row);
+		return {.pos = view.pos, .length = length != 0 ? length : clip->loopLength(), .reversed = view.reversed};
 	}
 	return {.pos = clip->lastProcessedPos, .length = clip->loopLength(), .reversed = clip->currentlyPlayingReversed};
 }
@@ -261,7 +268,7 @@ void forEachClipPlayer(::Song& song, Visit visit) {
 		}
 		auto& instrument = *static_cast<Instrument*>(output);
 		if (auto* clip = static_cast<InstrumentClip*>(output->getActiveClip())) {
-			visit(instrument.clip_player(), *clip);
+			visit(instrument.active_sets(), *clip);
 		}
 	});
 }
@@ -305,10 +312,12 @@ void reserveExpressionRoom(::Song& song) {
 		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
 			continue;
 		}
-		const int32_t room = rowRoomFor(clip->output->type,
-		                                static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
+		auto& instrument_clip = *static_cast<InstrumentClip*>(clip);
+		const auto rows = static_cast<int32_t>(std::ssize(instrument_clip.noteRows));
+		(void)instrument_clip.player().reserve_rows(rows);
+		const int32_t room = rowRoomFor(clip->output->type, rows);
 		if (room > 0) {
-			grew = static_cast<Instrument*>(clip->output)->clip_player().reserve_rows(room) || grew;
+			grew = static_cast<Instrument*>(clip->output)->active_sets().reserve_rows(room) || grew;
 		}
 	}
 	if (grew) {
@@ -394,7 +403,7 @@ void playBlock(::Song& song) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
 			}
 		});
-		forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
+		forEachClipPlayer(song, [&](ActiveClipSets& player, InstrumentClip& clip) {
 			if (!player.plays(clip)) {
 				playerStaleBindings++;
 			}
@@ -403,7 +412,7 @@ void playBlock(::Song& song) {
 		return;
 	}
 	song.track_player().follow(Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
-	forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
+	forEachClipPlayer(song, [&](ActiveClipSets& player, InstrumentClip& clip) {
 		if (!player.plays(clip)) {
 			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
 		}

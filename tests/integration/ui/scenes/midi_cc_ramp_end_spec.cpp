@@ -26,8 +26,8 @@
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/lane_publication.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/binding.h"
-#include "processing/players/clip_player.h"
 
 #include "support/song_fixture.h"
 #include "support/song_load.h"
@@ -97,7 +97,7 @@ describe midi_cc_ramp_end(
 		        }
 
 		        deluge::modulation::publishDirtyLanes(true);
-		        deluge::players::ClipPlayer& player = midi->clip_player();
+		        deluge::players::ActiveClipSets& player = midi->active_sets();
 		        player.bind(clip);
 
 		        // Each tick as the clip's playhead moves: the position's interpolation ticks by ticks
