@@ -35,6 +35,7 @@ import std.compat;
 
 namespace deluge::project {
 
+class Recorder;
 class Song;
 struct SongDocument;
 
@@ -186,8 +187,9 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
 /// @param depth_of How a set's cable list names a cable's depth (a route's polarity is its cable's).
 /// @param names    Which params an owner's table names: a set's slot for a param no table names holds no baseline.
 ///                 Unset, every slot does.
-void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr,
-                    ParamNamed names = nullptr);
+/// @param by       What notes the writes.
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of,
+                    ParamNamed names, Recorder by);
 /// @brief As take_baselines(Song&, …), on a decoded document: the same steps, so a decode holds what a load holds.
 void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named = {},
                     CableDepthOf depth_of = nullptr);
@@ -201,14 +203,15 @@ using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
 /// load runs this after take_baselines() so it sounds as saved.
 /// @param depth_of How a set's cable list names a cable's depth.
 /// @param word_of  How a set's cable list names the cable of a depth.
-void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
+/// @param by       What notes the writes.
+void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of, Recorder by);
 /// @brief As pin_lacking_routes(Song&, …), on a decoded document.
 void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf word_of);
 
 /// @brief Take the song's own params (`master_params`) as its baselines: each its lane's value as read, clamped to
 /// the int32 range, the lane holding the rest as its offset (#5425's song baselines, taken at every load and new song,
-/// never saved). Replaces any it held. A tempo lane's absolute nodes stay as they are.
-void take_song_baselines(Song& song);
+/// never saved). Replaces any it held. A tempo lane's absolute nodes stay as they are. @p by notes the writes.
+void take_song_baselines(Song& song, Recorder by);
 /// @brief As take_song_baselines(Song&), on a decoded document.
 void take_song_baselines(SongDocument& song);
 /// @brief The song's own params as a save writes them: each lane at its value, its baseline added back (a load takes
@@ -228,26 +231,28 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::
                    CableDepthOf depth_of = nullptr);
 
 /// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves
-/// with it (a track value change, #5425's).
-void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value);
+/// with it (a track value change, #5425's). @p by notes the write.
+void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value, Recorder by);
 
 /// @brief Make @p route the baseline of route @p depth of @p owner, its polarity with it. An amount of 0 erases it but
 /// for a polarity other than bipolar, which a cleared route keeps (#5425's: a linked edit recreating it gives it that).
-/// Each clip's offset stays.
-void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route);
+/// Each clip's offset stays. @p by notes the write.
+void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route, Recorder by);
 
-/// @brief Make @p value the baseline of CC @p cc of @p owner; 0 erases it. Each clip's offset stays.
-void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value);
+/// @brief Make @p value the baseline of CC @p cc of @p owner; 0 erases it. Each clip's offset stays. @p by notes the
+/// write.
+void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value, Recorder by);
 
 /// @brief Give each set of @p owner lacking CC @p cc its entry at offset 0, so it sends the baseline (#5425's linked
 /// CC edit).
+/// @param by What notes the writes.
 /// @return The sets that gained it.
-[[nodiscard]] std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc);
+[[nodiscard]] std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc, Recorder by);
 
 /// @brief Add @p shift to the clip offset of each lane of @p owner's sets reading the baseline of @p id in @p space:
 /// what an undo of a baseline edit, moved by a preset save past what an int32 baseline holds, keeps (#5425's offset
-/// shift). A set lacking the lane is left alone.
-void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift);
+/// shift). A set lacking the lane is left alone. @p by notes the writes.
+void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift, Recorder by);
 
 /// @brief A cable a linked clear took out of a set: where it was, and its depth lane where it had one.
 struct ClearedCable {
@@ -260,10 +265,11 @@ struct ClearedCable {
 /// @brief Take out of each set of @p owner its cable of route @p depth holding nothing of its own (no depth lane, or
 /// one at offset 0 with no automation): with the route cleared it plays nothing (#5425's linked clear). A cable holding
 /// a strength of its own stays.
-/// @param depth_of How a set's cable list names a cable's depth.
+/// @param depth_of How a set's cable list names a cable's depth (null: by its depth id).
+/// @param by       What notes the writes.
 /// @return The cables taken out, in the order taken.
 [[nodiscard]] std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, plugin::ParamId depth,
-                                                           CableDepthOf depth_of = nullptr);
+                                                           CableDepthOf depth_of, Recorder by);
 
 /// @brief Whether each set of @p cleared, given its cable back, patches within kMaxRoutesPerSet with route @p depth
 /// at @p route: what undoing the clear needs. A set which lacked the route is not asked (it gains no cable).
@@ -275,12 +281,12 @@ struct ClearedCable {
                                       plugin::ParamId depth, RouteBaseline route, std::span<const ClearedCable> cleared,
                                       CableDepthOf depth_of = nullptr);
 
-/// @brief Give each set of @p cleared its cable back where it was, with its depth lane.
-void restore_route_cables(Song& song, std::span<const ClearedCable> cleared);
+/// @brief Give each set of @p cleared its cable back where it was, with its depth lane, noted by @p by.
+void restore_route_cables(Song& song, std::span<const ClearedCable> cleared, Recorder by);
 
 /// @brief Make @p table @p owner's whole table of baselines at once, moving none of its clips' offsets. Where @p owner
 /// has a table already it allocates nothing the moved-in table did not bring (a preset save's last step, which cannot
-/// fail).
-void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table);
+/// fail). @p by notes the write.
+void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table, Recorder by);
 
 } // namespace deluge::project

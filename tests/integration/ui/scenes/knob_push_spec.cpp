@@ -9,6 +9,7 @@
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "instruments/classic/sound_state.h"
+#include "model/edits/write_recorder.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/doc_drum.h"
@@ -50,6 +51,7 @@
 #include "support/song_fixture.h"
 
 #include "instruments/classic/state_access.h"
+#include "project/capture_stores.h"
 #include "support/current_song.h"
 
 #include <algorithm>
@@ -572,7 +574,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		Side side = synth_side(a);
 		deluge::test::make_current(side.song);
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id());
+		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id(), deluge::edits::sink<deluge::project::OutputRecords>(side.song->project));
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			using deluge::project::ParamSpace;

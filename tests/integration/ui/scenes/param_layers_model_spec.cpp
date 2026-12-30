@@ -29,6 +29,7 @@
 #include "model/baselines.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -46,6 +47,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
@@ -364,8 +366,8 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		expect(project::baseline_owner_of(kit.song->project, row)).to_equal(std::optional{drum_owner});
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			(*kit.song->project.baselines.by_owner.write(kit_owner)).params[ip::kLpfFrequency] = 111;
-			(*kit.song->project.baselines.by_owner.write(drum_owner)).params[ip::kLpfFrequency] = 222;
+			(*kit.song->project.baselines.by_owner.write(kit_owner, deluge::edits::sink<deluge::project::BaselineRecords>(kit.song->project))).params[ip::kLpfFrequency] = 111;
+			(*kit.song->project.baselines.by_owner.write(drum_owner, deluge::edits::sink<deluge::project::BaselineRecords>(kit.song->project))).params[ip::kLpfFrequency] = 222;
 		}
 		const project::ParamAddress row_lpf{.owner = drum_owner,
 		                                    .space = project::ParamSpace::ENGINE,
@@ -380,7 +382,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		expect(project::baseline_owner_of(audio.song->project, clip_key)).to_equal(std::optional{track});
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			(*audio.song->project.baselines.by_owner.write(track)).params[ip::kLpfFrequency] = 333;
+			(*audio.song->project.baselines.by_owner.write(track, deluge::edits::sink<deluge::project::BaselineRecords>(audio.song->project))).params[ip::kLpfFrequency] = 333;
 		}
 		const project::ParamAddress clip_lpf{.owner = project::OwnerId::clip(audio.clip->id()),
 		                                     .space = project::ParamSpace::ENGINE,
@@ -764,7 +766,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		project::DocParamManager* store = loaded.song->project.backed_params.writable(loaded.owner, loaded.clips[0]->id());
+		project::DocParamManager* store = loaded.song->project.backed_params.writable(loaded.owner, loaded.clips[0]->id(), deluge::edits::sink<deluge::project::BackedParamRecords>(loaded.song->project));
 		project::DocAutoParam* lane = store != nullptr ? store->findEngineParam(ip::kLpfFrequency) : nullptr;
 		expect(lane).not_().to_be_null();
 		if (lane == nullptr) {

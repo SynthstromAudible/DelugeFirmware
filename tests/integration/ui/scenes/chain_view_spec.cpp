@@ -5,6 +5,7 @@
 #include "board_controls.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "model/edits/write_recorder.h"
 #include "plugin/types/param.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
@@ -16,6 +17,7 @@
 #include "effects/setting_params.h"
 #include "host/chains/pages.h"
 #include "host/chains/params.h"
+#include "project/capture_stores.h"
 #include "project/song.h"
 #include "ui/controls/pages.h"
 
@@ -44,7 +46,7 @@ project::Song song_in_mode(uint8_t mode) {
 	{
 		const deluge::project::DefaultWriteScope seed{
 		    deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
-		song.settings.write()->mod_knob_mode = mode;
+		song.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(song))->mod_knob_mode = mode;
 	}
 	return song;
 }
@@ -66,12 +68,12 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 		project::Song song = song_in_mode(1);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			song.master_effects.write()->filter_type = 1;
+			song.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(song))->filter_type = 1;
 		}
 		expect(int(pages_of(song, kSong).current.page_id)).to_equal(1);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			song.master_effects.write()->filter_type = 7;
+			song.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(song))->filter_type = 7;
 		}
 		const controls::SectionPages pages = pages_of(song, kSong);
 		expect(int(pages.current.page_id)).to_equal(int(deluge::host::chains::kEqPage));
@@ -81,13 +83,13 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 		project::Song song = song_in_mode(5);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			song.master_effects.write()->mod_fx_param = 0;
+			song.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(song))->mod_fx_param = 0;
 		}
 		deluge::effects::EffectStates flanger{};
 		flanger.mod_fx.type = deluge::effects::ModFxType::Flanger;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			song.master_effects.write()->effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(flanger);
+			song.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(song))->effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(flanger);
 		}
 		const controls::SectionPages pages = pages_of(song, kSong);
 		expect(int(pages.current.page_id)).to_equal(0);
@@ -98,7 +100,7 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 		project::Song song{};
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			(*song.output_structure.write(8)).mod_knob_mode = 5;
+			(*song.output_structure.write(8, deluge::edits::sink<deluge::project::OutputRecords>(song))).mod_knob_mode = 5;
 		}
 		expect(int(pages_of(song, kKitChain).current.page_id)).to_equal(int(project::FxChain{}.mod_fx_param));
 	});
@@ -138,7 +140,7 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 		project::Song song{};
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			(*song.output_structure.write(8)).mod_knob_mode = 4;
+			(*song.output_structure.write(8, deluge::edits::sink<deluge::project::OutputRecords>(song))).mod_knob_mode = 4;
 		}
 		controls::KnobFocus focus = kKitChain;
 		focus.comp = {.editing = true, .param = 2};

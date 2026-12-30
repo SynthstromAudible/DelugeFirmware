@@ -17,6 +17,7 @@
 #include "project/schema/param_schema.h"
 #include "project/song_codec.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/write_json.h"
@@ -98,7 +99,8 @@ void add_node(DocAutoParam& lane, int32_t pos, bool interpolated, int64_t offset
 SongDocument layered_song() {
 	const DefaultWriteScope scope{LaneWrite::Load};
 	SongDocument song = legacy_song();
-	DocParamManager& set = *song.backed_params.writable(OwnerId::instrument(1), std::nullopt);
+	DocParamManager& set =
+	    *song.backed_params.writable(OwnerId::instrument(1), std::nullopt, deluge::project::kUnrecorded);
 	DocAutoParam& lpf = *set.findEngineParam(param("lpfFrequency"));
 	lpf.clip_offset = 100123;
 	add_node(lpf, 96, true, -536870912);
@@ -113,7 +115,7 @@ SongDocument layered_song() {
 	set.arp->params[0].clip_offset = 2;
 	set.midi_params = {{.cc = 74, .param = {}}, {.cc = 1, .param = {}}};
 	set.midi_params.front().param.clip_offset = 4;
-	const auto table = song.baselines.by_owner.write(OwnerId::instrument(1));
+	const auto table = song.baselines.by_owner.write(OwnerId::instrument(1), deluge::project::kUnrecorded);
 	table->params[param("lpfFrequency")] = 123;
 	table->routes[route("pitch.lfo1")] = {.amount = 5, .polarity = 0};
 	table->ccs[74] = 9;
@@ -237,7 +239,8 @@ SongDocument kit_clip_song() {
 	}
 	DocParamManager set = *song.backed_params.find(OwnerId::drum(5), std::nullopt);
 	set.findEngineParam(param("lpfResonance"))->clip_offset = 8;
-	song.backed_params.put(BackedParamKey{.owner = OwnerId::drum(5), .clip_id = 11}, std::move(set));
+	song.backed_params.put(BackedParamKey{.owner = OwnerId::drum(5), .clip_id = 11}, std::move(set),
+	                       deluge::project::kUnrecorded);
 	return song;
 }
 
@@ -292,7 +295,7 @@ describe param_schema("the param state in the clean format", ${
 		Value kept = Value::make_map();
 		kept.set("saturation", Value::make_integer(5));
 		song.clips.at(10).extras.keep(std::string{kClipParamsKey}, std::move(kept));
-		DocParamManager& set = song.clip_params.write(10);
+		DocParamManager& set = song.clip_params.write(10, deluge::project::kUnrecorded);
 		set.midi_params = {{.cc = 74, .param = {}}};
 		set.midi_params.front().param.clip_offset = 4;
 		const auto back = decode_clean(*parse_json(written(song)), plugins());
@@ -337,7 +340,7 @@ describe param_schema("the param state in the clean format", ${
 		const SongDocument start = legacy_song();
 		for (uint32_t seed = 1; seed <= 40; ++seed) {
 			SongDocument song = start;
-			DocParamManager& set = *song.backed_params.writable(OwnerId::instrument(1), std::nullopt);
+			DocParamManager& set = *song.backed_params.writable(OwnerId::instrument(1), std::nullopt, deluge::project::kUnrecorded);
 			set = generated_set(set, seed);
 			const auto back = decode_clean(*parse_json(written(song)), plugins());
 			expect(back).to_have_value();
@@ -349,8 +352,8 @@ describe param_schema("the param state in the clean format", ${
 		SongDocument song = layered_song();
 		{
 			const DefaultWriteScope scope{LaneWrite::Load};
-			song.baselines.by_owner.write(OwnerId::drum(5))->params[param("lpfFrequency")] = 77;
-			song.backed_params.writable(OwnerId::drum(5), std::nullopt)->findEngineParam(param("lpfResonance"))->clip_offset = 8;
+			song.baselines.by_owner.write(OwnerId::drum(5), deluge::project::kUnrecorded)->params[param("lpfFrequency")] = 77;
+			song.backed_params.writable(OwnerId::drum(5), std::nullopt, deluge::project::kUnrecorded)->findEngineParam(param("lpfResonance"))->clip_offset = 8;
 		}
 		const PresetDocument preset = extract_preset(song, 2);
 		expect(preset.baselines.param(OwnerId::drum(5), param("lpfFrequency"))).to_equal(77);
@@ -375,7 +378,7 @@ describe param_schema("the param state in the clean format", ${
 		SongDocument song = legacy_song();
 		{
 			const DefaultWriteScope scope{LaneWrite::Load};
-			const auto table = song.baselines.by_owner.write(OwnerId::instrument(1));
+			const auto table = song.baselines.by_owner.write(OwnerId::instrument(1), deluge::project::kUnrecorded);
 			table->routes[route("pitch.lfo1")] = {.amount = 0, .polarity = 1};
 			table->routes[route("volume.velocity")] = {.amount = 0, .polarity = 0};
 		}
@@ -393,7 +396,7 @@ describe param_schema("the param state in the clean format", ${
 			SongDocument song = start;
 			{
 				const DefaultWriteScope scope{LaneWrite::Load};
-				*song.baselines.by_owner.write(OwnerId::instrument(1)) = generated_table(seed);
+				*song.baselines.by_owner.write(OwnerId::instrument(1), deluge::project::kUnrecorded) = generated_table(seed);
 			}
 			const auto back = decode_clean(*parse_json(written(song)), plugins());
 			expect(back).to_have_value();
@@ -465,7 +468,7 @@ describe param_schema("the param state in the clean format", ${
 			song.clip_order.front().track = 1;
 			DocParamManager set = *song.backed_params.find(OwnerId::instrument(1), std::nullopt);
 			set.findEngineParam(param("lpfFrequency"))->clip_offset = 11;
-			song.backed_params.put(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10}, std::move(set));
+			song.backed_params.put(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10}, std::move(set), deluge::project::kUnrecorded);
 		}
 		const auto back = decode_clean(*parse_json(written(song)), plugins());
 		expect(back).to_have_value();

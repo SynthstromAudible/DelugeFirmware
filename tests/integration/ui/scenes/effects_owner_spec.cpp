@@ -9,6 +9,7 @@
 #include "gui/ui/ui.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/state_access.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
@@ -25,6 +26,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/doc_drum.h"
 #include "project/fx_chain.h"
@@ -362,7 +364,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const deluge::project::Shared<deluge::project::DocDrum> held = f.song->project.drum_structure.version(id);
 			{
 				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Fresh};
-				auto* state = f.song->project.drum_structure.write(id)->instrument.write()->state
+				auto* state = f.song->project.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(f.song->project))->instrument.write()->state
 				                  .as<deluge::instruments::classic::DelugeSynth>();
 				deluge::instruments::classic::sound_effects(*state).delay.ping_pong = !was;
 			}
@@ -380,7 +382,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const deluge::project::Shared<deluge::project::FxChain> held = f.song->project.master_effects.version();
 			{
 				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Fresh};
-				f.song->project.master_effects.write()->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong = !was;
+				f.song->project.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(f.song->project))->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong = !was;
 			}
 			expect(owner.effects().delay.ping_pong).to_equal(!was, "the live chain's setting");
 			expect(held->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong).to_equal(was, "the held version's");

@@ -10,6 +10,8 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/edits/recording.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
@@ -40,7 +42,6 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
 #include "support/golden_update.h"
 
 #include "support/note_edit_fakes.h"
@@ -79,6 +80,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.transaction;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
@@ -226,7 +229,8 @@ void redo() {
 class WriteKitTrack final : public deluge::edits::ReversibleEdit {
 public:
 	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
-		(void)ctx.model.topology.write_track(kit_track());
+		(void)ctx.model.topology.write_track(kit_track(),
+		                                     deluge::edits::sink<deluge::project::TrackRecords>(ctx.model));
 		return deluge::edits::Inverse{};
 	}
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
@@ -417,12 +421,13 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		actionLogger.deleteAllLogs();
 		deluge::edits::RemoveKitRow remove{kit_track(), row};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		project::VersionCapture frame{currentSong->project};
+		deluge::project::Transaction transaction{currentSong->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			expect(remove.apply(ctx).has_value()).to_be_true();
 		}
-		project::CapturedVersions taken = frame.take();
+		project::CapturedVersions taken = transaction.take();
 		expect(hibernated(row)).to_be_true();
 		// The first thing the record allocates: the list of the rows it holds
 		deluge::memory::failNextAllocationOfSize(sizeof(project::KitRowId));
@@ -445,12 +450,13 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum::with_identity({.drum_type = project::DrumType::GATE})};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		project::VersionCapture frame{currentSong->project};
+		deluge::project::Transaction transaction{currentSong->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			expect(add.apply(ctx).has_value()).to_be_true();
 		}
-		const project::CapturedVersions taken = frame.take();
+		const project::CapturedVersions taken = transaction.take();
 		expect(std::array{taken.of<project::OutputRecords>().size(), taken.of<project::BaselineRecords>().size(), taken.of<project::TrackRecords>().size()})
 		    .to_equal(std::array<std::size_t, 3>{0, 0, 1});
 	});

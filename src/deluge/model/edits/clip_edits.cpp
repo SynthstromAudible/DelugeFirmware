@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/clip_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_tree.h"
 
 #include "base/error.h"
@@ -60,7 +61,8 @@ using project::Topology;
 
 /// Writes @p clip's section, as every write of a clip's fields is made: noted first (project::Song::write_clip_fields).
 void write_section(Context& ctx, ClipId clip, uint8_t section) {
-	if (project::DocClipFields* fields = ctx.model.write_clip_fields(clip); fields != nullptr) {
+	if (project::DocClipFields* fields = ctx.model.write_clip_fields(clip, deluge::edits::recorder());
+	    fields != nullptr) {
 		fields->section = section;
 	}
 }

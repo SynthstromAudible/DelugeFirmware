@@ -1,4 +1,5 @@
 #include "model/edits/owner_lanes.h"
+#include "model/edits/write_recorder.h"
 
 #include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
@@ -17,6 +18,7 @@
 #include "processing/players/playing_value.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -44,10 +46,12 @@ project::DocParamManager* model_sets(::Song& song, const project::OwnerKey& owne
 	case OwnerId::Kind::SONG:
 		return &song.project.master_params;
 	case OwnerId::Kind::CLIP:
-		return song.project.clip_params.writable(owner.owner.id);
+		return song.project.clip_params.writable(owner.owner.id,
+		                                         deluge::edits::sink<deluge::project::ClipParamRecords>(song.project));
 	case OwnerId::Kind::INSTRUMENT:
 	case OwnerId::Kind::DRUM:
-		return song.project.backed_params.writable(owner.owner, owner.clip_id);
+		return song.project.backed_params.writable(
+		    owner.owner, owner.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(song.project));
 	case OwnerId::Kind::NOTE_ROW:
 		break;
 	}
@@ -166,7 +170,7 @@ std::vector<LaneOwnerSpan> clip_wide_owners(::Song& song, ::Clip& clip) {
 
 project::DocAutoParam* lane_at(::Song& song, const project::ParamAddress& address) {
 	if (address.owner.kind != OwnerId::Kind::NOTE_ROW) {
-		return song.project.resolveParam(address);
+		return song.project.resolve_param(address, deluge::edits::recorder());
 	}
 	::NoteRow* row = melodic_row(song, address.owner);
 	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;

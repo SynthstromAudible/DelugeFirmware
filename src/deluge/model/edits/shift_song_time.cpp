@@ -4,18 +4,18 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "project/param_address.h"
 #include "project/param_edit.h"
-#include "project/version_capture.h"
 
 import std.compat;
 
 namespace deluge::edits {
 
 std::expected<Inverse, Error> ShiftSongTime::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const auto loop_length = static_cast<int32_t>(ctx.song.getLoopLength());
 	const std::array owners{
 	    LaneOwnerSpan{.key = {.owner = project::OwnerId::song(), .clip_id = std::nullopt}, .length = loop_length}};

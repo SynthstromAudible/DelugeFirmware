@@ -1,4 +1,5 @@
 #include "model/edits/set_patch_cable.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "model/edits/cable_model.h"
@@ -31,7 +32,7 @@ Error SetPatchCable::apply(Context& ctx) {
 	if (write_ == Write::SETUP) {
 		// The value alone, into the record and the engine's cursor: no undo step, no automation.
 		const int32_t oldValue = deluge::players::shownValue(*lane);
-		if (ctx.model.resolveParam(cable_) != nullptr) {
+		if (ctx.model.resolve_param(cable_, deluge::edits::recorder()) != nullptr) {
 			deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, cable_, value_, 0, 0, std::nullopt);
 			deluge::automation::project_scalar_from_store(*lane, oldValue, /*isPlaying=*/false);
 		}

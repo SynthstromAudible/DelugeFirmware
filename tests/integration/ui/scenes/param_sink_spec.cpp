@@ -6,6 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
@@ -93,7 +94,7 @@ bool sink_lands(Song& song, const Target& target, const Addresses& where, int32_
 	if (!address || playing(song, *address) != word) {
 		return false;
 	}
-	const deluge::project::DocAutoParam* record = song.project.resolveParam(*address);
+	const deluge::project::DocAutoParam* record = song.project.resolve_param(*address, deluge::edits::recorder());
 	return record == nullptr || base_value(deluge::project::baseline_for(song.project, *address), *record) == word;
 }
 
@@ -273,7 +274,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		    feedback_stamp(synth, [&] { taken = deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob); });
 		expect(taken).to_be_true();
 		expect(sent).to_equal(std::optional{0u});
-		const deluge::project::DocAutoParam* record = synth.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* record = synth.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -287,14 +288,14 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_be_true();
-		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+		expect(synth.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
 		if (action != nullptr) {
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
+		expect(synth.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 	});
@@ -364,7 +365,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 			read[i] = facts.param_value(lpf);
 			++i;
 		}
-		const deluge::project::DocAutoParam* lane = synth.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* lane = synth.song->project.resolve_param(lpf, deluge::edits::recorder());
 		const std::optional<int64_t> clip_value =
 		    lane != nullptr ? std::optional{deluge::project::clip_value(
 		                          deluge::project::baseline_for(synth.song->project, lpf), *lane)}

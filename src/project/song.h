@@ -42,6 +42,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/recorder.h"
 #include "project/row_access.h"
 #include "project/scale_settings.h"
 #include "project/shared.h"
@@ -71,7 +72,8 @@ public:
 	/// @param address The lane's stable address.
 	/// @return The lane, or nullptr when the address names an owner/lane that is not tree-resident, so callers fall
 	/// back to the engine resolution path.
-	DocAutoParam* resolveParam(const ParamAddress& address);
+	/// The lane's manager and the lane are noted first by @p by.
+	DocAutoParam* resolve_param(const ParamAddress& address, Recorder by);
 	/// @brief The lane @p address names, to read: as resolveParam(), but it copies no manager a step holds (a write's
 	///        copy), so a reader leaves every version where it is.
 	[[nodiscard]] const DocAutoParam* read_param(const ParamAddress& address) const;
@@ -93,13 +95,12 @@ public:
 	void set_lane_access(LaneAccess access) noexcept { lane_access_.hook = access; }
 	/// @brief Runs the lane hook with @p lane's value as it stands, before @p address's lane is written. With no hook,
 	///        notes nothing.
-	void note_lane(const ParamAddress& address, const DocAutoParam& lane) const;
+	/// It is noted by @p by.
+	void note_lane(const ParamAddress& address, const DocAutoParam& lane, Recorder by) const;
 	/// @brief Runs the lane hook with @p address's lane as it stands, none where its owner lacks it: before a structure
 	///        write makes, moves or drops it (a CC joining or leaving its clip).
-	void note_lane_as_is(const ParamAddress& address) const;
-	/// @brief @p noted runs before each lane write a resolve-for-write seam reaches. A copy of the song carries none.
-	/// @return The hook it replaces.
-	LaneNoted on_lane_noted(LaneNoted noted) noexcept { return std::exchange(lane_noted_.hook, noted); }
+	/// It is noted by @p by.
+	void note_lane_as_is(const ParamAddress& address, Recorder by) const;
 
 	/// @brief The record of the note row @p address names, or nullptr where its clip or row is gone.
 	[[nodiscard]] const DocNoteRow* read_note_row(const NoteRowAddress& address) const;
@@ -119,13 +120,12 @@ public:
 	void set_row_access(RowAccess access) noexcept { row_access_.hook = access; }
 	/// @brief Runs the row hook with @p row as it stands, before it is written. With no hook, notes nothing. A record
 	///        not bound to a row (no id) is noted by none.
-	void note_row(const DocNoteRow& row) const;
+	/// It is noted by @p by.
+	void note_row(const DocNoteRow& row, Recorder by) const;
 	/// @brief Runs the row hook with the row @p address names as it stands, none where the clip lacks it: before a
 	///        structure write makes or drops it.
-	void note_row_as_is(const NoteRowAddress& address) const;
-	/// @brief @p noted runs before each row write a seam reaches. A copy of the song carries none.
-	/// @return The hook it replaces.
-	RowNoted on_row_noted(RowNoted noted) noexcept { return std::exchange(row_noted_.hook, noted); }
+	/// It is noted by @p by.
+	void note_row_as_is(const NoteRowAddress& address, Recorder by) const;
 	/// @brief @p changed runs whenever a row's record may have changed (RowsChanged). A copy of the song carries none.
 	/// @return The hook it replaces.
 	RowsChanged on_rows_changed(RowsChanged changed) noexcept { return std::exchange(rows_changed_.hook, changed); }
@@ -135,14 +135,11 @@ public:
 	[[nodiscard]] Shared<DocClipFields> clip_fields_version(ClipId clip) const;
 	/// @brief Runs the clip-fields hook with @p clip's fields as they stand, before they are written. With no hook, a
 	///        write under LaneWrite::Unrecorded clears the history and any other recorded write is an unheld edit.
-	void note_clip_fields(ClipId clip) const;
+	/// It is noted by @p by.
+	void note_clip_fields(ClipId clip, Recorder by) const;
 	/// @brief @p clip's fields, to write, noted first (note_clip_fields); nullptr where the clip is gone.
-	[[nodiscard]] DocClipFields* write_clip_fields(ClipId clip);
-	/// @brief @p noted runs before each write of a clip's fields. A copy of the song carries none.
-	/// @return The hook it replaces.
-	ClipFieldsNoted on_clip_fields_noted(ClipFieldsNoted noted) noexcept {
-		return std::exchange(clip_fields_noted_.hook, noted);
-	}
+	/// It is noted by @p by.
+	[[nodiscard]] DocClipFields* write_clip_fields(ClipId clip, Recorder by);
 
 	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
 	/// its owner has no record or no slot. Valid until the owner's record is next written.
@@ -153,7 +150,8 @@ public:
 	/// owner has no record.
 	/// @param address The slot's address.
 	/// @return The owner's slot writer, or nullopt.
-	[[nodiscard]] std::optional<SlotWriter> writeSlot(SlotAddress address);
+	/// The owner's record is noted first by @p by.
+	[[nodiscard]] std::optional<SlotWriter> write_slot(SlotAddress address, Recorder by);
 	/// @brief Whether something besides the song holds the version of the record the slot @p address names is in: a
 	/// write of the slot would copy the record first.
 	/// @param address The slot's address.
@@ -163,7 +161,8 @@ public:
 	/// this song has no record of, and for the song, whose mod knobs hold no record.
 	/// @param address The controls' address.
 	/// @return The mappings, or nullptr.
-	std::vector<ControllerMapping>* resolveControls(ControlsAddress address);
+	/// The owner's record is noted first by @p by.
+	std::vector<ControllerMapping>* write_controls(ControlsAddress address, Recorder by);
 	/// @brief The controls @p address names, to read; nullptr where resolveControls finds none. Valid until the owner's
 	/// record is next written.
 	/// @param address The controls' address.
@@ -178,7 +177,8 @@ public:
 	/// none.
 	/// @param address The chain's address.
 	/// @return The chain's writer, or nullopt.
-	[[nodiscard]] std::optional<ChainWriter> writeChain(ChainAddress address);
+	/// The owner's record is noted first by @p by.
+	[[nodiscard]] std::optional<ChainWriter> write_chain(ChainAddress address, Recorder by);
 
 	/// @brief Find a clip's DOM-owned structural record.
 	///
@@ -205,10 +205,12 @@ public:
 	/// through doc() and docWrite()). A separate store from DocClip.
 	/// @param address The clip's address.
 	/// @return The clip's DocAudioClip.
-	RecordWriter<DocAudioClip> getOrCreateDocAudioClip(const ClipAddress& address);
+	/// The record is noted first by @p by.
+	RecordWriter<DocAudioClip> write_audio_clip(const ClipAddress& address, Recorder by);
 	/// @brief Drop an AudioClip's descriptor record on destruction.
 	/// @param address The clip's address.
-	void removeDocAudioClip(const ClipAddress& address);
+	/// The removal is noted by @p by.
+	void remove_audio_clip(const ClipAddress& address, Recorder by);
 
 	Metadata metadata;
 	ScaleSettings scale;
@@ -259,14 +261,17 @@ private:
 	static uint64_t nextIdentity();
 	/// @brief Runs the rows-changed hook for @p row of @p clip (none: its row list).
 	void rows_changed(ClipId clip, std::optional<NoteRowId> row) const;
+	void note_lane_by(const ParamAddress& address, const DocAutoParam& lane, const LaneNoted& noted) const;
+	void note_lane_as_is_by(const ParamAddress& address, const LaneNoted& noted) const;
+	void note_row_by(const DocNoteRow& row, const RowNoted& noted) const;
+	void note_row_as_is_by(const NoteRowAddress& address, const RowNoted& noted) const;
+	void note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const;
+	DocClipFields* write_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted);
 
 	uint64_t identity_{nextIdentity()};
 	OwnHook<LaneAccess> lane_access_;
-	OwnHook<LaneNoted> lane_noted_;
 	OwnHook<RowAccess> row_access_;
-	OwnHook<RowNoted> row_noted_;
 	OwnHook<RowsChanged> rows_changed_;
-	OwnHook<ClipFieldsNoted> clip_fields_noted_;
 };
 
 } // namespace deluge::project

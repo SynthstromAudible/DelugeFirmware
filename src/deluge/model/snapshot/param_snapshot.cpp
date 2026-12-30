@@ -16,6 +16,7 @@
  */
 
 #include "model/snapshot/param_snapshot.h"
+#include "model/edits/write_recorder.h"
 
 #include "project/baselines.h"        // deluge::project::baseline_for
 #include "project/param_automation.h" // DocAutoParam
@@ -29,7 +30,7 @@ namespace deluge::snapshot {
 std::optional<deluge::project::RegionWriteResult>
 ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::ParamAddress& address, int32_t value,
                           int32_t pos, int32_t length, const std::optional<RegionContext>& region) {
-	deluge::project::DocAutoParam* doc = model.resolveParam(address);
+	deluge::project::DocAutoParam* doc = model.resolve_param(address, deluge::edits::recorder());
 	const deluge::project::LaneFrame frame{.baseline = deluge::project::baseline_for(model, address)};
 	if (doc == nullptr) {
 		// Engine-only lane (owner not yet id-addressed): nothing to patch in the model; the engine's own store

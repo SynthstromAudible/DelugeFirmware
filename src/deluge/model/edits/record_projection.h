@@ -21,9 +21,11 @@
 /// store's Follow says how its pairs are put back and what of the runtime reads them again.
 
 #include "model/edits/edit.h"
+#include "model/edits/write_recorder.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
@@ -34,7 +36,6 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
 
 namespace deluge::edits {
 
@@ -44,7 +45,7 @@ struct FollowDefault {
 	/// @brief Each record of @p pairs holds its pair's after version.
 	static void restore(Context& ctx, const project::PairsOf<S>& pairs) {
 		for (const auto& pair : pairs) {
-			S::restore(ctx.model, pair.key, pair.after);
+			S::restore(ctx.model, pair.key, pair.after, sink<S>(ctx.model));
 		}
 	}
 	/// @brief The runtime follows @p restored, each record's version before (before) and now (after).

@@ -17,6 +17,7 @@
 
 #include "model/baselines.h"
 
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
@@ -103,14 +104,14 @@ void follow_all_baselines(::Song& song) {
 
 void set_route_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId depth,
                         project::RouteBaseline route) {
-	project::set_route_baseline(song.project, owner, depth, route);
+	project::set_route_baseline(song.project, owner, depth, route, deluge::edits::recorder());
 	follow_baselines(song, owner);
 }
 
 void set_cc_baseline(::Song& song, const project::OwnerId& owner, uint8_t cc, int32_t value) {
-	project::set_cc_baseline(song.project, owner, cc, value);
+	project::set_cc_baseline(song.project, owner, cc, value, deluge::edits::recorder());
 	if (value != 0) {
-		for (const project::OwnerKey& set : project::gain_cc(song.project, owner, cc)) {
+		for (const project::OwnerKey& set : project::gain_cc(song.project, owner, cc, deluge::edits::recorder())) {
 			modulation::markStructureChanged(song, set, modulation::StructureKind::Ccs);
 			modulation::followStructureNow(song, set, modulation::StructureKind::Ccs);
 		}
@@ -119,7 +120,7 @@ void set_cc_baseline(::Song& song, const project::OwnerId& owner, uint8_t cc, in
 }
 
 void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value) {
-	project::set_baseline(song.project, owner, id, value);
+	project::set_baseline(song.project, owner, id, value, deluge::edits::recorder());
 	follow_baselines(song, owner);
 }
 

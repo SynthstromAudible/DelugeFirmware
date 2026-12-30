@@ -10,6 +10,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -18,6 +19,7 @@
 #include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
@@ -70,7 +72,8 @@ std::string fixture(std::string_view name) {
 
 deluge::project::DocOutput& record_of(Song& song, const Output& output) {
 	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-	return *song.project.output_structure.writable(*output.id());
+	return *song.project.output_structure.writable(*output.id(),
+	                                               deluge::edits::sink<deluge::project::OutputRecords>(song.project));
 }
 
 void link(Song& song, const Output& output) {

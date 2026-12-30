@@ -5,13 +5,14 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
-#include "project/version_capture.h"
 
 import std.compat;
+import deluge.project.transaction;
 
 namespace deluge::edits {
 
@@ -35,26 +36,33 @@ Error MoveModKnobCC::apply(Context& ctx) {
 	// One undo step (P5-4a2c3b3, decision 6): every clip's lane move (their records join it), and the output record's
 	// versions either side, which undo the knob's assignment field by field
 	Action* action = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
-	std::optional<project::VersionCapture> frame;
-	if (action != nullptr) {
-		frame.emplace(ctx.model, project::VersionCapture::Keeps::Versions);
+	const auto move = [&] {
+		const int32_t moved = [&] {
+			const ParamStoresShield lane_moves{ctx.model}; // each clip's move records its own way back
+			return midi.moveKnobCCAutomation(knob_, offset_, ctx.song);
+		}();
+		if (moved < 0) {
+			return Error::UNSPECIFIED;
+		}
+		midi.markEdited(); // its record holds every knob
+		output->writeDoc()->mod_knob_ccs.write(knob_) = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
+		moved_to_ = moved;
+		return Error::NONE;
+	};
+	if (action == nullptr) {
+		return move();
 	}
-	const int32_t moved = [&] {
-		const project::ParamStoresShield lane_moves{ctx.model}; // each clip's move records its own way back
-		return midi.moveKnobCCAutomation(knob_, offset_, ctx.song);
+	project::Transaction transaction{ctx.model};
+	const Error error = [&] {
+		const RecordInto recording = RecordInto::nested(transaction);
+		const InTransaction in{ctx, &transaction};
+		return move();
 	}();
-	if (moved < 0) {
-		return Error::UNSPECIFIED;
+	if (error != Error::NONE) {
+		return error;
 	}
-	midi.markEdited(); // its record holds every knob
-	output->writeDoc()->mod_knob_ccs.write(knob_) = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
-	moved_to_ = moved;
-	if (action != nullptr) {
-		project::CapturedVersions taken = frame->take();
-		frame.reset();
-		record_pairs(*action, ctx.song, std::move(taken));
-		actionLogger.closeAction(ActionType::MISC);
-	}
+	record_pairs(*action, ctx.song, transaction.take());
+	actionLogger.closeAction(ActionType::MISC);
 	return Error::NONE;
 }
 

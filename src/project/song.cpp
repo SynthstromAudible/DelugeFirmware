@@ -16,6 +16,8 @@
  */
 
 #include "project/song.h"
+
+#include "project/capture_stores.h"
 #include "project/chain_writer.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
@@ -34,10 +36,12 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/recorder.h"
 #include "project/row_access.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 
@@ -90,23 +94,24 @@ auto* laneInManager(Manager* mgr, const ParamAddress& address) {
 }
 } // namespace
 
-DocAutoParam* Song::resolveParam(const ParamAddress& address) {
+DocAutoParam* Song::resolve_param(const ParamAddress& address, Recorder by) {
 	DocAutoParam* lane = [&] -> DocAutoParam* {
 		switch (address.owner.kind) {
 		case OwnerId::Kind::SONG:
 			return laneInManager(&master_params, address);
 		case OwnerId::Kind::CLIP:
-			return laneInManager(clip_params.writable(address.owner.id), address);
+			return laneInManager(clip_params.writable(address.owner.id, by.sink<ClipParamRecords>(*this)), address);
 		case OwnerId::Kind::INSTRUMENT:
 		case OwnerId::Kind::DRUM:
-			return laneInManager(backed_params.writable(address.owner, address.clip_id), address);
+			return laneInManager(
+			    backed_params.writable(address.owner, address.clip_id, by.sink<BackedParamRecords>(*this)), address);
 		case OwnerId::Kind::NOTE_ROW:
 			return nullptr; // a melodic note row's lanes are held by its own expression set, not the tree
 		}
 		return nullptr;
 	}();
 	if (lane != nullptr) {
-		note_lane(address, *lane);
+		note_lane_by(address, *lane, by.sink<ParamLaneRecords>(*this));
 	}
 	return lane;
 }
@@ -118,7 +123,7 @@ const DocAutoParam* Song::read_lane(const ParamAddress& address) const {
 
 DocAutoParam* Song::write_lane(const ParamAddress& address) {
 	const LaneAccess& access = lane_access_.hook;
-	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+	return access.write != nullptr ? access.write(*this, address, access.context) : resolve_param(address, kUnrecorded);
 }
 
 DocAutoParam* Song::make_lane(const ParamAddress& address) {
@@ -126,7 +131,7 @@ DocAutoParam* Song::make_lane(const ParamAddress& address) {
 	if (access.make != nullptr) {
 		return access.make(*this, address, access.context);
 	}
-	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+	return access.write != nullptr ? access.write(*this, address, access.context) : resolve_param(address, kUnrecorded);
 }
 
 bool Song::drop_lane(const ParamAddress& address) {
@@ -134,7 +139,8 @@ bool Song::drop_lane(const ParamAddress& address) {
 	if (access.drop != nullptr) {
 		return access.drop(*this, address, access.context);
 	}
-	DocAutoParam* lane = access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+	DocAutoParam* lane =
+	    access.write != nullptr ? access.write(*this, address, access.context) : resolve_param(address, kUnrecorded);
 	if (lane == nullptr) {
 		return false;
 	}
@@ -144,12 +150,15 @@ bool Song::drop_lane(const ParamAddress& address) {
 	return true;
 }
 
-void Song::note_lane_as_is(const ParamAddress& address) const {
+void Song::note_lane_as_is(const ParamAddress& address, Recorder by) const {
+	note_lane_as_is_by(address, by.sink<ParamLaneRecords>(*this));
+}
+
+void Song::note_lane_as_is_by(const ParamAddress& address, const LaneNoted& noted) const {
 	if (const DocAutoParam* lane = read_lane(address)) {
-		note_lane(address, *lane);
+		note_lane_by(address, *lane, noted);
 		return;
 	}
-	const LaneNoted& noted = lane_noted_.hook;
 	if (noted.note == nullptr) {
 		return; // nothing to clear or strand: the lane it makes holds no value a step left
 	}
@@ -159,11 +168,14 @@ void Song::note_lane_as_is(const ParamAddress& address) const {
 	noted.note(address, Shared<DocAutoParam>{}, noted.context);
 }
 
-void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) const {
-	const LaneNoted& noted = lane_noted_.hook;
+void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane, Recorder by) const {
+	note_lane_by(address, lane, by.sink<ParamLaneRecords>(*this));
+}
+
+void Song::note_lane_by(const ParamAddress& address, const DocAutoParam& lane, const LaneNoted& noted) const {
 	if (noted.note != nullptr) {
 		if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
-			return; // the frame keeps nothing of it: no copy is made, and what plays it is not told
+			return; // the transaction keeps nothing of it: no copy is made, and what plays it is not told
 		}
 		if (const LaneAccess& access = lane_access_.hook; access.noting != nullptr) {
 			access.noting(*this, address, lane, access.context);
@@ -174,7 +186,8 @@ void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) cons
 		note_lane_write(); // a user edit no step holds, its clip offset as much as its nodes: the history is cleared
 	}
 	else {
-		note_unheld_record_edit(); // a lane an edit writes with no step's frame open strands the steps that hold it
+		note_unheld_record_edit(); // a lane an edit writes with no step's transaction open strands the steps that hold
+		                           // it
 	}
 }
 
@@ -196,12 +209,15 @@ Shared<DocClipFields> Song::clip_fields_version(ClipId clip) const {
 	return record != nullptr ? Shared<DocClipFields>::make(record->fields) : Shared<DocClipFields>{};
 }
 
-void Song::note_clip_fields(ClipId clip) const {
-	const ClipFieldsNoted& noted = clip_fields_noted_.hook;
+void Song::note_clip_fields(ClipId clip, Recorder by) const {
+	note_clip_fields_by(clip, by.sink<ClipFieldRecords>(*this));
+}
+
+void Song::note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const {
 	if (noted.note != nullptr) {
 		const uint32_t key = std::to_underlying(clip);
 		if (noted.wants != nullptr && !noted.wants(key, noted.context)) {
-			return; // the frame keeps nothing of it: no copy is made
+			return; // the transaction keeps nothing of it: no copy is made
 		}
 		noted.note(key, clip_fields_version(clip), noted.context);
 	}
@@ -209,16 +225,21 @@ void Song::note_clip_fields(ClipId clip) const {
 		note_lane_write(); // a user edit no step holds: the history is cleared
 	}
 	else {
-		note_unheld_record_edit(); // fields an edit writes with no step's frame open strand the steps that hold them
+		note_unheld_record_edit(); // fields an edit writes with no step's transaction open strand the steps that hold
+		                           // them
 	}
 }
 
-DocClipFields* Song::write_clip_fields(ClipId clip) {
+DocClipFields* Song::write_clip_fields(ClipId clip, Recorder by) {
+	return write_clip_fields_by(clip, by.sink<ClipFieldRecords>(*this));
+}
+
+DocClipFields* Song::write_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) {
 	DocClip* record = resolveClip(ClipAddress{std::to_underlying(clip)});
 	if (record == nullptr) {
 		return nullptr;
 	}
-	note_clip_fields(clip);
+	note_clip_fields_by(clip, noted);
 	return &record->fields;
 }
 
@@ -260,16 +281,19 @@ void Song::rows_changed(ClipId clip, std::optional<NoteRowId> row) const {
 	}
 }
 
-void Song::note_row(const DocNoteRow& row) const {
+void Song::note_row(const DocNoteRow& row, Recorder by) const {
+	note_row_by(row, by.sink<NoteRowRecords>(*this));
+}
+
+void Song::note_row_by(const DocNoteRow& row, const RowNoted& noted) const {
 	rows_changed(row.clip, row.row_id);
 	if (!row.row_id) {
 		return; // a record no row is bound to: no step reaches it by an address
 	}
 	const NoteRowAddress address{.clip = row.clip, .row = *row.row_id};
-	const RowNoted& noted = row_noted_.hook;
 	if (noted.note != nullptr) {
 		if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
-			return; // the frame keeps nothing of it: no version is made
+			return; // the transaction keeps nothing of it: no version is made
 		}
 		noted.note(address, note_row_version(address), noted.context);
 	}
@@ -277,17 +301,21 @@ void Song::note_row(const DocNoteRow& row) const {
 		note_lane_write(); // a user edit no step holds: the history is cleared
 	}
 	else {
-		note_unheld_record_edit(); // a row an edit writes with no step's frame open strands the steps that hold it
+		note_unheld_record_edit(); // a row an edit writes with no step's transaction open strands the steps that hold
+		                           // it
 	}
 }
 
-void Song::note_row_as_is(const NoteRowAddress& address) const {
+void Song::note_row_as_is(const NoteRowAddress& address, Recorder by) const {
+	note_row_as_is_by(address, by.sink<NoteRowRecords>(*this));
+}
+
+void Song::note_row_as_is_by(const NoteRowAddress& address, const RowNoted& noted) const {
 	if (const DocNoteRow* row = read_note_row(address)) {
-		note_row(*row);
+		note_row_by(*row, noted);
 		return;
 	}
 	rows_changed(address.clip, std::nullopt); // a structure write makes or drops it
-	const RowNoted& noted = row_noted_.hook;
 	if (noted.note == nullptr) {
 		return; // nothing to strand: the row it makes holds nothing a step left
 	}
@@ -335,19 +363,19 @@ bool Song::slot_held(SlotAddress address) const {
 	return output_structure.held(address.id) || (output != nullptr && !output->instrument.version().unique());
 }
 
-std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
+std::optional<SlotWriter> Song::write_slot(SlotAddress address, Recorder by) {
 	if (address.kind == SlotAddress::Kind::OUTPUT) {
 		if (output_structure.find(address.id) == nullptr) {
 			return std::nullopt;
 		}
-		RecordWriter<DocOutput> writer = output_structure.write(address.id);
+		RecordWriter<DocOutput> writer = output_structure.write(address.id, by.sink<OutputRecords>(*this));
 		std::optional<InstrumentSlot>& slot = writer->instrument.write();
 		return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
 	}
 	if (drum_structure.find(address.id) == nullptr) {
 		return std::nullopt;
 	}
-	RecordWriter<DocDrum> writer = drum_structure.write(address.id);
+	RecordWriter<DocDrum> writer = drum_structure.write(address.id, by.sink<DrumRecords>(*this));
 	std::optional<InstrumentSlot>& slot = writer->instrument.write();
 	return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
 }
@@ -368,15 +396,17 @@ const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) co
 	return nullptr;
 }
 
-std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
+std::vector<ControllerMapping>* Song::write_controls(ControlsAddress address, Recorder by) {
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {
-		return output_structure.find(address.id) != nullptr ? &output_structure.write(address.id)->controls.write()
-		                                                    : nullptr;
+		return output_structure.find(address.id) != nullptr
+		           ? &output_structure.write(address.id, by.sink<OutputRecords>(*this))->controls.write()
+				   : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
-		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls.write()
-		                                                  : nullptr;
+		return drum_structure.find(address.id) != nullptr
+		           ? &drum_structure.write(address.id, by.sink<DrumRecords>(*this))->controls.write()
+				   : nullptr;
 	}
 	case ControlsAddress::Kind::SONG:
 		break;
@@ -392,9 +422,9 @@ const FxChain* Song::resolveChain(ChainAddress address) const {
 	return output != nullptr && output->effects ? &*output->effects : nullptr;
 }
 
-std::optional<ChainWriter> Song::writeChain(ChainAddress address) {
+std::optional<ChainWriter> Song::write_chain(ChainAddress address, Recorder by) {
 	if (address.kind == ChainAddress::Kind::SONG) {
-		RecordWriter<FxChain> writer = master_effects.write();
+		RecordWriter<FxChain> writer = master_effects.write(by.sink<MasterChainRecord>(*this));
 		FxChain& chain = *writer;
 		return std::optional<ChainWriter>{std::in_place, std::move(writer), chain};
 	}
@@ -402,7 +432,7 @@ std::optional<ChainWriter> Song::writeChain(ChainAddress address) {
 	if (output == nullptr || !output->effects) {
 		return std::nullopt;
 	}
-	RecordWriter<DocOutput> writer = output_structure.write(address.id);
+	RecordWriter<DocOutput> writer = output_structure.write(address.id, by.sink<OutputRecords>(*this));
 	std::optional<FxChain>& effects = writer->effects.write();
 	if (!effects) {
 		return std::nullopt;
@@ -431,12 +461,13 @@ void Song::removeDocClip(const ClipAddress& address) {
 
 // The AudioClip's descriptor record is tree-resident by its durable id, in a store separate from clip_structure
 // (DocClip is shared with InstrumentClip; DocAudioClip is AudioClip-only).
-RecordWriter<DocAudioClip> Song::getOrCreateDocAudioClip(const ClipAddress& address) {
-	return audio_clip_structure.write(address.clip_id);
+
+RecordWriter<DocAudioClip> Song::write_audio_clip(const ClipAddress& address, Recorder by) {
+	return audio_clip_structure.write(address.clip_id, by.sink<AudioClipRecords>(*this));
 }
 
-void Song::removeDocAudioClip(const ClipAddress& address) {
-	audio_clip_structure.remove(address.clip_id);
+void Song::remove_audio_clip(const ClipAddress& address, Recorder by) {
+	audio_clip_structure.remove(address.clip_id, by.sink<AudioClipRecords>(*this));
 }
 
 } // namespace deluge::project

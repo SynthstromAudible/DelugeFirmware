@@ -46,7 +46,7 @@ enum class VisitReversion : uint8_t {
 ///        the steps other gestures make meanwhile stand as their own. A commit links it as the history's newest step,
 ///        after those; a cancel puts back what it holds part by part, a part changed since standing.
 ///
-/// Only the visit's own writes are noted: write() and noting() open a capture frame for their call alone. Undo and
+/// Only the visit's own writes are noted: write() and noting() open a transaction for their call alone. Undo and
 /// redo are not refused while a visit is open, unless it was opened as one that refuses them (VisitReversion).
 class VersionVisit {
 public:
@@ -73,7 +73,7 @@ public:
 	/// @brief Applies @p edit now, its inverse (or, for a versioned edit, its versions) recorded in the held step.
 	/// @return The edit's error; Error::UNSPECIFIED with the visit not open.
 	[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit);
-	/// @brief Runs @p fn under a capture frame whose noted versions go into the held step: for writes made through
+	/// @brief Runs @p fn under a transaction whose noted versions go into the held step: for writes made through
 	///        helpers that fold what they write (a setup write, setting_edit.h's settingFor).
 	/// @return @p fn's error; Error::UNSPECIFIED with the visit not open, @p fn not run.
 	Error noting(::Song& song, const std::function<Error()>& fn);

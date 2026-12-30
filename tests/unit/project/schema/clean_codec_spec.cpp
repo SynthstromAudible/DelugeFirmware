@@ -11,6 +11,7 @@
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
 #include "project/song_codec.h"
+#include "project/unrecorded.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/write_json.h"
@@ -125,8 +126,8 @@ describe clean_codec("the clean format's envelope", ${
 
 	it("takes a kit out of its song as a preset, its drums and its own mappings with it", _ {
 		SongDocument song = legacy_song();
-		song.mappings.restore({.source = MidiCommand{.channel_or_zone = 3, .note_or_cc = 36}, .target = DrumMuteTarget{5}});
-		song.mappings.restore({.source = MidiCommand{.channel_or_zone = 3, .note_or_cc = 37}, .target = ClipMuteTarget{10}});
+		song.mappings.restore({.source = MidiCommand{.channel_or_zone = 3, .note_or_cc = 36}, .target = DrumMuteTarget{5}}, deluge::project::kUnrecorded);
+		song.mappings.restore({.source = MidiCommand{.channel_or_zone = 3, .note_or_cc = 37}, .target = ClipMuteTarget{10}}, deluge::project::kUnrecorded);
 		const PresetDocument preset = extract_preset(song, 2);
 		expect(preset.output_order.size()).to_equal(std::size_t{1});
 		expect(preset.drums.size()).to_equal(std::size_t{1});

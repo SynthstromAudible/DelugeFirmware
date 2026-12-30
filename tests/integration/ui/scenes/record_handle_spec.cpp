@@ -4,6 +4,7 @@
 #include "memory/heaps.h"
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/recording.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -21,7 +22,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
-#include "project/version_capture.h"
 #include "project/while_recording.h"
 #include "util/structural_edit_probe.h"
 
@@ -35,6 +35,8 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
+
+import deluge.project.transaction;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -287,8 +289,9 @@ describe record_handle("a working copy's handle", ${
 			const int32_t livePos = f.clip->loopLength() / 4;
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
-				deluge::project::VersionCapture frame{f.song->project}; // as edits::apply holds an Edit's writes
-				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
+				deluge::project::Transaction transaction{f.song->project}; // as edits::apply holds an Edit's writes
+				const deluge::edits::RecordInto recording{transaction};
+				const deluge::edits::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
 				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, deluge::project::WhileRecording::Record, true, livePos, true, false);
 			}
 			// The write is still queued, in the frame it was made in, when the collection moves
@@ -356,8 +359,9 @@ describe record_handle("a working copy's handle", ${
 			const int32_t livePos = f.clip->loopLength() / 4;
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // the knob turn, as its gesture scopes it
-				deluge::project::VersionCapture frame{f.song->project}; // as edits::apply holds an Edit's writes
-				const deluge::project::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
+				deluge::project::Transaction transaction{f.song->project}; // as edits::apply holds an Edit's writes
+				const deluge::edits::RecordInto recording{transaction};
+				const deluge::edits::ParamStoresShield own_records{f.song->project}; // as edits::apply shields an Edit's
 				lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, deluge::project::WhileRecording::Record, true, livePos, true, false);
 			}
 			wc::applyRecordEvents(*f.song);

@@ -9,6 +9,7 @@
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
@@ -32,6 +33,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
+#include "project/capture_stores.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
 #include "ui/controls/sink.h"
@@ -73,7 +75,9 @@ Loaded open(const std::vector<std::string>& clips) {
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -107,7 +111,8 @@ std::size_t cables_in(const Loaded& loaded, const Clip* clip) {
 }
 
 void fill(const Loaded& loaded, const Clip* clip) {
-	project::DocParamManager* set = loaded.song->project.backed_params.writable(loaded.owner, clip->id());
+	project::DocParamManager* set = loaded.song->project.backed_params.writable(
+	    loaded.owner, clip->id(), deluge::edits::sink<deluge::project::BackedParamRecords>(loaded.song->project));
 	for (uint32_t c = 0; set != nullptr && set->cables.size() < project::kMaxRoutesPerSet; c++) {
 		set->cables.push_back({.depth = deluge::plugin::ParamId{0x7F000000u + c}, .polarity = 1});
 	}
@@ -285,7 +290,7 @@ describe track_link_display("Track Link (what a control shows)", ${
 			}
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				song->project.output_structure.write(*midi->id())->track_link = true;
+				song->project.output_structure.write(*midi->id(), deluge::edits::sink<deluge::project::OutputRecords>(song->project))->track_link = true;
 			}
 			const project::ParamAddress cc7{.owner = project::OwnerId::clip(clips[0]->id()),
 			                                .space = project::ParamSpace::MIDI_CC,

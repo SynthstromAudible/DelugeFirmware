@@ -1,0 +1,7 @@
+# Specs for the edits' recording slot (src/deluge/model/edits/recording.cpp), over the model library alone.
+[specs.edits_recording_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+support = ["../../../../../tests/support/mocks/model_hooks_for_tests.cpp", "../../../../../src/deluge/model/edits/recording.cpp"]
+include_dirs = ["../../../../../src/deluge", "../../../../../tests/support/mocks"]
+deps = ["project", "contract", "instruments_classic", "host_chains", "music", "synth_voice", "instruments_classic_public", "serialization"]

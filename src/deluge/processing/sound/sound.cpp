@@ -25,6 +25,7 @@
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/voice_pool.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
@@ -2712,7 +2713,8 @@ void Sound::bindEffects() {
 
 Sound::RecordWriter Sound::writeRecord() {
 	if (slotModel_ != nullptr) {
-		if (std::optional<deluge::project::SlotWriter> writer = slotModel_->writeSlot(slotAddress_)) {
+		if (std::optional<deluge::project::SlotWriter> writer =
+		        slotModel_->write_slot(slotAddress_, deluge::edits::recorder())) {
 			std::optional<deluge::project::InstrumentSlot>& slot = writer->slot();
 			if (auto* state =
 			        slot.has_value() ? slot->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr) {
@@ -2733,7 +2735,7 @@ void Sound::bindSlot(deluge::project::Song& model, deluge::project::SlotAddress 
 	deluge::instruments::classic::SoundState copied = own ? deluge::instruments::classic::SoundState{} : state();
 	deluge::project::SoundRouting copiedRouting = own ? deluge::project::SoundRouting{} : routing();
 	{
-		std::optional<deluge::project::SlotWriter> writer = model.writeSlot(address);
+		std::optional<deluge::project::SlotWriter> writer = model.write_slot(address, deluge::edits::recorder());
 		if (!writer || !writer->slot().has_value()) {
 			return; // the precondition: the owner has a slot
 		}
@@ -2762,7 +2764,8 @@ void Sound::unbindSlot() {
 		// may be what removes it); one a history holds keeps its own, and the sound takes a copy of the state alone
 		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load};
 		const bool held = slotModel_->slot_held(slotAddress_);
-		std::optional<deluge::project::SlotWriter> writer = held ? std::nullopt : slotModel_->writeSlot(slotAddress_);
+		std::optional<deluge::project::SlotWriter> writer =
+		    held ? std::nullopt : slotModel_->write_slot(slotAddress_, deluge::edits::recorder());
 		std::optional<deluge::project::InstrumentSlot>* slot = writer ? &writer->slot() : nullptr;
 		auto* const moved = slot != nullptr && slot->has_value()
 		                        ? (*slot)->state.as<deluge::instruments::classic::DelugeSynth>()

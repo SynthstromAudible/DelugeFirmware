@@ -15,8 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/edits/lane_capture.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/action/action_logger.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
@@ -29,20 +31,22 @@ import std.compat;
 namespace deluge::edits {
 
 LaneCapture::LaneCapture(Action& step, ::Song& song)
-    : step_{&step}, song_{song}, frame_{song.project}, shield_{song.project}, scope_{project::LaneWrite::Edit} {
+    : step_{&step}, song_{song}, transaction_{song.project}, recording_{RecordInto::nested(transaction_)},
+      shield_{song.project}, scope_{project::LaneWrite::Edit} {
 }
 
 LaneCapture::LaneCapture(::Song& song)
-    : step_{nullptr}, song_{song}, frame_{song.project}, shield_{song.project}, scope_{project::LaneWrite::Edit} {
+    : step_{nullptr}, song_{song}, transaction_{song.project}, recording_{RecordInto::nested(transaction_)},
+      shield_{song.project}, scope_{project::LaneWrite::Edit} {
 }
 
 LaneCapture::~LaneCapture() {
 	try {
 		if (step_ != nullptr) {
-			record_pairs(*step_, song_, frame_.take());
+			record_pairs(*step_, song_, transaction_.take());
 		}
 		else {
-			fold_into_newest(song_, frame_.take());
+			fold_into_newest(song_, transaction_.take());
 		}
 	} catch (...) {
 		actionLogger.note_record_failed();
@@ -55,7 +59,7 @@ void LaneCapture::note(const bridge::LaneTarget& lane) {
 		return;
 	}
 	if (const project::DocAutoParam* doc = bridge::doc_of(lane)) {
-		song_.project.note_lane(*address, *doc);
+		song_.project.note_lane(*address, *doc, deluge::edits::recorder());
 	}
 }
 

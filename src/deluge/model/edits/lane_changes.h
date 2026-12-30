@@ -36,9 +36,10 @@ template <class Covers>
 /// @return Whether the lane changed.
 [[nodiscard]] bool clear_lane(Context& ctx, const project::ParamAddress& address, project::DocAutoParam& lane);
 
-/// @brief Tells the open step's frame that @p lane, at @p address, is about to be written: a kernel that reaches a
+/// @brief Tells the open step's transaction that @p lane, at @p address, is about to be written: a kernel that reaches
+/// a
 ///        lane by walking its owner (for_each_lane) rather than resolving it calls this before its first write. With
-///        no frame open, an unrecorded write clears the history.
+///        no transaction open, an unrecorded write clears the history.
 void note_lane(Context& ctx, const project::ParamAddress& address, const project::DocAutoParam& lane);
 
 /// @brief Runs @p kernel over every lane of @p owners, the engine's takes ended before and its sets marked changed
