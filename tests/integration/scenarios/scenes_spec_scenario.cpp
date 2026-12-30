@@ -29,6 +29,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
@@ -300,6 +301,11 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	std::printf("BATCH-TAKE %s declined=%u render_operation_ends=%u\n", id, static_cast<unsigned>(declined),
 	            static_cast<unsigned>(deluge::model::render_operation_ends()));
 	if (declined != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// What the render plays from each track and kit row, built from the records, against the engine
+	// (model/topology/track_plays.h): a value the records would play otherwise fails the scene
+	if (deluge_plays_record_audit(id) != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
 	// Each hold of the render the file made, under its site: the inventory later plans burn down (informational)
