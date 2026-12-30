@@ -3,7 +3,7 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_LIST_DIR}/*.S
   ${CMAKE_CURRENT_LIST_DIR}/*.c
   ${CMAKE_CURRENT_LIST_DIR}/*.cpp
-  # The application object and its composition (src/app), which the legacy UI reaches until it is root.
+  # The application object and its composition (src/app): the shell's host, built with the app.
   ${CMAKE_CURRENT_LIST_DIR}/../app/*.cpp
 )
 

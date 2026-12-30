@@ -287,12 +287,16 @@ fn sdram_sources(repo_root: &Path) -> Vec<String> {
 }
 
 /// The source an object relative to the app's object directory was built from, relative to
-/// `src/deluge/` with `/` separators: `deluge.cpp.obj` (or `.o`) is `deluge.cpp`.
+/// `src/deluge/` with `/` separators: `deluge.cpp.obj` (or `.o`) is `deluge.cpp`, and CMake's `__`
+/// for a source outside `src/deluge/` is `..` again (`__/app/app.cpp.obj` is `../app/app.cpp`).
 fn source_of_object(rel: &Path) -> String {
     let parts: Vec<String> = rel
         .with_extension("")
         .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .map(|c| match c.as_os_str().to_string_lossy() {
+            s if s == "__" => "..".to_owned(),
+            s => s.into_owned(),
+        })
         .collect();
     parts.join("/")
 }
