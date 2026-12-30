@@ -408,10 +408,44 @@ describe va_glue(
 		        expect(bendsInStep(0x40000000u, 300, kUnpatched, 0u)).to_equal(0xC0000000u);
 		        expect(bendsInStep(0x40000000u, 500, kUnpatched, 0x10000000u)).to_equal(0x50000000u); // a cycle past
 		        expect(bendsInStep(0x80000000u, 50, kUnpatched, 0u)).to_equal(0x40000000u);
+		        expect(bendsInStep(0xC0000000u, 33, 3 * kUnpatched, 0u)).to_equal(0xC0000000u); // exactly a third
 		        expect(bendsInStep(0xFFFFFFFFu, 3200, kUnpatched, 0u)).to_equal(0xFFFFFFE0u);
 		        // Patched up an octave, and as far as it goes: no more than 32 bends, as they're rendered
 		        expect(bendsInStep(0x30000000u, 100, 2 * kUnpatched, 0u)).to_equal(0x60000000u);
 		        expect(bendsInStep(0x01000001u, 3200, std::numeric_limits<int32_t>::max(), 0u)).to_equal(0x20000020u);
+	        });
+
+	    it(
+	        "plays a ratio at a subharmonic's hundredths as exactly that, and any other as it is", _ {
+		        for (int32_t n = 2; n <= 12; n++) {
+			        const auto hundredths = static_cast<int32_t>(std::lround(100. / n));
+			        expect(subharmonicOf(hundredths)).to_equal(n);
+			        expect(warpRatio(hundredths)).to_equal(1.f / static_cast<float>(n));
+		        }
+		        for (const int32_t hundredths : {1, 7, 12, 32, 34, 49, 51, 100, 150, 3200}) {
+			        expect(subharmonicOf(hundredths)).to_equal(0);
+			        expect(warpRatio(hundredths)).to_equal(static_cast<float>(hundredths) * 0.01f);
+		        }
+	        });
+
+	    it(
+	        "turns a ratio by halves, and below a half by subharmonics", _ {
+		        const std::array<int32_t, 14> down{150, 100, 50, 33, 25, 20, 17, 14, 13, 11, 10, 9, 8, 8};
+		        for (size_t i = 0; i < down.size(); i++) {
+			        expect(steppedWarpRatio(150, -static_cast<int32_t>(i))).to_equal(down[i]);
+		        }
+		        for (int32_t i = 0; i < 13; i++) {
+			        expect(steppedWarpRatio(8, i)).to_equal(down[12 - i]);
+		        }
+		        // From between two, onto the next that way
+		        expect(steppedWarpRatio(137, 1)).to_equal(150);
+		        expect(steppedWarpRatio(137, -1)).to_equal(100);
+		        expect(steppedWarpRatio(40, 1)).to_equal(50);
+		        expect(steppedWarpRatio(40, -1)).to_equal(33);
+		        // The ends: a finer digit goes on down to 0.01
+		        expect(steppedWarpRatio(3180, 3)).to_equal(3200);
+		        expect(steppedWarpRatio(3, -1)).to_equal(3);
+		        expect(steppedWarpRatio(1, 1)).to_equal(8);
 	        });
 
 	    it(

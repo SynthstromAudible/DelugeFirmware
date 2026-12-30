@@ -52,9 +52,11 @@ shown).
 
 - `TIMBRE` and `COLOUR` are bipolar for saw/square. 0 is the plain wave and the two sides do different things.
 - `RATIO` is the modulator's pitch as a multiple of its oscillator's: 1.00 is the same pitch, 2.00 an octave up, 1.50 a
-  fifth up. Turning it steps by 0.50: use :key[Turn Horizontal] to pick a finer or coarser digit. A patch cable to the
-  modulator's pitch (`FM MOD1 PITCH`) multiplies the ratio, so an envelope or LFO can sweep it. Patch cables to a
-  modulator's pitch or `SHAPE` only take effect while its level is above 0.
+  fifth up. Turning it steps by 0.50, and below that by subharmonics: 1/2, 1/3, 1/4 and so on down to 1/12. Use
+  :key[Turn Horizontal] to pick a finer or coarser digit. The subharmonics are exact: 0.33 plays as 1/3 (7SEG shows
+  0.33, OLED the fraction). A patch cable to the modulator's pitch (`FM MOD1 PITCH`) multiplies the ratio, so an
+  envelope or LFO can sweep it. Patch cables to a modulator's pitch or `SHAPE` only take effect while its level is
+  above 0.
 - `RETRIGGER PHASE` works for the oscillators and the modulators as in the FM mode. With whole-number ratios it
   decides where the modulator's cycle lines up with the oscillators which changes the sound of `FM` and `RINGMOD`.
   For `PHASE DIST` the modulator's moves the bends along the oscillator's cycle.
