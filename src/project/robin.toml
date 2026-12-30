@@ -1,7 +1,7 @@
 [library.project]
 use = ["app_warnings", "library_warnings"]
 optimize = "size"
-sources = ["**/*.cpp"]
+sources = ["**/*.cpp", "*.cppm"]
 files."lane_play.cpp".optimize = "speed" # it runs while a song plays
 files."note_sequence.cpp".optimize = "speed" # the notes the render walks
 public.include_dirs = [".."]

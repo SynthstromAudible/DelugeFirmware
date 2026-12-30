@@ -21,6 +21,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
@@ -368,7 +369,8 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 							// through the model by address: the lane must be found by its id, not by the fallback.
 							std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*msap);
 							check(address.has_value()
-							          && song->project.resolveParam(*address) == &unpatchedStore(*mgr)->params[0],
+							          && song->project.resolve_param(*address, deluge::edits::recorder())
+							                 == &unpatchedStore(*mgr)->params[0],
 							      "kit clone: the model resolves the relocated lane by its id");
 						}
 						std::fprintf(io.err, "kit clone: runtime relocation OK (clip id=%u)\n", cid);

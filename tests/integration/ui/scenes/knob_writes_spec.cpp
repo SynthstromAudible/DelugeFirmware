@@ -4,6 +4,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/edits/set_param_value.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
@@ -218,7 +219,7 @@ describe knob_writes("a gold knob's write by address", ${
 		expect(turn(*f.song, on(*f.clip, deluge::instruments::classic::params::kStutterRate), -(1 << 29))).to_be_true();
 		expect(turn(*f.song, on(*take, deluge::instruments::classic::params::kStutterRate), 1 << 29)).to_be_true();
 		const auto automated = [&](const ParamAddress& address) {
-			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(address);
+			const deluge::project::DocAutoParam* param = f.song->project.resolve_param(address, deluge::edits::recorder());
 			return param != nullptr && !param->nodes().empty();
 		};
 

@@ -16,6 +16,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/sample_writes.h"
 #include "model/edits/scale_change_request.h"
@@ -30,13 +31,13 @@
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_set.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/clip_address.h"
 #include "project/doc_clip_fields.h"
 #include "project/lane_write_scope.h"
 #include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/session_song.h"
@@ -57,6 +58,7 @@
 #include "support/spec_main.h"
 
 import deluge.serialization.value;
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -166,7 +168,8 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		uint32_t allocations = 0;
 		{
 			// An edit's frame and scope open on the UI thread as the render comes in
-			project::VersionCapture frame{r.f.song->project};
+			deluge::project::Transaction transaction{r.f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			allocations = deluge::render_model_allocations();
 			deluge::memory::noteRenderBlock(true);
@@ -176,7 +179,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 			                                        .new_length = static_cast<uint32_t>(length * 2)});
 			deluge::memory::noteRenderBlock(false);
 			allocations = deluge::render_model_allocations() - allocations;
-			noted = frame.take().of<project::ClipFieldRecords>().size();
+			noted = transaction.take().of<project::ClipFieldRecords>().size();
 		}
 		expect(allocations).to_equal(0U);
 		expect(noted).to_equal(0UZ);

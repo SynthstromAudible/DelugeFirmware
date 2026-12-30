@@ -73,7 +73,7 @@ void reset_unscoped_record_writes() noexcept;
 /// @brief What runs on each owner-record write made in no scope, after it is counted. Null runs nothing.
 void set_unscoped_record_write_hook(void (*hook)()) noexcept;
 
-/// @brief Note a write of a captured record made while no capture frame notes it: counted when it is a recorded write
+/// @brief Note a write of a captured record that nothing notes (an empty sink): counted when it is a recorded write
 /// (LaneWrite::Edit or LaneWrite::RecordingCommit) off the render tier. Such a write is an edit no step holds, which a
 /// held step's undo would then refuse; every edit is applied with a step (edits::apply with an opening) or folded into
 /// the newest one.

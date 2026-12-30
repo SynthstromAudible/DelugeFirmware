@@ -15,6 +15,7 @@
 #include "project/preset_document.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
+#include "project/unrecorded.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 
@@ -112,10 +113,10 @@ PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
 	const DefaultWriteScope scope{LaneWrite::Load}; // a preset is read out of the song as a load reads it
 	const auto carry = [&](const OwnerId& owner) {
 		if (const DocParamManager* set = song.backed_params.find(owner, std::nullopt)) {
-			preset.backed_params.put(BackedParamKey{.owner = owner, .clip_id = std::nullopt}, *set);
+			preset.backed_params.put(BackedParamKey{.owner = owner, .clip_id = std::nullopt}, *set, kUnrecorded);
 		}
 		if (const DocBaselines* table = song.baselines.of(owner)) {
-			*preset.baselines.by_owner.write(owner) = *table;
+			*preset.baselines.by_owner.write(owner, kUnrecorded) = *table;
 		}
 	};
 	carry(OwnerId::instrument(output_id));
@@ -139,7 +140,7 @@ PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
 	};
 	for (const Mapping& mapping : song.mappings.entries()) {
 		if (own(mapping)) {
-			preset.mappings.restore(mapping);
+			preset.mappings.restore(mapping, kUnrecorded);
 		}
 	}
 	return preset;

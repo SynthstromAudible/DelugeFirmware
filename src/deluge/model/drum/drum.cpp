@@ -20,6 +20,7 @@
 #include "io/midi/ui_receivers.h"
 #include "libdeluge/system.h"
 #include "model/drum/expression_combine.h"
+#include "model/edits/write_recorder.h"
 #include "model/song/song.h"
 
 #include "definitions_cxx.hpp"
@@ -32,6 +33,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
+#include "project/capture_stores.h"
 #include "project/doc_drum.h" // complete DocDrum type — the authoritative store for the drum name
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
@@ -70,7 +72,7 @@ const deluge::project::DocDrum* Drum::doc() const {
 }
 
 deluge::project::RecordWriter<deluge::project::DocDrum> Drum::writeDoc() {
-	return model_->drum_structure.write(*id_);
+	return model_->drum_structure.write(*id_, deluge::edits::sink<deluge::project::DrumRecords>(*model_));
 }
 
 const std::string& Drum::name() const {

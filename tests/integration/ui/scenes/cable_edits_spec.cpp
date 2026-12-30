@@ -21,6 +21,7 @@
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
+#include "model/edits/write_recorder.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
@@ -56,6 +57,7 @@
 
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
+#include "project/capture_stores.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/record_store.h"
@@ -166,7 +168,8 @@ void set_route(spec::SongFixture& f, PatchSource source, int32_t destination, in
 	const OwnerId owner = OwnerId::instrument(*f.instrument->id());
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		(*f.song->project.baselines.by_owner.write(owner))
+		(*f.song->project.baselines.by_owner.write(
+		     owner, deluge::edits::sink<deluge::project::BaselineRecords>(f.song->project)))
 		    .routes[deluge::bridge::cable_depth(source, just(destination))] =
 		    deluge::project::RouteBaseline{.amount = amount, .polarity = static_cast<uint8_t>(polarity)};
 	}
@@ -799,7 +802,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(apply(f, add)).to_equal(Error::NONE);
 		{
 			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime};
-			f.song->project.resolveParam(cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST))->clip_offset = 12345;
+			f.song->project.resolve_param(cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST), deluge::edits::recorder())->clip_offset = 12345;
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(listed(cables_of(f))).not_().to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));

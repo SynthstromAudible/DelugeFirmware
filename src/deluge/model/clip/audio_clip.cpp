@@ -29,6 +29,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/sample_writes.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/model_log.h"
@@ -58,6 +59,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
 #include "project/lane_write_scope.h"
@@ -111,7 +113,7 @@ AudioClip::AudioClip(Song& song, uint32_t loadedId) : Clip(ClipType::AUDIO, song
 	audioClips_ = &song.project.audio_clip_structure;
 	{
 		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // a new clip's defaults
-		(void)audioClips_->write(id());
+		(void)audioClips_->write(id(), deluge::edits::sink<deluge::project::AudioClipRecords>(song.project));
 	}
 	voiceSample = nullptr;
 	guide.audioFileHolder = &sampleHolder; // It needs to permanently point here
@@ -134,7 +136,7 @@ AudioClip::~AudioClip() {
 		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
 			const deluge::project::DefaultWriteScope scope{
 			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
-			currentSong->project.removeDocAudioClip(*addr);
+			currentSong->project.remove_audio_clip(*addr, deluge::edits::recorder());
 		}
 	}
 

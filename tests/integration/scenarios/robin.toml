@@ -5,6 +5,7 @@ use = ["app_warnings"]
 sources = ["*.cpp", "drivers/*.cpp", "support/*.cpp"]
 include_dirs = ["../..", ".."]
 deps = [
+    "project",
     "deluge_app",
     "level3",
     "scenes_in_app",

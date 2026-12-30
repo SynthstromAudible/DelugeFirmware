@@ -29,6 +29,7 @@
 #include "project/param_automation.h"
 #include "project/slot_writer.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 import std.compat;
 
 namespace deluge::bench {
@@ -44,7 +45,7 @@ project::Song& slot_song() {
 		auto* made = new project::Song{};
 		const project::LaneWriteScope scope{project::LaneWrite::Fresh};
 		for (uint32_t id = 1; id <= kSlotOutputs; ++id) {
-			made->output_structure.write(id)->instrument.write() = project::InstrumentSlot{
+			made->output_structure.write(id, project::kUnrecorded)->instrument.write() = project::InstrumentSlot{
 			    .plugin = std::string(plugin::kDelugeInstrument.name),
 			    .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>({}),
 			};
@@ -71,7 +72,7 @@ project::Song& param_store_song() {
 				manager.cables.push_back({.depth = depth});
 				manager.cable_depths.push_back({.depth = depth});
 			}
-			made->clip_params.put(id, std::move(manager));
+			made->clip_params.put(id, std::move(manager), project::kUnrecorded);
 		}
 		return made;
 	}();
@@ -96,7 +97,7 @@ void SlotRecordCase::block(std::size_t /*n*/) {
 	const project::Shared<project::DocOutput> held = kind_ == SlotRecord::WriteHeld
 	                                                     ? song.output_structure.version(kSlot.id)
 	                                                     : project::Shared<project::DocOutput>{};
-	if (std::optional<project::SlotWriter> slot = song.writeSlot(kSlot)) {
+	if (std::optional<project::SlotWriter> slot = song.write_slot(kSlot, project::kUnrecorded)) {
 		slot->slot()->tick_magnitude = ++value_ & 0xF;
 	}
 }
@@ -110,7 +111,7 @@ void ParamStoreWriteHeldCase::block(std::size_t /*n*/) {
 	const project::LaneWriteScope scope{project::LaneWrite::Fresh};
 	// What an undo step holds of the manager, dropped as the block ends
 	const project::Shared<project::DocParamManager> held = song.clip_params.by_id.version(kParamStoreClip);
-	song.clip_params.write(kParamStoreClip).cables[0].polarity = ++value_ & 1;
+	song.clip_params.write(kParamStoreClip, project::kUnrecorded).cables[0].polarity = ++value_ & 1;
 }
 
 } // namespace deluge::bench

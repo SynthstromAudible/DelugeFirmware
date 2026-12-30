@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/reset_param_values.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/edits/set_song_settings.h"
 
@@ -31,6 +32,7 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/structure_follow.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
@@ -51,10 +53,11 @@ project::DocParamManager* lanes_of(project::Song& model, const project::OwnerKey
 	case project::OwnerId::Kind::SONG:
 		return &model.master_params;
 	case project::OwnerId::Kind::CLIP:
-		return model.clip_params.writable(set.owner.id);
+		return model.clip_params.writable(set.owner.id, deluge::edits::sink<deluge::project::ClipParamRecords>(model));
 	case project::OwnerId::Kind::INSTRUMENT:
 	case project::OwnerId::Kind::DRUM:
-		return model.backed_params.writable(set.owner, set.clip_id);
+		return model.backed_params.writable(set.owner, set.clip_id,
+		                                    deluge::edits::sink<deluge::project::BackedParamRecords>(model));
 	case project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
 	}

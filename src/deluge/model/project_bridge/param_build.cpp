@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/param_build.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_store_handle.h"
 
 #include "base/error.h"
@@ -46,6 +47,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -437,7 +439,9 @@ bool take_parked_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamM
 		into.receive(*clipless); // the clip keeps its own expression set if it has one, as main's steal did
 		bind_to_tree(song.project, *key, into);
 		if (id) {
-			song.project.backed_params.remove(*id, std::nullopt); // taken, as main's backup let it go
+			song.project.backed_params.remove(*id, std::nullopt,
+			                                  deluge::edits::sink<deluge::project::BackedParamRecords>(
+			                                      song.project)); // taken, as main's backup let it go
 		}
 		return true;
 	}
@@ -458,7 +462,9 @@ bool take_parked_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamM
 		if (!build_from_model(song.project, owner, *key, into)) {
 			return false; // the other clip keeps its lanes
 		}
-		song.project.backed_params.remove(*id, source); // taken, as main's backup let it go
+		song.project.backed_params.remove(*id, source,
+		                                  deluge::edits::sink<deluge::project::BackedParamRecords>(
+		                                      song.project)); // taken, as main's backup let it go
 		return true;
 	}
 	return false;
@@ -476,7 +482,9 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			copy.expression.reset();
 			{
 				const project::EditGuard guard{project::ModelEdit::ParamStore};
-				project.backed_params.write(owner, std::nullopt) = std::move(copy);
+				project.backed_params.write(owner, std::nullopt,
+				                            deluge::edits::sink<deluge::project::BackedParamRecords>(project)) =
+				    std::move(copy);
 			}
 			rebuild_clipless(project, clip.output, owner);
 		}
@@ -508,9 +516,10 @@ void clip_destroyed(::Song& song, Clip& clip) {
 		}
 		project::DocParamManager moved = *lanes;
 		moved.expression.reset(); // a clip's expression set owns its store once parked
-		project.backed_params.remove(owner_key, clipId);
+		project.backed_params.remove(owner_key, clipId,
+		                             deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 		project.backed_params.put(project::BackedParamKey{.owner = owner_key, .clip_id = std::nullopt},
-		                          std::move(moved));
+		                          std::move(moved), deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 		if (owner) {
 			rebuild_clipless(project, *owner, owner_key);
 		}
@@ -606,7 +615,8 @@ void drop_clip_keyed_params(::Song& song) {
 			}
 		}
 		for (const std::optional<uint32_t>& clip : parked_keys) {
-			song.project.backed_params.remove(*id, clip);
+			song.project.backed_params.remove(*id, clip,
+			                                  deluge::edits::sink<deluge::project::BackedParamRecords>(song.project));
 		}
 	}
 	// MIDI clips' parked CC lanes

@@ -10,6 +10,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/runtime_follow_ups.h"
@@ -26,7 +27,6 @@
 #include "playback/recording_pass.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 
 import std.compat;
 
@@ -82,7 +82,7 @@ std::expected<Inverse, Error> SetClipLength::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	// A shortening's lanes first, held by the step's lane record: the length's own trim then finds nothing past the end
 	(void)trim_clip_lanes(ctx, *clip, length_);
 	set_length(ctx, *clip, length_, may_resync_);
@@ -98,7 +98,7 @@ std::expected<Inverse, Error> SetAudioClipLength::apply(Context& ctx) {
 	if (clip == nullptr || clip->type != ClipType::AUDIO) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	if (marker_) {
 		// The marker first, through the clip's AUDIO_CLIP row: the length change reads it
 		SetSetting move{{project::SettingGroupId::AUDIO_CLIP, clip_},

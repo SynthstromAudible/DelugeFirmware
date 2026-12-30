@@ -52,12 +52,13 @@ struct DocClipFields {
 
 static_assert(parts_cover<DocClipFields>(), "every member of DocClipFields is in its parts()");
 
-/// @brief What runs before a clip's fields are written: a capture frame (version_capture.h) keeps the copy it is given,
+/// @brief What runs before a clip's fields are written: a transaction (transaction.cppm) keeps the copy it is given,
 ///        by the clip's id.
 struct ClipFieldsNoted {
 	void (*note)(const uint32_t& clip, const Shared<DocClipFields>& before, void* context){nullptr};
 	void* context{nullptr};
-	/// @return Whether note() keeps @p clip's fields as they stand: a frame that keeps what it notes, under a recorded
+	/// @return Whether note() keeps @p clip's fields as they stand: a transaction that keeps what it notes, under a
+	/// recorded
 	///         write, with @p clip not noted yet. Null keeps every clip.
 	bool (*wants)(const uint32_t& clip, void* context){nullptr};
 };

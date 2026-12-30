@@ -17,6 +17,7 @@
 
 #include "modulation/automation/auto_param.h"
 #include "definitions.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
 #include "project/automation_codec.h"
@@ -160,7 +161,8 @@ deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
 	// the lane changed.
 	deluge::modulation::markLanesChanged(collection);
 	if (std::optional<deluge::project::ParamAddress> address = address_of(lane)) {
-		if (deluge::project::DocAutoParam* resolved = lane.song->project.resolveParam(*address)) {
+		if (deluge::project::DocAutoParam* resolved =
+		        lane.song->project.resolve_param(*address, deluge::edits::recorder())) {
 			return sameAsRender(collection, lane.param_id, resolved);
 		}
 	}
@@ -188,7 +190,7 @@ deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
 	// A lane the tree does not hold (a melodic note row's) is noted here, as resolveParam notes the tree's
 	if (held != nullptr && lane.song != nullptr) {
 		if (const std::optional<deluge::project::ParamAddress> address = address_of(lane)) {
-			lane.song->project.note_lane(*address, *held);
+			lane.song->project.note_lane(*address, *held, deluge::edits::recorder());
 		}
 	}
 	return held;
