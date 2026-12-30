@@ -28,6 +28,7 @@ Includes   <System Includes> , "Project Includes"
 ***********************************************************************************************************************/
 #include "RZA1/usb/r_usb_basic/r_usb_basic_if.h"
 #include "deluge/drivers/usb/userdef/r_usb_paudio_config.h"
+#include "deluge/drivers/usb/userdef/r_usb_pmsc_config.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -45,6 +46,8 @@ Macro definitions
 #define USB_RELEASE_MULTITRACK (0x0311u)
 // With USB audio turned off we describe ourselves exactly as before USB audio existed
 #define USB_RELEASE_MIDI_ONLY (0x0200u)
+// MIDI and the SD card as a drive
+#define USB_RELEASE_DRIVE (0x0400u)
 #define USB_CONFIGNUM (1u) /* Configuration number */
 #define USB_DCPMAXP (64u)  /* DCP max packet size */
 
@@ -533,7 +536,30 @@ _Static_assert(sizeof(g_multitrack_audio_function) == USB_AUDIO_FUNCTION_LENGTH(
  * section moved along to follow it - the multitrack function's the longer one. Only built if it's used */
 static uint8_t g_multitrack_configuration[MULTITRACK_CONFIG_LENGTH + (MULTITRACK_CONFIG_LENGTH % 2)];
 
+/* While the SD card's shared as a drive: the MIDI-only configuration, followed by a mass storage interface (Bulk-Only
+ * Transport, with the SCSI transparent command set) */
+static const uint8_t g_drive_function[] = {
+    USB_ID_BLENGTH, USB_DT_INTERFACE, USB_PMSC_INTERFACE, 0 /* bAlternateSetting */, 2 /* bNumEndpoints */,
+    USB_IFCLS_MAS, 0x06 /* SCSI */, 0x50 /* Bulk-Only */, 0 /* iInterface */,
+    // In the order of g_usb_pstd_eptbl_drive
+    7, USB_DT_ENDPOINT, (uint8_t)(USB_EP_IN | USB_PMSC_EP_IN), 0x02 /* bulk */, 0x40, 0x00 /* wMaxPacketSize */, 0, 7,
+    USB_DT_ENDPOINT, (uint8_t)(USB_EP_OUT | USB_PMSC_EP_OUT), 0x02 /* bulk */, 0x40, 0x00 /* wMaxPacketSize */, 0};
+#define DRIVE_CONFIG_LENGTH (MIDI_ONLY_CONFIG_LENGTH + sizeof(g_drive_function))
+static uint8_t g_drive_configuration[DRIVE_CONFIG_LENGTH + (DRIVE_CONFIG_LENGTH % 2)];
+
 uint8_t* usbPeripheralConfigurationDescriptor(uint8_t which) {
+	if (which == USB_PAUDIO_CONFIG_DRIVE) {
+		memcpy(g_drive_configuration, usbPeripheralConfigurationDescriptor(USB_PAUDIO_CONFIG_MIDI_ONLY),
+		       MIDI_ONLY_CONFIG_LENGTH);
+		memcpy(&g_drive_configuration[MIDI_ONLY_CONFIG_LENGTH], g_drive_function, sizeof(g_drive_function));
+		g_drive_configuration[2] = LO(DRIVE_CONFIG_LENGTH); /* wTotalLength */
+		g_drive_configuration[3] = HI(DRIVE_CONFIG_LENGTH);
+		g_drive_configuration[4] = 2;              /* bNumInterfaces */
+		g_midi_device[12] = LO(USB_RELEASE_DRIVE); /* bcdDevice */
+		g_midi_device[13] = HI(USB_RELEASE_DRIVE);
+		return g_drive_configuration;
+	}
+
 	uint16_t release = (which == USB_PAUDIO_CONFIG_MULTITRACK) ? USB_RELEASE_MULTITRACK
 	                   : (which == USB_PAUDIO_CONFIG_STEREO)   ? USB_RELEASE
 	                                                           : USB_RELEASE_MIDI_ONLY;

@@ -34,6 +34,7 @@
 #include "RZA1/usb/r_usb_basic/src/hw/inc/r_usb_bitdefine.h"
 #include "RZA1/usb/r_usb_basic/src/hw/inc/r_usb_reg_access.h"
 #include "deluge/drivers/usb/usb_audio.h"
+#include "deluge/drivers/usb/usb_drive.h"
 #include "deluge/drivers/usb/userdef/r_usb_paudio_config.h"
 
 #if defined(USB_CFG_PMSC_USE)
@@ -1355,6 +1356,12 @@ void usb_peri_class_request_rwds(usb_setup_t* req)
         return;
     }
 
+    /* The SD card as a drive */
+    if (usbDriveClassRequest(req->type, req->value, req->index, req->length))
+    {
+        return;
+    }
+
 #if defined(USB_CFG_PMSC_USE)
 
     usb_ctrl_t ctrl;
@@ -1453,6 +1460,12 @@ void usb_peri_other_request(usb_setup_t* req)
  ***********************************************************************************************************************/
 void usb_peri_class_request_wnss(usb_setup_t* req)
 {
+    /* The SD card as a drive */
+    if (usbDriveClassRequest(req->type, req->value, req->index, req->length))
+    {
+        return;
+    }
+
 #if defined(USB_CFG_PMSC_USE)
 
     /* Is a request receive target Interface? */

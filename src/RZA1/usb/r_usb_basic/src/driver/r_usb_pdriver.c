@@ -77,6 +77,7 @@ usb_setup_t g_usb_pstd_req_reg; /* Device Request - Request structure */
 
 #include "RZA1/usb/r_usb_basic/r_usb_basic_if.h"
 #include "definitions.h"
+#include "deluge/drivers/usb/usb_drive.h"
 #include "deluge/drivers/usb/userdef/r_usb_pmidi_config.h"
 
 /***********************************************************************************************************************
@@ -1397,6 +1398,7 @@ void usb_peri_configured(usb_utr_t* ptr, uint16_t data1, uint16_t data2)
     // consoleTextIfAllBootedUp("USB"); // Added by Rohan
 
     configuredAsPeripheral(USB_CFG_USE_USBIP);
+    usbDriveConnectionChanged();
 
 #if (defined(USB_CFG_PCDC_USE) | defined(USB_CFG_PHID_USE))
     ctrl.module = USB_CFG_USE_USBIP;
@@ -1424,6 +1426,7 @@ void usb_peri_detach(usb_utr_t* ptr, uint16_t data1, uint16_t data2)
 
     g_usb_peri_connected = USB_FALSE;
     detachedAsPeripheral(USB_CFG_USE_USBIP);
+    usbDriveConnectionChanged();
 
 #if defined(USB_CFG_PCDC_USE) | defined(USB_CFG_PHID_USE)
     ctrl.module = USB_CFG_USE_USBIP;
