@@ -175,7 +175,7 @@ public:
 	/// hundredths (warpRatio()). A physical resonator's target is the note. 0 until it's set (older saves): then it's
 	/// the modulator's transpose as a ratio
 	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
-	/// SynthMode::VIRTUAL_ANALOG: how far each modulator is off its ratio, in cents, to ±kMaxWarpDetune
+	/// SynthMode::VIRTUAL_ANALOG and PHYSICAL: how far each modulator is off its ratio, in cents, to ±kMaxWarpDetune
 	std::array<int8_t, kNumModulators> analogWarpDetunes{0, 0};
 	/// SynthMode::PHYSICAL: which exciters feed which resonators
 	PhysicalRouting physicalRouting = PhysicalRouting::PAIRS;

@@ -127,32 +127,36 @@ TEST(WarperControlTests, APhaseDistortionWarpersCablesWaitForItsLevelAlone) {
 	}
 }
 
-// A sound switched to the complex mode starts with its modulators in tune
-TEST(WarperControlTests, SwitchingIntoTheComplexModeStartsWithNoDetune) {
-	Instruments world;
-	world.synth->analogWarpDetunes = {20, -20};
-	world.synth->setSynthMode(SynthMode::VIRTUAL_ANALOG, world.song);
-	CHECK_EQUAL(0, world.synth->analogWarpDetunes[0]);
-	CHECK_EQUAL(0, world.synth->analogWarpDetunes[1]);
-}
-
-// A modulator's detune moves its own ratio by that many cents, and nothing else of either's
-TEST(WarperControlTests, AModulatorsDetuneMovesItsOwnRatio) {
-	Instruments world;
-	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kUp);
-	world.synth->analogWarpRatios = {100, 300};
-	const PairedSourceBlock tuned = virtualAnalogBlock(*world.synth);
-	for (const int32_t cents : {-50, -1, 20, 50}) {
-		world.synth->analogWarpDetunes = {0, static_cast<int8_t>(cents)};
-		const PairedSourceBlock detuned = virtualAnalogBlock(*world.synth);
-		CHECK_EQUAL(tuned.warperScales[0], detuned.warperScales[0]);
-		DOUBLES_EQUAL(cents, 1200. * std::log2(detuned.warperScales[1] / tuned.warperScales[1]), 0.02);
-		CHECK_EQUAL(tuned.warperScales[2], detuned.warperScales[2]);
-		CHECK_EQUAL(tuned.warperScales[3], detuned.warperScales[3]);
+// A sound switched to the complex or physical mode starts with its modulators in tune
+TEST(WarperControlTests, SwitchingIntoAPairedModeStartsWithNoDetune) {
+	for (const SynthMode mode : {SynthMode::VIRTUAL_ANALOG, SynthMode::PHYSICAL}) {
+		Instruments world;
+		world.synth->analogWarpDetunes = {20, -20};
+		world.synth->setSynthMode(mode, world.song);
+		CHECK_EQUAL(0, world.synth->analogWarpDetunes[0]);
+		CHECK_EQUAL(0, world.synth->analogWarpDetunes[1]);
 	}
 }
 
-// The detune menu shows where the ratio does in the complex mode, and is behind the ratio's pad
+// A modulator's detune moves its own ratio by that many cents, and nothing else of either's, in both modes
+TEST(WarperControlTests, AModulatorsDetuneMovesItsOwnRatio) {
+	Instruments world;
+	for (const auto blockOf : {virtualAnalogBlock, physicalBlock}) {
+		world.synth->analogWarpRatios = {100, 300};
+		world.synth->analogWarpDetunes = {0, 0};
+		const PairedSourceBlock tuned = blockOf(*world.synth);
+		for (const int32_t cents : {-50, -1, 20, 50}) {
+			world.synth->analogWarpDetunes = {0, static_cast<int8_t>(cents)};
+			const PairedSourceBlock detuned = blockOf(*world.synth);
+			CHECK_EQUAL(tuned.warperScales[0], detuned.warperScales[0]);
+			DOUBLES_EQUAL(cents, 1200. * std::log2(detuned.warperScales[1] / tuned.warperScales[1]), 0.02);
+			CHECK_EQUAL(tuned.warperScales[2], detuned.warperScales[2]);
+			CHECK_EQUAL(tuned.warperScales[3], detuned.warperScales[3]);
+		}
+	}
+}
+
+// The detune menu shows where the ratio does in the complex and physical modes, and is behind the ratio's pad
 TEST(WarperControlTests, TheDetuneMenuIsBehindTheRatio) {
 	Instruments world;
 	auto& menu = deluge::gui::modulator0DetuneMenu;
@@ -164,6 +168,8 @@ TEST(WarperControlTests, TheDetuneMenuIsBehindTheRatio) {
 	complexSynth(world, AnalogWarpType::OFF, kUp);
 	CHECK_FALSE(menu.isRelevant(world.synth, 0));
 	physicalSynth(world, AnalogWarpType::STRING, kUp);
+	CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	physicalSynth(world, AnalogWarpType::OFF, kUp);
 	CHECK_FALSE(menu.isRelevant(world.synth, 0));
 	complexSynth(world, AnalogWarpType::FM, kUp);
 	world.synth->synthMode = SynthMode::FM;

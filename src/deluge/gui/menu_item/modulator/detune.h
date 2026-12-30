@@ -27,7 +27,7 @@
 
 namespace deluge::gui::menu_item::modulator {
 
-/// How far a modulator is off its ratio in SynthMode::VIRTUAL_ANALOG, in cents (Sound::analogWarpDetunes)
+/// How far a modulator is off its ratio in SynthMode::VIRTUAL_ANALOG and PHYSICAL, in cents (Sound::analogWarpDetunes)
 class Detune final : public Integer, public FormattedTitle {
 public:
 	Detune(l10n::String name, l10n::String title_format_str, uint8_t source_id)
@@ -48,7 +48,7 @@ public:
 			for (Drum* drum = getCurrentKit()->firstDrum; drum != nullptr; drum = drum->next) {
 				if (drum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(drum);
-					if (synth_mode::usesAnalogOscillators(soundDrum->synthMode)) {
+					if (synth_mode::hasPairedSources(soundDrum->synthMode)) {
 						soundDrum->analogWarpDetunes[source_id_] = cents;
 					}
 				}
@@ -61,7 +61,7 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::usesAnalogOscillators(sound->synthMode)
+		return synth_mode::hasPairedSources(sound->synthMode)
 		       && modulatorControlApplies(sound->synthMode, sound->analogWarpTypes[source_id_], WarperControl::RATIO);
 	}
 	// Not a "-" in the modes without it

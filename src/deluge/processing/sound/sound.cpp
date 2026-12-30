@@ -3915,6 +3915,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			sources[1].setOscType(OscType::SINE); // strike
 			analogWarpTypes = {AnalogWarpType::STRING, AnalogWarpType::BAR};
 			analogWarpRatios.fill(100); // 1.00
+			analogWarpDetunes.fill(0);
 			// Each exciter into its own resonator. A saved sound reads its routing without coming through here
 			physicalRouting = PhysicalRouting::PAIRS;
 			lpfMode = FilterMode::LPG;
