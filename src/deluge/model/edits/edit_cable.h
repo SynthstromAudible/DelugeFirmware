@@ -17,33 +17,37 @@
 #pragma once
 
 #include "base/error.h"
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/mod_matrix.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 class Song;
 
 namespace deluge::edits {
 
-/// @brief Record @p edit, a cable change of the sound at @p owner, into the open parameter-change Action, so a depth
-/// change and the topology change it caused undo as one step.
-void recordCableEdit(const project::ParamAddress& owner, CableEdit edit);
-/// @brief recordCableEdit() for the sound @p lane's owner is: its address from the lane, no engine stack.
-void recordCableEdit(const bridge::LaneTarget& lane, CableEdit edit);
+/// @brief Runs @p write, a cable edit of the sound at @p owner, in the structure step (edits::in_structure_step), so a
+/// depth change and the topology change it caused undo as one step: the owner's manager pair holds the list, and each
+/// depth lane the sound holds, and @p arriving's where it lacks it, is noted first, a pair of the step's lane record
+/// where the edit makes, moves or drops it.
+/// @return What @p write returns.
+std::optional<CableEdit> cableEditInStep(::Song& song, const project::ParamAddress& owner,
+                                         std::optional<deluge::instruments::classic::patch::CableRecord> arriving,
+                                         deluge::base::function_ref<std::optional<CableEdit>()> write);
 
 /// @brief The depth lane of the cable from @p source to @p target on the sound at @p owner, for a write: the
 /// create-on-edit policy adds the cable to the model first when it is missing (recorded into the open Action), and the
 /// sound's set takes it from the list at once so the depth exists; the compile waits for the publish.
 /// @return The depth's lane, or none where @p owner is not a sound or the cable could not be added.
-[[nodiscard]] std::optional<bridge::LaneTarget> cableDepthLaneForEdit(::Song& song, const project::ParamAddress& owner,
-                                                                      PatchSource source,
-                                                                      deluge::synth::CableTarget target);
+[[nodiscard]] std::optional<bridge::LaneTarget>
+cableDepthLaneForEdit(::Song& song, const project::ParamAddress& owner, PatchSource source,
+                      deluge::instruments::classic::patch::CableTarget target);
 
 /// @brief Delete-at-zero, after a write to a cable's depth: the cable goes, recorded into the open Action, when its
 /// depth is 0 with no automation and the clip is its output's active one. Does nothing for any other param.
@@ -54,21 +58,23 @@ void settleCableDepth(const bridge::LaneTarget& lane);
 /// player follows at the publish. An index is a place in the model's list (edit order).
 class EditCable final : public Edit {
 public:
-	static EditCable add(project::ParamAddress owner, deluge::synth::CableRecord cable);
+	static EditCable add(project::ParamAddress owner, deluge::instruments::classic::patch::CableRecord cable);
 	static EditCable remove(project::ParamAddress owner, size_t index);
-	static EditCable setPolarity(project::ParamAddress owner, size_t index, deluge::synth::CablePolarity polarity);
-	static EditCable reroute(project::ParamAddress owner, size_t index, deluge::synth::CableTarget target);
+	static EditCable setPolarity(project::ParamAddress owner, size_t index,
+	                             deluge::instruments::classic::patch::CablePolarity polarity);
+	static EditCable reroute(project::ParamAddress owner, size_t index,
+	                         deluge::instruments::classic::patch::CableTarget target);
 
 	/// @return Error::UNSPECIFIED where the owner is not a sound or the mod matrix refuses the op.
 	Error apply(Context& ctx) override;
 
 private:
 	EditCable(project::ParamAddress owner, deluge::instruments::classic::CableDelta::Op op,
-	          deluge::synth::CableRecord cable, size_t index)
+	          deluge::instruments::classic::patch::CableRecord cable, size_t index)
 	    : op_(op), cable_(cable), index_(index), owner_(owner) {}
 
 	deluge::instruments::classic::CableDelta::Op op_;
-	deluge::synth::CableRecord cable_;
+	deluge::instruments::classic::patch::CableRecord cable_;
 	size_t index_;
 	project::ParamAddress owner_;
 };

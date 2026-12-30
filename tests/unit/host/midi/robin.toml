@@ -1,0 +1,5 @@
+[specs.host_midi_specs]
+only = ["native", "mac"]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+deps = ["app_for_specs", "host_midi", "midi", "serialization"]

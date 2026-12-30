@@ -32,6 +32,7 @@
 #include "ports/shell_guest_note_session.h"
 #include "ports/song_menus.h"
 #include "ports/view.h"
+#include "project/doc_note_row.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -97,7 +98,6 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include <optional>
 #include <span>
 #include <variant>
@@ -105,6 +105,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.base.containers.fixed_vector;
+import deluge.serialization.value;
 
 using deluge::project::Iterance;
 
@@ -717,7 +718,11 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		ClipViewGuard view;
 		HeldButton shift_for_silence(deluge::ui::shell::ButtonId::Shift); // `auditionPadAction`'s silent arm: no synth voice
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		view.row_at(0)->probabilityValue = 5;
+		{
+			deluge::project::NoteDefaults defaults = view.row_at(0)->note_defaults();
+			defaults.probability = 5;
+			view.row_at(0)->set_note_defaults(defaults);
+		}
 		ClipViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
@@ -726,7 +731,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		row_editor_pad(kDisplayWidth + 1, 1, 1);
 
 		expect(deluge::ports::note_edit::selected_y().value_or(0)).to_equal(uint8_t{1});
-		expect(menu_scene().state().edit_int).to_equal(int32_t{view.row_at(1)->probabilityValue});
+		expect(menu_scene().state().edit_int).to_equal(int32_t{view.row_at(1)->note_defaults().probability});
 		expect(menu_scene().state().edit_int).not_().to_equal(5);
 	});
 
@@ -760,7 +765,11 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		ClipViewGuard view;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		NoteRow* row = view.row_at(0);
-		row->probabilityValue = 5;
+		{
+			deluge::project::NoteDefaults defaults = row->note_defaults();
+			defaults.probability = 5;
+			row->set_note_defaults(defaults);
+		}
 		ClipViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
@@ -769,7 +778,11 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		// The turn moves the editor to the row above, whose value is set behind the menu's back: the item shows it only
 		// if the turn re-reads.
 		NoteRow* above = view.row_at(1);
-		above->probabilityValue = 7;
+		{
+			deluge::project::NoteDefaults defaults = above->note_defaults();
+			defaults.probability = 7;
+			above->set_note_defaults(defaults);
+		}
 		forward_vertical(1);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{7});
 	});

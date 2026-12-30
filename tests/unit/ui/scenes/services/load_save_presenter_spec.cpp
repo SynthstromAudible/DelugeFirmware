@@ -2,7 +2,6 @@
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/services/load_save_presenter.h"
 
 #include <array>
@@ -12,6 +11,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 using namespace deluge::base::notify;
 using deluge::Error;
@@ -25,7 +26,7 @@ void observe(const Notice& n, NoticeTurn turn) {
 	g_seen.push_back(std::to_string(int(n.kind)) + ":" + n.text + ":" + std::to_string(int(n.error_code)) + ":"
 	                 + std::to_string(int(n.string_id)));
 }
-std::string id(deluge::l10n::String s) { return std::to_string(int(s)); }
+std::string id(deluge::ui::l10n::TextId s) { return std::to_string(int(s)); }
 void reset() {
 	Notice drop{};
 	while (notices().pop(drop)) {}
@@ -53,7 +54,7 @@ describe load_save_presenter("services::LoadSavePresenter", $ {
 
 	it("refuses a name already taken with the same-name popup", _ {
 		expect(shown({OutcomeKind::SaveNameTaken, std::monostate{}}))
-		    .to_equal(std::vector<std::string>{"1::0:" + id(deluge::l10n::String::STRING_FOR_SAME_NAME)});
+		    .to_equal(std::vector<std::string>{"1::0:" + id(deluge::ui::l10n::TextId::SameName)});
 	});
 
 	it("puts Working up for an import and takes it down at its end, its error first", _ {
@@ -78,20 +79,20 @@ describe load_save_presenter("services::LoadSavePresenter", $ {
 		    .to_equal(std::vector<std::string>{"0::" + std::to_string(int(Error::INSUFFICIENT_RAM)) + ":0"});
 		expect(shown({OutcomeKind::Failed, FailureOutcome{0, Where::Multisample, 0}}))
 		    .to_equal(std::vector<std::string>{
-		        "1::0:" + id(deluge::l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT)});
+		        "1::0:" + id(deluge::ui::l10n::TextId::ErrorCreatingMultisampledInstrument)});
 	});
 
 	it("says each refused DX7 cartridge's error in its own words", _ {
 		using deluge::base::notify::DxCartridgeError;
-		using deluge::l10n::String;
-		const std::array<std::pair<DxCartridgeError, String>, 7> words{{
-		    {DxCartridgeError::FileTooSmall, String::STRING_FOR_DX_ERROR_FILE_TOO_SMALL},
-		    {DxCartridgeError::NoSysexStart, String::STRING_FOR_DX_ERROR_NO_SYSEX_START},
-		    {DxCartridgeError::NoSysexEnd, String::STRING_FOR_DX_ERROR_NO_SYSEX_END},
-		    {DxCartridgeError::InvalidLength, String::STRING_FOR_DX_ERROR_INVALID_LEN},
-		    {DxCartridgeError::ChecksumFail, String::STRING_FOR_DX_ERROR_CHECKSUM_FAIL},
-		    {DxCartridgeError::SysexId, String::STRING_FOR_DX_ERROR_SYSEX_ID},
-		    {DxCartridgeError::ReadError, String::STRING_FOR_DX_ERROR_READ_ERROR},
+		using deluge::ui::l10n::TextId;
+		const std::array<std::pair<DxCartridgeError, TextId>, 7> words{{
+		    {DxCartridgeError::FileTooSmall, TextId::DxErrorFileTooSmall},
+		    {DxCartridgeError::NoSysexStart, TextId::DxErrorNoSysexStart},
+		    {DxCartridgeError::NoSysexEnd, TextId::DxErrorNoSysexEnd},
+		    {DxCartridgeError::InvalidLength, TextId::DxErrorInvalidLen},
+		    {DxCartridgeError::ChecksumFail, TextId::DxErrorChecksumFail},
+		    {DxCartridgeError::SysexId, TextId::DxErrorSysexId},
+		    {DxCartridgeError::ReadError, TextId::DxErrorReadError},
 		}};
 		for (const auto& [error, text] : words) {
 			expect(shown({OutcomeKind::Failed,

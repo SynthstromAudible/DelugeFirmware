@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "instruments/classic/params.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::modulation {
 
@@ -30,18 +30,18 @@ using KnobTarget = std::optional<deluge::project::ParamTarget>;
 
 /// @brief The sound param or global-effectable param at the runtime's flat index @p flat, as a knob target: a
 /// patched param's runtime index, an unpatched one's 90 on from its runtime index (in a sound and a global effectable
-/// alike), named by its id (@c instruments::classic::flat_param_id).
+/// alike), named by its id (@c instruments::classic::params::flat_param_id).
 /// @param flat The param's flat index.
 /// @return The knob target.
 [[nodiscard]] constexpr deluge::project::ParamTarget knobParam(uint32_t flat) {
-	return deluge::project::engine_target(deluge::instruments::classic::flat_param_id(flat).value);
+	return deluge::project::engine_target(deluge::instruments::classic::params::flat_param_id(flat).value);
 }
 
 /// @brief @p target in the runtime's descriptor layout: a param as its flat index with no source, a cable depth as its
 /// packed word; no target, or an arp param (which the layout does not name), as the null word.
-[[nodiscard]] deluge::synth::CableTarget knobWord(const KnobTarget& target);
+[[nodiscard]] deluge::instruments::classic::patch::CableTarget knobWord(const KnobTarget& target);
 
 /// @brief The knob target of the descriptor word @p word; the inverse of knobWord.
-[[nodiscard]] KnobTarget knobTargetOf(deluge::synth::CableTarget word);
+[[nodiscard]] KnobTarget knobTargetOf(deluge::instruments::classic::patch::CableTarget word);
 
 } // namespace deluge::modulation

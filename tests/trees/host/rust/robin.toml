@@ -14,7 +14,6 @@ public.include_dirs = [
     "../../../../include",
     "../../../../src/base/alloc/include",
     "../../../../src/base/contract/include",
-    "../../../../src/base/events/include",
     "../../../../src/storage/resource/include",
     "../../../../src/storage/sample/source/include",
     "../../../../src/storage/sample/peaks/include",

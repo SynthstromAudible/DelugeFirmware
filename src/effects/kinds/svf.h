@@ -21,17 +21,19 @@
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.filter;
+import deluge.serialization.value;
 
 /// @file
 /// @brief deluge.fx.svf: fp::Svf as a slot kind, stereo, its coefficients gliding across a block.

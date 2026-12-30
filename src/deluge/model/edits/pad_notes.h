@@ -27,7 +27,7 @@ struct PlacedNoteValues {
 };
 
 /// @brief A note placed by a press: into an empty square, or one a tail reaches on a row with no tails (which cuts the
-///        tail there). A pitch with no row has its row made in the same step; undo removes the note and keeps the row.
+///        tail there). A pitch with no row has its row made in the same step; undo drops the row with the note.
 ///        While the clip wrap-edits, every screen gets its copy. An occupied square refuses, changing nothing.
 class PlaceNote final : public ReversibleEdit {
 public:
@@ -39,16 +39,15 @@ public:
 	PlaceNote(project::RowAddress row, int32_t pos, int32_t length, int32_t square_width,
 	          std::optional<uint8_t> velocity = std::nullopt);
 
-	/// @return The row's notes before, as SetRowNotes; Error::UNSPECIFIED for an occupied square and
+	/// @return No inverse (the step's row pairs hold the row, a made one too); Error::UNSPECIFIED for an occupied
+	/// square and
 	///         Error::INSUFFICIENT_RAM for no room, each with nothing changed (a made row removed); Error::BUG for a
 	///         gone clip or a kit's pitch.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_NOTES: the presses on one row in a step keep its oldest notes.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
-	/// @return The row's scope: a named row's from construction, a pitch's once applied.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override { return scope_; }
+	/// Its row is held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return The note placed, once applied.
 	[[nodiscard]] const std::optional<PlacedNoteValues>& placed() const noexcept { return placed_; }
 	/// @return Whether the place made the row, once applied.
@@ -60,7 +59,6 @@ private:
 	int32_t length_;
 	int32_t square_width_;
 	std::optional<uint8_t> velocity_;
-	uint64_t scope_ = 0;
 	std::optional<PlacedNoteValues> placed_;
 	bool made_row_ = false;
 };
@@ -71,14 +69,12 @@ public:
 	/// @param notes The span: one note (length 0), or a square's notes.
 	explicit RemoveNotes(project::NoteSpan notes) : notes_(notes) {}
 
-	/// @return The row's notes before, as SetRowNotes; Error::BUG for a gone row.
+	/// @return No inverse (the step's row pairs hold the row); Error::BUG for a gone row.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_NOTES.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
-	/// @return The row's scope.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// Its row is held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 
 private:
 	project::NoteSpan notes_;
@@ -93,14 +89,12 @@ public:
 	/// @param length Its new length, in ticks.
 	SetNoteLength(project::NoteRowAddress row, int32_t pos, int32_t length) : row_(row), pos_(pos), length_(length) {}
 
-	/// @return The row's notes before, as SetRowNotes; Error::BUG for a gone row or no note at @p pos.
+	/// @return No inverse (the step's row pairs hold the row); Error::BUG for a gone row or no note at @p pos.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_NOTES.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
-	/// @return The row's scope.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// Its row is held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return The length set (the clamped one), once applied.
 	[[nodiscard]] int32_t length_set() const noexcept { return length_set_; }
 

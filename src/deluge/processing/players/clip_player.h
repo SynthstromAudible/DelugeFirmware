@@ -19,14 +19,14 @@
 
 import std.compat;
 
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
+
+import deluge.note_devices.arp.params;
 
 class Instrument;
 class InstrumentClip;
@@ -87,9 +87,9 @@ public:
 	void follow();
 	[[nodiscard]] InstrumentClip* clip() const { return clip_; }
 	/// The values the clip's own arp set plays (a MIDI or CV clip's), where this player plays it.
-	[[nodiscard]] std::optional<arp::Values> arp_values() const;
+	[[nodiscard]] std::optional<note_devices::arp::params::Values> arp_values() const;
 	/// @brief The values @p row's arp set plays (a kit's MIDI or gate drum row's), where this player plays it.
-	[[nodiscard]] std::optional<arp::Values> row_arp_values(const NoteRow& row) const;
+	[[nodiscard]] std::optional<note_devices::arp::params::Values> row_arp_values(const NoteRow& row) const;
 	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
 	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
 	/// @brief [render] Whether a set of @p row's (null: the clip's own) has an automated lane to step.
@@ -143,7 +143,8 @@ private:
 		PlayedSetCore& set() override { return storage; }
 	};
 	/// A row's block: room for the most slots a row's kinds key.
-	using RowBlock = SizedBlock<std::max<std::size_t>(kNumExpressionDimensions, arp::kParamCount)>;
+	using RowBlock =
+	    SizedBlock<std::max<std::size_t>(kNumExpressionDimensions, note_devices::arp::params::kParamCount)>;
 
 	void bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row);
 	/// Point each row block at the row holding its set, if a change was announced since it last looked: a row inserted,
@@ -162,7 +163,7 @@ private:
 	InstrumentClip* clip_{};
 	SizedBlock<kNumExpressionDimensions> mono_;
 	SizedBlock<kCCSlots> ccs_;
-	SizedBlock<arp::kParamCount> clip_arp_;
+	SizedBlock<note_devices::arp::params::kParamCount> clip_arp_;
 	/// Bind @p block to @p set as @p kind (a clip-level block): a new set binds afresh; the same set with other keys
 	/// (a lane made or gone) is re-keyed, each kept slot keeping where it stands.
 	void bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set);

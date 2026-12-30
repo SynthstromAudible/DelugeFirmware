@@ -60,7 +60,6 @@
 ///     `relevance::is_session_view`. The two bools are a deliberately coarse encoding of that three-way fact: nothing
 ///     tells the arranger from the automation view, because no legacy `isRelevant` does.)
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -70,6 +69,7 @@
 #include "ui/widgets/core/response.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -118,9 +118,9 @@ private:
 /// `EditingMode::getOptions`, in its own order -- the order IS the `bind::PerformanceEditing` numbering, which is what
 /// makes the page's cursor the value.
 inline constexpr uint16_t kPerformEditingModeNames[] = {
-    sid(deluge::l10n::String::STRING_FOR_DISABLED),
-    sid(deluge::l10n::String::STRING_FOR_PERFORM_EDIT_VALUE),
-    sid(deluge::l10n::String::STRING_FOR_PERFORM_EDIT_PARAM),
+    sid(deluge::ui::l10n::TextId::Disabled),
+    sid(deluge::ui::l10n::TextId::PerformEditValue),
+    sid(deluge::ui::l10n::TextId::PerformEditParam),
 };
 
 /// @brief `performance_session_view::EditingMode` -- pick an editing mode, and enter the performance

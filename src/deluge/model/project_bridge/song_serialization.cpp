@@ -44,13 +44,13 @@
 #include "project/song_codec.h"
 #include "project/song_settings.h"
 #include "project/transport.h"
-#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
 #include "storage/storage_manager.h" // Serializer / Deserializer
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
 import deluge.music.core;
+import deluge.serialization.version;
 
 // Transitional, removed by B: the song's legacy load and save go through Value trees until B.
 
@@ -154,7 +154,8 @@ bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value&
 		return false;
 	}
 	const std::string* earliest = deluge::serialization::text_of(songNode.find("earliestCompatibleFirmware"));
-	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
+	return earliest != nullptr
+	       && serialization::version::FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
 }
 
 } // namespace

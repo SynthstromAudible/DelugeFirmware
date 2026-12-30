@@ -4,7 +4,6 @@
 /// @brief Where a scene's edits of a sound's sources go: its ranges, the take a range records, its DX7 patch and its
 ///        transpose.
 
-#include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
@@ -35,8 +34,8 @@ public:
 	virtual ~SoundWrites() = default;
 	/// @brief Write source @p source's ranges of the sound at @p slot.
 	/// @return Whether it was taken.
-	virtual bool write_ranges(project::SlotAddress slot, uint8_t source, std::span<const synth::SourceRange> ranges,
-	                          RangesCause cause) = 0;
+	virtual bool write_ranges(project::SlotAddress slot, uint8_t source,
+	                          std::span<const instruments::classic::state::SourceRange> ranges, RangesCause cause) = 0;
 	/// @brief Make @p range the range source @p source of the sound at @p slot remembers
 	/// (`SourceResources::defaultRangeI`): runtime state, as legacy's picker writes it, not an edit.
 	virtual void set_default_range(project::SlotAddress slot, uint8_t source, uint16_t range) = 0;

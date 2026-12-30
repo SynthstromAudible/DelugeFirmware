@@ -70,15 +70,15 @@
 ///          is unreachable (`input_transparent()` is true) and nothing here blocks on the card.
 
 #include "effects/state.h"
-#include "gui/l10n/param_names.h"
 #include "project/owner_plugin.h"
-#include "synth/modulation/patch_source.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::overlay {
 
@@ -93,7 +93,7 @@ struct PopupContext {
 	/// The knob owner's filters, whose modes name the morph params; none for no owner.
 	std::optional<deluge::effects::FilterState> filter;
 	/// The sound's envelopes' modes, which name some of their params; none for no sound.
-	std::optional<deluge::l10n::EnvelopeModes> envelopes;
+	std::optional<services::EnvelopeModes> envelopes;
 	/// The stutter rate the knob turns is quantized: the song's stutter's setting where the owner plays the song's.
 	bool stutter_quantized = false;
 	/// The knobs are on a MIDI clip, whose CCs and expression the popup names.
@@ -116,8 +116,8 @@ struct ShownPopup {
 	/// display needs to tell a later draw of the same param and value from a change.
 	deluge::project::PluginParam param{};
 	int32_t display_value{0};
-	deluge::synth::PatchSource source1{deluge::synth::PatchSource::None};
-	deluge::synth::PatchSource source2{deluge::synth::PatchSource::None};
+	deluge::instruments::classic::patch::PatchSource source1{deluge::instruments::classic::patch::PatchSource::None};
+	deluge::instruments::classic::patch::PatchSource source2{deluge::instruments::classic::patch::PatchSource::None};
 };
 
 /// @brief The mod-encoder value popup. One instance for the whole application (`registry.h`).
@@ -154,8 +154,9 @@ public:
 	///
 	/// @note A draw, here or in `tick()`'s deferred flush, raises a `CancelNotification` notice: legacy's popup is the
 	///       display's notification, so it replaces whatever notification was up. A hand-off raises none.
-	bool show(const deluge::project::PluginParam& param, int32_t knob_pos, deluge::synth::PatchSource source1,
-	          deluge::synth::PatchSource source2, uint32_t now_ms, PopupContext context = {});
+	bool show(const deluge::project::PluginParam& param, int32_t knob_pos,
+	          deluge::instruments::classic::patch::PatchSource source1,
+	          deluge::instruments::classic::patch::PatchSource source2, uint32_t now_ms, PopupContext context = {});
 
 	/// @brief Ask for the next frame. A show from outside any `Result` -- the root views' turns, which reach the knobs
 	///        outside the shell's routing -- has no `Repaint` to file, so the popup's timer comes due at once instead.
@@ -219,7 +220,8 @@ private:
 	///        in `tick()`.
 	/// @return True when the commit arm ran; see `show()`.
 	bool attempt_display(const deluge::project::PluginParam& param, int32_t knob_pos,
-	                     deluge::synth::PatchSource source1, deluge::synth::PatchSource source2, uint32_t now_ms,
+	                     deluge::instruments::classic::patch::PatchSource source1,
+	                     deluge::instruments::classic::patch::PatchSource source2, uint32_t now_ms,
 	                     PopupContext context);
 
 	static constexpr size_t kTextCap = 40; // `etl::string<40>` (`View::displayModEncoderValuePopup`).
@@ -238,14 +240,18 @@ private:
 	// `origin/main:src/deluge/gui/views/view.cpp`).
 	std::optional<deluge::project::PluginParam> last_param_{};
 	int32_t last_display_value_ = base::numeric::kMinOf<int32_t>;
-	deluge::synth::PatchSource last_source1_ = deluge::synth::PatchSource::None;
-	deluge::synth::PatchSource last_source2_ = deluge::synth::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource last_source1_ =
+	    deluge::instruments::classic::patch::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource last_source2_ =
+	    deluge::instruments::classic::patch::PatchSource::None;
 
 	// `display_owner_*`/`display_ownership_start_time`/`last_display_update_time`/
 	// `last_actual_display_time`: the arbitration ("juggling ball") statics (`View::displayModEncoderValuePopup`).
 	std::optional<deluge::project::PluginParam> display_owner_param_{};
-	deluge::synth::PatchSource display_owner_source1_ = deluge::synth::PatchSource::None;
-	deluge::synth::PatchSource display_owner_source2_ = deluge::synth::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource display_owner_source1_ =
+	    deluge::instruments::classic::patch::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource display_owner_source2_ =
+	    deluge::instruments::classic::patch::PatchSource::None;
 	uint32_t display_ownership_start_ms_ = 0;
 	uint32_t last_display_update_ms_ = 0;
 	uint32_t last_actual_display_ms_ = 0;
@@ -256,8 +262,10 @@ private:
 	bool frame_owed_ = false;
 	deluge::project::PluginParam pending_param_{};
 	int32_t pending_knob_pos_ = 0;
-	deluge::synth::PatchSource pending_source1_ = deluge::synth::PatchSource::None;
-	deluge::synth::PatchSource pending_source2_ = deluge::synth::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource pending_source1_ =
+	    deluge::instruments::classic::patch::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource pending_source2_ =
+	    deluge::instruments::classic::patch::PatchSource::None;
 	/// Cached alongside the rest of the deferred call: legacy's pending replay re-reads the same
 	/// `View` state the original call did, so the port must replay the same context too.
 	PopupContext pending_context_{};

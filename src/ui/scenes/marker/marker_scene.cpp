@@ -2,7 +2,6 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "project/device_settings.h"
@@ -10,7 +9,6 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -40,17 +38,19 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::marker {
 
 /// @brief The pad grid's main columns.
 constexpr int32_t kMainCols = deluge::ui::gfx::grid::kDelugeGrid.main_cols;
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::Result;
 using deluge::ui::shell::SceneId;
@@ -61,13 +61,12 @@ using deluge::ui::shell::UiEvent;
 
 namespace {
 
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(TextId s) {
+	return std::to_underlying(s);
 }
 
-/// @brief The last frame a range's loop point can name: its record (`synth::SourceRange`'s zone) and the preset and
-/// song
-///        files store loop points as 32-bit unsigned.
+/// @brief The last frame a range's loop point can name: its record (`instruments::classic::state::SourceRange`'s
+///        zone) and the preset and song files store loop points as 32-bit unsigned.
 constexpr int64_t kLastLoopPoint = std::numeric_limits<uint32_t>::max();
 
 /// @brief The last frame an audio clip's start or end can name: the song file and the clip's rows store them as 32-bit
@@ -129,12 +128,13 @@ deluge::instruments::classic::SourceId MarkerScene::source_id() const {
 	return static_cast<deluge::instruments::classic::SourceId>(where_.source);
 }
 
-std::optional<synth::SourceRange> MarkerScene::edited_range() const {
+std::optional<instruments::classic::state::SourceRange> MarkerScene::edited_range() const {
 	const deluge::instruments::classic::SoundState* sound = sound_state();
 	if (sound == nullptr) {
 		return std::nullopt;
 	}
-	const std::vector<synth::SourceRange>& ranges = deluge::instruments::classic::source_ranges(*sound, source_id());
+	const std::vector<instruments::classic::state::SourceRange>& ranges =
+	    deluge::instruments::classic::source_ranges(*sound, source_id());
 	return where_.range < ranges.size() ? std::optional{ranges[where_.range]} : std::nullopt;
 }
 
@@ -153,7 +153,7 @@ MarkerScene::Zone MarkerScene::zone() const {
 		return {.start = static_cast<uint64_t>(audio_clip_row("startSamplePos")),
 		        .end = static_cast<uint64_t>(audio_clip_row("endSamplePos"))};
 	}
-	const std::optional<synth::SourceRange> range = edited_range();
+	const std::optional<instruments::classic::state::SourceRange> range = edited_range();
 	if (!range) {
 		return {};
 	}
@@ -349,7 +349,7 @@ bool MarkerScene::allow_extra_scroll_right() const {
 	const deluge::instruments::classic::SoundState* sound = sound_state();
 	return sound != nullptr
 	       && deluge::instruments::classic::sample_playback(*sound, source_id()).repeat_mode
-	              == synth::SampleRepeatMode::Stretch;
+	              == instruments::classic::types::SampleRepeatMode::Stretch;
 }
 
 void MarkerScene::set_loop_locked(bool locked, bool announce) {
@@ -363,7 +363,7 @@ void MarkerScene::set_loop_locked(bool locked, bool announce) {
 		services::view_state().set_sample_view(*view_key_, v);
 	}
 	if (announce) {
-		pending_popup_ = locked ? String::STRING_FOR_LOOP_LOCKED : String::STRING_FOR_LOOP_FREE;
+		pending_popup_ = locked ? TextId::LoopLocked : TextId::LoopFree;
 	}
 }
 
@@ -395,12 +395,13 @@ void MarkerScene::write_value(int64_t value, std::optional<SampleMarker> marker)
 	if (sound == nullptr) {
 		return;
 	}
-	const std::vector<synth::SourceRange> held = deluge::instruments::classic::source_ranges(*sound, source_id());
+	const std::vector<instruments::classic::state::SourceRange> held =
+	    deluge::instruments::classic::source_ranges(*sound, source_id());
 	if (where_.range >= held.size()) {
 		return;
 	}
-	std::vector<synth::SourceRange> ranges{held.begin(), held.end()};
-	synth::SourceRange& range = ranges[where_.range];
+	std::vector<instruments::classic::state::SourceRange> ranges{held.begin(), held.end()};
+	instruments::classic::state::SourceRange& range = ranges[where_.range];
 	const bool locked = loop_locked();
 	const int64_t loop_length = int64_t{range.zone.loop_end} - range.zone.loop_start;
 	const auto loop_point = [](int64_t v) { return static_cast<uint32_t>(std::min(v, kLastLoopPoint)); };
@@ -758,11 +759,11 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 			proposed_end = int64_t{z.loop_start} + 2 * loop_length;
 			if (proposed_end <= static_cast<int64_t>(z.end) && proposed_end <= kLastLoopPoint) {
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_DOUBLED)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopDoubled)});
 			}
 			else {
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_TOO_LONG)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopTooLong)});
 				return r;
 			}
 		}
@@ -770,11 +771,11 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 			if (loop_length > 2) {
 				proposed_end = int64_t{z.loop_start} + (loop_length >> 1);
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_HALVED)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopHalved)});
 			}
 			else {
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_TOO_SHORT)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopTooShort)});
 				return r;
 			}
 		}

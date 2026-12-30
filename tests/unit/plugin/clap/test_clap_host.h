@@ -8,12 +8,14 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/cull_kind.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
+#include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 #include <algorithm>
 #include <clap/ext/params.h>
@@ -35,6 +37,8 @@
 #include <tuple>
 #include <variant>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace spec_clap {
 

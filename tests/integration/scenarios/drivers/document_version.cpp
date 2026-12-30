@@ -25,7 +25,6 @@
 
 #include "definitions_cxx.hpp"
 #include "scenarios/drivers/driver.h"
-#include "serialization/firmware_version.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
@@ -33,6 +32,8 @@
 #include <cstdio>
 #include <span>
 #include <string_view>
+
+import deluge.serialization.version;
 
 namespace {
 
@@ -50,7 +51,7 @@ void check(bool ok, const char* what) {
 }
 
 /// Opens @p text as a synth preset, after a read left @p before as the version being read.
-void openAfter(FirmwareVersion before, std::string_view text) {
+void openAfter(deluge::serialization::version::FirmwareVersion before, std::string_view text) {
 	song_firmware_version = before;
 	deluge::storage::TreeDocument document;
 	const Error error = document.open(std::span{reinterpret_cast<const uint8_t*>(text.data()), text.size()},
@@ -59,8 +60,9 @@ void openAfter(FirmwareVersion before, std::string_view text) {
 	document.release();
 }
 
-constexpr auto kOldestOfficial = FirmwareVersion::official({});
-const FirmwareVersion kCommunity = FirmwareVersion::parse("c1.2.1");
+constexpr auto kOldestOfficial = deluge::serialization::version::FirmwareVersion::official({});
+const deluge::serialization::version::FirmwareVersion kCommunity =
+    deluge::serialization::version::FirmwareVersion::parse("c1.2.1");
 
 int document_version_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
@@ -72,7 +74,8 @@ int document_version_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 	openAfter(kCommunity, R"(<?xml version="1.0" encoding="UTF-8"?>)"
 	                      R"(<firmwareVersion>2.0.0-beta</firmwareVersion><sound mode="subtractive"></sound>)");
-	check(song_firmware_version == FirmwareVersion::parse("2.0.0-beta"), "a stamped preset reads as its stamp");
+	check(song_firmware_version == deluge::serialization::version::FirmwareVersion::parse("2.0.0-beta"),
+	      "a stamped preset reads as its stamp");
 
 	openAfter(kOldestOfficial, R"(<?xml version="1.0" encoding="UTF-8"?>)"
 	                           R"(<firmwareVersion>c1.2.1</firmwareVersion><sound mode="subtractive"></sound>)");

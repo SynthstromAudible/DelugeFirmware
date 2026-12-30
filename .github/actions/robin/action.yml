@@ -1,0 +1,26 @@
+name: Robin
+description: >
+  Robin, the second build system (docs/dev/robin.md), on PATH, in the version that robin/VERSION names. Use the clang
+  action first: Robin builds what runs on the runner with that compiler.
+
+runs:
+  using: composite
+  steps:
+    # Only the program. What it builds stays out of the cache, whose space the slower jobs need.
+    - name: Cache Robin
+      id: robin
+      uses: actions/cache@v6
+      with:
+        path: ~/.cargo/bin/robin
+        key: robin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('robin/VERSION') }}
+
+    - name: Install Robin
+      if: steps.robin.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo install --locked --git https://github.com/FirestormAudio/robin-build --rev "$(cat robin/VERSION)"
+
+    - name: Put it on PATH, and name its compiler for the runner
+      shell: bash
+      run: |
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        echo "DELUGE_HOST_LLVM=/usr/lib/llvm-23" >> "$GITHUB_ENV"

@@ -70,7 +70,10 @@ not called yet. The pad pictures are the grid views' (`src/ui/views/grid/README.
 | `clip_name` | `clip_name_screen` (`ClipNameScreen`: the output's type and name and the clip's line, side-scrolling what is too wide; the two scrollers are trailing) | the audio clip view, the keyboard |
 | `browser` | `browser_list` (`BrowserList`: the title, the file icons, the edited name and the rows, each a name, a folder flag, the selection and whether it side-scrolls; the text editor's state and the row's scroller are the trailing `edit` and `row_scroll`), `browser_text_x` | the file browser |
 | `value_editor` | `value_editor` (`ValueEditor`: the automation overview's line, the kit's select-a-row popup, the param editor's and the note editor's three lines with a value or a range) |  |
+| `engines` | `cycle_pair_overview` (the float warp engine, COMPLEX), `cycle_overview` (subtractive, ring mod), `op_grid_overview` (Wavetable FM), `op_boxes_overview` (classic FM, DX7), `table_overview` (a WFM op, the warp engine's table shapes, the classic wavetable), `resonator_overview` (String, Modal as its object, Bowed, Body), `sample_overview`, `physical_overview` (PHYSICAL's pairs and chain) | the engine overview (new: an OLED-first screen) |
+| `engine_turns` | `turned_cycle`, `turned_table`, `turned_object`, `turned_modes`, `turned_decay`, `turned_signed_depth`, `turned_string`: an engine parameter while turned, under the gold-knob strip (`notification`) | the mod encoders' param popup, drawn |
 
-Each view's layout follows its sketch on the OLED canvas (boards "Resting", "Moments" and "Pages").
+Each view's layout follows its sketch on the OLED canvas (boards "Resting", "Moments" and "Pages"; the engine
+views, boards "Engines", "EngineTurns", "ResonatorKinds", "ShapeObjects" and "Shape3D").
 
 Specs: `tests/unit/ui/views/oled/`; goldens: `tests/golden/ui/views/oled/`.

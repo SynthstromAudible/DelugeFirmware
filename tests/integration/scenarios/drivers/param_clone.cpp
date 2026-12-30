@@ -17,7 +17,6 @@
 //     (self-checking)
 
 #include "definitions_cxx.hpp"
-#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/lane_publication.h"
@@ -35,7 +34,8 @@
 
 #include "scenarios/drivers/driver.h"
 #include "support/lane_values.h"
-#include "synth/modulation/cable.h"
+
+import deluge.instruments.classic.patch;
 
 namespace {
 
@@ -75,8 +75,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setNodeIn(*pm.getPatchedParamSet()->docForParam(5), 0, 100, true);
 
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable(
-		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::Envelope0, deluge::instruments::classic::patch::CableTarget::param(7),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		pcs->numUsablePatchCables = 1; // beenCloned() only fixes up cables < numUsablePatchCables; the rest it init()s
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true);
 
@@ -167,8 +167,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pcs clone: pm setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable(
-		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::Envelope0, deluge::instruments::classic::patch::CableTarget::param(7),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
 		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
 		check(routing != nullptr && routing->destinations(0 /*GlobalityLocal*/) != nullptr,
@@ -203,8 +203,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pcs snapshot: pm setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable(
-		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::Envelope0, deluge::instruments::classic::patch::CableTarget::param(7),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
 		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
 		const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::buildSnapshot(
@@ -249,8 +249,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(src.paramManager.setupWithPatching() == Error::NONE, "noterow copy: pm setup");
 		setNodeIn(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 16, 321, false);
 
-		(void)src.notes.insertAt(0);
-		src.notes[0].pos = 10;
+		(void)src.write_notes().insert_at(0);
+		src.write_notes()[0].pos = 10;
 
 		Drum* fakeDrum = reinterpret_cast<Drum*>(0xDEAD0000); // pointer is only copied, never dereferenced
 		src.drum = fakeDrum;
@@ -259,14 +259,14 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.y() == 5, "noterow copy: y copied");
 		check(dst.drum == fakeDrum, "noterow copy: drum pointer shared");
 		check(static_cast<DrumName*>(dst.firstOldDrumName) == nullptr, "noterow copy: drum-name list reset");
-		check(dst.notes.size() == 1 && dst.notes[0].pos == 10, "noterow copy: notes copied");
+		check(dst.notes().size() == 1 && dst.notes()[0].pos == 10, "noterow copy: notes copied");
 		check(dst.paramManager.getUnpatchedParamSet()->docForParam(2)->nodes().size() == 1,
 		      "noterow copy: param automation copied");
 
 		// Mutate the source; the copy must not move.
-		src.notes[0].pos = 20;
+		src.write_notes()[0].pos = 20;
 		deluge::test::set_value_of_node(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 0, 999);
-		check(dst.notes[0].pos == 10, "noterow copy: notes independent");
+		check(dst.notes()[0].pos == 10, "noterow copy: notes independent");
 		check(deluge::test::value_of_node(*dst.paramManager.getUnpatchedParamSet()->docForParam(2), 0) == 321,
 		      "noterow copy: param automation independent");
 	}

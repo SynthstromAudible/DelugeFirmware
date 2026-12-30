@@ -22,9 +22,8 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "effects/state.h"
-#include "gui/l10n/strings.h"
+#include "host/params/rows.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
@@ -38,8 +37,6 @@
 #include "project/param_notices.h"
 #include "project/song.h"
 #include "project/track_kind.h"
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/follow.h"
@@ -80,6 +77,9 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::services {
 
@@ -479,10 +479,11 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 
 void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation& out) {
 	// The two patch sources, then the popup itself.
-	deluge::synth::PatchSource source1 = deluge::synth::PatchSource::None;
-	deluge::synth::PatchSource source2 = deluge::synth::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource source1 = deluge::instruments::classic::patch::PatchSource::None;
+	deluge::instruments::classic::patch::PatchSource source2 = deluge::instruments::classic::patch::PatchSource::None;
 	if (bind::is_cable(turn.param)) {
-		const deluge::synth::CableTarget descriptor{deluge::instruments::classic::cable_word_of(turn.param.target.id)};
+		const deluge::instruments::classic::patch::CableTarget descriptor{
+		    deluge::instruments::classic::cable_word_of(turn.param.target.id)};
 		source1 = descriptor.bottom_source();
 		if (!descriptor.has_just_one_source()) {
 			source2 = descriptor.top_source();
@@ -523,9 +524,9 @@ void ModKnobs::show_followed(const deluge::project::PluginParam& param, int32_t 
 	(void)guest_.take_result(); // the caller's frame repaints
 }
 
-bool ModKnobs::show_value_popup_on_shell(const ModTurn& turn, deluge::synth::PatchSource source1,
-                                         deluge::synth::PatchSource source2, const overlay::PopupContext& context,
-                                         uint32_t now_ms) {
+bool ModKnobs::show_value_popup_on_shell(const ModTurn& turn, deluge::instruments::classic::patch::PatchSource source1,
+                                         deluge::instruments::classic::patch::PatchSource source2,
+                                         const overlay::PopupContext& context, uint32_t now_ms) {
 	guest_.show_value_popup(turn, source1, source2, context, now_ms);
 	const bool committed = !guest_.take_result().actions.empty();
 	if (committed) {
@@ -652,7 +653,7 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 		const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 		if (address && facts != nullptr && facts->param_value(*address).has_value() && sink != nullptr
 		    && sink->delete_knob_automation(*address)) {
-			out.popup(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED);
+			out.popup(deluge::ui::l10n::TextId::AutomationDeleted);
 		}
 		return;
 	}
@@ -994,7 +995,7 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 		                                               ? deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE
 		                                               : deluge::project::OwnerPlugin::INSTRUMENT;
 		const std::optional<deluge::project::ParamTarget> target =
-		    deluge::ui::controls::follow_target(owner, param->param, deluge::instruments::classic::has_engine_param);
+		    deluge::ui::controls::follow_target(owner, param->param, deluge::host::params::has_engine_param);
 		if (const std::optional<uint8_t> cc_number = target ? feedback->cc_of(owner, *target) : std::nullopt) {
 			feedback->send(*cc_number, param->knob_pos);
 		}

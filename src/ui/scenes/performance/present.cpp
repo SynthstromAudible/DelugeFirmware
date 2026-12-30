@@ -1,22 +1,23 @@
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/performance/performance_scene.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/views/grid/performance.h"
 #include "ui/views/oled/performance.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::performance {
 
 namespace {
 
-std::string_view word(deluge::l10n::String id) {
-	return deluge::ui::scenes::text_lookup(static_cast<uint16_t>(id));
+std::string_view word(deluge::ui::l10n::TextId id) {
+	return deluge::ui::scenes::text_lookup(std::to_underlying(id));
 }
 
 /// @brief `renderFXDisplay`'s value: a quantized stutter's length, else the number.
@@ -45,12 +46,11 @@ std::string_view PerformanceScene::fx_value_text(const FxDisplay& fx) const {
 	if (fx.quantized) {
 		return stutter_length(fx.value);
 	}
-	const std::to_chars_result r = std::to_chars(fx_value_.data(), fx_value_.data() + fx_value_.size(), fx.value);
-	return {fx_value_.data(), static_cast<size_t>(r.ptr - fx_value_.data())};
+	return base::text::format_int(fx_value_, fx.value);
 }
 
 deluge::ui::views::oled::PerformanceDisplay PerformanceScene::present_display() const {
-	using deluge::l10n::String;
+	using deluge::ui::l10n::TextId;
 	using Kind = deluge::ui::views::oled::PerformanceDisplay::Kind;
 	if (state_.fx_display && ports_ != nullptr && ports_->performance != nullptr) {
 		const FxDisplay& fx = *state_.fx_display;
@@ -61,13 +61,12 @@ deluge::ui::views::oled::PerformanceDisplay PerformanceScene::present_display() 
 		return {.kind = Kind::Fx, .name = name, .value = fx_value_text(fx)};
 	}
 	if (state_.mode == EditingMode::Off) {
-		return {.kind = Kind::View, .title = word(String::STRING_FOR_PERFORM_VIEW)};
+		return {.kind = Kind::View, .title = word(TextId::PerformView)};
 	}
 	return {.kind = Kind::Editing,
-	        .title = word(String::STRING_FOR_PERFORM_VIEW),
-	        .mode = word(state_.mode == EditingMode::Param ? String::STRING_FOR_PERFORM_EDIT_PARAM
-	                                                       : String::STRING_FOR_PERFORM_EDIT_VALUE),
-	        .editor = word(String::STRING_FOR_PERFORM_EDITOR)};
+	        .title = word(TextId::PerformView),
+	        .mode = word(state_.mode == EditingMode::Param ? TextId::PerformEditParam : TextId::PerformEditValue),
+	        .editor = word(TextId::PerformEditor)};
 }
 
 deluge::ui::views::grid::PerformancePads PerformanceScene::present_pads() const {

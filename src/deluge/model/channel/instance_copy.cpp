@@ -41,6 +41,7 @@
 #include "model/clip/clip.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -106,7 +107,6 @@ Table g_table;
 
 std::atomic<uint32_t> g_overflows{0};
 #ifdef DELUGE_HOST
-std::atomic<uint32_t> g_render_writes{0};
 MadeClipCounts g_made_clip_counts;
 #endif
 
@@ -489,6 +489,14 @@ void finish_take(::Song& song) {
 				}
 			}
 		}
+		// A clip the take made goes on undo with its rows and fields: a pair the take's frame noted of one (a repeat
+		// written as the clip was cloned) is past by the render's writes since, and would refuse the whole step
+		std::vector<project::ClipId> made;
+		made.reserve(recorded.size());
+		for (const Clip* clip : recorded) {
+			made.push_back(project::ClipId{clip->id()});
+		}
+		edits::drop_pairs_of_clips(*step, made);
 		// Each track the take added to, as its versions: before, the track without the take's instances
 		project::CapturedVersions taken;
 		try {
@@ -779,6 +787,7 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		}
 #endif
 		song.live.unlisted_clips.keep_made(id, &clip);
+		song.live.rows.mark(id, std::nullopt); // its rows, made where the song was not told of them
 		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
 		                   made[i].index, std::nullopt, id};
 		std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
@@ -846,14 +855,6 @@ void forget_take_added(const Output& output) {
 }
 
 #ifdef DELUGE_HOST
-void note_render_instance_write() noexcept {
-	g_render_writes.fetch_add(1, std::memory_order_relaxed);
-}
-
-uint32_t render_instance_writes() noexcept {
-	return g_render_writes.load(std::memory_order_relaxed);
-}
-
 MadeClipCounts made_clip_counts() noexcept {
 	return g_made_clip_counts;
 }

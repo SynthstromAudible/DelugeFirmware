@@ -25,13 +25,11 @@
 //     target and back through the bridge, ids resolve only in their owner's plugin, and every table that names params
 //     by target gives cell by cell the runtime param its recorded characterisation holds
 
-#include "arp/params.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_params.h"
@@ -57,8 +55,6 @@
 #include "storage/storage_manager.h"
 #include "support/current_song.h"
 #include "support/main_numbering.h"
-#include "synth/modulation/cable.h"
-#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -75,6 +71,11 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 namespace {
 
@@ -176,7 +177,7 @@ void checkSelection(Checker& check) {
 	for (int32_t e = 0; e < kNumExpressionDimensions; ++e) {
 		trip(params::Kind::Expression, e);
 	}
-	for (int32_t a = 0; a < static_cast<int32_t>(deluge::arp::kParamCount); ++a) {
+	for (int32_t a = 0; a < static_cast<int32_t>(deluge::note_devices::arp::params::kParamCount); ++a) {
 		trip(params::Kind::Arp, a);
 	}
 	for (int32_t cc = 0; cc < kNumCCExpression; ++cc) {
@@ -241,13 +242,13 @@ void checkSelection(Checker& check) {
 /// The ids the edits name are the runtime params they replace, and a knob's control target is the same by plugin as by
 /// the kind that numbers its owner's unpatched params.
 void checkEditIds(Checker& check) {
-	namespace classic = deluge::instruments::classic;
+	namespace classic = deluge::instruments::classic::params;
 	namespace chains = deluge::host::chains;
-	if (classic::runtime_slot(classic::param::kCompressorShape)->index != params::UNPATCHED_SIDECHAIN_SHAPE
+	if (classic::runtime_slot(classic::kCompressorShape)->index != params::UNPATCHED_SIDECHAIN_SHAPE
 	    || *chains::find_runtime_index(chains::param::kCompressorShape) != params::UNPATCHED_SIDECHAIN_SHAPE
 	    || *chains::find_runtime_index(chains::param::kSidechainCompressorVolume) != params::UNPATCHED_SIDECHAIN_VOLUME
-	    || classic::runtime_slot(classic::param::kVolumePostReverbSend)->index != params::GLOBAL_VOLUME_POST_REVERB_SEND
-	    || classic::runtime_slot(classic::param::kVolume)->index != params::LOCAL_VOLUME) {
+	    || classic::runtime_slot(classic::kVolumePostReverbSend)->index != params::GLOBAL_VOLUME_POST_REVERB_SEND
+	    || classic::runtime_slot(classic::kVolume)->index != params::LOCAL_VOLUME) {
 		check.fail("an edit's id", 0, 0, 0);
 	}
 	for (uint32_t p = 0; p < params::UNPATCHED_START + params::UNPATCHED_GLOBAL_MAX_NUM; ++p) {
@@ -263,7 +264,7 @@ void checkEditIds(Checker& check) {
 
 /// Each classic or chain id a runtime read names indexes the runtime param it replaces.
 void checkReads(Checker& check) {
-	namespace classic = deluge::instruments::classic::param;
+	namespace classic = deluge::instruments::classic::params;
 	namespace chains = deluge::host::chains::param;
 	using deluge::bridge::patchedIndex;
 	using deluge::bridge::unpatchedIndex;
@@ -282,7 +283,7 @@ void checkReads(Checker& check) {
 	same("chain volume", unpatchedIndex(chains::kVolume), params::UNPATCHED_VOLUME);
 	same("chain reverb", unpatchedIndex(chains::kReverbAmount), params::UNPATCHED_REVERB_SEND_AMOUNT);
 	same("chain tempo", unpatchedIndex(chains::kTempo), params::UNPATCHED_TEMPO);
-	same("sound unpatched count", static_cast<int32_t>(deluge::instruments::classic::kParamBlocks[1].count),
+	same("sound unpatched count", static_cast<int32_t>(deluge::instruments::classic::params::kParamBlocks[1].count),
 	     params::UNPATCHED_SOUND_MAX_NUM);
 }
 
@@ -331,16 +332,17 @@ void checkCell(Checker& check, const char* table, OwnerPlugin owner, std::option
 			index = static_cast<int32_t>(*arp);
 		}
 		else {
-			index = static_cast<int32_t>(
-			    deluge::instruments::classic::flat_index(deluge::plugin::ParamId{static_cast<uint32_t>(index)}));
+			index = static_cast<int32_t>(deluge::instruments::classic::params::flat_index(
+			    deluge::plugin::ParamId{static_cast<uint32_t>(index)}));
 		}
 	}
 	else if (kind == params::Kind::PatchCable) {
 		// A cable word names its param by main's patched number, the param's id
-		const deluge::synth::CableTarget word{static_cast<uint32_t>(index)};
-		index = static_cast<int32_t>(word.with_param(static_cast<uint8_t>(deluge::instruments::classic::flat_index(
-		                                                 deluge::plugin::ParamId{word.param_index()})))
-		                                 .word);
+		const deluge::instruments::classic::patch::CableTarget word{static_cast<uint32_t>(index)};
+		index =
+		    static_cast<int32_t>(word.with_param(static_cast<uint8_t>(deluge::instruments::classic::params::flat_index(
+		                                             deluge::plugin::ParamId{word.param_index()})))
+			                         .word);
 	}
 	else if (kind == params::Kind::UnpatchedSound || kind == params::Kind::UnpatchedGlobal) {
 		namespace numbering = deluge::ui::scenes::spec::main_numbering;
@@ -409,7 +411,7 @@ void checkShortcutsAndOrders(Checker& check) {
 /// their places, as `main` reached a DX7 on oscillator 1; an oscillator param with no DX7 counterpart is offered
 /// nowhere, and every other mode's targets stand.
 void checkDx7Automation(Checker& check) {
-	namespace ip = deluge::instruments::classic::param;
+	namespace ip = deluge::instruments::classic::params;
 	using deluge::instruments::classic::SynthMode;
 	const auto offered = [](SynthMode mode, deluge::plugin::ParamId id) {
 		return deluge::gui::ui::automation_offered(mode, deluge::project::engine_target(id.value));
@@ -668,9 +670,9 @@ void checkKnobs(Checker& check) {
 /// A knob's or a learning menu's target and its descriptor word are each other's inverse over every word they form:
 /// a sound's or a global effectable's param by its flat id, a cable from one source, a range cable, and none.
 void checkKnobWords(Checker& check) {
+	using deluge::instruments::classic::patch::CableTarget;
 	using deluge::modulation::knobTargetOf;
 	using deluge::modulation::knobWord;
-	using deluge::synth::CableTarget;
 	auto trip = [&](CableTarget word) {
 		if (knobWord(knobTargetOf(word)).word != word.word) {
 			check.fail("knob word", static_cast<int>(word.word), 0, 0);

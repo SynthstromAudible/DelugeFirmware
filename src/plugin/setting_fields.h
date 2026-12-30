@@ -22,10 +22,9 @@
 /// says (a choice as its word, an integer within the row's range, a bool as true or false).
 
 #include "plugin/types/setting.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::plugin {
 
@@ -79,7 +78,7 @@ template <auto Member>
 
 /// @brief The field of the member @p Project names on a record of type @p R, as @p row describes its setting.
 /// @tparam R       The record.
-/// @tparam Project The projection naming the member (serialization/schema/fields.h's note).
+/// @tparam Project The projection naming the member (serialization/schema/fields.cppm's note).
 /// @param row The setting's row.
 /// @return The field.
 template <typename R, auto Project>

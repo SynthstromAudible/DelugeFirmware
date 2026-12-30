@@ -3,7 +3,7 @@
 ///        always-inlined `site_id()` of a device build emits it at the call site.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 export module deluge.base.site:assembly;
 import std;
@@ -73,7 +73,7 @@ inline constexpr std::size_t kAsmCapacity = 320 + 4 * (ChannelLength + FormatLen
 /// @brief The assembly of a site's device record, on channel @p Channel with format @p F, kind @p K, level @p L and
 ///        arguments @p A...: the label, the record (`DelugeEventsDeviceSite`, the type codes, the channel, the format)
 ///        link-ordered to the calling code so it is collected with it, and a `movw` of the record's offset, which
-///        `linker/sites.x` makes the site id.
+///        the image's site fragment (deluge-events-emit's `deluge_events_sites.x`) makes the site id.
 template <fixed_string Channel, fixed_string F, Kind K, Level L, class... A>
 consteval auto device_record_asm() {
 	static_assert(Channel.kLength <= 255, "a channel name is at most 255 bytes");

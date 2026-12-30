@@ -13,7 +13,6 @@
 /// "the reset did not run" are always distinguishable. Swapping two resets' hooks changes the witness of both.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "io/midi/midi_engine.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/playback_handler.h"
@@ -76,10 +75,9 @@ inline constexpr ResetWitness kPerturbed{
     /*drum_randomizer=*/static_cast<uint32_t>(RuntimeFeatureStateToggle::Off), // ...On
 };
 
-/// @brief The globals the confirmation window's drawing reads, pinned to their defaults: the language, and the menu
-///        highlighting the label's x and the inversion follow.
+/// @brief The global the confirmation window's drawing reads, pinned to its default: the menu highlighting the
+///        label's x and the inversion follow.
 inline void pin_panel_globals() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::FULL_INVERSION;
 }
 

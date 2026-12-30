@@ -7,7 +7,6 @@
 /// The writes are observed from outside: the undo log lists each param written, every value is read back through the
 /// param's address, and a feedback CC leaves the sample time it was sent at in `MidiFollow::timeLastCCSent`.
 
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "io/midi/learned_midi.h"
@@ -70,6 +69,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge;
 
@@ -278,7 +279,7 @@ struct Songs {
 // clang-format off
 describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ {
 	it("follows a sound's arp rate as the arp's, on CC 51 by default and on a map's CC", _ {
-		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = note_devices::arp::params::kRate};
 		const MidiFollow fresh;
 		expect(fresh.ccToSoundTarget[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's sound param by default");
 		FollowWorld follow;
@@ -302,7 +303,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 			differ += global[cc] == fresh.ccToGlobalTarget[cc] ? "" : " global " + std::to_string(cc);
 		}
 		expect(differ).to_equal(std::string{}, "the CCs whose param differs from the defaults'");
-		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = note_devices::arp::params::kRate};
 		expect(sound[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's sound param");
 		expect(global[51].value_or(project::ParamTarget{})).to_equal(rate, "CC 51's global param");
 	});
@@ -328,7 +329,7 @@ describe midi_follow("a followed CC through PlaybackHandler::midiCCReceived", $ 
 
 	it("leaves a map's binding unmapped when its CC is outside 0 to 127 (main #5385)", _ {
 		FollowWorld follow;
-		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = arp::param::kRate};
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = note_devices::arp::params::kRate};
 		deluge::test::midi_settings::follow_cc(255, rate, project::ParamScope::Sound);
 		deluge::test::midi_settings::follow_cc(255, rate, project::ParamScope::Global);
 		int32_t mapped = 0;

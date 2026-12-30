@@ -13,14 +13,17 @@
 #pragma once
 
 #include "modulation/params/param.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 
 #include <array>
 #include <cstdint>
 #include <span>
 
+import deluge.instruments.classic.patch;
+
 namespace deluge::synth::test {
+
+using namespace deluge::instruments::classic::patch;
 
 /// What one patching call reads: the routing, each param's preset, each routed cable's depth.
 struct ReferenceBlock {

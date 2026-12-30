@@ -17,6 +17,8 @@
 
 #include "effects/mod_fx.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
+#include "plugin/types/placement.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -24,12 +26,12 @@ import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 
-ModFx::ModFx(RingAllocator allocator) : allocator_(allocator) {
+ModFx::ModFx(plugin::MemoryService& memory) : memory_(memory) {
 }
 
 ModFx::~ModFx() {
 	if (mono_.state().ring != nullptr) {
-		allocator_.release(mono_.state().ring);
+		memory_.free(mono_.state().ring);
 	}
 }
 
@@ -39,7 +41,7 @@ RingChange ModFx::prepare(ModFxType type) const {
 		return change;
 	}
 	constexpr std::size_t kBytes = Kernel::kRingFrames * sizeof(dsp::StereoSample);
-	void* block = allocator_.allocate(kBytes);
+	void* block = memory_.allocate(kBytes, kRingAlign, plugin::Placement::Fast);
 	if (block != nullptr) {
 		std::memset(block, 0, kBytes);
 		change.acquired = static_cast<dsp::StereoSample*>(block);
@@ -65,10 +67,10 @@ void ModFx::commit(ModFxType type, RingChange& change) {
 
 void ModFx::finish(RingChange& change) {
 	if (change.released != nullptr) {
-		allocator_.release(std::exchange(change.released, nullptr));
+		memory_.free(std::exchange(change.released, nullptr));
 	}
 	if (change.acquired != nullptr) {
-		allocator_.release(std::exchange(change.acquired, nullptr));
+		memory_.free(std::exchange(change.acquired, nullptr));
 	}
 }
 

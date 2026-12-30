@@ -19,7 +19,9 @@ templates (+57.8 KB), against −18.2 KB of exception handling and RTTI and −5
   at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed, not memory: 110,448 B at
   `6797876da`. The audit below predates that layout: there, the HAL
   started the heap at the image end rounded up to 64 KB, the image had to end at or below `0x202E0000`, and headroom
-  was `0x202E0000 - __exidx_end`.
+  was `0x202E0000 - __exidx_end`. `./dbt test device-image` builds the shipping image as `dbt build relwithdebinfo`
+  does and prints its heap and the margin over the floor; it is a pr-tier gate, so a change that grows SRAM past the
+  floor or puts code the render reaches in SDRAM fails `dbt test` (CI builds only `Release`, which is smaller).
 - **The flash slot:** `build/<config>/deluge.uf2` holds the image the loader places: a DAPP v2 header and its segments,
   SDRAM content deflated. Its `image_len` (header offset `0x10`) must fit the app slot, 2,883,584 B (`deluge-bsp`
   `flash::SLOT_LEN`); `cargo deluge uf2` refuses one that does not. See [The flash slot budget](#the-flash-slot-budget).
@@ -116,11 +118,15 @@ goes from 39 KB to **386 KB** (+346.5 KB).
 
 Applied with per-source `COMPILE_OPTIONS` to `gui/`, `hid/`, `storage/`, `io/debug/`,
 `model/{project_bridge,edits,action,consequence,favourite}/` and `processing/stem_export/`, plus `target_compile_options`
-on `deluge_project` (except `lane_play.cpp`, the lane cursor the render steps, which stays at `-O2`),
+on `deluge_project` (except `lane_play.cpp`, the lane cursor the render steps, and `note_sequence.cpp`, the one
+instantiation of the notes the render walks, which stay at `-O2`),
 `deluge_serialization` and `deluge_music`. DSP, voices, playback, modulation and the clip model stay at `-O2`.
 
-The `optsize`/`minsize` function attributes survive ThinLTO, so per-source levels work. An earlier `-Os` trial on the
-model libraries saved only 2.7 KB because those libraries are small.
+The `optsize`/`minsize` function attributes survive ThinLTO, so per-source levels work. They also travel with a header
+template's copy: whichever copy the link keeps carries its source's level, so a template the render runs is
+instantiated once in a speed-built source (`extern template`, as `note_sequence.h` does), and its searches avoid
+`<algorithm>` templates a size-built source could instantiate first. An earlier `-Os` trial on the model libraries
+saved only 2.7 KB because those libraries are small.
 
 ### Runtime shims
 
@@ -332,6 +338,12 @@ and a sample pool; everything else runs or lives in SDRAM.
   entry in SDRAM code, against an allowlist of UI-tier classes. Findings present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
   fails the build. `--report-hot` prints the size of the code the hot roots reach, by library.
+- **A file the render and the interaction tier share is split by tier.** The check walks direct calls only, so a
+  function that branches on the tier at run time (`deluge::memory::onRenderTier()`) reaches both tiers' callees as
+  far as it can tell; render code calls a render-tier entry point instead (`PlaybackHandler::expectEventRendered`, not
+  `expectEvent`). The render half of a shared file goes in a file of its own that stays in SRAM, the rest on
+  `sdram_sources.txt`: `model/note/row_publication_render.cpp` (the render's take of a published batch) beside
+  `row_publication.cpp` (publishing, run by the interaction tier), 4.9 KB of SRAM between them.
 - **What it found first.** The peak index's write side ran from SDRAM although the streaming fill and the recorder's
   card routine call it on their deadlines; it is back in SRAM. Three render paths still ask the legacy UI stack
   whether a screen is open (`getCurrentUI`, `getRootUI`, `samplePreviewUIOpen`): known findings to fix with state the

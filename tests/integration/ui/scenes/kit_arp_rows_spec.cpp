@@ -17,7 +17,6 @@
 #include "processing/sound/sound_drum.h"
 
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "support/song_fixture.h"
 
 #include "ui/scenes/root_kinds.h"
@@ -30,6 +29,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

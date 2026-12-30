@@ -4,10 +4,6 @@
 /// @brief Random documents a schema accepts: every scalar inside its rule, every list within its capacity with unique
 /// ids, every record of several kinds with its kind first. Plugin nodes are `null`.
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/plugin_node.h"
-#include "serialization/value.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -19,6 +15,9 @@
 #include <string>
 #include <utility>
 #include <variant>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema::test {
 

@@ -4,7 +4,7 @@
 /// @brief The recursive-descent JSON parser parse_json() was before it read through JsonReader, kept as the specs'
 /// oracle: the new parser must accept exactly what this one accepted and build the same tree.
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

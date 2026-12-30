@@ -37,16 +37,14 @@
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
-#include "synth/engines/engine_state.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/voice/voicing_state.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.instruments.classic.state;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
 
@@ -158,7 +156,7 @@ void append(Value& to, const Value& from) {
 // The components' entries: each writes its own keys.
 
 /// A sample range's file, tuning and zone, into @p map.
-void sample_range_entry(Value& map, const synth::SourceRange& range) {
+void sample_range_entry(Value& map, const state::SourceRange& range) {
 	map.set("fileName", text(range.file_path));
 	if (range.tuning.transpose != 0) {
 		map.set("transpose", number(range.tuning.transpose));
@@ -179,8 +177,8 @@ void sample_range_entry(Value& map, const synth::SourceRange& range) {
 }
 
 /// A sample oscillator's entries after its type: how it plays and its ranges.
-void sample_entries(Value& map, const synth::SampleState& sample) {
-	const synth::SamplePlayback& p = sample.playback;
+void sample_entries(Value& map, const state::SampleState& sample) {
+	const state::SamplePlayback& p = sample.playback;
 	map.set("loopMode", number(std::to_underlying(p.repeat_mode)));
 	map.set("reversed", number(p.reversed ? 1 : 0));
 	map.set("timeStretchEnable", number(p.pitch_and_speed_independent ? 1 : 0));
@@ -206,7 +204,7 @@ void sample_entries(Value& map, const synth::SampleState& sample) {
 }
 
 /// An oscillator's pitch entries: its tuning, the sync when it is the second and syncs, its retrigger phase.
-void pitch_entries(Value& map, const synth::Pitch& pitch, size_t s, bool sync) {
+void pitch_entries(Value& map, const state::Pitch& pitch, size_t s, bool sync) {
 	map.set("transpose", number(pitch.tuning.transpose));
 	map.set("cents", number(pitch.tuning.cents));
 	if (s == 1 && sync) {
@@ -216,7 +214,7 @@ void pitch_entries(Value& map, const synth::Pitch& pitch, size_t s, bool sync) {
 }
 
 /// A wavetable oscillator's ranges: one file, or each range's top note (but the last's) and file.
-void wavetable_entries(Value& map, const synth::WavetableState& wavetable) {
+void wavetable_entries(Value& map, const state::WavetableState& wavetable) {
 	if (wavetable.ranges.size() == 1) {
 		map.set("fileName", text(wavetable.ranges.front().file_path));
 	}
@@ -235,7 +233,7 @@ void wavetable_entries(Value& map, const synth::WavetableState& wavetable) {
 }
 
 /// The DX7 engine's entry: its pitch, its patch's bytes, and its engine mode and random detune where they are set.
-Value dx7_entry(const synth::Dx7State& dx7) {
+Value dx7_entry(const state::Dx7State& dx7) {
 	auto map = Value::make_map();
 	map.set("transpose", number(dx7.pitch.tuning.transpose));
 	map.set("cents", number(dx7.pitch.tuning.cents));
@@ -253,21 +251,21 @@ Value dx7_entry(const synth::Dx7State& dx7) {
 }
 
 /// Oscillator @p s of a subtractive or ring-mod sound, by its kind.
-Value slot_entry(const synth::SlotState& slot, OscType type, size_t s, bool sync) {
+Value slot_entry(const state::SlotState& slot, OscType type, size_t s, bool sync) {
 	auto map = Value::make_map();
 	map.set("type", text(to_string(type)));
-	if (const auto* sample = std::get_if<synth::SampleState>(&slot)) {
+	if (const auto* sample = std::get_if<state::SampleState>(&slot)) {
 		sample_entries(map, *sample);
 		return map;
 	}
-	if (const auto* va = std::get_if<synth::VaState>(&slot)) {
+	if (const auto* va = std::get_if<state::VaState>(&slot)) {
 		pitch_entries(map, va->pitch, s, sync);
 	}
-	else if (const auto* wavetable = std::get_if<synth::WavetableState>(&slot)) {
+	else if (const auto* wavetable = std::get_if<state::WavetableState>(&slot)) {
 		pitch_entries(map, wavetable->pitch, s, sync);
 		wavetable_entries(map, *wavetable);
 	}
-	else if (const auto* input = std::get_if<synth::InputState>(&slot)) {
+	else if (const auto* input = std::get_if<state::InputState>(&slot)) {
 		pitch_entries(map, input->pitch, s, sync);
 	}
 	return map;
@@ -275,12 +273,12 @@ Value slot_entry(const synth::SlotState& slot, OscType type, size_t s, bool sync
 
 /// Oscillator @p s's entry in @p state: an FM carrier's pitch, or the slot's kind.
 Value oscillator_entry(const SoundState& state, size_t s) {
-	if (const auto* fm = std::get_if<synth::FmState>(&state.plays.engine)) {
+	if (const auto* fm = std::get_if<state::FmState>(&state.plays.engine)) {
 		auto map = Value::make_map();
 		pitch_entries(map, fm->carriers[s], s, fm->sync);
 		return map;
 	}
-	const synth::DualSourceState& dual = *dual_of(state.plays);
+	const state::DualSourceState& dual = *dual_of(state.plays);
 	return slot_entry(dual.slots[s], source_type(state, static_cast<SourceId>(s)), s, oscillator_sync(state));
 }
 
@@ -295,20 +293,20 @@ std::optional<size_t> envelope_index(std::string_view key) {
 
 /// An envelope's entry as main writes it: nothing for the classic ADSR; otherwise its mode and curve, and its follow
 /// input when that is not Z.
-std::optional<Value> envelope_entry(const synth::EnvelopeState& e) {
+std::optional<Value> envelope_entry(const state::EnvelopeState& e) {
 	if (e.is_default()) {
 		return std::nullopt;
 	}
 	auto map = Value::make_map();
-	map.set("mode", text(synth::to_string(e.mode)));
+	map.set("mode", text(state::to_string(e.mode)));
 	map.set("curve", number(e.curve));
-	if (e.follow != synth::EnvelopeFollow::Z) {
-		map.set("follow", text(synth::to_string(e.follow)));
+	if (e.follow != state::EnvelopeFollow::Z) {
+		map.set("follow", text(state::to_string(e.follow)));
 	}
 	return map;
 }
 
-Value lfo_entry(const synth::LfoState& lfo_state, const plugin::CodecContext& context) {
+Value lfo_entry(const state::LfoState& lfo_state, const plugin::CodecContext& context) {
 	auto map = Value::make_map();
 	map.set("type", text(to_string(lfo_state.shape)));
 	map.set("syncLevel",
@@ -317,7 +315,7 @@ Value lfo_entry(const synth::LfoState& lfo_state, const plugin::CodecContext& co
 	return map;
 }
 
-Value modulator_entry(const synth::Pitch& pitch, size_t m, bool routing) {
+Value modulator_entry(const state::Pitch& pitch, size_t m, bool routing) {
 	auto map = Value::make_map();
 	map.set("transpose", number(pitch.tuning.transpose));
 	map.set("cents", number(pitch.tuning.cents));
@@ -329,7 +327,7 @@ Value modulator_entry(const synth::Pitch& pitch, size_t m, bool routing) {
 }
 
 std::optional<Value> scalar_entry(const SoundState& state, std::string_view key) {
-	const synth::VoicingState& v = state.plays.voicing;
+	const state::VoicingState& v = state.plays.voicing;
 	if (key == "polyphonic") {
 		return text(to_string(v.polyphony));
 	}
@@ -363,12 +361,12 @@ bool slot_differs(const SoundState& a, const SoundState& b, size_t s) {
 } // namespace
 
 std::vector<std::string_view> changed_entries(const SoundState& a, const SoundState& b) {
-	const synth::VoicingState va = voicing(a);
-	const synth::VoicingState vb = voicing(b);
+	const state::VoicingState va = voicing(a);
+	const state::VoicingState vb = voicing(b);
 	const effects::EffectStates& fa = sound_effects(a);
 	const effects::EffectStates& fb = sound_effects(b);
-	const std::array<synth::Pitch, 2> ma = modulators(a);
-	const std::array<synth::Pitch, 2> mb = modulators(b);
+	const std::array<state::Pitch, 2> ma = modulators(a);
+	const std::array<state::Pitch, 2> mb = modulators(b);
 	const std::array<bool, kStateKeys.size()> differ{
 	    va.polyphony != vb.polyphony,
 	    va.priority != vb.priority,
@@ -436,7 +434,7 @@ std::optional<Value> encode_entry(const SoundState& state, std::string_view key,
 		return envelope_entry(envelope(state, *e));
 	}
 	if (key == "modulator1" || key == "modulator2") {
-		const auto* fm = std::get_if<synth::FmState>(&state.plays.engine);
+		const auto* fm = std::get_if<state::FmState>(&state.plays.engine);
 		if (fm == nullptr) {
 			return std::nullopt; // only FM writes its modulators
 		}
@@ -444,7 +442,7 @@ std::optional<Value> encode_entry(const SoundState& state, std::string_view key,
 		return modulator_entry(fm->modulators[m], m, fm->modulator1_to_modulator0);
 	}
 	if (key == "unison") {
-		const synth::UnisonState& u = state.plays.voicing.unison;
+		const state::UnisonState& u = state.plays.voicing.unison;
 		auto map = Value::make_map();
 		map.set("num", number(u.count));
 		map.set("detune", number(u.detune));
@@ -788,20 +786,20 @@ void read_modulator(const Value& modulator, FlatSoundState& state, size_t m) {
 
 /// An envelope's settings read from its entry: an unknown mode is ADSR and a curve past its range is clamped, as main
 /// reads them.
-synth::EnvelopeState read_envelope(const Value& entry) {
-	synth::EnvelopeState e;
+state::EnvelopeState read_envelope(const Value& entry) {
+	state::EnvelopeState e;
 	if (!entry.is_map()) {
 		return e;
 	}
 	for (const auto& [key, value] : entry.entries()) {
 		if (key == "mode") {
-			e.mode = synth::envelope_mode_from(text_of(value));
+			e.mode = state::envelope_mode_from(text_of(value));
 		}
 		else if (key == "curve") {
-			e.curve = synth::EnvelopeState::clamped_curve(int_or_zero(value));
+			e.curve = state::EnvelopeState::clamped_curve(int_or_zero(value));
 		}
 		else if (key == "follow") {
-			e.follow = synth::envelope_follow_from(text_of(value));
+			e.follow = state::envelope_follow_from(text_of(value));
 		}
 	}
 	return e;
@@ -1199,16 +1197,16 @@ Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 	}
 	map.set("voicePriorityIndex", number(std::to_underlying(state.voice_priority)));
 	map.set("oscillatorSync", number(state.oscillator_sync ? 1 : 0));
-	map.set("syncTypes", text(std::to_string(std::to_underlying(state.lfo_sync_type[0])) + ","
-	                          + std::to_string(std::to_underlying(state.lfo_sync_type[1])) + ","
-	                          + std::to_string(std::to_underlying(state.lfo_sync_type[2])) + ","
-	                          + std::to_string(std::to_underlying(state.lfo_sync_type[3]))));
-	map.set("modulatorTranspose",
-	        text(std::to_string(state.modulator_transpose[0]) + "," + std::to_string(state.modulator_transpose[1])));
-	map.set("modulatorCents",
-	        text(std::to_string(state.modulator_cents[0]) + "," + std::to_string(state.modulator_cents[1])));
-	map.set("modulatorPhases", text(std::to_string(state.modulator_retrigger_phase[0]) + ","
-	                                + std::to_string(state.modulator_retrigger_phase[1])));
+	map.set("syncTypes", text(deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[0])) + ","
+	                          + deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[1])) + ","
+	                          + deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[2])) + ","
+	                          + deluge::base::text::int_text(std::to_underlying(state.lfo_sync_type[3]))));
+	map.set("modulatorTranspose", text(deluge::base::text::int_text(state.modulator_transpose[0]) + ","
+	                                   + deluge::base::text::int_text(state.modulator_transpose[1])));
+	map.set("modulatorCents", text(deluge::base::text::int_text(state.modulator_cents[0]) + ","
+	                               + deluge::base::text::int_text(state.modulator_cents[1])));
+	map.set("modulatorPhases", text(deluge::base::text::int_text(state.modulator_retrigger_phase[0]) + ","
+	                                + deluge::base::text::int_text(state.modulator_retrigger_phase[1])));
 	map.set("toModulator1", number(state.modulator1_to_modulator0 ? 1 : 0));
 	for (size_t s = 0; s < state.sources.size(); s++) {
 		const SourceState& src = state.sources[s];
@@ -1226,7 +1224,7 @@ Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 			ranges.append(dump_range(range));
 		}
 		source.set("ranges", std::move(ranges));
-		map.set("source" + std::to_string(s + 1), std::move(source));
+		map.set("source" + deluge::base::text::int_text(s + 1), std::move(source));
 	}
 	return map;
 }
@@ -1316,9 +1314,9 @@ serialization::Value dump_state(const SoundState& state) {
 	return dump_flat(state, to_flat(state));
 }
 
-void settle_as_written(SoundState& state, const FirmwareVersion& firmware) {
+void settle_as_written(SoundState& state, const serialization::version::FirmwareVersion& firmware) {
 	if (synth_mode(state) == SynthMode::Fm
-	    && firmware < FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
+	    && firmware < serialization::version::FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
 		sound_effects(state).filter.hpf_mode = effects::HpfMode::Off;
 		sound_effects(state).filter.lpf_mode = effects::LpfMode::Off;
 	}

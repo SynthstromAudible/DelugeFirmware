@@ -17,7 +17,6 @@
 
 #include "ports/root_knobs.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "ports/knob_focus.h"
 #include "ports/session_root.h"
 #include "ui/scenes/root_kinds.h"
@@ -117,7 +116,7 @@ public:
 	void notification(std::string_view title, std::string_view value) override {
 		deluge::base::notify::notice_notification(title, value);
 	}
-	void popup(deluge::l10n::String string) override {
+	void popup(deluge::ui::l10n::TextId string) override {
 		deluge::base::notify::notice_string(static_cast<uint16_t>(string));
 	}
 	/// @brief The release's cancel: whatever the one slot holds.

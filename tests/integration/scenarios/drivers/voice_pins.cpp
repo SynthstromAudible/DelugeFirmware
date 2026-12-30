@@ -47,12 +47,10 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/voice_pins_records.h"
 #include "scenarios/support/render_block.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "support/current_song.h"
 #include "support/golden_update.h"
-#include "synth/voice/voice_host.h"
 
 #include <algorithm>
 #include <array>
@@ -68,6 +66,9 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.synth.voice;
+import deluge.serialization.value;
 
 namespace {
 
@@ -463,6 +464,9 @@ int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 		}
 		song->addOutput(synth.sound);
 	}
+	// The adds' snapshot and table reach the render with the pass's batch, as the pass end and the next block's top
+	// hand them over
+	song->live.rows.settle(*song);
 
 	cullCase("kill", &AudioEngine::killOneVoice, 6);
 	cullCase("terminate", &AudioEngine::terminateOneVoice, 8);

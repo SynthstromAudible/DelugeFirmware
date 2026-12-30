@@ -12,7 +12,6 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/sample_marker.h"
-#include "serialization/value.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -37,8 +36,6 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
-#include "instruments/classic/state_access.h"
-
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
@@ -52,8 +49,10 @@
 
 #include "cppspec.hpp"
 
+import deluge.serialization.value;
+
 using namespace deluge::ui::scenes;
-using deluge::synth::SourceRange;
+using deluge::instruments::classic::state::SourceRange;
 using deluge::ui::scenes::bind::Target;
 using deluge::ui::scenes::menu::MenuContext;
 namespace params = deluge::modulation::params;
@@ -145,7 +144,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		expect(synth.clip->colourOffset()).to_equal(static_cast<int16_t>(before + 5));
 		expect(doc).not_().to_be_null();
 		if (doc != nullptr) {
-			expect(doc->colour_offset).to_equal(static_cast<int16_t>(before + 5));
+			expect(doc->fields.colour_offset).to_equal(static_cast<int16_t>(before + 5));
 		}
 		deluge::test::make_current(saved);
 	});

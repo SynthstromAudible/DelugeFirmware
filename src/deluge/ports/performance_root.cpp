@@ -9,7 +9,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
@@ -36,6 +35,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ports {
 namespace {
@@ -135,8 +135,7 @@ public:
 
 	void open_menu() override {
 		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0,
-			                                         false);
+			(void)deluge::base::notify::notice_popup(deluge::ui::l10n::TextId::RecordingToArrangement, 0, false);
 			return;
 		}
 		pending_ = Open::MENU;

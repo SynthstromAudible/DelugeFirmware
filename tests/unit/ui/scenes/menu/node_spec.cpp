@@ -1,5 +1,4 @@
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "modulation/params/param.h" // IWYU pragma: keep — declares namespace deluge::modulation::params, which an alias names
 #include "plugin/types/param.h"
 #include "ui/scenes/bind/target.h"
@@ -20,6 +19,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;
@@ -56,7 +57,7 @@ static_assert(node_spec_half.bind.scaling == Scaling::HalfPrecision);
 static_assert(node_spec_half.name == 27 && node_spec_half.title == 27 && node_spec_half.kind == Kind::Int);
 
 // A title override flows through unchanged; where the node shows is its target's, never a hook.
-constexpr Node node_spec_titled = param(3, sound_param(deluge::instruments::classic::param_id({deluge::instruments::classic::RuntimeSet::Unpatched, static_cast<uint8_t>(7)})), Hint::Knob, nullptr, /*title=*/9);
+constexpr Node node_spec_titled = param(3, sound_param(deluge::instruments::classic::params::param_id({deluge::instruments::classic::params::RuntimeSet::Unpatched, static_cast<uint8_t>(7)})), Hint::Knob, nullptr, /*title=*/9);
 static_assert(node_spec_titled.title == 9);
 static_assert(node_spec_titled.relevant == nullptr && node_spec_titled.bind.target.valid());
 // A sound's param names its id in a sound's table, a global effectable's in a chain's.

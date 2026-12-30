@@ -1,32 +1,34 @@
-#include "serialization/firmware_version.h"
+#include "support/printers/firmware_version_printer.h"
 
 #include <string_view>
 
 #include <cppspec.hpp>
 
+import deluge.serialization.version;
+
+namespace sv = deluge::serialization::version;
+
 // clang-format off
 describe firmware_version("a document's firmware version", ${
 	it("orders official releases by version, pre-releases first", _ {
-		auto older = FirmwareVersion::parse("3.1.0-alpha");
-		auto newer = FirmwareVersion::parse("3.1.0-alpha2");
-		auto release = FirmwareVersion::parse("3.1.0");
-		expect(older < newer).to_equal(true);
-		expect(newer < release).to_equal(true);
+		auto older = sv::FirmwareVersion::parse("3.1.0-alpha");
+		auto newer = sv::FirmwareVersion::parse("3.1.0-alpha2");
+		auto release = sv::FirmwareVersion::parse("3.1.0");
+		expect(older).to_be_less_than(newer);
+		expect(newer).to_be_less_than(release);
 	});
 
 	it("counts every community version as newer than every official one", _ {
-		expect(FirmwareVersion::parse("c1.0.0") > FirmwareVersion::parse("4.1.4")).to_equal(true);
+		expect(sv::FirmwareVersion::parse("c1.0.0")).to_be_greater_than(sv::FirmwareVersion::parse("4.1.4"));
 	});
 
 	it("reads an unparseable string as an unknown version", _ {
-		expect(static_cast<int>(FirmwareVersion::parse("banana").type()))
-		    .to_equal(static_cast<int>(FirmwareVersion::Type::Unknown));
+		expect(sv::FirmwareVersion::parse("banana").type()).to_equal(sv::FirmwareVersion::Type::Unknown);
 	});
 
 	it("reads an empty string as an unknown version, not the byte after it", _ {
 		const std::string_view empty{"c1.0.0", 0};
-		expect(static_cast<int>(FirmwareVersion::parse(empty).type()))
-		    .to_equal(static_cast<int>(FirmwareVersion::Type::Unknown));
+		expect(sv::FirmwareVersion::parse(empty).type()).to_equal(sv::FirmwareVersion::Type::Unknown);
 	});
 });
 

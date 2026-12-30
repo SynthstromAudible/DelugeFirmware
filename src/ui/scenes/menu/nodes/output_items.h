@@ -81,7 +81,6 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 
-#include "serialization/value.h"
 #include "ui/views/oled/menu_output_source.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/response.h"
@@ -89,6 +88,7 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

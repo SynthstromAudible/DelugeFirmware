@@ -17,8 +17,8 @@
 // clang-format on
 ///
 /// @note **`bendMenu` and `drumBendRangeMenu` are siblings under the sound root sharing one name**
-///       (`STRING_FOR_BEND_RANGE`). That is legacy's own doing and is not a `DuplicateName` report: they are never
-///       relevant at once -- the submenu is for SYNTH/CV/MIDI outputs
+///       (upstream's `STRING_FOR_BEND_RANGE`). That is legacy's own doing and is not a `DuplicateName` report:
+///       they are never relevant at once -- the submenu is for SYNTH/CV/MIDI outputs
 ///       (`origin/main:src/deluge/gui/menu_item/submenu/bend.h`'s `isRelevant`), the single item for a kit row
 ///       (`bend_range::PerFinger::isRelevant`) -- and `validate.cpp`'s `co_visible` is what encodes that.
 ///
@@ -31,7 +31,6 @@
 ///       fall back to `FlashStorage::defaultBendRange` when there is none. That is a `ParamManager` call, not a param
 ///       *read*, so these are `get`/`set` items rather than `ParamRef` ones.
 
-#include "gui/l10n/strings.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -39,6 +38,7 @@
 #include "ui/scenes/menu/relevance.h"
 
 import std;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -52,7 +52,7 @@ namespace deluge::ui::scenes::menu::nodes {
 ///        minimum of 0.
 inline constexpr IntRange kBendRange{0, 96, 1};
 
-inline constexpr Node bend_range_main = setting_item(sid(deluge::l10n::String::STRING_FOR_NORMAL), Kind::Int,
+inline constexpr Node bend_range_main = setting_item(sid(deluge::ui::l10n::TextId::Normal), Kind::Int,
                                                      {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                       .path = "bendRange",
                                                       .group = deluge::project::SettingGroupId::CLIP_VALUES},
@@ -67,22 +67,21 @@ inline constexpr Node bend_range_main = setting_item(sid(deluge::l10n::String::S
 /// wherever this node is reachable. (`drum_bend_range` below is the *same class* used as a root
 /// child at depth 0, where only the `editingKit()` arm can fire -- hence the predicate there and
 /// not here.)
-inline constexpr Node bend_range_per_finger =
-    setting_item(sid(deluge::l10n::String::STRING_FOR_POLY_FINGER_MPE), Kind::Int,
-	             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-	              .path = "bendRangeMPE",
-	              .group = deluge::project::SettingGroupId::CLIP_VALUES},
-	             Hint::Knob);
+inline constexpr Node bend_range_per_finger = setting_item(sid(deluge::ui::l10n::TextId::PolyFingerMpe), Kind::Int,
+                                                           {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+                                                            .path = "bendRangeMPE",
+                                                            .group = deluge::project::SettingGroupId::CLIP_VALUES},
+                                                           Hint::Knob);
 
 inline constexpr const Node* kBendChildren[] = {&bend_range_main, &bend_range_per_finger};
 inline constexpr Node bend =
-    submenu(sid(deluge::l10n::String::STRING_FOR_BEND_RANGE), kBendChildren, Layout::Vertical, relevance::bend_submenu);
+    submenu(sid(deluge::ui::l10n::TextId::BendRange), kBendChildren, Layout::Vertical, relevance::bend_submenu);
 
 /// The same class and hooks as `bend_range_per_finger`, under its own name -- legacy's "the single option available for
 /// Drums" (`drumBendRangeMenu` in `origin/main:src/deluge/gui/ui/menus.cpp`) -- but a **root child**, i.e. shown at
 /// `navigationDepth == 0`, where `PerFinger::isRelevant`'s first arm is false and only `editingKit()` decides.
 /// `with_relevant` is what attaches the predicate to the shared shape.
-inline constexpr Node drum_bend_range = setting_item(sid(deluge::l10n::String::STRING_FOR_BEND_RANGE), Kind::Int,
+inline constexpr Node drum_bend_range = setting_item(sid(deluge::ui::l10n::TextId::BendRange), Kind::Int,
                                                      {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                       .path = "bendRange",
                                                       .group = deluge::project::SettingGroupId::NOTE_ROW},

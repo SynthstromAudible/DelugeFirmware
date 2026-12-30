@@ -27,7 +27,6 @@
 //     runtime param has a row; each chain's init leaves every cursor at its lane's base, its set's kind and store as
 //     recorded
 
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "effects/delay.h"
 #include "effects/filter.h"
@@ -39,7 +38,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/arp_param_set.h"
@@ -68,6 +66,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace {
 
@@ -409,9 +410,9 @@ void checkDefaults(Checker& check) {
 	ParamManagerForTimeline sound;
 	sound.setupWithPatching();
 	Sound::initParams(&sound);
-	for (const ParamInfo& info : deluge::instruments::classic::kParams) {
-		auto slot = *deluge::instruments::classic::runtime_slot(info.id);
-		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::Patched
+	for (const ParamInfo& info : deluge::instruments::classic::params::kParams) {
+		auto slot = *deluge::instruments::classic::params::runtime_slot(info.id);
+		ParamSet* set = slot.set == deluge::instruments::classic::params::RuntimeSet::Patched
 		                    ? static_cast<ParamSet*>(sound.getPatchedParamSet())
 		                    : static_cast<ParamSet*>(sound.getUnpatchedParamSet());
 		int32_t value = base_value(0, *set->docForParam(slot.index));
@@ -447,13 +448,13 @@ void checkDefaults(Checker& check) {
 	for (const bool chain : {false, true}) {
 		ParamManagerForTimeline owner;
 		if (chain) {
-			owner.setupUnpatched(deluge::arp::Owner::KIT);
+			owner.setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
 		}
 		else {
 			owner.setupWithPatching();
 		}
 		const ArpParamSet* arp = owner.getArpParamSet();
-		for (const deluge::arp::Param& row : deluge::arp::kParams) {
+		for (const deluge::note_devices::arp::params::Param& row : deluge::note_devices::arp::params::kParams) {
 			const std::optional<uint32_t> main_id = numbering::main_id_of_arp(chain, row.info.id.value);
 			if (!main_id) {
 				continue;
@@ -536,7 +537,7 @@ void checkBehaviour(Checker& check) {
 		case params::Kind::Expression:
 			return id == X_PITCH_BEND ? MappingKind::Standard : MappingKind::Unipolar;
 		case params::Kind::Arp:
-			return deluge::arp::kParams[static_cast<size_t>(id)].info.mapping;
+			return deluge::note_devices::arp::params::kParams[static_cast<size_t>(id)].info.mapping;
 		default:
 			return reference_predicates::mappingOf(kind, id);
 		}
@@ -589,7 +590,7 @@ void checkBehaviour(Checker& check) {
 	compare("patched", params::Kind::Patched, range(params::kNumParams));
 	compare("unpatched-sound", params::Kind::UnpatchedSound, range(params::UNPATCHED_SOUND_MAX_NUM));
 	compare("unpatched-global", params::Kind::UnpatchedGlobal, range(params::UNPATCHED_GLOBAL_MAX_NUM));
-	compare("arp", params::Kind::Arp, range(static_cast<int32_t>(deluge::arp::kParamCount)));
+	compare("arp", params::Kind::Arp, range(static_cast<int32_t>(deluge::note_devices::arp::params::kParamCount)));
 	compare("expression", params::Kind::Expression, range(kNumExpressionDimensions));
 	// A cable's depth id packs its source and destination; neither changes its behaviour, so the source × destination
 	// grid of small ids stands for every cable.
@@ -607,6 +608,7 @@ void checkBehaviour(Checker& check) {
 int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	Checker check{io};
 	using namespace deluge::instruments::classic;
+	using namespace deluge::instruments::classic::params;
 	for (const ParamInfo& info : kParams) {
 		RuntimeSlot slot = *runtime_slot(info.id);
 		const bool patched = slot.set == RuntimeSet::Patched;

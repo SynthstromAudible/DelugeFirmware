@@ -7,9 +7,7 @@
 #include "serialization/parse_xml.h"
 
 #include "instruments/classic/state_access.h"
-#include "serialization/value.h"
 #include "support/record_state.h"
-#include "synth/modulation/envelope_state.h"
 #include "synth/voice/sound_config.h"
 #include <cstdint>
 #include <string>
@@ -17,11 +15,14 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.state;
+import deluge.serialization.value;
+
 using namespace deluge::instruments::classic;
+using deluge::instruments::classic::state::EnvelopeFollow;
+using deluge::instruments::classic::state::EnvelopeMode;
+using deluge::instruments::classic::state::EnvelopeState;
 using deluge::serialization::Value;
-using deluge::synth::EnvelopeFollow;
-using deluge::synth::EnvelopeMode;
-using deluge::synth::EnvelopeState;
 
 // Each envelope's mode, curve and follow input: settings of the sound, written as main writes them
 // (`<envelopeNSettings mode curve follow/>` after the LFOs, only when not classic ADSR, `follow` only when not Z).

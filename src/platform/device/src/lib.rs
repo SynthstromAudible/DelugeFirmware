@@ -57,7 +57,7 @@ compile_error!(
 extern crate deluge_audio_format;
 // The host app's log sink calls the event renderer's C ABI.
 #[cfg(feature = "host_app")]
-extern crate deluge_base_events;
+extern crate deluge_events_decode;
 #[cfg(has_app)]
 extern crate deluge_storage_resource;
 #[cfg(has_app)]
@@ -120,19 +120,15 @@ mod sys_layout {
     include!(concat!(env!("OUT_DIR"), "/libdeluge_layout.rs"));
 }
 
-/// The platform's log channels: each area's dlog sites, and `rust`, which also gates the `log` crate's calls;
-/// `audio_timing` holds only stats (the render's against its queue, the USB audio streams'), so raising it to trace
-/// for a bench reports them without the audio spans.
+/// The platform's log channels: each area's dlog sites; `audio_timing` holds only stats (the render's against its
+/// queue, the USB audio streams'), so raising it to trace for a bench reports them without the audio spans. The
+/// emitter has its own: `rust`, which gates the `log` crate's calls, and `tasks`, the executors' task frames.
 mod dlog_channels {
-    dlog::channel!(rust);
     dlog::channel!(storage);
     dlog::channel!(audio);
     dlog::channel!(audio_timing);
     dlog::channel!(usb);
     dlog::channel!(platform);
-    /// The Embassy executors' task frames (`trace::tasks`): written only while this is at trace.
-    #[cfg(feature = "executor-trace")]
-    dlog::channel!(tasks);
     #[cfg(all(target_os = "none", feature = "floor-trace"))]
     dlog::channel!(bench);
 }

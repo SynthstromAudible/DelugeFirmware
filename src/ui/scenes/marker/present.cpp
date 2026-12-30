@@ -61,7 +61,7 @@ views::oled::MarkerPosition MarkerScene::present_position(const bind::WaveformIn
 		break;
 	}
 
-	// Literals, not l10n ids, because none of the four is in `gui/l10n/strings.h` -- exactly
+	// Literals, not l10n ids, because none of the four is in the l10n catalog -- exactly
 	// `BrowserScene::Descriptor::title`'s situation and answer.
 	return {.label = label,
 	        .loop_locked = loop_locked(),

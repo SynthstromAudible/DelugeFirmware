@@ -225,6 +225,7 @@ PARAM_KIND_PATTERN = (
 PARAM_KIND_HOMES = (
     "src/instruments/classic/**",
     "src/host/chains/params.h",
+    "src/host/params/**",
     "src/deluge/modulation/**",
     "src/deluge/model/project_bridge/**",
     "src/deluge/model/model_stack.h",
@@ -1223,6 +1224,24 @@ RULES = [
         "symbol",
         r"\b(send_tick_squares|setTickSquares|audio_clip_cursor|instrument_clip_cursor)\b",
         "2026-12-16-gui-lane-a-gaps-design.md",
+    ),
+    (
+        # Nothing below the UI (src/ui, the legacy UI's glue under ports/, and hid/) imports the strings the UI shows: a
+        # lower layer raises an outcome or a code, or names a domain value, and the UI picks the words. The include
+        # half, and the imports of the modules a scanned root declares, are scripts/layers.toml's
+        # `below-ui-no-l10n`; this row also sees `deluge.ui.l10n.id`, which the build generates and no scanned root
+        # declares, so the include checker cannot tell where it lives.
+        "below-ui-no-l10n-import",
+        (
+            "src/**",
+            "src/ui/**",
+            "src/deluge/gui/**",
+            "src/deluge/ports/**",
+            "src/deluge/hid/**",
+        ),
+        "symbol",
+        r"^\s*(?:export\s+)?import\s+deluge\.ui\.l10n\b",
+        "2026-12-21-l10n-ui-text-design.md",
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.

@@ -19,10 +19,10 @@
 
 #include "modulation/params/param.h" // params::kNumParams
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth::matrix {
 
@@ -37,7 +37,8 @@ struct MatrixBlock {
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 	std::array<dsp::Q<31>, modulation::params::kNumParams> preset_values;
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-	std::array<dsp::Q<30>, kMaxCables> depths; ///< each routed cable's depth, in routing order: [-1, 1]
+	std::array<dsp::Q<30>, instruments::classic::patch::kMaxCables>
+	    depths; ///< each routed cable's depth, in routing order: [-1, 1]
 
 	[[nodiscard]] dsp::Q<31> preset_value(int32_t p) const { return preset_values[p]; }
 };

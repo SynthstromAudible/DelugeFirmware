@@ -25,9 +25,9 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::modulation {
 
@@ -35,8 +35,8 @@ static_assert(std::is_trivially_copyable_v<project::RelativeParamNode>);
 static_assert(sizeof(PublishedLane) % alignof(project::RelativeParamNode) == 0);
 static_assert(sizeof(LaneSnapshot) % alignof(LaneSnapshot::Entry) == 0);
 static_assert(sizeof(LaneSnapshot::Entry) % alignof(LaneSnapshot::Base) == 0);
-static_assert(sizeof(LaneSnapshot::Base) % alignof(synth::CableRecord) == 0);
-static_assert(std::is_trivially_copyable_v<synth::CableRecord>);
+static_assert(sizeof(LaneSnapshot::Base) % alignof(instruments::classic::patch::CableRecord) == 0);
+static_assert(std::is_trivially_copyable_v<instruments::classic::patch::CableRecord>);
 
 #if ALPHA_OR_BETA_VERSION
 std::atomic<uint32_t> publishedBytes{0};
@@ -53,7 +53,7 @@ size_t laneBytes(uint32_t count) {
 
 size_t snapshotBytes(uint32_t count, uint32_t baseCount, uint32_t cableCount) {
 	return sizeof(LaneSnapshot) + (count * sizeof(LaneSnapshot::Entry)) + (baseCount * sizeof(LaneSnapshot::Base))
-	       + (cableCount * sizeof(synth::CableRecord));
+	       + (cableCount * sizeof(instruments::classic::patch::CableRecord));
 }
 
 void countBytes([[maybe_unused]] int64_t bytes) {
@@ -153,8 +153,8 @@ std::optional<int32_t> LaneSnapshot::base_value(int32_t key) const {
 	return project::clamp_to(range, project::add_saturating(it->baseline, it->clip_offset()));
 }
 
-std::span<const synth::CableRecord> LaneSnapshot::cables() const {
-	return {reinterpret_cast<const synth::CableRecord*>(bases().data() + baseCount), cableCount};
+std::span<const instruments::classic::patch::CableRecord> LaneSnapshot::cables() const {
+	return {reinterpret_cast<const instruments::classic::patch::CableRecord*>(bases().data() + baseCount), cableCount};
 }
 
 std::span<LaneSnapshot::Base> LaneSnapshot::basesToFill() {
@@ -174,7 +174,8 @@ LaneSnapshot* LaneSnapshot::make(uint32_t count, uint32_t baseCount, CableStruct
 	snapshot->baseCount = baseCount;
 	snapshot->cableCount = cableCount;
 	if (cableCount != 0) {
-		std::ranges::copy(cables.records, const_cast<synth::CableRecord*>(snapshot->cables().data()));
+		std::ranges::copy(cables.records,
+		                  const_cast<instruments::classic::patch::CableRecord*>(snapshot->cables().data()));
 	}
 	snapshot->routing_ = cables.routing;
 	if (cables.routing != nullptr) {

@@ -7,7 +7,6 @@
 #include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
@@ -40,6 +39,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

@@ -31,9 +31,9 @@ MEMORY = {
     "song_preview_decode_spec",
 }
 BUILDS = {
-    "specs-ubsan": (869, COMMON),
-    "specs-asan": (869, COMMON | MEMORY),
-    "stress": (8, set()),
+    "specs-ubsan": COMMON,
+    "specs-asan": COMMON | MEMORY,
+    "stress": set(),
 }
 
 
@@ -60,9 +60,14 @@ def main():
         failed = {
             case.get("name") for case in cases if case.find("failure") is not None
         }
-        count, known = BUILDS[build]
-        wrong = failed ^ known
-        need(len(cases) == count, f"{build}: {len(cases)} tests ran, not {count}")
+        wrong = failed ^ BUILDS[build]
+        missing = common.missing_tests(
+            robin, build, [case.get("name") for case in cases]
+        )
+        need(
+            not missing,
+            f"{build}: {len(cases)} tests ran, and these did not: {missing}",
+        )
         need(
             not wrong,
             f"{build}: other tests fail than expected: {sorted(wrong)}\n{done.stdout[-8000:]}",

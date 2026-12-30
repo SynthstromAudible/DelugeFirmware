@@ -8,8 +8,8 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/stutter.h"
+#include "memory/plugin_memory.h"
 #include "model/fx/song_stutter.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -35,7 +35,7 @@ struct StutterRig {
 StutterRig rig{};
 
 /// The stutter the cases render: the component the song's stutter holds, over the same allocator.
-effects::Stutter fx{model::kStutterAllocator};
+effects::Stutter fx{deluge::memory::pluginMemory()};
 
 /// @brief Sets the rig's stutter-rate param to @p value, as a knob turn leaves it.
 void set_rate(int32_t value) {

@@ -21,15 +21,18 @@
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
+#include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.delay;
 import deluge.dsp.fp.physical;
+import deluge.serialization.value;
 
 /// @file
 /// @brief deluge.fx.string: fp::String as a slot kind, excited by the mono sum of its input, its pitch a param.

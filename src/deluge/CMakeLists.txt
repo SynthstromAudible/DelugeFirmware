@@ -1,5 +1,3 @@
-add_subdirectory(gui/l10n)
-
 # Add the sources to the target
 file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_LIST_DIR}/*.S
@@ -13,14 +11,15 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
 # app_bench.cpp, is always in, and is empty without the option. The host trees build the runner and the cases for
 # their spec only (tests/unit/deluge/bench); the PMU counters program CP15, which only the device has.
 list(FILTER deluge_SOURCES EXCLUDE REGEX .*/bench/.*)
-# The strings are a library of their own (gui/l10n/CMakeLists.txt), which the app links.
-list(FILTER deluge_SOURCES EXCLUDE REGEX "/src/deluge/gui/l10n/")
 list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/app_bench.cpp)
-# The streaming benchmark (bench/stream_bench.h) is in the app only on a device build with DELUGE_STREAM_BENCH.
+# The streaming benchmark (bench/stream_bench.h) runs only on a device build with DELUGE_STREAM_BENCH. Every device
+# build compiles its driver, an SDRAM source, as the Robin build does; it is code only with DELUGE_STREAM_BENCH.
 set(_stream_bench_on FALSE)
-if(DELUGE_STREAM_BENCH AND NOT DELUGE_HOST)
-  set(_stream_bench_on TRUE)
+if(NOT DELUGE_HOST)
   list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/stream_bench.cpp)
+  if(DELUGE_STREAM_BENCH)
+    set(_stream_bench_on TRUE)
+  endif()
 endif()
 # The float wavetable load check (bench/wavetable_load_bench.h): a device build with DELUGE_WAVETABLE_LOAD_BENCH.
 set(_wavetable_load_bench_on FALSE)
@@ -61,6 +60,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/wfm_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fft_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_matrix_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/note_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/publish_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/record_pair_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/topology_cases.cpp
@@ -138,7 +138,6 @@ target_include_directories(deluge_app PUBLIC
 )
 
 target_link_libraries(deluge_app PUBLIC
-    deluge_l10n # the UI's strings and names (gui/l10n)
     eyalroz_printf
     deluge_dsp # the clean L0 library primitives migrate into (synth untangling Phase 1)
     deluge_synth # the synth library: sources and the modulation core
@@ -147,15 +146,18 @@ target_link_libraries(deluge_app PUBLIC
     deluge_base
     deluge_midi
     deluge_project   # the project model (deluge::project::Song)
-    deluge_control   # what a received control does (the MIDI dispatcher)
+    deluge_host_midi # the host's MIDI runtime: the dispatcher (deluge.host.midi.control)
     deluge_ui_controls # the gold knobs' focus
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
+    deluge_instruments_classic_public # the Deluge instrument's public modules (definitions_cxx.hpp imports its words)
     deluge_instruments_classic # the Deluge instrument's state, words and codec
-    deluge_instruments_float # the float instrument behind the CLAP boundary
+    deluge_instruments_modern # the modern instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
-    deluge_arp # the arpeggiator's param table and the values an arp plays by
+    deluge_host_params # the rows of the runtime's param collections, by kind and index
+    deluge_host_memory # the host's memory service: render-tier reservations and block pools
+    deluge_note_devices_arp # the arpeggiator's params (deluge.note_devices.arp.params)
     deluge_serialization # the document tree and its XML and JSON parsers
     deluge_music # note sets, scales, keys and scale mapping
     deluge_ui_views_waveform # a waveform view's columns, peaks and navigation
@@ -217,7 +219,8 @@ if(_dsp_bench_on)
     # The app's include roots and the libraries the cases render, as the bench spec builds them
     # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
     target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)
-    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon)
+    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon
+                          deluge_instruments_modern_audio)
     target_link_libraries(deluge_app PUBLIC deluge_bench_dsp_fixed_cases)
     if(DELUGE_DSP_BENCH_CASES STREQUAL "lanes")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_LANES=1)

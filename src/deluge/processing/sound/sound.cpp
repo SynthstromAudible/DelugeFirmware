@@ -16,7 +16,6 @@
  */
 
 #include "processing/sound/sound.h"
-#include "arp/params.h"
 #include "base/function_ref.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -39,8 +38,11 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/sync.h"
 #include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/engine_view.h"
 #include "plugin/types/remote_controls.h"
 #include "processing/dx7/dx_patch.h"
+#include "processing/engines/engine_watch.h"
 #include "processing/engines/render_stats.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
@@ -55,25 +57,22 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/codec.h"
-#include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
+#include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
-#include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/preset_rebase.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -117,23 +116,19 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "storage/wave_table/wave_table.h"
+#include "synth/engines/drawing/classic_drawing.h"
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/cable_depth.h"
 #include "synth/modulation/envelope.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/lfo_sync.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/sources/source_slot.h"
-#include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
-#include "synth/voice/voice_host.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
@@ -141,12 +136,18 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.base.profile;
+import deluge.synth.voice;
+import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.sample_read;
 
 using namespace deluge;
 
@@ -202,8 +203,7 @@ void takeKnobsOf(Sound& sound, std::span<const deluge::plugin::RemotePage> pages
 }
 } // namespace
 
-Sound::Sound()
-    : fxSection_{deluge::model::kModFxRingAllocator, deluge::model::kGranularAllocator, deluge::model::delayArena()} {
+Sound::Sound() : fxSection_{deluge::memory::pluginMemory()} {
 
 	// The render walks every Sound's voices from the audio tier, which preempts a note-on anywhere: a publish that
 	// grew the list would move it under that walk. Reserving the engine pool's whole capacity here, before the audio
@@ -476,8 +476,10 @@ deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::Par
 			return reads.patched_knob(p);
 		}
 		// A manager with no arp plays the arp's starting rate, zero
-		static_assert(deluge::arp::default_value(deluge::arp::Owner::SOUND, deluge::arp::param::kRate) == 0);
-		return reads.arp_knob(deluge::arp::param::kRate);
+		static_assert(deluge::note_devices::arp::params::default_value(deluge::note_devices::arp::params::Owner::Sound,
+		                                                               deluge::note_devices::arp::params::kRate)
+		              == 0);
+		return reads.arp_knob(deluge::note_devices::arp::params::kRate);
 	};
 	if (gather == PresetGather::ALL) {
 		for (int32_t p = 0; p < deluge::modulation::params::kNumParams; p++) {
@@ -598,7 +600,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				while (*(tagName = reader.readNextTagOrAttributeName())) {
 					if (!strcmp(tagName, "controlsParam")) {
 						char const* name = reader.readTagOrAttributeValue();
-						arp = deluge::arp::find_by_file_name(name);
+						arp = deluge::note_devices::arp::params::find_by_file_name(name);
 						p = params::fileStringToParam(params::Kind::UnpatchedSound, name, true);
 					}
 					else if (!strcmp(tagName, "patchAmountFromSource")) {
@@ -626,12 +628,12 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 							new_knob.target = deluge::modulation::knobParam(p);
 						}
 						else if (s2 == PatchSource::NotAvailable) {
-							new_knob.target =
-							    deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(p, s));
+							new_knob.target = deluge::modulation::knobTargetOf(
+							    deluge::instruments::classic::patch::CableTarget::depth_of(p, s));
 						}
 						else {
-							new_knob.target =
-							    deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of_depth(p, s, s2));
+							new_knob.target = deluge::modulation::knobTargetOf(
+							    deluge::instruments::classic::patch::CableTarget::depth_of_depth(p, s, s2));
 						}
 
 						ensureKnobReferencesCorrectVolume(new_knob);
@@ -716,7 +718,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	// Only the playing engine's params, and the sound's own, take a cable
 	if (p != 255
 	    && !deluge::instruments::classic::param_is_live(getSynthMode(),
-	                                                    deluge::instruments::classic::flat_param_id(p))) {
+	                                                    deluge::instruments::classic::params::flat_param_id(p))) {
 		return PatchCableAcceptance::DISALLOWED;
 	}
 
@@ -1551,7 +1553,8 @@ deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandi
 
 	// The duck's depth is the sidechain's cable to the post-reverb volume, if there is one.
 	const int32_t whichCable = reads.cable_index(
-	    PatchSource::Sidechain, deluge::synth::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
+	    PatchSource::Sidechain,
+	    deluge::instruments::classic::patch::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
 	// The duck reads the cable's Q30 depth word as its Q29 depth
 	const auto depth =
 	    (whichCable != 255)
@@ -1665,13 +1668,13 @@ void Sound::reactToValueChange(deluge::players::SetKind kind, int32_t key, int32
 	case SetKind::CABLES:
 		if (old_value != new_value) {
 			PatchSource source;
-			deluge::synth::CableTarget destination;
+			deluge::instruments::classic::patch::CableTarget destination;
 			PatchCableSet::dissectParamId(key, &destination, &source);
 			recalculatePatchingToParam(destination.param_index(), &manager);
 		}
 		break;
 	case SetKind::ARP:
-		if (key == static_cast<int32_t>(deluge::arp::param::kRate.value) && old_value != new_value) {
+		if (key == static_cast<int32_t>(deluge::note_devices::arp::params::kRate.value) && old_value != new_value) {
 			recalculatePatchingToParam(params::GLOBAL_ARP_RATE, &manager);
 		}
 		break;
@@ -1847,7 +1850,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
 		// them (cold memory) every render
 		getArp()->play_by(paramView.arp_values());
-		uint32_t gateThreshold = getArp()->values().unsigned_word(deluge::arp::param::kGate);
+		uint32_t gateThreshold = getArp()->values().unsigned_word(deluge::note_devices::arp::params::kGate);
 		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
 		    deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(params.param_final_values));
 
@@ -2020,6 +2023,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 			          dsp::Q<31>{});
 		}
 	}
+	reportEngineView(static_cast<uint32_t>(output.size()));
 
 	checkStack("delay");
 	bool sent = false;
@@ -2127,14 +2131,14 @@ void Sound::getArpBackInTimeAfterSkippingRendering(ArpeggiatorSettings* arpSetti
 
 template <deluge::modulation::params::Global P>
 deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
-	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return deluge::synth::matrix::global_param_value<P>(params.param_final_values);
 	}
 	return getSyncedLFOPhaseIncrement(config);
 }
 
-deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config) {
+deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config) {
 	// The synced increment comes from the transport's integer tick maths
 	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
 	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
@@ -2149,7 +2153,7 @@ void Sound::resyncGlobalLFOs(bool reset_state) {
 }
 
 void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
-	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return;
 	}
@@ -2366,7 +2370,7 @@ void Sound::revoiceUnison(int32_t oldNum, int32_t newNum, ModelStackWithSoundFla
 							    &voice->part.guides[s], (Sample*)voice->part.guides[s].audioFileHolder->audioFile,
 							    voiceRating(*voice),
 							    voice->part.guides[s].getLoopingType(synth_.config().sources[s].repeat_mode)
-							        == LoopType::LowLevel);
+							        == deluge::dsp::fixed::sample_read::LoopType::LowLevel);
 							// TODO: should really check success of that...
 						}
 					}
@@ -2431,8 +2435,9 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 		}
 		else if (deluge::bridge::readSoundParamTagToDoc(reader, tagName, *pStore, *uStore, readAutomationUpToPos,
 		                                                aStore)) {}
-		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName, deluge::instruments::classic::kParams,
-		                                                  pStore, *uStore, aStore, readAutomationUpToPos)) {}
+		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName,
+		                                                  deluge::instruments::classic::params::kParams, pStore,
+		                                                  *uStore, aStore, readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}
@@ -2601,7 +2606,8 @@ Error Sound::deriveRanges(int32_t s, const deluge::instruments::classic::SoundSt
 	const bool wavetable = type == OscType::Wavetable;
 	source.ranges.clear();
 	(void)source.ranges.changeType(wavetable ? sizeof(MultiWaveTableRange) : sizeof(MultisampleRange));
-	for (const deluge::synth::SourceRange& range : deluge::instruments::classic::source_ranges(state, id)) {
+	for (const deluge::instruments::classic::state::SourceRange& range :
+	     deluge::instruments::classic::source_ranges(state, id)) {
 		MultiRangeArray::RangeVariant variant =
 		    wavetable ? MultiRangeArray::RangeVariant(std::in_place_type<MultiWaveTableRange>)
 			          : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
@@ -2879,15 +2885,16 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			const deluge::modulation::KnobTarget& target = modKnobs[k][w].target;
 			writer.writeOpeningTagBeginning("modKnob", true);
 			if (target && target->space == deluge::project::ParamSpace::ARP) {
-				writer.writeAttribute("controlsParam", deluge::arp::row(target->id).info.file_name.data(), false);
+				writer.writeAttribute("controlsParam",
+				                      deluge::note_devices::arp::params::row(target->id).info.file_name.data(), false);
 				writer.closeTag(true);
 				continue;
 			}
 			// A knob on a param of an engine that is not playing is saved as no knob
 			const bool live = !target || target->space != deluge::project::ParamSpace::ENGINE
 			                  || deluge::instruments::classic::target_is_live(getSynthMode(), target->id);
-			const deluge::synth::CableTarget word =
-			    live ? deluge::modulation::knobWord(target) : deluge::synth::CableTarget{};
+			const deluge::instruments::classic::patch::CableTarget word =
+			    live ? deluge::modulation::knobWord(target) : deluge::instruments::classic::patch::CableTarget{};
 			writer.writeAttribute("controlsParam",
 			                      params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index()), false);
 			if (!word.is_param()) {
@@ -2982,14 +2989,14 @@ deluge::storage::Walk Sound::walkSourceDemands(deluge::storage::SampleLoadVisito
 namespace {
 /// Whether an envelope in @p mode holds its note, where the mode alone says: an AHD is a one-shot, AR and MPE hold
 /// while the note does. An ADSR's params decide.
-std::optional<bool> holds_by_mode(deluge::synth::EnvelopeMode mode) {
+std::optional<bool> holds_by_mode(deluge::instruments::classic::state::EnvelopeMode mode) {
 	switch (mode) {
-	case deluge::synth::EnvelopeMode::Ahd:
+	case deluge::instruments::classic::state::EnvelopeMode::Ahd:
 		return false;
-	case deluge::synth::EnvelopeMode::Ar:
-	case deluge::synth::EnvelopeMode::Mpe:
+	case deluge::instruments::classic::state::EnvelopeMode::Ar:
+	case deluge::instruments::classic::state::EnvelopeMode::Mpe:
 		return true;
-	case deluge::synth::EnvelopeMode::Adsr:
+	case deluge::instruments::classic::state::EnvelopeMode::Adsr:
 		break;
 	}
 	return std::nullopt;
@@ -3169,7 +3176,7 @@ std::optional<uint32_t> Sound::cullRating(bool skipCullFading) const {
 	return synth_.voices().cull_rating(synth_.config().voicing.priority, skipCullFading);
 }
 
-void Sound::cull(deluge::synth::CullKind kind, uint32_t increment) {
+void Sound::cull(deluge::plugin::CullKind kind, uint32_t increment) {
 	synth_.voices().cull(synth_.config().voicing.priority, kind, increment);
 }
 
@@ -3177,4 +3184,98 @@ void Sound::cull(deluge::synth::CullKind kind, uint32_t increment) {
 
 void Sound::noteVoicesEdit() {
 	deluge::noteStructuralEdit(deluge::StructuralContainer::VOICES);
+}
+
+static_assert(deluge::modulation::params::LOCAL_LAST <= deluge::plugin::kEngineViewParams,
+              "an engine view holds every local param");
+
+namespace {
+/// The engine a classic sound's view reads as: its mode, and a subtractive sound's first source's kind.
+deluge::plugin::EngineKind engineKindOf(SynthMode mode, OscType first) {
+	using deluge::plugin::EngineKind;
+	switch (mode) {
+	case SynthMode::Fm:
+		return EngineKind::Fm;
+	case SynthMode::Ringmod:
+		return EngineKind::Ringmod;
+	case SynthMode::Dx7:
+		return EngineKind::Dx7;
+	case SynthMode::Subtractive:
+		break;
+	}
+	switch (first) {
+	case OscType::Sample:
+		return EngineKind::Sample;
+	case OscType::Wavetable:
+		return EngineKind::Wavetable;
+	case OscType::Dx7:
+		return EngineKind::Dx7;
+	default:
+		return EngineKind::Subtractive;
+	}
+}
+} // namespace
+
+deluge::plugin::EngineKind Sound::engineViewKind() const {
+	return engineKindOf(getSynthMode(), oscType(0));
+}
+
+void Sound::restingLocalFinals(ParamManager& paramManager,
+                               std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const {
+	// Every source at zero: what the knobs (and the cables' presets) alone make
+	static constexpr std::array<int32_t, deluge::instruments::classic::patch::kNumPatchSources> kSilent{};
+	const deluge::players::ManagerReads managerReads{paramManager};
+	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads(managerReads), PresetGather::ALL);
+	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(
+	    {.scope = GlobalityLocal, .sources = kSilent, .final_values = out}, block);
+}
+
+void Sound::reportEngineView(uint32_t frames) {
+	const deluge::processing::WatchList* watched = deluge::processing::watched();
+	if (watched == nullptr || !player_.bound()) {
+		return;
+	}
+	const auto& owner = player_.sources().playing().owner;
+	if (!owner.has_value() || owner->owner != watched->sound) {
+		return;
+	}
+	deluge::plugin::EngineView& record = deluge::processing::engine_view_record();
+	record.kind = engineViewKind();
+	record.layer = 0;
+	record.param_count = static_cast<uint16_t>(deluge::modulation::params::LOCAL_LAST);
+	std::ranges::fill(record.extra, std::numeric_limits<float>::quiet_NaN());
+	// The newest voice is the list's last: the pool lists voices as their notes start, and erases in order
+	synth_.voices().read([&](const SoundVoiceHost::List& voices) {
+		if (voices.empty()) {
+			return;
+		}
+		SoundVoice* newest = voices.back();
+		const std::span<const int32_t> finals = newest->kernel.param_final_values();
+		for (size_t id = 0; id < deluge::modulation::params::LOCAL_LAST && id < finals.size(); ++id) {
+			record.params[id] = static_cast<float>(finals[id]);
+		}
+		record.sounding = true;
+		record.age_samples = deluge::processing::follow_voice(newest, frames);
+		fillEngineViewExtra(record, voices);
+	});
+}
+
+void Sound::fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices) {
+	using deluge::plugin::EngineKind;
+	if (record.kind == EngineKind::Dx7) {
+		// The newest voice's ops, op k + 1 at extra[k]. Classic FM's op levels are its volume params, already
+		// patched in the params: its extra stays NaN (the boxes read 1)
+		voices.back()->kernel.dx7_op_levels(getSynthMode(), std::span<float, 6>{record.extra.data(), 6});
+	}
+	else if (record.kind == EngineKind::Sample) {
+		// The newest 8 voices' play positions, the newest first: the list holds them oldest first
+		constexpr size_t kPositions = 8;
+		std::array<float, kPositions> oldest_first{};
+		const size_t first = voices.size() > kPositions ? voices.size() - kPositions : 0;
+		for (size_t v = first; v < voices.size(); ++v) {
+			oldest_first[v - first] = voices[v]->kernel.sample_play_fraction();
+		}
+		deluge::synth::drawing::newest_first(std::span<const float>{oldest_first.data(), voices.size() - first},
+		                                     std::span<float, kPositions>{record.extra.data(), kPositions});
+	}
 }

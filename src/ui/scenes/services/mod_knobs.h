@@ -68,7 +68,6 @@
 #include "project/owner_key.h"
 #include "project/owner_plugin.h"
 #include "project/param_notices.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -87,6 +86,7 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::site::literals;
 
@@ -207,9 +207,9 @@ public:
 	/// @brief Show @p turn's value popup on the shell's stack: the root views' turns, which reach the knobs outside
 	///        the shell's routing, show it here.
 	/// @return Whether it redrew: the popup then asks for its own frame, and the caller wakes the shell.
-	bool show_value_popup_on_shell(const ModTurn& turn, deluge::synth::PatchSource source1,
-	                               deluge::synth::PatchSource source2, const overlay::PopupContext& context,
-	                               uint32_t now_ms);
+	bool show_value_popup_on_shell(const ModTurn& turn, deluge::instruments::classic::patch::PatchSource source1,
+	                               deluge::instruments::classic::patch::PatchSource source2,
+	                               const overlay::PopupContext& context, uint32_t now_ms);
 
 	/// @brief Put back a focus kept earlier, whole: its owner, region, compressor view and VU meter.
 	void restore(const bind::KnobFocus& focus) {

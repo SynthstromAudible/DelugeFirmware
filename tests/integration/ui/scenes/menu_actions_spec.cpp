@@ -24,7 +24,6 @@
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
@@ -74,8 +73,6 @@
 
 #include "app/guest.h"
 #include "app/hosts.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
@@ -122,15 +119,16 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.ui.gfx.color;
 import deluge.dsp.fixed.sample_format;
+import deluge.ui.gfx.color;
+import deluge.ui.l10n;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 
 using deluge::ui::gfx::Color;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -147,11 +145,9 @@ namespace {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-/// @brief Per-example reset, exactly `menu_scene_spec.cpp`'s: pin English (the default locale)
-///        and drain the process-global notice
-///        queue so one example's notification cannot put an overlay on the next one's stack.
-void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+/// @brief Per-example drain, exactly `menu_scene_spec.cpp`'s: empty the process-global notice queue so one
+///        example's notification cannot put an overlay on the next one's stack.
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -800,7 +796,7 @@ int32_t choose_screensaver(Rig& r, const Node& child, bool enum_item, int32_t ta
 // clang-format off
 describe menu_action_seam("scenes::menu action seam", $ {
 	it("performs nothing at all until something is pressed, across twenty quiet ticks", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		(void)r.open(nodes::stem_export);
 		for (uint32_t t = 0; t < 20; t++) {
@@ -811,7 +807,7 @@ describe menu_action_seam("scenes::menu action seam", $ {
 	});
 
 	it("performs a press once, however many ticks follow", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
 		expect(r.songs.clip_stem_exports).to_equal(1);
@@ -822,7 +818,7 @@ describe menu_action_seam("scenes::menu action seam", $ {
 	});
 
 	it("drops an action filed since its last render as it leaves the stack", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		(void)r.open(nodes::stem_export);
 		r.shell.tick(5);
@@ -835,7 +831,7 @@ describe menu_action_seam("scenes::menu action seam", $ {
 
 describe menu_action_items("scenes::menu the song verbs", $ {
 	it("each performs its own song action, and only its own", _ {
-		select_language();
+		drain_notices();
 		for (const SongVerb& v : kSongVerbs) {
 			Rig r;
 			expect(press_child(r, *v.parent, *v.node)).to_be_true();
@@ -852,7 +848,7 @@ describe menu_action_items("scenes::menu the song verbs", $ {
 		// parent's row. `ValueSession::enter_leaf`'s `FocusCause` is that discriminator and
 		// `CustomItem::on_focus_is_press` is its scope. Starting a stem export because a scene id was restored is not a
 		// defensible reading of "put the user back where they were".
-		select_language();
+		drain_notices();
 		Rig r;
 		(void)r.open(nodes::start_stem_export);
 		r.shell.tick(10);
@@ -866,7 +862,7 @@ describe menu_action_items("scenes::menu the song verbs", $ {
 	});
 
 	it("leaves the parent list under a song window: the item shows no screen of its own", _ {
-		select_language();
+		drain_notices();
 		namespace cm = deluge::ui::scenes::context_menu;
 		for (const auto& [node, id] : {std::pair{&nodes::song_midi_learn, cm::DescriptorId::MidiLearnMode},
 		                               std::pair{&nodes::configure_song_macros, cm::DescriptorId::SongMacros}}) {
@@ -882,7 +878,7 @@ describe menu_action_items("scenes::menu the song verbs", $ {
 	});
 
 	it("opens no window when MIDI learn refuses", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.songs.refuse_midi_learn = true;
 		expect(press_child(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
@@ -895,7 +891,7 @@ describe menu_action_items("scenes::menu the song verbs", $ {
 
 describe menu_action_reset_param_values("scenes::menu Reset Param Values", $ {
 	it("opens its confirmation over the Actions list, which stays up after it closes", _ {
-		select_language();
+		drain_notices();
 		namespace cm = deluge::ui::scenes::context_menu;
 		constexpr uint8_t kBackX = 7;
 		constexpr uint8_t kBackY = 1;
@@ -934,7 +930,7 @@ describe menu_action_reset_param_values("scenes::menu Reset Param Values", $ {
 describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 
 	it("seeds its cursor from the performance view's mode, as beginSession does", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		for (const auto mode :
 		     {PerformanceEditingMode::DISABLED, PerformanceEditingMode::VALUE, PerformanceEditingMode::PARAM}) {
@@ -948,7 +944,7 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 	});
 
 	it("a re-read takes the performance view's mode again, as EditingMode::readCurrentValue does", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		Rig r;
 		set_view_mode(PerformanceEditingMode::DISABLED);
@@ -962,7 +958,7 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 	});
 
 	it("gives the performance view the chosen mode, and leaves the menu", _ {
-		select_language();
+		drain_notices();
 		for (const auto mode : {PerformanceEditingMode::VALUE, PerformanceEditingMode::PARAM}) {
 			PerformViewGuard guard;
 			Rig r;
@@ -983,7 +979,7 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 	});
 
 	it("goes up a level on DISABLED and performs nothing, which is legacy's return nullptr", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		Rig r;
 		set_view_mode(PerformanceEditingMode::VALUE);
@@ -1011,7 +1007,7 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 	});
 
 	it("performs nothing across twenty quiet ticks while sitting on a non-DISABLED option", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		Rig r;
 		set_view_mode(PerformanceEditingMode::PARAM);
@@ -1029,7 +1025,7 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 	it("the file selector's opening asks the keyboard's audition to end, and files nothing", _ {
 		// `FileSelector::beginSession`: with the keyboard at the root and a note auditioning, opening the file selector
 		// stops it before the browser opens. The view actions port decides whether one is held there.
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		struct Recorded final : deluge::ui::scenes::bind::ViewActions {
 			std::vector<deluge::ui::scenes::bind::AuditionEnd> ends;
@@ -1050,7 +1046,7 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 	it("performs the press the closing guest's last input made, before it closes", _ {
 		// `Guest::close` ticks the input that arrived since the last tick before it closes, so a select
 		// press in it is performed, as main performed a press before whatever closed the menu.
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture song = spec::make_synth_song();
@@ -1079,7 +1075,7 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 	it("performs a press from the board through the shell's tick", _ {
 		// The composition, end to end: the app's shell over the real `scene_registry()`, a real select press from the
 		// board through the ui pass, and the shell's tick.
-		select_language();
+		drain_notices();
 		GuestRig r;
 		expect(r.open(nodes::stem_export)).to_be_true();
 		GuestRig::step(); // settle the first frame
@@ -1102,7 +1098,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 	// than to the menu, so the guest example turns the mode item.
 
 	it("changing the timeout re-arms the screensaver at the write, with no reboot", _ {
-		select_language();
+		drain_notices();
 		ScreensaverGuard guard;
 		// Seeded at the value the answer is not.
 		seed_screensaver(ScreensaverMode::DELUGE, 5);
@@ -1118,7 +1114,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 
 	it("the mode setter re-arms it the same way, and OFF switches it off where a mode arms it", _ {
 		// The timeout is held at 5 on every leg, so only the mode varies.
-		select_language();
+		drain_notices();
 		ScreensaverGuard guard;
 
 		// OFF -> DELUGE: the screensaver comes on, at the timeout already stored.
@@ -1143,7 +1139,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 	it("does not ascend: the user is left standing on the item, as main leaves them", _ {
 		// Main enters both items -- neither overrides `shouldEnterSubmenu()` -- and `writeCurrentValue` runs on every
 		// detent while the user stands there, so leaving the page on the first turn would close it under them.
-		select_language();
+		drain_notices();
 		ScreensaverGuard guard;
 		seed_screensaver(ScreensaverMode::DELUGE, 5);
 
@@ -1164,7 +1160,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 	it("re-arms nothing until the value is turned -- opening and descending are quiet", _ {
 		// The other side of "a write, not a press". Walking onto the item and pressing into it is
 		// what a user does before choosing anything, and it must not re-arm anybody's screensaver.
-		select_language();
+		drain_notices();
 		ScreensaverGuard guard;
 		seed_screensaver(ScreensaverMode::DELUGE, 5);
 
@@ -1190,7 +1186,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		//
 		// The mode item, `OFF -> BLANK`: a change the screensaver shows without touching the timeout, which stays at 5
 		// throughout.
-		select_language();
+		drain_notices();
 		ScreensaverGuard guard;
 
 		GuestRig r;
@@ -1215,7 +1211,7 @@ describe menu_action_open_perform("scenes::menu OpenPerformanceView", $ {
 	//     directions.
 
 	it("VALUE: gives the view value editing, and resets its presses", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		Rig r;
@@ -1228,7 +1224,7 @@ describe menu_action_open_perform("scenes::menu OpenPerformanceView", $ {
 	});
 
 	it("PARAM: gives the view param editing, and does NOT reset it", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		Rig r;
@@ -1243,7 +1239,7 @@ describe menu_action_open_perform("scenes::menu OpenPerformanceView", $ {
 
 	it("leaves the menu through the shell's tick, and the view has the mode", _ {
 		// The composition: the app's shell, a real select press from the board, and the shell's tick.
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		GuestRig r;
@@ -1270,7 +1266,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	// which export starts is what each example reads.
 
 	it("the arranger starts its tracks' export, which the export settings make a mixdown", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.root_view = menu::RootView::Arranger;
 		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
@@ -1279,7 +1275,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	});
 
 	it("the session starts its clips' export", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.root_view = menu::RootView::Session;
 		expect(press_child(r, nodes::stem_export, nodes::start_stem_export)).to_be_true();
@@ -1288,7 +1284,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	});
 
 	it("an instrument clip's view over a kit starts its drums' export", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.root_view = menu::RootView::InstrumentClip;
 		r.kit = true;
@@ -1298,7 +1294,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	});
 
 	it("an instrument clip's view over any other output, and any other root, start none", _ {
-		select_language();
+		drain_notices();
 		struct Case {
 			menu::RootView view;
 			bool kit;
@@ -1315,7 +1311,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	});
 
 	it("takes the menu off the stack whatever it starts, which is exitCompletely()'s half", _ {
-		select_language();
+		drain_notices();
 		for (const menu::RootView view : {menu::RootView::Session, menu::RootView::Other}) {
 			Rig r;
 			r.root_view = view;
@@ -1329,7 +1325,7 @@ describe menu_action_stem_export("scenes::menu StartStemExport", $ {
 	});
 
 	it("the app's clips' export starts no second export while a cancelled one still tears down", _ {
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		spec::SongFixture song = spec::make_synth_song();
@@ -1353,7 +1349,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 	// window through the rig's stack.
 
 	it("SetClipLengthToSampleLength: sets the clip's length from the sample, as legacy's view does", _ {
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		spec::QuietAudio quiet;
 		deluge::ui::scenes::spec::PopupCapture popups;
@@ -1381,11 +1377,11 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		// The length, `adjustLoopLength`'s bars-and-beats readout and the popup.
 		expect(f.clip->loopLength()).to_equal(from_sample);
 		// Two bars at 120 BPM: `displayNumberOfBarsAndBeats`' "bars : beats : sub-beats", zero-based.
-		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
+		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::ui::l10n::c_str(TextId::ClipLengthAdjusted))});
 	});
 
 	it("SetClipLengthToSampleLength: over an audio clip's automation view, the automation view makes the same edit", _ {
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		spec::QuietAudio quiet;
 		deluge::ui::scenes::spec::PopupCapture popups;
@@ -1404,11 +1400,11 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		expect(press_child(r, nodes::audio_clip_actions, nodes::set_clip_length)).to_be_true();
 
 		expect(f.clip->loopLength()).to_equal(from_sample);
-		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::l10n::get(String::STRING_FOR_CLIP_LENGTH_ADJUSTED))});
+		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 2 : 0 : 0", "popup: " + std::string(deluge::ui::l10n::c_str(TextId::ClipLengthAdjusted))});
 	});
 
 	it("OpenSongMidiLearn: arms MIDI learn and opens its window", _ {
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		MidiLearnGuard learn_guard;
 		Rig r;
@@ -1446,7 +1442,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 	});
 
 	it("OpenSongMidiLearn: the app's song actions refuse while another UI mode keeps MIDI learn from arming", _ {
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		MidiLearnGuard learn_guard;
 		spec::SongFixture song = spec::make_synth_song();
@@ -1474,7 +1470,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 	});
 
 	it("OpenSongMacros: enters the macros grid mode and opens the context menu", _ {
-		select_language();
+		drain_notices();
 		UiStackGuard ui_guard;
 		Rig r;
 		r.song_actions = &deluge::ports::song_actions();
@@ -1505,7 +1501,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	// reddens.
 
 	it("answers each of the view's modes as main's readCurrentValue does", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		for (const auto mode :
 		     {PerformanceEditingMode::DISABLED, PerformanceEditingMode::VALUE, PerformanceEditingMode::PARAM}) {
@@ -1515,7 +1511,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	});
 
 	it("BACK out of editing mode moves the fact to DISABLED", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1531,7 +1527,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	});
 
 	it("shift+KEYBOARD out of param editing moves the fact to DISABLED", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1549,7 +1545,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	});
 
 	it("shift+KEYBOARD into editing mode moves the fact to VALUE", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1566,7 +1562,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	});
 
 	it("shift+KEYBOARD again, already in value editing, moves the fact to PARAM", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1584,7 +1580,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 
 	it("CLIP out of editing mode moves the fact, the view's presses and modes let go", _ {
 		// `lastClipInstanceEnteredStartPos` non-negative: the song came from the arranger, so CLIP opens no clip.
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1599,7 +1595,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	});
 
 	it("KEYBOARD without shift moves the fact, and goes back to the session", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1616,7 +1612,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 
 	it("releasing KEYBOARD after the hold time moves the fact, and goes back to the session", _ {
 		// The peek: the view opened by a KEYBOARD press, released once the hold time has passed.
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1634,7 +1630,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 	});
 
 	it("a grid mode pad leaves the fact at DISABLED, and goes to the session", _ {
-		select_language();
+		drain_notices();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		PerformGestureGuard gesture_guard;
@@ -1741,7 +1737,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 
 	it("a rounded-corners write reaches the shell's panels at once", _ {
 		// The panels draw their rounded primitives from their own style, which moves at the write.
-		select_language();
+		drain_notices();
 		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::RoundedCorners);
 		Rig r;
 		(void)r.open(nodes::root_settings);
@@ -1768,7 +1764,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 	it("a horizontal-menus write reaches the open menu, so the voice usage page lays out as it now says", _ {
 		// `HorizontalMenu::renderingStyle()` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) reads the
 		// setting on every draw; the port's context holds a copy.
-		select_language();
+		drain_notices();
 		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
 		Rig r;
@@ -1786,7 +1782,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 	it("a sticky-shift write reaches the shell's shift machine, and turning it off releases its latch", _ {
 		// `ShiftIsSticky::writeCurrentValue`: the lowering's `set_shift_is_sticky(on)`, and off, its latch cleared, both
 		// at the write.
-		select_language();
+		drain_notices();
 		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShiftIsSticky);
 		const uint32_t saved_light = runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed);
 		Rig r;
@@ -1813,7 +1809,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 	it("shows a pad-grid layout the menu does not list as its last choice, as main's list clamps it", _ {
 		// The flash may hold any of `KeyboardLayoutType`'s seven layouts; `defaults::KeyboardLayout::getOptions`
 		// (`origin/main:src/deluge/gui/menu_item/defaults/keyboard_layout.h`) lists the first three.
-		select_language();
+		drain_notices();
 		const KeyboardLayoutType saved = FlashStorage::defaultKeyboardLayout;
 		FlashStorage::defaultKeyboardLayout = KeyboardLayoutType::KeyboardLayoutTypeChord;
 		{

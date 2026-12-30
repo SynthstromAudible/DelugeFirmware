@@ -5,16 +5,16 @@
 /// to the same record, and a second encode writes the same text.
 
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/report.h"
-#include "serialization/value.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 
 #include <cstddef>
 #include <expected>
 #include <string>
 #include <type_traits>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema::test {
 

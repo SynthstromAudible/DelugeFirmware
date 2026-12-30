@@ -18,6 +18,8 @@
 module deluge.midi.device;
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::midi {
 
 size_t Endpoint::port_count() const {
@@ -42,7 +44,7 @@ std::string Endpoint::port_display_name(uint8_t port) const {
 		const std::string& jack = jacks_[port];
 		return starts_with_name(jack) ? jack : joined(jack);
 	}
-	return joined(std::to_string(port + 1));
+	return joined(deluge::base::text::int_text(port + 1));
 }
 
 std::string Endpoint::joined(const std::string& suffix) const {

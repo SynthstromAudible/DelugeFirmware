@@ -12,7 +12,6 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
-#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -23,6 +22,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::spec {
 
@@ -52,7 +53,7 @@ inline Song* load_song(std::string_view xml,
 /// @param song The song.
 /// @return The synth, or null if the song has none.
 inline SoundInstrument* first_synth(Song& song) {
-	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (Output* first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type == OutputType::SYNTH) {
 				return static_cast<SoundInstrument*>(output);

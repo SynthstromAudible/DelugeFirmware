@@ -18,20 +18,19 @@
 // The workloads the chain runtimes run against their reference (reference_chains.h): per home, blocks of 1 to 9 and
 // 128 frames, in stereo and in mono, sounding and silent, each mod FX path, the delay off and ringing, the compressor
 // on and reset, the stutter off and playing, and the sidechain ducking on hits; and what the test needs to build two
-// chains alike (allocators, a delay arena over test memory, the settings and hand-overs an owner makes).
+// chains alike (a memory service over test memory, the settings and hand-overs an owner makes).
 
 #pragma once
 
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
 #include "effects/delay.h"
-#include "effects/delay_arena.h"
 #include "effects/filter.h"
-#include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
 #include "effects/words.h"
 #include "plugin/types/sync.h"
+#include "support/memory/hook_memory.h"
 #include "util/synth_noise.h"
 
 #include <array>
@@ -58,60 +57,12 @@ inline void* ring_allocate(std::size_t bytes) {
 inline void ring_release(void* block) {
 	::operator delete(block, std::align_val_t{16});
 }
-/// The mod FX's, the granular's and the stutter's blocks: the general heap.
-inline constexpr fx::RingAllocator kAllocator{.allocate = ring_allocate, .release = ring_release};
-
-/// A first-fit heap over one lent region, as the arena's regions are.
-struct Heap {
-	std::byte* base = nullptr;
-	std::size_t size = 0;
-	std::vector<std::pair<std::size_t, std::size_t>> blocks; ///< (offset, size), sorted by offset
-
-	void* alloc(std::size_t bytes) {
-		const std::size_t need = (bytes + 15) & ~std::size_t{15};
-		std::size_t at = 0;
-		for (auto next = blocks.begin();; ++next) {
-			const std::size_t end = next == blocks.end() ? size : next->first;
-			if (end >= at && end - at >= need) {
-				blocks.insert(next, {at, need});
-				return base + at;
-			}
-			if (next == blocks.end()) {
-				return nullptr;
-			}
-			at = next->first + next->second;
-		}
-	}
-	void free(void* block) {
-		const auto offset = static_cast<std::size_t>(static_cast<std::byte*>(block) - base);
-		std::erase_if(blocks, [&](const auto& b) { return b.first == offset; });
-	}
-};
-
-inline std::vector<std::unique_ptr<Heap>>& heaps() {
-	static std::vector<std::unique_ptr<Heap>> all;
-	return all;
+/// The mod FX's, the granular's and the stutter's blocks from the general heap, and the delay's tapes from the
+/// service's tape arena over test memory.
+inline deluge::test::HookMemory& memory() {
+	static deluge::test::HookMemory hooks{ring_allocate, ring_release};
+	return hooks;
 }
-inline void* lend(std::size_t bytes) {
-	return ::operator new(bytes, std::align_val_t{16});
-}
-inline void unlend(void* region) {
-	::operator delete(region, std::align_val_t{16});
-}
-inline void* create_heap(void* base, std::size_t bytes) {
-	heaps().push_back(std::make_unique<Heap>(Heap{static_cast<std::byte*>(base), bytes, {}}));
-	return heaps().back().get();
-}
-inline void* heap_alloc(void* heap, std::size_t bytes) {
-	return static_cast<Heap*>(heap)->alloc(bytes);
-}
-inline void heap_free(void* heap, void* block) {
-	static_cast<Heap*>(heap)->free(block);
-}
-inline void request_maintenance() {
-}
-inline constexpr fx::DelayArenaMemory kArenaMemory{lend,       unlend,    create_heap,
-                                                   heap_alloc, heap_free, request_maintenance};
 
 // ---- Workloads ------------------------------------------------------------------------------------------------------
 

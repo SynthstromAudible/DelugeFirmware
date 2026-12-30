@@ -34,18 +34,17 @@
 #include <cstdio>
 #include <vector>
 
-#include "synth/modulation/envelope_state.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.tables;
+import deluge.instruments.classic.state;
 
 namespace me = deluge::test::main_envelope;
 using deluge::dsp::Q;
-using deluge::synth::EnvelopeFollow;
-using deluge::synth::EnvelopeMode;
-using deluge::synth::EnvelopeState;
+using deluge::instruments::classic::state::EnvelopeFollow;
+using deluge::instruments::classic::state::EnvelopeMode;
+using deluge::instruments::classic::state::EnvelopeState;
 using Oracle = deluge::test::EnvelopeQ31Oracle;
 
 namespace {

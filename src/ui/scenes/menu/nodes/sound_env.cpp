@@ -20,11 +20,8 @@
 
 #include "ui/scenes/menu/nodes/sound_env.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -33,6 +30,8 @@
 #include "ui/widgets/oled/column_drawings.h"
 
 import std.compat;
+import deluge.ui.l10n;
+import deluge.instruments.classic.state;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -44,19 +43,20 @@ const std::span<const Node* const> kSoundEnvChildren{kRoots};
 
 namespace {
 
-using deluge::l10n::String;
-using deluge::synth::EnvelopeMode;
+using deluge::instruments::classic::state::EnvelopeMode;
+using deluge::ui::l10n::TextId;
 
 /// @brief The settings of envelope @p e (0..3) of the sound @p ctx edits; a classic ADSR's where it edits none.
-deluge::synth::EnvelopeState envelope_state(const MenuContext& ctx, size_t e) {
+deluge::instruments::classic::state::EnvelopeState envelope_state(const MenuContext& ctx, size_t e) {
 	const deluge::instruments::classic::SoundState* state =
 	    ctx.ports.sound != nullptr && ctx.addresses.slot ? ctx.ports.sound->sound_state(*ctx.addresses.slot) : nullptr;
-	return state != nullptr ? deluge::instruments::classic::envelope(*state, e) : deluge::synth::EnvelopeState{};
+	return state != nullptr ? deluge::instruments::classic::envelope(*state, e)
+	                        : deluge::instruments::classic::state::EnvelopeState{};
 }
 
 /// @brief Envelope @p e's name or title from @p name or @p title, its `*` the envelope's number.
-ValueText segment_text(size_t e, String name, String title, ValueTextUse use, std::span<char> out) {
-	const std::string_view text = deluge::l10n::getView(use == ValueTextUse::Title ? title : name);
+ValueText segment_text(size_t e, TextId name, TextId title, ValueTextUse use, std::span<char> out) {
+	const std::string_view text = deluge::ui::l10n::text(use == ValueTextUse::Title ? title : name);
 	const size_t n = std::min(text.size(), out.size());
 	std::ranges::copy_n(text.begin(), static_cast<std::ptrdiff_t>(n), out.begin());
 	std::ranges::replace(out.first(n), '*', static_cast<char>('1' + e));
@@ -66,20 +66,20 @@ ValueText segment_text(size_t e, String name, String title, ValueTextUse use, st
 /// @brief `Segment::strings` (`origin/main:src/deluge/gui/menu_item/envelope/segment.h`) for the decay param.
 ValueText decay_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::span<char> out) {
 	return envelope_state(ctx, e).mode == EnvelopeMode::Ahd
-	           ? segment_text(e, String::STRING_FOR_HOLD, String::STRING_FOR_ENV_HOLD_MENU_TITLE, use, out)
+	           ? segment_text(e, TextId::Hold, TextId::EnvHoldMenuTitle, use, out)
 			   : kValueTextFallback;
 }
 /// @brief As @ref decay_text for the sustain param.
 ValueText sustain_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::span<char> out) {
 	const EnvelopeMode mode = envelope_state(ctx, e).mode;
 	return mode == EnvelopeMode::Ar || mode == EnvelopeMode::Mpe
-	           ? segment_text(e, String::STRING_FOR_ENV_LEVEL, String::STRING_FOR_ENV_LEVEL_MENU_TITLE, use, out)
+	           ? segment_text(e, TextId::EnvLevel, TextId::EnvLevelMenuTitle, use, out)
 			   : kValueTextFallback;
 }
 /// @brief As @ref decay_text for the release param: an AHD decays at it.
 ValueText release_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::span<char> out) {
 	return envelope_state(ctx, e).mode == EnvelopeMode::Ahd
-	           ? segment_text(e, String::STRING_FOR_DECAY, String::STRING_FOR_ENV_DECAY_MENU_TITLE, use, out)
+	           ? segment_text(e, TextId::Decay, TextId::EnvDecayMenuTitle, use, out)
 			   : kValueTextFallback;
 }
 
@@ -87,8 +87,9 @@ ValueText release_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::
 /// envelope @p e's four segments.
 deluge::ui::views::oled::MenuPage envelope_page(const MenuContext& ctx, int32_t focused, size_t e, const Node& attack,
                                                 const Node& decay, const Node& sustain, const Node& release) {
-	const deluge::synth::EnvelopeState state = envelope_state(ctx, e);
-	const deluge::synth::EnvelopeEighths shape = deluge::synth::eighths_of(state.curve);
+	const deluge::instruments::classic::state::EnvelopeState state = envelope_state(ctx, e);
+	const deluge::instruments::classic::state::EnvelopeEighths shape =
+	    deluge::instruments::classic::state::eighths_of(state.curve);
 	using Mode = ui::widgets::oled::EnvelopeGraph::Mode;
 	static constexpr std::array<Mode, 4> kModes{Mode::ADSR, Mode::AHD, Mode::AR, Mode::MPE}; // in EnvelopeMode's order
 	return {.kind = deluge::ui::views::oled::MenuPage::Kind::Envelope,

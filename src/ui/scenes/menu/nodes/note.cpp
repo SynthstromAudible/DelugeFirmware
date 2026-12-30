@@ -12,6 +12,7 @@
 #include "project/note_probability.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 using deluge::project::Iterance;
 
@@ -292,15 +293,14 @@ ValueText value_text_probability(const MenuContext&, int32_t value, ValueTextUse
 	}
 	const auto [shown, latching] = probability_shown(value);
 
-	char buffer[24];
-	int written =
-	    (use == ValueTextUse::Column)
-	        ? std::snprintf(buffer, sizeof(buffer), "%d%s", static_cast<int>(shown), latching ? "L" : "%")
-	        : std::snprintf(buffer, sizeof(buffer), "%d%%%s", static_cast<int>(shown), latching ? " ltch" : "");
-	if (written <= 0) {
-		return ValueText{};
+	std::string text = deluge::base::text::int_text(shown);
+	if (!latching) {
+		text += '%';
 	}
-	return ValueText{write_text(std::string_view(buffer, static_cast<size_t>(written)), out), false};
+	else {
+		text += use == ValueTextUse::Column ? "L" : "% ltch";
+	}
+	return ValueText{.length = write_text(text, out), .strikethrough = false};
 }
 
 /// `IterancePreset::get_iterance_display_value` (`origin/main:src/deluge/gui/menu_item/note/iterance_preset.h`):
@@ -361,13 +361,9 @@ ValueText leaf_text_probability(const MenuContext&, int32_t value, ValueTextUse 
 		return kValueTextFallback;
 	}
 	const auto [shown, latching] = probability_shown(value);
-	char buffer[24];
-	const int written =
-	    std::snprintf(buffer, sizeof(buffer), "%d%%%s", static_cast<int>(shown), latching ? " (L)" : "");
-	if (written <= 0) {
-		return ValueText{};
-	}
-	return ValueText{write_text(std::string_view(buffer, static_cast<size_t>(written)), out), false};
+	std::string text = deluge::base::text::int_text(shown);
+	text += latching ? "% (L)" : "%";
+	return ValueText{.length = write_text(text, out), .strikethrough = false};
 }
 
 ValueText leaf_text_fill(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out) {

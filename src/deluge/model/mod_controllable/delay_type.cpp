@@ -21,13 +21,12 @@
 #include "effects/delay.h"
 #include "effects/param_fragment.h"
 #include "effects/words.h"
-#include "libdeluge/system.h"
+#include "memory/plugin_memory.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
@@ -45,7 +44,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "util/structural_edit_probe.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -235,7 +233,7 @@ DelayParamRole delayParamRole(const deluge::bridge::LaneTarget& lane) {
 		reaches = lane.param_id == params::UNPATCHED_DELAY_AMOUNT;
 		break;
 	case params::Kind::PatchCable: {
-		deluge::synth::CableTarget destination;
+		deluge::instruments::classic::patch::CableTarget destination;
 		PatchSource source{};
 		PatchCableSet::dissectParamId(lane.param_id, &destination, &source);
 		reaches = destination.param_index() == params::GLOBAL_DELAY_FEEDBACK;
@@ -303,16 +301,13 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 	return deluge::effects::tape_shape(static_cast<uint32_t>(rate.raw()), true).frames;
 }
 
-/// @brief Sets each of @p reserves' owners its reserve inside one section, then maintains the arena.
+/// @brief Sets each of @p reserves' owners its reserve, each in the host's own section, then maintains the host's
+/// render memory so the reserves are lent before the render needs them.
 void applyReserves(std::span<const std::pair<EffectsOwner, std::size_t>> reserves) {
-	{
-		AudioExcludedSection section; // the render reads the arena's slots
-		for (const auto& [owner, frames] : reserves) {
-			owner.core->delay().set_reserve(frames);
-		}
-		deluge::noteStructuralEdit(deluge::StructuralContainer::DELAY_TAPE);
+	for (const auto& [owner, frames] : reserves) {
+		owner.core->delay().set_reserve(frames);
 	}
-	maintainDelayArena();
+	deluge::memory::hostMemory().maintain();
 }
 
 } // namespace

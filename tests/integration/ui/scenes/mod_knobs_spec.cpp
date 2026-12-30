@@ -27,14 +27,12 @@
 
 #include "app/hosts.h"
 #include "app/ui_host.h"
-#include "arp/params.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "fakes.h"
-#include "gui/l10n/language.h"
 #include "io/midi/learned_midi.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
@@ -66,7 +64,6 @@
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
 #include "support/spec_root.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/view_leds.h"
@@ -96,8 +93,6 @@
 #include "ui/shell/scene_stack.h"
 
 #include "effects/plugin.h"
-#include "gui/l10n/strings.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -168,6 +163,11 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 using deluge::effects::LpfMode;
 
@@ -462,13 +462,12 @@ struct RouteRig {
 // compare against.
 namespace mod_knobs_spec_nodes {
 inline constexpr deluge::ui::scenes::menu::Node res_col =
-    deluge::ui::scenes::menu::param(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_RESONANCE),
+    deluge::ui::scenes::menu::param(std::to_underlying(deluge::ui::l10n::TextId::Resonance),
 	                                deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
                                         static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_RESONANCE)}));
 inline constexpr const deluge::ui::scenes::menu::Node* kResPageChildren[] = {&res_col};
-inline constexpr deluge::ui::scenes::menu::Node res_page =
-    deluge::ui::scenes::menu::submenu(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_LPF), kResPageChildren,
-	                                  deluge::ui::scenes::menu::Layout::Horizontal);
+inline constexpr deluge::ui::scenes::menu::Node res_page = deluge::ui::scenes::menu::submenu(
+    std::to_underlying(deluge::ui::l10n::TextId::Lpf), kResPageChildren, deluge::ui::scenes::menu::Layout::Horizontal);
 inline constexpr const deluge::ui::scenes::menu::Node* kRoots[] = {&res_page};
 } // namespace mod_knobs_spec_nodes
 
@@ -553,7 +552,7 @@ public:
 	void popup_text(std::string_view) override { shown++; }
 	void notice_text(std::string_view) override { shown++; }
 	void notification(std::string_view, std::string_view) override { shown++; }
-	void popup(deluge::l10n::String) override { shown++; }
+	void popup(deluge::ui::l10n::TextId) override { shown++; }
 	void cancel_popup() override { shown++; }
 };
 
@@ -645,10 +644,10 @@ struct FakeKnobs {
 		output.mod_knob_mode = 1;
 		output.controls.write() = {
 		    {.control = {.button = 1, .knob = 1},
-			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value)}};
+			 .target = deluge::project::engine_target(deluge::instruments::classic::params::kLpfFrequency.value)}};
 		fakes.host.midi_feedback.ccs.emplace_back(
 		    deluge::project::OwnerPlugin::INSTRUMENT,
-		    deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value), kLpfFrequencyCc);
+		    deluge::project::engine_target(deluge::instruments::classic::params::kLpfFrequency.value), kLpfFrequencyCc);
 		rig.knobs.set_ports(&ports);
 		rig.knobs.set_model(&fakes.model);
 		rig.knobs.set_focus(bind::KnobFocus{.owner = bind::SoundFocus{.slot = spec::FakeHostRig::kSynthSlot,
@@ -692,10 +691,6 @@ Automation automation_of(const deluge::project::DocAutoParam* lane) {
 
 // clang-format off
 describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
-
-	// Legacy's param naming resolves l10n strings: pin English (selected from the start, as
-	// deluge.ui.l10n's `current()` reads it), the same `before_all` the other specs here keep.
-	before_all([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("clamps a turn as main's View::calculateKnobPosForModEncoderTurn does", _ {
 		// main's rule: the turn lands on knob_pos + offset, clamped below at -64 (a cable's at -192) or wherever the
@@ -778,7 +773,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// The lower knob of the current mode on the arp's gate
 		const deluge::project::ModKnobControl lower{.button = mode, .knob = 0};
 		const deluge::project::ParamTarget gate{.space = deluge::project::ParamSpace::ARP,
-		                                        .id = deluge::arp::param::kGate};
+		                                        .id = deluge::note_devices::arp::params::kGate};
 		bool placed = false;
 		for (deluge::project::ControllerMapping& mapping : record->controls.write()) {
 			if (mapping.control == lower) {
@@ -790,7 +785,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			record->controls.write().push_back({.control = lower, .target = gate});
 		}
 		ArpParamSet& arp = *f.clip->paramManager.getArpParamSet();
-		const int32_t before = arp.word(deluge::arp::param::kGate);
+		const int32_t before = arp.word(deluge::note_devices::arp::params::kGate);
 		const std::vector<int32_t> others = param_snapshot(f.clip->paramManager);
 
 		KnobRig rig;
@@ -799,7 +794,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.set_mod_region();
 		DirectCtx c{1000};
 		expect(rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx).handled).to_be_true();
-		expect(arp.word(deluge::arp::param::kGate)).not_().to_equal(before);
+		expect(arp.word(deluge::note_devices::arp::params::kGate)).not_().to_equal(before);
 		expect(param_snapshot(f.clip->paramManager)).to_equal(others);
 	});
 
@@ -1827,7 +1822,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture synth = spec::make_synth_song();
 		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*synth.instrument->id()}, 5); // lower knob: LFO1 -> pitch
-		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		deluge::instruments::classic::patch::CableTarget pitch = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const deluge::project::ParamAddress vibrato{
 		    .owner = deluge::project::OwnerId::instrument(*synth.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
@@ -2234,7 +2229,6 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// `mod_knobs_spec_nodes`'s own note), which `res_page`'s one column is bound to, so this is
 		// `LOCAL_LPF_RESONANCE` on both sides of the comparison.
 		deluge::ui::scenes::spec::PopupCapture popups;
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 
 		spec::SongFixture f = spec::make_synth_song();
 		KnobRig rig;
@@ -2678,8 +2672,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				lower_target = mapping.target.id;
 			}
 		}
-		expect(upper_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfFrequency});
-		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfResonance});
+		expect(upper_target).to_equal(std::optional{deluge::instruments::classic::params::kHpfFrequency});
+		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::params::kHpfResonance});
 
 		rig.set_target_without_timeline(&f.song->live.master_channel);
 		const uint8_t before = f.song->project.master_effects.get()->filter_type;
@@ -3185,7 +3179,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(deleted.actions.size()).to_equal(size_t(1));
 		expect(deleted.actions[0].kind).to_equal(ShellAction::Kind::Popup);
 		expect(deleted.actions[0].popup_string)
-		    .to_equal(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED));
+		    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::AutomationDeleted));
 
 		// LEARN held: `View::modEncoderButtonAction` returns immediately and still counts as dealt with.
 		struct LearnCtx {

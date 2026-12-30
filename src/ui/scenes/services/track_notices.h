@@ -5,11 +5,11 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -18,32 +18,32 @@ enum class TrackRefusalFrom : uint8_t { ChangeType, BecomeAudio, Delete };
 
 namespace detail {
 /// @return The popup @p why shows for the edit @p from; none for a refusal shown only by what did not change.
-inline std::optional<l10n::String> track_refusal_text(bind::EditRefusal why, TrackRefusalFrom from) {
+inline std::optional<l10n::TextId> track_refusal_text(bind::EditRefusal why, TrackRefusalFrom from) {
 	using bind::EditRefusal;
-	using l10n::String;
+	using l10n::TextId;
 	if (why == EditRefusal::RecordingToArrangement && from != TrackRefusalFrom::Delete) {
-		return String::STRING_FOR_RECORDING_TO_ARRANGEMENT;
+		return TextId::RecordingToArrangement;
 	}
 	switch (from) {
 	case TrackRefusalFrom::ChangeType:
 		if (why == EditRefusal::CantConvertType) {
-			return String::STRING_FOR_CANT_CONVERT_TYPE;
+			return TextId::CantConvertType;
 		}
 		break;
 	case TrackRefusalFrom::BecomeAudio:
 		// A track with notes says what one with other clips says.
 		if (why == EditRefusal::InstrumentHasClips || why == EditRefusal::NotEmpty) {
-			return String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS;
+			return TextId::InstrumentsWithClipsCantBeTurnedIntoAudioTracks;
 		}
 		break;
 	case TrackRefusalFrom::Delete:
 		switch (why) {
 		case EditRefusal::FinalClip:
-			return String::STRING_FOR_CANT_DELETE_FINAL_CLIP;
+			return TextId::CantDeleteFinalClip;
 		case EditRefusal::InstrumentHasClips:
-			return String::STRING_FOR_DELETE_ALL_TRACKS_CLIPS_FIRST;
+			return TextId::DeleteAllTracksClipsFirst;
 		case EditRefusal::TrackHasSessionClips:
-			return String::STRING_FOR_TRACK_STILL_HAS_CLIPS_IN_SESSION;
+			return TextId::TrackStillHasClipsInSession;
 		default:
 			break;
 		}
@@ -60,8 +60,8 @@ inline void show_track_refusal(bind::EditRefusal why, TrackRefusalFrom from) {
 		base::notify::notice_error_code(static_cast<int16_t>(std::to_underlying(Error::INSUFFICIENT_RAM)));
 		return;
 	}
-	if (const std::optional<l10n::String> text = detail::track_refusal_text(why, from)) {
-		(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(*text)), 0, false);
+	if (const std::optional<l10n::TextId> text = detail::track_refusal_text(why, from)) {
+		(void)base::notify::notice_popup(std::to_underlying(*text), 0, false);
 	}
 }
 
@@ -77,10 +77,8 @@ void show_instance_refusal(const std::expected<T, bind::InstanceRefusal>& done) 
 		return;
 	}
 	if (done.error().why == bind::EditRefusal::EmptyInstance) {
-		(void)base::notify::notice_popup(
-		    static_cast<uint16_t>(
-		        std::to_underlying(l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION)),
-		    0, false);
+		(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::EmptyClipInstancesCantBeMovedToTheSession), 0,
+		                                 false);
 	}
 }
 

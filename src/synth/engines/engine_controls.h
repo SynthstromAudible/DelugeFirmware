@@ -17,20 +17,21 @@
 
 #pragma once
 
-#include "synth/types/limits.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
 /// @brief What the voice derives each block for a dual-source engine from its params; the engine reads no param plane.
 struct DualSourceControls {
-	std::array<dsp::Q<31>, kNumSources> volume{};       ///< Each source's volume param
-	std::array<dsp::Q<24>, kNumSources> pitch_adjust{}; ///< Each source's pitch adjust
-	std::array<int32_t, kNumSources> phase_width{}; ///< Each source's pulse width param (a DX7's amplitude modulation)
-	std::array<int32_t, kNumSources> wave_index{};  ///< Each source's wavetable index param
+	std::array<dsp::Q<31>, instruments::classic::types::kNumSources> volume{};       ///< Each source's volume param
+	std::array<dsp::Q<24>, instruments::classic::types::kNumSources> pitch_adjust{}; ///< Each source's pitch adjust
+	std::array<int32_t, instruments::classic::types::kNumSources>
+	    phase_width{}; ///< Each source's pulse width param (a DX7's amplitude modulation)
+	std::array<int32_t, instruments::classic::types::kNumSources> wave_index{}; ///< Each source's wavetable index param
 	/// Per source: a source that can change during the note modulates a sample's pitch, so it is not cached.
-	std::array<bool, kNumSources> pitch_mod_disallows_cache{};
+	std::array<bool, instruments::classic::types::kNumSources> pitch_mod_disallows_cache{};
 	dsp::Q<31> noise_volume{}; ///< The noise volume param
 	int32_t env0_attack{};     ///< The amplitude envelope's attack param (an instant attack takes the levels at once)
 	dsp::Q<28> filter_gain{};  ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
@@ -58,13 +59,20 @@ struct Dx7Controls {
 
 /// @brief What the voice derives each block for FM from its params; the engine reads no param plane.
 struct FmControls {
-	std::array<dsp::Q<31>, kNumSources> carrier_volume{};       ///< Each carrier's (source's) volume param
-	std::array<dsp::Q<24>, kNumSources> carrier_pitch_adjust{}; ///< Each carrier's pitch adjust
-	std::array<dsp::Q<31>, kNumSources> carrier_feedback{};     ///< Each carrier's feedback param
-	std::array<int32_t, kNumSources> wave_index{};              ///< Each source's wavetable index (kept for the levels)
-	std::array<dsp::Q<31>, kNumModulators> modulator_volume{};  ///< Each modulator's volume param
-	std::array<dsp::Q<24>, kNumModulators> modulator_pitch_adjust{}; ///< Each modulator's pitch adjust
-	std::array<dsp::Q<31>, kNumModulators> modulator_feedback{};     ///< Each modulator's feedback param
+	std::array<dsp::Q<31>, instruments::classic::types::kNumSources>
+	    carrier_volume{}; ///< Each carrier's (source's) volume param
+	std::array<dsp::Q<24>, instruments::classic::types::kNumSources>
+	    carrier_pitch_adjust{}; ///< Each carrier's pitch adjust
+	std::array<dsp::Q<31>, instruments::classic::types::kNumSources>
+	    carrier_feedback{}; ///< Each carrier's feedback param
+	std::array<int32_t, instruments::classic::types::kNumSources>
+	    wave_index{}; ///< Each source's wavetable index (kept for the levels)
+	std::array<dsp::Q<31>, instruments::classic::types::kNumModulators>
+	    modulator_volume{}; ///< Each modulator's volume param
+	std::array<dsp::Q<24>, instruments::classic::types::kNumModulators>
+	    modulator_pitch_adjust{}; ///< Each modulator's pitch adjust
+	std::array<dsp::Q<31>, instruments::classic::types::kNumModulators>
+	    modulator_feedback{};           ///< Each modulator's feedback param
 	dsp::Q<31> overall_osc_amplitude{}; ///< The voice's amplitude, compensated for unison, worked into the carriers'
 	int32_t env0_attack{};    ///< The amplitude envelope's attack param (an instant attack takes the levels at once)
 	dsp::Q<28> filter_gain{}; ///< The gain the filters' configuration asks of what goes in (2^28 is unity)

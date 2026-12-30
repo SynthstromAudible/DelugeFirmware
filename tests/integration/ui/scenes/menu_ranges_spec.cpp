@@ -5,8 +5,6 @@
 /// `RangeStorageGuard` restores whatever the process had before, so no example leaks into the next.
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "libdeluge/board.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
@@ -45,15 +43,16 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.music.core;
 
-#include "cppspec.hpp"
+import deluge.ui.l10n.id;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::BoardProfile;
@@ -67,8 +66,7 @@ namespace {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
-void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -202,7 +200,7 @@ describe menu_range_tables("scenes::menu Kind::Range -- the table", $ {
 		// `Kind::Range`, so three is what the tree must hold -- asserted as a *set of nodes*, not a count with slack: a fourth range item added
 		// without revisiting the rule fails here, and so does one of these three quietly reverting to
 		// `Kind::Custom`.
-		select_language();
+		drain_notices();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 		std::set<const Node*> found;
 		for (uint16_t id = 1; id <= assigned; id++) {
@@ -265,7 +263,7 @@ describe menu_range_tables("scenes::menu Kind::Range -- the table", $ {
 describe menu_range_pixels("scenes::menu Kind::Range -- pixels", $ {
 
 	it("records the goldens at both panel geometries", _ {
-		select_language();
+		drain_notices();
 		{
 			RangeStorageGuard guard;
 			FlashStorage::defaultRanges[FlashStorage::DEFAULT_RANGE_TEMPO] = {.lower = 90, .upper = 150};
@@ -304,7 +302,7 @@ describe menu_range_pixels("scenes::menu Kind::Range -- pixels", $ {
 	});
 
 	it("is byte-identical after twenty quiet ticks, and moves no value", _ {
-		select_language();
+		drain_notices();
 		RangeStorageGuard guard;
 		FlashStorage::defaultRanges[FlashStorage::DEFAULT_RANGE_TEMPO] = {.lower = 90, .upper = 150};
 		Rig r;

@@ -15,7 +15,6 @@
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
-#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -30,6 +29,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace {
 

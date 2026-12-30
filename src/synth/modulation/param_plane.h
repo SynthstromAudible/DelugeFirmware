@@ -18,8 +18,8 @@
 #pragma once
 
 #include "modulation/params/param.h" // params::LOCAL_LAST, kNumParams, FIRST_GLOBAL
-#include "synth/modulation/patch_source.h"
 import std.compat;
+import deluge.instruments.classic.patch;
 
 /// The per-scope modulation data plane: the patch source values the matrix reads, and the param final
 /// values it writes out. Grouped into one POD so the synth core can own a single unit (the Phase-4 Voice
@@ -32,8 +32,9 @@ struct ParamPlane {
 };
 
 /// The per-voice plane: all the patch sources, the local param range.
-using VoiceParams = ParamPlane<deluge::synth::kNumPatchSources, deluge::modulation::params::LOCAL_LAST>;
+using VoiceParams =
+    ParamPlane<deluge::instruments::classic::patch::kNumPatchSources, deluge::modulation::params::LOCAL_LAST>;
 
 /// The per-sound (global) plane: the global patch sources, the global param range.
-using GlobalParams = ParamPlane<std::to_underlying(deluge::synth::kFirstLocalSource),
+using GlobalParams = ParamPlane<std::to_underlying(deluge::instruments::classic::patch::kFirstLocalSource),
                                 deluge::modulation::params::kNumParams - deluge::modulation::params::FIRST_GLOBAL>;

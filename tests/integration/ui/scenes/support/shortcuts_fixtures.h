@@ -6,11 +6,9 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/l10n/language.h"
 #include "modulation/params/param.h"
 #include "ports/menu_view_of.h"
 #include "processing/engines/audio_engine.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -32,6 +30,8 @@
 #include <string_view>
 #include <vector>
 
+import deluge.instruments.classic.patch;
+
 namespace deluge::ui::scenes::spec::shortcuts {
 
 /// @brief The reverb at its original model for the scope, put back after. The reverb's width and room-size items name
@@ -44,10 +44,6 @@ struct FreeverbModel {
 	FreeverbModel(const FreeverbModel&) = delete;
 	FreeverbModel& operator=(const FreeverbModel&) = delete;
 };
-
-inline void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-}
 
 /// @brief The English text of string id @p id.
 inline std::string text_of(uint16_t id) {
@@ -66,7 +62,6 @@ inline SongFixture& sound_fixture() {
 ///        build their names out of live state (the filter items read the filter mode of the sound being edited), so
 ///        nothing may be asked before this has run. The fixture is built once and never torn down.
 inline const menu::MenuContext& install_sound_context() {
-	select_language();
 	SongFixture& fixture = sound_fixture();
 	static const menu::MenuContext ctx =
 	    spec::ctx_of(*fixture.song, deluge::gui::menuViewOf(fixture.clip), 0, false, false, false,
@@ -116,7 +111,8 @@ inline std::string paths_in_root(const std::vector<std::string>& paths, std::str
 }
 
 /// @brief Write a cable through the app's sink, as the strength page writes one.
-inline bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget learn, int32_t menu_value) {
+inline bool seed_cable(const menu::MenuContext& ctx, deluge::instruments::classic::patch::CableTarget learn,
+                       int32_t menu_value) {
 	const std::optional<deluge::ui::scenes::bind::WriteRequest> request =
 	    menu::nodes::cable_request(ctx, learn, menu_value, PatchCable::getDefaultPolarity(learn.bottom_source()));
 	return request.has_value() && ctx.ports.writes->write(*request);
@@ -127,7 +123,7 @@ inline bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget 
 ///        cable the volume triple folds, a cable on a second-layer param, and one on another cable's depth.
 inline bool seed_blink_cables(const menu::MenuContext& ctx) {
 	namespace p = deluge::modulation::params;
-	using deluge::synth::CableTarget;
+	using deluge::instruments::classic::patch::CableTarget;
 	static bool seeded = false;
 	if (seeded) {
 		return true;

@@ -28,6 +28,13 @@ extern "C" void* deluge_model_alloc(std::size_t bytes, std::size_t alignment) no
 		return nullptr;
 	}
 	counts.allocations++;
+	if (counts.depth == 0) {
+		counts.unguarded_allocations++;
+		if (counts.preempt != nullptr) {
+			void (*preempt)(void*) = std::exchange(counts.preempt, nullptr);
+			preempt(counts.preempt_arg);
+		}
+	}
 	return ::operator new(bytes, std::align_val_t{alignment}, std::nothrow);
 }
 
@@ -57,7 +64,11 @@ void deluge::project::test::free_held() {
 	}
 }
 
+#ifdef DELUGE_HOST
+extern "C" bool deluge_model_edit_enter(uint8_t kind, const char* /*file*/, uint32_t /*line*/) noexcept {
+#else
 extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
+#endif
 	counts.last_kind = static_cast<deluge::project::ModelEdit>(kind);
 	counts.enters++;
 	counts.depth++;
@@ -84,6 +95,8 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case deluge::project::ModelEdit::Nodes:
 	case deluge::project::ModelEdit::LaneNodes:
 	case deluge::project::ModelEdit::NodesAtIndex:
+	case deluge::project::ModelEdit::RowRecord:
+	case deluge::project::ModelEdit::Settings:
 		// The op's own guard is one level; a compound edit around it is a second.
 		if (counts.depth < 2) {
 			counts.lone_node_edits++;
@@ -97,8 +110,6 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 		break;
 	case deluge::project::ModelEdit::Records:
 		counts.record_edits++;
-		break;
-	case deluge::project::ModelEdit::Topology:
 		break;
 	}
 }

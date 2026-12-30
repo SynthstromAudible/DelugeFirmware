@@ -30,25 +30,26 @@ Envelopes& envelopes() {
 }
 
 /// The settings of a case's envelopes.
-constexpr synth::EnvelopeState state_of(EnvelopeKind kind) {
+constexpr instruments::classic::state::EnvelopeState state_of(EnvelopeKind kind) {
 	switch (kind) {
 	case EnvelopeKind::HOLD:
-		return {.mode = synth::EnvelopeMode::Ahd};
+		return {.mode = instruments::classic::state::EnvelopeMode::Ahd};
 	case EnvelopeKind::SLEW:
-		return {.mode = synth::EnvelopeMode::Ar};
+		return {.mode = instruments::classic::state::EnvelopeMode::Ar};
 	default:
 		return {};
 	}
 }
 
-[[gnu::noinline]] Q<31> render(Envelope& e, std::size_t n, const synth::EnvelopeState& state, uint32_t decay = kRate) {
+[[gnu::noinline]] Q<31> render(Envelope& e, std::size_t n, const instruments::classic::state::EnvelopeState& state,
+                               uint32_t decay = kRate) {
 	return e.render(n, kRate, decay, kSustain, kRate, state, Q<31>{});
 }
 
 } // namespace
 
 void EnvelopeCase::setup(std::size_t n) {
-	const synth::EnvelopeState state = state_of(kind_);
+	const instruments::classic::state::EnvelopeState state = state_of(kind_);
 	for (std::size_t i = 0; i < count_; ++i) {
 		Envelope& e = envelopes()[i];
 		(void)e.note_on(kind_ != EnvelopeKind::ATTACK, kSustain, state);
@@ -63,7 +64,7 @@ void EnvelopeCase::setup(std::size_t n) {
 }
 
 void EnvelopeCase::block(std::size_t n) {
-	const synth::EnvelopeState state = state_of(kind_);
+	const instruments::classic::state::EnvelopeState state = state_of(kind_);
 	for (std::size_t i = 0; i < count_; ++i) {
 		levels[i] = render(envelopes()[i], n, state);
 	}

@@ -3,7 +3,6 @@
 #include "controls_test_plugins.h"
 #include "equality/equality.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
 #include "project/document.h"
@@ -14,7 +13,6 @@
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/param_state_printer.h"
@@ -36,6 +34,9 @@
 #include "support/test_paths.h"
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 namespace classic = deluge::instruments::classic;
@@ -96,11 +97,11 @@ Value written_members(std::string_view name) {
 	return param_members(*parse_json(write_json(encode_song(*song, "c2.0.0", test::test_plugins()))));
 }
 
-constexpr ParamId kVolume = classic::param::kVolumePostFX;
-constexpr ParamId kLpf = classic::param::kLpfFrequency;
-const ParamId kLfoToPitch = classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kPitch).value();
+constexpr ParamId kVolume = classic::params::kVolumePostFX;
+constexpr ParamId kLpf = classic::params::kLpfFrequency;
+const ParamId kLfoToPitch = classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kPitch).value();
 const ParamId kEnvToLpf =
-    classic::cable_depth_id(classic::PatchSource::Envelope1, classic::param::kLpfFrequency).value();
+    classic::cable_depth_id(classic::PatchSource::Envelope1, classic::params::kLpfFrequency).value();
 
 BackedParamKey key(OwnerId owner, std::optional<uint32_t> clip) {
 	return {.owner = owner, .clip_id = clip};
@@ -240,9 +241,9 @@ describe document_params("a decoded song's and preset's param state", ${
 			return;
 		}
 		const OwnerId owner = OwnerId::instrument(synth->id);
-		expect(song.baselines.param(owner, classic::param::kOscAVolume)).to_equal(2147483647);
+		expect(song.baselines.param(owner, classic::params::kOscAVolume)).to_equal(2147483647);
 		const ParamId velocity_to_volume =
-		    classic::cable_depth_id(classic::PatchSource::Velocity, classic::param::kVolume).value();
+		    classic::cable_depth_id(classic::PatchSource::Velocity, classic::params::kVolume).value();
 		expect(song.baselines.route(owner, velocity_to_volume).amount).to_equal(1073741800);
 	});
 
@@ -301,8 +302,8 @@ describe document_params("a decoded song's and preset's param state", ${
 
 	it("starts a sound's compressor shape at one value, in its clipless set and its clips", _ {
 		const SongDocument song = decoded(quirks_song(R"(lpfFrequency="5")", R"(lpfFrequency="5")", "0", ""));
-		expect(song.baselines.param(OwnerId::instrument(1), classic::param::kCompressorShape)).to_equal(-601295438);
-		expect(offset_of(song, key(OwnerId::instrument(1), 10), classic::param::kCompressorShape))
+		expect(song.baselines.param(OwnerId::instrument(1), classic::params::kCompressorShape)).to_equal(-601295438);
+		expect(offset_of(song, key(OwnerId::instrument(1), 10), classic::params::kCompressorShape))
 		    .to_equal(std::optional<int64_t>{0});
 	});
 

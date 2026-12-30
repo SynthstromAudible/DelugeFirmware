@@ -4,11 +4,11 @@
 /// @brief What a clip screen's scale command did, shown: the instrument clip and automation scenes show it the same.
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -21,7 +21,7 @@ inline void show_key(const bind::ClipScreen& screen) {
 ///        scale, each over the one before.
 inline void show_scale_outcome(const bind::ScaleOutcome& outcome, bind::ClipScreen* screen) {
 	if (outcome.refused) {
-		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_CANT_ENTER_SCALE));
+		base::notify::notice_string(std::to_underlying(l10n::TextId::CantEnterScale));
 	}
 	if (outcome.key && screen != nullptr) {
 		show_key(*screen);

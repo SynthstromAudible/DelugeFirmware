@@ -9,8 +9,6 @@
 #include "plugin/types/interpolation_mode.h"
 #include "ports/host_ports.h"
 #include "ports/menu_view_of.h"
-#include "serialization/value.h"
-#include "synth/sources/source_state.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -42,6 +40,9 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
+import deluge.instruments.classic.state;
+
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -88,9 +89,9 @@ describe sound_hooks("the sound menu's hook-built items, by address", ${
 		menu::bindings::write(nodes::source0_transpose, ctx, 250);
 		const deluge::instruments::classic::SoundState* const state = state_of(ctx);
 		expect(state).not_().to_be_null();
-		const std::vector<deluge::synth::SourceRange> ranges =
+		const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 		    state != nullptr ? deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A)
-		                     : std::vector<deluge::synth::SourceRange>{};
+		                     : std::vector<deluge::instruments::classic::state::SourceRange>{};
 		if (state != nullptr) {
 			expect(ranges.size()).to_equal(1);
 		}
@@ -119,7 +120,7 @@ describe sound_hooks("the sound menu's hook-built items, by address", ${
 		const deluge::instruments::classic::SoundState* const b = state_at(synth_slot);
 		expect(a).not_().to_be_null();
 		if (a != nullptr) {
-			const std::vector<deluge::synth::SourceRange> ranges =
+			const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 			    deluge::instruments::classic::source_ranges(*a, deluge::instruments::classic::SourceId::A);
 			expect(ranges.empty()).to_be_false();
 			if (!ranges.empty()) {

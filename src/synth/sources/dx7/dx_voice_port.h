@@ -46,6 +46,12 @@ public:
 	/// amplitude-mod control from @p ampModParam, re-deriving the cached patch first when @p patchChanged.
 	virtual std::span<const dsp::Q<24>> render(int32_t num_samples, uint32_t phase_increment, int32_t amp_mod_param,
 	                                           bool patch_changed, int midinote) = 0;
+
+	/// @brief [audio] Each operator's envelope level as the last render left it, op k + 1 at @p out[k], 0 to 1 on the
+	/// envelope's doubling scale (a level meter); NaN with no voice held. A port that cannot tell reads NaN.
+	virtual void op_levels(std::span<float, 6> out) const {
+		std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
+	}
 };
 
 } // namespace deluge::synth

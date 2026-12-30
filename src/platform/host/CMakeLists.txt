@@ -231,16 +231,19 @@ add_subdirectory(${REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/dsp) # deluge_dsp
 add_subdirectory(${REPO_ROOT}/src/serialization ${CMAKE_BINARY_DIR}/serialization) # deluge_serialization
 add_subdirectory(${REPO_ROOT}/src/plugin ${CMAKE_BINARY_DIR}/plugin) # deluge_plugin
 add_subdirectory(${REPO_ROOT}/src/effects ${CMAKE_BINARY_DIR}/effects) # deluge_effects
+add_subdirectory(${REPO_ROOT}/src/note_devices/arp ${CMAKE_BINARY_DIR}/note-devices-arp) # deluge_note_devices_arp
 add_subdirectory(${REPO_ROOT}/src/instruments/classic ${CMAKE_BINARY_DIR}/instruments-classic) # deluge_instruments_classic
 add_subdirectory(${REPO_ROOT}/src/host/chains ${CMAKE_BINARY_DIR}/host-chains) # deluge_host_chains
+add_subdirectory(${REPO_ROOT}/src/host/params ${CMAKE_BINARY_DIR}/host-params) # deluge_host_params
+add_subdirectory(${REPO_ROOT}/src/host/memory ${CMAKE_BINARY_DIR}/host-memory) # deluge_host_memory
 add_subdirectory(${REPO_ROOT}/src/music ${CMAKE_BINARY_DIR}/music) # deluge_music
 add_subdirectory(${REPO_ROOT}/src/project ${CMAKE_BINARY_DIR}/project) # deluge_project (model)
-add_subdirectory(${REPO_ROOT}/src/control ${CMAKE_BINARY_DIR}/control) # deluge_control (the MIDI dispatcher)
+add_subdirectory(${REPO_ROOT}/src/host/midi ${CMAKE_BINARY_DIR}/host-midi) # deluge_host_midi (the MIDI dispatcher)
 add_subdirectory(${REPO_ROOT}/src/midi       ${CMAKE_BINARY_DIR}/midi)       # deluge_midi
 add_subdirectory(${REPO_ROOT}/src/ui         ${CMAKE_BINARY_DIR}/ui)         # deluge_ui_*: see src/ui/CMakeLists.txt
 add_subdirectory(${REPO_ROOT}/third_party/printf ${CMAKE_BINARY_DIR}/printf)     # eyalroz_printf
 add_subdirectory(${REPO_ROOT}/src/synth      ${CMAKE_BINARY_DIR}/synth)      # deluge_synth
-add_subdirectory(${REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/instruments-float) # deluge_instruments_float
+add_subdirectory(${REPO_ROOT}/src/instruments/modern ${CMAKE_BINARY_DIR}/instruments-modern) # the modern instrument: its state, its render tier and its glue
 add_subdirectory(${REPO_ROOT}/src/storage/files ${CMAKE_BINARY_DIR}/storage-files) # deluge_storage_files: the browser's name order
 add_subdirectory(${REPO_ROOT}/src/deluge     ${CMAKE_BINARY_DIR}/app)        # deluge_app + generators
 add_subdirectory(${REPO_ROOT}/src/storage/sample/convert ${CMAKE_BINARY_DIR}/storage-sample-convert) # the sample-convert crate's C++ shim

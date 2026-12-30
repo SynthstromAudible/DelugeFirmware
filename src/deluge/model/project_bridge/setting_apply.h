@@ -21,9 +21,9 @@
 #include "definitions_cxx.hpp" // Error
 #include "instruments/classic/sound_state.h"
 #include "model/fx/effects_owner.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 class Song;
 class Sound;

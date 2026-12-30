@@ -4,7 +4,7 @@
 #include <span>
 #include <vector>
 
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include "support/spec_main.h"
 
 import deluge.base.contract;

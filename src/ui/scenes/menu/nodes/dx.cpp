@@ -3,7 +3,6 @@
 
 #include "ui/scenes/menu/nodes/dx.h"
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -34,12 +33,13 @@
 #include "instruments/classic/state_access.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 size_t depth_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.depth : 0;
@@ -363,7 +363,7 @@ void DxOperatorParamsItem::on_focus(const MenuContext& /*ctx*/, MenuState& state
 
 deluge::ui::views::oled::MenuList DxOperatorParamsItem::present(const MenuState& state, DxListRows& text) const {
 	// `FormattedTitle::format(N)`: "DX7 operator *" with its asterisk replaced by the operator's number.
-	const std::string_view format = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_DX_OPERATOR_PARAMS));
+	const std::string_view format = deluge::ui::scenes::text_lookup(sid(TextId::DxOperatorParams));
 	const size_t n = std::min(format.size(), text.title.size());
 	std::copy_n(format.begin(), n, text.title.begin());
 	if (const size_t star = format.find('*'); star < n) {

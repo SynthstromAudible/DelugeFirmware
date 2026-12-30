@@ -7,7 +7,6 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/song.h"
@@ -49,6 +48,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.l10n.id;
 
 using deluge::ui::gfx::Color;
 
@@ -103,7 +103,7 @@ struct AudioClipHost {
 	FakeHost host;
 	Ports ports = host.ports();
 	AudioClipHost() {
-		model.clip_structure.getOrCreate(kClipId).loop_length = kLoopLength;
+		model.clip_structure.getOrCreate(kClipId).fields.loop_length = kLoopLength;
 		(void)(*model.output_structure.write(kTrackId));
 		model.settings.write()->clock_scale = 2;
 		model.settings.write()->sync_scaling.offset_from_bpm = -1; // one bar is 96 << 1 = 192 ticks
@@ -218,8 +218,8 @@ GridRig& render(GridRig& rig, AudioClipScene& scene, uint32_t now_ms) {
 }
 
 /// @brief The string id @p s, as an action carries it.
-constexpr uint16_t sid(deluge::l10n::String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(deluge::ui::l10n::TextId s) {
+	return std::to_underlying(s);
 }
 
 } // namespace
@@ -259,8 +259,8 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 				                                        .clear_automation = !clear_row,
 				                                        .clear_sequence_and_mpe = true});
 			}
-			expect(popup_of(r)).to_equal(clear_row ? sid(deluge::l10n::String::STRING_FOR_SAMPLE_CLEARED)
-			                                       : sid(deluge::l10n::String::STRING_FOR_CLIP_CLEARED));
+			expect(popup_of(r)).to_equal(clear_row ? sid(deluge::ui::l10n::TextId::SampleCleared)
+			                                       : sid(deluge::ui::l10n::TextId::ClipCleared));
 		}
 	});
 
@@ -325,7 +325,7 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 		AudioClipHost h;
 		AudioClipScene scene;
 		opened(scene, h);
-		h.model.clip_structure.getOrCreate(kClipId).loop_length = 4 * kLoopLength; // room to scroll a page right
+		h.model.clip_structure.getOrCreate(kClipId).fields.loop_length = 4 * kLoopLength; // room to scroll a page right
 		(void)text_notices();
 		// A page left of the start moves nothing, and shows the start: bar 1, beat 1, sub-beat 1.
 		(void)turn_horizontal(scene, -1);
@@ -339,7 +339,7 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 		AudioClipHost h;
 		AudioClipScene scene;
 		opened(scene, h);
-		h.model.clip_structure.getOrCreate(kClipId).loop_length = 4 * kLoopLength; // room to scroll a page right
+		h.model.clip_structure.getOrCreate(kClipId).fields.loop_length = 4 * kLoopLength; // room to scroll a page right
 		// A page left of the start moves nothing, so nothing is written.
 		(void)turn_horizontal(scene, -1);
 		expect(h.host.clip_writes.calls.size()).to_equal(size_t{0});
@@ -429,7 +429,7 @@ describe audio_clip_fakes("audio_clip::AudioClipScene over the ports' fakes", ${
 				peaks[static_cast<size_t>(x)] = {.min24 = bar->bottom, .max24 = bar->top, .valid = true};
 			}
 		}
-		const int16_t colour_offset = h.model.clip_structure.getOrCreate(kClipId).colour_offset;
+		const int16_t colour_offset = h.model.clip_structure.getOrCreate(kClipId).fields.colour_offset;
 		GridRig expected;
 		expected.begin_tick(0);
 		expected.frame.region(deluge::ui::gfx::grid::Rect{0, 0, 16, expected.frame.bounds().h}, [&](deluge::ui::widgets::grid::GridFrame& main) {
@@ -742,8 +742,8 @@ describe audio_clip_present("audio_clip::AudioClipScene's present members over t
 		expect(d->type_text.empty()).to_be_false();
 		expect(std::string{d->name}).to_equal(std::string{});
 		expect(std::string{d->info}).to_equal(std::string{"Section 1"});
-		h.model.clip_structure.getOrCreate(kClipId).name = "VERSE";
-		h.model.clip_structure.getOrCreate(kClipId).section = 2;
+		h.model.clip_structure.getOrCreate(kClipId).fields.name = "VERSE";
+		h.model.clip_structure.getOrCreate(kClipId).fields.section = 2;
 		expect(std::string{scene.present_name(text)->info}).to_equal(std::string{"3: VERSE"});
 	});
 
@@ -789,7 +789,7 @@ describe audio_clip_present("audio_clip::AudioClipScene's present members over t
 		AudioClipHost h;
 		AudioClipScene scene;
 		opened(scene, h);
-		h.model.clip_structure.getOrCreate(kClipId).colour_offset = 3;
+		h.model.clip_structure.getOrCreate(kClipId).fields.colour_offset = 3;
 		expect(scene.present_colour()).to_equal(Color::from_hue_pastel(3 * -8 / 3));
 	});
 

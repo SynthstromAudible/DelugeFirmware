@@ -30,7 +30,7 @@ struct Notice {
 	Kind kind = Kind::Text;
 	Severity severity = Severity::Info;
 	int16_t error_code = 0; // Kind::Error: static_cast<int16_t>(::Error)
-	uint16_t string_id = 0; // Text/Console with an l10n id (static_cast of l10n::String); 0 = none
+	uint16_t string_id = 0; // Text/Console with a text id (static_cast of ui::l10n::TextId) or a Message id; 0 = none
 	// Copied at the raise; NUL-terminated; 0-length = none. 48 bytes holds every computed popup
 	// the model raises today -- the longest sources are `etl::string<40>` messages
 	// ("Transpose Interval: \n<n> Semitones", "Can't control: \n<param name>"), so 40 + NUL fits

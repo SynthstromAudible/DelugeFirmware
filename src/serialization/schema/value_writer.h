@@ -3,8 +3,8 @@
 /// @file
 /// @brief A Writer that builds a Value tree.
 
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 import std.compat;
 

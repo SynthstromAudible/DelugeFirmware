@@ -23,8 +23,8 @@ namespace deluge::ui::scenes::menu {
 /// @brief The whole declarative menu tree, every root of `nodes::kAllRoots`, as JSON: the shape the website's
 ///        menu documentation reads (`website/src/data/generated/menu-tree.json`).
 ///
-/// Names and titles resolve through the built-in English table, set before the walk, so the output does not depend
-/// on the language a run was left in.
+/// Names and titles resolve through the locale in use, the built-in English one, which nothing in the dump changes,
+/// so every run writes the same language.
 /// @param out Replaced with the JSON, ending in one newline.
 /// @return false, with a message on stderr, when the node ids could not be assigned.
 bool dump_menu_tree(std::string& out);

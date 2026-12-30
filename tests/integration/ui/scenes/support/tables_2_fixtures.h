@@ -4,10 +4,8 @@
 /// @brief The fixtures and port-side predicates of the sound-root tables: a synth clip, a two-drum kit, and the
 ///        facts the spec needs to decide what to ask.
 
-#include "gui/l10n/language.h"
 #include "ports/menu_view_of.h"
 #include "support/held_gestures.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -43,6 +41,8 @@
 #include <set>
 #include <string>
 #include <vector>
+
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::spec::tables2 {
 
@@ -88,7 +88,8 @@ struct Rigged {
 
 /// Writes @p menu_value to the cable @p learn names through the app's sink, as the strength page writes it; a new
 /// cable takes its source's default polarity.
-inline bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget learn, int32_t menu_value) {
+inline bool seed_cable(const menu::MenuContext& ctx, deluge::instruments::classic::patch::CableTarget learn,
+                       int32_t menu_value) {
 	const std::optional<deluge::ui::scenes::bind::WriteRequest> request =
 	    menu::nodes::cable_request(ctx, learn, menu_value, PatchCable::getDefaultPolarity(learn.bottom_source()));
 	return request.has_value() && ctx.ports.writes->write(*request);
@@ -97,7 +98,6 @@ inline bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget 
 /// @brief The synth clip every shape/value example runs against.
 inline Rigged& fixture() {
 	static Rigged f = [] {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		Rigged r;
 		r.song = spec::make_synth_song();
 		r.ctx = spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false, false,

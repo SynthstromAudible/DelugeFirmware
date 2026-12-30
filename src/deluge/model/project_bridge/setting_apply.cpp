@@ -45,9 +45,9 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::bridge {
 
@@ -306,7 +306,8 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 			        : !deluge::instruments::classic::same_ranges(before, after, id);
 		if (rangesDiffer) {
 			// A copy: applying them writes the sound's record, which `after` may be
-			const std::vector<synth::SourceRange> wanted = deluge::instruments::classic::source_ranges(after, id);
+			const std::vector<instruments::classic::state::SourceRange> wanted =
+			    deluge::instruments::classic::source_ranges(after, id);
 			if (const Error error = applyRanges(sound, s, wanted); error != Error::NONE) {
 				const ::Sound::RecordWriter record = sound.writeRecord();
 				record.state() = deluge::instruments::classic::with_ranges(std::move(record.state()), id,
@@ -371,7 +372,7 @@ std::optional<deluge::instruments::classic::SoundState> stateWithSetting(const :
 		return instrument::with_loop_mode(sound.state(), id, mode);
 	}
 	// The ranges the slot plays are the runtime's, as the record holds them; their kind is the runtime's too.
-	const std::vector<synth::SourceRange> held = sound.sourceResources[s].heldRanges();
+	const std::vector<instruments::classic::state::SourceRange> held = sound.sourceResources[s].heldRanges();
 	const bool heldAreWavetable = sound.sourceResources[s].ranges.currentElementSize() == sizeof(MultiWaveTableRange);
 	return instrument::switch_source(sound.state(), id, instrument::parse_osc_type(value.str()), held,
 	                                 heldAreWavetable);

@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "processing/players/binding.h"
@@ -29,9 +27,10 @@
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
 #include "project/owner_key.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 import std.compat;
+import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 class ParamManager;
 class Sound;
@@ -102,7 +101,7 @@ public:
 	[[nodiscard]] int32_t patched(int32_t p) const override { return patched_.value(p); }
 	[[nodiscard]] int32_t depth(int32_t c) const override { return cables_.value(c); }
 	[[nodiscard]] uint8_t usable_cables() const override;
-	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] note_devices::arp::params::Values arp_values() const override;
 	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
 	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override;
 	[[nodiscard]] const synth::RoutedDestination* destination(int32_t p) const override;
@@ -113,7 +112,8 @@ public:
 	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
 		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
 	}
-	[[nodiscard]] uint8_t cable_index(PatchSource source, synth::CableTarget target) const override;
+	[[nodiscard]] uint8_t cable_index(PatchSource source,
+	                                  instruments::classic::patch::CableTarget target) const override;
 	[[nodiscard]] const ExpressionParamSet* expression() const override;
 	/// @brief The compiled routing of the cables it plays, held while bound.
 	[[nodiscard]] const modulation::CompiledRouting* routing() const { return routing_; }
@@ -151,7 +151,7 @@ private:
 	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
 	PlayedSet<modulation::params::kNumParams> patched_;
 	PlayedSet<kMaxNumPatchCables> cables_;
-	PlayedSet<arp::kParamCount> arp_;
+	PlayedSet<note_devices::arp::params::kParamCount> arp_;
 	const modulation::CompiledRouting* routing_{};
 	Sound* owner_{};
 	LaneEngine engine_;
@@ -184,7 +184,7 @@ public:
 	[[nodiscard]] int32_t patched(int32_t /*p*/) const override { return 0; }
 	[[nodiscard]] int32_t depth(int32_t /*c*/) const override { return 0; }
 	[[nodiscard]] uint8_t usable_cables() const override { return 0; }
-	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] note_devices::arp::params::Values arp_values() const override;
 	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
 	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override { return nullptr; }
 	[[nodiscard]] const synth::RoutedDestination* destination(int32_t /*p*/) const override { return nullptr; }
@@ -195,7 +195,8 @@ public:
 	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
 		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
 	}
-	[[nodiscard]] uint8_t cable_index(PatchSource /*source*/, synth::CableTarget /*target*/) const override {
+	[[nodiscard]] uint8_t cable_index(PatchSource /*source*/,
+	                                  instruments::classic::patch::CableTarget /*target*/) const override {
 		return 255;
 	}
 	[[nodiscard]] const ExpressionParamSet* expression() const override;
@@ -228,7 +229,7 @@ public:
 	/// @brief Its played values, kept across a rebind.
 	struct Kept {
 		Cursors<modulation::params::kMaxNumUnpatchedParams> unpatched;
-		Cursors<arp::kParamCount> arp;
+		Cursors<note_devices::arp::params::kParamCount> arp;
 	};
 	[[nodiscard]] Kept kept() const { return {unpatched_.cursors(), arp_.cursors()}; }
 	/// @brief [render] After a rebind that must not change what plays (the audio take loop's next take): each lane
@@ -240,7 +241,7 @@ private:
 	Output* owner_{};
 	Bound<TrackSources> sources_;
 	PlayedSet<modulation::params::kMaxNumUnpatchedParams> unpatched_;
-	PlayedSet<arp::kParamCount> arp_;
+	PlayedSet<note_devices::arp::params::kParamCount> arp_;
 	LaneEngine engine_;
 	/// The sets the engine steps, in the order a manager stepped its collections.
 	[[nodiscard]] std::array<PlayedSetCore*, 2> sets() { return {&unpatched_, &arp_}; }

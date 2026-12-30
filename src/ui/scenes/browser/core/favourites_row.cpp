@@ -1,6 +1,5 @@
 #include "ui/scenes/browser/core/favourites_row.h"
 
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -10,6 +9,7 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::browser {
 
@@ -163,7 +163,7 @@ FavouritesRow::Press FavouritesRow::press(uint8_t position, bool shift, std::str
 	case bind::FavouritesBank::Loading:
 		return std::monostate{};
 	case bind::FavouritesBank::Unavailable:
-		return Refused{.popup = deluge::l10n::String::STRING_FOR_SD_CARD_ERROR};
+		return Refused{.popup = deluge::ui::l10n::TextId::SdCardError};
 	case bind::FavouritesBank::Loaded:
 		break;
 	}
@@ -183,7 +183,7 @@ FavouritesRow::Press FavouritesRow::press(uint8_t position, bool shift, std::str
 	std::string path = bank().recall(position);
 	mutated();
 	if (path.empty()) {
-		return Refused{.popup = deluge::l10n::String::STRING_FOR_FAVOURITES_EMPTY};
+		return Refused{.popup = deluge::ui::l10n::TextId::FavouritesEmpty};
 	}
 	return Recall{.path = std::move(path)};
 }
@@ -193,9 +193,9 @@ void FavouritesRow::select_bank(uint8_t bank_index) {
 	mutated();
 }
 
-std::optional<deluge::l10n::String> FavouritesRow::recolour(int32_t delta) {
+std::optional<deluge::ui::l10n::TextId> FavouritesRow::recolour(int32_t delta) {
 	if (bank().bank_state() == bind::FavouritesBank::Unavailable) {
-		return deluge::l10n::String::STRING_FOR_SD_CARD_ERROR;
+		return deluge::ui::l10n::TextId::SdCardError;
 	}
 	if (const std::optional<uint8_t> current = bank().current_favourite()) {
 		bank().change_colour(*current, delta);

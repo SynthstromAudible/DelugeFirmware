@@ -3,8 +3,6 @@
 ///        and the held notes' encoders ask of the model.
 
 #include "base/error.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/keyboard_state.h"
@@ -13,7 +11,6 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -58,6 +55,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.l10n;
+import deluge.serialization.value;
 
 using deluge::ui::gfx::Color;
 
@@ -831,9 +830,9 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 			return popups.seen();
 		};
 		expect(said(bind::RowSweep::Deleted)).to_equal(std::vector<std::string>{
-		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS)});
+		    std::string{"popup: "} + deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::DeletedUnusedRows)});
 		expect(said(bind::RowSweep::NoNotes)).to_equal(std::vector<std::string>{
-		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES)});
+		    std::string{"popup: "} + deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::AtLeastOneRowNeedsToHaveNotes)});
 		expect(said(bind::RowSweep::NotAKit)).to_equal(std::vector<std::string>{});
 	});
 

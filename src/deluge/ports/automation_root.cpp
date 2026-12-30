@@ -43,13 +43,13 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "storage/load/randomize_drums.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/root_kinds.h"
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ports {
 namespace {
@@ -72,7 +72,7 @@ bool cable_held(::Clip& clip, int32_t index) {
 		return false;
 	}
 	PatchSource source{};
-	deluge::synth::CableTarget destination{};
+	deluge::instruments::classic::patch::CableTarget destination{};
 	PatchCableSet::dissectParamId(index, &destination, &source);
 	return deluge::edits::cables::index_in(set->cableList(), source, destination).has_value();
 }

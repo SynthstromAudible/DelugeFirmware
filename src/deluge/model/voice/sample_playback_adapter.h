@@ -16,11 +16,12 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"                         // LoopType / MarkerType
+#include "definitions_cxx.hpp"                         // MarkerType
 #include "synth/sources/sample/sample_playback_port.h" // synth::SamplePlaybackPort
 #include "synth/voice/sound_config.h"                  // synth::SourceConfig
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 class Sample;
 class VoiceSample;
@@ -53,7 +54,7 @@ public:
 	/// React to a sample zone/marker change. Returns false if this source is now out of bounds and should be
 	/// unassigned.
 	bool zoneChanged(VoiceSamplePlaybackGuide* guide, Sample* sample, bool reversed, MarkerType markerType,
-	                 LoopType loopingType, int32_t priorityRating);
+	                 deluge::dsp::fixed::sample_read::LoopType loopingType, int32_t priorityRating);
 
 	/// The wrapped low-level reader, or nullptr if none is held (GUI play-cursor read-out + the clone below).
 	[[nodiscard]] VoiceSample* voiceSample() const { return voiceSample_; }
@@ -71,7 +72,7 @@ public:
 	[[nodiscard]] bool pitch_and_speed_independent() const override;
 	[[nodiscard]] int32_t time_stretch_amount() const override;
 	[[nodiscard]] uint32_t sequence_sync_length_ticks() const override;
-	[[nodiscard]] LoopType looping_type() const override;
+	[[nodiscard]] deluge::dsp::fixed::sample_read::LoopType looping_type() const override;
 	[[nodiscard]] LoopPoints loop_points() const override;
 	[[nodiscard]] uint64_t time_per_internal_tick_big() const override;
 	[[nodiscard]] int64_t synced_num_samples_in() const override;
@@ -80,6 +81,7 @@ public:
 	[[nodiscard]] int32_t interpolation_buffer_size(uint32_t phaseIncrement) const override;
 	[[nodiscard]] uint32_t pending_samples_late() const override;
 	[[nodiscard]] bool done_first_render_yet() const override;
+	[[nodiscard]] float play_fraction() const override;
 	/// Solicits (or restarts in place) the pooled VoiceSample and sets up its clusters for initial play. Returns false
 	/// only on a hard failure that should silence the whole Voice; true otherwise (including an unplayable sample and
 	/// a late start).
@@ -89,10 +91,11 @@ public:
 	[[nodiscard]] int32_t bytes_per_frame() const override;
 	LateStartOutcome attempt_late_start(int64_t rawSamplesLate, int32_t numSamples) override;
 	bool possibly_set_up_cache(int32_t phaseIncrement, int32_t timeStretchRatio, int32_t priorityRating,
-	                           LoopType loopingType) override;
-	bool render(deluge::dsp::Q<31>* buffer, int32_t numSamples, LoopType loopingType, int32_t phaseIncrement,
-	            int32_t timeStretchRatio, deluge::dsp::Q<31> sourceAmplitude, deluge::dsp::Q<31> amplitudeIncrement,
-	            int32_t interpolationBufferSize, int32_t priorityRating) override;
+	                           deluge::dsp::fixed::sample_read::LoopType loopingType) override;
+	bool render(deluge::dsp::Q<31>* buffer, int32_t numSamples, deluge::dsp::fixed::sample_read::LoopType loopingType,
+	            int32_t phaseIncrement, int32_t timeStretchRatio, deluge::dsp::Q<31> sourceAmplitude,
+	            deluge::dsp::Q<31> amplitudeIncrement, int32_t interpolationBufferSize,
+	            int32_t priorityRating) override;
 
 private:
 	VoiceSample* voiceSample_ = nullptr;

@@ -35,10 +35,10 @@ deps = ["dsp_core", "dsp_vector", "dsp_drivers", "argon", "numeric", "contract"]
 private_deps = ["neon"]
 link_deps = ["dsp_closure"]
 
-# The DX7's operators in assembly, for the device's processor.
+# The DX7's operators and the amp model's layers in assembly, for the device's processor.
 [library.dsp_fixed.when.arm_kernels.on]
-sources = ["fixed/dx7/neon_fm_kernel.s"]
-defines = ["DELUGE_DX7_NEON_KERNEL=neon_fm_kernel"]
+sources = ["fixed/dx7/neon_fm_kernel.s", "fixed/amp_model/lite_kernel.s", "fixed/amp_model/full_kernel.s"]
+defines = ["DELUGE_DX7_NEON_KERNEL=neon_fm_kernel", "DELUGE_AMP_MODEL_NEON"]
 
 # For processors that can multiply and add with one rounding.
 [library.dsp_fp_fma]

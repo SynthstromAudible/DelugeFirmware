@@ -115,8 +115,7 @@ describe played_set_follow(
 		        deluge::test::make_current(f.song);
 		        const ParamAddress clip{.owner = OwnerId::clip(f.clip->id())};
 		        for (const uint8_t cc : {uint8_t{106}, uint8_t{119}}) {
-			        expect(deluge::edits::midi_ccs::ensure(*f.song, clip, cc, deluge::edits::midi_ccs::Record::No)
-					           .has_value())
+			        expect(deluge::edits::midi_ccs::ensure(*f.song, clip, cc, deluge::edits::midi_ccs::Record::No))
 			            .to_equal(true);
 		        }
 		        MIDIParamCollection& ccs = *f.clip->paramManager.getMIDIParamCollection();

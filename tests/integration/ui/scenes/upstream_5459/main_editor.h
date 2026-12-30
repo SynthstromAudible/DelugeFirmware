@@ -7,7 +7,6 @@
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -41,6 +40,8 @@
 
 #include "support/automation_steps.h"
 
+import deluge.instruments.classic.params;
+
 namespace deluge::ui::test::upstream_5459 {
 
 namespace am = deluge::ui::test::automation;
@@ -49,7 +50,7 @@ namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
 namespace sa = deluge::ui::scenes::automation;
 namespace mp = deluge::modulation::params;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 using am::RootRun;
 using automation_steps::K;
 using automation_steps::Steps;

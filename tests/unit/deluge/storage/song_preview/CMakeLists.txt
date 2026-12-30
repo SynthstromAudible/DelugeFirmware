@@ -26,9 +26,12 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     deluge_base_text # the deserializers' hex fields
     deluge_ui_gfx_grid
     deluge_ui_gfx_oled
+    deluge_instruments_classic_public
     deluge_music
     deluge_midi
     deluge_dsp_fp
+    deluge_synth_voice # the audio engine's header
+    deluge_note_devices_arp # the param sets' headers
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

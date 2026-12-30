@@ -42,14 +42,20 @@
 
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/shift_clip.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "storage/audio/audio_file_manager.h"
 
 #include <algorithm>
@@ -158,14 +164,28 @@ uint32_t claimByteFor(const Sample& sample, int64_t startFrame) {
 	return sample.audioDataStartPosBytes + static_cast<uint32_t>(frame) * sample.numChannels * sample.byteDepth;
 }
 
+/// Seeds @p clip's file and markers through its record, which an undo puts them back from, as a load leaves them.
+void seedRecord(AudioClip& clip, uint64_t end) {
+	const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load};
+	clip.setSampleFilePath(clip.sampleHolder.filePath.c_str());
+	clip.setSampleStartPos(0);
+	clip.setSampleEndPos(end);
+}
+
+/// The clip's step-opened edit of @p edit: undone and redone through the history, as a person's BACK does.
+Error applyInStep(deluge::edits::ReversibleEdit& edit, ActionType type) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	return deluge::edits::apply(ctx, edit,
+	                            deluge::edits::StepOpening{.type = type, .addition = ActionAddition::NOT_ALLOWED});
+}
+
 void checkTrim() {
 	AudioClip* clip = makePlayingAudioClip("SAMPLES/CLIPS/ACSTRIM.WAV");
 	if (clip == nullptr) {
 		return;
 	}
 	const auto& sample = *static_cast<Sample*>(clip->sampleHolder.audioFile);
-	clip->setSampleStartPos(0);
-	clip->setSampleEndPos(sample.lengthInSamples);
+	seedRecord(*clip, sample.lengthInSamples);
 	clip->sampleHolder.claimClusterReasons(false, CLUSTER_ENQUEUE);
 	const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*clip);
 	if (!address) {
@@ -173,27 +193,85 @@ void checkTrim() {
 		return;
 	}
 	constexpr uint64_t kTrimmedStart = 20000;
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	actionLogger.deleteAllLogs();
 	deluge::edits::SetAudioClipLength trim{
 	    *address, static_cast<uint32_t>(clip->loopLength()),
 	    deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::START, .pos = kTrimmedStart}};
-	auto undo = trim.apply(ctx);
+	if (applyInStep(trim, ActionType::CLIP_LENGTH_DECREASE) != Error::NONE) {
+		g_report.fail("ACS-TRIM the trim was refused");
+		return;
+	}
 	const uint32_t trimmed = clip->sampleHolder.claimedStartByte();
 	std::printf("ACS-TRIM start=%llu claimed=%u want=%u\n",
 	            static_cast<unsigned long long>(clip->sampleHolder.startPos), trimmed,
 	            claimByteFor(sample, kTrimmedStart));
 	report("ACS-TRIM", clip->sampleHolder.startPos == kTrimmedStart && trimmed == claimByteFor(sample, kTrimmedStart),
 	       "the trim claimed the clusters from the new start");
-	if (!undo || *undo == nullptr) {
-		g_report.fail("ACS-TRIM the trim left no inverse");
-		return;
-	}
-	(void)(*undo)->apply(ctx);
+	const bool undone = actionLogger.revert(BEFORE, false, false);
 	const uint32_t back = clip->sampleHolder.claimedStartByte();
 	std::printf("ACS-TRIM-UNDO start=%llu claimed=%u want=%u\n",
 	            static_cast<unsigned long long>(clip->sampleHolder.startPos), back, claimByteFor(sample, 0));
-	report("ACS-TRIM-UNDO", clip->sampleHolder.startPos == 0 && back == claimByteFor(sample, 0),
-	       "the trim's undo claimed the clusters from the old start");
+	report("ACS-TRIM-UNDO",
+	       undone && clip->sampleHolder.startPos == 0 && back == claimByteFor(sample, 0)
+	           && clip->sampleHolder.audioFile == &sample,
+	       "the trim's undo claimed the clusters from the old start, the sample kept");
+	actionLogger.deleteAllLogs();
+}
+
+void checkShiftPlaying() {
+	AudioClip* clip = makePlayingAudioClip("SAMPLES/CLIPS/ACSSHIFT.WAV");
+	if (clip == nullptr) {
+		return;
+	}
+	const auto& sample = *static_cast<Sample*>(clip->sampleHolder.audioFile);
+	seedRecord(*clip, sample.lengthInSamples / 2);
+	clip->sampleHolder.claimClusterReasons(false, CLUSTER_ENQUEUE);
+	const std::optional<deluge::project::ClipAddress> address = deluge::edits::clipAddressFor(*clip);
+	if (!address) {
+		g_report.fail("SETUP the audio clip has no address");
+		return;
+	}
+	clip->activeIfNoSolo = true;
+	currentSong->setCurrentClip(clip); // a shift is the open clip's
+	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
+	if (!playbackHandler.isEitherClockActive() || !currentSong->isClipActive(clip)) {
+		g_report.fail("SETUP the audio clip is not playing");
+		playbackHandler.endPlayback();
+		return;
+	}
+	if (clip->voiceSample == nullptr) {
+		// The render's voice: starting playback let it go, and the render takes one up again on its next tick
+		clip->voiceSample = AudioEngine::solicitVoiceSample();
+	}
+	actionLogger.deleteAllLogs();
+	deluge::edits::ShiftClip shift{*address, -static_cast<int32_t>(clip->loopLength() / 4), true, true};
+	(void)applyInStep(shift, ActionType::CLIP_HORIZONTAL_SHIFT);
+	const uint64_t shifted = clip->sampleHolder.startPos;
+	const bool shifted_plays = clip->voiceSample != nullptr;
+	std::printf("ACS-SHIFT start=%llu voice=%d\n", static_cast<unsigned long long>(shifted), shifted_plays ? 1 : 0);
+	const bool undone = actionLogger.revert(BEFORE, false, false);
+	std::printf("ACS-SHIFT-UNDO shifted=%llu start=%llu claimed=%u want=%u voice=%d\n",
+	            static_cast<unsigned long long>(shifted), static_cast<unsigned long long>(clip->sampleHolder.startPos),
+	            clip->sampleHolder.claimedStartByte(), claimByteFor(sample, 0), clip->voiceSample != nullptr ? 1 : 0);
+	report("ACS-SHIFT", shift.shifted() && shifted_plays, "the shift moved the markers and played on");
+	report("ACS-SHIFT-UNDO",
+	       shift.shifted() && shifted != 0 && undone && clip->sampleHolder.startPos == 0
+	           && clip->sampleHolder.claimedStartByte() == claimByteFor(sample, 0) && clip->voiceSample != nullptr
+	           && clip->sampleHolder.audioFile == &sample,
+	       "the shift's undo put the markers back, claimed from the old start, and played on");
+	const bool redone = actionLogger.revert(AFTER, false, false);
+	const auto shifted_back = static_cast<int64_t>(shifted);
+	std::printf("ACS-SHIFT-REDO start=%llu claimed=%u want=%u voice=%d\n",
+	            static_cast<unsigned long long>(clip->sampleHolder.startPos), clip->sampleHolder.claimedStartByte(),
+	            claimByteFor(sample, shifted_back), clip->voiceSample != nullptr ? 1 : 0);
+	report("ACS-SHIFT-REDO",
+	       redone && clip->sampleHolder.startPos == shifted
+	           && clip->sampleHolder.claimedStartByte() == claimByteFor(sample, shifted_back)
+	           && clip->voiceSample != nullptr,
+	       "the shift's redo moved the markers again, claimed from the new start, and played on");
+	playbackHandler.endPlayback();
+	currentSong->setCurrentClip(nullptr);
+	actionLogger.deleteAllLogs();
 }
 
 } // namespace
@@ -203,6 +281,7 @@ void deluge_scenario_audio_clip_sample_drop_begin(void) {
 	checkPair();
 	checkOrphan();
 	checkTrim();
+	checkShiftPlaying();
 	g_report.printResult();
 	std::fflush(stdout);
 }

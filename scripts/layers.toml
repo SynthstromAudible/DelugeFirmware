@@ -55,7 +55,7 @@ path = "effects"
 clean = true
 
 [[directory]]
-path = "arp"
+path = "note_devices"
 
 [[directory]]
 path = "app"
@@ -74,10 +74,6 @@ path = "instruments"
 
 [[directory]]
 path = "midi"
-clean = true
-
-[[directory]]
-path = "control"
 clean = true
 
 [[directory]]
@@ -113,7 +109,7 @@ name = "base"
 root = "src/base"
 prefix = "base/"
 may_include = [
-    "board_config.h", "deluge_base_contract.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/audio_io.h",
+    "board_config.h", "deluge_base_contract.h", "libdeluge/abi.h", "libdeluge/audio_io.h", "libdeluge/events.h",
     "libdeluge/system.h", "libdeluge/tier.h", "libdeluge/trace.h",
 ]
 system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
@@ -149,8 +145,8 @@ name = "plugin-types"
 root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
-# a menu number is a Q31 word times its steps
-may_include = ["base/numeric/"]
+# a menu number is a Q31 word times its steps; an Integer setting's stored text
+may_include = ["base/numeric/", "base/text/"]
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
 # headers.
@@ -181,6 +177,8 @@ may_include = [
     "serialization/",
     # an integer type's limits as constants
     "base/numeric/",
+    # a parameter's id and a sync word as text
+    "base/text/",
 ]
 # The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
@@ -213,11 +211,13 @@ may_include = [
     "serialization/",
 ]
 
-# The arpeggiator's params: one table for every arp's owner, and the values an arp plays by.
+# The arpeggiator's public params: one table for every arp's owner, the values an arp plays by, and its param element's
+# names.
 [[library]]
-name = "arp"
-root = "src/arp"
-prefix = "arp/"
+name = "note-devices-arp"
+root = "src/note_devices/arp"
+prefix = "note_devices/arp/"
+clean = true
 may_include = [
     "plugin/types/",
 ]
@@ -254,12 +254,7 @@ clean = true
 may_include = [
     "plugin/",
     "effects/",
-    "host/chains/",
     "serialization/",
-    # the synth's words, which the instrument saves by name
-    "synth/types/",
-    "synth/modulation/patch_source.h",
-    "synth/modulation/cable.h",
     # the synth's config, which the instrument derives from its state (the instrument is the synth's plugin)
     "synth/voice/sound_config.h",
     "synth/voice/unison.h",
@@ -268,21 +263,30 @@ may_include = [
     # (`deluge.dsp.fixed.filter`'s `:filter_modes`)
     "base/numeric/",
     "dsp/fixed/filter.cppm",
-    # the components' states, which the instrument's state is composed of
-    "synth/sources/source_state.h",
-    "synth/sources/input/input_channel.h",
-    "synth/engines/engine_state.h",
+    # the DSP core's numbers the sources' states hold
+    "dsp/core.cppm",
     "synth/engines/engine_table.h",
     "synth/table_rows.h",
-    "synth/modulation/lfo_state.h",
-    "synth/modulation/envelope_state.h",
-    "synth/voice/voicing_state.h",
     # the voice seam, whose instrument side the pool is
-    "synth/voice/voice_host.h",
+    "synth/voice.cppm",
     # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
     "synth/voice/block_values.h",
-    "synth/voice/host_block.h",
+    # the numbers its records write as text
+    "base/text/",
 ]
+
+# The rows of the runtime's param collections, by kind and index: the instrument's public params and the global
+# effectable's table.
+[[library]]
+name = "host-params"
+root = "src/host/params"
+prefix = "host/params/"
+clean = true
+may_include = [
+    "host/chains/",
+    "plugin/types/",
+]
+modules = ["deluge.instruments.classic.params"]
 
 [[library]]
 name = "host-chains"
@@ -304,12 +308,29 @@ may_include = [
 ]
 
 [[library]]
+name = "host-memory"
+root = "src/host/memory"
+prefix = "host/memory/"
+clean = true
+may_include = [
+    "base/contract/",
+    # the block pools
+    "base/containers/",
+    "base/function_ref.h",
+    "plugin/types/",
+    # the host's memory service implements the plugin contract's interface
+    "plugin/memory_service.h",
+]
+
+[[library]]
 name = "serialization"
 root = "src/serialization"
 prefix = "serialization/"
 clean = true
 may_include = [
     "base/contract/",
+    # a JSON integer's and a version's digits
+    "base/text/",
 ]
 
 [[library]]
@@ -350,6 +371,8 @@ may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",
     "plugin/types/display_mapping.h",
+    # a length's count
+    "base/text/",
 ]
 
 [[library]]
@@ -392,7 +415,7 @@ root = "src/project"
 prefix = "project/"
 may_include = [
     "plugin/types/",
-    "arp/",
+    "note_devices/arp/",
     # an engine's state, held without naming its type (a record owns its instrument's state)
     "plugin/state_handle.h",
     "plugin/plugin.h",
@@ -409,11 +432,12 @@ may_include = [
     "base/text/",
 ]
 
-# What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
+# The host's MIDI runtime: what a received control does, over the MIDI library's message and the project's target
+# types.
 [[library]]
-name = "control"
-root = "src/control"
-prefix = "control/"
+name = "host-midi"
+root = "src/host/midi"
+prefix = "host/midi/"
 clean = true
 may_include = [
     "midi/",
@@ -421,15 +445,37 @@ may_include = [
     "base/function_ref.h",
 ]
 
-# The float instrument: behind the instrument boundary, over the float voice pool, its engine rows and the float DSP
-# library.
+# The modern instrument: its public state (its structure, which its render tier and its glue both read) and its glue
+# (the instrument behind the plugin interface, its codec: the state's save and load, and its drawings).
 [[library]]
-name = "instruments-float"
-root = "src/instruments/float"
-prefix = "instruments/float/"
+name = "instruments-modern"
+root = "src/instruments/modern"
+prefix = "instruments/modern/"
 clean = true
-may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
-# Its generator is handed the CLAP host.
+may_include = [
+    "plugin/types/",
+    "effects/slot_state.h",
+    "instruments/modern/audio/",
+    # the glue
+    "base/",
+    "effects/kinds/kinds.h",
+    "dsp/",
+    "plugin/plugin.h",
+    "plugin/instrument.h",
+    "plugin/events.h",
+    "plugin/clap/effect_host.h",
+    "effects/slot_chain.h",
+    "serialization/",
+]
+
+# The modern instrument's render tier: the matrix, then the voice pool, the rows and the layers.
+[[library]]
+name = "instruments-modern-audio"
+root = "src/instruments/modern/audio"
+prefix = "instruments/modern/audio/"
+clean = true
+may_include = ["plugin/types/", "plugin/events.h", "dsp/", "base/", "effects/", "instruments/modern/state.cppm"]
+# The generation builds its layers' effect slots for the CLAP host it is handed.
 system = ["clap/host.h"]
 
 [[library]]
@@ -450,12 +496,13 @@ root = "src/ui/scenes/bind"
 prefix = "ui/scenes/bind/"
 may_include = [
     "project/",
-    "arp/",
+    "note_devices/arp/",
     "ui/controls/",
     "plugin/",
     "instruments/classic/",
     "effects/",
     "host/chains/",
+    "host/params/",
     "serialization/",
     "midi/device_id.cppm",
     "music/",
@@ -466,9 +513,10 @@ may_include = [
     "base/containers/",
     # caseless file names
     "base/text/",
-    "gui/l10n/setting_names.h",
-    "gui/l10n/strings.h",
+    "ui/scenes/services/setting_names.h",
 ]
+# The string ids a node and a target name (ui-l10n's generated id module).
+modules = ["deluge.ui.l10n.id"]
 
 # The strings the UI shows (deluge.ui.l10n): the ids, the catalogs and the locale in use. The tables' SDRAM placement
 # is its one include.
@@ -560,6 +608,47 @@ files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,uti
 pattern = '^(gui/|hid/)'
 reason = "the model and the engine raise notifications; they do not include the UI"
 
+# synth's contracts, what every instrument's code implements: they reach only the standard library, dsp, base and the
+# plugin types. The directory becomes a library when classic's and modern's code has left it. The layers judge a module
+# file X.cppm as X/X.cppm, so the contracts' own units are named so here.
+[[rule]]
+name = "synth-contracts-clean"
+files = ["src/synth/source.cppm", "src/synth/engine.cppm", "src/synth/voice.cppm", "src/synth/voice/*.cppm"]
+pattern = '^(?!dsp/|base/|plugin/types/|synth/(source/source|engine/engine|voice/voice)\.cppm|synth/voice/(clock/clock|host/host|block/block)\.cppm)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+transitive = true
+reason = "synth's contracts name no backend, no instrument and nothing of the app"
+
+[[rule]]
+name = "instruments-modern-audio-no-serialization"
+files = ["src/instruments/modern/audio/**"]
+pattern = '^serialization/'
+# Direct includes only: the state and the effects reach serialization by design, until a render snapshot exists.
+transitive = false
+reason = "the render tier reads the state, it never saves or loads it: a row's save and load are the instrument's codec"
+
+# serialization's modules are the stable core. The legacy readers (the XML parser, the tree helpers, the whole-document
+# JSON parse and write, the Value reader, writer and codec) are headers save-format steps B and C delete, so no unit of
+# the core names them, directly or through another header. The bridge files are the legacy tree form itself, and the
+# walk's Value-form plugin read (removed by C), in the two units that hold it.
+[[rule]]
+name = "serialization-modules-no-legacy"
+files = ["src/serialization/*.cppm", "src/serialization/{value,schema,json,version}/**"]
+exclude = [
+    "src/serialization/schema/value_{reader,writer}.{h,cpp}",
+    "src/serialization/schema/value_codec.h",
+    "src/serialization/schema/{traversal,plugin_node}.cpp",
+]
+pattern = '^serialization/(parse_xml|tree|parse_json|write_json|schema/value_(reader|writer|codec))\.h$'
+transitive = true
+reason = "the stable core never names what the save format's B and C delete"
+
+[[rule]]
+name = "serialization-walk-tree-form-only"
+files = ["src/serialization/schema/{traversal,plugin_node}.cpp"]
+pattern = '^serialization/(parse_xml|tree|parse_json|write_json|schema/value_(writer|codec))\.h$'
+transitive = true
+reason = "the walk keeps only the Value reader, for the tree-form plugin read that C removes"
+
 [[rule]]
 name = "notify-is-leaf"
 files = ["src/base/notify/**"]
@@ -605,7 +694,7 @@ reason = "the shell knows no model: it includes the toolkit, gfx, notify, midi i
 [[rule]]
 name = "scenes-includes-outside"
 files = ["src/ui/scenes/**"]
-pattern = '^(?!ui/|base/|libdeluge/|midi/|io/|model/|modulation/|playback/|processing/|storage/|gui/l10n/|effects/|host/chains/|instruments/|synth/modulation/|plugin/|serialization/|project/|music/|arp/)(?:.*/)'
+pattern = '^(?!ui/|base/|libdeluge/|midi/|io/|model/|modulation/|playback/|processing/|storage/|effects/|host/chains/|host/params/|instruments/|synth/modulation/|plugin/|serialization/|project/|music/|note_devices/arp/)(?:.*/)'
 reason = "the scenes include the UI stack, the model and its ports, never the legacy UI or the app's internals"
 
 [[rule]]
@@ -624,7 +713,7 @@ reason = "no scene builds a model stack"
 [[rule]]
 name = "scenes-includes-gui"
 files = ["src/ui/scenes/**"]
-pattern = '^(gui/(?!l10n/)|hid/)'
+pattern = '^(gui/|hid/)'
 reason = "the scenes draw through the toolkit, never the legacy gui or hid"
 
 [[rule]]
@@ -656,7 +745,8 @@ reason = "the application reaches the hardware only through libdeluge"
 [[rule]]
 name = "synth-boundary"
 files = ["src/synth/**"]
-pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project|instruments)/'
+# The instrument's public modules are the synth's words until its code moves into the instrument.
+pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/(types|state|patch)(\.cppm$|/))'
 allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
@@ -670,23 +760,64 @@ name = "synth-no-definitions"
 files = ["src/synth/**"]
 pattern = '^definitions_cxx\.hpp$'
 transitive = true
-reason = "the synth's words are its own (synth/types, synth/modulation/patch_source.h); definitions_cxx.hpp re-exports them to the app"
+reason = "the synth's words are the instrument's public modules (deluge.instruments.classic.types, deluge.instruments.classic.patch); definitions_cxx.hpp re-exports them to the app"
 
-# Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace, so
-# scripts/tasks/placement.py turns each entry into mangled-name linker patterns in
-# src/platform/device/linker/sdram_sections.x's placement blocks, and tools/check_placement.py fails the build when
-# the boot, the audio or streaming tier or an interrupt reaches the placed code by a direct call. min_text, min_data
-# and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link. match =
-# "defined" takes only what the namespace defines, not the templates instantiated over its types elsewhere (std::'s
-# over serialization::Value, which the audio tier's card mount destroys) nor legacy methods that take them. It takes
-# the namespace's vtables too, and check_placement's vtable rule reads only SRAM's: a virtual call from a hot root
-# into such a class (the walk's Reader and Writer) would go unseen, so a defined entry's classes are for load and save
-# alone, and one the audio or streaming tier calls through stays out of its namespace's entry.
+[[rule]]
+name = "classic-public-no-runtime"
+files = [
+    "src/instruments/classic/types.cppm",
+    "src/instruments/classic/types/**",
+    "src/instruments/classic/state.cppm",
+    "src/instruments/classic/state/**",
+    "src/instruments/classic/params.cppm",
+    "src/instruments/classic/patch.cppm",
+    "src/instruments/classic/patch/**",
+]
+# The allowlist, over what each file names directly: the plugin types, the effects' param rows, the modules' own
+# partitions and the dsp core's numbers. Modules are judged as their directories (X.cppm as X/X.cppm);
+# classic-public-reaches-no-runtime is the transitive guard over everything they reach.
+pattern = '^(?!plugin/types/|effects/param_row\.h$|effects/params\.h$|effects/param_fragment\.h$|instruments/classic/(types|state|patch)/|instruments/classic/params/params\.cppm$|dsp/core/)'
+transitive = false
+reason = "classic's public modules, which the host, the UI and the save format import, name no runtime: only the plugin types, the effects' param rows, their own partitions and the dsp core's numbers"
+
+[[rule]]
+name = "classic-public-reaches-no-runtime"
+files = [
+    "src/instruments/classic/types.cppm",
+    "src/instruments/classic/types/**",
+    "src/instruments/classic/state.cppm",
+    "src/instruments/classic/state/**",
+    "src/instruments/classic/params.cppm",
+    "src/instruments/classic/patch.cppm",
+    "src/instruments/classic/patch/**",
+]
+pattern = '^(synth/|modulation/|processing/|model/|playback/|storage/|gui/|hid/|io/|util/|memory/|host/|project/|ui/|definitions_cxx|instruments/(?!classic/(types|state|params|patch)/))'
+transitive = true
+reason = "nothing classic's public modules reach, directly or through another header or module, is the synth, the legacy runtime, the host, the project model or the UI"
+
+[[rule]]
+name = "no-legacy-param-numbering"
+files = ["src/ui/**", "src/project/**", "src/host/**", "src/instruments/**"]
+pattern = '^modulation/params/param\.h$'
+reason = "the legacy runtime's param numbering stays in the legacy runtime; the rest names params by classic's typed ids"
+
+# Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace (or the
+# entry's `namespace`, where a path component is a C++ keyword), so scripts/tasks/placement.py turns each entry into
+# mangled-name linker patterns in src/platform/device/linker/sdram_sections.x's placement blocks, and
+# tools/check_placement.py fails the build when the boot, the audio or streaming tier or an interrupt reaches the placed
+# code by a direct call. min_text, min_data and min_bss are the sizes the link must find, so a rename that stops a
+# pattern matching fails the link. match = "defined" takes only what the namespace defines, not the templates
+# instantiated over its types elsewhere (std::'s over serialization::Value, which the audio tier's card mount destroys)
+# nor legacy methods that take them. It takes the namespace's vtables too, and check_placement's vtable rule reads only
+# SRAM's: a virtual call from a hot root into such a class (the walk's Reader and Writer) would go unseen, so a defined
+# entry's classes are for load and save alone, and one the audio or streaming tier calls through stays out of its
+# namespace's entry.
 
 [[placement]]
-path = "src/arp"
+path = "src/note_devices/arp"
+namespace = "deluge::note_devices::arp::params"
 memory = "sdram"
-reason = "the arp's param table, read when an arp's set is made, loaded or saved; the engine reads the set's words"
+reason = "the arp's param table, read when an arp's set is made, loaded or saved; the engine reads the set's words. Only its params namespace: the arp's runtime stays in SRAM when it joins this directory"
 min_data = 512
 
 [[placement]]
@@ -731,6 +862,17 @@ match = "defined"
 reason = "an effect chain's node descriptors, read by the schema walk alone"
 
 [[placement]]
+path = "src/instruments/modern/drawing"
+memory = "sdram"
+reason = "drawing data, computed on the UI task"
+
+[[placement]]
+path = "src/synth/engines/drawing"
+namespace = "deluge::synth::drawing"
+memory = "sdram"
+reason = "drawing data, computed on the UI task"
+
+[[placement]]
 path = "src/instruments/classic/schema"
 memory = "sdram"
 match = "defined"
@@ -749,3 +891,14 @@ name = "engines-no-ui"
 files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"]
 pattern = '^(gui/|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"
+
+# The strings the UI shows are the UI's alone: src/ui, the legacy UI's glue under ports/, and hid/. A lower layer raises an
+# outcome or a code, or names a domain value, and the UI picks the words. An import of deluge.ui.l10n or one of its
+# partitions counts as an include of the file that declares it; the generated id module (deluge.ui.l10n.id), which
+# no scanned root declares, is scripts/check_layer_rules.py's `below-ui-no-l10n-import`.
+[[rule]]
+name = "below-ui-no-l10n"
+files = ["src/**"]
+exclude = ["src/ui/**", "src/deluge/gui/**", "src/deluge/ports/**", "src/deluge/hid/**"]
+pattern = '^ui/l10n/'
+reason = "nothing below the UI includes or imports ui/l10n: the lower layers report, the UI words it"

@@ -2,7 +2,6 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/timeline_limits.h"
-#include "serialization/value.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -11,6 +10,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 

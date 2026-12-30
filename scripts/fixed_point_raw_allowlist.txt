@@ -115,6 +115,7 @@ src/dsp/fixed/osc/table_oscillator.cppm raw=0 boundary=3
 src/dsp/fixed/pitch/fine_tune.cppm raw=0 boundary=3
 src/dsp/fixed/pitch_shift/hop_scheduler.cppm raw=0 boundary=17
 src/dsp/fixed/pitch_shift/input_history.cppm raw=0 boundary=3
+src/dsp/fixed/pitch_shift/live_input.cpp raw=0 boundary=1
 src/dsp/fixed/pitch_shift/percussive_search.cppm raw=0 boundary=4
 src/dsp/fixed/pitch_shift/play_head.cppm raw=0 boundary=2
 src/dsp/fixed/reverb/freeverb.cppm raw=0 boundary=7
@@ -132,9 +133,14 @@ src/dsp/fixed/shaping/wavefolder.cppm raw=0 boundary=6
 src/dsp/fixed/stutter/stutter_kernel.cppm raw=0 boundary=2
 src/dsp/fixed/timestretch/cache_tail.cppm raw=0 boundary=3
 src/dsp/fixed/timestretch/crossfade.cppm raw=0 boundary=2
+src/dsp/fixed/timestretch/hop_clock.cppm raw=0 boundary=2
 src/dsp/fixed/timestretch/hop_planner.cppm raw=0 boundary=15
 src/dsp/fixed/timestretch/hop_tuning.cppm raw=0 boundary=4
+src/dsp/fixed/timestretch/leases.cppm raw=0 boundary=3
+src/dsp/fixed/timestretch/mix.cppm raw=0 boundary=18
 src/dsp/fixed/timestretch/perc_analysis.cppm raw=0 boundary=1
+src/dsp/fixed/timestretch/position.cppm raw=0 boundary=5
+src/dsp/fixed/timestretch/stretcher.cpp raw=0 boundary=2
 src/dsp/fixed/timestretch/waveform_aligner.cppm raw=0 boundary=7
 src/dsp/fixed/vca/amplitude.cppm raw=0 boundary=6
 src/dsp/fixed/vca/crude_amplitude.cppm raw=0 boundary=2
@@ -165,8 +171,9 @@ src/effects/track_chain.cpp raw=0 boundary=2
 src/instruments/classic/composed_state.cpp raw=0 boundary=2
 src/plugin/types/param_mapping.h raw=0 boundary=3
 src/project/fraction.h raw=0 boundary=2
-src/serialization/schema/raw_word.h raw=0 boundary=5
+src/serialization/schema/raw_word.cppm raw=0 boundary=5
 src/synth/engines/block_controls.h raw=0 boundary=2
+src/synth/engines/drawing/classic_drawing.cpp raw=0 boundary=2
 src/synth/engines/dual_source_engine.cpp raw=0 boundary=3
 src/synth/engines/dx7_engine.cpp raw=0 boundary=3
 src/synth/engines/fm_engine.cpp raw=2 boundary=28
@@ -184,13 +191,7 @@ src/synth/modulation/lfo.h raw=0 boundary=13
 src/synth/modulation/lfo_sync.h raw=0 boundary=1
 src/synth/sources/dx7/dx7_source.cpp raw=0 boundary=3
 src/synth/sources/input/input_source.cpp raw=0 boundary=2
-src/synth/sources/input/live/live_input.cpp raw=0 boundary=1
-src/synth/sources/sample/hop_clock.h raw=0 boundary=2
 src/synth/sources/sample/sample_source.cpp raw=0 boundary=2
-src/synth/sources/sample/sample_stretcher.cpp raw=0 boundary=2
-src/synth/sources/sample/stretch_leases.h raw=0 boundary=3
-src/synth/sources/sample/stretch_mix.h raw=0 boundary=18
-src/synth/sources/sample/stretch_position.h raw=0 boundary=5
 src/synth/sources/source_slot.cpp raw=0 boundary=1
 src/synth/sources/source_table.h raw=0 boundary=1
 src/synth/sources/supersaw/supersaw_source.cpp raw=0 boundary=2

@@ -60,7 +60,6 @@
 #include "processing/sound/source_resources.h"
 #include "project/param_address.h"
 #include "runtime/app_loop.h"
-#include "serialization/value.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -74,6 +73,7 @@ import std.compat;
 import deluge.music.core;
 import deluge.base.contract;
 import deluge.storage.files.name_order;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

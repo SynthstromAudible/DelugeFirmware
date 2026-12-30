@@ -17,21 +17,21 @@
 #pragma once
 
 #include "synth/engines/engine_table.h"
+#include "synth/sources/backend.h"
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_playback_port.h"
 #include "synth/sources/sample/sample_source.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
 #include "synth/sources/wavetable/wavetable_source.h"
 #include "synth/table_rows.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.osc;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief The kinds of source an oscillator slot plays, one row each: the slot's note-on, build, lookup, binding and
@@ -52,12 +52,12 @@ struct SourcePorts {
 
 /// @brief What a held source's build reads.
 struct HeldBuild {
-	OscType type;            ///< the slot's type as set
-	dsp::UQ<32> seed;        ///< the wave's zero crossing plus the retrigger phase
-	bool retrigger;          ///< a retrigger phase is set (the oscillator is not free-running)
-	bool reset_everything;   ///< a new voice
-	dsp::UQ<32> osc_pos;     ///< the free-running phase randomize_osc_phases left
-	dsp::fixed::Cong* noise; ///< the synth's noise, for a free-running supersaw's side saws
+	instruments::classic::types::OscType type; ///< the slot's type as set
+	dsp::UQ<32> seed;                          ///< the wave's zero crossing plus the retrigger phase
+	bool retrigger;                            ///< a retrigger phase is set (the oscillator is not free-running)
+	bool reset_everything;                     ///< a new voice
+	dsp::UQ<32> osc_pos;                       ///< the free-running phase randomize_osc_phases left
+	dsp::fixed::Cong* noise;                   ///< the synth's noise, for a free-running supersaw's side saws
 };
 
 /// @brief The sample row: a file played through its port, at its own rate; its note-on is the slot's whole note-on.
@@ -67,7 +67,9 @@ struct SampleKind {
 	static constexpr bool kOwnsNote = true;
 	static constexpr bool kOwnRate = true;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::Sample; }
+	[[nodiscard]] static constexpr bool plays(instruments::classic::types::OscType type) noexcept {
+		return type == instruments::classic::types::OscType::Sample;
+	}
 	/// @brief Binds @p source to its port in @p ports.
 	static void bind(Source& source, const SourcePorts& ports) { source.bind_port(ports.sample); }
 	/// @brief Starts @p note on @p source.
@@ -87,8 +89,10 @@ struct InputKind {
 	static constexpr bool kOwnsNote = false;
 	static constexpr bool kOwnRate = true;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept {
-		return type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
+	[[nodiscard]] static constexpr bool plays(instruments::classic::types::OscType type) noexcept {
+		return type == instruments::classic::types::OscType::InputL
+		       || type == instruments::classic::types::OscType::InputR
+		       || type == instruments::classic::types::OscType::InputStereo;
 	}
 	/// @brief Binds @p source to its port in @p ports.
 	static void bind(Source& source, const SourcePorts& ports) { source.bind_port(ports.input, ports.live_inputs); }
@@ -111,7 +115,9 @@ struct VirtualAnalogKind {
 	static constexpr bool kHeld = true;
 	static constexpr bool kOwnRate = false;
 	/// @brief Whether this row plays @p type: the virtual-analog waves.
-	[[nodiscard]] static bool plays(OscType type) { return va_shape::is_virtual_analog(type); }
+	[[nodiscard]] static bool plays(instruments::classic::types::OscType type) {
+		return va_shape::is_virtual_analog(type);
+	}
 	/// @brief A retrigger seeds the wave at its zero crossing; a free-running wave keeps a held one's phase and wave,
 	/// and a new voice starts it at the random phase.
 	/// @param held The slot's held oscillator.
@@ -134,7 +140,9 @@ struct WavetableKind {
 	static constexpr bool kHeld = true;
 	static constexpr bool kOwnRate = false;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::Wavetable; }
+	[[nodiscard]] static constexpr bool plays(instruments::classic::types::OscType type) noexcept {
+		return type == instruments::classic::types::OscType::Wavetable;
+	}
 	/// @brief As the virtual-analog waves, with no wave to choose.
 	/// @param held The slot's held oscillator.
 	/// @param build What the note's build reads.
@@ -155,7 +163,9 @@ struct SupersawKind {
 	static constexpr bool kHeld = true;
 	static constexpr bool kOwnRate = false;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::Supersaw; }
+	[[nodiscard]] static constexpr bool plays(instruments::classic::types::OscType type) noexcept {
+		return type == instruments::classic::types::OscType::Supersaw;
+	}
 	/// @brief A retrigger starts the side saws at fixed offsets from the centre one, so every note starts the same way;
 	/// a free-running one on a new voice draws random side saws like the centre one, else every note's side saws would
 	/// start from the same place and sweep the same way.
@@ -238,7 +248,8 @@ using HeldKinds = detail::HeldKindsOf<SourceKinds>::type;
 /// @brief Whether a source of @p type plays at its own rate in @p mode, so its neutral increment is the root note's: a
 /// ported row with kOwnRate, where the mode's engine holds the oscillators.
 /// @return True for a sample or a live input outside FM.
-[[nodiscard]] inline bool plays_at_own_rate(OscType type, SynthMode mode) {
+[[nodiscard]] inline bool plays_at_own_rate(instruments::classic::types::OscType type,
+                                            instruments::classic::types::SynthMode mode) {
 	return holds_oscillators(mode)
 	       && find_row<PortedKinds>([&]<class Kind>(Kind) { return Kind::kOwnRate && Kind::plays(type); });
 }

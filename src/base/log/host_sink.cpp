@@ -3,7 +3,7 @@
 ///        renders it to stderr, and applies DELUGE_LOG.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include "libdeluge/tier.h"
 #include "libdeluge/trace.h"
 

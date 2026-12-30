@@ -17,19 +17,19 @@
 
 #pragma once
 
+#include "synth/sources/backend.h"
 #include "synth/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/sample/sample_source.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/source_table.h"
 #include "synth/sources/supersaw/supersaw_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/va/virtual_analog_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/wavetable/wavetable_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -66,20 +66,20 @@ public:
 	/// Starts this slot for a note. @p priority_rating is the voice's in the cull order (a sample's cluster loads are
 	/// ranked by it). @return false if the note cannot play.
 	bool note_on(const SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase, bool reset_everything,
-	             SynthMode synth_mode, int32_t note_code, uint8_t velocity, int32_t priority_rating,
-	             dsp::fixed::Cong& noise);
+	             instruments::classic::types::SynthMode synth_mode, int32_t note_code, uint8_t velocity,
+	             int32_t priority_rating, dsp::fixed::Cong& noise);
 	/// Lets go of the note: the slot goes inactive and its port-backed sources release what they hold.
 	void unassign(bool deleting_song);
 	/// @brief The note-off for a source of @p type: its ported row's release, which may end the note and unassign the
 	/// slot; a held wave has nothing to release.
 	/// @param type The slot's type as set.
 	/// @param release The voice's cull rating, which a sample's loop-end release ranks its loads by.
-	void release(OscType type, const SourceRelease& release);
+	void release(instruments::classic::types::OscType type, const SourceRelease& release);
 
 	/// The source that renders a source of @p type now: a port-backed one by type, else the held oscillator, whatever
 	/// its class (a VA wave changed on a re-triggered voice keeps the wave it built). Null when the slot holds none (a
 	/// mode change under a live voice can leave it so).
-	[[nodiscard]] Source* source_for(OscType type);
+	[[nodiscard]] Source* source_for(instruments::classic::types::OscType type);
 	/// The held oscillator, for an engine that renders it directly (ring-mod renders the raw wave).
 	[[nodiscard]] Oscillator& oscillator() { return oscillator_; }
 	/// The held oscillator's phase, else @ref osc_pos. (Osc sync seeds the slave from the master at block start.)
@@ -91,15 +91,15 @@ public:
 
 private:
 	/// Builds or keeps the oscillator for a Subtractive or Ringmod note of @p osc_type; else holds none.
-	void build_oscillator(OscType osc_type, bool engine_mode, uint32_t osc_retrigger_phase, bool reset_everything,
-	                      dsp::fixed::Cong& noise);
+	void build_oscillator(instruments::classic::types::OscType osc_type, bool engine_mode, uint32_t osc_retrigger_phase,
+	                      bool reset_everything, dsp::fixed::Cong& noise);
 
 	/// @brief Calls @p fn with the ported row playing @p type and its source.
 	/// @param type The slot's type as set.
 	/// @param fn Called as `fn(Kind{}, source)` for that row.
 	/// @return False when no ported row plays it.
 	template <class Fn>
-	bool with_ported(OscType type, Fn fn);
+	bool with_ported(instruments::classic::types::OscType type, Fn fn);
 
 	Oscillator oscillator_;
 	/// The port-backed sources (the table's ported rows), each bound to its port by @ref bind

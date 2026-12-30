@@ -1,8 +1,8 @@
-# The float instrument as a desktop CLAP plugin
+# The modern instrument as a desktop CLAP plugin
 
-`deluge-float.clap` is the firmware's float instrument (`src/instruments/float`, the warp engine) behind the same CLAP
-adapter the firmware hosts instruments through (`src/plugin/clap/make_plugin.h`), built for the desktop at its native
-word size.
+`deluge-modern.clap` is the firmware's modern instrument (`src/instruments/modern`: the warp, Wavetable FM and
+resonator engines) behind the same CLAP adapter the firmware hosts instruments through
+(`src/plugin/clap/make_plugin.h`), built for the desktop at its native word size.
 
 ## Build
 
@@ -11,13 +11,13 @@ cmake -S tools/clap -B build-clap -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_
 cmake --build build-clap
 ```
 
-It reuses the test trees' library setup (`tests/support/cmake/libs.cmake`), so the DSP, synth, plugin and float
+It reuses the test trees' library setup (`tests/support/cmake/libs.cmake`), so the DSP, synth, plugin and modern
 instrument libraries build exactly as the specs build them, position-independent.
 
 ## Validate
 
 ```sh
-clap-validator validate build-clap/deluge-float.clap
+clap-validator validate build-clap/deluge-modern.clap
 ```
 
 clap-validator (free-audio/clap-validator) checks the lifecycle, events, params, state and process calls. The plugin
@@ -26,7 +26,7 @@ port configurations, input ports).
 
 ## Load in a desktop host
 
-Copy `build-clap/deluge-float.clap` to `~/.clap/` (Linux) and rescan plugins in the host. The plugin plays notes and
+Copy `build-clap/deluge-modern.clap` to `~/.clap/` (Linux) and rescan plugins in the host. The plugin plays notes and
 MPE (tuning, brightness, pressure) and publishes the warp row's params, a layer's level and pan.
 
 What a desktop host lacks: the Deluge's own extensions. Without `deluge.resources` a wavetable oscillator is silent (no

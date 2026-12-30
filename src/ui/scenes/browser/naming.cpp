@@ -2,6 +2,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::browser {
 
 namespace {
@@ -108,14 +110,17 @@ struct NumericForm {
 	return letter - 'A';
 }
 
-/// @return @p number in decimal, at least @p min_digits wide with leading zeros.
-[[nodiscard]] std::string decimal(int32_t number, size_t min_digits) {
-	std::array<char, 12> buffer{};
-	const auto end = std::to_chars(buffer.data(), buffer.data() + buffer.size(), number).ptr;
-	const auto written = static_cast<size_t>(end - buffer.data());
-	std::string out(min_digits > written ? min_digits - written : 0, '0');
-	out.append(buffer.data(), written);
-	return out;
+/// @brief Adds one to the decimal digits @p digits in place, carrying from the right: "007" becomes "008" and "99"
+///        becomes "100". A run of any length counts on, where an integer would overflow.
+void count_on(std::string& digits) {
+	for (char& digit : std::views::reverse(digits)) {
+		if (digit != '9') {
+			++digit;
+			return;
+		}
+		digit = '0';
+	}
+	digits.insert(digits.begin(), '1');
 }
 
 } // namespace
@@ -167,7 +172,7 @@ std::optional<std::string> next_default_name(std::string_view current, std::stri
 		return std::nullopt;
 	}
 	// An unnumbered original ("MYTRACK" alone) counts as 1, so its first variation is "MYTRACK 2".
-	return prefix + decimal(std::max(highest, 1) + 1, 1);
+	return prefix + base::text::int_text(std::max(highest, 1) + 1);
 }
 
 bool caseless_equal(std::string_view a, std::string_view b) noexcept {
@@ -183,13 +188,10 @@ std::string next_slot_name(std::string_view last, std::string_view thing) {
 	if (last.empty()) {
 		return std::string{thing} + "1";
 	}
-	int32_t number = 0;
-	size_t digits = 0;
-	for (size_t i = thing.size(); i < last.size() && is_digit(last[i]); ++i) {
-		number = number * 10 + (last[i] - '0');
-		++digits;
-	}
-	return std::string{thing} + decimal(number + 1, digits);
+	const std::string_view after = last.size() > thing.size() ? last.substr(thing.size()) : std::string_view{};
+	std::string digits{after.substr(0, std::ranges::find_if_not(after, is_digit) - after.begin())};
+	count_on(digits);
+	return std::string{thing} + digits;
 }
 
 } // namespace deluge::ui::scenes::browser

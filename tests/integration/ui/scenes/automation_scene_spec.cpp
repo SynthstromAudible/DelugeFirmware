@@ -75,7 +75,6 @@
 #include "project/param_node.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -115,6 +114,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::test::automation_steps;
 
@@ -262,8 +263,8 @@ void fill_cables(const project::ParamAddress& cable) {
 		     ++param) {
 			(void)deluge::edits::cables::add(*currentSong, owner,
 			                                 {static_cast<PatchSource>(source),
-			                                  deluge::synth::CableTarget::param(param),
-			                                  deluge::synth::CablePolarity::Bipolar});
+			                                  deluge::instruments::classic::patch::CableTarget::param(param),
+			                                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		}
 	}
 	deluge::modulation::publishDirtyLanes(true);

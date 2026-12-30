@@ -2,10 +2,8 @@
 // its patched set, and an edit of the arp's rate repatches the destination, at once with no cable or through the
 // cable's sources with one.
 
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
@@ -37,9 +35,12 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
+
 namespace {
 
-namespace arp = deluge::arp;
+namespace arp = deluge::note_devices::arp::params;
 namespace classic = deluge::instruments::classic;
 namespace params = deluge::modulation::params;
 using deluge::project::OwnerId;
@@ -67,7 +68,7 @@ int32_t uncabled_arp_rate(int32_t word) {
 Error turn_arp_rate(deluge::ui::scenes::spec::SongFixture& f, int32_t word) {
 	const ParamAddress address{.owner = OwnerId::instrument(*f.instrument->id()),
 	                           .space = ParamSpace::ARP,
-	                           .id = arp::param::kRate,
+	                           .id = arp::kRate,
 	                           .clip_id = f.clip->id()};
 	deluge::edits::Context ctx{*f.song, f.song->project};
 	deluge::edits::SetParamValue turn{address, word, deluge::project::WhileRecording::Record};
@@ -92,11 +93,11 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		ParamManager& manager = f.clip->paramManager;
-		manager.getArpParamSet()->set_word(arp::param::kRate, kArpWord);
+		manager.getArpParamSet()->set_word(arp::kRate, kArpWord);
 		PatchedParamSet& patched = *manager.getPatchedParamSet();
 		patched.params[params::GLOBAL_ARP_RATE].setBase(*patched.docForParam(params::GLOBAL_ARP_RATE), patched.baselineOf(params::GLOBAL_ARP_RATE), kPatchedWord);
 		// The writes reach the player playing the sets, as an interaction write's do
-		deluge::players::postPlayed(*manager.getArpParamSet(), static_cast<int32_t>(arp::param::kRate.value),
+		deluge::players::postPlayed(*manager.getArpParamSet(), static_cast<int32_t>(arp::kRate.value),
 		                            deluge::players::PlayerCommand::Kind::TEMPORARY, kArpWord);
 		deluge::players::postPlayed(patched, params::GLOBAL_ARP_RATE, deluge::players::PlayerCommand::Kind::TEMPORARY,
 		                            kPatchedWord);
@@ -115,7 +116,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		const int32_t at_start = final_arp_rate(*synth);
 
 		expect(turn_arp_rate(f, kArpWord)).to_equal(Error::NONE);
-		expect(manager.getArpParamSet()->word(arp::param::kRate)).to_equal(kArpWord);
+		expect(manager.getArpParamSet()->word(arp::kRate)).to_equal(kArpWord);
 		expect(final_arp_rate(*synth)).not_().to_equal(at_start);
 		expect(final_arp_rate(*synth)).to_equal(uncabled_arp_rate(kArpWord));
 		deluge::test::make_current(before);
@@ -139,7 +140,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		const std::optional<deluge::plugin::ParamId> depth =
-		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
+		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kArpRate);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = OwnerId::instrument(*f.instrument->id()),

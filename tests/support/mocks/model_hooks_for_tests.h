@@ -23,6 +23,11 @@ struct HookCounts {
 	int retires{0};                   ///< payloads handed to deluge_model_retire (freed at once unless held)
 	bool hold_retires{false};         ///< deluge_model_retire holds payloads by their links until free_held()
 	bool fail_next_allocation{false}; ///< the next deluge_model_alloc reports exhausted memory
+	int unguarded_allocations{0};     ///< allocations made outside every guard, where the render could run
+	/// Runs once, at the next allocation made outside every guard, as a render block could preempt there; cleared
+	/// before it runs.
+	void (*preempt)(void* arg){nullptr};
+	void* preempt_arg{nullptr};
 };
 
 extern HookCounts counts;

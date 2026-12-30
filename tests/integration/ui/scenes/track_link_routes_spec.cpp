@@ -30,7 +30,6 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -53,12 +52,14 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
-using deluge::synth::CablePolarity;
-using deluge::synth::CableTarget;
+using deluge::instruments::classic::patch::CablePolarity;
+using deluge::instruments::classic::patch::CableTarget;
 using deluge::ui::controls::Resolution;
 
 namespace {

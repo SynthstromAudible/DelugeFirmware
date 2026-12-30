@@ -60,10 +60,10 @@
 #include "io/debug/fault_pattern.h"
 #include "base/panic.h"
 #include "deluge_base_contract.h"
-#include "deluge_base_events.h"
 #include "io/debug/fault_log.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/build_identity.h" // the commit, stamped into the crash dump
+#include "libdeluge/events.h"
 #include "libdeluge/fault.h"
 
 import std.compat;

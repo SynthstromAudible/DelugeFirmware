@@ -21,12 +21,9 @@
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/typed_ops.h"
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 
@@ -95,7 +92,7 @@ inline constexpr std::array kNoteRowFields{
     sch::optional<&DocNoteRow::bend_range>("bendRange", kBendRange),
     sch::scalar<&DocNoteRow::muted>("muted"),
     sch::optional<&DocNoteRow::kit_row>("drumId", kKitRowId),
-    sch::list<&DocNoteRow::notes>("notes", kNote),
+    sch::list_with("notes", sch::kMemberAccess<&DocNoteRow::notes>, kNoteListOps, kNote),
 };
 static_assert(sch::keys_unique(kNoteRowFields));
 
@@ -174,16 +171,16 @@ inline constexpr std::array kSharedFields{
     clip_scalar<[](auto& view) -> auto& { return view.entry->id; }>("id"),
     clip_scalar<[](auto& view) -> auto& { return view.entry->track; }>("track"),
     clip_scalar<[](auto& view) -> auto& { return view.entry->arrangement_only; }>("arrangementOnly"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->name; }>("name"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->sequence_direction; }>("sequenceDirection",
-	                                                                               {.words = kSequenceDirectionWords}),
-    sch::record_at<ConstClipView, ClipView, [](auto& view) -> auto& { return view.clip->values; }>("values",
-	                                                                                               kClipValuesDesc),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->loop_length; }>("loopLength"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->colour_offset; }>("colourOffset"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->launch_style; }>("launchStyle",
-	                                                                         {.words = kLaunchStyleWords}),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->section; }>("section"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.name; }>("name"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.sequence_direction; }>(
+        "sequenceDirection", {.words = kSequenceDirectionWords}),
+    sch::record_at<ConstClipView, ClipView, [](auto& view) -> auto& { return view.clip->fields.values; }>(
+        "values", kClipValuesDesc),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.loop_length; }>("loopLength"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.colour_offset; }>("colourOffset"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.launch_style; }>("launchStyle",
+	                                                                                {.words = kLaunchStyleWords}),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.section; }>("section"),
     sch::plugin_with("params", sch::kSelf, kClipParamsOps),
 };
 

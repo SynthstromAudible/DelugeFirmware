@@ -223,7 +223,7 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	}
 	} // end match switch
 
-	if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+	if (deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
 	    highlightNoteValue != -1 && ui != nullptr) {
 		ui->incoming_note(note, static_cast<uint8_t>(highlightNoteValue));
 	}
@@ -247,7 +247,8 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 	         && instrumentClip->onKeyboardScreen && instrumentClip->output
 	         && instrumentClip->output->type == OutputType::MIDI_OUT
 	         && ((MIDIInstrument*)instrumentClip->output)->getChannel() == midiChannel) {
-		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+		if (deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
+		    ui != nullptr) {
 			ui->norns_note(note, on ? static_cast<uint8_t>(velocity) : 0);
 		}
 	}
@@ -293,7 +294,7 @@ void MelodicInstrument::receivedPitchBend(ModelStackWithTimelineCounter* modelSt
 
 		newValue = (int32_t)(((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192) << 18;
 		processParamFromInputMIDIChannel(CC_NUMBER_PITCH_BEND, newValue, modelStackWithTimelineCounter,
-		                                 deluge::control::midi_while_recording());
+		                                 deluge::host::midi::control::midi_while_recording());
 		break;
 	}
 }
@@ -339,7 +340,7 @@ void MelodicInstrument::receivedCC(ModelStackWithTimelineCounter* modelStackWith
 			// this is the same range as mpe Y axis but unipolar
 			value32 = (value) << 24;
 			processParamFromInputMIDIChannel(CC_NUMBER_Y_AXIS, value32, modelStackWithTimelineCounter,
-			                                 deluge::control::midi_while_recording());
+			                                 deluge::host::midi::control::midi_while_recording());
 			// Don't also pass to ccReveived since it will now be handled by output mono expression in midi
 			// clips instead
 			return;
@@ -410,7 +411,7 @@ void MelodicInstrument::receivedAftertouch(ModelStackWithTimelineCounter* modelS
 		// Or, channel pressure
 		else {
 			processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, valueBig, modelStackWithTimelineCounter,
-			                                 deluge::control::midi_while_recording());
+			                                 deluge::host::midi::control::midi_while_recording());
 		}
 	}
 }
@@ -454,7 +455,7 @@ bool MelodicInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack,
 }
 
 bool MelodicInstrument::isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) {
-	return notesAuditioned.contains(noteRow->y()) && !earlyNotes.contains(noteRow->y());
+	return notesAuditioned.contains(noteRow->heard_y()) && !earlyNotes.contains(noteRow->heard_y());
 }
 
 void MelodicInstrument::stopAnyAuditioning(ModelStack* modelStack) {
@@ -662,9 +663,9 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 							             // note here.
 				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 				if (noteRow) {
-					bool success =
-					    noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, newValue, expressionDimension,
-						                                         false, deluge::control::midi_while_recording());
+					bool success = noteRow->recordPolyphonicExpressionEvent(
+					    modelStackWithNoteRow, newValue, expressionDimension, false,
+					    deluge::host::midi::control::midi_while_recording());
 					if (success) {
 						continue;
 					}

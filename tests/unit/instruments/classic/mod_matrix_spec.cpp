@@ -1,11 +1,12 @@
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/mod_matrix.h"
 #include "support/printers/cable_target_printer.h"
-#include "synth/modulation/cable.h"
 
 #include <cstdint>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::instruments::classic;
 
@@ -35,7 +36,7 @@ describe mod_matrix("the Deluge instrument's cable-editing extension", ${
 
 	it("refuses an add when the cables are full", _ {
 		CableRecords r;
-		for (uint8_t p = 0; p < deluge::synth::kMaxCables; ++p) {
+		for (uint8_t p = 0; p < deluge::instruments::classic::patch::kMaxCables; ++p) {
 			r.append({PatchSource::X, CableTarget::param(p), CablePolarity::Bipolar});
 		}
 		expect(begin_add(r, {PatchSource::Y, kCutoff, CablePolarity::Bipolar}).has_value()).to_equal(false);

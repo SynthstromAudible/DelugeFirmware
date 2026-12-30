@@ -23,7 +23,6 @@
 #include "model/fx/effects_owner.h"
 #include "model/project_bridge/main_values.h"
 
-#include "arp/params.h"
 #include "effects/codec.h"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
@@ -48,14 +47,15 @@
 #include "project/main_keys.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
-#include "serialization/schema/extras.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/modulation/cable.h"
 #include "util/functions.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
+import deluge.serialization.schema;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace deluge::model {
 
@@ -80,7 +80,7 @@ namespace {
 /// @param writeDevice   Writes the device element; called only when @p hasDevice.
 template <typename WriteDevice>
 void writeMidiKnob(Serializer& writer, LearnedMIDI attributes, bool relative, char const* paramName,
-                   const synth::CableTarget* cable, bool hasDevice, WriteDevice writeDevice) {
+                   const instruments::classic::patch::CableTarget* cable, bool hasDevice, WriteDevice writeDevice) {
 	writer.writeOpeningTagBeginning("midiKnob", true);
 	attributes.writeAttributesToFile(writer, MIDI_MESSAGE_CC);
 	writer.writeAttribute("relative", relative);
@@ -223,11 +223,13 @@ void writeMidiKnobs(Serializer& writer, EffectsOwner owner, ::Song* song,
 		const project::ParamTarget& param = std::get<project::OwnerParamTarget>(knob.target).param;
 		const auto writeDevice = [&] { bridge::write_reference(writer, "device", *knob.source.device); };
 		if (param.space == project::ParamSpace::ARP) { // an arp param, by the arp's file name
-			writeMidiKnob(writer, attributes, knob.relative, arp::row(param.id).info.file_name.data(), nullptr,
+			writeMidiKnob(writer, attributes, knob.relative,
+			              note_devices::arp::params::row(param.id).info.file_name.data(), nullptr,
 			              knob.source.device.has_value(), writeDevice);
 			continue;
 		}
-		const synth::CableTarget descriptor = modulation::knobWord(bridge::knobOfControl(param, kind));
+		const instruments::classic::patch::CableTarget descriptor =
+		    modulation::knobWord(bridge::knobOfControl(param, kind));
 		writeMidiKnob(writer, attributes, knob.relative, params::paramNameForFile(kind, descriptor.param_index()),
 		              descriptor.is_param() ? nullptr : &descriptor, knob.source.device.has_value(), writeDevice);
 	}
@@ -241,7 +243,7 @@ Error readEffectTag(Deserializer& reader, const char* tagName, EffectsOwner owne
 		if (!paramManager->containsAnyMainParamCollections()) {
 			// An owner with an arp (a kit) holds its arp's set beside its own params.
 			const Error error = paramManager->setupUnpatched(
-			    arpSettings != nullptr ? std::optional{deluge::arp::Owner::KIT} : std::nullopt);
+			    arpSettings != nullptr ? std::optional{deluge::note_devices::arp::params::Owner::Kit} : std::nullopt);
 			if (error != Error::NONE) {
 				return error;
 			}

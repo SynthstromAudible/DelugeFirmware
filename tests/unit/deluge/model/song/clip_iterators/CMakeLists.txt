@@ -8,6 +8,8 @@ deluge_specs_driver(deluge_model_song_clip_iterators_specs TREES host
   LIBRARIES
     etl::etl
     deluge_ui_gfx_oled # definitions_cxx.hpp imports deluge.ui.gfx.oled.font (ui/widgets/core/metrics.h)
+    deluge_instruments_classic_public # and deluge.instruments.classic.types
+    deluge_serialization # the document tree (model/clip/clip.h imports it)
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

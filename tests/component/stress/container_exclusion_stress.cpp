@@ -21,6 +21,7 @@
 #include "playback/move_section.h"
 #include "processing/engines/model_retire.h"
 #include "processing/sound/sound_drum.h" // the stub in stubs/: a link and a magic
+#include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
 #include <atomic>
@@ -76,11 +77,14 @@ void noteStructuralEdit(StructuralContainer) {
 }
 void noteIndexedNodeEdit(int32_t) {
 }
+// The render's model allocations model_hooks.cpp counts: uncounted here
+void note_model_allocation() {
+}
 } // namespace deluge
 
 // The held-edit timing model_hooks.cpp records: unmeasured here
 namespace deluge::playback {
-void MaskedSpan::record(const char*, uint32_t) {
+void MaskedSpan::record(const char*, uint32_t, const char*, uint32_t) {
 }
 uint64_t MaskedSpan::nowUs() {
 	return 0;

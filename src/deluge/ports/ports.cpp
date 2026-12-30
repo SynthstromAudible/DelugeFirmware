@@ -22,6 +22,7 @@
 #include "ports/device_settings.h"
 #include "ports/drum_creator.h"
 #include "ports/edit_sink.h"
+#include "ports/engine_view.h"
 #include "ports/favourites.h"
 #include "ports/indicators.h"
 #include "ports/instrument_clip_root.h"
@@ -170,6 +171,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .automation_leaves = &deluge::ports::automation_leaves(),
 	    .clip_rows = &deluge::ports::clip_row_facts(),
 	    .vu_meter = &deluge::ports::vu_meter(),
+	    .engine_view = &deluge::ports::engine_view(),
 	};
 	return ports;
 }

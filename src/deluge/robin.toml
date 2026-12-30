@@ -1,13 +1,17 @@
 # The app: every source in this folder and below, new ones too. Patterns leave out the folders that have a robin.toml of
-# their own, so no other folder than bench and gui/l10n may have one here. There is no assembly now, and a pattern has to
+# their own, so no other folder than bench may have one here. There is no assembly now, and a pattern has to
 # match something: the first .S file needs "**/*.S" here, which CMake has.
 [library.deluge_app]
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
 use = ["app_code"]
 sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp", "../app/entry.cpp", "../app/guest.cpp", "../app/hosts.cpp", "../app/root_view.cpp", "../app/ui_host.cpp", "../app/remote_display.cpp"]
+deps = ["serialization"]
 link_deps = ["scenes", "views_grid"]
 
 [library.deluge_app.when.device]
+# The stream bench's driver, listed so the SDRAM exclude below has it to take away: deluge_app_gui compiles it from
+# sdram_sources.txt, and it is code only in a stream-bench image.
+sources = ["bench/stream_bench.cpp"]
 exclude = ["@sdram_sources.txt"]
 link_deps = ["deluge_app_gui"]
 
@@ -27,9 +31,6 @@ link_deps = ["deluge_app_gui"]
 "storage/multi_range/**/*.cpp".optimize = "speed"
 # malloc and its family. The compiler may add calls to them when it is too late for LTO to provide them.
 "memory/c_allocator.cpp".flags = ["-fno-lto"]
-
-[library.deluge_app.when.stream_bench.on]
-sources = ["bench/stream_bench.cpp"]
 
 [library.deluge_app.when.wavetable_load_bench.on]
 sources = ["bench/wavetable_load_bench.cpp"]
@@ -60,6 +61,7 @@ sources = [
     "bench/memory_check.cpp",
     "bench/mod_fx_cases.cpp",
     "bench/mod_matrix_cases.cpp",
+    "bench/note_cases.cpp",
     "bench/physical_cases.cpp",
     "bench/pitch_shift_cases.cpp",
     "bench/pmu_a9.cpp",
@@ -88,7 +90,7 @@ optimize = "size"
 # itself.
 [library.audio_stream_kernels]
 public.include_dirs = ["../../include", "..", "."]
-deps = ["crate_headers", "gfx_oled", "dsp_vector", "argon", "dsp_core"]
+deps = ["crate_headers", "gfx_oled", "instruments_classic_public", "dsp_vector", "argon", "dsp_core"]
 private_deps = ["neon"]
 when.with_app.no.sources = [
     "storage/audio/stream/convert.cpp",

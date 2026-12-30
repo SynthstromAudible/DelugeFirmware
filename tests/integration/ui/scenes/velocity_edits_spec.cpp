@@ -8,6 +8,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
 #include "ports/note_edit_seam.h"
@@ -416,8 +417,8 @@ describe velocity_edits("velocity editor ports", ${
 		clip->wrapEditLevel = half;
 		NoteRow* row = clip->getNoteRowOnScreen(ne::kKitRows[0], currentSong);
 		const auto velocity_at = [&](int32_t pos) {
-			const auto note = row->notes.find_key(pos);
-			return note != row->notes.end() ? static_cast<int32_t>(note->getVelocity()) : -1;
+			const auto note = row->write_notes().find_key(pos);
+			return note != row->write_notes().end() ? static_cast<int32_t>(note->velocity) : -1;
 		};
 		expect(velocity_at(copy_pos)).to_equal(40, "the copy edited apart");
 		bind::VelocityEdits& edits = deluge::ports::velocity_edits();
@@ -476,7 +477,7 @@ describe velocity_edits("velocity editor ports", ${
 			clip->armedForRecording = true;
 			const uint8_t y = kind == K::KIT ? ne::kKitRows[0] : ne::kNoteRows[0];
 			const NoteRow* before = clip->getNoteRowOnScreen(y, currentSong);
-			const auto had = before != nullptr ? std::ssize(before->notes) : 0;
+			const auto had = before != nullptr ? std::ssize(before->notes()) : 0;
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			playbackHandler.recording = RecordingMode::NORMAL;
 			const bool recording = playbackHandler.shouldRecordNotesNow();
@@ -489,8 +490,8 @@ describe velocity_edits("velocity editor ports", ${
 			const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
 			expect(row).not_().to_be_null("the row is there");
 			if (row != nullptr) {
-				expect(std::ssize(row->notes)).to_equal(had + 1);
-				const bool struck = std::ranges::any_of(row->notes, [](const Note& n) { return n.velocity == 90; });
+				expect(std::ssize(row->notes())).to_equal(had + 1);
+				const bool struck = std::ranges::any_of(row->notes(), [](const Note& n) { return n.velocity == 90; });
 				expect(struck).to_be_true("a note at the strike");
 			}
 		}

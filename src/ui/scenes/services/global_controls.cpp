@@ -23,8 +23,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -58,10 +56,14 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n;
+import deluge.ui.l10n.id;
+
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::services {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -86,12 +88,12 @@ void write_sync_scaling(bind::WriteSink* writes, int32_t clip_id) {
 	                     .menu_value = clip_id});
 }
 
-/// @brief One `l10n::String` as the `uint16_t` `Action::popup_string` carries, exactly as every
+/// @brief One `l10n::TextId` as the `uint16_t` `Action::popup_string` carries, exactly as every
 ///        other scene in `src/ui/scenes` spells it.
 /// @param s The string.
 /// @return Its id.
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(TextId s) {
+	return std::to_underlying(s);
 }
 
 /// The song's threshold-recording modes at the ends of their range, as `bind::AudioFacts::song_threshold_recording`
@@ -123,7 +125,7 @@ constexpr uint16_t battery_blink_ms(int32_t mv) {
 ///        `scenes-no-display` forbids spelling directly.
 /// @param r The result to append to.
 /// @param s The string to show.
-void popup(Result& r, String s) {
+void popup(Result& r, TextId s) {
 	(void)r.actions.try_push_back(
 	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = sid(s)});
 }
@@ -250,7 +252,7 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 	}
 	if (const bind::Transport* t = bind::port_of(ports_, &bind::Ports::transport);
 	    t != nullptr && t->overdubs_pending()) {
-		popup(result, String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING);
+		popup(result, TextId::CantSaveWhileOverdubsPending);
 		return;
 	}
 	// The save browser, which the host opens over the root (`openSongBrowser`).
@@ -314,7 +316,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	}
 
 	// Legacy's `cant:` label, reached from here and from the arrangement-only and linear-recording refusals below.
-	const auto refuse = [&result]() { popup(result, String::STRING_FOR_RECORDING_TO_ARRANGEMENT); };
+	const auto refuse = [&result] { popup(result, TextId::RecordingToArrangement); };
 	if (recording() == bind::TransportRecording::ARRANGEMENT) {
 		refuse();
 		return;
@@ -361,7 +363,7 @@ void GlobalControls::handle_settings_menu(Result& result) {
 		return;
 	}
 	if (recording() == bind::TransportRecording::ARRANGEMENT) {
-		popup(result, String::STRING_FOR_RECORDING_TO_ARRANGEMENT);
+		popup(result, TextId::RecordingToArrangement);
 		return;
 	}
 	if (model_ == nullptr) {
@@ -591,7 +593,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			if (ctx.shift) {
 				if (a != nullptr) {
 					a->clear_tempo_automation();
-					base::notify::notice_string(std::to_underlying(l10n::String::STRING_FOR_AUTOMATION_CLEARED));
+					base::notify::notice_string(std::to_underlying(l10n::TextId::AutomationCleared));
 				}
 			}
 			else if (ctx.held.has(ButtonId::TapTempo)) {
@@ -681,13 +683,13 @@ void GlobalControls::threshold_turn(int32_t delta) {
 			writes->set_song_threshold_recording(mode);
 		}
 	}
-	static constexpr std::array kModeNames{String::STRING_FOR_DISABLED, String::STRING_FOR_LOW,
-	                                       String::STRING_FOR_MEDIUM, String::STRING_FOR_HIGH};
+	static constexpr std::array kModeNames{l10n::TextId::Disabled, l10n::TextId::Low, l10n::TextId::Medium,
+	                                       l10n::TextId::High};
 	std::array<char, 40> text{};
 	std::string_view shown = "Threshold: ";
 	auto out = std::ranges::copy(shown, text.begin()).out;
 	if (mode >= kThresholdOff && mode <= kThresholdHigh) {
-		const std::string_view name = deluge::l10n::get(kModeNames[static_cast<size_t>(mode)]);
+		const std::string_view name = deluge::ui::l10n::c_str(kModeNames[static_cast<size_t>(mode)]);
 		out = std::ranges::copy(name.substr(0, static_cast<size_t>(text.end() - out)), out).out;
 	}
 	threshold_readout_ =
@@ -707,19 +709,19 @@ void GlobalControls::on_outcome(const base::notify::Outcome& outcome) {
 		return;
 	}
 	// Main's USB host lines (`origin/main:src/deluge/io/midi/midi_device_manager.cpp`), on the console.
-	String text = String::STRING_FOR_USB_HUB_ATTACHED;
+	l10n::TextId text = l10n::TextId::UsbHubAttached;
 	switch (usb->event) {
 	case base::notify::UsbHostEvent::HubAttached:
-		text = String::STRING_FOR_USB_HUB_ATTACHED;
+		text = l10n::TextId::UsbHubAttached;
 		break;
 	case base::notify::UsbHostEvent::DeviceDetached:
-		text = String::STRING_FOR_USB_DEVICE_DETACHED;
+		text = l10n::TextId::UsbDeviceDetached;
 		break;
 	case base::notify::UsbHostEvent::DeviceNotRecognized:
-		text = String::STRING_FOR_USB_DEVICE_NOT_RECOGNIZED;
+		text = l10n::TextId::UsbDeviceNotRecognized;
 		break;
 	case base::notify::UsbHostEvent::DevicesMax:
-		text = String::STRING_FOR_USB_DEVICES_MAX;
+		text = l10n::TextId::UsbDevicesMax;
 		break;
 	}
 	base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(text)), base::notify::Notice::Kind::Console);
@@ -1050,9 +1052,7 @@ void GlobalControls::show_count_in() {
 	// them (`origin/main:src/deluge/playback/playback_handler.cpp`); none left cancels it.
 	if (count_in > 0) {
 		std::array<char, 12> digits{};
-		const auto [end, ec] = std::to_chars(digits.data(), digits.data() + digits.size(), count_in);
-		(void)ec;
-		(void)deluge::base::notify::notice_popup(std::string_view{digits.data(), end}, 0, true);
+		(void)deluge::base::notify::notice_popup(deluge::base::text::format_int(digits, count_in), 0, true);
 	}
 	else {
 		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);

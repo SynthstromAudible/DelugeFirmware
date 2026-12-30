@@ -591,8 +591,8 @@ def _start(
 
     # Wait for the loader to take the launch request before touching RTT. The GDB server opens port
     # 19021 at startup whether or not a control block exists, so connecting early yields the banner
-    # and an immediate close -- and the block is only valid once the image runs and rtt-target has
-    # initialised it.
+    # and an immediate close -- and the block is only valid once the image runs and its event emitter has
+    # bound it.
     if not args.no_load:
         while time.time() < deadline and not res.flashed and gdb.poll() is None:
             time.sleep(0.25)

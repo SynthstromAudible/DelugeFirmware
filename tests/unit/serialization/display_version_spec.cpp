@@ -1,13 +1,13 @@
 #include <string>
 
-import deluge.serialization.display_version;
-
 #include <cppspec.hpp>
 
-namespace ds = deluge::serialization;
+import deluge.serialization.version;
+
+namespace ds = deluge::serialization::version;
 
 namespace {
-std::string shown(const deluge::serialization::DisplayVersion& version) {
+std::string shown(const ds::DisplayVersion& version) {
 	return std::string{version.view()};
 }
 } // namespace

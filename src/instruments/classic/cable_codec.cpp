@@ -18,12 +18,12 @@
 #include "instruments/classic/cable_codec.h"
 
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
 
@@ -37,7 +37,7 @@ namespace {
 
 /// The destination a cable's `destination` names: a param, or unknown.
 plugin::ParamId destination_of(std::string_view name) {
-	if (const plugin::ParamInfo* row = plugin::find_param(kParams, name)) {
+	if (const plugin::ParamInfo* row = plugin::find_param(params::kParams, name)) {
 		return row->id;
 	}
 	return kUnknownDestination;
@@ -157,7 +157,7 @@ bool decode_cable_entry(const Value& node, std::vector<CableState>& cables, cons
 	// A route a clip lost while cables still control its depth (#5425's absent="1") makes no cable of its own
 	const bool held = f.absent || (f.amount != nullptr && (f.layered || contains_something(*f.amount)));
 	const bool keep = f.source != PatchSource::None && f.destination.has_value() && held
-	                  && (f.source != PatchSource::X || *f.destination != param::kPitch)
+	                  && (f.source != PatchSource::X || *f.destination != params::kPitch)
 	                  && std::none_of(cables.begin(), earlier, [&](const CableState& kept) {
 		                     return kept.source == f.source && kept.destination == *f.destination;
 	                     });
@@ -274,7 +274,7 @@ serialization::Value encode_cable_list(std::span<const plugin::ParamId> depths, 
 	for (const EncodedCable& encoded : encode_cables(states)) {
 		serialization::Value cable = serialization::Value::make_map();
 		cable.set("source", serialization::Value::make_text(std::string{to_string(encoded.route.source)}));
-		const plugin::ParamInfo* destination = plugin::find_param(kParams, encoded.route.destination);
+		const plugin::ParamInfo* destination = plugin::find_param(params::kParams, encoded.route.destination);
 		cable.set("destination", serialization::Value::make_text(
 		                             std::string{destination != nullptr ? destination->file_name : "none"}));
 		if (encoded.absent) {

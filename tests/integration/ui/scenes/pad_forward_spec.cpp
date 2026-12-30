@@ -12,7 +12,6 @@
 #include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
-#include "gui/l10n/strings.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -38,7 +37,6 @@
 #include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "support/held_gestures.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -85,7 +83,6 @@
 #include "support/song_fixture.h"
 
 #include "support/printers/color_printer.h"
-#include "synth/modulation/cable.h" // CableTarget -- a cable's id in the automation view's numbering
 #include "ui/views/grid/note_keyboard.h"
 #include "util/sound_menu_open.h"
 
@@ -106,6 +103,9 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 using deluge::ui::gfx::Color;
 
@@ -141,7 +141,8 @@ bool led_on(deluge::ui::shell::ButtonId button) {
 
 /// The vibrato page's cable, LFO 1 onto pitch, in the automation view's numbering: the cable's descriptor word.
 constexpr int32_t kVibratoCableId = static_cast<int32_t>(
-    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal1).word);
+    deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal1)
+        .word);
 
 /// @brief Open a real `MenuScene` at `nodes::root_song` on the global guest's OWN scene stack --
 ///        `menu_actions_spec.cpp`'s `open_global_guest`, narrowed to the one root this file needs.
@@ -237,7 +238,7 @@ void open_menu_node(Song& song, InstrumentClip* clip, const Node& node) {
 ///        this is "a node with no param binding" for the sidebar example.
 bool g_toggle_state = false;
 constexpr Node no_param_node = menu::toggle_item(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_ENABLED),
+    std::to_underlying(deluge::ui::l10n::TextId::Enabled),
     [](const MenuContext&) { return static_cast<int32_t>(g_toggle_state); },
     [](const MenuContext&, int32_t v) { g_toggle_state = v != 0; });
 
@@ -246,7 +247,7 @@ constexpr Node no_param_node = menu::toggle_item(
 ///        one (paired with a clip left at its default `Kind::NONE` / `kNoParamID`, or explicitly
 ///        set to a different param).
 constexpr Node param_node = menu::param(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_FREQUENCY),
+    std::to_underlying(deluge::ui::l10n::TextId::Frequency),
     deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{static_cast<uint32_t>(params::LOCAL_LPF_FREQ)}));
 
 } // namespace
@@ -463,7 +464,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(scene_of(automation_root()));
 
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, static_cast<int32_t>(
-		    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal2).word));
+		    deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal2).word));
 		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(the_menu());
 	});
 

@@ -22,6 +22,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::project {
 
 namespace {
@@ -66,7 +68,7 @@ constexpr std::string_view kLearned = "Learned";
 		    else {
 			    std::string label = file_safe(d.name);
 			    if (d.port.has_value()) {
-				    label += " port " + std::to_string(*d.port);
+				    label += " port " + deluge::base::text::int_text(*d.port);
 			    }
 			    return label;
 		    }
@@ -135,7 +137,7 @@ std::string device_label(const MidiDeviceRef& device, std::span<const DeviceFile
 	};
 	std::string label = base;
 	for (int suffix = 2; is_taken(label); ++suffix) {
-		label = base + " (" + std::to_string(suffix) + ")";
+		label = base + " (" + deluge::base::text::int_text(suffix) + ")";
 	}
 	return label;
 }

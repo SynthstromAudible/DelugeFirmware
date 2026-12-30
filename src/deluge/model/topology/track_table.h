@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "definitions.h"
 #include "libdeluge/system.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/topology_snapshot.h"
@@ -32,10 +33,16 @@ namespace deluge::model {
 
 /// @brief One track as both tiers read it: its arrangement instances, each with its clip resolved, and a kit's rows.
 struct TrackEntry {
-	project::TrackId id{};           ///< The track's id: its output's.
-	Output* runtime{nullptr};        ///< The output that plays them.
-	std::vector<InstanceView> views; ///< Its instances, by position.
-	std::vector<Drum*> rows;         ///< A kit's rows' drums, in the records' order; empty for any other device.
+	project::TrackId id{};                  ///< The track's id: its output's.
+	Output* runtime{nullptr};               ///< The output that plays them.
+	std::vector<InstanceView> views;        ///< Its instances, by position.
+	std::vector<Drum*> rows;                ///< A kit's rows' drums, in the records' order; empty for any other device.
+	std::vector<project::KitRowId> row_ids; ///< Each of rows' kit row, at the same index.
+
+	/// @brief The drum of @p row.
+	/// @param row A kit row's id.
+	/// @return Its drum, or nullptr when the table holds no such row.
+	[[nodiscard]] Drum* drum_of(project::KitRowId row) const noexcept;
 };
 
 /// @brief Every track's arrangement instances, published whole. Immutable once built.
@@ -68,6 +75,53 @@ struct TrackTable {
 /// @param song The current song.
 void publish_tracks(::Song& song) noexcept;
 
+/// @brief [interaction] Builds @p song's table and holds it for the pass's batch (RowPublishing::publish()), which
+///        stages it; the render takes it with the batch. A newer one replaces it. Out of memory, it publishes as
+///        publish_tracks() does, which withdraws the table.
+/// @param song The current song.
+void stage_tracks(::Song& song) noexcept;
+
+/// @return [interaction] Whether a table of @p song waits for its pass's batch.
+[[nodiscard]] bool held_tracks_for(const ::Song& song) noexcept;
+
+/// @return [interaction] Whether the staged slot is free for @p song's batch: nothing staged, or @p song's.
+[[nodiscard]] bool tracks_slot_free_for(const ::Song& song) noexcept;
+
+/// @brief [interaction] Room for stage_held_tracks().
+/// @throws The allocator's exception when there is no room on the retire list.
+void reserve_held_tracks();
+
+/// @brief [interaction] Stages the held table for the batch about to be staged. Room: reserve_held_tracks().
+/// @return Whether a table was held.
+[[nodiscard]] bool stage_held_tracks() noexcept;
+
+/// @brief [audio], or [interaction] with the render held off: a batch carrying a table of @p song is taken, and the
+///        table with it. One the slot cannot take is counted (host builds) and noted as a change, for the next pass to
+///        rebuild; the render keeps the one it has.
+void take_staged_tracks(const ::Song& song) noexcept;
+
+/// @brief [interaction] Withdraws a staged table whose batch was withdrawn.
+void discard_staged_tracks();
+
+/// @brief [interaction] Lets the held table go, noting a change so the next pass builds it again.
+void drop_held_tracks() noexcept;
+
+/// @brief [interaction] Lets the held table go if it names @p object (a drum, an output, a clip or a song), which is
+///        leaving: one that does not stays the newest.
+void drop_held_tracks_naming(const void* object) noexcept;
+
+/// @brief [interaction] Lets a held table of a song other than @p song go: it was built for a song no longer current,
+///        and is never staged with @p song's batch.
+void drop_held_tracks_not_of(const ::Song& song) noexcept;
+
+/// @return [either tier] Whether a table newer than the published one waits, held or staged.
+[[nodiscard]] bool tracks_behind_newest() noexcept;
+
+/// @brief [interaction] The newest table of @p song: the held one, else the staged one, else the published one. A held
+///        table is freed at once when a newer build replaces it (the render never reads it), so a reader must not keep
+///        a span or list from it across a RecordOperation's end or a pass's refresh.
+[[nodiscard]] const TrackTable* newest_tracks(const ::Song& song) noexcept;
+
 /// @brief [interaction] Withdraws the published table, retiring it: its song is going.
 void clear_published_tracks() noexcept;
 
@@ -75,7 +129,8 @@ void clear_published_tracks() noexcept;
 /// @return The table, or nullptr when none is published.
 [[nodiscard]] const TrackTable* published_tracks() noexcept;
 
-/// @brief [audio] [interaction] The published table when it is @p song's.
+/// @brief [audio] [interaction] The table of @p song a reader reads: on the render, the published one, taken with the
+///        batch of its last change; off it, the newest (newest_tracks()).
 /// @param song The song the caller reads.
 /// @return The table, or nullptr.
 [[nodiscard]] const TrackTable* tracks_table_of(const ::Song& song) noexcept;
@@ -101,6 +156,10 @@ void retire_swapped_out_tracks();
 [[nodiscard]] bool incoming_tracks_held() noexcept;
 /// @brief Whether a table a swap moved out waits for the interaction tier to retire it.
 [[nodiscard]] bool swapped_out_tracks_held() noexcept;
+/// @brief Outermost record operations that ended on the render: each noted a change for the next pass.
+[[nodiscard]] uint32_t render_operation_ends() noexcept;
+/// @brief Tables swapped straight into the published slot on the interaction tier (not taken with a batch).
+[[nodiscard]] uint32_t tracks_direct_swaps() noexcept;
 #endif
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier
@@ -128,15 +187,33 @@ void promote_incoming_tracks(const ::Song& song) noexcept;
 ///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not
 ///        current (a load) publishes nothing; at the outermost end each kit's drums are reconciled to its rows first
 ///        (model/instrument/kit_reconciler.h). An operation spans the write only: never a clip's or output's deletion,
-///        whose retire may wait on the render.
+///        whose retire may wait on the render. The outermost operation off the render is timed as a `record-op` span
+///        (playback::MaskedSpan, ALPHA builds and the host), on the host under the source line that opened it.
 class RecordOperation {
 public:
+	// The site is the caller's file and line (__builtin_FILE and __builtin_LINE, not std::source_location, whose
+	// per-site record also keeps the enclosing function's name), taken on the host only: the device image's SRAM
+	// spares neither the file names nor the arguments at every site, so it times its operations under the one name.
+#ifdef DELUGE_HOST
 	/// @brief Begins a write to @p song's instances.
 	/// @param song The song whose instances change.
-	explicit RecordOperation(::Song& song);
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	explicit RecordOperation(::Song& song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
+	    : RecordOperation{&song, file, line} {}
+	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
+	/// @param song The song whose instances change, or nullptr.
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE());
+#else
+	/// @brief Begins a write to @p song's instances.
+	/// @param song The song whose instances change.
+	explicit RecordOperation(::Song& song) : RecordOperation{&song} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
 	explicit RecordOperation(::Song* song);
+#endif
 	~RecordOperation();
 	RecordOperation(const RecordOperation&) = delete;
 	RecordOperation& operator=(const RecordOperation&) = delete;
@@ -144,8 +221,19 @@ public:
 	RecordOperation& operator=(RecordOperation&&) = delete;
 
 private:
+	/// Enters the operation; times it when it is the outermost one off the render.
+	void begin();
+
 	AudioExcludedSection section_; ///< Released after the destructor's body has published.
 	::Song* song_;
+#ifdef DELUGE_HOST
+	const char* file_; ///< The site the operation is timed under
+	uint32_t line_;
+#endif
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	uint64_t startUs_{0};
+	bool timed_{false}; ///< Whether this is the outermost operation off the render, timed from startUs_
+#endif
 };
 
 #ifdef DELUGE_HOST

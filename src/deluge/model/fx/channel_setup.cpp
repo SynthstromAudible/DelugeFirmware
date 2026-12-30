@@ -47,7 +47,7 @@ void releaseDelayMemory(effects::Delay& delay) {
 	{
 		AudioExcludedSection section; // the render takes from the arena
 		delay.commit(effects::DelayType::Off, change);
-		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
+		noteStructuralEdit(StructuralContainer::RENDER_MEMORY);
 	}
 	delay.finish(change);
 }

@@ -5,7 +5,7 @@ q31 instrument and any later instrument publish through the same model; only the
 
 ## Identity
 
-A param is a `plugin::ParamId` in its plugin's table: `instruments::classic::kParams` (`src/instruments/classic/params.h`) for a
+A param is a `plugin::ParamId` in its plugin's table: `instruments::classic::params::kParams` (`deluge.instruments.classic.params`) for a
 sound, `host::chains::kParams` (`src/host/chains/params.h`) for the song, a kit's affect-entire and
 an audio track. Ids are pinned forever by the tables' specs. The runtime's own numbering (the `params::` enums, a
 collection `Kind` and index) maps to ids through `model/project_bridge/param_ids.cpp`, and
@@ -41,7 +41,7 @@ What names params by target:
   the descriptor word the files and the model stack use), learned MIDI knobs (an `OwnerParamTarget` in the song's
   mapping table), the global effectable's default knob layout, and what a learning menu teaches a knob
   (`getLearningThing()`);
-- the cable set and the patch-cable menus, by `synth::CableTarget` word.
+- the cable set and the patch-cable menus, by `instruments::classic::patch::CableTarget` word.
 
 A clip's and the song's automation selection is `selectedParam`, a `std::optional<project::PluginParam>`: a kit's
 selection carries its plugin because it decides Affect Entire. The files keep the runtime pair in their
@@ -98,8 +98,8 @@ the bridge's lane access, `bridge::install_lane_access`), and the frame a step o
 where it still holds what the step left; a preset save shifts each pair of a kept set's lanes as it shifts the lane
 (`RecordPairs::keep_values`). No Edit holds its own way back of a lane: the node kernels' changed forms
 (`project::shift_changed` and the rest) say whether a lane changed, and the step's pairs hold it. A cable topology
-edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts by putting the model's cable list
-back (`edits::cables::apply`; see "Model-first cables" below). No Edit and no undo record holds an engine stack; what
+edit runs in the structure step (`edits::cableEditInStep`): the sound's manager pair holds its cable list, and each
+depth lane it makes, moves or drops is a pair of the step's lane record (see "Model-first cables" below). No Edit and no undo record holds an engine stack; what
 still builds a stack beside an edit is listed under "Lane work off stacks" below.
 
 ## Base and played value
@@ -388,9 +388,10 @@ lane's node edits inside `LaneNodes`, `NodesAtIndex` or `NodeKernel`. None of th
 in progress is never seen, and a store a change replaces is freed at once. A read on the render that reaches one
 anyway is a fault (`renderModelReads`): it finds nothing and changes nothing, getting the unheld lane
 (`deluge::modulation::renderFaultLane()`). A recording's commit holds the render off for its hand-over
-(`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`),
-the topology (`Topology`) and the records (`Records`: the owners' record stores, the baselines tables, the topology's
-track list) still hold it off: the render walks them in the model.
+(`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`)
+and the records (`Records`: the owners' record stores, the baselines tables, the topology's track list) still hold it
+off: the render walks them in the model. The song's settings record (`Settings`, probe container `SETTINGS_RECORD`)
+does not: the render reads it only as the pass's batch published it.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of
@@ -570,7 +571,7 @@ A lane's operations are free functions over a `LaneTarget` (`modulation/automati
 region, deleting, copying, pasting, trimming, swapping state, stealing nodes, reading the value at a position and the
 distance to the next node, with a lane's loop length from its row or timeline (`loop_length_of`). The `AutoParam`
 members are one-line forwarders to them until a2c3c. A lane's undo is its pair in the lane store (see "Undo records
-the address" above); a cable edit's record names its sound (`edits::recordCableEdit`). The Edits (`SetParamValue`,
+the address" above); a cable edit's pairs name its sound (`edits::cableEditInStep`). The Edits (`SetParamValue`,
 `SetPatchCable`, `PasteParamAutomation`, `DeleteParamAutomation`, `SetCablePolarity`) work on the lane the resolver
 gives.
 
@@ -617,7 +618,7 @@ cannot use to the end, as it always has. An unedited song therefore compiles as 
 
 A cable edit is a model edit by the sound's address (`model/edits/cable_model.h`, `edits::cables`): `add`, `remove`,
 `set_polarity`, `reroute`, `ensure` (create-on-edit) and `settle` (delete-at-zero) apply the mod matrix's host-free
-decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return the undo record, and mark the
+decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return what they did, and mark the
 sound's cables changed (`modulation::markStructureChanged(…, StructureKind::Cables)`, the one structure-follow step
 (P5-4a2c3b3)). The player follows at the next publish point: the publish rebuilds and compiles each marked set before it
 publishes it, then recomputes the patching of the params the edits reached. `bridge::sound_cables_at` finds the set;
@@ -636,7 +637,7 @@ the consequences reverted after a cable's resolve their lanes through the set.
 
 The automation scene's lane edits (the host's `AutomationEdits`) reach a missing cable through
 `edits::cableDepthLaneForEdit`. A write (a pad's region, a two-pad line, the knobs' region, a paste) opens its own undo
-step first, so `recordCableEdit` records the add into it and one undo takes back the cable and the write; a selection
+step first, so the add's pairs join it (`edits::structure_step`) and one undo takes back the cable and the write; a selection
 opens none, so the add is a parameter change. Where the mod matrix would refuse the add (the sound's cables full) or
 the address names no sound, nothing is made and no step opens, so the redo history stays. `main` makes the cable with
 no undo record at all.
@@ -657,7 +658,9 @@ followed at the next publish point (`followPendingStructure`, from `walkDirty`),
 
 **A MIDI clip's CCs are the model's list.** `DocParamManager::midi_params`, sorted by CC, is what a MIDI clip holds. A
 CC lane is made, removed or re-keyed by a model edit by address (`model/edits/midi_cc_model.h`, `edits::midi_ccs`:
-`ensure`, `rekey`), which edits the list, records itself (`ConsequenceCcDelta`) and marks the clip's CCs changed; the
+`ensure`, `rekey`), which edits the list in the structure step (`edits::in_structure_step`: each lane it makes, moves
+or drops is a pair of the step's lane record, absent on the side where the clip lacks it) and marks the clip's CCs
+changed; the
 collection follows at the publish (`MIDIParamCollection::followList`). A look-up (`findDomMidi`,
 `bridge::midi_ccs_at`) makes nothing. A display's make (`Record::No`) takes no undo step, so drawing a lane never
 dirties the history. A knob's CC move (`MoveModKnobCC`) is one undo step over every clip of the track: undo
@@ -745,8 +748,8 @@ chain's table (`host/chains/params.h`, ids 90–116) and the Deluge instrument's
 unpatched prefix and its patched filter, mod FX, delay and reverb rows) are built this way; the channel's rows (pan,
 volume, pitch adjust, tempo) are the tables' own. Where a reader gathers several params of one
 effect, the table names their ids in the effect's order (`host::chains::kFilterIds`, `kModFxIds`, `kEqIds`,
-`kBitcrushIds`; `instruments::classic::kEqIds`, `kBitcrushIds`), and `effects::built_from` checks each list against the effect's
-params at compile time.
+`kBitcrushIds`; `instruments::classic::params::kEqIds`, `kBitcrushIds`), and `effects::built_from` checks each list
+against the effect's params at compile time.
 
 The app's adapters (`model/fx/chain_inputs.cpp`, `processing/sound/fx_section_inputs.cpp`) read by those ids through
 `model/fx/effect_reads.h` and know nothing of the curves. A chain's init (`model/fx/chain_params.cpp`) sets every row
@@ -858,11 +861,12 @@ combine.
 ## The arpeggiator's params
 
 An arp's sixteen values (gate, rate, rhythm, sequence length, chord polyphony, ratchet amount, the probabilities, the
-spreads) are its own params: one table, `arp::kParams` (`src/arp/params.h`), for every owner. A param is
-`ParamTarget{ParamSpace::ARP, id}` on a sound, a kit, a kit row, or a MIDI or CV clip alike; at run time it is
+spreads) are its own params: one table, `note_devices::arp::params::kParams` (`deluge.note_devices.arp.params`, in
+`src/note_devices/arp`), for every owner. A param is `ParamTarget{ParamSpace::ARP, id}` on a sound, a kit, a kit row,
+or a MIDI or CV clip alike; at run time it is
 `Kind::Arp` in the owner's `ArpParamSet` (`modulation/params/arp_param_set.h`), the last main collection of the owner's
 `ParamManager` (a MIDI or gate kit row's and a CV clip's manager holds it alone, which counts as no main collection).
-The owner's starting values differ only for a kit's own arp, whose gate starts fully open (`arp::default_value`). The
+The owner's starting values differ only for a kit's own arp, whose gate starts fully open (`params::default_value`). The
 engine plays a per-block snapshot of the set (`ArpeggiatorSettings::values`).
 A sound's arp rate is its arp's `kRate` too, but the mod matrix computes the rate a sound's arp plays: its arp-rate
 destination (`GLOBAL_ARP_RATE`) takes its base from the arp set (`Sound::matrixBlock`), adds its cables and applies its

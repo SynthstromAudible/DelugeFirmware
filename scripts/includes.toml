@@ -65,10 +65,6 @@ pattern = "tests/unit/plugin/param_mapping_sweep.cpp"
 reason = "the 2^32-word sweep, compiled by its own script"
 
 [[exclude]]
-pattern = "src/deluge/gui/l10n/g_*.cpp"
-reason = "generated into the tree by src/deluge/gui/l10n/generate.py on every build; the generator writes its includes"
-
-[[exclude]]
 pattern = "src/storage/sample/convert/cpp/*"
 reason = "the convert crate's C++ shim, compiled by its build.rs"
 

@@ -1,7 +1,10 @@
 // What the views and undo keep of a clip's row is its address: a held step-edit region stays on its row when the row
 // moves, and an undo record of a row reverts that row in its own clip, whatever clip is current.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
@@ -12,8 +15,10 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "ports/knob_focus.h"
 #include "processing/sound/sound_drum.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "project/note_address.h"
 #include "project/topology/ids.h"
@@ -65,17 +70,21 @@ describe stored_rows("rows kept by address", ${
 		if (!address) {
 			return;
 		}
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
+		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetNoteRowLength shorter{*address, before / 2};
-		auto undo = shorter.apply(ctx);
+		expect(deluge::edits::apply(ctx, shorter,
+		                            deluge::edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
+		                                                       .addition = ActionAddition::NOT_ALLOWED}))
+		    .to_equal(Error::NONE);
+		expect(f.clip->getNoteRowForDrum(drum)->loopLengthIfIndependent()).to_equal(before / 2);
 		f.song->setCurrentClip(other);
 
-		expect(undo.has_value()).to_equal(true);
-		if (undo && *undo) {
-			expect((*undo)->apply(ctx).has_value()).to_equal(true);
-		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(f.clip->getNoteRowForDrum(drum)->loopLengthIfIndependent()).to_equal(before);
 
+		actionLogger.deleteAllLogs();
 		f.song->setCurrentClip(f.clip);
 		spec::make_current(nullptr);
 	});

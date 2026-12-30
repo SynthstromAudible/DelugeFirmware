@@ -47,7 +47,7 @@ target_sources(deluge_midi PRIVATE
 # Self-contained (not via SHARED_INCLUDE) so it builds in both the firmware and the standalone test project.
 target_include_directories(deluge_midi PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 target_compile_features(deluge_midi PUBLIC cxx_std_23)
-target_link_libraries(deluge_midi PUBLIC deluge_base_contract)
+target_link_libraries(deluge_midi PUBLIC deluge_base_contract deluge_base_text)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_midi)

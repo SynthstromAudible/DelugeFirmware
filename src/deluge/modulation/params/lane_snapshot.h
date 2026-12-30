@@ -22,9 +22,9 @@
 #include "project/node_state.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::modulation {
 
@@ -121,7 +121,7 @@ struct alignas(alignof(void*)) LaneSnapshot {
 	/// @return It, or nullptr for any other collection, or a cable set with none.
 	[[nodiscard]] const CompiledRouting* routing() const { return routing_; }
 	/// @brief A cable set's records, in its routing's order; empty for any other collection.
-	[[nodiscard]] std::span<const synth::CableRecord> cables() const;
+	[[nodiscard]] std::span<const instruments::classic::patch::CableRecord> cables() const;
 	/// @brief [interaction] Room for @p count entries and @p baseCount bases, holding @p cables' routing and a copy of
 	///        its records, for a builder to fill before it is published.
 	/// @return It, or nullptr when out of memory (nothing held).

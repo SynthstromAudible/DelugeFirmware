@@ -11,5 +11,5 @@ deluge_specs_driver(deluge_scenes_fake TREES host NEON
           ${DELUGE_REPO_ROOT}/tests/support/mocks/printf_sink.cpp
           ${DELUGE_REPO_ROOT}/tests/unit/ui/scenes/bind/support/model_fixture.cpp
   LIBRARIES "$<LINK_LIBRARY:WHOLE_ARCHIVE,deluge_ui_scenes>" deluge_ui_scenes_fakes deluge_ui_scenes_bind
-            deluge_l10n deluge_host_chains deluge_ui_controls deluge_spec
+            deluge_host_chains deluge_ui_controls deluge_spec
   INCLUDES ${DELUGE_REPO_ROOT}/tests/unit/ui/scenes/bind)

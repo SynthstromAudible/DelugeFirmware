@@ -1,6 +1,6 @@
 # deluge_ui_scenes -- the scenes a Shell stacks: the menu interpreter, the browser, the editors and the overlays.
-# May include ui/**, base/**, libdeluge/**, midi/** (the MIDI protocol library), gui/l10n/**, the standard library, and
-# the model's words and values; scripts/layers.toml's `scenes-includes-outside` is the exact list, and
+# May include ui/**, base/**, libdeluge/**, midi/** (the MIDI protocol library), the standard library, and the model's
+# words and values; scripts/layers.toml's `scenes-includes-outside` is the exact list, and
 # `scenes-reads-outside-bind` keeps every read of the model's records in ui/scenes/bind. Never gui/ otherwise, never
 # hid/, and no root-level header (`scenes-includes-root-header`).
 #
@@ -115,6 +115,8 @@ add_library(deluge_ui_scenes STATIC
     services/guest_knob_presentation.cpp
     # What a gold knob's push and a mod button's press do, over the song's records. See `services/knob_push.h`.
     services/knob_push.cpp
+    # How a live engine drawing paces its repaints. See `services/engine_pacing.h`.
+    services/engine_pacing.cpp
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
     services/clip_launch.cpp
@@ -166,6 +168,13 @@ add_library(deluge_ui_scenes STATIC
     keyboard/layouts/velocity_drums.cpp
     # A patch source's short and full names, which the popup, the mod matrix and the push all show.
     services/source_names.cpp
+    # The names the UI shows for the domain's values, as text ids: the params, the effects, the setting rows, the
+    # error codes and the engine's notices. See `services/param_names.h`.
+    services/param_names.cpp
+    services/effect_names.cpp
+    services/setting_names.cpp
+    services/error_messages.cpp
+    services/message_text.cpp
     # A sample's full-screen waveform on the main pads, for the marker editor, the slicer and the sample browser.
     services/waveform_paint.cpp
     # the transport-and-global half of legacy's `View`, plus the tail of
@@ -219,22 +228,32 @@ add_library(deluge_ui_scenes STATIC
     performance/performance_layout.cpp
     performance/performance_scene.cpp
     performance/present.cpp)
+# src/deluge is the root the model's legacy headers resolve from; the layer rules, not this include path, keep the
+# scenes off the rest of that tree.
 target_include_directories(deluge_ui_scenes PUBLIC
     ${SHARED_INCLUDE}
     ${CMAKE_CURRENT_LIST_DIR}/../../../include
+    ${CMAKE_CURRENT_LIST_DIR}/../../deluge
 )
 # deluge_ui_shell already brings deluge_ui_widgets_core/deluge_ui_widgets_oled/deluge_ui_widgets_grid/
 # deluge_base_notify PUBLIC (src/ui/shell/CMakeLists.txt). deluge_ui_views_oled and deluge_ui_views_grid are what the
 # scenes draw through. deluge_base_text and deluge_base_numeric: the number formatting and the division the menu pages
 # and the scenes import.
-# deluge_l10n: the strings, the names and the error texts, and src/deluge as the root its headers resolve from.
+# deluge_ui_l10n: the text ids and the locale in use, which the scenes import (deluge.ui.l10n). The name maps
+# (services/param_names, effect_names, setting_names, error_messages, message_text) name the domain's values:
+# deluge_project (the settings, the device paths, the owners), deluge_plugin_types (params, settings, plugin ids),
+# deluge_effects (the effects' words and reverb presets), deluge_synth (the envelopes' modes),
+# deluge_instruments_classic, deluge_host_chains and deluge_note_devices_arp (their params), deluge_host_params
+# (the rows of the runtime's param collections).
 # deluge_ui_scenes_bind: what a menu node edits, bound to the model's records and the engines' descriptors.
 if(NOT TARGET deluge_ui_scenes_bind)
   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/bind ${CMAKE_CURRENT_BINARY_DIR}/bind)
 endif()
 target_link_libraries(deluge_ui_scenes PUBLIC deluge_ui_shell deluge_ui_scenes_bind deluge_ui_views_waveform deluge_ui_views_oled
                                               deluge_ui_views_grid deluge_base deluge_base_text deluge_base_numeric
-                                              deluge_l10n deluge_arp)
+                                              deluge_ui_l10n deluge_project deluge_plugin_types
+                                              deluge_effects deluge_synth deluge_instruments_classic
+                                              deluge_host_chains deluge_host_params deluge_note_devices_arp)
 target_compile_options(deluge_ui_scenes PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 # UI code, run at menu and input rate: built for size, as deluge_ui_scenes_bind is.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/optimise_for_size.cmake)

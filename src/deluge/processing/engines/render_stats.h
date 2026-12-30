@@ -7,8 +7,8 @@
 ///        and taken per phase by the stream bench. Below the floor each add, and the cycle reads that feed it, is
 ///        nothing.
 
-#include "deluge_base_events.h"
 #include "libdeluge/clock.h"
+#include "libdeluge/events.h"
 #include "libdeluge/trace.h"
 
 import std.compat;

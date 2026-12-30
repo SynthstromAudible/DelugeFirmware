@@ -6,9 +6,7 @@
 ///
 /// @warning Include this BEFORE `<cppspec.hpp>` (see `card_access.h`); it does so itself, in that order.
 
-#include "arp/params.h"
 #include "effects/settings.h"
-#include "gui/l10n/language.h"
 #include "instruments/classic/settings.h"
 #include "model/lane_owner.h"
 #include "modulation/sync.h"
@@ -17,9 +15,6 @@
 #include "plugin/types/setting.h"
 #include "ports/menu_view_of.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -34,9 +29,9 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/setting_names.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/menu_engine.h"
@@ -61,6 +56,10 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.l10n;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 
@@ -111,7 +110,6 @@ struct Synth {
 };
 inline Synth& synth() {
 	static Synth s = [] {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		Synth r;
 		r.song = spec::make_synth_song();
 		deluge::test::make_current(r.song.song); // the app binds through the song it plays
@@ -503,24 +501,33 @@ inline std::optional<int32_t> arp_field(const ArpeggiatorSettings& arp, std::str
 	    {"randomizerLock", arp.randomizerLock ? 1 : 0},
 	    {"kitArp", arp.includeInKitArp ? 1 : 0},
 	    {"preset", std::to_underlying(arp.preset)},
-	    {"gate", arp.host_values[deluge::arp::param::kGate]},
-	    {"rate", arp.host_values[deluge::arp::param::kRate]},
-	    {"rhythm", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRhythm))},
-	    {"sequenceLength", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSequenceLength))},
-	    {"chordPolyphony", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordPolyphony))},
-	    {"ratchetAmount", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetAmount))},
-	    {"noteProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kNoteProbability))},
-	    {"bassProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kBassProbability))},
-	    {"swapProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSwapProbability))},
+	    {"gate", arp.host_values[deluge::note_devices::arp::params::kGate]},
+	    {"rate", arp.host_values[deluge::note_devices::arp::params::kRate]},
+	    {"rhythm", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kRhythm))},
+	    {"sequenceLength",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSequenceLength))},
+	    {"chordPolyphony",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kChordPolyphony))},
+	    {"ratchetAmount",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kRatchetAmount))},
+	    {"noteProbability",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kNoteProbability))},
+	    {"bassProbability",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kBassProbability))},
+	    {"swapProbability",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSwapProbability))},
 	    {"glideProbability",
-		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kGlideProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kGlideProbability))},
 	    {"chordProbability",
-		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kChordProbability))},
 	    {"ratchetProbability",
-		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetProbability))},
-	    {"spreadVelocity", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadVelocity))},
-	    {"spreadGate", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadGate))},
-	    {"spreadOctave", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadOctave))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kRatchetProbability))},
+	    {"spreadVelocity",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSpreadVelocity))},
+	    {"spreadGate",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSpreadGate))},
+	    {"spreadOctave",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSpreadOctave))},
 	};
 	for (const auto& [field, value] : fields) {
 		if (field == name) {
@@ -712,9 +719,9 @@ inline std::string list_of(const std::vector<int32_t>& choices) {
 // ---------------------------------------------------------------------------------------------
 // The host's names for a row.
 
-using deluge::l10n::NamesOwner;
-using deluge::l10n::SettingNames;
 using deluge::project::SettingGroupId;
+using deluge::ui::scenes::services::NamesOwner;
+using deluge::ui::scenes::services::SettingNames;
 namespace plugin = deluge::plugin;
 
 /// @brief The owners whose table a family's rows are in.
@@ -750,8 +757,8 @@ inline std::vector<NamesOwner> owners_of(Family family) {
 	return {};
 }
 
-inline std::string text(deluge::l10n::String id) {
-	return std::string{deluge::l10n::getView(id)};
+inline std::string text_string(deluge::ui::l10n::TextId id) {
+	return std::string{deluge::ui::l10n::text(id)};
 }
 
 // ---------------------------------------------------------------------------------------------

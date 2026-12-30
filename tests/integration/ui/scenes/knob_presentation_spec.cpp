@@ -9,7 +9,6 @@
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
@@ -35,8 +34,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_mode.h"
@@ -63,6 +60,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
 using deluge::modulation::params::Kind;
@@ -98,9 +97,9 @@ struct Recording final : KnobPresentation {
 	void note_tails_changed() override { calls.emplace_back("tails"); }
 	void popup_text(std::string_view /*text*/) override { calls.emplace_back("popup_text"); }
 	void notice_text(std::string_view /*text*/) override { calls.emplace_back("notice_text"); }
-	void popup(deluge::l10n::String string) override {
-		calls.push_back(string == deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED ? "popup automation_deleted"
-		                                                                              : "popup other");
+	void popup(deluge::ui::l10n::TextId string) override {
+		calls.push_back(string == deluge::ui::l10n::TextId::AutomationDeleted ? "popup automation_deleted"
+		                                                                      : "popup other");
 	}
 	void notification(std::string_view title, std::string_view /*value*/) override {
 		calls.push_back("notification " + std::string{title});
@@ -185,8 +184,6 @@ std::string joined(const Calls& calls) {
 
 // clang-format off
 describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
-
-	before_all([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("asks a synth turn's popup, shows it, reports the write and blinks only a centred knob", _ {
 		Rig rig;
@@ -306,7 +303,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(before.non_existent_param).to_be_true();
 
 		rig.knobs.turn(1, 3, 1000, rig.out); // the threshold
-		const std::string title{deluge::l10n::get(deluge::l10n::String::STRING_FOR_THRESHOLD)};
+		const std::string title{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::Threshold)};
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"notification " + title}));
 		expect(rig.knobs.indicator_info(1).non_existent_knob_pos).to_equal(before.non_existent_knob_pos + 3);
 	});

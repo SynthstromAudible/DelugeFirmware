@@ -17,16 +17,17 @@
 
 #pragma once
 
-#include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
-#include "synth/engines/source_levels.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/types/limits.h"
-#include "synth/voice/block_values.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
-#include "synth/voice/voice_inputs.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
+#include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
+#include "synth/sources/backend.h"
+#include "synth/voice/block_values.h" // IWYU pragma: keep — B::BlockValues, which the engine contract's blocks name
+#include "synth/voice/unison_part.h"  // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
+#include "synth/voice/voice_inputs.h" // IWYU pragma: keep — B::VoiceInputs, B::Setup and B::Release, which the engine contract's blocks name
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.synth.engine;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -52,7 +53,7 @@ public:
 	void reset_levels() { modulator_amplitude_last_time_.fill(dsp::Q<31>{}); }
 	/// Sets the modulator levels to @p modulator_volume: held still on an instant attack's first block, and stored for
 	/// the next block at each block's end, whatever the mode.
-	void set_levels(std::span<const dsp::Q<31>, kNumModulators> modulator_volume);
+	void set_levels(std::span<const dsp::Q<31>, instruments::classic::types::kNumModulators> modulator_volume);
 
 	/// Renders @p block's FM into its buffer, which it clears first (FM renders no noise), and stores the source levels
 	/// the next block starts from.
@@ -62,28 +63,34 @@ private:
 	/// What each unison part's render in this block shares.
 	struct Pass {
 		/// Each carrier's amplitude this block; knocked to 0 where too high to render, for the higher parts too.
-		std::array<dsp::Q<31>, kNumSources> source_amplitudes{};
-		std::array<dsp::Q<31>, kNumSources> source_amplitudes_now{};       ///< Each carrier's amplitude at block start
-		std::array<dsp::Q<31>, kNumSources> source_amplitude_increments{}; ///< Its per-sample increment
+		std::array<dsp::Q<31>, instruments::classic::types::kNumSources> source_amplitudes{};
+		std::array<dsp::Q<31>, instruments::classic::types::kNumSources>
+		    source_amplitudes_now{}; ///< Each carrier's amplitude at block start
+		std::array<dsp::Q<31>, instruments::classic::types::kNumSources>
+		    source_amplitude_increments{}; ///< Its per-sample increment
 		/// Whether each modulator sounds; knocked to false where too high to render, for the higher parts too.
-		std::array<bool, kNumModulators> modulators_active{};
-		std::array<dsp::Q<31>, kNumModulators> modulator_amplitude_increments{}; ///< Each one's per-sample increment
+		std::array<bool, instruments::classic::types::kNumModulators> modulators_active{};
+		std::array<dsp::Q<31>, instruments::classic::types::kNumModulators>
+		    modulator_amplitude_increments{}; ///< Each one's per-sample increment
 	};
 
 	/// The block's carrier levels (held, or ramping from the last block's) and which modulators sound.
 	[[nodiscard]] Pass begin(const EngineBlock& block) const;
 	/// The carriers' increments in unison part @p u, knocking a too-high carrier's amplitude to 0.
-	[[nodiscard]] static std::array<dsp::UQ<32>, kNumSources> carrier_increments(const EngineBlock& block, int32_t u,
-	                                                                             Pass& pass);
+	[[nodiscard]] static std::array<dsp::UQ<32>, instruments::classic::types::kNumSources>
+	carrier_increments(const EngineBlock& block, int32_t u, Pass& pass);
 	/// The modulators' increments in unison part @p u, silencing a too-high modulator.
-	[[nodiscard]] std::array<dsp::UQ<32>, kNumModulators> modulator_increments(const EngineBlock& block, int32_t u,
-	                                                                           Pass& pass) const;
+	[[nodiscard]] std::array<dsp::UQ<32>, instruments::classic::types::kNumModulators>
+	modulator_increments(const EngineBlock& block, int32_t u, Pass& pass) const;
 	/// Renders unison part @p u's modulators into the modulator scratch. @return whether any sounded.
-	[[nodiscard]] bool render_modulators(const EngineBlock& block, int32_t u,
-	                                     std::span<const dsp::UQ<32>, kNumModulators> increments, const Pass& pass);
+	[[nodiscard]] bool
+	render_modulators(const EngineBlock& block, int32_t u,
+	                  std::span<const dsp::UQ<32>, instruments::classic::types::kNumModulators> increments,
+	                  const Pass& pass);
 	/// Renders unison part @p u, adding into the voice's buffer.
 	void render_unison_part(const EngineBlock& block, int32_t u,
-	                        std::span<const dsp::UQ<32>, kNumSources> phase_increments, Pass& pass);
+	                        std::span<const dsp::UQ<32>, instruments::classic::types::kNumSources> phase_increments,
+	                        Pass& pass);
 
 	// The FM operator renders: pure DSP over the buffers and phases they are handed.
 	static void render_sine_wave_with_feedback(dsp::Q<31>* buffer_start, int32_t num_samples, dsp::UQ<32>* phase,
@@ -107,11 +114,17 @@ private:
 	                          dsp::Q<31> amplitude_increment);
 
 	// The state only FM uses, indexed [unison part][modulator]
-	std::array<std::array<dsp::UQ<32>, kNumModulators>, kMaxNumVoicesUnison> modulator_phase_{};
-	std::array<std::array<dsp::UQ<32>, kNumModulators>, kMaxNumVoicesUnison>
+	std::array<std::array<dsp::UQ<32>, instruments::classic::types::kNumModulators>,
+	           instruments::classic::types::kMaxNumVoicesUnison>
+	    modulator_phase_{};
+	std::array<std::array<dsp::UQ<32>, instruments::classic::types::kNumModulators>,
+	           instruments::classic::types::kMaxNumVoicesUnison>
 	    modulator_phase_increment_{}; // or kInactive
-	std::array<std::array<dsp::Q<31>, kNumModulators>, kMaxNumVoicesUnison> modulator_feedback_{};
-	std::array<dsp::Q<31>, kNumModulators> modulator_amplitude_last_time_{}; ///< The modulator volumes' de-zipper
+	std::array<std::array<dsp::Q<31>, instruments::classic::types::kNumModulators>,
+	           instruments::classic::types::kMaxNumVoicesUnison>
+	    modulator_feedback_{};
+	std::array<dsp::Q<31>, instruments::classic::types::kNumModulators>
+	    modulator_amplitude_last_time_{}; ///< The modulator volumes' de-zipper
 };
 
 } // namespace deluge::synth

@@ -24,9 +24,9 @@
 
 #include "project/mapping_table.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

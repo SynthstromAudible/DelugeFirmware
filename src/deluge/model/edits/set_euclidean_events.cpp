@@ -45,7 +45,7 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 	// The new notes, made first: the row's go to the snapshot below
 	NoteVector newNotes;
 	if (newNumNotes_) {
-		const Error error = deluge::error_of(newNotes.insertAt(0, newNumNotes_)); // Pre-allocate, so no errors later
+		const Error error = deluge::error_of(newNotes.insert_at(0, newNumNotes_)); // Pre-allocate, so no errors later
 		if (error != Error::NONE) {
 			return std::unexpected(error);
 		}
@@ -69,7 +69,6 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 		}
 	}
 
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	// The MPE goes with the old notes, held by the step's lane record
 	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *clip, *row)) {
 		(void)clear_lanes(ctx, std::span{&*owner, 1}, [](const project::ParamAddress& address) {
@@ -82,10 +81,10 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 		mpeParams->deleteAllAutomation(
 		    stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams, mpeParamsSummary));
 	}
-	row->notes.swap(newNotes);
-	row->notes.testSequentiality("E376");
+	row->write_notes().swap(newNotes);
+	row->notes().test_sequentiality("E376");
 	clip->expectEvent(); // play it
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

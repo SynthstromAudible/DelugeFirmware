@@ -60,7 +60,7 @@ inline std::string clip_rows_digest(Song& song) {
 		if (clip.type == ClipType::INSTRUMENT) {
 			for (const NoteRow& row : static_cast<InstrumentClip&>(clip).noteRows) {
 				text += row.drum != nullptr ? std::format(" [{}", row.drum->name()) : std::format(" [y{}", row.y());
-				for (const Note& note : row.notes) {
+				for (const Note& note : row.notes()) {
 					text += std::format(" {}+{}", note.pos, note.length);
 				}
 				text += "]";

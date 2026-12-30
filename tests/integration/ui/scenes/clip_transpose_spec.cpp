@@ -74,7 +74,7 @@ project::ClipAddress current_clip() {
 std::vector<std::string> notes_at(int32_t pitch) {
 	std::vector<std::string> out;
 	if (const NoteRow* row = getCurrentInstrumentClip()->getNoteRowForYNote(pitch)) {
-		for (const Note& note : row->notes) {
+		for (const Note& note : row->notes()) {
 			out.push_back(std::format("{}/{}", note.pos, note.velocity));
 		}
 	}

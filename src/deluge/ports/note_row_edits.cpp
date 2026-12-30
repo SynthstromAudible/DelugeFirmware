@@ -82,7 +82,7 @@ constexpr uint32_t kRowLengthAfterRotateMs = 250;
 /// @return How many notes @p row has: the index past its last, found by the notes' binary search, as the vector's size
 ///         would divide by a note's size.
 [[nodiscard]] int32_t note_count(const ::NoteRow& row) {
-	return row.notes.firstAtOrAfter(std::numeric_limits<int32_t>::max());
+	return row.notes().first_at_or_after(std::numeric_limits<int32_t>::max());
 }
 
 /// @brief A held run of Euclidean or repeat turns on one row (and for repeats, one square), as its undo step records
@@ -588,7 +588,7 @@ public:
 		const int32_t width = square_width(press->x, stack->getLoopLength());
 		int32_t search[2]{square_start, square_start + width};
 		int32_t found[2];
-		target->row->notes.searchDual(search, found);
+		target->row->notes().search_dual(search, found);
 		const int32_t old_count = found[1] - found[0];
 		int32_t count = old_count + offset;
 

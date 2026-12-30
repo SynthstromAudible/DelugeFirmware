@@ -17,8 +17,8 @@
 
 #include "processing/sound/source_resources.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/sound_state.h"
 #include "libdeluge/system.h" // AudioExcludedSection
+#include "memory/plugin_memory.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/ranges_retype.h"
@@ -35,13 +35,13 @@ SourceResources::SourceResources() = default;
 
 SourceResources::~SourceResources() = default;
 
-std::vector<deluge::synth::SourceRange> SourceResources::heldRanges() const {
-	std::vector<deluge::synth::SourceRange> held;
+std::vector<deluge::instruments::classic::state::SourceRange> SourceResources::heldRanges() const {
+	std::vector<deluge::instruments::classic::state::SourceRange> held;
 	int32_t numRanges = std::ssize(ranges);
 	held.reserve(numRanges);
 	for (int32_t e = 0; e < numRanges; e++) {
 		const auto* range = static_cast<const MultisampleRange*>(ranges.getElement(e));
-		deluge::synth::SourceRange dr;
+		deluge::instruments::classic::state::SourceRange dr;
 		dr.top_note = range->topNote;
 		dr.file_path =
 		    range->sampleHolder.audioFile ? range->sampleHolder.audioFile->filePath : range->sampleHolder.filePath;
@@ -220,7 +220,7 @@ void SourceResources::reconcileLiveInputs(OscType type) {
 	if (liveInputs.holds_for(type)) {
 		return;
 	}
-	deluge::synth::LiveInputStore next = deluge::synth::LiveInputStore::for_type(type);
+	deluge::synth::LiveInputStore next = deluge::synth::LiveInputStore::for_type(type, deluge::memory::pluginMemory());
 	{
 		AudioExcludedSection section; // the render reads the histories each block
 		liveInputs.swap(next);

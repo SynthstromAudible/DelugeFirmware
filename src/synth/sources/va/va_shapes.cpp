@@ -15,8 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/va/va_shapes.h"
-#include "synth/sources/source.h"
-#include "synth/types/osc_type.h"
+#include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
@@ -24,6 +23,7 @@ import deluge.dsp.fixed.tables;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.bandlimited;
 import deluge.dsp.fixed.osc;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth::va_shape {
 namespace {
@@ -385,30 +385,30 @@ void AnalogSquare::render_block(const BlockControls& controls, std::span<dsp::Q<
 	phasor_.seek(r.render.phase());
 }
 
-bool is_virtual_analog(OscType type) {
+bool is_virtual_analog(instruments::classic::types::OscType type) {
 	// The six VA waves are the first OscType entries, up to AnalogSaw2; Wavetable and above are not.
-	return std::to_underlying(type) <= std::to_underlying(OscType::AnalogSaw2);
+	return std::to_underlying(type) <= std::to_underlying(instruments::classic::types::OscType::AnalogSaw2);
 }
 
-Wave wave_for(OscType type) {
+Wave wave_for(instruments::classic::types::OscType type) {
 	switch (type) {
-	case OscType::Triangle:
+	case instruments::classic::types::OscType::Triangle:
 		return Wave::Triangle;
-	case OscType::Square:
+	case instruments::classic::types::OscType::Square:
 		return Wave::Square;
-	case OscType::Saw:
+	case instruments::classic::types::OscType::Saw:
 		return Wave::Saw;
-	case OscType::AnalogSaw2:
+	case instruments::classic::types::OscType::AnalogSaw2:
 		return Wave::AnalogSaw;
-	case OscType::AnalogSquare:
+	case instruments::classic::types::OscType::AnalogSquare:
 		return Wave::AnalogSquare;
 	default: // SINE
 		return Wave::Sine;
 	}
 }
 
-uint32_t initial_phase_for_zero(OscType type) {
-	return type == OscType::Triangle ? 1073741824u : 0u;
+uint32_t initial_phase_for_zero(instruments::classic::types::OscType type) {
+	return type == instruments::classic::types::OscType::Triangle ? 1073741824u : 0u;
 }
 
 } // namespace deluge::synth::va_shape

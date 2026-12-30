@@ -25,7 +25,9 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
@@ -146,10 +148,34 @@ struct Follow<project::ClipModeRecords> : FollowDefault<project::ClipModeRecords
 	static void restored(Context& ctx, const project::PairsOf<project::ClipModeRecords>& restored);
 };
 
+/// A clip's fields go back as a version of them: the clip's engine copies follow (bridge::project_clip_fields), a clip
+/// whose length or direction went back plays from its next tick, and its colour is drawn again.
+template <>
+struct Follow<project::ClipFieldRecords> : FollowDefault<project::ClipFieldRecords> {
+	static void restored(Context& ctx, const project::PairsOf<project::ClipFieldRecords>& restored);
+};
+
 /// An audio clip's record goes back with its sample: the clip follows it (AudioClip::followRecord).
 template <>
 struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecords> {
 	static void restored(Context& ctx, const project::PairsOf<project::AudioClipRecords>& restored);
+};
+
+/// A note row goes back as a version of it: one brought back is made under its id, which a clip that does not hold its
+/// rows' presence (a kit clip, whose rows come with their drums) refuses, as it refuses one whose pitch another row of
+/// the clip now holds. Each clip a row went back in plays it from its next tick.
+template <>
+struct Follow<project::NoteRowRecords> : FollowDefault<project::NoteRowRecords> {
+	/// @return Whether @p key may go back to @p back, the step's row pairs being @p pairs: a row there takes it; a
+	///         melodic row comes back where no row keeps its pitch once the step's other rows go back (a kit row comes
+	///         back with its drum, never by its own record).
+	static bool admits_among(const Context& ctx, const project::NoteRowAddress& key,
+	                         const project::Shared<project::DocNoteRow>& back,
+	                         const project::PairsOf<project::NoteRowRecords>& pairs);
+	/// @brief The rows go back dropped first, then the rows there (each clip's rows sorted by pitch again), then the
+	///        rows made: a row made back finds its pitch freed and its place in order.
+	static void restore(Context& ctx, const project::PairsOf<project::NoteRowRecords>& pairs);
+	static void restored(Context& ctx, const project::PairsOf<project::NoteRowRecords>& restored);
 };
 
 /// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses
@@ -178,6 +204,17 @@ template <>
 struct Follow<project::ParamLaneRecords> : FollowDefault<project::ParamLaneRecords> {
 	static void restore(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& pairs);
 	static void restored(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& restored);
+	/// @return @p left where @p current and @p left are an absent lane and one that plays as absent (unautomated at
+	///         offset 0), either way: a look-up may make a dropped lane again, empty, and a write may leave one so.
+	///         Else @p current.
+	static project::Shared<project::DocAutoParam> judged(const Context& /*ctx*/, const project::ParamAddress& /*key*/,
+	                                                     project::Shared<project::DocAutoParam> current,
+	                                                     const project::Shared<project::DocAutoParam>& left) {
+		const auto absent = [](const project::Shared<project::DocAutoParam>& lane) {
+			return !lane || project::ParamLaneRecords::plays_as_absent(*lane);
+		};
+		return !current != !left && absent(current) && absent(left) ? left : current;
+	}
 };
 
 /// The master channel plays the chain as it stands now (model::followRecord).

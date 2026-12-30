@@ -264,7 +264,7 @@ constexpr std::array kSourceIds{instruments::classic::SourceId::A, instruments::
 /// Each bound Sound of @p song: a synth instrument's, or a kit's sound drum's, live or hibernating.
 template <typename F>
 void forEachBoundSound(Song& song, F&& f) {
-	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (Output* first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* o = first; o != nullptr; o = o->next) {
 			if (o->type == OutputType::SYNTH) {
 				Sound* sound = static_cast<SoundInstrument*>(o);
@@ -430,7 +430,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		                     == otherPhase,
 		          "osc2/retrigPhase");
 		setThrough(sound, "osc2/retrigPhase", phaseText(before.engine.osc_retrigger_phase[1]));
-		const deluge::synth::LfoState lfo = before.lfos[LFO2_ID];
+		const deluge::instruments::classic::state::LfoState lfo = before.lfos[LFO2_ID];
 		const LFOType otherWave = lfo.shape == LFOType::Square ? LFOType::Saw : LFOType::Square;
 		roundTrip(setThrough(sound, "lfo2/type", instruments::classic::to_string(otherWave))
 		              && sound.config().lfos[LFO2_ID].shape == otherWave

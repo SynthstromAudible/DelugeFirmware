@@ -24,17 +24,19 @@
 #include "model/output.h"
 #include "model/sample/sample_recorder.h"
 #include "plugin/clap/ext/budget.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
-#include "synth/voice/voice_clock.h"
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
 import std.compat;
 #include <clap/plugin.h>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fp.dynamics;
+import deluge.synth.voice;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;
@@ -45,11 +47,6 @@ class SampleRecorder;
 class Sample;
 struct SoundVoice;
 class VoiceSample;
-namespace deluge::synth {
-class SampleStretcher;
-struct StretchContext;
-struct HopBudget;
-} // namespace deluge::synth
 class VoiceVector;
 class Metronome;
 namespace deluge::instruments::classic {
@@ -57,6 +54,7 @@ enum class Polarity : uint8_t;
 }
 struct CriticalSectionGuard;
 class ModelStackWithSoundFlags;
+class Drum;
 class SoundDrum;
 class Clip;
 
@@ -146,7 +144,8 @@ struct ReverbSettings;
 namespace AudioEngine {
 using VoicePool = deluge::memory::ObjectPool<SoundVoice, deluge::memory::fast_allocator>;
 using VoiceSamplePool = deluge::memory::ObjectPool<VoiceSample, deluge::memory::fast_allocator>;
-using SampleStretcherPool = deluge::memory::ObjectPool<deluge::synth::SampleStretcher, deluge::memory::fast_allocator>;
+using SampleStretcherPool =
+    deluge::memory::ObjectPool<deluge::dsp::fixed::timestretch::SampleStretcher, deluge::memory::fast_allocator>;
 uint32_t routine();
 bool routine_task();
 void runRoutine();
@@ -215,19 +214,17 @@ void stopAnyPreviewing();
 void songSwapAboutToHappen();
 void killAllVoices(bool deletingSong = false);
 
-void getReverbParamsFromSong(Song* song);
-
 VoiceSample* solicitVoiceSample();
 void voiceSampleUnassigned(VoiceSample* voiceSample);
 
 /// @brief A stretcher from the pool, or null when none is free.
-deluge::synth::SampleStretcher* solicitStretcher();
+deluge::dsp::fixed::timestretch::SampleStretcher* solicitStretcher();
 /// @brief A stretcher back to the pool; its end has given back everything it held.
-void stretcherUnassigned(deluge::synth::SampleStretcher* stretcher);
+void stretcherUnassigned(deluge::dsp::fixed::timestretch::SampleStretcher* stretcher);
 /// @brief What every stretcher shares this routine: the hop budget, the synth's noise and the lent cache tails.
-deluge::synth::StretchContext stretchContext();
+deluge::dsp::fixed::timestretch::StretchContext stretchContext();
 /// @brief The audio routine's hops, across stretchers and the pitch shifter (S3).
-deluge::synth::HopBudget& hopBudget();
+deluge::dsp::fixed::timestretch::HopBudget& hopBudget();
 /// @brief The staging every resampled sample read decodes its taps into: one, since the audio routine reads one voice
 /// at a time.
 deluge::dsp::fixed::sample_read::Staging& readStaging();
@@ -302,7 +299,9 @@ extern deluge::audio::InputMonitor inputMonitor;
 // Set during a render if any audio track is monitoring the USB input. USB direct monitoring stands aside for that
 // window, or the host's audio would be heard twice. Cleared at the start of each render
 extern bool usbInputMonitoredByTrack;
-extern bool mustUpdateReverbParamsBeforeNextRender;
+/// @brief [audio] [interaction] Asks the render to look again at the outputs' reverb sends before its next reverb block
+///        (a candidate for the auto sidechain changed, or the settings it plays did); the render exchanges it.
+extern std::atomic<bool> mustUpdateReverbParamsBeforeNextRender;
 extern bool bypassCulling;
 /// @brief Set by the render loop when it culls a voice while the high-CPU indicator is on; cleared
 ///        by the UI tick, which blinks the Play LED in response.
@@ -329,9 +328,9 @@ int32_t* inputRingStart();
 int32_t* inputRingEnd();
 extern int32_t cpuDireness;
 extern InputMonitoringMode inputMonitoringMode;
-/// The reverb sidechain's settings: the song's settings' reverb, or, on auto, those of the owner with the most
-/// reverb. Its sync type is set only from the menu.
-extern deluge::effects::SidechainState reverbSidechainSettings;
+/// [interaction] The reverb sidechain's sync type, set only from the menu, which no record holds: the song's settings
+/// part carries it to the render (model/song/settings_publication.h).
+extern deluge::plugin::SyncType reverbSidechainSyncType;
 extern uint32_t timeThereWasLastSomeReverb;
 /// Every live Sound. Changed only by Sound's constructor and destructor, walked by the render: see AudioOwnedList.
 extern deluge::AudioOwnedList<Sound, deluge::fast_vector<Sound*>> sounds;
@@ -340,9 +339,25 @@ extern deluge::effects::Reverb reverb;
 /// adds no reverb while it rebuilds. From the interaction tier, or from the render itself in a song swap at a launch;
 /// an audio-tier call during an interaction-tier rebuild is taken up by that rebuild before it commits.
 void setReverbModel(deluge::effects::ReverbModel model);
-/// @brief Publishes the song's reverb knobs, which the render takes up at its next block. From the
-/// interaction tier, or from the render itself in a song swap at a launch.
-void publishReverbSettings(const deluge::project::ReverbSettings& knobs);
+/// @brief [audio], or [interaction] with the render held off: plays @p settings' reverb from the next reverb block, as
+///        the song's settings part has it (its knobs, pan, and the sidechain's; on auto, the sidechain's rates stay the
+///        candidate's), with the sidechain's @p sync_type. The model is setReverbModel()'s. While a model change is
+///        under way (its prepare reads the knobs last published), the knobs wait for its commit.
+void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge::plugin::SyncType sync_type);
+/// @brief [audio] Plays the reverb knobs a take held back while the reverb's model was changing, once the change has
+///        committed: the render's reverb block calls it.
+void playPendingReverbKnobs();
+/// @return [interaction] with the render held off, or [audio]: the reverb pan the render plays.
+int32_t played_reverb_pan() noexcept;
+/// @return [interaction] with the render held off, or [audio]: the reverb sidechain's settings the render plays.
+deluge::effects::SidechainState played_reverb_sidechain() noexcept;
+/// @return [interaction] with the render held off, or [audio]: the reverb sidechain's volume word the render plays
+///         (below 0 on auto).
+int32_t played_reverb_sidechain_volume() noexcept;
+/// @return [interaction] with the render held off, or [audio]: the reverb sidechain's shape word the render plays.
+int32_t played_reverb_sidechain_shape() noexcept;
+#if defined(DELUGE_HOST)
+#endif
 /// The next tick of the clock every voice's envelope stamps are taken from.
 extern uint32_t nextVoiceState;
 /// @brief The clock every voice's envelope stamps are taken from, shared by every sound.
@@ -355,9 +370,6 @@ extern ParamManagerForTimeline* paramManagerForSamplePreview;
 /// @brief [render], or [interaction] with the render held off. Bind the preview drum's player to its params, every
 ///        value derived from their bases (the preview has no clip: nothing automated).
 void bindPreviewPlayer();
-extern int32_t reverbSidechainVolume;
-extern int32_t reverbSidechainShape;
-extern int32_t reverbPan;
 extern SampleRecorder* firstRecorder;
 /// Whether any SampleRecorder still refers to @p sample (it is still recording or finishing writing it).
 bool isSampleBeingRecorded(Sample const* sample);
@@ -465,12 +477,13 @@ void terminateOneVoice(size_t num_samples);
 /// @param num_samples The block's length, for the log.
 void forceReleaseOneVoice(size_t num_samples);
 
-/// @brief [interaction] Hand a drum the caller has already taken out of its kit over to the render, which ends its
-///        voices and deregisters it at the top of a following block. It is destroyed and freed at the first
+/// @brief [interaction] Hand a drum the caller has already taken out of its kit over to the render, which ends a sound
+///        drum's voices and deregisters it at the top of a following block. It is destroyed and freed at the first
 ///        retire() or reclaim-task tick after the render has let go of it and two blocks have begun since the
 ///        handover -- so no earlier than two blocks later, and as late as the interaction tier's next such call.
-///        Replaces `drum->~SoundDrum(); delugeDealloc(...)`: the caller must not touch @p drum afterwards.
-void retire(SoundDrum* drum);
+///        Every drum the published track table may name leaves this way: the caller must not touch @p drum
+///        afterwards.
+void retire(Drum* drum);
 /// @brief [interaction] As above, for an output the caller has already unlinked from the song's lists. A synth's Sound
 ///        and every SoundDrum of a kit are let go by the render; every output kind is destroyed as above.
 void retire(Output* output);
@@ -519,6 +532,8 @@ std::size_t retiredPending();
 /// @brief [interaction] How many retired objects were destroyed while a Sound of theirs was still in the Sound
 ///        registry -- before the render let go of it. Always 0 unless the retirement's ordering is broken.
 std::size_t retireViolations();
+/// @brief [interaction] How many retire requests were handed over to the render. Test/diagnostic hook.
+std::size_t retireHandovers();
 #ifdef DELUGE_HOST
 /// @brief [interaction] Host-only measurement: the longest block-top let-go of retired objects since the last reset, in
 ///        host wall-clock microseconds. @p reset zeroes it and returns the value it replaced.

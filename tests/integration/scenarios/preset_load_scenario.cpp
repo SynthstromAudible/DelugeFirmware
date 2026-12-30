@@ -116,7 +116,6 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "serialization/value.h"
 #include "storage/load/song_actions.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -135,6 +134,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.
@@ -1042,7 +1043,7 @@ int32_t orphanedParamManagers() {
 	int32_t orphans = 0;
 	// Every owner the song holds, and whether a backup is one of theirs: by address once adopted, else by itself.
 	const auto heldBySong = [](auto matches) {
-		for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+		for (Output* list : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
 				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;
@@ -1233,8 +1234,10 @@ void followSwappedClips() {
 			places[i] = -1;
 			continue;
 		}
-		if (currentSong->clipForId(clip->id()) != nullptr) {
-			places[i] = list.getIndexForClip(clip);
+		// Found by address, never read: a clip the swap replaced has been freed.
+		const int32_t at = list.getIndexForClip(clip);
+		if (at >= 0 || currentSong->live.clips.arrangement_only_clips.getIndexForClip(clip) >= 0) {
+			places[i] = at;
 		}
 		else if (places[i] >= 0 && static_cast<std::size_t>(places[i]) < list.size()) {
 			clip = list[places[i]];

@@ -23,6 +23,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -45,6 +46,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
@@ -52,13 +54,13 @@
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
+#include "project/doc_clip_fields.h"
 #include "project/edit_keep_alive.h"
 #include "project/launch_style.h"
 #include "project/main_keys.h"
 #include "project/mapping_table.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
@@ -67,6 +69,7 @@
 #include "util/render_model_writes.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 
@@ -86,6 +89,7 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	id_ = loadedId != 0 ? loadedId : song.generateNewClipId();
 	docClip_ = &song.project.getOrCreateDocClip({.clip_id = id_});
 	topology_ = &song.project.topology;
+	model_ = &song.project;
 	soloingInSessionMode = false;
 	armState = ArmState::OFF;
 	activeIfNoSolo = true;
@@ -104,9 +108,11 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	armedForRecording = true;
 	setLaunchStyle(LaunchStyle::DEFAULT);
 	// A record reused under this id starts as a new clip's: no name, forward, holding no values of its own.
-	docClip_->name.clear();
-	docClip_->sequence_direction = SequenceDirection::FORWARD;
-	docClip_->values = {};
+	update_fields([](deluge::project::DocClipFields& own) {
+		own.name.clear();
+		own.sequence_direction = SequenceDirection::FORWARD;
+		own.values = {};
+	});
 	fillEventAtTickCount = 0;
 
 	// initialize automation clip view variables
@@ -217,6 +223,28 @@ void Clip::cloneFrom(Clip const* otherClip) {
 }
 
 static_assert(Clip::kClipParamsKey == deluge::project::kClipParamsKey);
+
+deluge::project::DocClipFields& Clip::write_fields() {
+	if (deluge::memory::onRenderTier()) {
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
+	}
+	else if (model_ != nullptr) {
+		model_->note_clip_fields(deluge::project::ClipId{id_});
+	}
+	return docClip_->fields;
+}
+
+void Clip::land_extend(int32_t length) {
+	if (length != fields().loop_length) {
+		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+		write_fields().loop_length = length;
+	}
+	// The render may have reached a further loop end since: it plays on to that, which a later drain writes
+	const AudioExcludedSection section;
+	if (playback_length() == length) {
+		play_record_length();
+	}
+}
 
 void Clip::forgetTimedMainKeys() {
 	deluge::project::drop_positional_at(docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
@@ -759,8 +787,8 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("isSoloing", soloingInSessionMode);
 	writer.writeAttribute("isArmedForRecording", armedForRecording);
 	writer.writeAttribute("length", loopLength());
-	if (docClip_->sequence_direction != SequenceDirection::FORWARD) {
-		writer.writeAttribute("sequenceDirection", deluge::project::to_string(docClip_->sequence_direction).data());
+	if (fields().sequence_direction != SequenceDirection::FORWARD) {
+		writer.writeAttribute("sequenceDirection", deluge::project::to_string(fields().sequence_direction).data());
 	}
 	writer.writeAttribute("colourOffset", colourOffset());
 	if (section() != 255) {
@@ -881,18 +909,18 @@ void Clip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		// Otherwise, do auto extend
 		else {
-			int32_t oldLength = loopLength();
 
-			setLoopLength(loopLength() + originalLength);
+			// The render plays on to the new length; the drain writes it into the record, in the take's step
+			const int32_t length = loopLength() + originalLength;
+			extend_playback(length);
 
 			// Whichever view is showing this Clip needs to re-render, not just SessionView - e.g. in a clip view, the
 			// area drawn as being past the end of the Clip just shrank.
 			notify_content_changed();
 
-			// Undone with the take: the commit records it by id
 			deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
 			                                        .clip = deluge::project::ClipId{id()},
-			                                        .old_length = static_cast<uint32_t>(oldLength)});
+			                                        .new_length = static_cast<uint32_t>(length)});
 		}
 	}
 }
@@ -1156,6 +1184,8 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 					row.repeats.paramLength = row.loopLengthIfIndependent();
 				}
 				take->repeats.source.store(static_cast<InstrumentClip*>(this), std::memory_order_release);
+				// Its first repeat ahead, before the model has its rows: a take may begin a tick before its loop end
+				deluge::modulation::keepNoteRepeatsAhead(*modelStack->song, *take, *static_cast<InstrumentClip*>(this));
 			}
 
 			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the

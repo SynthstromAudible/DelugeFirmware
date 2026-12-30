@@ -12,11 +12,9 @@
 #include "plugin/types/setting_units.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "support/printers/plugin_result_printer.h"
 #include "support/printers/value_printer.h"
 #include "support/record_state.h"
-#include "synth/sources/source_state.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +27,9 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::DisplayMappingKind;
@@ -72,7 +73,8 @@ SoundState sampleSources(bool ranged) {
 	for (const SourceId id : {SourceId::A, SourceId::B}) {
 		state = deluge::test::with_kind(state, id, OscType::Sample);
 		if (ranged) {
-			state = with_ranges(std::move(state), id, {deluge::synth::SourceRange{.file_path = "SAMPLES/x.wav"}});
+			state = with_ranges(std::move(state), id,
+			                    {deluge::instruments::classic::state::SourceRange{.file_path = "SAMPLES/x.wav"}});
 		}
 	}
 	return state;

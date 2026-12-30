@@ -20,9 +20,7 @@
 #include "project/sequence_direction.h"
 #include "project/structure_codec.h"
 #include "project/topology/ids.h"
-#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/doc_output_printer.h"
 #include "support/printers/project_result_printer.h"
@@ -32,14 +30,18 @@
 
 #include <cppspec.hpp>
 
+import deluge.serialization.version;
+import deluge.serialization.value;
+
 using namespace deluge::project;
 using deluge::project::test::both_shapes;
 using deluge::serialization::Value;
+namespace sv = deluge::serialization::version;
 
 // clang-format off
 describe structure_codec("the structure records", ${
 	it("round-trips a clip and reads its legacy length and clamps", _ {
-		DocClip c{.loop_length = 384, .colour_offset = -12, .launch_style = LaunchStyle::FILL, .section = 4};
+		DocClip c{.fields = {.loop_length = 384, .colour_offset = -12, .launch_style = LaunchStyle::FILL, .section = 4}};
 		DocClip back;
 		expect(decode(encode(c), back)).to_have_value();
 		expect(back).to_equal(c);
@@ -47,9 +49,9 @@ describe structure_codec("the structure records", ${
 		            R"({"song": {"trackLength": 0, "section": 40, "colourOffset": 3}})", [&](const Value& clip) {
 			DocClip read;
 			(void)decode(clip, read);
-			expect(read.loop_length).to_equal(1);
-			expect(static_cast<int>(read.section)).to_equal(23);
-			expect(static_cast<int>(read.colour_offset)).to_equal(3);
+			expect(read.fields.loop_length).to_equal(1);
+			expect(static_cast<int>(read.fields.section)).to_equal(23);
+			expect(static_cast<int>(read.fields.colour_offset)).to_equal(3);
 		});
 	});
 
@@ -180,7 +182,8 @@ describe structure_codec("the structure records", ${
 	it("hands a synth track's element to its instrument, which writes back its settings and not the model's keys", _ {
 		auto doc = deluge::serialization::parse_xml(R"(<sound id="3" presetName="Bass" colour="5" polyphonic="poly")"
 		                                           R"( mode="fm"><osc1 type="sine"/><unison num="1"/></sound>)");
-		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 2, FirmwareVersion::official({}));
+		const deluge::plugin::StateHandle state =
+		    test::test_instrument_codec().decode(*doc->find("sound"), 2, sv::FirmwareVersion::official({}));
 		expect(deluge::instruments::classic::synth_mode(*state.as<deluge::instruments::classic::DelugeSynth>()))
 		    .to_equal(deluge::instruments::classic::SynthMode::Fm);
 		deluge::serialization::Value written = deluge::serialization::Value::make_map();
@@ -195,7 +198,8 @@ describe structure_codec("the structure records", ${
 		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound id="9" name="KICK" mode="subtractive"><osc1 type="sample"/><arpeggiator arpMode="arp"/>)"
 		    R"(<midiMuteCommand channel="2" note="40"/><midiInput channel="3" note="36"/></sound>)");
-		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 3, FirmwareVersion::official({}));
+		const deluge::plugin::StateHandle state =
+		    test::test_instrument_codec().decode(*doc->find("sound"), 3, sv::FirmwareVersion::official({}));
 		deluge::serialization::Value written = deluge::serialization::Value::make_map();
 		test::test_instrument_codec().encode(state, written, 3);
 		expect(written.find("osc1")).not_().to_be_null();

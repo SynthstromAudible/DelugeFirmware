@@ -19,7 +19,6 @@
 /// @brief The five action items. See `actions.h` and `ui/scenes/menu/action.h`.
 
 #include "ui/scenes/menu/nodes/actions.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -39,8 +38,6 @@ import std.compat;
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
-
-using deluge::l10n::String;
 
 size_t depth_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.depth : 0;

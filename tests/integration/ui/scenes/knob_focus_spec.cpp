@@ -7,7 +7,6 @@
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
@@ -45,10 +44,7 @@
 #include "ui/widgets/grid/columns.h"
 
 #include "effects/reverb_presets.h"
-#include "gui/l10n/effect_names.h"
-#include "gui/l10n/l10n.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
@@ -86,6 +82,7 @@
 #include "support/midi_live_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/services/effect_names.h"
 
 #include "support/played_automation.h"
 #include "support/popup_capture.h"
@@ -125,8 +122,9 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
-
 import deluge.ui.gfx.color;
+import deluge.ui.l10n;
+import deluge.instruments.classic.params;
 
 using deluge::storage::load::songLoader;
 using deluge::ui::gfx::Color;
@@ -200,7 +198,7 @@ bool volumeAutomated(const spec::SongFixture& f) {
 	const deluge::project::DocAutoParam* param =
 	    f.song->project.resolveParam({.owner = project::OwnerId::instrument(*f.instrument->id()),
 		                              .space = project::ParamSpace::ENGINE,
-		                              .id = deluge::instruments::classic::param::kVolume,
+		                              .id = deluge::instruments::classic::params::kVolume,
 		                              .clip_id = f.clip->id()});
 	return param != nullptr && !param->nodes().empty();
 }
@@ -241,7 +239,7 @@ std::optional<int32_t> panOn(const spec::SongFixture& f, std::optional<uint32_t>
 	return deluge::bridge::paramValueAt(*f.song,
 	                                    {.owner = project::OwnerId::instrument(*f.instrument->id()),
 	                                     .space = project::ParamSpace::ENGINE,
-	                                     .id = deluge::instruments::classic::param::kPan,
+	                                     .id = deluge::instruments::classic::params::kPan,
 	                                     .clip_id = clip},
 	                                    0xFFFFFFFF);
 }
@@ -763,7 +761,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*b.instrument->id()}, 0);
 		const auto pan_of = [](const spec::SongFixture& f) {
 			return project::ParamAddress{.owner = project::OwnerId::instrument(*f.instrument->id()),
-			                             .space = project::ParamSpace::ENGINE, .id = deluge::instruments::classic::param::kPan,
+			                             .space = project::ParamSpace::ENGINE, .id = deluge::instruments::classic::params::kPan,
 			                             .clip_id = f.clip->id()};
 		};
 		const auto names = [](const std::optional<project::ParamAddress>& got, const project::ParamAddress& want) {
@@ -810,7 +808,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ports::focus_knobs_on(f.clip, false);
 		const project::ParamAddress pan{.owner = project::OwnerId::instrument(*f.instrument->id()),
 		                                .space = project::ParamSpace::ENGINE,
-		                                .id = deluge::instruments::classic::param::kPan,
+		                                .id = deluge::instruments::classic::params::kPan,
 		                                .clip_id = f.clip->id()};
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetParamValue seed{pan, 1 << 28, deluge::project::WhileRecording::Record, 0, 48};
@@ -850,7 +848,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(engine.has_value()).to_be_true("the lower knob's address");
 		if (engine.has_value()) {
 			expect(engine->space).to_equal(project::ParamSpace::ENGINE);
-			expect(engine->id).to_equal(deluge::instruments::classic::param::kPan);
+			expect(engine->id).to_equal(deluge::instruments::classic::params::kPan);
 		}
 		deluge::ports::release_knobs();
 
@@ -987,8 +985,8 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			deluge::model::cycleReverbPreset(*f.song);
 			expect(deluge::model::reverbPresetOf(f.song->project)).to_equal((preset + 1) % deluge::effects::kReverbPresets.size());
 		}
-		expect(std::string{deluge::l10n::reverb_preset_name(0)}).to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_SMALL_ROOM_REVERB)});
-		expect(std::string{deluge::l10n::reverb_preset_name(2)}).to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_LARGE_ROOM_REVERB)});
+		expect(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::reverb_preset_name(0))}).to_equal(std::string{deluge::ui::l10n::text(deluge::ui::l10n::TextId::SmallRoomReverb)});
+		expect(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::reverb_preset_name(2))}).to_equal(std::string{deluge::ui::l10n::text(deluge::ui::l10n::TextId::LargeRoomReverb)});
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -1074,7 +1072,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
 		const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 		    {.owner = project::OwnerId::drum(*drum->id()), .space = project::ParamSpace::ENGINE,
-		     .id = deluge::instruments::classic::param::kVolume, .clip_id = f.clip->id()});
+		     .id = deluge::instruments::classic::params::kVolume, .clip_id = f.clip->id()});
 		expect(param).not_().to_be_null();
 		if (param != nullptr) {
 			expect(param->nodes().empty()).to_be_false();

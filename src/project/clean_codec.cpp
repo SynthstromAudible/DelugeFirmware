@@ -15,16 +15,12 @@
 #include "project/preset_document.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 namespace {

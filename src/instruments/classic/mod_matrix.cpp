@@ -16,13 +16,13 @@
  */
 #include "instruments/classic/mod_matrix.h"
 #include "instruments/classic/cable_records.h"
-#include "synth/modulation/cable.h"
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::instruments::classic {
 
 std::optional<CableDelta> begin_add(const CableRecords& cables, CableRecord cable) {
-	if (cable.target.is_null() || cables.size() >= synth::kMaxCables
+	if (cable.target.is_null() || cables.size() >= patch::kMaxCables
 	    || cables.find(cable.source, cable.target).has_value()) {
 		return std::nullopt;
 	}

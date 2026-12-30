@@ -16,13 +16,14 @@
  */
 
 #include "definitions_cxx.hpp"
-#include "serialization/json_escape.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 import std.compat;
 import deluge.base.text.hex;
 import deluge.base.text.number_format;
 #include <string.h>
+
+import deluge.serialization.json;
+import deluge.serialization.value;
 
 /*******************************************************************************
 

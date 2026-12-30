@@ -2,7 +2,6 @@
 /// @brief The menu's verb items (`menu/nodes/actions.cpp`) over the UI fake: a verb asks for its action when it is
 ///        entered, and the performance editor's page opens on the mode the UI port answers.
 
-#include "gui/l10n/language.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/context.h"
@@ -49,7 +48,6 @@ describe menu_action_items("scenes::menu::nodes -- the verb items", ${
 	});
 
 	it("still takes its turn and its press while it draws: a turn moves the mode, a press opens the editor in it", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::test::Rig48 rig;
 		MenuState state{};
 		nodes::kPerformEditorItem.on_focus(MenuContext{}, state);

@@ -2,8 +2,6 @@
 /// @brief A global MIDI command's learn item (`menu/nodes/midi_command.cpp`) over the learn and MIDI devices
 ///        fakes: what it learns, from which device, and what it refuses.
 
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
@@ -30,6 +28,7 @@
 #include "support/spec_main.h"
 
 import deluge.midi.device_id;
+import deluge.ui.l10n.id;
 
 using deluge::project::GlobalCommand;
 using deluge::ui::scenes::bind::LearnedBinding;
@@ -56,7 +55,6 @@ MenuContext context_over(FakeHost& host) {
 deluge::ui::views::oled::MenuMidiCommand presented(FakeHost& host, const nodes::MidiCommandItem& item,
                                                    std::optional<LearnedBinding> binding, nodes::CommandText& text,
                                                    bool with_port = true) {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 	if (binding) {
 		host.midi.globals[item.command()] = *binding;
 	}
@@ -68,7 +66,7 @@ deluge::ui::views::oled::MenuMidiCommand presented(FakeHost& host, const nodes::
 	return item.present(ctx, state, text);
 }
 
-std::string word(deluge::l10n::String id) {
+std::string word(deluge::ui::l10n::TextId id) {
 	return std::string{deluge::ui::scenes::text_lookup(nodes::sid(id))};
 }
 
@@ -137,7 +135,7 @@ describe menu_midi_command("scenes::menu::nodes::MidiCommandItem -- a global com
 });
 
 describe menu_midi_command_present("scenes::menu::nodes::MidiCommandItem::present -- the command page's rows", ${
-	using deluge::l10n::String;
+	using deluge::ui::l10n::TextId;
 
 	it("presents a note on a plain channel: its device, CHANNEL and the 1-based number, Note and the note", _ {
 		FakeHost host;
@@ -147,7 +145,7 @@ describe menu_midi_command_present("scenes::menu::nodes::MidiCommandItem::presen
 		                         LearnedBinding{.device = kHosted, .channel_or_zone = 2, .note_or_cc = 60}, text);
 		expect(m.assigned).to_be_true();
 		expect(std::string{m.device}).to_equal(std::string{"HOSTED"});
-		expect(std::string{m.channel}).to_equal(word(String::STRING_FOR_CHANNEL));
+		expect(std::string{m.channel}).to_equal(word(TextId::Channel));
 		expect(m.channel_number).to_equal(std::optional<int32_t>{3});
 		expect(std::string{m.kind}).to_equal(std::string{"Note"});
 		expect(m.number).to_equal(60);
@@ -181,15 +179,15 @@ describe menu_midi_command_present("scenes::menu::nodes::MidiCommandItem::presen
 		const auto lower = presented(
 		    host, nodes::kMidiCommandPlayItem,
 		    LearnedBinding{.channel_or_zone = static_cast<uint8_t>(deluge::project::kMidiChannelLowerZone), .note_or_cc = 48}, text);
-		expect(std::string{lower.channel}).to_equal(word(String::STRING_FOR_MPE_LOWER_ZONE));
+		expect(std::string{lower.channel}).to_equal(word(TextId::MpeLowerZone));
 		expect(lower.channel_number).not_().to_have_value();
-		expect(std::string{lower.device}).to_equal(word(String::STRING_FOR_ANY_MIDI_DEVICE));
+		expect(std::string{lower.device}).to_equal(word(TextId::AnyMidiDevice));
 
 		nodes::CommandText upper_text;
 		const auto upper = presented(
 		    host, nodes::kMidiCommandRecordItem,
 		    LearnedBinding{.channel_or_zone = static_cast<uint8_t>(deluge::project::kMidiChannelUpperZone), .note_or_cc = 72}, upper_text);
-		expect(std::string{upper.channel}).to_equal(word(String::STRING_FOR_MPE_UPPER_ZONE));
+		expect(std::string{upper.channel}).to_equal(word(TextId::MpeUpperZone));
 	});
 
 	it("presents UNASSIGNED with no binding, no channel, or no MIDI port", _ {
@@ -197,7 +195,7 @@ describe menu_midi_command_present("scenes::menu::nodes::MidiCommandItem::presen
 		nodes::CommandText a;
 		const auto none = presented(host, nodes::kMidiCommandPlayItem, std::nullopt, a);
 		expect(none.assigned).to_be_false();
-		expect(std::string{none.unassigned}).to_equal(word(String::STRING_FOR_COMMAND_UNASSIGNED));
+		expect(std::string{none.unassigned}).to_equal(word(TextId::CommandUnassigned));
 
 		nodes::CommandText b;
 		expect(presented(host, nodes::kMidiCommandRecordItem, LearnedBinding{.note_or_cc = 40}, b).assigned)

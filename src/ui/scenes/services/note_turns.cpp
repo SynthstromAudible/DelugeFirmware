@@ -1,7 +1,6 @@
 #include "ui/scenes/services/note_turns.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "ui/scenes/bind/ports/error_code.h"
@@ -15,6 +14,9 @@
 #include "ui/scenes/services/note_readout.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
+
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::services {
 
@@ -107,13 +109,12 @@ void show_velocity(NoteReadout& readout, const bind::SeenVelocity& seen, int32_t
 	const auto* velocity = std::get_if<uint8_t>(&*seen);
 	if (velocity == nullptr) {
 		// several notes of other velocities: no one value to show, only which way they went
-		const l10n::String went =
-		    offset >= 0 ? l10n::String::STRING_FOR_VELOCITY_INCREASED : l10n::String::STRING_FOR_VELOCITY_DECREASED;
-		readout.show(static_cast<uint16_t>(std::to_underlying(went)), ReadoutKind::General);
+		const l10n::TextId went = offset >= 0 ? l10n::TextId::VelocityIncreased : l10n::TextId::VelocityDecreased;
+		readout.show(std::to_underlying(went), ReadoutKind::General);
 		return;
 	}
 	if (!value_shown_elsewhere) {
-		readout.show("Velocity: " + std::to_string(*velocity), ReadoutKind::General);
+		readout.show("Velocity: " + deluge::base::text::int_text(*velocity), ReadoutKind::General);
 	}
 }
 

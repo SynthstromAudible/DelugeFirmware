@@ -57,11 +57,11 @@
 #include "project/controller_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "serialization/firmware_version.h"
-#include "serialization/value.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -76,7 +76,7 @@ deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarge
 	if (knob && knob->space == deluge::project::ParamSpace::ARP) {
 		return *knob;
 	}
-	const deluge::synth::CableTarget word = deluge::modulation::knobWord(knob);
+	const deluge::instruments::classic::patch::CableTarget word = deluge::modulation::knobWord(knob);
 	if (!word.is_param()) {
 		return deluge::project::engine_target(cableDepthIdOf(word.word).value);
 	}
@@ -402,7 +402,7 @@ namespace {
 /// A sound element's instrument, read onto a new synth's state as a load reads it: a new sound's state follows the song
 /// of @p tick_magnitude (its delay and sidechain sync), and a file that leaves those out keeps them.
 deluge::plugin::StateHandle decodeInstrument(const deluge::serialization::Value& element, int32_t tick_magnitude,
-                                             const FirmwareVersion& firmware) {
+                                             const serialization::version::FirmwareVersion& firmware) {
 	deluge::instruments::classic::SoundState state = deluge::instruments::classic::with_song_defaults(
 	    deluge::instruments::classic::SoundState{}, deluge::model::songDefaults(tick_magnitude));
 	(void)readSoundElement(element, state, tick_magnitude, firmware);

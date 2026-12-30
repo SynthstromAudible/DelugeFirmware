@@ -1,6 +1,6 @@
 """Builds and runs the specs with Robin and compares them with CMake's.
 
-Usage: check_specs.py [--arm] [--cmake <build folder> | --no-cmake] [--flags-only] [--robin <program>] [--jobs <number>]
+Usage: check_specs.py [--arm] [--cmake <build folder> | --no-cmake] [--flags-only | --no-run] [--robin <program>] [--jobs <number>]
 """
 
 import collections
@@ -18,7 +18,6 @@ from common import ROOT, need
 MAC = sys.platform == "darwin"
 ARM = "--arm" in sys.argv
 BUILD = "specs-arm" if ARM else "specs-mac" if MAC else "specs"
-TESTS = 527 if ARM else 567 if MAC else 869
 # The heading of its table in the README.
 DEVICE = "For the device's processor"
 # What no test runs.
@@ -112,42 +111,10 @@ def compare_test(build, name, command):
     )
 
 
-def main():
-    parser = common.arguments(__doc__)
-    parser.add_argument(
-        "--arm",
-        action="store_true",
-        help="the tests for the device's processor, in an emulator",
-    )
-    parser.add_argument(
-        "--cmake",
-        type=Path,
-        help="CMake's build (default: build/test-host or test-arm)",
-    )
-    parser.add_argument(
-        "--no-cmake", action="store_true", help="only build and run the tests"
-    )
-    parser.add_argument(
-        "--flags-only",
-        action="store_true",
-        help="CMake's build is only configured: compare no output",
-    )
-    options = parser.parse_args()
-    run = common.Robin(options)
-
-    def readable(text):
-        """The lines of `text` but for the commands."""
-        return [
-            line[:1000]
-            for line in text.splitlines()
-            if not re.match(r"\S*clang\+\+ ", line)
-        ]
-
-    def robin(*args):
-        return run(*args, "-j", run.jobs, apart=False)
-
-    options.scratch.mkdir(parents=True, exist_ok=True)
-    results = options.scratch.resolve() / f"{BUILD}.xml"
+def run_tests(run, robin, readable, scratch):
+    """Builds and runs the tests with Robin. Returns {name: whether it passes}, and fails for any that should."""
+    scratch.mkdir(parents=True, exist_ok=True)
+    results = scratch.resolve() / f"{BUILD}.xml"
     results.unlink(missing_ok=True)
     done = robin("test", BUILD, "--junit", str(results))
     if done.returncode != 0 and results.exists():
@@ -178,15 +145,67 @@ def main():
     ours = {case.get("name"): case.find("failure") is None for case in cases}
     failed = {name for name, passed in ours.items() if not passed}
     unknown = failed - (FAIL_ON_A_MAC if MAC else set())
-    need(
-        len(ours) == TESTS and not unknown,
-        f"{len(ours)} tests ran, and these failed: {sorted(unknown)}",
-    )
+    missing = common.missing_tests(run, BUILD, ours)
+    need(not missing, f"{len(ours)} tests ran, and these did not: {missing}")
+    need(not unknown, f"these failed: {sorted(unknown)}")
     need(done.returncode == 0 or failed, f"robin test:\n{done.stdout[-8000:]}")
     print(
         f"{len(ours) - len(failed)} tests pass"
         + (f", known to fail: {sorted(failed)}" if failed else "")
     )
+    return ours
+
+
+def main():
+    parser = common.arguments(__doc__)
+    parser.add_argument(
+        "--arm",
+        action="store_true",
+        help="the tests for the device's processor, in an emulator",
+    )
+    parser.add_argument(
+        "--cmake",
+        type=Path,
+        help="CMake's build (default: build/test-host or test-arm)",
+    )
+    parser.add_argument(
+        "--no-cmake", action="store_true", help="only build and run the tests"
+    )
+    parser.add_argument(
+        "--flags-only",
+        action="store_true",
+        help="CMake's build is only configured: compare no output",
+    )
+    parser.add_argument(
+        "--no-run",
+        action="store_true",
+        help="build the tests but run none, for CI, where CMake's run; implies --flags-only",
+    )
+    options = parser.parse_args()
+    options.flags_only |= options.no_run
+    run = common.Robin(options)
+
+    def readable(text):
+        """The lines of `text` but for the commands."""
+        return [
+            line[:1000]
+            for line in text.splitlines()
+            if not re.match(r"\S*clang\+\+ ", line)
+        ]
+
+    def robin(*args):
+        return run(*args, "-j", run.jobs, apart=False)
+
+    if options.no_run:
+        done = robin(
+            "build", "--keep-going", *(f"{BUILD}:{name}" for name in tested(run))
+        )
+        said = "\n".join(readable(done.stdout)[-300:])
+        need(done.returncode == 0, f"robin build:\n{said}")
+        ours = json.loads(run("query", BUILD).stdout)["tests"].keys()
+        print(f"the programs of {len(ours)} tests build")
+    else:
+        ours = run_tests(run, robin, readable, options.scratch)
     rest = robin("build", *(f"{BUILD}:{name}" for name in UNTESTED))
     need(rest.returncode == 0, f"robin build:\n{rest.stdout[-8000:]}")
 

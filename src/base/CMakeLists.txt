@@ -19,10 +19,12 @@ target_sources(deluge_base_numeric PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE
 )
 target_compile_features(deluge_base_numeric PUBLIC cxx_std_23)
 
-# deluge_base_containers — deluge.base.containers.*: FixedVector (capacity in the type, nothing allocated) and
-# SegmentedVector (grows by segments, elements never move). Imports the contract.
+# deluge_base_containers — deluge.base.containers.*: FixedVector (capacity in the type, nothing allocated),
+# SegmentedVector (grows by segments, elements never move) and BlockPool (fixed-size blocks in chunks the owner adds).
+# Imports the contract.
 add_library(deluge_base_containers STATIC)
 target_sources(deluge_base_containers PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    containers/block_pool.cppm
     containers/fixed_vector.cppm
     containers/segmented_vector.cppm
 )
@@ -43,9 +45,10 @@ target_compile_features(deluge_base_text PUBLIC cxx_std_23)
 target_link_libraries(deluge_base_text PUBLIC deluge_base_contract)
 
 # deluge_base_concurrency — deluge.base.concurrency.*: the render's single-producer ring, the snapshot domain and its
-# retire list, and Publication (target_architecture.md §4.2, mechanism 1). Imports the contract.
+# retire list, Publication and Observation (target_architecture.md §4.2, mechanisms 1 and 4). Imports the contract.
 add_library(deluge_base_concurrency STATIC)
 target_sources(deluge_base_concurrency PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    concurrency/observation.cppm
     concurrency/publication.cppm
     concurrency/retire_list.cppm
     concurrency/snapshot_domain.cppm
@@ -65,9 +68,8 @@ target_sources(deluge_base_site PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CU
     site/record.cppm
     site/text.cppm
 )
-# The record is the renderer's C struct (deluge_base_events.h), whose header includes libdeluge/abi.h.
-target_include_directories(deluge_base_site PUBLIC ${CMAKE_CURRENT_LIST_DIR}/events/include
-    ${CMAKE_CURRENT_LIST_DIR}/../../include)
+# The record is the renderer's C struct (libdeluge/events.h, beside libdeluge/abi.h, which it includes).
+target_include_directories(deluge_base_site PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../../include)
 target_compile_features(deluge_base_site PUBLIC cxx_std_23)
 # Where a site's record lives: host (a static record per site; its address is the id) or device (asm in the call site
 # writes it into the unloaded .deluge.sites; its offset is the id). The device image sets device.
@@ -128,7 +130,7 @@ endif()
 deluge_library_warnings(deluge_base_log)
 
 # deluge_base_profile — deluge.base.profile: synchronous spans and counter samples on a log channel at trace, and stats
-# the platform reports (deluge_base_events.h's DelugeStat; in .deluge.stats on the device). The host sink keeps them
+# the platform reports (libdeluge/events.h's DelugeStat; in .deluge.stats on the device). The host sink keeps them
 # in captures and the stats in its list; the device's platform stamps a span's context and reports the stats.
 add_library(deluge_base_profile STATIC)
 target_sources(deluge_base_profile PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES

@@ -14,7 +14,6 @@
 #include "patch_cases.h"
 
 #include "raw_matrix.h"
-#include "synth/modulation/cable.h"
 
 #include <array>
 #include <cstdint>
@@ -23,7 +22,10 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.patch;
+
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::patch;
 using namespace deluge::synth::test;
 using deluge::synth::test::raw_matrix::apply_range;
 using deluge::synth::test::raw_matrix::modified_depth;

@@ -1,0 +1,3 @@
+[specs.host_memory_specs]
+sources = ["**/*_spec.cpp"]
+deps = ["host_memory"]

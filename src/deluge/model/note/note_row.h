@@ -22,18 +22,23 @@ import std.compat;
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "memory/heaps.h"
+#include "model/note/ahead_repeat.h"
+#include "model/note/note.h"
 #include "model/note/note_vector.h"
 #include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/sound/sound_instrument.h"
-#include "project/doc_note.h"
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
+#include "util/render_model_writes.h"
+
+import deluge.serialization.value;
 
 #define SQUARE_NEW_NOTE 1
 #define SQUARE_NOTE_HEAD 2
@@ -46,7 +51,6 @@ import std.compat;
 class InstrumentClip;
 class Song;
 class PlaybackHandler;
-class Note;
 class Drum;
 class ParamManagerForTimeline;
 class Kit;
@@ -56,16 +60,16 @@ class NoteRow;
 class NoteRowVector;
 class Sound;
 
-namespace deluge::serialization {
-class Value;
-}
+namespace deluge::project {
+class Song;
+} // namespace deluge::project
 
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 class ParamManagerForTimeline;
 
 struct SquareInfo {
-	Note* firstNote{};
+	const Note* firstNote{};
 	int32_t squareStartPos{};
 	int32_t squareEndPos{};
 	int32_t numNotes{};
@@ -135,6 +139,54 @@ struct RecordedNoteEnd {
 	bool moves;      ///< Whether it moves from the row's start to its end (a reversed take's wrap).
 };
 
+/// @brief A row's link to its record in its clip's DocClip, and to the model holding it (whose capture frames note the
+///        record before a write): a move hands both over, leaving the moved-from row unbound, so no two rows ever name
+///        one record. A copy of a row starts unbound.
+class NoteRowRecordLink {
+public:
+	NoteRowRecordLink() = default;
+	NoteRowRecordLink(deluge::project::DocNoteRow* record) : record_(record) {} // NOLINT(google-explicit-constructor)
+	NoteRowRecordLink(const NoteRowRecordLink&) = delete;
+	NoteRowRecordLink& operator=(const NoteRowRecordLink&) = delete;
+	NoteRowRecordLink(NoteRowRecordLink&& other) noexcept
+	    : record_(std::exchange(other.record_, nullptr)), model_(std::exchange(other.model_, nullptr)) {}
+	NoteRowRecordLink& operator=(NoteRowRecordLink&& other) noexcept {
+		record_ = std::exchange(other.record_, nullptr);
+		model_ = std::exchange(other.model_, nullptr);
+		return *this;
+	}
+	/// @brief Links @p record, held by @p model (none for a record no song holds).
+	void set(deluge::project::DocNoteRow* record, const deluge::project::Song* model) noexcept {
+		record_ = record;
+		model_ = record != nullptr ? model : nullptr;
+	}
+	~NoteRowRecordLink() = default;
+
+	/// A read through the link: a fault on the render, which reads a row only as published (note_row_record_read()).
+	operator deluge::project::DocNoteRow*() const noexcept { return read(); } // NOLINT(google-explicit-constructor)
+	deluge::project::DocNoteRow* operator->() const noexcept { return read(); }
+	[[nodiscard]] deluge::project::DocNoteRow* get() const noexcept { return read(); }
+	/// Whether the row is bound: no read.
+	[[nodiscard]] bool operator==(std::nullptr_t) const noexcept { return record_ == nullptr; }
+	/// @return The record, to write: no read (a write the render makes is counted where it is made).
+	[[nodiscard]] deluge::project::DocNoteRow* to_write() const noexcept { return record_; }
+	/// @return The record's address, to compare with: never read through on the render.
+	[[nodiscard]] const deluge::project::DocNoteRow* address() const noexcept { return record_; }
+	/// @return The model holding the record, or null.
+	[[nodiscard]] const deluge::project::Song* model() const noexcept { return model_; }
+
+private:
+	[[nodiscard]] deluge::project::DocNoteRow* read() const noexcept {
+		if (record_ != nullptr) {
+			static_cast<void>(deluge::note_row_record_read());
+		}
+		return record_;
+	}
+
+	deluge::project::DocNoteRow* record_{nullptr};
+	const deluge::project::Song* model_{nullptr};
+};
+
 class NoteRow {
 	// The container sorts by (and raw-writes at insert) the private y_ key.
 	friend class NoteRowVector;
@@ -152,7 +204,9 @@ public:
 	NoteRow(NoteRow const& other);
 	// Copy-and-move assignment (copy-construct a temporary, then move it in): reuses the audited copy ctor and
 	// the defaulted move-assign, which correctly frees the old param manager / notes / drum-name list. Needed
-	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable.
+	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable. A copy
+	// starts unbound: it copies the notes only when the source holds its own (a bound source's record copy carries
+	// them).
 	NoteRow& operator=(NoteRow const& other);
 
 	/// @return A number no other row of this session has had: it moves with the row, and a copy gets its own. What a
@@ -160,7 +214,7 @@ public:
 	[[nodiscard]] uint32_t serial() const { return serial_; }
 	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
 	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
-	                              Note* note = nullptr);
+	                              const Note* note = nullptr);
 	/// @param repeatLanes Whether the row's lanes repeat too (false where the caller repeats them, recording).
 	bool generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     int32_t numRepeatsRounded, bool repeatLanes = true);
@@ -176,10 +230,6 @@ public:
 	[[nodiscard]] std::optional<int32_t> take_loaded_gate_channel() {
 		return std::exchange(loaded_gate_channel_, std::nullopt);
 	}
-	/// @brief Rebuild the DOM note pool from the engine note vector (save-time scratch).
-	///
-	/// No-op when this row is not bound to a DocNoteRow.
-	void rebuildDocNotes();
 	/// @brief Write the notes' anchor markers as the `noteAnchors` attribute, one byte per note in order, when any note
 	///        is marked; nothing when none is.
 	void writeNoteAnchors(Serializer& writer);
@@ -190,10 +240,9 @@ public:
 	///        changed since the row was read. A save does this first.
 	void forgetStaleMainKeys();
 	/// @return @p note as the row's record holds a note.
-	static deluge::project::DocNote docNoteOf(Note& note);
 	Error readFromTree(Deserializer& reader, const deluge::serialization::Value& node, int32_t* minY,
 	                   InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
-	inline int32_t getNoteCode() const { return y(); }
+	inline int32_t getNoteCode() const { return heard_y(); }
 	void writeToFlash();
 	void readFromFlash(InstrumentClip* parentClip);
 	uint32_t getNumNotes();
@@ -206,11 +255,13 @@ public:
 	void sync_kit_row();
 	/// @return The kit row this row's record links it to, or nullopt (none, or not bound).
 	[[nodiscard]] std::optional<deluge::project::KitRowId> doc_kit_row() const {
-		return docNoteRow_ != nullptr ? docNoteRow_->kit_row : std::nullopt;
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->kit_row : std::nullopt;
 	}
 	/// @return This row's durable id, or nullopt while it is not bound to a record.
 	[[nodiscard]] std::optional<deluge::project::NoteRowId> row_id() const {
-		return docNoteRow_ != nullptr ? docNoteRow_->row_id : std::nullopt;
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->row_id : std::nullopt;
 	}
 
 	int32_t getDistanceToNextNote(int32_t pos, ModelStackWithNoteRow const* modelStack, bool reversed = false);
@@ -219,91 +270,299 @@ private:
 	int16_t y_{0}; // This has to be at the top (first data member; the NoteRowVector sort key)
 
 public:
-	// Scalars y/muted/loopLengthIfIndependent/sequenceDirection/colourOffset: the DocNoteRow is the authoritative
-	// persistence store (save/load go through these accessors/setters); the engine `*_` fields are synced derived
-	// caches. They stay because NoteRow is a moved-by-value container element (an inline owned doc would dangle) and
-	// y_/colourOffset_ must stay engine-side anyway.
-	int16_t y() const { return docNoteRow_ != nullptr ? docNoteRow_->y : y_; }
+	// The row's fields (y, muted, loopLengthIfIndependent, sequenceDirection, colourOffset, note defaults): a bound
+	// row's are its record's alone (every read and write goes through these accessors, and an undo's restore writes the
+	// record); an unbound row's are its own (own_), taken from the record as it unbinds. y_ is the rows' sort key,
+	// written with the record.
+	int16_t y() const {
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->y : y_;
+	}
 	void setY(int16_t v) {
 		if (v != y_) {
 			deluge::model::note_owner_move(); // a melodic row's key is its pitch
 		}
 		y_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ != nullptr && docNoteRow_->y != v) {
+			note_write();
 			docNoteRow_->y = v; // plain write-through; NO sort assertion (transpose loops mutate y in place)
 		}
 	}
 
-	// muted (see the scalar-store note above).
-	bool muted() const { return docNoteRow_ != nullptr ? docNoteRow_->muted : muted_; }
+	bool muted() const {
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->muted : own_.muted;
+	}
 	void setMuted(bool v) {
-		muted_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ == nullptr) {
+			own_.muted = v;
+		}
+		else if (docNoteRow_->muted != v) {
+			note_write();
 			docNoteRow_->muted = v;
 		}
 	}
 	bool mutedBeforeStemExport{}; // Used by stem export to restore previous state
 	bool exportStem;              // Used by stem export to flag if this note row should be exported
 
-	// loopLengthIfIndependent (see the scalar-store note above). 0 means obeying parent.
+	// 0 means obeying parent.
 	int32_t loopLengthIfIndependent() const {
-		return docNoteRow_ != nullptr ? docNoteRow_->loop_length_if_independent : loopLengthIfIndependent_;
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->loop_length_if_independent : own_.loop_length_if_independent;
 	}
+	/// An edit's length overrides a take's growth the drain has not landed: the render plays the growth until it takes
+	/// the record holding @p v, then the record's length.
 	void setLoopLengthIfIndependent(int32_t v) {
-		loopLengthIfIndependent_ = v;
-		if (docNoteRow_ != nullptr) {
-			docNoteRow_->loop_length_if_independent = v;
+		write_loop_length(v);
+		if (playback_length() == 0) {
+			return;
 		}
+		if (docNoteRow_ == nullptr) {
+			play_record_length(); // an unbound row plays its own fields at once
+			return;
+		}
+		std::atomic_ref{edited_length_}.store(v, std::memory_order_relaxed);
 	}
+	/// @brief [render] A take row reached its loop end and plays on to @p length: the render reads it until a batch it
+	///        takes carries the row's record at that length (land_take_length()), or the record's length is written.
+	void extend_playback(int32_t length) noexcept {
+		std::atomic_ref{playback_length_}.store(length, std::memory_order_relaxed);
+	}
+	/// @return The length a take row plays to past its record's (extend_playback()); 0 where it plays the record's.
+	[[nodiscard]] int32_t playback_length() const noexcept {
+		return std::atomic_ref{playback_length_}.load(std::memory_order_relaxed);
+	}
+	/// @brief [interaction] The render plays the record's length again.
+	void play_record_length() noexcept {
+		std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed);
+		std::atomic_ref{edited_length_}.store(kNoEditedLength, std::memory_order_relaxed);
+	}
+	/// @brief [interaction] Writes the length a take row grew to on the render into its record; the render plays on to
+	///        it until it takes the batch carrying the record.
+	void land_take_length();
 	int32_t lastProcessedPosIfIndependent{};
 	int32_t repeatCountIfIndependent{};
 
 	// Valid only if not obeying parent, or if obeyed parent is pingponging and we have independent length
 	bool currentlyPlayingReversedIfIndependent{};
 
-	// Reads the DOM record when bound; the engine field is a synced fallback. The public
-	// setSequenceDirectionMode(ModelStack*, ...) below routes its field write through setSequenceDirectionModeRaw.
+	// The public setSequenceDirectionMode(ModelStack*, ...) below routes its field write through
+	// setSequenceDirectionModeRaw.
 	SequenceDirection sequenceDirectionMode() const {
-		return docNoteRow_ != nullptr ? docNoteRow_->sequence_direction : sequenceDirectionMode_;
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->sequence_direction : own_.sequence_direction;
 	}
 	void setSequenceDirectionModeRaw(SequenceDirection v) {
-		sequenceDirectionMode_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ == nullptr) {
+			own_.sequence_direction = v;
+		}
+		else if (docNoteRow_->sequence_direction != v) {
+			note_write();
 			docNoteRow_->sequence_direction = v;
 		}
 	}
 	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
 	/// @brief Starts @p note late, the play position already inside it (CatchNotes; a runtime follow-up of a place).
-	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, Note* note);
+	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, const Note* note);
 	bool hasIndependentPlayPos();
 
 	ParamManagerForTimeline paramManager;
 	/// A take's row with its own length repeats at its own end (deluge::modulation::catchUpArrangementTakes()).
 	deluge::modulation::TakeRepeats repeats;
+	/// The repeat of its source a take's row holds past its length while the arrangement records it.
+	deluge::model::AheadRepeat ahead;
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
-	NoteVector notes{};
 
-	/// Non-owning pointer to this row's authoritative DOM record in its clip's DocClip.note_rows pool (the
-	/// persistence store for the scalars above). Bound at create/clone/load by InstrumentClip; nullptr until bound,
-	/// when the scalar accessors fall back to the engine caches.
-	deluge::project::DocNoteRow* docNoteRow_{nullptr};
+	/// @return The record this row is bound to, as an address only (row publishing matches it with its entry).
+	[[nodiscard]] const deluge::project::DocNoteRow* record_address() const noexcept { return docNoteRow_.address(); }
+	/// @return The published record the render plays this row from, or nullptr (none taken yet).
+	[[nodiscard]] const deluge::project::DocNoteRow* played_record() const noexcept { return played(); }
+	/// @brief [render], or [interaction] with the render held off: the row plays @p record from now on, and the
+	///        record's length from it once the record holds the length a take grew to.
+	void bind_played(const deluge::project::DocNoteRow* record) noexcept {
+		std::atomic_ref{played_}.store(record, std::memory_order_relaxed);
+		if (record == nullptr || playback_length() == 0) {
+			return;
+		}
+		const int32_t edited = std::atomic_ref{edited_length_}.load(std::memory_order_relaxed);
+		if (edited != kNoEditedLength && record->loop_length_if_independent == edited) {
+			play_record_length(); // the edit's length, taken: the record's length plays
+		}
+		else if (record->loop_length_if_independent >= playback_length()) {
+			play_record_length();
+		}
+	}
+
+	/// @return The row's notes, to read: its record's when it is bound, else its own.
+	[[nodiscard]] const NoteVector& notes() const noexcept {
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->notes : own_.notes;
+	}
+	/// @return The row's notes, to write, its record noted first (note_write()).
+	[[nodiscard]] NoteVector& write_notes() {
+		note_write();
+		deluge::project::DocNoteRow* record = docNoteRow_.to_write();
+		return record != nullptr ? record->notes : own_.notes;
+	}
+	/// @brief Runs the model's row hook with this row's record as it stands, before a write to it (Song::note_row): an
+	///        open capture frame keeps it. Notes nothing for an unbound row, or on the render tier (whose writes are a
+	///        take's, recorded by the take).
+	void note_write() const;
+	// What the render plays: the row as its clip last published it (deluge::model::RowPublishing), nothing for a
+	// bound row with none yet, the row's own fields while it is unbound. Render-path code reads these, a move section
+	// on the interaction tier too, so it plays what the render would.
+	/// A bound row's own notes are none: binding hands them to the record.
+	[[nodiscard]] const NoteVector& played_notes() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->notes : own_.notes;
+	}
+	[[nodiscard]] int16_t played_y() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->y : y_;
+	}
+	[[nodiscard]] bool played_muted() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->muted : own_.muted;
+	}
+	[[nodiscard]] int32_t played_loop_length() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return std::max(record != nullptr ? record->loop_length_if_independent : own_.loop_length_if_independent,
+		                playback_length());
+	}
+	[[nodiscard]] SequenceDirection played_direction() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->sequence_direction : own_.sequence_direction;
+	}
+	[[nodiscard]] int8_t played_colour_offset() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->colour_offset : own_.colour_offset;
+	}
+	[[nodiscard]] const deluge::project::NoteDefaults& played_note_defaults() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->note_defaults : own_.note_defaults;
+	}
+	[[nodiscard]] std::optional<deluge::project::KitRowId> played_kit_row() const noexcept {
+		const deluge::project::DocNoteRow* record = played();
+		return record != nullptr ? record->kit_row : std::nullopt;
+	}
+
+	// The row as the tier reading it hears it: as published on the render, as the model holds it on the interaction
+	// tier (a move section's too). For code both tiers run; the plain accessors are a fault on the render.
+	[[nodiscard]] const NoteVector& heard_notes() const noexcept {
+		const deluge::project::DocNoteRow* record = heard();
+		return record != nullptr ? record->notes : own_.notes;
+	}
+	[[nodiscard]] int16_t heard_y() const noexcept {
+		const deluge::project::DocNoteRow* record = heard();
+		return record != nullptr ? record->y : y_;
+	}
+	[[nodiscard]] bool heard_muted() const noexcept {
+		const deluge::project::DocNoteRow* record = heard();
+		return record != nullptr ? record->muted : own_.muted;
+	}
+	/// A take row's length is the larger of its record's and the length the render grew it to (extend_playback()).
+	[[nodiscard]] int32_t heard_loop_length() const noexcept {
+		const deluge::project::DocNoteRow* record = heard();
+		return std::max(record != nullptr ? record->loop_length_if_independent : own_.loop_length_if_independent,
+		                playback_length());
+	}
+	[[nodiscard]] SequenceDirection heard_direction() const noexcept {
+		const deluge::project::DocNoteRow* record = heard();
+		return record != nullptr ? record->sequence_direction : own_.sequence_direction;
+	}
+	/// A bound row's id, on either tier: an id never changes while its record is bound, and a row-list edit, which
+	/// makes or drops records, holds the render.
+	[[nodiscard]] std::optional<deluge::project::NoteRowId> heard_row_id() const noexcept {
+		const deluge::project::DocNoteRow* record = docNoteRow_.address();
+		return record != nullptr ? record->row_id : std::nullopt;
+	}
+
+	/// Non-owning link to this row's authoritative record in its clip's DocClip.note_rows pool (the store for its
+	/// notes and the scalars above). Bound at create/clone/load by InstrumentClip; null until bound, when the fields
+	/// and notes are the row's own.
+	NoteRowRecordLink docNoteRow_;
+	/// The published record the render plays this row from (deluge::model::RowPublishing): written by the render as it
+	/// takes a batch, read through std::atomic_ref (played()). A copy plays what its source played until its own
+	/// clip's batch is taken, which the clip's publishing makes the batch that retires the source's table or an
+	/// earlier one (RowPublishing::retired_while_played()).
+	mutable const deluge::project::DocNoteRow* played_{nullptr};
+	/// @return The published record (played_), read whole on either tier.
+	[[nodiscard]] const deluge::project::DocNoteRow* played() const noexcept {
+		return std::atomic_ref{played_}.load(std::memory_order_relaxed);
+	}
+	static constexpr int32_t kNoEditedLength = -1;
+	/// The length an interaction edit wrote while the render played a take's growth (setLoopLengthIfIndependent()):
+	/// the take of a record holding it ends the growth. kNoEditedLength for none.
+	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t edited_length_{kNoEditedLength};
+	/// Writes the row's own length: a bound row's into its record, noted first.
+	void write_loop_length(int32_t v) {
+		if (docNoteRow_ == nullptr) {
+			own_.loop_length_if_independent = v;
+		}
+		else if (docNoteRow_.address()->loop_length_if_independent != v) {
+			deluge::note_model_write(deluge::ModelWriteSite::ROW_LENGTH); // a fault on the render
+			note_write();
+			docNoteRow_->loop_length_if_independent = v;
+		}
+	}
+	/// The length a take row grew to on the render, ahead of its record (extend_playback()): render-written, read
+	/// through std::atomic_ref.
+	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t playback_length_{0};
+	/// @return The record the tier reading hears: the published one on the render (none for a bound row whose clip
+	///         has published none yet), the model's otherwise; null for an unbound row, which plays its own fields.
+	[[nodiscard]] const deluge::project::DocNoteRow* heard() const noexcept {
+		const deluge::project::DocNoteRow* record = docNoteRow_.address();
+		if (record == nullptr || !deluge::memory::onRenderTier()) {
+			return record;
+		}
+		return played();
+	}
+	/// @return The record a plain accessor reads: on the render (a fault, counted where faults are) the published one,
+	///         none where the clip has published none (an empty row), so the render plays what it would.
+	[[nodiscard]] const deluge::project::DocNoteRow* read_record() const noexcept {
+		const deluge::project::DocNoteRow* record = docNoteRow_.address();
+		if (record != nullptr && deluge::note_row_record_read()) {
+			return played();
+		}
+		return record;
+	}
 	uint32_t serial_{nextSerial()}; ///< See serial().
 	static uint32_t nextSerial();
-	void bindDocNoteRow(deluge::project::DocNoteRow* d) { docNoteRow_ = d; }
-	// values for whole row
-	uint8_t probabilityValue;
-	deluge::project::Iterance iteranceValue;
-	uint8_t fillValue;
+	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:
+	///        letting go hands the record's notes to the row; binding hands the row's own to @p d when it holds any (a
+	///        record bound with notes and a row holding none keeps the record's).
+	///        @p model is the song holding @p d, whose capture frames note it before each write.
+	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr);
+	/// @return What a note placed on the row takes (its probability, iterance and fill): the record's when bound.
+	[[nodiscard]] const deluge::project::NoteDefaults& note_defaults() const {
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->note_defaults : own_.note_defaults;
+	}
+	/// @brief Sets what a note placed on the row takes; a bound row's record notes the write first.
+	void set_note_defaults(const deluge::project::NoteDefaults& defaults) {
+		if (docNoteRow_ == nullptr) {
+			own_.note_defaults = defaults;
+		}
+		else if (docNoteRow_->note_defaults != defaults) {
+			note_write();
+			docNoteRow_->note_defaults = defaults;
+		}
+	}
 	// These are deprecated, and only used during loading for compatibility with old song files
 	LearnedMIDI muteMIDICommand;
 	LearnedMIDI midiInput;
 
-	// Reads the DOM record when bound; the engine field is a synced fallback.
-	int8_t colourOffset() const { return docNoteRow_ != nullptr ? docNoteRow_->colour_offset : colourOffset_; }
+	int8_t colourOffset() const {
+		const deluge::project::DocNoteRow* record = read_record();
+		return record != nullptr ? record->colour_offset : own_.colour_offset;
+	}
 	void setColourOffset(int8_t v) {
-		colourOffset_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ == nullptr) {
+			own_.colour_offset = v;
+		}
+		else if (docNoteRow_->colour_offset != v) {
+			note_write();
 			docNoteRow_->colour_offset = v;
 		}
 	}
@@ -319,6 +578,18 @@ public:
 	/// This is always stored in "forward time", so even when playback is reversed this can only be meaningfully be
 	/// compared with the time since this NoteRow started (i.e., time from the end during reversed playback).
 	uint32_t ignoreNoteOnsBefore_;
+	/// Both tiers read and write it: only through mark_lengthen_at_finish() and take_lengthen_at_finish().
+	bool lengthen_at_finish_ = false;
+	/// @brief [audio] [interaction] Notes whether its take finished while it was still auditioned: the finish's notes
+	///        (InstrumentClip::finish_take_notes()) lengthen its last note to the take's end. Engine state the render
+	///        sets.
+	void mark_lengthen_at_finish(bool held) {
+		std::atomic_ref{lengthen_at_finish_}.store(held, std::memory_order_relaxed);
+	}
+	/// @return [interaction] Whether its take's finish found it auditioned (mark_lengthen_at_finish()), forgetting it.
+	bool take_lengthen_at_finish() {
+		return std::atomic_ref{lengthen_at_finish_}.exchange(false, std::memory_order_relaxed);
+	}
 
 	int32_t getDefaultProbability();
 	deluge::project::Iterance getDefaultIterance();
@@ -343,7 +614,7 @@ public:
 	void getRowSquareInfo(int32_t effectiveLength, SquareEdges edges, std::span<SquareInfo, kDisplayWidth> out);
 	/// @brief What square @p x of this row holds in the window @p edges describes.
 	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edges, SquareInfo& squareInfo);
-	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note);
+	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, const Note** note);
 	void calculateSquareAverages(SquareInfo& squareInfo);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
 	                bool actuallyExtendNoteAtStartOfArea = false);
@@ -371,6 +642,23 @@ public:
 	///        appended on the interaction tier (deluge::modulation::catchUpArrangementTakes()).
 	Error appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack, int32_t offset,
 	                    int32_t whichRepeatThisIs, int32_t otherClipLength);
+	/// @brief [interaction] Take back the repeat held ahead (deluge::modulation::keepNoteRepeatsAhead()): its notes,
+	///        and the note before it the append changed, while the row's length @p length is still where it was
+	///        appended; once the render has grown the length into it, its notes are the take's and stay. The row then
+	///        holds no repeat. Holds the render off for the caller's read of @p length to be current.
+	void take_back_repeat(int32_t length);
+	/// @return [render] Whether the row holds the repeat to play from @p offset, its length now.
+	[[nodiscard]] bool repeat_ready(int32_t offset) const { return ahead.at.load(std::memory_order_relaxed) == offset; }
+	/// @brief [render] Grow a take row's own length by @p by at its loop end: the render plays the grown length
+	///        (extend_playback()) until the drain lands it in the record (land_take_length()).
+	void grow_take_length(int32_t by);
+	/// @return [render] How many of the row's notes play within @p length: all, but on a take's row holding a repeat
+	///         past its length.
+	[[nodiscard]] int32_t played_until(int32_t length) const {
+		return ahead.at.load(std::memory_order_relaxed) == deluge::model::AheadRepeat::kNone
+		           ? static_cast<int32_t>(std::ssize(heard_notes()))
+				   : heard_notes().first_at_or_after(length);
+	}
 	/// @brief The arguments with which a repeat of the row @p otherModelStack names, the @p whichRepeatThisIs'th, is
 	///        appended at @p offset to a row's params.
 	static RepeatArgs repeatArgs(ModelStackWithNoteRow* otherModelStack, int32_t offset, int32_t whichRepeatThisIs,
@@ -419,6 +707,9 @@ public:
 	bool isDroning(int32_t effectiveLength);
 
 private:
+	/// The row's fields and notes while it is bound to no record (a row being made or read): empty while it is, when
+	/// its record holds them. Load reads a file's notes into it (readFromTree), before the clip binds the row.
+	deluge::project::DocNoteRow own_{.sequence_direction = SequenceDirection::OBEY_PARENT};
 	/// [load] The drum id the file names this kit row's drum by, until the clip's load resolves it.
 	std::optional<uint32_t> loaded_drum_id_;
 	/// [load] The gate channel a pre-V2 file names this row's gate drum by, until the clip's load makes or finds it.
@@ -426,18 +717,12 @@ private:
 	/// The fingerprint of the notes this row was read with (project::notes_fingerprint): a save whose notes differ
 	/// drops the main keys kept on its record that point at them (project/main_keys.h).
 	uint32_t loaded_notes_fingerprint_{0};
-	// DOM-shadowed scalars. Read through the public accessors (bound → DOM record, unbound →
-	// these engine fields); written through the setters, which keep both stores in sync.
-	bool muted_{false};
-	int8_t colourOffset_{0};
-	int32_t loopLengthIfIndependent_{0};
-	SequenceDirection sequenceDirectionMode_{SequenceDirection::OBEY_PARENT};
 
 	// Set up this NoteRow's paramManager for a <soundParams> block (incl. the pre-2016 backup-clone hack) and read
 	// the sound params. Returns any error from the clone/read.
 	Error readSoundParams(Deserializer& reader, InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 
-	void playNote(bool, ModelStackWithNoteRow* modelStack, Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
+	void playNote(bool, ModelStackWithNoteRow* modelStack, const Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
 	              bool noteMightBeConstant = false, PendingNoteOnList* pendingNoteOnList = nullptr);
 	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,
 	                  PendingNoteOnList* pendingNoteOnList = nullptr);

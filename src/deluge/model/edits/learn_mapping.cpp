@@ -5,7 +5,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_step.h"
 
-#include "instruments/classic/params.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -36,10 +35,11 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.midi.protocol;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -94,7 +94,7 @@ std::optional<deluge::project::OwnerParamTarget> knobTargetIn(const deluge::mode
 
 /// The kit whose row @p drum is.
 ::Kit* kitOf(::Song& song, const ::Drum& drum) {
-	for (::Output* list : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (::Output* list : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (::Output* output = list; output != nullptr; output = output->next) {
 			if (output->type == OutputType::KIT && static_cast<::Kit*>(output)->drumWithId(*drum.id()) == &drum) {
 				return static_cast<::Kit*>(output);
@@ -218,8 +218,8 @@ void inputLearned(Context& ctx, const project::MappingTarget& target, const std:
 } // namespace
 
 void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const deluge::midi::Device& cable) {
-	const deluge::synth::CableTarget volume =
-	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume);
+	const deluge::instruments::classic::patch::CableTarget volume =
+	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume);
 	SetPatchCable write{{.owner = owner,
 	                     .space = project::ParamSpace::ENGINE,
 	                     .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),

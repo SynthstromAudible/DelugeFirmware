@@ -17,17 +17,17 @@
 
 #include "synth/sources/source_slot.h"
 #include "synth/engines/engine_table.h"
-#include "synth/sources/source.h"
-#include "synth/sources/source_state.h"
+#include "synth/sources/backend.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/source_table.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "synth/table_rows.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::synth {
 
@@ -40,7 +40,7 @@ void SourceSlot::bind(const SourcePorts& ports) {
 }
 
 template <class Fn>
-bool SourceSlot::with_ported(OscType type, Fn fn) {
+bool SourceSlot::with_ported(instruments::classic::types::OscType type, Fn fn) {
 	return find_row<PortedKinds>([&]<class Kind>(Kind) {
 		if (!Kind::plays(type)) {
 			return false;
@@ -51,8 +51,8 @@ bool SourceSlot::with_ported(OscType type, Fn fn) {
 }
 
 bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase,
-                         bool reset_everything, SynthMode synth_mode, int32_t note_code, uint8_t velocity,
-                         int32_t priority_rating, dsp::fixed::Cong& noise) {
+                         bool reset_everything, instruments::classic::types::SynthMode synth_mode, int32_t note_code,
+                         uint8_t velocity, int32_t priority_rating, dsp::fixed::Cong& noise) {
 	const SourceNote note{
 	    .samples_late = samples_late,
 	    .note_code = note_code,
@@ -89,11 +89,11 @@ bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint3
 // on a new voice takes the random phase randomize_osc_phases left in osc_pos; a free-running oscillator on a
 // re-triggered voice keeps the held oscillator's continuing phase, and its built wave when only the VA wave changed.
 // Building one class drops whichever the slot held: the sound's type may have changed since the voice's last note.
-void SourceSlot::build_oscillator(OscType osc_type, bool engine_mode, uint32_t osc_retrigger_phase,
-                                  bool reset_everything, dsp::fixed::Cong& noise) {
+void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type, bool engine_mode,
+                                  uint32_t osc_retrigger_phase, bool reset_everything, dsp::fixed::Cong& noise) {
 	// The retrigger phase's word is the phase it adds; kFreeRunningPhase marks none
 	const auto seed_phase = dsp::UQ<32>::from_raw(va_shape::initial_phase_for_zero(osc_type) + osc_retrigger_phase);
-	const bool retrigger = osc_retrigger_phase != kFreeRunningPhase;
+	const bool retrigger = osc_retrigger_phase != instruments::classic::state::kFreeRunningPhase;
 	const HeldBuild build{.type = osc_type,
 	                      .seed = seed_phase,
 	                      .retrigger = retrigger,
@@ -121,7 +121,7 @@ void SourceSlot::unassign(bool deleting_song) {
 	    [&]<class Kind>(Kind) { std::get<typename Kind::Source>(ported_).unassign(deleting_song); });
 }
 
-void SourceSlot::release(OscType type, const SourceRelease& release) {
+void SourceSlot::release(instruments::classic::types::OscType type, const SourceRelease& release) {
 	bool keeps = true;
 	(void)with_ported(type, [&]<class Kind>(Kind, auto& src) { keeps = Kind::release(src, release, active); });
 	if (!keeps) {
@@ -129,7 +129,7 @@ void SourceSlot::release(OscType type, const SourceRelease& release) {
 	}
 }
 
-Source* SourceSlot::source_for(OscType type) {
+Source* SourceSlot::source_for(instruments::classic::types::OscType type) {
 	Source* ported = nullptr;
 	if (with_ported(type, [&]<class Kind>(Kind, auto& src) { ported = &src; })) {
 		return ported;

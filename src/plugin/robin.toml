@@ -5,4 +5,4 @@ deps = ["plugin_types", "serialization"]
 
 [library.plugin_types]
 public.include_dirs = [".."]
-deps = ["numeric"]
+deps = ["numeric", "text"]

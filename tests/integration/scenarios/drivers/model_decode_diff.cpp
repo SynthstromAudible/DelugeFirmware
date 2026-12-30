@@ -36,7 +36,6 @@
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/song_serialization.h"
-#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "plugin/plugin.h"
 #include "plugin/types/param.h"
@@ -70,7 +69,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_tree_deserializer.h"
-#include "support/printers/doc_note_printer.h"
+#include "support/printers/note_printer.h"
 #include "support/printers/param_state_printer.h"
 
 #include <algorithm>
@@ -170,16 +169,17 @@ std::string what_differs(const deluge::project::DocClip& e, const deluge::projec
 			    std::string(" ") + name + " engine=" + std::to_string(engine) + " decoded=" + std::to_string(decoded);
 		}
 	};
-	field("loop_length", e.loop_length, d.loop_length);
-	field("colour_offset", e.colour_offset, d.colour_offset);
-	field("launch_style", static_cast<long>(e.launch_style), static_cast<long>(d.launch_style));
-	field("section", e.section, d.section);
-	if (e.name != d.name) {
-		out += " name engine='" + e.name + "' decoded='" + d.name + "'";
+	field("loop_length", e.fields.loop_length, d.fields.loop_length);
+	field("colour_offset", e.fields.colour_offset, d.fields.colour_offset);
+	field("launch_style", static_cast<long>(e.fields.launch_style), static_cast<long>(d.fields.launch_style));
+	field("section", e.fields.section, d.fields.section);
+	if (e.fields.name != d.fields.name) {
+		out += " name engine='" + e.fields.name + "' decoded='" + d.fields.name + "'";
 	}
-	field("sequence_direction", static_cast<long>(e.sequence_direction), static_cast<long>(d.sequence_direction));
-	if (!(e.values == d.values)) {
-		out += " values" + arp_differs(e.values.arp, d.values.arp);
+	field("sequence_direction", static_cast<long>(e.fields.sequence_direction),
+	      static_cast<long>(d.fields.sequence_direction));
+	if (!(e.fields.values == d.fields.values)) {
+		out += " values" + arp_differs(e.fields.values.arp, d.fields.values.arp);
 	}
 	field("note_rows", static_cast<long>(e.note_rows.size()), static_cast<long>(d.note_rows.size()));
 	auto er = e.note_rows.begin();
@@ -334,19 +334,10 @@ int compare_loaded_controls(const deluge::project::Song& loaded, const SongDocum
 }
 
 /// Every note row's notes, the engine's against the decoded document's, clip by clip and row by row: every instrument
-/// clip and row of the one must pair with the other's. The engine's are projected into its records first, as a save
-/// projects them. The engine reads notes through the model's decoder, so this guards the wiring of that read: which
-/// rows reach it, with which firmware.
+/// clip and row of the one must pair with the other's. The engine's rows hold their notes in their records. The engine
+/// reads notes through the model's decoder, so this guards the wiring of that read: which rows reach it, with which
+/// firmware.
 int compare_notes(Song& engineSong, const SongDocument& decoded) {
-	for (Clip* clip : AllClips::everywhere(&engineSong)) {
-		if (clip->type != ClipType::INSTRUMENT) {
-			continue;
-		}
-		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
-		for (int32_t i = 0; i < std::ssize(instrumentClip->noteRows); ++i) {
-			instrumentClip->noteRows[i].rebuildDocNotes();
-		}
-	}
 	const deluge::project::Song& engine = engineSong.project;
 	for (const auto& [id, clip] : decoded.clips) {
 		if (clip.note_rows.empty()) {

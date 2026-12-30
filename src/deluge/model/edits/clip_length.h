@@ -2,12 +2,11 @@
 
 /// @file
 /// @brief A clip's length as model operations: SetClipLength (any clip), SetAudioClipLength (an audio clip's marker
-///        and length together), their shared inverse, and the turns' run (a shortening run resumed by a lengthening).
+///        and length together), and the turns' run (a shortening run resumed by a lengthening).
 
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "model/note/note_vector.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 
@@ -29,62 +28,6 @@ struct AudioMarker {
 	uint64_t pos; ///< Its position, in samples.
 };
 
-/// @brief A clip's length state, as an inverse: its length, an audio marker, the notes and own lengths of the rows
-///        a change of length reaches. Undo restores the marker, the length, then the rows (a restore that shortens
-///        would otherwise trim what it put back); the step's lane record holds the lanes the change trimmed.
-class ClipLengthState final : public ReversibleEdit {
-public:
-	/// @brief One row a length change reaches: trimmed, or its own length reset to the clip's.
-	struct Row {
-		project::NoteRowId id; ///< The row.
-		int32_t y;             ///< Its y, where it is made again if gone.
-		bool kit;              ///< Whether it is a kit's.
-		NoteVector notes;      ///< Its notes.
-		int32_t own_length;    ///< Its own loop length; 0 for the clip's.
-	};
-
-	/// @brief The state of @p clip that a change to @p new_length would change: its length, @p marker's position when
-	///        given, and the rows a shortening trims or resets.
-	/// @return The state, or an empty Inverse with no room or a reached row with no id (the history then breaks).
-	[[nodiscard]] static Inverse of(::Clip& clip, uint32_t new_length, std::optional<AudioMarker::Which> marker);
-
-	/// @param clip   The clip.
-	/// @param length Its length.
-	/// @param marker Its marker, when it had one moved.
-	/// @param rows   The rows' state, taken.
-	/// @param merges Whether a later length change of the clip in the step merges into this state. A take's extend
-	///               does not: an instant stop after it would put its trimmed rows back at the extend's older place.
-	ClipLengthState(project::ClipId clip, uint32_t length, std::optional<AudioMarker> marker, std::vector<Row>&& rows,
-	                bool merges = true)
-	    : clip_(clip), length_(length), marker_(marker), rows_(std::move(rows)), merges_(merges) {}
-
-	/// @return The state before, as ClipLengthState; Error::BUG for a gone clip or a row that cannot be had.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return True: a length change it makes back meets the lanes as the step's lane record leaves them (a shortening
-	///         then finds nothing past the end to trim).
-	[[nodiscard]] bool follows_lane_record() const noexcept override { return true; }
-	/// @return Its own bytes and its rows' notes.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
-	/// @return CLIP_LENGTH: a run of one clip's turns keeps the oldest state; none for a state that does not merge.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override {
-		return merges_ ? std::optional{MergeKey::CLIP_LENGTH} : std::nullopt;
-	}
-	/// @return The clip's scope.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @brief Holds @p row's state too, unless it holds that row already.
-	void hold(Row&& row);
-	/// @brief Takes the rows a later turn of the run reached and this state does not hold, and its marker when this
-	///        holds none: undoing the run restores every one.
-	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
-
-private:
-	project::ClipId clip_;
-	uint32_t length_;
-	std::optional<AudioMarker> marker_;
-	std::vector<Row> rows_;
-	bool merges_;
-};
-
 /// @brief A clip's length set: a shortening trims its rows (their notes, and the lanes, which the step's lane record
 ///        holds) and resets a row's own length it shrinks to. One clip's shortening turns are one run.
 class SetClipLength final : public ReversibleEdit {
@@ -95,10 +38,10 @@ public:
 	SetClipLength(project::ClipAddress clip, uint32_t length, bool may_resync = true)
 	    : clip_(clip), length_(length), may_resync_(may_resync) {}
 
-	/// @return ClipLengthState of the clip before; Error::BUG for a gone clip.
+	/// @return Inverse{}: the step's pairs undo it (the clip's length, its rows, its lanes); Error::BUG for a gone
+	///         clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record; its inverse (ClipLengthState) restores the rest.
-	[[nodiscard]] bool keeps_lanes() const noexcept override { return true; }
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return CLIP_LENGTH.
@@ -112,7 +55,7 @@ private:
 	bool may_resync_;
 };
 
-/// @brief An audio clip's marker moved (the length reads it), then its length: one inverse restores both.
+/// @brief An audio clip's marker moved (the length reads it), then its length: one step's pairs restore both.
 class SetAudioClipLength final : public ReversibleEdit {
 public:
 	/// @param clip   The audio clip.
@@ -121,10 +64,10 @@ public:
 	SetAudioClipLength(project::ClipAddress clip, uint32_t length, std::optional<AudioMarker> marker)
 	    : clip_(clip), length_(length), marker_(marker) {}
 
-	/// @return ClipLengthState of the clip before; Error::BUG for a gone clip or one that is not audio.
+	/// @return Inverse{}: the step's pairs undo it (the marker, the length, its lanes); Error::BUG for a gone clip or
+	///         one that is not audio.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record; its inverse (ClipLengthState) restores the rest.
-	[[nodiscard]] bool keeps_lanes() const noexcept override { return true; }
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return CLIP_LENGTH.

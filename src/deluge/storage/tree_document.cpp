@@ -20,11 +20,11 @@
 #include "base/error.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: songs and presets open as a parsed Value tree (main's XML and next's JSON) until B.
 
@@ -35,7 +35,7 @@ Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const
 	release();
 	// The document is read as its own stamp says, or as the oldest official firmware when it has none: never as
 	// whatever was read before it, which would skip an unstamped file's old-file rules.
-	song_firmware_version = FirmwareVersion::official({});
+	song_firmware_version = serialization::version::FirmwareVersion::official({});
 
 	const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 	if (isJson) {

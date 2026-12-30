@@ -24,7 +24,6 @@
 
 #include "effects/chain.h"
 #include "effects/chain_core.h"
-#include "effects/delay_arena.h"
 #include "effects/fx_section.h"
 #include "effects/master_chain.h"
 #include "effects/mod_fx.h"
@@ -110,16 +109,14 @@ struct Scratch {
 std::string sound_difference() {
 	for (const cw::Workload& w : cw::kWorkloads) {
 		const EffectStates s = cw::settings(w);
-		DelayArena arena_a{cw::kArenaMemory};
-		DelayArena arena_b{cw::kArenaMemory};
 		std::string found;
 		{
-			FxSection run{cw::kAllocator, cw::kAllocator, arena_a};
-			FxSection ref{cw::kAllocator, cw::kAllocator, arena_b};
+			FxSection run{cw::memory()};
+			FxSection ref{cw::memory()};
 			cw::hand_over(run.core(), s);
 			cw::hand_over(ref.core(), s);
-			Stutter stutter_a{cw::kAllocator};
-			Stutter stutter_b{cw::kAllocator};
+			Stutter stutter_a{cw::memory()};
+			Stutter stutter_b{cw::memory()};
 			if (w.stutter) {
 				cw::begin(stutter_a, s);
 				cw::begin(stutter_b, s);
@@ -174,16 +171,14 @@ std::string sound_difference() {
 std::string clip_difference() {
 	for (const cw::Workload& w : cw::kWorkloads) {
 		const EffectStates s = cw::settings(w);
-		DelayArena arena_a{cw::kArenaMemory};
-		DelayArena arena_b{cw::kArenaMemory};
 		std::string found;
 		{
-			TrackChain run{cw::kAllocator, cw::kAllocator, arena_a, deluge::dsp::Q<27>::one()};
-			TrackChain ref{cw::kAllocator, cw::kAllocator, arena_b, deluge::dsp::Q<27>::one()};
+			TrackChain run{cw::memory(), deluge::dsp::Q<27>::one()};
+			TrackChain ref{cw::memory(), deluge::dsp::Q<27>::one()};
 			cw::hand_over(run.core(), s);
 			cw::hand_over(ref.core(), s);
-			Stutter stutter_a{cw::kAllocator};
-			Stutter stutter_b{cw::kAllocator};
+			Stutter stutter_a{cw::memory()};
+			Stutter stutter_b{cw::memory()};
 			if (w.stutter) {
 				cw::begin(stutter_a, s);
 				cw::begin(stutter_b, s);
@@ -257,16 +252,14 @@ std::string clip_difference() {
 std::string master_difference() {
 	for (const cw::Workload& w : cw::kWorkloads) {
 		const EffectStates s = cw::settings(w);
-		DelayArena arena_a{cw::kArenaMemory};
-		DelayArena arena_b{cw::kArenaMemory};
 		std::string found;
 		{
-			MasterChain run{cw::kAllocator, cw::kAllocator, arena_a};
-			MasterChain ref{cw::kAllocator, cw::kAllocator, arena_b};
+			MasterChain run{cw::memory()};
+			MasterChain ref{cw::memory()};
 			cw::hand_over(run.core(), s);
 			cw::hand_over(ref.core(), s);
-			Stutter stutter_a{cw::kAllocator};
-			Stutter stutter_b{cw::kAllocator};
+			Stutter stutter_a{cw::memory()};
+			Stutter stutter_b{cw::memory()};
 			if (w.stutter) {
 				cw::begin(stutter_a, s);
 				cw::begin(stutter_b, s);
@@ -387,22 +380,19 @@ describe chain_runtime("the effect chain runtimes", ${
 
 describe chain_tails("a chain's effect tails", ${
 	it("a chorus rings for the longer of its own tail and the compressor's release", _ {
-		DelayArena arena{cw::kArenaMemory};
-		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		FxSection section{cw::memory()};
 		const ChainCore& core = section.core();
 		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
 		expect(core.tail_frames(ModFxType::Chorus)).to_equal(std::max(mod_fx_tail_frames(ModFxType::Chorus), release));
 	});
 	it("a grain rings until the granular has shut down, at least the compressor's release", _ {
-		DelayArena arena{cw::kArenaMemory};
-		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		FxSection section{cw::memory()};
 		const ChainCore& core = section.core();
 		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
 		expect(core.tail_frames(ModFxType::Grain)).to_equal(std::max(core.granular().samples_to_shutdown(), release));
 	});
 	it("has a tail with a mod FX, and none with neither a mod FX nor a compressor threshold", _ {
-		DelayArena arena{cw::kArenaMemory};
-		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		FxSection section{cw::memory()};
 		const ChainCore& core = section.core();
 		expect(core.compressor().dsp().threshold()).to_equal(deluge::dsp::Q<31>{});
 		expect(core.has_tail(ModFxType::None)).to_equal(false);
@@ -412,8 +402,7 @@ describe chain_tails("a chain's effect tails", ${
 
 describe chain_transaction("the chain core's type-change transaction", ${
 	it("holds what each transaction's types need and nothing else", _ {
-		DelayArena arena{cw::kArenaMemory};
-		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		FxSection section{cw::memory()};
 		ChainCore& core = section.core();
 		const auto take = [&](ModFxType mod_fx, DelayType delay) {
 			EffectStates next{};

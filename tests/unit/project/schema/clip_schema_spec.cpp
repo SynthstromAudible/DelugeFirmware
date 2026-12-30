@@ -12,11 +12,7 @@
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/report.h"
-#include "serialization/value.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/song_document_printer.h"
@@ -32,6 +28,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
@@ -56,17 +55,17 @@ const CleanContext& clean() {
 SongDocument song_with_clips() {
 	SongDocument song;
 	DocClip& kit = song.clips[4];
-	kit.name = "beat";
-	kit.loop_length = 384;
-	kit.launch_style = LaunchStyle::FILL;
-	kit.values.midi_pgm = 3;
+	kit.fields.name = "beat";
+	kit.fields.loop_length = 384;
+	kit.fields.launch_style = LaunchStyle::FILL;
+	kit.fields.values.midi_pgm = 3;
 	DocNoteRow& row = kit.note_rows.emplace_back();
 	row.y = -32768;
 	row.bend_range = 12;
 	row.sequence_direction = SequenceDirection::OBEY_PARENT;
 	song.clip_order.push_back({.id = 4, .in_kit = true});
 	DocClip& audio = song.clips[9];
-	audio.section = 255;
+	audio.fields.section = 255;
 	DocAudioClip& sample = song.audio_clips[9];
 	sample.file_path = "SAMPLES/loop.wav";
 	sample.end_pos = 44100;

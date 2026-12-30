@@ -32,14 +32,10 @@
 
 #include "support/song_fixture.h"
 
-#include "synth/modulation/cable.h"
-
 #include "definitions_cxx.hpp"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <bitset>
@@ -54,12 +50,15 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.patch;
+
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;
+using deluge::instruments::classic::patch::CablePolarity;
+using deluge::instruments::classic::patch::CableRecord;
+using deluge::instruments::classic::patch::CableTarget;
 using deluge::project::DocCable;
-using deluge::synth::CablePolarity;
-using deluge::synth::CableRecord;
-using deluge::synth::CableTarget;
 
 namespace {
 

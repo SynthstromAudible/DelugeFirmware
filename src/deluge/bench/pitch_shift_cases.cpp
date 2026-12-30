@@ -25,23 +25,29 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
+#include "memory/plugin_memory.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/live/live_input.h"
+#include "synth/sources/input/input_ring.h"
 #include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/live_pitch_shifter.h"
+#include "synth/sources/input/live/pitch_shifter.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 import deluge.dsp.fixed.sample_read;
 import deluge.base.numeric.int_limits;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
 namespace deluge::bench {
+
+using dsp::ChannelSelect;
+using dsp::fixed::pitch_shift::MonoLiveInput;
+using dsp::fixed::pitch_shift::StereoLiveInput;
 
 namespace {
 
@@ -114,8 +120,8 @@ alignas(16) std::array<int32_t, SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANN
 template <typename T>
 using Storage = std::array<uint64_t, (sizeof(T) + 7) / 8>;
 /// The live inputs' storage, in SDRAM: about 32 and 64 KB.
-PLACE_SDRAM_BSS Storage<synth::MonoLiveInput> mono_input_storage;
-PLACE_SDRAM_BSS Storage<synth::StereoLiveInput> stereo_input_storage;
+PLACE_SDRAM_BSS Storage<MonoLiveInput> mono_input_storage;
+PLACE_SDRAM_BSS Storage<StereoLiveInput> stereo_input_storage;
 
 /// A 32-bit hash, the murmur3 finaliser: the percussive signal's noise and burst starts.
 constexpr uint32_t hash32(uint32_t x) {
@@ -148,23 +154,28 @@ public:
 	[[nodiscard]] const int32_t* ring_read_pos() const override {
 		return &input_ring[(time_ % SSI_RX_BUFFER_NUM_SAMPLES) * NUM_MONO_INPUT_CHANNELS];
 	}
+	[[nodiscard]] const int32_t* ring_begin() const override { return input_ring.data(); }
 	[[nodiscard]] const int32_t* ring_end() const override { return input_ring.data() + input_ring.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
-	/// The case's live input.
-	[[nodiscard]] synth::LiveInputs inputs() const { return {.mono = mono_, .stereo = stereo_}; }
+	void report_shifter_refusal() override {}
+	/// The case's live input, and the host's shifter pool.
+	[[nodiscard]] synth::LiveInputs inputs() const {
+		return {.mono = mono_, .stereo = stereo_, .memory = &memory::pluginMemory(), .shifters = shifters_};
+	}
 
 	/// Makes the case's input afresh in its storage: stereo, or the left channel.
 	void make_input(bool stereo) {
 		drop_input();
 		time_ = 0;
+		shifters_ = memory::pluginMemory().pool(synth::kShifterBytes, synth::kShifterAlign);
 		// Placed in the storage above, destroyed by drop_input
 		if (stereo) {
 			stereo_input_storage.fill(0);
-			stereo_ = new (stereo_input_storage.data()) synth::StereoLiveInput(synth::InputChannel::Stereo); // NOLINT
+			stereo_ = new (stereo_input_storage.data()) StereoLiveInput(ChannelSelect::Both); // NOLINT
 		}
 		else {
 			mono_input_storage.fill(0);
-			mono_ = new (mono_input_storage.data()) synth::MonoLiveInput(synth::InputChannel::Left); // NOLINT
+			mono_ = new (mono_input_storage.data()) MonoLiveInput(ChannelSelect::Left); // NOLINT
 		}
 	}
 	void advance(std::size_t n) { time_ += static_cast<uint32_t>(n); }
@@ -181,8 +192,9 @@ private:
 		}
 	}
 
-	synth::MonoLiveInput* mono_ = nullptr;
-	synth::StereoLiveInput* stereo_ = nullptr;
+	MonoLiveInput* mono_ = nullptr;
+	StereoLiveInput* stereo_ = nullptr;
+	plugin::BlockPoolId shifters_{};
 	uint32_t time_ = 0;
 };
 
@@ -255,9 +267,9 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 			     : static_cast<int32_t>(f * 0x0100'0000U);
 	}
 	rig.port.make_input(config_.stereo);
-	const auto channel = config_.stereo ? synth::InputChannel::Stereo : synth::InputChannel::Left;
+	const auto channel = config_.stereo ? ChannelSelect::Both : ChannelSelect::Left;
 	rig.shifter.destroy();
-	std::ignore = rig.shifter.create(channel, config_.phase_increment);
+	std::ignore = rig.shifter.create(channel, config_.phase_increment, rig.port.inputs());
 	rig.noise.seed(0x1234'5678);
 	for (std::size_t done = 0; done < kShifterWarmUpFrames; done += kMaxBlock) {
 		block(kMaxBlock);
@@ -268,7 +280,7 @@ void PitchShiftCase::block(std::size_t n) {
 	ShifterRig& rig = shifter_rig();
 	std::ignore = rig.shifter.render(rig.out.data(), static_cast<int32_t>(n), config_.phase_increment,
 	                                 dsp::Q<31>::from_raw(kShifterAmplitude), dsp::Q<31>{}, kInterpolationMaxNumSamples,
-	                                 rig.port, rig.port.inputs(), rig.noise);
+	                                 synth::ring_of(rig.port), rig.port.inputs(), rig.noise);
 	rig.port.advance(n);
 }
 

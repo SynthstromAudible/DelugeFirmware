@@ -1,8 +1,6 @@
 /// @file
 /// @brief `services::ClipLaunch`'s grammar against a recording `LaunchActions`: which press calls which action.
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/launch_style.h"
 #include "project/topology/ids.h"
@@ -26,6 +24,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackId;
@@ -188,7 +188,7 @@ describe clip_launch_service("scenes/services ClipLaunch's grammar", $ {
 		r.launch.cycles = false;
 		(void)r.service.section_pad(1, ClipAddress{7}, true, r.at(2000, true), {});
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::RecordingToArrangement)});
 	});
 
 	it("edits a section held 300 ms: SELECT turns its repeats from what the section holds, a press makes it infinite, the release arms nothing", _ {

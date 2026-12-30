@@ -39,6 +39,7 @@ import std.compat;
 
 import deluge.music.core;
 import deluge.ui.gfx.oled.icons;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -59,7 +60,7 @@ std::string_view disabled_path(size_t index) {
 	static const std::array<std::string, kScaleRows> paths = [] {
 		std::array<std::string, kScaleRows> out;
 		for (size_t i = 0; i < kScaleRows; i++) {
-			out[i] = "scales/disabled/" + std::to_string(i);
+			out[i] = "scales/disabled/" + deluge::base::text::int_text(i);
 		}
 		return out;
 	}();

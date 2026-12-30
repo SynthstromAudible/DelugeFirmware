@@ -34,12 +34,10 @@
 
 #include "instruments/classic/sound_state.h"
 #include "plugin/types/setting.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -50,6 +48,7 @@
 #include "ui/scenes/menu/node.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::menu::relevance {
 

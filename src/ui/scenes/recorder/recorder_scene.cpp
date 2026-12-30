@@ -4,9 +4,7 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/take_actions.h"
@@ -25,10 +23,13 @@
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.base.text.number_format;
+import deluge.ui.l10n.id;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::recorder {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -39,8 +40,8 @@ using deluge::ui::shell::UiEvent;
 
 namespace {
 
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(TextId s) {
+	return std::to_underlying(s);
 }
 
 /// `display->displayLoadingAnimationText("Working")`, raised the way a browser's listing
@@ -101,7 +102,7 @@ bool RecorderScene::name_drum() {
 	const std::optional<deluge::serialization::Value> own =
 	    at && ctx_.model != nullptr ? deluge::project::read_setting(*ctx_.model, *at, "name") : std::nullopt;
 	for (int32_t n = 1; n <= kMaxRecNumber; n++) {
-		const std::string candidate = "REC" + std::to_string(n);
+		const std::string candidate = "REC" + deluge::base::text::int_text(n);
 		if (own && own->str() == candidate) {
 			continue;
 		}
@@ -348,7 +349,7 @@ Result RecorderScene::after_render() {
 	if (takes() != nullptr && takes()->take_clipped()) {
 		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
 		                                     .surface = SurfaceRole::Main,
-		                                     .popup_string = sid(String::STRING_FOR_CLIPPING_OCCURRED),
+		                                     .popup_string = sid(TextId::ClippingOccurred),
 		                                     .popup_if_free = true});
 	}
 	// The `Waiting` -> `Recording` flip is legacy's third arm. Nothing to do here:

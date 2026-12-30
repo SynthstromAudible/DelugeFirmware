@@ -45,18 +45,17 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/slot_writer.h"
-#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
 #include "storage/storage_manager.h"
 
 import std.compat;
+import deluge.serialization.version;
 
 namespace deluge::bridge {
 
-std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::serialization::Value& element,
-                                                                 deluge::instruments::classic::SoundState& state,
-                                                                 int32_t tick_magnitude,
-                                                                 const FirmwareVersion& firmware) {
+std::expected<void, deluge::plugin::StateError>
+readSoundElement(const deluge::serialization::Value& element, deluge::instruments::classic::SoundState& state,
+                 int32_t tick_magnitude, const serialization::version::FirmwareVersion& firmware) {
 	if (auto read = deluge::instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
 	    !read) {
 		return read;
@@ -281,7 +280,7 @@ void recordLoadedSound(::Sound& sound, ::Song& song) {
 	deluge::edits::Context ctx{song, song.project};
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
-		if (std::vector<synth::SourceRange> held = rangesOf(sound.sourceResources[s]);
+		if (std::vector<instruments::classic::state::SourceRange> held = rangesOf(sound.sourceResources[s]);
 		    !std::ranges::equal(held, deluge::instruments::classic::source_ranges(sound.state(), id))) {
 			deluge::edits::SetSourceRanges ranges{*address, static_cast<uint8_t>(s), std::move(held)};
 			(void)deluge::edits::apply(ctx, ranges);

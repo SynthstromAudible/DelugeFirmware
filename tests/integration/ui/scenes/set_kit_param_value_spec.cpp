@@ -3,7 +3,6 @@
 // undo step restores every drum it wrote.
 
 #include "app/hosts.h"
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -38,6 +37,8 @@
 
 #include "cppspec.hpp"
 
+import deluge.note_devices.arp.params;
+
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;
 
@@ -60,7 +61,7 @@ std::optional<int32_t> lpf_of(Song& song, Clip& clip, Drum& drum) {
 std::optional<int32_t> arp_gate_of(Clip& clip, Drum& drum) {
 	NoteRow* row = static_cast<InstrumentClip&>(clip).getNoteRowForDrum(&drum);
 	const ArpParamSet* arp = row != nullptr ? row->paramManager.getArpParamSet() : nullptr;
-	return arp != nullptr ? std::optional{arp->word(deluge::arp::param::kGate)} : std::nullopt;
+	return arp != nullptr ? std::optional{arp->word(deluge::note_devices::arp::params::kGate)} : std::nullopt;
 }
 
 /// A kit with three sound drums, one of them with no row in the clip, a MIDI drum and a gate drum.
@@ -99,7 +100,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 		Rows r;
 		const std::optional<int32_t> osc_before = lpf_of(*r.f.song, *r.f.clip, *r.first);
 		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
-		const deluge::project::ParamTarget gate{.space = deluge::project::ParamSpace::ARP, .id = deluge::arp::param::kGate};
+		const deluge::project::ParamTarget gate{.space = deluge::project::ParamSpace::ARP, .id = deluge::note_devices::arp::params::kGate};
 		deluge::edits::SetKitParamValue edit{r.kit(), r.f.clip->id(), gate, 0x12345678, deluge::project::WhileRecording::Record};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
 		expect(edit.drums_written()).to_equal(2u);

@@ -52,7 +52,7 @@ ModelStackWithThreeMainThings* ModelStackWithTimelineCounter::addNoteRowAndExtra
 	InstrumentClip* clip = (InstrumentClip*)getTimelineCounter();
 	Output* output = clip->output;
 	bool isKit = (output->type == OutputType::KIT);
-	toReturn->noteRowId = isKit ? noteRowIndex : newNoteRow->y();
+	toReturn->noteRowId = isKit ? noteRowIndex : newNoteRow->heard_y();
 	toReturn->setNoteRow(newNoteRow);
 	const deluge::model::LaneOwner owner =
 	    (isKit && newNoteRow->drum) ? deluge::model::owner_of(*newNoteRow->drum) : deluge::model::owner_of(*output);
@@ -75,8 +75,8 @@ ModelStackWithNoteRow* ModelStackWithNoteRowId::automaticallyAddNoteRowFromId() 
 bool ModelStackWithNoteRow::isCurrentlyPlayingReversed() const {
 	// Under a few different conditions, we just use the Song's or the parent Clip's reversing status.
 	if (!noteRow
-	    || (noteRow->sequenceDirectionMode() == SequenceDirection::OBEY_PARENT
-	        && (!noteRow->loopLengthIfIndependent()
+	    || (noteRow->heard_direction() == SequenceDirection::OBEY_PARENT
+	        && (!noteRow->heard_loop_length()
 	            || getTimelineCounter()->sequenceDirectionMode != SequenceDirection::PINGPONG))) {
 		return getTimelineCounter()->currentlyPlayingReversed;
 	}
@@ -88,8 +88,8 @@ bool ModelStackWithNoteRow::isCurrentlyPlayingReversed() const {
 }
 
 int32_t ModelStackWithNoteRow::getLoopLength() const {
-	if (noteRow && noteRow->loopLengthIfIndependent()) {
-		return noteRow->loopLengthIfIndependent();
+	if (noteRow && noteRow->heard_loop_length()) {
+		return noteRow->heard_loop_length();
 	}
 	else {
 		return getTimelineCounter()->getLoopLength();

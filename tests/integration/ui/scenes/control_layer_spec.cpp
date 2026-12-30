@@ -3,7 +3,6 @@
 // track edits its baseline, unless it is the stutter rate under a quantized stutter; anything else its clip value.
 
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/clip/clip.h"
 #include "model/control_layer.h"
 #include "model/edits/change_effect.h"
@@ -14,7 +13,6 @@
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 
 #include "support/held_gestures.h"
 #include "support/layered_songs.h"
@@ -26,10 +24,13 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 using deluge::model::ControlContext;
 using deluge::model::ControlLayer;
 

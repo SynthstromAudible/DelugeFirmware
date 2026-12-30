@@ -1,12 +1,10 @@
-#include "project/doc_note.h"
 #include "project/iterance.h"
+#include "project/note.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
-#include "serialization/firmware_version.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
-#include "support/printers/doc_note_printer.h"
+#include "support/printers/note_printer.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -18,6 +16,9 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import deluge.serialization.version;
+import deluge.serialization.value;
+
 using namespace deluge::project;
 using deluge::serialization::Value;
 
@@ -28,8 +29,8 @@ Value row_of(std::string_view xml) {
 	return *deluge::serialization::parse_xml(xml)->find("noteRow");
 }
 
-std::vector<DocNote> notes_of(std::string_view xml, std::string_view firmware = "c1.3.0") {
-	return decode_notes(row_of(xml), FirmwareVersion::parse(firmware));
+std::vector<Note> notes_of(std::string_view xml, std::string_view firmware = "c1.3.0") {
+	return decode_notes(row_of(xml), deluge::serialization::version::FirmwareVersion::parse(firmware));
 }
 
 /// A 28-char record: pos and length 8 chars, velocity, lift and probability 2, iterance 4, fill 2.
@@ -49,6 +50,12 @@ constexpr uint8_t kAlways = static_cast<uint8_t>(kProbabilityValueCount);
 
 // clang-format off
 describe note_codec("a note row's notes", ${
+	it("decodes a row's notes into the model's note", _ {
+		const std::vector<Note> notes = notes_of(split_row(record("00000000", "00000018", "64", "40", "14", "0302", "00")));
+		expect(notes.size()).to_equal(std::size_t{1});
+		expect(notes[0].iterance).to_equal(Iterance::from_packed(0x0302));
+	});
+
 	it("reads noteAnchors onto the notes in order", _ {
 		const auto notes = notes_of(R"(<noteRow noteDataWithSplitProb="0x)" + record("00000000", "00000018", "64", "40", "14", "0000", "00")
 		                            + record("00000018", "00000018", "64", "40", "14", "0000", "00") + R"(" noteAnchors="0x00F1"/>)");
@@ -77,8 +84,8 @@ describe note_codec("a note row's notes", ${
 
 	it("reads every field of the current form", _ {
 		const auto notes = notes_of(split_row(record("00000060", "00000018", "64", "40", "14", "0402", "02")));
-		expect(notes).to_equal(std::vector<DocNote>{{.pos = 96, .length = 24, .velocity = 100, .probability = 20,
-		                                              .iterance = 0x0402, .fill = 2, .lift = 64}});
+		expect(notes).to_equal(std::vector<Note>{{.pos = 96, .length = 24, .velocity = 100, .probability = 20,
+		                                              .iterance = {.divisor = 4, .steps = 0x02}, .fill = 2, .lift = 64}});
 	});
 
 	it("drops a note that starts before the one before it ends, or past the longest sequence", _ {
@@ -92,8 +99,8 @@ describe note_codec("a note row's notes", ${
 
 	it("clamps what the firmware clamps", _ {
 		const auto notes = notes_of(split_row(record("00000000", "00000000", "00", "C8", "95", "0000", "07")));
-		expect(notes).to_equal(std::vector<DocNote>{{.pos = 0, .length = 1, .velocity = 64, .probability = kAlways,
-		                                              .iterance = 0, .fill = 0, .lift = kDefaultLift}});
+		expect(notes).to_equal(std::vector<Note>{{.pos = 0, .length = 1, .velocity = 64, .probability = kAlways,
+		                                              .iterance = {}, .fill = 0, .lift = kDefaultLift}});
 	});
 
 	it("reads a probability of 0, alone or following the previous roll, as always (main #5385)", _ {
@@ -120,10 +127,10 @@ describe note_codec("a note row's notes", ${
 		expect(int{notes[0].fill}).to_equal(int{std::to_underlying(FillMode::FILL)});
 		expect(int{notes[0].probability}).to_equal(int{kAlways});
 		expect(int{notes[1].fill}).to_equal(int{std::to_underlying(FillMode::NOT_FILL)});
-		expect(int{notes[2].iterance}).to_equal(int{kIterancePresets[2].packed()});
+		expect(notes[2].iterance).to_equal(kIterancePresets[2]);
 		expect(int{notes[2].probability}).to_equal(int{kAlways});
 		expect(int{notes[3].probability}).to_equal(10);
-		expect(int{notes[3].iterance}).to_equal(int{kIteranceOff.packed()});
+		expect(notes[3].iterance).to_equal(kIteranceOff);
 	});
 
 	it("reads the lift form only from an older file, and then the current form only", _ {
@@ -151,9 +158,9 @@ describe note_codec("a note row's notes", ${
 	it("reads the oldest list of notes after any hex notes, each with the defaults it lacks", _ {
 		const auto notes = notes_of(
 		    R"(<noteRow><notes><note pos="10" length="0" velocity="200"/><note pos="5"/></notes></noteRow>)");
-		expect(notes).to_equal(std::vector<DocNote>{
-		    {.pos = 10, .length = 1, .velocity = 127, .probability = kAlways, .iterance = 0, .fill = 0, .lift = kDefaultLift},
-		    {.pos = 11, .length = 1, .velocity = 64, .probability = kAlways, .iterance = 0, .fill = 0, .lift = kDefaultLift}});
+		expect(notes).to_equal(std::vector<Note>{
+		    {.pos = 10, .length = 1, .velocity = 127, .probability = kAlways, .iterance = {}, .fill = 0, .lift = kDefaultLift},
+		    {.pos = 11, .length = 1, .velocity = 64, .probability = kAlways, .iterance = {}, .fill = 0, .lift = kDefaultLift}});
 	});
 
 	it("reads the oldest list's numbers as numbers: a pos before the last note's end rises to it, a velocity clamps", _ {
@@ -168,8 +175,8 @@ describe note_codec("a note row's notes", ${
 	it("drops a list note longer than the longest sequence, and reads a negative length as 1", _ {
 		const auto notes = notes_of(
 		    R"(<noteRow><notes><note pos="0" length="1700000000"/><note pos="4" length="-1"/></notes></noteRow>)");
-		expect(notes).to_equal(std::vector<DocNote>{{.pos = 4, .length = 1, .velocity = 64, .probability = kAlways,
-		                                             .iterance = 0, .fill = 0, .lift = kDefaultLift}});
+		expect(notes).to_equal(std::vector<Note>{{.pos = 4, .length = 1, .velocity = 64, .probability = kAlways,
+		                                             .iterance = {}, .fill = 0, .lift = kDefaultLift}});
 	});
 
 	it("places a list note without a pos at the end of the note before", _ {
@@ -188,19 +195,29 @@ describe note_codec("a note row's notes", ${
 	});
 
 	it("normalises a row as the firmware's reader would: clamps each note, then drops what overlaps", _ {
-		std::vector<DocNote> row{{.pos = 0, .length = 0, .velocity = 0, .probability = kFollowPreviousProbability | 20,
-		                          .iterance = 0x0003, .fill = 9, .lift = 200},
+		std::vector<Note> row{{.pos = 0, .length = 0, .velocity = 0, .probability = kFollowPreviousProbability | 20,
+		                          .iterance = {.divisor = 0, .steps = 0x03}, .fill = 9, .lift = 200},
 		                         {.pos = 0, .length = 4}};
 		normalise_notes(row);
-		expect(row).to_equal(std::vector<DocNote>{{.pos = 0, .length = 1, .velocity = 64, .probability = kAlways,
-		                                           .iterance = 0, .fill = 0, .lift = kDefaultLift}});
+		expect(row).to_equal(std::vector<Note>{{.pos = 0, .length = 1, .velocity = 64, .probability = kAlways,
+		                                           .iterance = {}, .fill = 0, .lift = kDefaultLift}});
 	});
 
 	it("reads a JSON row as the XML one", _ {
 		const std::string hex = record("00000060", "00000018", "64", "40", "14", "0402", "02");
 		const Value json = *deluge::serialization::parse_json(R"({"noteRow": {"noteDataWithSplitProb": "0x)" + hex + R"("}})");
-		expect(decode_notes(*json.find("noteRow"), FirmwareVersion::parse("c1.3.0")))
+		expect(decode_notes(*json.find("noteRow"), deluge::serialization::version::FirmwareVersion::parse("c1.3.0")))
 		    .to_equal(notes_of(split_row(hex)));
+	});
+
+	it("makes a new note that always plays, at the default lift", _ {
+		const Note note = new_note(96, 24, 100);
+		expect(note.pos).to_equal(96);
+		expect(note.length).to_equal(24);
+		expect(note.velocity).to_equal(uint8_t{100});
+		expect(note.probability).to_equal(static_cast<uint8_t>(kProbabilityValueCount));
+		expect(note.lift).to_equal(kDefaultLift);
+		expect(note.fill).to_equal(std::to_underlying(FillMode::OFF));
 	});
 });
 // clang-format on

@@ -37,7 +37,7 @@ src/                      directories and CMakeLists.txt only
     text/                 number_format: numbers as text (a module)
     notify/               the model→UI dirty-set and notice queue
     alloc/                allocator (crate)
-    log/, site/, events/  call-site logging and the event stream
+    log/, site/           call-site logging (the event stream's decoder: deluge-sdk's deluge-events)
   serialization/          deluge::serialization  value tree, XML/JSON read and write, semver
   midi/                   deluge::midi       message vocabulary, device ids
   music/                  deluge::music      scales, keys, note lengths
@@ -57,8 +57,9 @@ src/                      directories and CMakeLists.txt only
   instruments/            deluge::instruments  one directory per instrument plugin (L3)
     classic/              the q31 instrument: Fixed backend, params, codec, legacy file format, sound FX chain,
                           clap/ (its CLAP export)
-    modern/               the float instrument: float backend, voice pool, its matrix rule set, its own params
-                          and format, clap/
+    modern/               the modern instrument (float arithmetic), by tier: state.cppm (its structure); audio/
+                          (the render tier: matrix, voice pool, engine rows, layers; never serialization); the
+                          glue (instrument, codec: its own format, drawing)
   effects/                deluge::effects    built-in effects, for the instruments' FX sections and the host's chains
   note_devices/           deluge::note_devices  arpeggiator, transpose, chord
   project/                deluge::project    the project model
@@ -113,7 +114,12 @@ Rules inside the layers:
 
 - **`synth/` names no backend.** Its contracts are templates (`BasicSource<B>`, `BasicEngine<B>`, the voice, the
   matrix evaluator); `Fixed` belongs to `instruments/classic`, the float backend to `instruments/modern`. `synth/`
-  includes only `dsp/`, `base/` and `plugin/types/`.
+  includes only `dsp/`, `base/`, `plugin/types/` and the classic instrument's public modules
+  (`deluge.instruments.classic.types`, `.state`, `.patch`), its words until its code moves into the instrument.
+- **Classic's public modules name no runtime.** `deluge.instruments.classic.types`, `.state`, `.params` and `.patch`,
+  which the host, the UI and the save format import, name only the plugin types, the effects' param rows and the dsp
+  core's numbers, and nothing they reach is the synth, the legacy runtime, the host, the project model or the UI; the
+  runtime's collection rows over them live in `host/params/`.
 - **Only instruments include `synth/`, and no instrument includes another.** Shared pieces move down into `synth/` or
   `dsp/`; they are never borrowed sideways.
 - **The host sees plugins through `plugin/` and each plugin's public headers only**, never `synth/`, `dsp/` or a
@@ -139,7 +145,7 @@ Rules inside the layers:
 | `base/containers/` | `deluge::base::containers` | modules: `fixed_vector`, `segmented_vector`; `util/container`'s lists as they leave |
 | `base/concurrency/` | `deluge::base::concurrency` | modules: `publication` and `spsc_ring` (`target_architecture.md` §4.2, mechanisms 1 and 2), `snapshot_domain` and `retire_list`; the model retire queue (`src/deluge/util/model_retire_queue.h`) as it leaves |
 | `base/text/` | `deluge::base::text` | `number_format` (a module); the pure-text part of `util/`'s string helpers as it leaves |
-| `base/alloc/`, `notify/`, `log/`, `site/`, `events/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
+| `base/alloc/`, `notify/`, `log/`, `site/` | as named | the allocator (and `memory/`'s pools as they leave), notifications, call-site logging |
 
 Inside the layer, a concern may use the root; `containers` and `concurrency` may use `numeric`; any other edge is a
 row in `scripts/layers.toml`. Base stays standard library only: a piece that needs `music/` or the card (note names,
@@ -198,12 +204,12 @@ The legacy tree's destinations:
 | `storage/` | `storage/files/`, `serialization/` |
 | `util/`, `memory/` | `base/` |
 | `io/` | `midi/`, `host/midi/`, `base/` (debug log) |
-| `modulation/` | `plugin/types/` (param vocabulary), `synth/` (patcher), `host/` (automation), `note_devices/` (arpeggiator) |
+| `modulation/` | `plugin/types/` and `deluge.instruments.classic.params` / `.patch` (param vocabulary), `host/params/` (the runtime's param rows), `synth/` (patcher), `host/` (automation), `note_devices/` (arpeggiator) |
 | `processing/` | `instruments/classic/` (`Sound`), `host/` (mixing, live input, metronome, stem export) |
 | `playback/`, `sequence/`, `sync/`, `runtime/` | `host/sequencer/` |
 | `hid/` | `ui/shell/` (input lowering), `ui/gfx/` |
 | `dsp-next/` | `dsp/`, a plain move: it is new code. **Done** (`src/dsp`) |
-| `dsp/` | `dsp/` and `synth/sources/`: done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` and `src/synth/sources/sample/`, and the legacy directory is deleted |
+| `dsp/` | `dsp/` and `synth/sources/`: done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` (the playback-side stretcher included), and the legacy directory is deleted |
 | `bench/`, `harness/` | `tests/device/bench/`, `tests/harness/` |
 
 ## Rules
@@ -317,7 +323,7 @@ its owner.
 | includer | upward lines | they reach | the work that cuts them |
 |---|---|---|---|
 | vocabulary: `util/`, `memory/`, `io/debug` | 21, in eight files | the display, l10n, colour, the audio engine, the card's cluster | consumer-owned interfaces (a debug sink, a string sink); `util/functions.cpp`'s policy moves up to its callers |
-| param vocabulary: `modulation/params` | 77, plus includes of `project/`, `synth/`, `instruments/` and `host/chains/` | clips, songs, the players, the bridge | splitting it into `plugin/types/` (the vocabulary) and `host/` (the runtime) |
+| param vocabulary: `modulation/params` | 77, plus includes of `project/`, `synth/`, `instruments/` and `host/chains/` | clips, songs, the players, the bridge | splitting it into `plugin/types/` and `deluge.instruments.classic.params` (the vocabulary and the typed ids), `host/params/` (the collection rows) and `host/` (the runtime) |
 | audio: `processing/sound`, `processing/engines`, `model/fx`, `model/voice`, `modulation/patch` and their neighbours | 226 | the bridge, the players, samples, songs, the views | synth Track A, up to the L3 adapter (step 6) |
 | model: `model/edits`, `model/project_bridge`, `model/action`, `model/consequence`, `model/note`, `model/topology` | 379 | clips, songs, instruments, playback | P5 and ModelStack stage 2 |
 | runtime to UI: `model/clip`, `playback/`, `storage/`, `io/midi` and others | 184 | `gui/views`, the display, l10n, LEDs | the notify queue (`base/notify`): a display call becomes a notice the UI reads |

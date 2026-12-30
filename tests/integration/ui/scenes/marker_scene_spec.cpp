@@ -19,7 +19,6 @@
 #include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -132,10 +131,11 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
+import deluge.base.numeric.divide;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.palette;
-import deluge.base.numeric.divide;
+import deluge.ui.l10n.id;
 
 using deluge::ui::gfx::Color;
 
@@ -225,8 +225,8 @@ std::vector<uint16_t> popups_of(const deluge::ui::shell::Result& r) {
 	return out;
 }
 
-constexpr uint16_t popup_id(deluge::l10n::String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t popup_id(deluge::ui::l10n::TextId s) {
+	return std::to_underlying(s);
 }
 
 /// @brief Where the port's main pads first differ from a reference pad image, and how many differ.
@@ -325,9 +325,9 @@ struct FakeMarkerRig {
 		    deluge::instruments::classic::SoundState{}, SourceId::A, deluge::instruments::classic::OscType::Sample);
 		fakes.hold_synth(deluge::instruments::classic::with_ranges(
 		    sample, SourceId::A,
-		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
-			                            .file_path = "SAMPLES/a.wav",
-			                            .zone = {.start = 0, .end = 1000}}}));
+		    {deluge::instruments::classic::state::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
+			                                                  .file_path = "SAMPLES/a.wav",
+			                                                  .zone = {.start = 0, .end = 1000}}}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
@@ -681,8 +681,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		// The range is the one a source makes for itself, as legacy's getOrCreateFirstRange leaves it.
 		deluge::edits::settingFor(*sound, "osc2/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound->getOrCreateFirstRange(1);
-		const std::vector<deluge::synth::SourceRange> legacy = deluge::bridge::rangesOf(sound->sourceResources[1]);
-		const std::vector<deluge::synth::SourceRange> first =
+		const std::vector<deluge::instruments::classic::state::SourceRange> legacy = deluge::bridge::rangesOf(sound->sourceResources[1]);
+		const std::vector<deluge::instruments::classic::state::SourceRange> first =
 		    deluge::ui::scenes::spec::first_ranges(slot);
 		expect(legacy.empty()).to_be_false();
 		expect(first.empty()).to_be_false();
@@ -1456,10 +1456,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		DirectEvents d;
 		(void)d.pad(4, 3, true); // hold LOOP_START
 		const std::vector<uint16_t> lock = popups_of(d.pad(7, 3, true)); // tap LOOP_END
-		expect(lock).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_LOCKED)});
+		expect(lock).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopLocked)});
 		(void)d.pad(7, 3, false);
 		const std::vector<uint16_t> free = popups_of(d.pad(7, 3, true));
-		expect(free).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_FREE)});
+		expect(free).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopFree)});
 		(void)d.pad(7, 3, false);
 		(void)d.pad(4, 3, false);
 	});
@@ -1474,7 +1474,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		DirectEvents d;
 		(void)d.pad(2, 3, true); // hold START
 		const std::vector<uint16_t> p = popups_of(d.pad(4, 3, true)); // tap LOOP_START
-		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_FREE)});
+		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopFree)});
 		expect(static_cast<int32_t>(r.range->sampleHolder.loopStartPos)).to_equal(0);
 	});
 
@@ -1489,7 +1489,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		DirectEvents d;
 		(void)d.pad(11, 3, true); // hold END
 		const std::vector<uint16_t> p = popups_of(d.pad(7, 3, true)); // tap LOOP_END
-		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_FREE)});
+		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopFree)});
 		expect(static_cast<int32_t>(r.range->sampleHolder.loopEndPos)).to_equal(0);
 	});
 
@@ -1503,7 +1503,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		DirectEvents d;
 		(void)d.pad(4, 3, true); // hold LOOP_START
 		const std::vector<uint16_t> p = popups_of(d.pad(2, 3, true)); // tap START
-		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_FREE)});
+		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopFree)});
 		expect(static_cast<int32_t>(r.range->sampleHolder.loopStartPos)).to_equal(0);
 	});
 
@@ -1518,7 +1518,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		DirectEvents d;
 		(void)d.pad(7, 3, true); // hold LOOP_END
 		const std::vector<uint16_t> p = popups_of(d.pad(11, 3, true)); // tap END
-		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_FREE)});
+		expect(p).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopFree)});
 		expect(static_cast<int32_t>(r.range->sampleHolder.loopEndPos)).to_equal(0);
 	});
 
@@ -1534,9 +1534,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(0);
 		DirectEvents d;
 		const std::vector<uint16_t> halved = popups_of(d.horizontal(-1, /*shift=*/true));
-		expect(halved).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_HALVED)});
+		expect(halved).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopHalved)});
 		const std::vector<uint16_t> doubled = popups_of(d.horizontal(1, /*shift=*/true));
-		expect(doubled).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_DOUBLED)});
+		expect(doubled).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopDoubled)});
 		expect(r.view().has_value()).to_be_true();
 		if (r.view().has_value()) {
 			expect(r.view()->loop_locked).to_be_true();
@@ -1871,7 +1871,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		}
 		DirectEvents d;
 		const std::vector<uint16_t> doubled = popups_of(d.horizontal(1, /*shift=*/true));
-		expect(doubled).to_equal(std::vector<uint16_t>{popup_id(deluge::l10n::String::STRING_FOR_LOOP_TOO_LONG)});
+		expect(doubled).to_equal(std::vector<uint16_t>{popup_id(deluge::ui::l10n::TextId::LoopTooLong)});
 	});
 
 	it("Q26: pins a zoom's slide by the 64-bit scroll difference", _ {

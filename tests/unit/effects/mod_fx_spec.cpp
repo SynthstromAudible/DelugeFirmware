@@ -23,6 +23,7 @@
 #include "effects/mod_fx.h"
 
 #include "mod_fx_workloads.h"
+#include "plugin/types/placement.h"
 #include "raw_frame.h"
 #include "reference_mod_fx.h"
 #include "util/synth_noise.h"
@@ -33,6 +34,8 @@
 #include <cstring>
 #include <span>
 #include <vector>
+
+#include "support/memory/hook_memory.h"
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -89,14 +92,14 @@ void test_release(void* block) {
 	}
 }
 
-constexpr RingAllocator kAllocator{.allocate = test_allocate, .release = test_release};
+deluge::test::HookMemory memory{test_allocate, test_release};
 
 /// @brief The component with the reference's calls. A setup or disable waits for the block's type, which the owner
 /// knows when it changes the type; a block of type NONE after a disable is the chain's soft off: the type is unchanged
 /// and the active type NONE.
 class Owner {
 public:
-	Owner() : fx_(kAllocator) {}
+	Owner() : fx_(memory) {}
 
 	void resetMemory() { fx_.clear_memory(); }
 	void tickLFO(int32_t frames, int32_t rate) {
@@ -239,7 +242,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 	it("keeps one ring across the ring types, releases it for the phaser and allocates a zeroed one after", _ {
 		heap.reset();
 		{
-			ModFx fx(kAllocator);
+			ModFx fx(memory);
 			RingChange c = fx.prepare(ModFxType::Chorus);
 			expect(c.acquired).not_().to_be_null();
 			expect(heap.allocations).to_equal(1);
@@ -277,9 +280,21 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		expect(heap.releases).to_equal(2);
 	});
 
+	it("takes its ring from fast memory, 16-byte aligned", _ {
+		heap.reset();
+		memory.forget();
+		ModFx fx(memory);
+		RingChange c = fx.prepare(ModFxType::Chorus);
+		fx.commit(ModFxType::Chorus, c);
+		fx.finish(c);
+		expect(memory.asked().size()).to_equal(std::size_t{1});
+		expect(std::to_underlying(memory.asked().front().where)).to_equal(std::to_underlying(deluge::plugin::Placement::Fast));
+		expect(memory.asked().front().align).to_equal(std::size_t{16});
+	});
+
 	it("recovers at the next ring type after a failed allocation", _ {
 		heap.reset();
-		ModFx fx(kAllocator);
+		ModFx fx(memory);
 		heap.fail = true;
 		RingChange c = fx.prepare(ModFxType::Warble);
 		expect(c.acquired).to_be_null();
@@ -295,7 +310,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 
 	it("frees an acquired ring that a commit did not take", _ {
 		heap.reset();
-		ModFx fx(kAllocator);
+		ModFx fx(memory);
 		RingChange c = fx.prepare(ModFxType::Chorus);
 		fx.finish(c);
 		expect(heap.releases).to_equal(1);
@@ -364,7 +379,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 	it("keeps the ring it holds when a second one is acquired, and frees the spare", _ {
 		heap.reset();
 		{
-			ModFx fx(kAllocator);
+			ModFx fx(memory);
 			RingChange first = fx.prepare(ModFxType::Chorus);
 			RingChange second = fx.prepare(ModFxType::Chorus);
 			expect(heap.allocations).to_equal(2);

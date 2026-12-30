@@ -33,8 +33,10 @@ add_subdirectory(${_deluge_src}/music ${_deluge_libs}/music EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/plugin/types ${_deluge_libs}/plugin-types EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/plugin ${_deluge_libs}/plugin EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/effects ${_deluge_libs}/effects EXCLUDE_FROM_ALL)
-add_subdirectory(${_deluge_src}/arp ${_deluge_libs}/arp EXCLUDE_FROM_ALL)
+add_subdirectory(${_deluge_src}/note_devices/arp ${_deluge_libs}/note-devices-arp EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/host/chains ${_deluge_libs}/host-chains EXCLUDE_FROM_ALL)
+add_subdirectory(${_deluge_src}/host/params ${_deluge_libs}/host-params EXCLUDE_FROM_ALL)
+add_subdirectory(${_deluge_src}/host/memory ${_deluge_libs}/host-memory EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/instruments/classic ${_deluge_libs}/instruments-classic EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/project ${_deluge_libs}/project EXCLUDE_FROM_ALL)
 # The host tree gets the controls, the waveform view and gfx through src/ui below. Off it, gfx is here for its OLED
@@ -46,14 +48,13 @@ if(NOT DELUGE_TEST_TREE STREQUAL "host")
 endif()
 
 if(DELUGE_TEST_TREE STREQUAL "host")
-  # The host tree's own: printf and MIDI for the app's specs; the scenes' binding to the model; the UI's strings
-  # (gui/l10n); the UI libraries under src/ui (gfx, widgets, controls, shell, the waveform view), which include from
-  # SHARED_INCLUDE; and the level-3 UI script runner (tests/harness/level3).
+  # The host tree's own: printf and MIDI for the app's specs; the scenes' binding to the model; the UI libraries
+  # under src/ui (the strings, gfx, widgets, controls, shell, the waveform view), which include from SHARED_INCLUDE;
+  # and the level-3 UI script runner (tests/harness/level3).
   add_subdirectory(${DELUGE_REPO_ROOT}/third_party/printf ${_deluge_libs}/printf EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/midi ${_deluge_libs}/midi EXCLUDE_FROM_ALL)
-  add_subdirectory(${_deluge_src}/control ${_deluge_libs}/control EXCLUDE_FROM_ALL)
+  add_subdirectory(${_deluge_src}/host/midi ${_deluge_libs}/host-midi EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui/scenes/bind ${_deluge_libs}/ui-scenes-bind EXCLUDE_FROM_ALL)
-  add_subdirectory(${_deluge_src}/deluge/gui/l10n ${_deluge_libs}/l10n EXCLUDE_FROM_ALL)
   add_subdirectory(${_deluge_src}/ui ${_deluge_libs}/ui EXCLUDE_FROM_ALL)
   # The compressor's menu page and the knob push reach argon through effects/.
   deluge_test_neon(deluge_ui_scenes)
@@ -76,8 +77,8 @@ set(DELUGE_LOG_FLOOR trace CACHE STRING "" FORCE)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/libs/base EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/libs/dsp EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EXCLUDE_FROM_ALL)
-# The float instrument, over the synth library's float voice pool.
-add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
+# The modern instrument: its render tier, its state and its glue.
+add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/modern ${CMAKE_BINARY_DIR}/libs/instruments-modern EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/plugin/resources ${CMAKE_BINARY_DIR}/libs/plugin-resources EXCLUDE_FROM_ALL)
 # What the browser, the loaders and the savers share about the card's files (the browser's name order).
 add_subdirectory(${DELUGE_REPO_ROOT}/src/storage/files ${CMAKE_BINARY_DIR}/libs/storage-files EXCLUDE_FROM_ALL)
@@ -90,9 +91,10 @@ add_library(deluge_storage_audio_stream_kernels STATIC EXCLUDE_FROM_ALL
   ${_deluge_src}/deluge/util/audio_format_helpers.cpp)
 target_include_directories(deluge_storage_audio_stream_kernels PUBLIC
   ${DELUGE_REPO_ROOT}/include ${_deluge_src} ${_deluge_src}/deluge ${DELUGE_CRATE_INCLUDE_DIRS})
-# definitions_cxx.hpp, which the kernels' headers include, imports deluge.ui.gfx.oled.font; the kernels import
-# deluge.dsp.vector.
-target_link_libraries(deluge_storage_audio_stream_kernels PUBLIC deluge_ui_gfx_oled deluge_dsp_vector)
+# definitions_cxx.hpp, which the kernels' headers include, imports deluge.ui.gfx.oled.font and
+# deluge.instruments.classic.types; the kernels import deluge.dsp.vector.
+target_link_libraries(deluge_storage_audio_stream_kernels PUBLIC deluge_ui_gfx_oled deluge_instruments_classic_public
+                      deluge_dsp_vector)
 set_target_properties(deluge_storage_audio_stream_kernels PROPERTIES
   CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 add_subdirectory(${_deluge_src}/storage/sample/convert ${_deluge_libs}/storage-sample-convert EXCLUDE_FROM_ALL)
@@ -116,12 +118,12 @@ target_link_libraries(deluge_test_dsp_closure PRIVATE deluge_dsp_fixed)
 # reaches the effects' saturation.
 target_link_libraries(deluge_dsp_fp PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
-target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
+target_link_libraries(deluge_instruments_modern PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 
 # The dsp, synth and effects libraries and their closures each get argon's backend (deluge_test_neon): the effects'
 # sidechain reaches argon through the vector module and the drivers, which a host without NEON reaches through SIMDe.
 foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_synth
-                deluge_instruments_float deluge_effects deluge_test_dsp_closure)
+                deluge_instruments_modern deluge_effects deluge_test_dsp_closure)
   deluge_test_neon(${library})
 endforeach()
 

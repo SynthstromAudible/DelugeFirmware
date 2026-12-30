@@ -20,7 +20,6 @@
 #include "ports/clip_facts.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
-#include "serialization/value.h"
 #include "support/automation_rig.h"
 #include "support/scene_steps.h"
 #include "support/shell_frame.h"
@@ -39,7 +38,6 @@
 #include <vector>
 
 #include "project/clip_address.h"
-#include "serialization/value.h"
 #include "ui/scenes/registry.h"
 
 import deluge.music.core;
@@ -48,6 +46,8 @@ import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::test::automation_steps;
 

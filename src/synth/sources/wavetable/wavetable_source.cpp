@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/va/va_shapes.h" // multiply_pulse_rewrite
 import std.compat;
 import deluge.dsp.core;

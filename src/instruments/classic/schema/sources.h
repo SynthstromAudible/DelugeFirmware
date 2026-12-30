@@ -29,26 +29,13 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/containers.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/hex_bytes.h"
-#include "serialization/schema/raw_word.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/osc_type.h"
-#include "synth/voice/voicing_state.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
+import deluge.serialization.schema;
 
 namespace deluge::instruments::classic::schema::detail {
 
@@ -84,22 +71,22 @@ inline constexpr sch::ScalarCodec kLinearInterpolation = sch::scalar_codec_of<&w
 inline constexpr sch::ScalarCodec kSyncType = plugin::kSyncTypeCodec<plugin::SyncType>;
 
 // A virtual-analog shape and an input channel are written as the oscillator type words that name them.
-static_assert(std::to_underlying(synth::VaShape::Supersaw) == std::to_underlying(synth::OscType::Supersaw));
+static_assert(std::to_underlying(state::VaShape::Supersaw) == std::to_underlying(types::OscType::Supersaw));
 inline constexpr std::span<const std::string_view> kVaShapeWords =
-    std::span<const std::string_view>{setting_rows::kOscTypes}.first(std::to_underlying(synth::VaShape::Supersaw) + 1);
-static_assert(std::to_underlying(synth::OscType::InputR) == std::to_underlying(synth::OscType::InputL) + 1
-              && std::to_underlying(synth::OscType::InputStereo) == std::to_underlying(synth::OscType::InputL) + 2);
+    std::span<const std::string_view>{setting_rows::kOscTypes}.first(std::to_underlying(state::VaShape::Supersaw) + 1);
+static_assert(std::to_underlying(types::OscType::InputR) == std::to_underlying(types::OscType::InputL) + 1
+              && std::to_underlying(types::OscType::InputStereo) == std::to_underlying(types::OscType::InputL) + 2);
 inline constexpr std::span<const std::string_view> kInputChannelWords =
-    std::span<const std::string_view>{setting_rows::kOscTypes}.subspan(std::to_underlying(synth::OscType::InputL), 3);
+    std::span<const std::string_view>{setting_rows::kOscTypes}.subspan(std::to_underlying(types::OscType::InputL), 3);
 
 // A pitch: its tuning, and the phase a note retriggers at (none: it runs free) as its raw word. The phase row's
 // range is the menu's signed view of that word, so the field keeps the word's own.
 inline constexpr sch::FieldDesc kPhase =
     sch::value_with<base::numeric::UQ<32>>(sch::kRawWord<base::numeric::UQ<32>>, {});
 inline constexpr std::array kPitchFields{
-    setting_at<synth::Pitch, [](auto& pitch) -> auto& { return pitch.tuning.transpose; }>(row("osc1/transpose")),
-    setting_at<synth::Pitch, [](auto& pitch) -> auto& { return pitch.tuning.cents; }>(row("osc1/cents")),
-    sch::optional<&synth::Pitch::retrigger>(key_of(row("osc1/retrigPhase")), kPhase),
+    setting_at<state::Pitch, [](auto& pitch) -> auto& { return pitch.tuning.transpose; }>(row("osc1/transpose")),
+    setting_at<state::Pitch, [](auto& pitch) -> auto& { return pitch.tuning.cents; }>(row("osc1/cents")),
+    sch::optional<&state::Pitch::retrigger>(key_of(row("osc1/retrigPhase")), kPhase),
 };
 inline constexpr sch::RecordDesc kPitchDesc = sch::closed_record<kPitchFields>("pitch");
 inline constexpr sch::FieldDesc kPitchValue = sch::value_record(kPitchDesc);
@@ -124,53 +111,53 @@ inline std::expected<void, sch::LoadError::Kind> read_sample_pos(uint64_t& pos, 
 inline constexpr sch::ScalarCodec kSamplePos = sch::scalar_codec_of<&write_sample_pos, &read_sample_pos>("integer");
 
 inline constexpr std::array kZoneFields{
-    sch::scalar_with<&synth::SampleZone::start>("start", kSamplePos, {}),
-    sch::scalar_with<&synth::SampleZone::end>("end", kSamplePos, {}),
-    sch::scalar<&synth::SampleZone::loop_start>("loopStart"),
-    sch::scalar<&synth::SampleZone::loop_end>("loopEnd"),
+    sch::scalar_with<&state::SampleZone::start>("start", kSamplePos, {}),
+    sch::scalar_with<&state::SampleZone::end>("end", kSamplePos, {}),
+    sch::scalar<&state::SampleZone::loop_start>("loopStart"),
+    sch::scalar<&state::SampleZone::loop_end>("loopEnd"),
 };
 inline constexpr sch::RecordDesc kZoneDesc = sch::closed_record<kZoneFields>("zone");
 
 inline constexpr std::array kRangeFields{
-    sch::scalar<&synth::SourceRange::top_note>("topNote"),
-    sch::scalar<&synth::SourceRange::file_path>(key_of(row("osc1/fileName"))),
-    sch::record<&synth::SourceRange::zone>(key_of(row("osc1/zone")), kZoneDesc),
-    setting_at<synth::SourceRange, [](auto& range) -> auto& { return range.tuning.transpose; }>(row("osc1/transpose")),
-    setting_at<synth::SourceRange, [](auto& range) -> auto& { return range.tuning.cents; }>(row("osc1/cents")),
+    sch::scalar<&state::SourceRange::top_note>("topNote"),
+    sch::scalar<&state::SourceRange::file_path>(key_of(row("osc1/fileName"))),
+    sch::record<&state::SourceRange::zone>(key_of(row("osc1/zone")), kZoneDesc),
+    setting_at<state::SourceRange, [](auto& range) -> auto& { return range.tuning.transpose; }>(row("osc1/transpose")),
+    setting_at<state::SourceRange, [](auto& range) -> auto& { return range.tuning.cents; }>(row("osc1/cents")),
 };
 inline constexpr sch::RecordDesc kRangeDesc = sch::closed_record<kRangeFields>("range");
 inline constexpr sch::FieldDesc kRangeValue = sch::value_record(kRangeDesc);
 
 inline constexpr std::array kPlaybackFields{
-    setting<&synth::SamplePlayback::repeat_mode>(row("osc1/loopMode")),
-    setting<&synth::SamplePlayback::time_stretch_amount>(row("osc1/timeStretchAmount")),
-    setting_with<&synth::SamplePlayback::interpolation>(row("osc1/linearInterpolation"), kLinearInterpolation),
-    setting<&synth::SamplePlayback::pitch_and_speed_independent>(row("osc1/timeStretchEnable")),
-    setting<&synth::SamplePlayback::reversed>(row("osc1/reversed")),
+    setting<&state::SamplePlayback::repeat_mode>(row("osc1/loopMode")),
+    setting<&state::SamplePlayback::time_stretch_amount>(row("osc1/timeStretchAmount")),
+    setting_with<&state::SamplePlayback::interpolation>(row("osc1/linearInterpolation"), kLinearInterpolation),
+    setting<&state::SamplePlayback::pitch_and_speed_independent>(row("osc1/timeStretchEnable")),
+    setting<&state::SamplePlayback::reversed>(row("osc1/reversed")),
 };
 inline constexpr sch::RecordDesc kPlaybackDesc = sch::closed_record<kPlaybackFields>("playback");
 
 inline constexpr std::array kVaFields{
-    sch::record<&synth::VaState::pitch>("pitch", kPitchDesc),
-    sch::scalar<&synth::VaState::shape>("shape", {.words = kVaShapeWords}),
+    sch::record<&state::VaState::pitch>("pitch", kPitchDesc),
+    sch::scalar<&state::VaState::shape>("shape", {.words = kVaShapeWords}),
 };
 inline constexpr sch::RecordDesc kVaDesc = sch::closed_record<kVaFields>("va");
 
 inline constexpr std::array kWavetableFields{
-    sch::record<&synth::WavetableState::pitch>("pitch", kPitchDesc),
-    sch::list<&synth::WavetableState::ranges>("ranges", kRangeValue),
+    sch::record<&state::WavetableState::pitch>("pitch", kPitchDesc),
+    sch::list<&state::WavetableState::ranges>("ranges", kRangeValue),
 };
 inline constexpr sch::RecordDesc kWavetableDesc = sch::closed_record<kWavetableFields>("wavetable");
 
 inline constexpr std::array kSampleFields{
-    sch::record<&synth::SampleState::playback>("playback", kPlaybackDesc),
-    sch::list<&synth::SampleState::ranges>("ranges", kRangeValue),
+    sch::record<&state::SampleState::playback>("playback", kPlaybackDesc),
+    sch::list<&state::SampleState::ranges>("ranges", kRangeValue),
 };
 inline constexpr sch::RecordDesc kSampleDesc = sch::closed_record<kSampleFields>("sample");
 
 inline constexpr std::array kInputFields{
-    sch::record<&synth::InputState::pitch>("pitch", kPitchDesc),
-    sch::scalar<&synth::InputState::channel>("channel", {.words = kInputChannelWords}),
+    sch::record<&state::InputState::pitch>("pitch", kPitchDesc),
+    sch::scalar<&state::InputState::channels>("channel", {.words = kInputChannelWords}),
 };
 inline constexpr sch::RecordDesc kInputDesc = sch::closed_record<kInputFields>("input");
 
@@ -179,12 +166,12 @@ inline constexpr std::array kSlotAlternatives{sch::Alternative{.word = "va", .re
                                               sch::Alternative{.word = "wavetable", .record = &kWavetableDesc},
                                               sch::Alternative{.word = "sample", .record = &kSampleDesc},
                                               sch::Alternative{.word = "input", .record = &kInputDesc}};
-inline constexpr sch::VariantDesc kSlotKinds = sch::variant_of<synth::SlotState>(kSlotAlternatives);
+inline constexpr sch::VariantDesc kSlotKinds = sch::variant_of<state::SlotState>(kSlotAlternatives);
 inline constexpr sch::FieldDesc kSlotValue = sch::value_variant(kSlotKinds);
 
 inline constexpr std::array kDualFields{
-    sch::list<&synth::DualSourceState::slots>("slots", kSlotValue),
-    setting<&synth::DualSourceState::sync>(row("osc2/oscillatorSync")),
+    sch::list<&state::DualSourceState::slots>("slots", kSlotValue),
+    setting<&state::DualSourceState::sync>(row("osc2/oscillatorSync")),
 };
 inline constexpr sch::RecordDesc kDualDesc = sch::closed_record<kDualFields>("dual");
 
@@ -198,50 +185,50 @@ static_assert(rows_are_bound({kPitchFields, kPlaybackFields, kRangeFields, kDual
               "every second oscillator row is a field");
 
 inline constexpr std::array kSubtractiveFields{
-    sch::record<&synth::SubtractiveState::oscillators>("oscillators", kDualDesc)};
+    sch::record<&state::SubtractiveState::oscillators>("oscillators", kDualDesc)};
 inline constexpr sch::RecordDesc kSubtractiveDesc = sch::closed_record<kSubtractiveFields>("subtractive");
-inline constexpr std::array kRingModFields{sch::record<&synth::RingModState::oscillators>("oscillators", kDualDesc)};
+inline constexpr std::array kRingModFields{sch::record<&state::RingModState::oscillators>("oscillators", kDualDesc)};
 inline constexpr sch::RecordDesc kRingModDesc = sch::closed_record<kRingModFields>("ringmod");
 
 inline constexpr std::array kFmFields{
-    sch::list<&synth::FmState::carriers>("carriers", kPitchValue),
-    sch::list<&synth::FmState::modulators>("modulators", kPitchValue),
-    setting<&synth::FmState::sync>(row("osc2/oscillatorSync")),
-    setting<&synth::FmState::modulator1_to_modulator0>(row("modulator2/toModulator1")),
+    sch::list<&state::FmState::carriers>("carriers", kPitchValue),
+    sch::list<&state::FmState::modulators>("modulators", kPitchValue),
+    setting<&state::FmState::sync>(row("osc2/oscillatorSync")),
+    setting<&state::FmState::modulator1_to_modulator0>(row("modulator2/toModulator1")),
 };
 inline constexpr sch::RecordDesc kFmDesc = sch::closed_record<kFmFields>("fm");
 static_assert(rows_are_bound({kPitchFields, kFmFields}, kRows, "modulator2"), "every modulator row is a field");
 
-inline constexpr std::size_t kDxParams = std::tuple_size_v<decltype(synth::DxPatch::params)>;
+inline constexpr std::size_t kDxParams = std::tuple_size_v<decltype(state::DxPatch::params)>;
 inline constexpr std::array kDxPatchFields{
-    sch::scalar_with<&synth::DxPatch::params>("params", sch::kHexBytes<std::array<uint8_t, kDxParams>>,
+    sch::scalar_with<&state::DxPatch::params>("params", sch::kHexBytes<std::array<uint8_t, kDxParams>>,
 	                                          sch::kHexBytesRule<kDxParams>),
-    sch::scalar<&synth::DxPatch::engine_mode>("engineMode"),
-    sch::scalar<&synth::DxPatch::random_detune>("randomDetune"),
+    sch::scalar<&state::DxPatch::engine_mode>("engineMode"),
+    sch::scalar<&state::DxPatch::random_detune>("randomDetune"),
 };
 inline constexpr sch::RecordDesc kDxPatchDesc = sch::closed_record<kDxPatchFields>("dxPatch");
 
 inline constexpr sch::FieldDesc kDxPatchValue = sch::value_record(kDxPatchDesc);
 inline constexpr std::array kDx7Fields{
-    sch::record<&synth::Dx7State::pitch>("pitch", kPitchDesc),
-    sch::optional<&synth::Dx7State::patch>("patch", kDxPatchValue),
+    sch::record<&state::Dx7State::pitch>("pitch", kPitchDesc),
+    sch::optional<&state::Dx7State::patch>("patch", kDxPatchValue),
 };
 inline constexpr sch::RecordDesc kDx7Desc = sch::closed_record<kDx7Fields>("dx7");
 
 /// The record of engine @p Row's state.
 template <class Row>
 [[nodiscard]] consteval const sch::RecordDesc* engine_record() {
-	if constexpr (std::same_as<typename Row::State, synth::SubtractiveState>) {
+	if constexpr (std::same_as<typename Row::State, state::SubtractiveState>) {
 		return &kSubtractiveDesc;
 	}
-	else if constexpr (std::same_as<typename Row::State, synth::RingModState>) {
+	else if constexpr (std::same_as<typename Row::State, state::RingModState>) {
 		return &kRingModDesc;
 	}
-	else if constexpr (std::same_as<typename Row::State, synth::FmState>) {
+	else if constexpr (std::same_as<typename Row::State, state::FmState>) {
 		return &kFmDesc;
 	}
 	else {
-		static_assert(std::same_as<typename Row::State, synth::Dx7State>, "an engine row with no record");
+		static_assert(std::same_as<typename Row::State, state::Dx7State>, "an engine row with no record");
 		return &kDx7Desc;
 	}
 }
@@ -257,9 +244,9 @@ inline constexpr auto kEngineAlternatives = engine_alternatives(static_cast<synt
 inline constexpr sch::VariantDesc kEngineKinds = sch::variant_of<synth::EngineState>(kEngineAlternatives);
 
 inline constexpr std::array kLfoFields{
-    setting<&synth::LfoState::shape>(row("lfo1/type")),
-    setting_with<&synth::LfoState::sync_type>(row("lfo1/syncType"), kSyncType),
-    setting_with<&synth::LfoState::sync_level>(row("lfo1/syncLevel"), plugin::kSyncLevelCodec),
+    setting<&state::LfoState::shape>(row("lfo1/type")),
+    setting_with<&state::LfoState::sync_type>(row("lfo1/syncType"), kSyncType),
+    setting_with<&state::LfoState::sync_level>(row("lfo1/syncLevel"), plugin::kSyncLevelCodec),
 };
 inline constexpr sch::RecordDesc kLfoDesc = sch::closed_record<kLfoFields>("lfo");
 static_assert(binds_each_row(kLfoFields, kRows, "lfo1") && binds_each_row(kLfoFields, kRows, "lfo2")
@@ -267,9 +254,9 @@ static_assert(binds_each_row(kLfoFields, kRows, "lfo1") && binds_each_row(kLfoFi
               "every LFO row is a field");
 
 inline constexpr std::array kEnvelopeFields{
-    setting<&synth::EnvelopeState::mode>(row("envelope1Settings/mode")),
-    setting<&synth::EnvelopeState::curve>(row("envelope1Settings/curve")),
-    setting<&synth::EnvelopeState::follow>(row("envelope1Settings/follow")),
+    setting<&state::EnvelopeState::mode>(row("envelope1Settings/mode")),
+    setting<&state::EnvelopeState::curve>(row("envelope1Settings/curve")),
+    setting<&state::EnvelopeState::follow>(row("envelope1Settings/follow")),
 };
 inline constexpr sch::RecordDesc kEnvelopeDesc = sch::closed_record<kEnvelopeFields>("envelope");
 static_assert(binds_each_row(kEnvelopeFields, kRows, "envelope1Settings")
@@ -279,20 +266,20 @@ static_assert(binds_each_row(kEnvelopeFields, kRows, "envelope1Settings")
               "every envelope row is a field");
 
 inline constexpr std::array kUnisonFields{
-    setting<&synth::UnisonState::count>(row("unison/num")),
-    setting<&synth::UnisonState::detune>(row("unison/detune")),
-    setting<&synth::UnisonState::spread>(row("unison/spread")),
+    setting<&state::UnisonState::count>(row("unison/num")),
+    setting<&state::UnisonState::detune>(row("unison/detune")),
+    setting<&state::UnisonState::spread>(row("unison/spread")),
 };
 inline constexpr sch::RecordDesc kUnisonDesc = sch::closed_record<kUnisonFields>("unison");
 static_assert(binds_each_row(kUnisonFields, kRows, "unison"), "every unison row is a field");
 
 inline constexpr std::array kVoicingFields{
-    setting<&synth::VoicingState::polyphony>(row("polyphonic")),
-    setting<&synth::VoicingState::max_voices>(row("maxVoices")),
-    setting<&synth::VoicingState::priority>(row("voicePriority")),
-    setting_at<synth::VoicingState, [](auto& voicing) -> auto& { return voicing.master.transpose; }>(row("transpose")),
-    setting_at<synth::VoicingState, [](auto& voicing) -> auto& { return voicing.master.cents; }>(row("cents")),
-    sch::record<&synth::VoicingState::unison>("unison", kUnisonDesc),
+    setting<&state::VoicingState::polyphony>(row("polyphonic")),
+    setting<&state::VoicingState::max_voices>(row("maxVoices")),
+    setting<&state::VoicingState::priority>(row("voicePriority")),
+    setting_at<state::VoicingState, [](auto& voicing) -> auto& { return voicing.master.transpose; }>(row("transpose")),
+    setting_at<state::VoicingState, [](auto& voicing) -> auto& { return voicing.master.cents; }>(row("cents")),
+    sch::record<&state::VoicingState::unison>("unison", kUnisonDesc),
 };
 inline constexpr sch::RecordDesc kVoicingDesc = sch::closed_record<kVoicingFields>("voicing");
 // The mode row is the engine's kind.

@@ -1,11 +1,16 @@
 #include "model/project_bridge/setting_projection.h"
-#include "arp/params.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/sync.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "project/arp_record.h"
+#include "project/clip_address.h"
+#include "project/clip_values.h"
+#include "project/doc_clip_fields.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
@@ -48,6 +53,9 @@
 #include "util/misc.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 
@@ -100,81 +108,70 @@ std::optional<int32_t> integer_of(const Value& value) {
 	return serialization::int_of(&value);
 }
 
-/// @brief Copy reverb path @p path's value @p v onto the engine's one reverb: a knob publishes the song's knobs, which
-///        the render takes up at its next block, and the model rebuilds the reverb.
+/// @brief Reverb path @p path's write, for the engine's one reverb: the model rebuilds the reverb; the knobs, the pan
+///        and the sidechain's reach the render with the pass's settings part (model/song/settings_publication.h).
 /// @return Error::UNSPECIFIED when @p path is not a reverb path.
-Error applyReverbSetting(::Song& song, std::string_view path, int32_t v) {
-	if (path == "reverb/roomSize" || path == "reverb/dampening" || path == "reverb/width" || path == "reverb/hpf"
-	    || path == "reverb/lpf") {
-		AudioEngine::publishReverbSettings(song.settings().reverb);
-	}
-	else if (path == "reverb/pan") {
-		AudioEngine::reverbPan = v;
-	}
-	else if (path == "reverb/model") {
+Error applyReverbSetting(std::string_view path, int32_t v) {
+	if (path == "reverb/model") {
 		AudioEngine::setReverbModel(static_cast<effects::ReverbModel>(v));
 	}
-	else if (path == "reverb/compressor/attack") {
-		AudioEngine::reverbSidechainSettings.attack = v;
-	}
-	else if (path == "reverb/compressor/release") {
-		AudioEngine::reverbSidechainSettings.release = v;
-	}
-	else if (path == "reverb/compressor/volume") {
-		AudioEngine::reverbSidechainVolume = v;
-	}
-	else if (path == "reverb/compressor/shape") {
-		AudioEngine::reverbSidechainShape = v;
-	}
-	else if (path == "reverb/compressor/syncLevel") {
-		AudioEngine::reverbSidechainSettings.sync_level = song.settings().reverb.sidechain_sync;
-	}
-	else {
+	else if (path != "reverb/roomSize" && path != "reverb/dampening" && path != "reverb/width" && path != "reverb/hpf"
+	         && path != "reverb/lpf" && path != "reverb/pan" && path != "reverb/compressor/attack"
+	         && path != "reverb/compressor/release" && path != "reverb/compressor/volume"
+	         && path != "reverb/compressor/shape" && path != "reverb/compressor/syncLevel") {
 		return Error::UNSPECIFIED;
 	}
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	return Error::NONE;
 }
 
-/// @brief The engine reverb's value at reverb path @p path, in the record's form.
-std::optional<Value> engineReverbValue(std::string_view path) {
+/// @brief The engine reverb's value at reverb path @p path, in the record's form: the model as the engine last
+///        prepared it, the rest as the render plays them (its working copies, set when it takes the song's settings
+///        part), read with the render held off. On auto the sidechain's rates are the candidate's, which no record
+///        holds: those read @p song's record.
+std::optional<Value> engineReverbValue(const ::Song& song, std::string_view path) {
 	using project::q31_of;
 	auto number = [](int64_t v) { return Value::make_integer(v); };
-	if (path == "reverb/roomSize") {
-		return number(q31_of(AudioEngine::reverb.settings().room_size));
-	}
-	if (path == "reverb/dampening") {
-		return number(q31_of(AudioEngine::reverb.settings().damping));
-	}
-	if (path == "reverb/width") {
-		return number(q31_of(AudioEngine::reverb.settings().width));
-	}
-	if (path == "reverb/hpf") {
-		return number(q31_of(AudioEngine::reverb.settings().hpf));
-	}
-	if (path == "reverb/lpf") {
-		return number(q31_of(AudioEngine::reverb.settings().lpf));
-	}
-	if (path == "reverb/pan") {
-		return number(AudioEngine::reverbPan);
-	}
+	const AudioExcludedSection section;
 	if (path == "reverb/model") {
 		return number(std::to_underlying(AudioEngine::reverb.model()));
 	}
-	if (path == "reverb/compressor/attack") {
-		return number(AudioEngine::reverbSidechainSettings.attack);
+	const effects::Reverb::Settings& knobs = AudioEngine::reverb.settings();
+	if (path == "reverb/roomSize") {
+		return number(q31_of(knobs.room_size));
 	}
-	if (path == "reverb/compressor/release") {
-		return number(AudioEngine::reverbSidechainSettings.release);
+	if (path == "reverb/dampening") {
+		return number(q31_of(knobs.damping));
+	}
+	if (path == "reverb/width") {
+		return number(q31_of(knobs.width));
+	}
+	if (path == "reverb/hpf") {
+		return number(q31_of(knobs.hpf));
+	}
+	if (path == "reverb/lpf") {
+		return number(q31_of(knobs.lpf));
+	}
+	if (path == "reverb/pan") {
+		return number(AudioEngine::played_reverb_pan());
 	}
 	if (path == "reverb/compressor/volume") {
-		return number(AudioEngine::reverbSidechainVolume);
+		return number(AudioEngine::played_reverb_sidechain_volume());
 	}
 	if (path == "reverb/compressor/shape") {
-		return number(AudioEngine::reverbSidechainShape);
+		return number(AudioEngine::played_reverb_sidechain_shape());
+	}
+	const bool on_auto = AudioEngine::played_reverb_sidechain_volume() < 0;
+	const effects::SidechainState sidechain = AudioEngine::played_reverb_sidechain();
+	const project::ReverbSettings& recorded = song.settings().reverb;
+	if (path == "reverb/compressor/attack") {
+		return number(on_auto ? recorded.sidechain_attack : sidechain.attack);
+	}
+	if (path == "reverb/compressor/release") {
+		return number(on_auto ? recorded.sidechain_release : sidechain.release);
 	}
 	if (path == "reverb/compressor/syncLevel") {
-		return number(deluge::plugin::index_of(AudioEngine::reverbSidechainSettings.sync_level));
+		return number(deluge::plugin::index_of(on_auto ? recorded.sidechain_sync : sidechain.sync_level));
 	}
 	return std::nullopt;
 }
@@ -215,8 +212,8 @@ Error applySongSetting(::Song& song, std::string_view path, const Value& value) 
 	}
 	if (path.starts_with("reverb/")) {
 		// The engine has one reverb, the current song's; another song's reaches it when that song becomes current
-		// (`AudioEngine::getReverbParamsFromSong`).
-		return &song == currentSong ? applyReverbSetting(song, path, *v) : Error::NONE;
+		// (its settings part, promoted at the swap).
+		return &song == currentSong ? applyReverbSetting(path, *v) : Error::NONE;
 	}
 	return Error::UNSPECIFIED;
 }
@@ -483,6 +480,19 @@ Error applyClipSetting(::Clip& clip, ::Song& song, std::string_view path, const 
 	return Error::NONE;
 }
 
+namespace {
+
+/// @brief @p clip's expression set @p expression plays the range @p which at @p semitones, and a MIDI or CV instrument,
+///        which bends with the ranges it cached from its active clip, takes it.
+void playClipBendRange(::InstrumentClip& clip, ExpressionParamSet& expression, int32_t which, uint8_t semitones) {
+	expression.setBendRange(which, semitones);
+	if (clip.output != nullptr && clip.isActiveOnOutput()) {
+		cacheBendRange(*clip.output, which, expression.bendRange(which));
+	}
+}
+
+} // namespace
+
 Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::string_view path, const Value& value) {
 	const std::optional<int32_t> v = integer_of(value);
 	if (!v) {
@@ -495,17 +505,15 @@ Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::strin
 		if (expression == nullptr) {
 			return Error::UNSPECIFIED;
 		}
-		expression->setBendRange(which, static_cast<uint8_t>(*v));
+		playClipBendRange(clip, *expression, which, static_cast<uint8_t>(*v));
 		// A set made for this range gives the other one the device's default, which a save writes; the clip's values
 		// hold it too.
 		if (created) {
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
-			(other == BEND_RANGE_MAIN ? clip.docClip_->values.bend_range : clip.docClip_->values.bend_range_mpe) =
-			    expression->bendRange(other);
-		}
-		// A MIDI or CV instrument bends with the ranges it cached from its active clip.
-		if (clip.output != nullptr && clip.isActiveOnOutput()) {
-			cacheBendRange(*clip.output, which, expression->bendRange(which));
+			clip.update_fields([&](project::DocClipFields& own) {
+				(other == BEND_RANGE_MAIN ? own.values.bend_range : own.values.bend_range_mpe) =
+				    expression->bendRange(other);
+			});
 		}
 		return Error::NONE;
 	}
@@ -536,7 +544,7 @@ std::optional<plugin::ParamId> hostParam(std::string_view path) {
 	if (!path.starts_with(kPrefix)) {
 		return std::nullopt;
 	}
-	return arp::find_by_setting_name(path.substr(kPrefix.size()));
+	return note_devices::arp::params::find_by_setting_name(path.substr(kPrefix.size()));
 }
 
 /// @brief Set @p id's word on every arp set that plays @p owner's arp: the clip's own, or the row of the drum in every
@@ -609,7 +617,81 @@ void silenceArp(const ArpOwner& owner, ::Song& song) {
 	}
 }
 
+/// @brief Makes @p clip's arp play @p record, as its setting applier does: silenced where the mode changes, restarted.
+///        Nothing where it plays it already; a host value the record leaves to the arp is not compared.
+void playClipArp(::Song& song, ::InstrumentClip& clip, const project::ArpRecord& record) {
+	const ArpOwner owner{.clip = &clip};
+	const bool host = arpHostValuesAreSettings(owner);
+	project::ArpRecord playing = arpRecordOf(clip.arpSettings, host);
+	for (const plugin::SettingInfo& row : plugin::kArpHostRows) {
+		if (!project::host_value(record, row.path)) {
+			project::set_host_value(playing, row.path, std::nullopt);
+		}
+	}
+	if (playing == record) {
+		return;
+	}
+	if (util::to_underlying(clip.arpSettings.mode) != record.mode) {
+		silenceArp(owner, song);
+	}
+	applyArpRecord(clip.arpSettings, record, host);
+	clip.arpSettings.flagForceArpRestart = true;
+}
+
 } // namespace
+
+void put_clip_arp(::Song& song, ::Clip& clip, const std::optional<project::ArpRecord>& record) {
+	if (clip.type != ClipType::INSTRUMENT || clip.fields().values.arp == record) {
+		return;
+	}
+	clip.write_fields().values.arp = record;
+	if (record) {
+		playClipArp(song, static_cast<::InstrumentClip&>(clip), *record);
+	}
+}
+
+void project_clip_fields(::Song& song, ::Clip& clip) {
+	const project::DocClipFields& fields = clip.fields();
+	if (clip.name != fields.name) {
+		clip.name = fields.name;
+	}
+	if (clip.sequenceDirectionMode != fields.sequence_direction) {
+		(void)applyClipSetting(clip, song, "sequenceDirection",
+		                       Value::make_text(std::string{project::to_string(fields.sequence_direction)}));
+	}
+	if (clip.type != ClipType::INSTRUMENT) {
+		return;
+	}
+	auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
+	const project::ClipValues& values = fields.values;
+	const auto program = [](std::optional<int32_t> value) {
+		return static_cast<uint8_t>(value.value_or(project::kNoMidiProgram));
+	};
+	if (instrument_clip.midiBank != program(values.midi_bank) || instrument_clip.midiSub != program(values.midi_sub)
+	    || instrument_clip.midiPGM != program(values.midi_pgm)) {
+		instrument_clip.midiBank = program(values.midi_bank);
+		instrument_clip.midiSub = program(values.midi_sub);
+		instrument_clip.midiPGM = program(values.midi_pgm);
+		// A playing MIDI clip's device hears its program at once.
+		if (clip.output != nullptr && clip.output->type == OutputType::MIDI_OUT && clip.isActiveOnOutput()) {
+			instrument_clip.sendMIDIPGM();
+		}
+	}
+	if (values.arp) {
+		playClipArp(song, instrument_clip, *values.arp);
+	}
+	if (ExpressionParamSet* expression = instrument_clip.paramManager.getExpressionParamSet()) {
+		const project::SettingAddress address{SettingGroupId::CLIP_VALUES, project::ClipAddress{clip.id()}};
+		for (const int32_t which : {BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL}) {
+			const std::optional<Value> range =
+			    project::read_setting(song.project, address, which == BEND_RANGE_MAIN ? "bendRange" : "bendRangeMPE");
+			const std::optional<int32_t> semitones = range ? integer_of(*range) : std::nullopt;
+			if (semitones && expression->bendRange(which) != *semitones) {
+				playClipBendRange(instrument_clip, *expression, which, static_cast<uint8_t>(*semitones));
+			}
+		}
+	}
+}
 
 const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::SettingAddress& address) {
 	if (address.group == SettingGroupId::CLIP_VALUES) {
@@ -644,8 +726,10 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 		::Clip* found = song.clipForId(clip->clip_id);
 		if (found != nullptr && found->type == ClipType::INSTRUMENT && found->docClip_ != nullptr) {
 			auto& instrument_clip = *static_cast<::InstrumentClip*>(found);
-			seedArpRecord(found->docClip_->values.arp, instrument_clip.arpSettings,
-			              arpHostValuesAreSettings({.clip = &instrument_clip}));
+			found->update_fields([&](project::DocClipFields& own) {
+				seedArpRecord(own.values.arp, instrument_clip.arpSettings,
+				              arpHostValuesAreSettings({.clip = &instrument_clip}));
+			});
 		}
 	}
 }
@@ -666,7 +750,7 @@ Error applyArpSetting(::ArpeggiatorSettings& arp, const ArpOwner& owner, ::Song&
 			return Error::UNSPECIFIED;
 		}
 		// A host value is the engine's number: word + 2^31 for every value but the gate and the rate.
-		const int32_t word = arp::word_of_field(*id, *v);
+		const int32_t word = note_devices::arp::params::word_of_field(*id, *v);
 		arp.host_values.set(*id, word);
 		setHostWord(owner, song, *id, word);
 		return Error::NONE;
@@ -1035,7 +1119,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return Value::make_integer(sound->sideChainSendLevel);
 		}
 		if (path == "midiOutput/channel") {
-			return Value::make_text(std::to_string(sound->outputMidiChannel));
+			return Value::make_text(deluge::base::text::int_text(sound->outputMidiChannel));
 		}
 		if (path == "midiOutput/noteForDrum") {
 			return Value::make_integer(sound->outputMidiNoteForDrum);
@@ -1128,7 +1212,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return Value::make_integer(clip != nullptr ? int64_t{clip->id()} : -1);
 		}
 		if (path.starts_with("reverb/")) {
-			return engineReverbValue(path);
+			return engineReverbValue(song, path);
 		}
 		if (path.starts_with("scales/disabled/")) {
 			return project::read_setting(song.project, address, path); // the engine reads the record
@@ -1158,7 +1242,7 @@ std::optional<project::LaneAddress> laneAddressOf(::Drum& drum, ::Song& song) {
 		return std::nullopt;
 	}
 	// A hibernating kit keeps its rows' records, as a playing one does.
-	for (::Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (::Output* first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (output->type == OutputType::KIT && output->id() && findDrum(song, *output->id(), *drum_id) == &drum) {
 				return project::LaneAddress{.kit_id = *output->id(), .drum_id = *drum_id};

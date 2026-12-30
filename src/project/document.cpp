@@ -16,7 +16,6 @@
  */
 
 #include "project/document.h"
-#include "arp/params.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
@@ -59,15 +58,17 @@
 #include "project/timeline_limits.h"
 #include "project/topology/ids.h"
 #include "project/transport.h"
-#include "serialization/firmware_version.h"
-#include "serialization/schema/extras.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.contract;
+import deluge.base.text.number_format;
+import deluge.serialization.version;
+import deluge.serialization.schema;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 
@@ -210,7 +211,7 @@ struct ParamsRead {
 
 /// The bound a clip's automation is read to: its loop length, or the longest sequence where it has none.
 int32_t clip_bound(const DocClip& clip) {
-	return clip.loop_length > 0 ? clip.loop_length : kMaxSequenceLength;
+	return clip.fields.loop_length > 0 ? clip.fields.loop_length : kMaxSequenceLength;
 }
 
 /// The song's tempo as its load sets it, in hundredths of a BPM: from the transport's tick length, in the float steps
@@ -272,7 +273,7 @@ DocParamManager read_set(const Value& element, const ParamRead& read, ParamsRead
 /// A sound's set read as @p params reads it, to @p up_to: the instrument's params, its arp, its cables.
 ParamRead sound_read(int32_t up_to, const ParamsRead& params) {
 	return {.naming = naming_of("sound", *params.plugins),
-	        .arp = arp::Owner::SOUND,
+	        .arp = note_devices::arp::params::Owner::Sound,
 	        .up_to = up_to,
 	        .plugins = params.plugins};
 }
@@ -307,7 +308,7 @@ void read_output_params(const NamedChild& output, uint32_t id, Document& documen
 	else if (output.name == "kit" || output.name == "audioTrack") {
 		const bool kit = output.name == "kit";
 		const ParamRead read{.naming = naming_of(output.name, *params.plugins),
-		                     .arp = kit ? std::optional{arp::Owner::KIT} : std::nullopt,
+		                     .arp = kit ? std::optional{note_devices::arp::params::Owner::Kit} : std::nullopt,
 		                     .up_to = kMaxSequenceLength,
 		                     .plugins = params.plugins};
 		if (defaults != nullptr) {
@@ -343,8 +344,8 @@ void read_drum_params(const Value& drum, uint32_t id, Document& document, Params
 ///         id once every output is read; nullopt otherwise.
 template <typename Document>
 std::optional<int64_t> decode_output(const NamedChild& output, Document& document, IdMinter& outputIds,
-                                     IdMinter& drumIds, int32_t magnitude, const FirmwareVersion& firmware,
-                                     ParamsRead& params) {
+                                     IdMinter& drumIds, int32_t magnitude,
+                                     const serialization::version::FirmwareVersion& firmware, ParamsRead& params) {
 	const CodecPlugins& plugins = *params.plugins;
 	SongDocument::OutputEntry entry{
 	    .id = outputIds.id_of(*output.node), .element = std::string(output.name), .drums = {}};
@@ -456,7 +457,8 @@ void see_ids(std::initializer_list<const std::vector<NamedChild>*> clip_lists, c
 /// Reads the song's outputs into @p document; an audio track that records from another, which the file names by its
 /// place, holds the other's id.
 void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_t magnitude,
-                    const FirmwareVersion& firmware, ParamsRead& params, SongDocument& document) {
+                    const serialization::version::FirmwareVersion& firmware, ParamsRead& params,
+                    SongDocument& document) {
 	std::vector<std::pair<uint32_t, int64_t>> recordingFrom; ///< an audio track's id, and its source's index
 	for (const NamedChild& output : outputs) {
 		if (!is_output_element(output.name) || !output.node->is_map()) {
@@ -475,7 +477,7 @@ void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_
 
 /// @p slot as a preset slot's digits: at least three, zero-padded.
 std::string slot_digits(int64_t slot) {
-	std::string digits = std::to_string(slot);
+	std::string digits = deluge::base::text::int_text(slot);
 	if (slot >= 0 && digits.size() < 3) {
 		digits.insert(0, 3 - digits.size(), '0');
 	}
@@ -614,17 +616,18 @@ std::string_view output_element(const SongDocument& document, uint32_t track) {
 
 /// An arp set as a MIDI or CV clip's, or a MIDI or gate kit row's, plays it: each lane at the word @p record holds
 /// for it, else at its start for @p owner.
-DocParamManager arp_set(arp::Owner owner, const std::optional<ArpRecord>& record, const ParamsRead& params) {
+DocParamManager arp_set(note_devices::arp::params::Owner owner, const std::optional<ArpRecord>& record,
+                        const ParamsRead& params) {
 	DocParamManager store =
 	    new_store(ParamRead{.naming = nullptr, .arp = owner, .up_to = 0, .plugins = params.plugins});
 	if (!record || !store.arp) {
 		return store;
 	}
-	for (const arp::Param& row : arp::kParams) {
+	for (const note_devices::arp::params::Param& row : note_devices::arp::params::kParams) {
 		const std::optional<int32_t> field =
 		    host_value(*record, std::string{"arpeggiator/"} + std::string{row.setting_name});
 		if (DocAutoParam* lane = store.arp->find(row.info.id); field && lane != nullptr) {
-			set_base(*lane, kUnownedBaseline, arp::word_of_field(row.info.id, *field));
+			set_base(*lane, kUnownedBaseline, note_devices::arp::params::word_of_field(row.info.id, *field));
 		}
 	}
 	return store;
@@ -654,8 +657,9 @@ void read_row_params(const Value& rows, uint32_t kit, uint32_t clip, const DocCl
 		}
 		played.push_back(drum);
 		if (found->second.identity->drum_type != DrumType::SOUND) {
-			document.backed_params.put(BackedParamKey{.owner = OwnerId::drum(drum), .clip_id = clip},
-			                           arp_set(arp::Owner::ROW, found->second.arp.value(), params));
+			document.backed_params.put(
+			    BackedParamKey{.owner = OwnerId::drum(drum), .clip_id = clip},
+			    arp_set(note_devices::arp::params::Owner::Row, found->second.arp.value(), params));
 			continue;
 		}
 		const Value* sound_params = row->find("soundParams");
@@ -697,7 +701,7 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 	else if (element == "kit") {
 		if (const Value* own = clip.find("kitParams")) {
 			const ParamRead read{.naming = naming_of("kit", *params.plugins),
-			                     .arp = arp::Owner::KIT,
+			                     .arp = note_devices::arp::params::Owner::Kit,
 			                     .up_to = up_to,
 			                     .plugins = params.plugins};
 			document.backed_params.put(key, read_set(*own, read, params));
@@ -708,12 +712,13 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 	}
 	else if (element == "cvChannel") {
 		// A CV clip holds its arp's set alone
-		document.clip_params.put(entry.id, arp_set(arp::Owner::CLIP, record.values.arp, params));
+		document.clip_params.put(entry.id,
+		                         arp_set(note_devices::arp::params::Owner::Clip, record.fields.values.arp, params));
 	}
 	else if (is_midi_output(element)) {
-		DocParamManager store = arp_set(arp::Owner::CLIP, record.values.arp, params);
+		DocParamManager store = arp_set(note_devices::arp::params::Owner::Clip, record.fields.values.arp, params);
 		if (const Value* own = clip.find("midiParams")) {
-			params.note(decode_midi_params(*own, context.firmware, up_to, record.loop_length, store));
+			params.note(decode_midi_params(*own, context.firmware, up_to, record.fields.loop_length, store));
 		}
 		params.note(decode_expression(clip, up_to, true, store));
 		document.clip_params.put(entry.id, std::move(store));
@@ -759,7 +764,7 @@ ParamsRead::LaneForm lane_form_of(const Value& song, SongSource source) {
 	}
 	const std::string* earliest = text_of(song.find("earliestCompatibleFirmware"));
 	if (source == SongSource::MainXml && earliest != nullptr
-	    && FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware) {
+	    && serialization::version::FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware) {
 		return ParamsRead::LaneForm::Absolute;
 	}
 	return ParamsRead::LaneForm::Values;
@@ -806,7 +811,7 @@ void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_i
 		}
 	}
 	if (arrangement_only) {
-		record.section = 255; // an arranger-only clip launches from no section
+		record.fields.section = 255; // an arranger-only clip launches from no section
 	}
 	read_clip_params(*clip.node, entry, record, context, document, params);
 	document.clip_order.push_back(entry);
@@ -1321,7 +1326,8 @@ std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const 
 		// other output to record from, so a recording index has nothing to name.
 		ParamsRead params{.plugins = &plugins, .form = ParamsRead::LaneForm::Values, .tables = {}};
 		(void)decode_output(NamedChild{.name = element, .node = node}, document, outputIds, drumIds, tick_magnitude,
-		                    serialization::firmware_of(*node, FirmwareVersion::official({})), params);
+		                    serialization::firmware_of(*node, serialization::version::FirmwareVersion::official({})),
+		                    params);
 		if (params.out_of_memory) {
 			return std::unexpected(LoadError::OutOfMemory);
 		}

@@ -10,7 +10,9 @@
 #include "app/hosts.h"
 #include "base/error.h"
 #include "libdeluge/file_io.h"
+#include "model/note/note.h"
 #include "ports/view.h"
+#include "project/note.h"
 #include "support/root_view_is.h"
 #include "support/song_fixture.h"
 
@@ -50,24 +52,22 @@ inline void add_note(InstrumentClip* clip, int32_t y_note, int32_t pos, int32_t 
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
 	ModelStackWithNoteRow* with_row = clip->getOrCreateNoteRowForYNote(y_note, stack);
 	NoteRow* const row = with_row->getNoteRow();
-	const auto i = row->notes.insertSorted(pos);
+	const auto i = row->write_notes().insert_sorted(pos);
 	if (!i.has_value()) {
 		return;
 	}
-	row->notes[*i].setLength(length);
-	row->notes[*i].setVelocity(64);
+	row->write_notes()[*i] = deluge::project::new_note(row->notes()[*i].pos, length, static_cast<uint8_t>(64));
 }
 
 /// @brief Put a note of @p length at @p pos on @p drum's row.
 inline void add_drum_note(InstrumentClip* clip, Drum* drum, int32_t pos, int32_t length) {
 	int32_t index = 0;
 	NoteRow* const row = clip->getNoteRowForDrum(drum, &index);
-	const auto i = row->notes.insertSorted(pos);
+	const auto i = row->write_notes().insert_sorted(pos);
 	if (!i.has_value()) {
 		return;
 	}
-	row->notes[*i].setLength(length);
-	row->notes[*i].setVelocity(64);
+	row->write_notes()[*i] = deluge::project::new_note(row->notes()[*i].pos, length, static_cast<uint8_t>(64));
 }
 
 /// @brief Remove every note from @p clip, as the clip's CLEAR gesture does.
@@ -81,9 +81,8 @@ inline void clear_notes(InstrumentClip* clip) {
 inline std::string notes_of(InstrumentClip* clip) {
 	std::string out;
 	for (NoteRow& row : clip->noteRows) {
-		for (Note& note : row.notes) {
-			out += std::format("{}{}:{}+{}@{}", out.empty() ? "" : " ", row.y(), note.pos, note.getLength(),
-			                   note.getVelocity());
+		for (Note& note : row.write_notes()) {
+			out += std::format("{}{}:{}+{}@{}", out.empty() ? "" : " ", row.y(), note.pos, note.length, note.velocity);
 		}
 	}
 	return out.empty() ? "-" : out;

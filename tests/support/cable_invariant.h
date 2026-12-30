@@ -7,13 +7,14 @@
 #include "instruments/classic/cable_records.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+
+import deluge.instruments.classic.patch;
 
 namespace deluge::test {
 
@@ -26,18 +27,18 @@ namespace deluge::test {
 		return false;
 	}
 	// Usability by identity, from the set's own compile.
-	const auto usable_at = [&](const synth::CableRecord& cable) {
+	const auto usable_at = [&](const instruments::classic::patch::CableRecord& cable) {
 		const std::optional<size_t> at = set.records().find(cable.source, cable.target);
 		return at && *at < static_cast<size_t>(set.numUsablePatchCables);
 	};
-	std::bitset<synth::kMaxCables> usable;
+	std::bitset<instruments::classic::patch::kMaxCables> usable;
 	for (size_t i = 0; i < list.size(); i++) {
 		usable[i] = usable_at(list[i]);
 	}
 	synth::RoutingBuild build;
 	synth::compile_routing(list.records(), usable, build);
 	for (size_t c = 0; c < build.num_cables; c++) {
-		const synth::CableRecord& want = list[build.order[c]];
+		const instruments::classic::patch::CableRecord& want = list[build.order[c]];
 		if (records[c].source != want.source || records[c].target != want.target
 		    || records[c].polarity != want.polarity) {
 			return false;
@@ -50,7 +51,7 @@ namespace deluge::test {
 		return records.empty();
 	}
 	// The routing is the one the compiled records make.
-	std::bitset<synth::kMaxCables> compiledUsable;
+	std::bitset<instruments::classic::patch::kMaxCables> compiledUsable;
 	for (size_t c = 0; c < static_cast<size_t>(set.numUsablePatchCables); c++) {
 		compiledUsable[c] = true;
 	}

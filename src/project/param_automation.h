@@ -24,8 +24,8 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/shared.h"
-#include "serialization/schema/extras.h"
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project {
 
@@ -284,7 +284,7 @@ struct DocParamManager {
 	deluge::plugin::PluginId plugin;
 	std::array<std::optional<DocParamSet>, kEngineParamBlocks> engine_params;
 	std::optional<DocParamSet> expression;
-	/// The arp's params (arp/params.h), where the owner holds an arp.
+	/// The arp's params (deluge.note_devices.arp.params), where the owner holds an arp.
 	std::optional<DocParamSet> arp;
 	std::vector<DocCableDepth> cable_depths;
 	/// The clip's cables in the order the routing compile leaves them (the order a save walks): its patching.

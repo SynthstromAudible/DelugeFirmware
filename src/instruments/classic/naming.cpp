@@ -20,7 +20,6 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/set_layout.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
@@ -28,6 +27,7 @@
 #include "plugin/types/plugin_id.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::instruments::classic {
 
@@ -41,7 +41,7 @@ plugin::ParamRef ref_of(plugin::ParamId id) {
 		sources[n++] = route->source;
 		at = route->destination;
 	}
-	const plugin::ParamInfo* row = plugin::find_param(kParams, at);
+	const plugin::ParamInfo* row = plugin::find_param(params::kParams, at);
 	if (row == nullptr || n > 2) {
 		return {};
 	}
@@ -54,16 +54,16 @@ plugin::ParamRef ref_of(plugin::ParamId id) {
 plugin::ParamId mod_knob_target(plugin::ParamId id) {
 	const bool depth = is_cable_depth(id);
 	const uint32_t p = depth ? (id.value & 0xFFu) : id.value;
-	if (p != param::kVolumePostReverbSend.value && p != param::kVolumePostFX.value && p != param::kVolume.value) {
+	if (p != params::kVolumePostReverbSend.value && p != params::kVolumePostFX.value && p != params::kVolume.value) {
 		return id;
 	}
 	if (!depth) {
-		return param::kVolumePostFX;
+		return params::kVolumePostFX;
 	}
 	// The source of the cable nearest the param sits in the first source field, as its value + 1.
 	const auto nearest = static_cast<PatchSource>(((id.value >> 8) & 0x3Fu) - 1);
 	const uint32_t volume =
-	    nearest == PatchSource::Sidechain ? param::kVolumePostReverbSend.value : param::kVolume.value;
+	    nearest == PatchSource::Sidechain ? params::kVolumePostReverbSend.value : params::kVolume.value;
 	return plugin::ParamId{(id.value & ~0xFFu) | volume};
 }
 
@@ -74,7 +74,7 @@ std::optional<plugin::ParamId> id_of(const plugin::ParamRef& ref) {
 	if (ref.param == kOldRangeName) {
 		return std::nullopt;
 	}
-	const plugin::ParamInfo* row = plugin::find_param(kParams, ref.param);
+	const plugin::ParamInfo* row = plugin::find_param(params::kParams, ref.param);
 	if (row == nullptr || (ref.source.empty() && row->flags.has(plugin::ParamFlag::DestinationOnly))) {
 		return std::nullopt;
 	}
@@ -97,8 +97,8 @@ const plugin::ParamNaming kNaming{.plugin = plugin::kDelugeInstrument,
                                   .mod_knob_target = &mod_knob_target,
                                   .knob_pages = kDevicePages,
                                   .elements = kElementNames,
-                                  .blocks = kParamBlocks,
-                                  .params = kParams,
+                                  .blocks = params::kParamBlocks,
+                                  .params = params::kParams,
                                   .layout = kSoundLayout};
 
 } // namespace deluge::instruments::classic

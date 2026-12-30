@@ -33,6 +33,7 @@
 ///     interaction tier after boot (PT-TIER): the pattern's bytes must arrive through the channels.
 
 #include "app/hosts.h"
+#include "model/note/note.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -138,9 +139,9 @@ std::vector<uint32_t> g_entryDuringReads;
 std::vector<std::string> notesOf(InstrumentClip* clip) {
 	std::vector<std::string> out;
 	for (NoteRow& row : clip->noteRows) {
-		for (Note& note : row.notes) {
+		for (Note& note : row.write_notes()) {
 			out.push_back(std::to_string(row.y()) + ":" + std::to_string(note.pos) + ":" + std::to_string(note.length)
-			              + ":" + std::to_string(note.getVelocity()));
+			              + ":" + std::to_string(note.velocity));
 		}
 	}
 	return out;

@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "effects/mod_fx.h" // RingAllocator
 #include "effects/words.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -54,11 +54,11 @@ struct GranularInputs {
 /// @brief An owner's granular effect: the DSP library Granular kernel's State, which lives as long as the owner once it
 /// has entered GRAIN, and the 65,536-frame ring (about 512 KB), which is held while the owner's type is GRAIN.
 ///
-/// Both come from the allocator. The State (about 350 bytes) is allocated on the first entry into GRAIN and kept until
-/// the owner is destroyed, so the grains, the wet low-pass memories, the first-pass flag and the shutdown countdown
-/// survive a stay on another type. The ring is not zeroed when acquired: the kernel reads a slot only once it has
-/// been written, so the grains read silence from the rest of it. It is freed on leaving GRAIN. An owner that has never
-/// used GRAIN holds nothing.
+/// Both come from the host's memory, in SDRAM. The State (about 350 bytes) is allocated on the first entry into GRAIN
+/// and kept until the owner is destroyed, so the grains, the wet low-pass memories, the first-pass flag and the
+/// shutdown countdown survive a stay on another type. The ring is not zeroed when acquired: the kernel reads a slot
+/// only once it has been written, so the grains read silence from the rest of it. It is freed on leaving GRAIN. An
+/// owner that has never used GRAIN holds nothing.
 ///
 /// A type change runs in three steps around the owner's audio-excluded section: @ref prepare allocates, @ref commit
 /// swaps inside it, @ref finish frees. Leaving GRAIN restarts the effect and frees the ring; entering takes up a new
@@ -70,9 +70,9 @@ public:
 	using Kernel = dsp::fixed::Granular<>;
 
 	/// @brief Builds an effect holding nothing yet.
-	/// @param allocator The allocator the State and ring come from and go back to.
+	/// @param memory The host's memory the State and ring come from and go back to.
 	/// @param enter What entering GRAIN does to the State: CLEAR for a sound, KEEP for a chain.
-	Granular(RingAllocator allocator, EnterGrain enter);
+	Granular(plugin::MemoryService& memory, EnterGrain enter);
 	/// @brief Frees the State and the ring.
 	~Granular();
 	Granular(const Granular&) = delete;
@@ -128,17 +128,17 @@ public:
 private:
 	using Mono = dsp::Mono<Kernel>;
 
-	/// @brief Ends @p state's life as a Mono and hands it back to @p allocator.
-	/// @param allocator The allocator the State came from.
+	/// @brief Ends @p state's life as a Mono and hands it back to @p memory.
+	/// @param memory The memory the State came from.
 	/// @param state The State block.
-	static void destroy_state(RingAllocator allocator, void* state);
+	static void destroy_state(plugin::MemoryService& memory, void* state);
 
 	/// @brief Event: the effect waits for its first sound, rendering nothing, as a chain's processor, which does not
 	/// exist before it, does.
 	/// @param state The kernel state to idle.
 	static void idle(Kernel::State& state);
 
-	RingAllocator allocator_;
+	plugin::MemoryService& memory_;
 	EnterGrain enter_;
 	Mono* mono_ = nullptr;              ///< The State block; kept once allocated.
 	dsp::StereoSample* ring_ = nullptr; ///< The ring block, while the type is GRAIN.

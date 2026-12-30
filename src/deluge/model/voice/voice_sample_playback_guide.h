@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/sample/sample_playback_guide.h"
 import std.compat;
+import deluge.dsp.fixed.sample_read;
 
 class SourceResources;
 class Sample;
@@ -32,7 +33,7 @@ public:
 	bool shouldObeyLoopEndPointNow();
 	int32_t getBytePosToStartPlayback(bool justLooped) override;
 	int32_t getBytePosToEndOrLoopPlayback() override;
-	LoopType getLoopingType(SampleRepeatMode repeatMode) const;
+	deluge::dsp::fixed::sample_read::LoopType getLoopingType(SampleRepeatMode repeatMode) const;
 
 	[[nodiscard]] uint32_t getLoopStartPlaybackAtByte() const override { return loopStartPlaybackAtByte; }
 	[[nodiscard]] uint32_t getLoopEndPlaybackAtByte() const override {

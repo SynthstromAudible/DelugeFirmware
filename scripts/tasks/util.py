@@ -7,6 +7,7 @@ import subprocess
 import sys
 import sysconfig
 import time
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 
@@ -88,6 +89,13 @@ def find_cmd_with_fallback(cmd: str, fallback: str | None = None):
         return which_result
     else:
         return fallback
+
+
+def cargo_target_dir(root: Path, env: Mapping[str, str]) -> Path:
+    """The target directory cargo builds into: CARGO_TARGET_DIR when `env` sets one (relative to `root`, where the
+    tasks run cargo), else the workspace's target/. `dbt test` sets it for its harnesses, so a task run under it finds
+    what cargo built there, not a stale copy in target/."""
+    return root / (env.get("CARGO_TARGET_DIR") or "target")
 
 
 def toolchain_llvm_tool(name: str) -> str:

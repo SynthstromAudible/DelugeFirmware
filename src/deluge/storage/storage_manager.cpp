@@ -16,7 +16,6 @@
  */
 
 #include "storage/storage_manager.h"
-#include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
@@ -41,7 +40,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
-#include "serialization/firmware_version.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/document_format.h"
 #include "storage/tree_document.h"
@@ -57,6 +55,9 @@ import std.compat;
 #include "storage/storage_log.h"
 #include <string.h>
 
+import deluge.serialization.version;
+import deluge.note_devices.arp.params;
+
 using namespace deluge::log::literals;
 using deluge::storage::storage_log;
 
@@ -64,7 +65,7 @@ using deluge::storage::storage_log;
 
 extern "C" {}
 
-FirmwareVersion song_firmware_version = current_firmware_version();
+deluge::serialization::version::FirmwareVersion song_firmware_version = current_firmware_version();
 PLACE_SDRAM_BSS XMLSerializer smSerializer;
 PLACE_SDRAM_BSS XMLDeserializer smDeserializer;
 PLACE_SDRAM_BSS JsonSerializer smJsonSerializer;
@@ -511,7 +512,7 @@ paramManagerSetupError:
 		// Kit
 		else {
 			if (paramManager) {
-				error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
+				error = paramManager->setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
 				if (error != Error::NONE) {
 					goto paramManagerSetupError;
 				}

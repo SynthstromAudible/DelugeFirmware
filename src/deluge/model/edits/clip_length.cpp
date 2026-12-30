@@ -24,11 +24,9 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
-#include "project/note_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
-#include "util/exceptions.h"
 
 import std.compat;
 
@@ -40,7 +38,7 @@ namespace {
 
 /// @return Whether a shortening of @p row's clip to @p length trims @p row: its last note's tail reaches past it.
 bool trimmed_by(NoteRow& row, uint32_t length) {
-	const Note* last = row.notes.tryGetLast();
+	const Note* last = row.notes().try_get_last();
 	return last != nullptr && last->length > static_cast<int32_t>(length) - last->pos;
 }
 
@@ -79,136 +77,16 @@ bool trim_clip_lanes(Context& ctx, ::Clip& clip, uint32_t length) {
 
 } // namespace
 
-Inverse ClipLengthState::of(::Clip& clip, uint32_t new_length, std::optional<AudioMarker::Which> marker) {
-	std::optional<AudioMarker> held_marker;
-	if (marker && clip.type == ClipType::AUDIO) {
-		const auto& audio = static_cast<const ::AudioClip&>(clip);
-		held_marker = AudioMarker{.which = *marker,
-		                          .pos = *marker == AudioMarker::Which::START ? audio.sampleHolder.startPos
-		                                                                      : audio.sampleHolder.endPos};
-	}
-	std::vector<Row> rows;
-	if (clip.type == ClipType::INSTRUMENT && new_length < clip.loopLength()) {
-		auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
-		const bool kit = clip.output != nullptr && clip.output->type == OutputType::KIT;
-		try {
-			for (int32_t i = 0; i < std::ssize(instrument_clip.noteRows); i++) {
-				NoteRow& row = instrument_clip.noteRows[i];
-				const int32_t own = row.loopLengthIfIndependent();
-				const bool reached = own == 0 ? trimmed_by(row, new_length) : own == static_cast<int32_t>(new_length);
-				if (!reached) {
-					continue;
-				}
-				const std::optional<project::NoteRowId> id = row.row_id();
-				if (!id) {
-					return Inverse{}; // a row undo could not name: the history breaks
-				}
-				rows.push_back(Row{.id = *id,
-				                   .y = instrument_clip.getNoteRowId(&row, i),
-				                   .kit = kit,
-				                   .notes = row.notes,
-				                   .own_length = own});
-			}
-		} catch (deluge::exception&) {
-			return Inverse{};
-		}
-	}
-	return make_inverse<ClipLengthState>(project::ClipId{clip.id()}, clip.loopLength(), held_marker, std::move(rows));
-}
-
-std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
-	::Clip* clip = ctx.song.clipForId(std::to_underlying(clip_));
-	if (clip == nullptr) {
-		return std::unexpected(Error::BUG);
-	}
-	// Every row first: refused, nothing has changed
-	for (const Row& row : rows_) {
-		const project::NoteRowAddress address{.clip = clip_, .row = row.id};
-		if (!bridge::row_target(ctx.song, address)
-		    && (row.kit || clip->type != ClipType::INSTRUMENT
-		        || static_cast<::InstrumentClip*>(clip)->getNoteRowForYNote(row.y) != nullptr)) {
-			return std::unexpected(Error::BUG);
-		}
-	}
-	Inverse before = of(*clip, length_, marker_ ? std::optional{marker_->which} : std::nullopt);
-	if (before) {
-		static_cast<ClipLengthState&>(*before).merges_ = merges_; // its redo merges as it did
-	}
-	if (marker_ && clip->type == ClipType::AUDIO) {
-		auto& audio = static_cast<::AudioClip&>(*clip);
-		if (marker_->which == AudioMarker::Which::START) {
-			audio.setSampleStartPos(marker_->pos);
-		}
-		else {
-			audio.setSampleEndPos(marker_->pos);
-		}
-		audio.claimFromPlaybackStart(); // the clusters from the marker put back (main #5392)
-	}
-	set_length(ctx, *clip, length_, /*may_resync=*/true);
-	// Then the rows, over what a shortening restore trimmed: their notes moved in, their own lengths back
-	for (Row& row : rows_) {
-		const std::optional<bridge::RowTarget> target =
-		    row_or_remade(ctx, project::NoteRowAddress{.clip = clip_, .row = row.id}, row.y, row.kit);
-		if (!target) {
-			return std::unexpected(Error::BUG);
-		}
-		// The row's state now goes to the redo, which replays a run exactly: a row an intermediate turn reset or
-		// trimmed is not reached again by the run's final length alone
-		const int32_t own_now = target->row->loopLengthIfIndependent();
-		target->row->notes.swap(row.notes);
-		target->row->setLoopLengthIfIndependent(row.own_length);
-		target->clip->expectEvent();
-		if (before) {
-			static_cast<ClipLengthState&>(*before).hold(
-			    Row{.id = row.id, .y = row.y, .kit = row.kit, .notes = std::move(row.notes), .own_length = own_now});
-		}
-	}
-	rows_.clear();
-	return before;
-}
-
-std::size_t ClipLengthState::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(Row);
-	for (const Row& row : rows_) {
-		bytes += row.notes.capacity() * sizeof(Note);
-	}
-	return bytes;
-}
-
-uint64_t ClipLengthState::merge_scope() const noexcept {
-	return clip_scope(clip_);
-}
-
-void ClipLengthState::hold(Row&& row) {
-	if (!std::ranges::contains(rows_, row.id, &Row::id)) {
-		rows_.push_back(std::move(row));
-	}
-}
-
-bool ClipLengthState::absorb(ReversibleEdit& newer) {
-	auto& later = static_cast<ClipLengthState&>(newer);
-	for (Row& row : later.rows_) {
-		if (!std::ranges::contains(rows_, row.id, &Row::id)) {
-			rows_.push_back(std::move(row));
-		}
-	}
-	if (!marker_) {
-		marker_ = later.marker_;
-	}
-	return true;
-}
-
 std::expected<Inverse, Error> SetClipLength::apply(Context& ctx) {
 	::Clip* clip = ctx.song.clipForId(clip_.clip_id);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::ParamStoresShield sets{ctx.model};                    // the step holds the lanes, not their sets
-	Inverse inverse = ClipLengthState::of(*clip, length_, std::nullopt); // empty with no room: the history breaks
+	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	// A shortening's lanes first, held by the step's lane record: the length's own trim then finds nothing past the end
 	(void)trim_clip_lanes(ctx, *clip, length_);
 	set_length(ctx, *clip, length_, may_resync_);
-	return inverse;
+	return Inverse{};
 }
 
 uint64_t SetClipLength::merge_scope() const noexcept {
@@ -221,7 +99,6 @@ std::expected<Inverse, Error> SetAudioClipLength::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
-	Inverse inverse = ClipLengthState::of(*clip, length_, marker_ ? std::optional{marker_->which} : std::nullopt);
 	if (marker_) {
 		// The marker first, through the clip's AUDIO_CLIP row: the length change reads it
 		SetSetting move{{project::SettingGroupId::AUDIO_CLIP, clip_},
@@ -235,7 +112,7 @@ std::expected<Inverse, Error> SetAudioClipLength::apply(Context& ctx) {
 		(void)trim_clip_lanes(ctx, *clip, length_);
 		set_length(ctx, *clip, length_, /*may_resync=*/true);
 	}
-	return inverse;
+	return Inverse{};
 }
 
 uint64_t SetAudioClipLength::merge_scope() const noexcept {
@@ -254,7 +131,7 @@ bool resume_trimmed_clip_run(Context& ctx, project::ClipId clip) {
 	(void)ctx;
 	::Action* newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr || !newest->openForAdditions || newest->type != ActionType::CLIP_LENGTH_DECREASE
-	    || run_in_step(*newest, MergeKey::CLIP_LENGTH, clip_scope(clip)) == nullptr) {
+	    || !holds_run(*newest, RunKey{.key = MergeKey::CLIP_LENGTH, .scope = clip_scope(clip)})) {
 		return false;
 	}
 	allowResyncingDuringClipLengthChange = false; // the run's undo resyncs nothing; the turn after it does

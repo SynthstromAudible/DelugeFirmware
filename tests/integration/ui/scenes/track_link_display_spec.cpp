@@ -4,7 +4,6 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
@@ -22,7 +21,6 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 
 #include "support/layered_songs.h"
@@ -36,7 +34,6 @@
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstddef>
@@ -50,12 +47,15 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
-namespace ip = deluge::instruments::classic::param;
-using deluge::synth::CableTarget;
+namespace ip = deluge::instruments::classic::params;
+using deluge::instruments::classic::patch::CableTarget;
 using deluge::ui::controls::Resolution;
 
 namespace {

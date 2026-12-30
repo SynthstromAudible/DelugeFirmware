@@ -19,7 +19,7 @@
 /// @brief The float instrument cases' host stand-in: setup and blocks that do nothing.
 /// @details The device cases (src/deluge/bench/float_instrument_cases.cpp) take their memory from the app's
 /// allocator, which the host specs do not link. They check the list's names, lanes and line count through these; the
-/// instrument itself is specced in tests/unit/instruments/float, and the device run is where each block is timed.
+/// instrument itself is specced in tests/unit/instruments/modern, and the device run is where each block is timed.
 
 #include "bench/cases.h"
 

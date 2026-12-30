@@ -11,11 +11,8 @@ run = [
     "src/ui/l10n/generate.py",
     "--catalog",
     "src/ui/l10n/catalog/english.json",
-    "--legacy-names",
-    "src/ui/l10n/catalog/legacy_names.json",
-    "--legacy-aliases",
     "--out-dir",
     "{out}",
 ]
-inputs = ["generate.py", "catalog/*.json"]
+inputs = ["generate.py", "catalog/english.json"]
 outputs = ["id.cppm", "english_table.cpp"]

@@ -4,15 +4,14 @@
 /// The expectations are `main`'s dispatch, split where it is decided:
 ///
 /// - `PlaybackHandler` offers a note-on, a program change, a non-MPE CC and a non-MPE pitch bend to the UI's receivers
-///   (`control::UiReceivers::learn`) and stops when they answer true. It never offers a note-off, an MPE member
-///   channel's CC or an MPE pitch bend.
+///   (`host::midi::control::UiReceivers::learn`) and stops when they answer true. It never offers a note-off, an MPE
+///   member channel's CC or an MPE pitch bend.
 /// - The host's offer (`offerMidiLearn`), past an input chain that takes nothing, is what `main`'s dispatchers did for
 ///   a UI with no learn of its own: outside learn mode,
 ///   nothing (the message plays); in learn mode, MIDI learn for a note-on, a program change and a CC, and the
 ///   message is used up; a pitch bend is never used.
 
 #include "app/hosts.h"
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
@@ -42,6 +41,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.host.midi.control;
 import deluge.midi.protocol;
 
 using namespace CppSpec;
@@ -69,17 +69,17 @@ struct Record {
 
 /// @brief The UI's receivers for one example: every learn offer recorded and answered `answer`, the rest handed to
 ///        the receivers installed before, which are put back after.
-struct SpecReceivers final : deluge::control::UiReceivers {
+struct SpecReceivers final : deluge::host::midi::control::UiReceivers {
 	Record seen;
 	bool answer = true;
-	deluge::control::UiReceivers* const inner = deluge::control::ui_receivers();
+	deluge::host::midi::control::UiReceivers* const inner = deluge::host::midi::control::ui_receivers();
 
-	SpecReceivers() { deluge::control::set_ui_receivers(this); }
-	~SpecReceivers() override { deluge::control::set_ui_receivers(inner); }
+	SpecReceivers() { deluge::host::midi::control::set_ui_receivers(this); }
+	~SpecReceivers() override { deluge::host::midi::control::set_ui_receivers(inner); }
 	SpecReceivers(const SpecReceivers&) = delete;
 	SpecReceivers& operator=(const SpecReceivers&) = delete;
 
-	bool learn(deluge::midi::GroupRef /*from*/, const deluge::control::Arrival& arrival) override {
+	bool learn(deluge::midi::GroupRef /*from*/, const deluge::host::midi::control::Arrival& arrival) override {
 		const deluge::midi::Message& m = arrival.message;
 		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
 		const int32_t corz = arrival.zone.value_or(m.channel);
@@ -101,14 +101,14 @@ struct SpecReceivers final : deluge::control::UiReceivers {
 		}
 		return answer;
 	}
-	void command(deluge::project::GlobalCommand command, deluge::control::Edge edge,
-	             const deluge::control::Control& control) override {
+	void command(deluge::project::GlobalCommand command, deluge::host::midi::control::Edge edge,
+	             const deluge::host::midi::control::Control& control) override {
 		inner->command(command, edge, control);
 	}
-	void mapping(const deluge::control::Target& target, deluge::control::Edge edge) override {
+	void mapping(const deluge::host::midi::control::Target& target, deluge::host::midi::control::Edge edge) override {
 		inner->mapping(target, edge);
 	}
-	[[nodiscard]] deluge::control::FollowView& follow_view() override { return inner->follow_view(); }
+	[[nodiscard]] deluge::host::midi::control::FollowView& follow_view() override { return inner->follow_view(); }
 	[[nodiscard]] deluge::project::WhileRecording while_recording() override { return inner->while_recording(); }
 	void incoming_note(int32_t note, uint8_t value) override { inner->incoming_note(note, value); }
 	void norns_note(int32_t note, uint8_t value) override { inner->norns_note(note, value); }

@@ -3,11 +3,9 @@
 ///        what the menu shows, as `SoundEditor::potentialShortcutPadAction`'s source arm does in `main`.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "libdeluge/control_surface.h"
 #include "ports/menu_view_of.h"
 #include "project/device_settings.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -63,6 +61,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuScene;
@@ -87,8 +87,7 @@ constexpr uint8_t kBackX = 7, kBackY = 1;
 /// The MIDI and CV buttons' board LEDs on the Deluge profile (`ui/shell/profiles/deluge.cpp`).
 constexpr uint8_t kMidiLed = 23, kCvLed = 32;
 
-void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -166,8 +165,8 @@ struct Rig {
 ///        null.
 PatchCable* volume_cable(Rig& r, PatchSource source) {
 	PatchCableSet& set = *r.song.clip->paramManager.getPatchCableSet();
-	const uint8_t index = set.getPatchCableIndex(
-	    source, deluge::synth::CableTarget::param(static_cast<uint8_t>(r.st().walk.patching_param)));
+	const uint8_t index = set.getPatchCableIndex(source, deluge::instruments::classic::patch::CableTarget::param(
+	                                                         static_cast<uint8_t>(r.st().walk.patching_param)));
 	return index == 255 ? nullptr : &set.patchCables[index];
 }
 
@@ -187,7 +186,7 @@ void render_held_turn(int8_t detents, bool back = false) {
 // clang-format off
 describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad", $ {
 	it("opens the cable strength page for a source pressed on a patched param", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::master_volume);
 		r.shift_press(15, 1); // VELOCITY
@@ -201,7 +200,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength/regular.cpp`): a source POST_FX refuses is
 		// retried on POST_REVERB_SEND, then LOCAL_VOLUME, each asked on its own. The fixture's synth patches VELOCITY
 		// to LOCAL_VOLUME.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::master_volume);
 		r.shift_press(15, 1); // VELOCITY
@@ -210,7 +209,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a second press of the active source on a patch-cable page takes its second layer", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::lpf_freq); // ENV1 cannot patch to the volume triple
 		r.shift_press(14, 6); // Envelope0
@@ -221,7 +220,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("opens the range page when another source pad is held", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::master_volume);
 		r.shift(true);
@@ -235,7 +234,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	it("closes the menu when nothing below depth 0 takes the press", _ {
 		// A strength page at the root answers "ask the item above"; there is none, so the menu closes (`main`'s
 		// `exitCompletely()`). Driven at the unit: the page opens only with its walk already chosen.
-		select_language();
+		drain_notices();
 		Rig r;
 		const MenuContext ctx = spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                     false, /*kit_global_fx=*/false);
@@ -263,7 +262,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 
 	it("falls through to the randomizer on (15,1) when no item takes it", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::synth_mode);
 		r.shift_press(15, 1);
@@ -273,7 +272,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("swallows a source cell past the last patch source", _ {
-		select_language();
+		drain_notices();
 		const spec::ShortcutLayout v1{deluge::project::ShortcutsVersion::V1}; // (15, 7) names no source
 		Rig r;
 		r.open(nodes::master_volume);
@@ -285,7 +284,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("keeps the second-layer flag when a source pad is pressed", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::synth_mode); // takes no source: the press reaches the shortcut path
 		menu_scene().state_for_spec().second_layer = true;
@@ -295,7 +294,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 
 	it("never toggles the second layer from a fixed cable's own pad", _ {
 		const spec::ShortcutLayout pinned_v3{deluge::project::ShortcutsVersion::V3}; // the layout the lookups name
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::vibrato);
 		const menu::ShortcutPos own = menu::shortcut_pos(MenuContext::Root::Sound, deluge::project::ShortcutsVersion::V3, nodes::vibrato);
@@ -307,7 +306,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	it("lights MIDI on a bipolar cable's page and CV on a unipolar one, and the two buttons switch it", _ {
 		// `PatchCableStrength::buttonAction` and `updatePolarityUI`
 		// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kCvX, kCvY);
@@ -324,7 +323,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	it("puts MIDI and CV out on BACK from the page", _ {
 		// `endSession` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`); the MASTER page focused on
 		// VOLUME lights KIT only.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kMidiX, kMidiY);
@@ -338,7 +337,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		// Legacy's `beginSession` on a horizontal page's column lights nothing: only the strength page itself, the
 		// focused screen, declares the pair. DUCK is the SIDECHAIN page's first column, so the page lights SYNTH and
 		// neither MIDI nor CV; its source, SIDECHAIN, has a polarity the strength page would light.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::sidechain);
 		expect(menu_scene().focused()).to_equal(&nodes::sidechain);
@@ -350,7 +349,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	it("a turn with Select held switches the polarity, leaves the strength, and its release opens nothing", _ {
 		// `PatchCableStrength::selectEncoderAction` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`):
 		// up unipolar, down bipolar, `selectButtonPressUsedUp`.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		const int32_t strength = r.st().edit_int;
@@ -371,7 +370,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("presents one row per cable the sound holds, accelerated, its empty press going up", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::patch_cables);
 		static nodes::PatchCablesItem::Rows text;
@@ -388,7 +387,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("presents the source picker's given sources as named rows", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::master_volume);
 		r.shift_press(15, 1);
@@ -401,7 +400,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("presents the VELOCITY cable's page: two stages, its polarity, its staged strength and cursor", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		const deluge::ui::views::oled::MenuCableStrength m = nodes::kPatchCableStrengthRegularItem.present(
@@ -416,7 +415,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a press on a non-empty cable list enters the cable under the cursor", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open(nodes::patch_cables);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cables);
@@ -427,7 +426,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a Select-held turn leaves the cable's polarity written by the end of the tick", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		const int32_t strength = r.st().edit_int;
@@ -445,7 +444,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("the MIDI and CV buttons write the polarity at once", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kCvX, kCvY);
@@ -460,7 +459,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		// #5425 (upstream-pr/5425 9bdd98940, instrument_input_tests.cpp): the page's strength turned to zero and up
 		// again leaves the route with the polarity the page shows, not the default (#5425 removes the route at zero
 		// and makes it again; ours keeps it at zero depth)
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kCvX, kCvY);
@@ -478,7 +477,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a Select-held turn stages the polarity in its render and writes it only in after_render", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
@@ -495,7 +494,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a Select-held turn then BACK on the same tick writes the polarity to the page's cable", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		render_held_turn(1, /*back=*/true);
@@ -508,7 +507,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a Select-held turn asks for no whole-surface repaint: the polarity's OLED dirty flag covers it", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		render_held_turn(1);
@@ -520,7 +519,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("writes a staged polarity even on a tick that leaves the menu at once", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		render_held_turn(1);
@@ -535,7 +534,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	});
 
 	it("a staged polarity survives a value re-read before the drain", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		render_held_turn(1);
@@ -550,7 +549,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 
 #ifdef DELUGE_HOST
 	it("drains a staged polarity after the value commit and before navigation", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		render_held_turn(1);
@@ -565,7 +564,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 #endif
 
 	it("a Select-held turn with no cable yet writes nothing until the strength makes the cable", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		// The first source pad the fixture leaves unpatched to master volume.
 		bool found = false;
@@ -595,7 +594,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 	it("SHIFT and a turn edits the strength five places a detent and leaves the polarity", _ {
 		// `SoundEditor::selectEncoderAction`'s 5x under SHIFT (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), then
 		// `Decimal::selectEncoderAction`; no polarity arm without Select held.
-		select_language();
+		drain_notices();
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kCvX, kCvY); // unipolar, so a down turn that flipped it would show

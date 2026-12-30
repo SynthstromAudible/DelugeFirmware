@@ -1,7 +1,4 @@
 #include "serialization/parse_json.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/dump.h"
-#include "serialization/value.h"
 #include "support/printers/value_printer.h"
 #include "test_schemas.h"
 
@@ -14,6 +11,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::serialization;
 using namespace deluge::serialization::schema;

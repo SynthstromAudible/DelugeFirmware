@@ -48,7 +48,6 @@
 ///       otherwise latches `soundEditor.selectedNoteRow`. The refusal is already what `context_for` resolves to
 ///       `MenuContext::resolved == false`; the latch is the UI state above.
 
-#include "gui/l10n/strings.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -60,6 +59,7 @@
 #include "ui/scenes/menu/relevance.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -74,11 +74,11 @@ int32_t get_sequence_direction(const MenuContext& ctx);
 void set_sequence_direction(const MenuContext& ctx, int32_t value);
 /// @}
 
-inline constexpr Node edit_track_name = custom(sid(deluge::l10n::String::STRING_FOR_EDIT_TRACK_NAME), &kEditOutputName);
-inline constexpr Node edit_clip_name = custom(sid(deluge::l10n::String::STRING_FOR_EDIT_CLIP_NAME), &kEditClipName);
+inline constexpr Node edit_track_name = custom(sid(deluge::ui::l10n::TextId::EditTrackName), &kEditOutputName);
+inline constexpr Node edit_clip_name = custom(sid(deluge::ui::l10n::TextId::EditClipName), &kEditClipName);
 
 inline constexpr const Node* kEditNameChildren[] = {&edit_track_name, &edit_clip_name};
-inline constexpr Node edit_name = submenu(sid(deluge::l10n::String::STRING_FOR_EDIT_NAME), kEditNameChildren);
+inline constexpr Node edit_name = submenu(sid(deluge::ui::l10n::TextId::EditName), kEditNameChildren);
 
 /// @brief #5425's `menu_item::ResetParamValues::isRelevant`: listed where the menu edits a set with main params (a
 ///        sound's, a kit's or audio clip's own, a MIDI track's, the song's); not a CV track's or a MIDI or gate drum's.
@@ -86,27 +86,26 @@ bool reset_param_values_relevant(const MenuContext& ctx);
 
 /// @brief Reset Param Values (#5425's `reset_param_values_menu`): asks "ARE YOU SURE?", then returns the set the menu
 ///        edits to its owner's baselines.
-inline constexpr Node kResetParamValues = custom(sid(deluge::l10n::String::STRING_FOR_RESET_PARAM_VALUES),
-                                                 &kResetParamValuesItem, reset_param_values_relevant);
+inline constexpr Node kResetParamValues =
+    custom(sid(deluge::ui::l10n::TextId::ResetParamValues), &kResetParamValuesItem, reset_param_values_relevant);
 
 /// @brief #5425's `menu_item::TrackLink::isRelevant`: listed where Reset Param Values is, on a track's menu (not the
 ///        song's, whose params have no Track Link).
 bool track_link_relevant(const MenuContext& ctx);
 
 /// @brief Track Link (#5425's `track_link_menu`): the track's controls edit its baselines, every clip following.
-inline constexpr Node kTrackLink =
-    with_relevant(setting_item(sid(deluge::l10n::String::STRING_FOR_TRACK_LINK), Kind::Toggle,
-	                           {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-	                            .path = "trackLink",
-	                            .group = deluge::project::SettingGroupId::TRACK}),
-	              track_link_relevant);
+inline constexpr Node kTrackLink = with_relevant(setting_item(sid(deluge::ui::l10n::TextId::TrackLink), Kind::Toggle,
+                                                              {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+                                                               .path = "trackLink",
+                                                               .group = deluge::project::SettingGroupId::TRACK}),
+                                                 track_link_relevant);
 
 inline constexpr const Node* kActionsChildren[] = {&edit_name, &sample0_recorder, &sample1_recorder, &kResetParamValues,
                                                    &kTrackLink};
-inline constexpr Node sound_actions = submenu(sid(deluge::l10n::String::STRING_FOR_ACTIONS), kActionsChildren);
+inline constexpr Node sound_actions = submenu(sid(deluge::ui::l10n::TextId::Actions), kActionsChildren);
 
 inline constexpr Node sequence_direction =
-    with_column_art(dynamic_enumeration(sid(deluge::l10n::String::STRING_FOR_PLAY_DIRECTION), sequence_direction_names,
+    with_column_art(dynamic_enumeration(sid(deluge::ui::l10n::TextId::PlayDirection), sequence_direction_names,
 	                                    get_sequence_direction, set_sequence_direction),
 	                sequence_direction_art);
 
@@ -114,19 +113,19 @@ inline constexpr Node sequence_direction =
 // `OutputMidiNoteForDrum`'s (`origin/main:src/deluge/gui/menu_item/midi/sound/note_for_drum.h`). The channel's
 // `drawInteger` names 0 Off (the l10n string, `off_at_zero_text`); the note draws a plain number.
 inline constexpr Node output_midi_channel =
-    with_leaf_text(with_affect_entire(setting_item(sid(deluge::l10n::String::STRING_FOR_CHANNEL), Kind::Int,
+    with_leaf_text(with_affect_entire(setting_item(sid(deluge::ui::l10n::TextId::Channel), Kind::Int,
 	                                               {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 	                                                .path = "midiOutput/channel",
 	                                                .group = deluge::project::SettingGroupId::SOUND_ROUTING})),
 	               off_at_zero_text);
 inline constexpr Node output_midi_note =
-    with_affect_entire(setting_item(sid(deluge::l10n::String::STRING_FOR_NOTE), Kind::Int,
+    with_affect_entire(setting_item(sid(deluge::ui::l10n::TextId::Note), Kind::Int,
 	                                {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
 	                                 .path = "midiOutput/noteForDrum",
 	                                 .group = deluge::project::SettingGroupId::SOUND_ROUTING}));
 
 inline constexpr const Node* kOutputMidiChildren[] = {&output_midi_channel, &output_midi_note};
-inline constexpr Node output_midi = submenu(sid(deluge::l10n::String::STRING_FOR_MIDI), kOutputMidiChildren);
+inline constexpr Node output_midi = submenu(sid(deluge::ui::l10n::TextId::Midi), kOutputMidiChildren);
 
 /// @brief This file's contributions to the sound-editor root, in the order the root lists them.
 ///

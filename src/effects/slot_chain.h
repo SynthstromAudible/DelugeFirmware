@@ -21,6 +21,7 @@
 #include "plugin/clap/hosted.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/activate.h"
 
 #include <clap/host.h>
 #include <clap/plugin.h>

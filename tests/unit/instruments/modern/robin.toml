@@ -1,0 +1,9 @@
+# The render tier's own specs (audio/) are a program of their own.
+[specs.instruments_modern_specs]
+use = ["app_warnings"]
+sources = ["*_spec.cpp"]
+include_dirs = ["../../../../tests/unit/dsp", "../../../../tests/unit/plugin/clap"]
+deps = ["instruments_modern", "instruments_modern_matrix", "instruments_modern_audio", "instruments_modern_state",
+    "resources", "argon", "neon", "dsp_fp",
+    "serialization",
+]

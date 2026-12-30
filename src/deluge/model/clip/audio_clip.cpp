@@ -27,7 +27,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/clip_writes.h"
-#include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/sample_writes.h"
 #include "model/fx/chain_codec.h"
@@ -68,16 +67,19 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "synth/sources/sample/sample_stretcher.h"
 #include "ui/views/waveform/peaks.h"
 #include "util/misc.h"
 #include "util/notify.h"
 import std.compat;
 
+import deluge.dsp.fixed.timestretch;
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.sample_read;
+
+using deluge::dsp::fixed::sample_read::LoopType;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 
@@ -1268,7 +1270,7 @@ void AudioClip::deriveEngineFromDoc() {
 void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	// Every persistent AudioClip field is DOM-authoritative and read straight from the record below.
-	writer.writeAttribute("clipName", docClip_->name.c_str());
+	writer.writeAttribute("clipName", fields().name.c_str());
 	writer.writeAttribute("trackName", output->name.c_str());
 
 	writer.writeAttribute("filePath", doc()->file_path.c_str());

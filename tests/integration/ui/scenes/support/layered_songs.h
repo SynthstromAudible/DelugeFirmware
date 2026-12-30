@@ -23,7 +23,6 @@
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
-#include "synth/modulation/cable.h"
 
 #include "support/test_paths.h"
 #include <algorithm>
@@ -37,6 +36,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::spec::layered {
 
@@ -258,8 +259,9 @@ inline int64_t value_of(Song& song, const deluge::project::OwnerId& owner, const
 
 /// @brief Patch @p source to @p target in @p clip of @p owner, at depth @p amount, as the patch menu does.
 inline bool patch(Song& song, const deluge::project::OwnerId& owner, const Clip* clip, PatchSource source,
-                  deluge::synth::CableTarget target, int32_t amount,
-                  deluge::synth::CablePolarity polarity = deluge::synth::CablePolarity::Bipolar) {
+                  deluge::instruments::classic::patch::CableTarget target, int32_t amount,
+                  deluge::instruments::classic::patch::CablePolarity polarity =
+                      deluge::instruments::classic::patch::CablePolarity::Bipolar) {
 	const deluge::project::ParamAddress at{.owner = owner, .clip_id = clip->id()};
 	if (!deluge::edits::cables::add(song, at, {.source = source, .target = target, .polarity = polarity}).has_value()) {
 		return false;

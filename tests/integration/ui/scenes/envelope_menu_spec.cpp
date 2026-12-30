@@ -19,20 +19,17 @@
 /// @brief The envelope pages' mode, curve and follow items, and what the modes do to the page: the segments renamed and
 /// hidden, as main's `envelope::Segment`, `Mode`, `Curve` and `Follow` (`gui/menu_item/envelope/` there).
 
-#include "gui/l10n/language.h"
-#include "gui/l10n/param_names.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/param_kind.h"
 #include "ports/menu_view_of.h"
 #include "processing/sound/sound.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
-#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/sound_env.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/scenes/services/param_names.h"
 
 #include "support/song_fixture.h"
 
@@ -47,12 +44,15 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.l10n;
+import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
+using deluge::instruments::classic::state::EnvelopeMode;
 using deluge::plugin::ParamKind;
-using deluge::synth::EnvelopeMode;
 using menu::MenuContext;
 using menu::Node;
 
@@ -60,17 +60,14 @@ namespace {
 
 struct SynthSong {
 	spec::SongFixture song = spec::make_synth_song();
-	SynthSong() {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		song.song->setCurrentClip(song.clip);
-	}
+	SynthSong() { song.song->setCurrentClip(song.clip); }
 	[[nodiscard]] MenuContext ctx() const {
 		return spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false, false);
 	}
 	void set(std::string_view path, std::string_view word) const {
 		sound_setting(*spec::menu_engine(ctx(), *song.song).sound, path, word);
 	}
-	[[nodiscard]] deluge::synth::EnvelopeState envelope(size_t e) const {
+	[[nodiscard]] deluge::instruments::classic::state::EnvelopeState envelope(size_t e) const {
 		return deluge::instruments::classic::envelope(spec::menu_engine(ctx(), *song.song).sound->state(), e);
 	}
 };
@@ -143,8 +140,8 @@ describe envelope_menu("an envelope's page", ${
 		menu::bindings::write(nodes::env1_mode, s.ctx(), 3);
 		menu::bindings::write(nodes::env1_curve, s.ctx(), -50);
 		menu::bindings::write(nodes::env1_follow, s.ctx(), 1);
-		expect(s.envelope(0)).to_equal(deluge::synth::EnvelopeState{
-		    .mode = EnvelopeMode::Mpe, .follow = deluge::synth::EnvelopeFollow::Y, .curve = -50});
+		expect(s.envelope(0)).to_equal(deluge::instruments::classic::state::EnvelopeState{
+		    .mode = EnvelopeMode::Mpe, .follow = deluge::instruments::classic::state::EnvelopeFollow::Y, .curve = -50});
 		const menu::IntRange range = menu::bindings::range(nodes::env1_curve, s.ctx());
 		expect(range.min).to_equal(-50);
 		expect(range.max).to_equal(50);
@@ -159,20 +156,19 @@ describe envelope_menu("an envelope's page", ${
 describe envelope_param_names("an envelope param's name", ${
 	it("follows the envelope's mode", _ {
 		namespace classic = deluge::instruments::classic;
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		const auto at = [](uint32_t param, EnvelopeMode mode, bool brief) {
-			deluge::l10n::EnvelopeModes modes{};
+			deluge::ui::scenes::services::EnvelopeModes modes{};
 			modes[1] = mode;
-			const auto got = deluge::l10n::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
-			return got ? std::string{*got} : std::string{"(usual)"};
+			const auto got = deluge::ui::scenes::services::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
+			return got ? std::string{deluge::ui::l10n::text(*got)} : std::string{"(usual)"};
 		};
-		const uint32_t decay = uint32_t{classic::runtime_index(classic::param::kEnv1Decay)} + 1;
-		const uint32_t sustain = uint32_t{classic::runtime_index(classic::param::kEnv1Sustain)} + 1;
-		const uint32_t release = uint32_t{classic::runtime_index(classic::param::kEnv1Release)} + 1;
+		const uint32_t decay = uint32_t{classic::params::runtime_index(classic::params::kEnv1Decay)} + 1;
+		const uint32_t sustain = uint32_t{classic::params::runtime_index(classic::params::kEnv1Sustain)} + 1;
+		const uint32_t release = uint32_t{classic::params::runtime_index(classic::params::kEnv1Release)} + 1;
 		expect(at(decay, EnvelopeMode::Adsr, false)).to_equal(std::string{"(usual)"});
 		expect(at(decay, EnvelopeMode::Ahd, false)).to_equal(std::string{"Env2 hold"});
 		expect(at(release, EnvelopeMode::Ahd, false))
-		    .to_equal(std::string{deluge::l10n::param_name_at(ParamKind::Patched, decay)});
+		    .to_equal(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::param_name_at(ParamKind::Patched, decay))});
 		expect(at(release, EnvelopeMode::Ahd, true)).to_equal(std::string{"Env2 decay"});
 		expect(at(sustain, EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
 		for (const EnvelopeMode mode : {EnvelopeMode::Ar, EnvelopeMode::Mpe}) {
@@ -180,7 +176,7 @@ describe envelope_param_names("an envelope param's name", ${
 			expect(at(decay, mode, false)).to_equal(std::string{"(usual)"});
 		}
 		// Envelope 1 is still ADSR
-		expect(at(classic::runtime_index(classic::param::kEnv1Decay), EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
+		expect(at(classic::params::runtime_index(classic::params::kEnv1Decay), EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
 	});
 });
 // clang-format on

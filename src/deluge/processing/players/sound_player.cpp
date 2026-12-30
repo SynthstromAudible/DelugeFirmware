@@ -16,8 +16,6 @@
  */
 
 #include "processing/players/sound_player.h"
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/output.h"
@@ -47,6 +45,7 @@
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 
@@ -125,9 +124,9 @@ bool reads(const S& sources, const ParamCollection& collection) {
 	return found;
 }
 
-arp::Values values_of(const PlayedSetCore& set) {
-	arp::Values values;
-	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+note_devices::arp::params::Values values_of(const PlayedSetCore& set) {
+	note_devices::arp::params::Values values;
+	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
 		values.words[i] = set.value(static_cast<int32_t>(i));
 	}
 	return values;
@@ -315,7 +314,7 @@ void SoundPlayer::follow(const Position& at) {
 	}
 }
 
-arp::Values SoundPlayer::arp_values() const {
+note_devices::arp::params::Values SoundPlayer::arp_values() const {
 	return values_of(arp_);
 }
 
@@ -335,7 +334,7 @@ uint32_t SoundPlayer::sources_patched(int32_t globality) const {
 	return routing_ != nullptr ? routing_->sources_patched(globality) : 0;
 }
 
-uint8_t SoundPlayer::cable_index(PatchSource source, synth::CableTarget target) const {
+uint8_t SoundPlayer::cable_index(PatchSource source, instruments::classic::patch::CableTarget target) const {
 	const int32_t key = PatchCableSet::getParamId(target, source);
 	for (int32_t c = 0; c < cables_.count(); c++) {
 		if (cables_.key(c) == key) {
@@ -504,7 +503,7 @@ const ExpressionParamSet* TrackPlayer::expression() const {
 	return static_cast<const ExpressionParamSet*>(sources_.playing().expression.collection());
 }
 
-arp::Values TrackPlayer::arp_values() const {
+note_devices::arp::params::Values TrackPlayer::arp_values() const {
 	return values_of(arp_);
 }
 

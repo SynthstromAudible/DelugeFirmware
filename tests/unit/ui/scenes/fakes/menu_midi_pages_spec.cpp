@@ -3,8 +3,6 @@
 ///        off-time row taken on the tick it is turned to, the device list with nothing connected, and the member
 ///        channels held at their ends.
 
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -32,6 +30,7 @@
 #include "support/spec_main.h"
 
 import deluge.midi.device_id;
+import deluge.ui.l10n.id;
 
 using deluge::ui::scenes::bind::test::FakeHost;
 using deluge::ui::scenes::menu::MenuContext;
@@ -41,15 +40,11 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 
 namespace {
 
-void english() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-}
-
 std::string word(uint16_t id) {
 	return std::string{deluge::ui::scenes::text_lookup(id)};
 }
 
-std::string word(deluge::l10n::String id) {
+std::string word(deluge::ui::l10n::TextId id) {
 	return word(nodes::sid(id));
 }
 
@@ -67,7 +62,6 @@ std::string joined(std::span<const std::string_view> names) {
 // clang-format off
 describe menu_midi_pages("scenes::menu::nodes -- the MIDI, MPE, CV and gate pages drawn alone", ${
 	it("a turn onto the off-time row and SELECT in one tick take the off-time row and keep the last real output", _ {
-		english();
 		deluge::ui::test::Rig48 rig;
 		MenuState state{};
 		state.path[0] = &nodes::gate_selection;
@@ -84,7 +78,6 @@ describe menu_midi_pages("scenes::menu::nodes -- the MIDI, MPE, CV and gate page
 	});
 
 	it("lists no rows and chooses no device with none connected", _ {
-		english();
 		FakeHost host;
 		host.midi.list.clear();
 		MenuContext ctx{};
@@ -113,7 +106,6 @@ describe menu_midi_pages("scenes::menu::nodes -- the MIDI, MPE, CV and gate page
 	});
 
 	it("clamps the member channels at either end under SHIFT, with no change", _ {
-		english();
 		FakeHost host;
 		MenuContext ctx{};
 		ctx.ports = host.ports();
@@ -158,8 +150,7 @@ describe menu_midi_pages("scenes::menu::nodes -- the MIDI, MPE, CV and gate page
 
 describe menu_midi_presents("scenes::menu::nodes -- the MIDI, MPE, CV and gate pages' present members", ${
 	it("the selectors present main's options and titles", _ {
-		english();
-		using deluge::l10n::String;
+		using deluge::ui::l10n::TextId;
 		MenuState state{};
 		nodes::OptionWords words;
 
@@ -184,11 +175,11 @@ describe menu_midi_presents("scenes::menu::nodes -- the MIDI, MPE, CV and gate p
 		state.path[0] = &nodes::mpe_direction;
 		state.list[0].cursor = 0;
 		const deluge::ui::views::oled::MenuEnum in = nodes::kMpeDirectionItem.present(state, words);
-		expect(std::string{in.title}).to_equal(word(String::STRING_FOR_MPE_INPUT));
-		expect(joined(in.names)).to_equal(word(String::STRING_FOR_IN) + "|" + word(String::STRING_FOR_OUT) + "|");
+		expect(std::string{in.title}).to_equal(word(TextId::MpeInput));
+		expect(joined(in.names)).to_equal(word(TextId::In) + "|" + word(TextId::Out) + "|");
 		state.list[0].cursor = 1;
 		const deluge::ui::views::oled::MenuEnum out = nodes::kMpeDirectionItem.present(state, words);
-		expect(std::string{out.title}).to_equal(word(String::STRING_FOR_MPE_OUTPUT));
+		expect(std::string{out.title}).to_equal(word(TextId::MpeOutput));
 		expect(out.index).to_equal(1);
 
 		state.path[0] = &nodes::mpe_zone;
@@ -197,11 +188,10 @@ describe menu_midi_presents("scenes::menu::nodes -- the MIDI, MPE, CV and gate p
 		expect(std::string{zone.title}).to_equal(std::string{});
 		expect(zone.index).to_equal(1);
 		expect(joined(zone.names))
-		    .to_equal(word(String::STRING_FOR_LOWER_ZONE) + "|" + word(String::STRING_FOR_UPPER_ZONE) + "|");
+		    .to_equal(word(TextId::LowerZone) + "|" + word(TextId::UpperZone) + "|");
 	});
 
 	it("the device list presents the connected devices' names in the port's order", _ {
-		english();
 		FakeHost host;
 		host.midi.list = {deluge::midi::kUpstreamUsb1, deluge::midi::kDin};
 		MenuContext ctx{};
@@ -220,7 +210,6 @@ describe menu_midi_presents("scenes::menu::nodes -- the MIDI, MPE, CV and gate p
 	});
 
 	it("the member-channel page presents its value and bounds", _ {
-		english();
 		FakeHost host;
 		MenuContext ctx{};
 		ctx.ports = host.ports();
@@ -238,7 +227,6 @@ describe menu_midi_presents("scenes::menu::nodes -- the MIDI, MPE, CV and gate p
 	});
 
 	it("LINKED presents its title", _ {
-		english();
 		MenuState state{};
 		state.path[0] = &nodes::midi_device_linked;
 		deluge::ui::shell::TextScratch scratch;

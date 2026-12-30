@@ -213,7 +213,8 @@ std::string file_bytes(const char* path) {
 }
 
 /// @brief The pattern file `main` writes for a synth clip's whole screen at a square of 24 ticks, holding a note of
-///        24 ticks on pitch 60 at 0 and one of 12 on pitch 64 at 48, both at velocity 64: `pattern_card.h`'s PAT000.
+///        24 ticks on pitch 60 at 0 and one of 12 on pitch 64 at 48, both new notes at velocity 64 (default lift,
+///        always playing): `pattern_card.h`'s PAT000.
 constexpr const char* kPat000Bytes = "<pattern>\n"
                                      "\t<attributes\n"
                                      "\t\tpatternVersion=\"0.0.1\"\n"
@@ -225,12 +226,12 @@ constexpr const char* kPat000Bytes = "<pattern>\n"
                                      "\t\t\tnumNotes=\"1\"\n"
                                      "\t\t\tyNote=\"60\"\n"
                                      "\t\t\tyDisplay=\"0\"\n"
-                                     "\t\t\tnoteDataWithSplitProb=\"0x0000000000000018400000000000\" />\n"
+                                     "\t\t\tnoteDataWithSplitProb=\"0x0000000000000018404014000000\" />\n"
                                      "\t\t<noteRow\n"
                                      "\t\t\tnumNotes=\"1\"\n"
                                      "\t\t\tyNote=\"64\"\n"
                                      "\t\t\tyDisplay=\"2\"\n"
-                                     "\t\t\tnoteDataWithSplitProb=\"0x000000300000000C400000000000\" />\n"
+                                     "\t\t\tnoteDataWithSplitProb=\"0x000000300000000C404014000000\" />\n"
                                      "\t</noteRows>\n"
                                      "</pattern>\n";
 
@@ -438,6 +439,23 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 
 		(void)actionLogger.undo();
 		expect(notes()).to_equal(std::string{kSynthNotes});
+	});
+
+	it("takes back a paste over half the window it was copied from, scaled to it, with one undo", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		SayingClipboard clipboard{host::note_clipboard()};
+
+		expect(clipboard.copy_notes(window(0, 192), false)).to_equal(bind::CopyResult::Copied);
+		actionLogger.deleteAllLogs();
+		expect(clipboard.paste_notes(window(0, 96), true)).to_equal(bind::PasteResult::Pasted);
+		const std::string pasted = notes();
+		expect(ne::undo_steps()).to_equal(1);
+
+		actionLogger.revert(BEFORE, false, false);
+		expect(notes()).to_equal(std::string{kSynthNotes});
+		actionLogger.revert(AFTER, false, false);
+		expect(notes()).to_equal(pasted);
 	});
 
 	it("pastes on top of the window's notes without overwriting", _ {

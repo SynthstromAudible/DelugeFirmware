@@ -89,6 +89,11 @@ void countRepeat(InstrumentClip& take);
 /// @brief [render] or [interaction] As countRepeat(), for @p row of a take, which has its own length.
 void countRowRepeat(NoteRow& row);
 
+/// @brief [interaction] or [render] Keep, on each row of arrangement take @p take, the next repeat of @p source's notes
+///        ahead of the render (model::AheadRepeat): the rows that repeat with the clip at its length, those with their
+///        own length at theirs. On the render only for a take's clone, whose rows the model does not hold yet.
+void keepNoteRepeatsAhead(Song& song, InstrumentClip& take, InstrumentClip& source);
+
 /// @brief [interaction] Append into the model the automation of each repeat counted for each arrangement take of
 ///        @p song and not yet appended, oldest first, at the length the model's automation covers. First thing in
 ///        every commit of recording, so a working copy is committed before its lane is appended to.

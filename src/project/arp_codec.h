@@ -9,9 +9,9 @@
 
 #include "project/arp_record.h"
 #include "project/boxed.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: an arp element's codec on Value, for today's legacy load and save.
 

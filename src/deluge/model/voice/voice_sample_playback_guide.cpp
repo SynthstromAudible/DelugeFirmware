@@ -22,6 +22,9 @@
 #include "model/sample/sample_playback_guide.h"
 #include "storage/multi_range/multisample_range.h"
 import std.compat;
+import deluge.dsp.fixed.sample_read;
+
+using deluge::dsp::fixed::sample_read::LoopType;
 
 VoiceSamplePlaybackGuide::VoiceSamplePlaybackGuide() {
 }

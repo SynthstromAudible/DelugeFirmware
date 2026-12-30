@@ -20,13 +20,8 @@
 // and the count after every block, the moving averages and the written test, for each channel and block length, and
 // LiveInput's once-per-block ingest and its restart when blocks are missed.
 
-#include "board_config.h"
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
-
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h"
 
 #include <array>
 #include <cstddef>
@@ -35,8 +30,6 @@
 #include <random>
 #include <type_traits>
 #include <utility>
-
-#include "synth/sources/input/live/live_inputs.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -47,29 +40,14 @@ namespace {
 namespace pw = pitch_shift_workloads;
 namespace ref = deluge::dsp::test::reference_pitch_shift;
 namespace ps = deluge::dsp::fixed::pitch_shift;
+using deluge::dsp::ChannelSelect;
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
-using deluge::synth::InputChannel;
 
-// The codec ring and clock a block reads, as a port
-class RingPort final : public deluge::synth::AudioInputPort {
-public:
-	void at(uint32_t time, const int32_t* read_pos, const int32_t* end) {
-		time_ = time;
-		read_pos_ = read_pos;
-		end_ = end;
-	}
-	[[nodiscard]] uint32_t sample_time() const override { return time_; }
-	[[nodiscard]] bool stereo_input_available() const override { return true; }
-	[[nodiscard]] const int32_t* ring_read_pos() const override { return read_pos_; }
-	[[nodiscard]] const int32_t* ring_end() const override { return end_; }
-	void report_hops(int32_t /*hops_ended*/) override {}
-
-private:
-	uint32_t time_ = 0;
-	const int32_t* read_pos_ = nullptr;
-	const int32_t* end_ = nullptr;
-};
+// The block of @p ring that starts at @p read_pos, at frame clock @p time
+[[nodiscard]] ps::InputRing block_of(const pw::InputRing& ring, const int32_t* read_pos, uint32_t time) {
+	return {.begin = ring.begin(), .end = ring.end(), .read_pos = read_pos, .now = time};
+}
 
 template <typename Frame>
 [[nodiscard]] bool frame_matches(const Frame& got, const ref::ReferenceInputBuffer& want, uint32_t index) {
@@ -84,17 +62,15 @@ template <typename Frame>
 // Ingests @p blocks blocks of @p block_length through LiveInput and the reference buffer alike, comparing everything
 // the history holds after each.
 template <typename Frame>
-bool ingests_as_the_buffer(InputChannel channel, pw::Signal signal, std::size_t block_length, std::size_t blocks) {
+bool ingests_as_the_buffer(ChannelSelect channel, pw::Signal signal, std::size_t block_length, std::size_t blocks) {
 	pw::InputRing ring;
-	RingPort port;
-	auto input = std::make_unique<deluge::synth::LiveInput<Frame>>(channel);
+	auto input = std::make_unique<ps::LiveInput<Frame>>(channel);
 	pw::PooledBuffer<ref::ReferenceInputBuffer> reference(channel);
-	const int channels = channel == InputChannel::Stereo ? 2 : 1;
+	const int channels = channel == ChannelSelect::Both ? 2 : 1;
 	uint32_t time = 0;
 	for (std::size_t b = 0; b < blocks; ++b) {
 		const int32_t* read_pos = ring.write(signal, time, block_length);
-		port.at(time, read_pos, ring.end());
-		input->ingest(static_cast<int32_t>(block_length), port);
+		input->ingest(static_cast<int32_t>(block_length), block_of(ring, read_pos, time));
 		reference.get()->give_input(static_cast<int32_t>(block_length),
 		                            ref::ReferencePort{.time = time, .read_pos = read_pos, .end = ring.end()}, channel);
 		time += static_cast<uint32_t>(block_length);
@@ -135,33 +111,49 @@ bool ingests_as_the_buffer(InputChannel channel, pw::Signal signal, std::size_t 
 } // namespace
 
 // clang-format off
-describe input_history("deluge::dsp::fixed::pitch_shift::InputHistory and deluge::synth::LiveInput", ${
+describe input_history("ps::InputHistory and ps::LiveInput", ${
 	it("ingests each channel as the input buffer did, for every block length", _ {
 		for (const std::size_t block : {std::size_t{1}, std::size_t{7}, std::size_t{128}, std::size_t{300}}) {
 			const std::size_t blocks = (3 * ps::kHistoryFrames) / block + 1; // past three laps of the ring
-			expect(ingests_as_the_buffer<Q<31>>(InputChannel::Left, pw::Signal::PERCUSSIVE, block, blocks)).to_be_true();
-			expect(ingests_as_the_buffer<Q<31>>(InputChannel::Right, pw::Signal::SINE, block, blocks)).to_be_true();
-			expect(ingests_as_the_buffer<StereoSample>(InputChannel::Stereo, pw::Signal::PERCUSSIVE, block, blocks))
+			expect(ingests_as_the_buffer<Q<31>>(ChannelSelect::Left, pw::Signal::PERCUSSIVE, block, blocks)).to_be_true();
+			expect(ingests_as_the_buffer<Q<31>>(ChannelSelect::Right, pw::Signal::SINE, block, blocks)).to_be_true();
+			expect(ingests_as_the_buffer<StereoSample>(ChannelSelect::Both, pw::Signal::PERCUSSIVE, block, blocks))
 			    .to_be_true();
 		}
 	});
 
 	it("ingests a block once however many voices ask, and starts over when blocks are missed", _ {
 		pw::InputRing ring;
-		RingPort port;
-		auto input = std::make_unique<deluge::synth::MonoLiveInput>(InputChannel::Left);
+		auto input = std::make_unique<ps::MonoLiveInput>(ChannelSelect::Left);
 		const int32_t* first = ring.write(pw::Signal::SAW, 0, 128);
-		port.at(0, first, ring.end());
-		input->ingest(128, port);
-		input->ingest(128, port);
+		input->ingest(128, block_of(ring, first, 0));
+		input->ingest(128, block_of(ring, first, 0));
 		expect(input->history().frames_written()).to_equal(128U);
 		expect(input->ingested_to()).to_equal(128U);
 		// The block at 256 skips the one at 128: the history starts over
 		const int32_t* later = ring.write(pw::Signal::SAW, 128, 256);
-		port.at(256, later + 128 * NUM_MONO_INPUT_CHANNELS, ring.end());
-		input->ingest(128, port);
+		input->ingest(128, block_of(ring, later + 128 * ps::kInputRingFrameWords, 256));
 		expect(input->history().frames_written()).to_equal(128U);
 		expect(input->ingested_to()).to_equal(384U);
+	});
+
+	it("reads past the input ring's end from the ring's own start", _ {
+		// An 8-frame ring whose frame f is left f + 1, right -(f + 1)
+		std::array<int32_t, 8 * ps::kInputRingFrameWords> words{};
+		for (int32_t f = 0; f < 8; ++f) {
+			words[static_cast<std::size_t>(f) * ps::kInputRingFrameWords] = f + 1;
+			words[(static_cast<std::size_t>(f) * ps::kInputRingFrameWords) + 1] = -(f + 1);
+		}
+		ps::MonoLiveInput input{ChannelSelect::Left};
+		input.ingest(4, {.begin = words.data(),
+		                 .end = words.data() + words.size(),
+		                 .read_pos = words.data() + (6 * ps::kInputRingFrameWords),
+		                 .now = 0});
+		// The block is the ring's frames 6, 7, 0 and 1
+		const std::array<int32_t, 4> want{7, 8, 1, 2};
+		for (uint32_t i = 0; i < 4; ++i) {
+			expect(input.history().at(ps::RingPosition{i}).raw()).to_equal(want[i]);
+		}
 	});
 
 	it("wraps ring positions at the ring's length", _ {

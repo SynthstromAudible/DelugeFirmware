@@ -20,15 +20,14 @@
 #include "storage/DX7Cartridge.h"
 #include "storage/browse/dx_cartridge_bank.h"
 #include "storage/multi_range/multisample_range.h"
-#include "synth/modulation/cable.h"
 
 #include "instruments/classic/cables.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ports {
 namespace {
@@ -174,7 +173,8 @@ public:
 				}
 			}
 		}
-		for (const deluge::synth::CableRecord& cable : deluge::edits::cables::records_of(shown).records()) {
+		for (const deluge::instruments::classic::patch::CableRecord& cable :
+		     deluge::edits::cables::records_of(shown).records()) {
 			if (list.count >= list.items.size()) {
 				break;
 			}

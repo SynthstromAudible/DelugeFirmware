@@ -373,7 +373,8 @@ whose memory belongs to an engine component. It is the mod FX as one processor
 kernel of stereo frames, rendered in place as `Mono<ModFx<>>::render_block(block, block, noise)`
 by `effects::ModFx` (`effects/mod_fx.{h,cpp}`). The kernel knows modes,
 rates and a ring it is pointed at; the component knows `ModFXType`, the params,
-the allocator and the soft off.
+the host's memory service it allocates the ring from (fast memory, on-chip while
+there is room) and the soft off.
 
 - **Eight modes, one loop each.** Chorus and flanger in stereo (the right tap at
   the negated LFO) and in mono (both taps at the left's position), dimension
@@ -499,47 +500,53 @@ what entering GRAIN does for each kind of owner.
   passes, in that order, so the kernel's specs pass the synth's stream reseeded
   to the boot seed.
 
-### Memory the render allocates from, lent by the interaction tier: the delay's arena
+### Memory the render takes and gives back, kept by the host: the tape arena and the block pools
 
 The delay's tapes cannot be keyed to a type the way the mod FX ring is: a
 tape's size follows the delay rate (`DelayTape::ideal_size_for_rate`, 1 to 88,200
 frames), which the render computes from params, cables and automation, and a
 rate that moves far enough grows a second tape that is swapped in once
-written. So the render takes and gives back its own tapes, from memory the
-interaction tier lends it: `effects::DelayArena`
-(`effects/delay_arena.{h,cpp}`), driven by `effects::Delay`
-(`effects/delay.{h,cpp}`, the engine glue around the kernel's
-`DelayProcessor`).
+written. So the render takes and gives back its own tapes, against a
+reservation in the host's memory service (`plugin::MemoryService`'s render
+tier), which the host implements once (`host::HostMemory`, `src/host/memory/`)
+and the firmware backs with its heaps, its audio-excluded section and its app
+loop (`host::Platform`). `effects::Delay` (`effects/delay.{h,cpp}`, the engine
+glue around the kernel's `DelayProcessor`) holds the reservation.
 
-- **Regions, each its own heap.** The arena holds up to 32 regions of 1.5 MB of
-  SDRAM, each with a bounded-time heap built over it (`deluge_heap_create`).
-  `take` and `give_back` run in the render; no other tier touches a region
-  while the render can. Everything outside `deluge_effects` (the general heap,
-  the BSP heap, the app loop) comes through `effects::DelayArenaMemory`.
-- **The margin.** While any owner's delay type is not OFF, the arena holds room
-  for two tapes of the largest size and, for each such owner, the reserve its
-  slot holds: the largest of a neutral-rate tape, the tape its settings need
-  (its rate param in each of its param managers, synced at the song's tempo,
-  without cables or modulation) and the largest tape it has taken. The margin
-  packs these largest first into the regions' free space, since a 1.5 MB region
-  holds only two of the largest tapes, and confirms the two largest by a trial.
-  The interaction tier sets the reserves when an owner is switched on or loaded,
-  when its rate param or sync changes and when the tempo changes; the render
-  only raises one when a tape it takes is larger. A `take` or a raised reserve
-  that leaves the margin short asks for the arena's job, which lends regions in
-  `prepare`, attaches them in `commit` inside an audio-excluded section, and
-  returns what was not needed in `finish`, a region a pass until the margin
-  holds.
+- **Regions, each its own heap.** The tape arena (`host::RenderArena`, shaped by
+  `HostMemory::kTapeArena`) holds up to 32 regions of 1.5 MB of SDRAM, each
+  with a bounded-time heap built over it. `take` and `give` run in the render;
+  no other tier touches a region while the render can.
+- **The margin.** While any owner's delay type is not OFF, the owner holds a
+  reservation, and the arena holds room for two tapes of the largest size and
+  every reservation: the largest of a neutral-rate tape, the tape the owner's
+  settings need (its rate param in each of its param managers, synced at the
+  song's tempo, without cables or modulation) and the largest tape it has
+  taken. The margin packs these largest first into the regions' free space,
+  since a 1.5 MB region holds only two of the largest tapes, and confirms the
+  two largest by a trial. The interaction tier resizes the reservations when an
+  owner is switched on or loaded, when its rate param or sync changes and when
+  the tempo changes; the render only raises one when a tape it takes is larger.
+  A take or a raised reservation that leaves the margin short wakes the render
+  memory job (`HostMemory::maintain`), which lends a region before a section,
+  attaches it inside, and returns what was not needed after, a region a pass
+  until the margin holds.
+- **Each change in a section of its own.** A type change reserves before the
+  owner's audio-excluded section (`prepare`), adopts the reservation or takes
+  it back with the tapes inside it (`commit`), and releases or resizes it after
+  (`finish`); each reserve, resize and release runs in a section the service
+  opens itself, so none runs inside the owner's.
 - **Regions stay while their owners stay on.** A delay that starts and rings out
   again and again keeps its region, so it takes nothing from the general heap
   (whose allocator evicts sample cache to find 1.5 MB) after the first time.
-  Regions are returned as owners are counted out (set OFF, hibernated or
-  destroyed), once what remains holds the margin, and all of them when no delay
-  is on.
-- **The delay type keys the margin.** An owner is counted while its type
-  (`DelayType`: off, digital, analog) is not OFF, and gives its tapes back when
-  set OFF. A file that saves no type has its delays set OFF only where no param
-  could lift the feedback.
+  Regions are returned as reservations are released (an owner set OFF,
+  hibernated or destroyed), once what remains holds the margin, and all of them
+  when no delay is on. A delay destroyed while it holds a reservation breaks its
+  precondition.
+- **The delay type keys the margin.** An owner holds a reservation while its
+  type (`DelayType`: off, digital, analog) is not OFF, and gives its tapes back
+  when set OFF. A file that saves no type has its delays set OFF only where no
+  param could lift the feedback.
 - **When the arena runs short.** A tape is taken and given back at the blocks
   the delay asks for it, and the tapes never read storage they have not written,
   so recycled storage needs no zeroing (`delay_poisoned_storage_spec`). With the
@@ -549,6 +556,16 @@ interaction tier lends it: `effects::DelayArena`
   external clock, finds its reserve only after its first larger tape; until the
   job tops the arena up it passes the audio through. The render-song gates
   require no shortfall (`RS-DELAY-ARENA shortfalls=0`).
+- **Blocks of one size: the pools.** What the render takes in one size, many at
+  once, comes from the service's block pools (`base::containers::BlockPool`),
+  one for each size and alignment asked, shared by every owner that asks it: a
+  voice's live pitch shifter takes its block from one. A pool's first four
+  chunks are on-chip (`Placement::Render`); a chunk the firmware refuses there,
+  and every later one, comes from SDRAM and is counted. The job tops a pool up
+  below eight free blocks, and gives free chunks back, spilled ones first,
+  while a pool holds a chunk's worth more than that; a give that crosses that
+  mark wakes it. A take that finds no block free is refused and counted, and its owner
+  renders nothing that block.
 
 ### A kernel over a tape its engine component owns, handed over by the song: `Stutter`
 
@@ -609,20 +626,26 @@ each hop. Its pieces split by rate:
   `Q<31>` or stereo `StereoSample`) adds one head into the voice's block in place: `DIRECT`, or repitching through the
   windowed sinc or linearly, one mode per segment. Its window is the `Interpolator`, fed through its head and tail
   feeds (`advance`, `fill_tail`), which the sample reader uses too; the taps are private.
-- **Per block, a component.** `InputHistory<Frame>` holds the last 8192 frames and the onset measures. The synth's
-  `LiveInput<Frame>` wraps it, ingesting each audio block once however many voices read it. The input oscillator
-  owns its histories (`LiveInputStore` on `::Source`: its channel's, and for stereo the stereo one and the left), made
-  and freed on the interaction tier as its type changes and handed to the render inside an audio-excluded section;
-  its voices read them through `LiveInputs`, bound with their ports.
+- **Per block, a component.** `InputHistory<Frame>` holds the last 8192 frames and the onset measures.
+  `LiveInput<Frame>` wraps it, ingesting each audio block once however many voices read it, from an `InputRing`: the
+  host's input ring as a value (its bounds, the block's read position and the frame clock), so a read past the ring's
+  end goes on from the ring's own start whatever the ring's size. Both are `pitch_shift`'s, and allocate nothing. The
+  memory is the instrument's: the input oscillator owns its histories (`LiveInputStore` on `::Source`: its channel's,
+  and for stereo the stereo one and the left), made and freed on the interaction tier as its type changes, through the
+  host's `plugin::MemoryService` it was made from, and handed to the render inside an audio-excluded section; its voices
+  read them through `LiveInputs`, bound with their ports, and its input source makes each block's `InputRing` from its
+  `AudioInputPort`.
 - **Per hop, objects.** `PitchShiftTuning` gives the pitch-dependent search ranges, threshold, crossfade and hop
   lengths as coefficients of the shift. `HopPlanner` places each hop's new head: `PercussiveSearch` finds how far back
   a pitched-up hop starts, `WaveformAligner` lines its window up with the old head's by moving averages, to a
   sub-sample phase. `HopScheduler` is iterated over a block (`while (auto s = scheduler.next(...))`): it shortens hops
   a head cannot last, cuts them on an onset, plans the hop when it ends, and gives each head's amplitude across each
   segment of the linear crossfade.
-- **The component.** `LivePitchShifter<Frame>` is the scheduler, the two heads and the render loop: configure the
-  heads for the block's history and shift, then render each segment's heads in place. `PitchShifter` is the voice's
-  handle, one allocation of whichever instantiation the channel needs, owned explicitly by `InputSource`.
+- **The component.** `LivePitchShifter<Frame>` (`pitch_shift`'s `:live_shifter`) is the scheduler, the two heads and
+  the render loop: given the block's `InputRing` and the history, configure the heads for the history and shift, then
+  render each segment's heads in place. `PitchShifter` (in `synth/sources/input/live/`, the instrument's) is the
+  voice's handle, one block of the host's shifter pool holding whichever instantiation the channel needs, owned
+  explicitly by `InputSource`; with no block free the voice renders nothing that block, and the port counts it.
 - **Evidence.** `tests/unit/dsp/reference_live_pitch_shifter.h` is the old three classes verbatim but for owning their
   storage; it and the component equal the records the old classes made over 27 workloads
   (`pitch_shift_workload_records.h`), and each piece has a spec against its verbatim reference
@@ -1369,7 +1392,7 @@ These rules bind every kernel that runs across lanes, and every component rewrit
    A case that cannot meet this is a finding, not a tolerance. One exception: a chain on look-ahead (below, "Lanes as
    samples") holds its Mono bank to a bound, 2^-17 of the exact render at the pool (against double at the lowest
    cutoffs, where the exact render drifts further), not bit for bit, and says so where
-   the chain switches it on (`synth::fp::kChainLooksAhead`). No chain does today.
+   the chain switches it on (`audio::pool::kChainLooksAhead`). No chain does today.
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
@@ -1464,23 +1487,23 @@ layout per bank without moving a sample.
   width uses is `kShaperSampleLaned`, by kind and width, from the rig's breakover bench (the `sample_lanes` list,
   `tools/sample_lanes_breakover.py`), cold runs deciding; `Shared::layout` forces either for benches and specs.
   `tone_costs` books the chosen layout's cost.
-- **Look-ahead: the recurrences, within a bound.** The SVF and the envelope cannot be sample-laned exactly, but with
+-  **Look-ahead: the recurrences, within a bound.** The SVF and the envelope cannot be sample-laned exactly, but with
   their coefficients held for a run, four of their steps fold into a closed form over `Pack<f32, 4>`
   (`look_ahead_kernel`: a `LookAhead` struct, `look_ahead`, `step4` and `kLookAheadBound`). `Svf::step4` renders four
   outputs from the state and the four inputs through a Toeplitz matrix of the impulse response (`shift_up`) and moves
-  the state by A⁴ (held as A⁴ − I, for precision near the poles) and the input's taps; `Envelope::step4` writes
-  v_k = a^k·v + S_k·b + R_k·c for k = 1 … 4, its ramp b moved by four sequential adds. Both build their tables in
-  double, each value rounded once. The contract is not bit equality but a bound against a double-precision reference:
-  look-ahead is no further from the chain stepped in double than the exact render is, plus 2^-18 (the exact render's
-  own drift at high Q and slopes near one is larger than 2^-18; specs in `tests/unit/dsp/look_ahead_spec.cpp`), and a
+  the state by A⁴ (held as A⁴ − I, for precision near the poles) and the input's taps; `Envelope::step4` writes v_k =
+  a^k·v + S_k·b + R_k·c for k = 1 … 4, its ramp b moved by four sequential adds. Both build their tables in double, each
+  value rounded once. The contract is not bit equality but a bound against a double-precision reference: look-ahead is
+  no further from the chain stepped in double than the exact render is, plus 2^-18 (the exact render's own drift at high
+  Q and slopes near one is larger than 2^-18; specs in `tests/unit/instruments/modern/audio/look_ahead_spec.cpp`), and a
   pool on look-ahead is within 2^-17 of the exact pool wherever the exact pool is itself that close to double. At the
-  lowest cutoffs with high Q, rung by a low note (cutoff 1/48000, Q 40, an A0 square: the exact render ~6e-4 off
-  double, look-ahead ~4e-6), the two pools differ by ~3e-4 and the double-reference criterion governs, held at stage
-  level. **The policy is per chain**: `VoicePool`'s `LookAhead`
-  parameter (`ByChain`, `On`, `Off`) and `kChainLooksAhead<Chain>`; on, a Mono bank's fused tail steps the trailing
-  look-ahead steppers four samples at a time (the SvfAmp path; an LPG path has none). The `look_ahead` bench list
-  decides it from the rig: on 2026-12-11 look-ahead was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp
-  voice and no faster cold (docs/dev/a9_dsp_performance.md, "Look-ahead on the SvfAmp tail"), so every chain is off.
+  lowest cutoffs with high Q, rung by a low note (cutoff 1/48000, Q 40, an A0 square: the exact render ~6e-4 off double,
+  look-ahead ~4e-6), the two pools differ by ~3e-4 and the double-reference criterion governs, held at stage level.
+  **The policy is per chain**: `VoicePool`'s `LookAhead` parameter (`ByChain`, `On`, `Off`) and
+  `kChainLooksAhead<Chain>`; on, a Mono bank's fused tail steps the trailing look-ahead steppers four samples at a time
+  (the SvfAmp path; an LPG path has none). The `look_ahead` bench list decides it from the rig: on 2026-12-11 look-ahead
+  was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp voice and no faster cold
+  (docs/dev/a9_dsp_performance.md, "Look-ahead on the SvfAmp tail"), so every chain is off.
 
 ### Stereo-output kernels (`deluge.dsp.core:kernel`)
 
@@ -2377,10 +2400,10 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   unification, analytic-wave options, band-limiting and sync improvements,
   full phase relocation into the engine, per-voice
   noise, the L1 `SourceEngine`/CLAP boundary.
-- **Not yet described here.** These are in the library but this document does not cover them yet:
-  `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
-  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
-  `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
+- **Not yet described here.** These are in the library but this document does not cover them yet: `fp/warp/` (the
+  phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
+  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/instruments/modern/audio/pool/`),
+  `fp/wavetable/`, `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
 
 ## Measuring
 

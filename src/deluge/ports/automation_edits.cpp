@@ -60,8 +60,6 @@
 #include "project/interpolation.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -75,6 +73,10 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace deluge::ports::automation {
 
@@ -95,7 +97,7 @@ std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
 struct CableToMake {
 	ParamAddress owner;
 	PatchSource source;
-	deluge::synth::CableTarget target;
+	deluge::instruments::classic::patch::CableTarget target;
 	bool added; ///< the sound's cable list lacks it: making it adds it
 };
 
@@ -113,8 +115,9 @@ std::optional<CableToMake> cable_to_make(const ParamAddress& address) {
 	}
 	const instruments::classic::CableRecords cables = edits::cables::records_of(store->cables);
 	out.added = instruments::classic::needs_cable(cables, out.source, out.target);
-	const deluge::synth::CableRecord cable{
-	    out.source, out.target, static_cast<deluge::synth::CablePolarity>(PatchCable::getDefaultPolarity(out.source))};
+	const deluge::instruments::classic::patch::CableRecord cable{
+	    out.source, out.target,
+	    static_cast<deluge::instruments::classic::patch::CablePolarity>(PatchCable::getDefaultPolarity(out.source))};
 	if (out.added && !instruments::classic::begin_add(cables, cable)) {
 		return std::nullopt;
 	}
@@ -197,7 +200,7 @@ std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional
 /// The lane a write of the knobs or the pads lands in, made as lane_for_edit() makes it, in the step the write's Edit
 /// records into: `SetParamValue`'s region write joins the note-edit step (NOTE_EDIT, ALLOWED); its @p scalar write
 /// (no region) joins the parameter-change step `recordUnautomatedParamChange` takes, which while the song records is
-/// the pass's own, found as recordCableEdit finds it. A change to either Edit's step is a change here too.
+/// the pass's own, found as edits::structure_step finds it. A change to either Edit's step is a change here too.
 std::optional<bridge::LaneTarget> lane_to_write(const ParamAddress& address, bool scalar = false) {
 	std::optional<EditStep> step = EditStep{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED};
 	if (scalar) {
@@ -509,7 +512,7 @@ public:
 			return false;
 		}
 		// The label's Edit marks the track edited, so the label is saved with the song or preset.
-		edits::trackSettingFor(*clip->output, "ccLabels/" + std::to_string(cc),
+		edits::trackSettingFor(*clip->output, "ccLabels/" + deluge::base::text::int_text(cc),
 		                       serialization::Value::make_text(std::string{name}),
 		                       edits::setting_step(edits::next_setting_run())); // the user's rename: a step of its own
 		return true;

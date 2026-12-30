@@ -2,6 +2,7 @@ module;
 
 export module deluge.music.note_length;
 import std.compat;
+import deluge.base.text.number_format;
 
 /// @file
 /// @brief Note lengths named as the menus and popups show them: "16th-notes", "2-bar", "4 bars (per column)".
@@ -27,9 +28,8 @@ public:
 	/// @brief Appends @p value in decimal, cut at the buffer's end.
 	/// @param value The number to add.
 	constexpr void append_number(uint32_t value) {
-		std::array<char, 10> digits{};
-		const auto result = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-		append({digits.data(), static_cast<size_t>(result.ptr - digits.data())});
+		std::array<char, 11> digits{};
+		append(base::text::format_int(digits, value));
 	}
 
 	/// @brief The name.

@@ -19,8 +19,6 @@
 #include "project/topology/ids.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/schema/report.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -44,6 +42,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::parse_json;
@@ -230,7 +231,7 @@ SongDocument kit_clip_song() {
 	const DefaultWriteScope scope{LaneWrite::Load};
 	song.clip_order.push_back({.id = 11, .track = 2, .audio = false, .in_kit = true, .arrangement_only = false});
 	DocClip& clip = song.clips[11];
-	clip.loop_length = 192;
+	clip.fields.loop_length = 192;
 	for (int i = 0; i < 2; ++i) {
 		clip.note_rows.emplace_back().kit_row = KitRowId{5};
 	}

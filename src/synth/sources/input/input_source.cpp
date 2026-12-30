@@ -15,19 +15,24 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/input/input_source.h"
-#include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
+#include "synth/sources/backend.h"
 #include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/input_channel.h"
+#include "synth/sources/input/input_ring.h"
 #include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/live_pitch_shifter.h"
-#include "synth/sources/source.h"
-#include "synth/types/osc_type.h"
+#include "synth/sources/input/live/pitch_shifter.h"
+#include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.pitch_shift;
 import deluge.dsp.fixed.sample_format;
+import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
+
+using dsp::ChannelSelect;
+using dsp::fixed::pitch_shift::InputRing;
 
 namespace {
 /// @brief An input sample times the source amplitude: the high word, ×16 as the input is levelled.
@@ -41,21 +46,21 @@ namespace {
 	return dsp::Q<31>::from_raw(*word);
 }
 
-/// The input channel a live-input `OscType` names: the note-on boundary is the only place the synth reads it.
-InputChannel channel_from_osc_type(OscType input_type) {
+/// The sides of the input a live-input `OscType` plays: the note-on boundary is the only place the synth reads it.
+ChannelSelect channels_of(instruments::classic::types::OscType input_type) {
 	switch (input_type) {
-	case OscType::InputR:
-		return InputChannel::Right;
-	case OscType::InputStereo:
-		return InputChannel::Stereo;
+	case instruments::classic::types::OscType::InputR:
+		return ChannelSelect::Right;
+	case instruments::classic::types::OscType::InputStereo:
+		return ChannelSelect::Both;
 	default:
-		return InputChannel::Left;
+		return ChannelSelect::Left;
 	}
 }
 } // namespace
 
 bool InputSource::note_on(const SourceNote& note) {
-	channel_ = channel_from_osc_type(note.osc_type);
+	channels_ = channels_of(note.osc_type);
 	return true;
 }
 
@@ -70,19 +75,22 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 
 		if (!live_pitch_shifter_.exists()) {
 
-			// A configured-stereo channel folds to the left channel when the host has no stereo input.
-			InputChannel channel_now = channel_;
-			if (channel_now == InputChannel::Stereo && !in_->stereo_input_available()) {
-				channel_now = InputChannel::Left;
+			// Both sides fold to the left side when the host has no stereo input.
+			ChannelSelect channels_now = channels_;
+			if (channels_now == ChannelSelect::Both && !in_->stereo_input_available()) {
+				channels_now = ChannelSelect::Left;
 			}
 			// The oscillator's history of the channel's frame: without one there is nothing to shift
 			const bool have_input = live_inputs_ != nullptr
-			                        && (channel_now == InputChannel::Stereo ? live_inputs_->stereo != nullptr
+			                        && (channels_now == ChannelSelect::Both ? live_inputs_->stereo != nullptr
 			                                                                : live_inputs_->mono != nullptr);
 
-			if (have_input) {
-				// Out of memory leaves it absent, to try again next block
-				std::ignore = live_pitch_shifter_.create(channel_now, static_cast<int32_t>(phase_increment));
+			// A pool with no block free leaves the slot silent this block, to try again next block: the input at its
+			// natural rate would be the wrong pitch
+			if (have_input
+			    && !live_pitch_shifter_.create(channels_now, static_cast<int32_t>(phase_increment), *live_inputs_)) {
+				in_->report_shifter_refusal();
+				return;
 			}
 		}
 	}
@@ -106,16 +114,16 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 
 			in_->report_hops(live_pitch_shifter_.render(
 			    render_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude,
-			    amplitude_increment, interpolation_buffer_size, *in_, *live_inputs_, noise));
+			    amplitude_increment, interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
 
 			for (int32_t i = 0; i < num_samples; i++) {
 				add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l, amplitude_r);
 			}
 		}
 		else {
-			in_->report_hops(live_pitch_shifter_.render(osc_buffer, num_samples, static_cast<int32_t>(phase_increment),
-			                                            source_amplitude, amplitude_increment,
-			                                            interpolation_buffer_size, *in_, *live_inputs_, noise));
+			in_->report_hops(live_pitch_shifter_.render(
+			    osc_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude, amplitude_increment,
+			    interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
 		}
 	}
 
@@ -123,16 +131,16 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 	else {
 
 		dsp::Q<31>* __restrict__ osc_buffer_pos = osc_buffer;
-		int32_t const* __restrict__ input_read_pos = in_->ring_read_pos();
-		int32_t const* const input_ring_end = in_->ring_end();
+		const InputRing ring = ring_of(*in_);
+		int32_t const* __restrict__ input_read_pos = ring.read_pos;
 		dsp::Q<31> source_amplitude_this_unison = source_amplitude;
 
 		// Just left, or just right, or if (stereo but there's only the internal, mono mic)
-		if (channel_ != InputChannel::Stereo || !in_->stereo_input_available()) {
+		if (channels_ != ChannelSelect::Both || !in_->stereo_input_available()) {
 
 			int32_t channel_offset = 0;
 			// If right, but not internal mic
-			if (channel_ == InputChannel::Right && in_->stereo_input_available()) {
+			if (channels_ == ChannelSelect::Right && in_->stereo_input_available()) {
 				channel_offset = 1;
 
 				// Or if left or using internal mic
@@ -155,10 +163,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					           amplitude_l, amplitude_r);
 					osc_buffer_pos += 2;
 
-					input_read_pos += NUM_MONO_INPUT_CHANNELS;
-					if (input_read_pos >= input_ring_end) {
-						input_read_pos -= SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
-					}
+					input_read_pos = ring.after(input_read_pos);
 				} while (osc_buffer_pos != osc_buffer_end);
 			}
 			else {
@@ -170,10 +175,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					add_into(osc_buffer_pos++,
 					         levelled(input_sample(&input_read_pos[channel_offset]), source_amplitude_now));
 
-					input_read_pos += NUM_MONO_INPUT_CHANNELS;
-					if (input_read_pos >= input_ring_end) {
-						input_read_pos -= SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
-					}
+					input_read_pos = ring.after(input_read_pos);
 				} while (osc_buffer_pos != osc_buffer_end);
 			}
 		}
@@ -205,10 +207,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					add_into(osc_buffer_pos++, levelled(sample_r, source_amplitude_now));
 				}
 
-				input_read_pos += NUM_MONO_INPUT_CHANNELS;
-				if (input_read_pos >= input_ring_end) {
-					input_read_pos -= SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
-				}
+				input_read_pos = ring.after(input_read_pos);
 			} while (osc_buffer_pos != osc_buffer_end);
 		}
 	}

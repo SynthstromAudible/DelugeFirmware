@@ -2,7 +2,6 @@
 /// @brief The menu's last custom items drawn through present members (`menu/nodes/{actions,context_menu_items,sample,
 ///        edit_name,sound_osc,scales}.cpp`): each presents what its page shows, from its state and context alone.
 
-#include "gui/l10n/language.h"
 #include "project/setting_group.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/context.h"
@@ -48,10 +47,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 
 namespace {
 
-void english() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-}
-
 /// @brief A state focused on @p node, at depth 0.
 MenuState focused_on(const deluge::ui::scenes::menu::Node& node) {
 	MenuState state{};
@@ -69,7 +64,6 @@ std::string title_of(const deluge::ui::scenes::menu::Node& node) {
 // clang-format off
 describe menu_settings_presents("scenes::menu::nodes -- the last custom items' present members", ${
 	it("the title-only items present their node's title", _ {
-		english();
 		const MenuState state = focused_on(nodes::midi_devices);
 		const std::string want = title_of(nodes::midi_devices);
 		deluge::ui::shell::TextScratch s;
@@ -80,14 +74,12 @@ describe menu_settings_presents("scenes::menu::nodes -- the last custom items' p
 	});
 
 	it("the sample scene item presents its node's title", _ {
-		english();
 		const MenuState state = focused_on(nodes::midi_devices);
 		deluge::ui::shell::TextScratch s;
 		expect(std::string{nodes::kFile0Selector.present(state, s)}).to_equal(title_of(nodes::midi_devices));
 	});
 
 	it("the perform editor presents its three modes, the cursor and its node's title", _ {
-		english();
 		MenuState state = focused_on(nodes::midi_devices);
 		state.list[0].cursor = 2;
 		nodes::OptionWords words;
@@ -102,7 +94,6 @@ describe menu_settings_presents("scenes::menu::nodes -- the last custom items' p
 	});
 
 	it("the scale list presents every preset scale with its box, accelerating", _ {
-		english();
 		const MenuState state = focused_on(nodes::midi_devices);
 		const MenuContext ctx{};
 		nodes::ScaleRows rows;
@@ -121,7 +112,6 @@ describe menu_settings_presents("scenes::menu::nodes -- the last custom items' p
 	});
 
 	it("the clip name page draws nothing at depth 0", _ {
-		english();
 		const MenuState state = focused_on(nodes::midi_devices);
 		MenuState mutable_state = state;
 		deluge::ui::test::Rig48 rig;
@@ -135,7 +125,6 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 	using deluge::ui::scenes::bind::test::FakeHost;
 
 	it("the firmware page presents the build's version, and nothing with no UI port", _ {
-		english();
 		FakeHost host;
 		MenuContext ctx{};
 		ctx.ports = host.ports();
@@ -149,7 +138,6 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 	});
 
 	it("the battery page presents the level, FULL at the top, and CHG once a rise is seen across the check", _ {
-		english();
 		FakeHost host;
 		MenuContext ctx{};
 		ctx.ports = host.ports();
@@ -188,7 +176,6 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 	});
 
 	it("the record source presents the cursor's track's type, and No track where it cannot record", _ {
-		english();
 		FakeHost host;
 		host.tracks.track_list = {{.output_id = 1, .kind = deluge::project::TrackKind::AUDIO},
 		                          {.output_id = 2, .kind = deluge::project::TrackKind::SYNTH}};
@@ -212,7 +199,6 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 	});
 
 	it("the record source names another audio track Audio Player whatever its mode, as main's selector does", _ {
-		english();
 		FakeHost host;
 		host.tracks.track_list = {{.output_id = 1, .kind = deluge::project::TrackKind::AUDIO},
 		                          {.output_id = 2,

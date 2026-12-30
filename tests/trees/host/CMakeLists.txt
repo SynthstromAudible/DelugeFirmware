@@ -68,7 +68,6 @@ add_subdirectory(${DELUGE_REPO_ROOT}/tests/component/log-round-trip ${CMAKE_BINA
 
 # The allocator, resource and sample crates, members of the root Cargo workspace.
 set(RUST_ALLOC ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/alloc)
-set(RUST_EVENTS ${CMAKE_CURRENT_LIST_DIR}/../../../src/base/events)
 set(RUST_RESOURCE ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/resource)
 set(RUST_SAMPLE_FILL ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/sample/fill)
 set(RUST_SAMPLE_READER ${CMAKE_CURRENT_LIST_DIR}/../../../src/storage/sample/reader)
@@ -87,7 +86,7 @@ if (UNIX)
     set(RUST_WS ${CMAKE_CURRENT_LIST_DIR}/../../..)
     set(RUST_LIB ${RUST_WS}/target/tests-host/host-test/libdeluge_test_rust.a)
     file(GLOB_RECURSE RUST_SOURCES CONFIGURE_DEPENDS
-        ${RUST_ALLOC}/src/*.rs ${RUST_EVENTS}/src/*.rs ${RUST_RESOURCE}/src/*.rs ${RUST_TEST_RUST}/src/*.rs)
+        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs ${RUST_TEST_RUST}/src/*.rs)
     add_custom_command(
         OUTPUT ${RUST_LIB}
         # The target dir is named, as RUST_LIB is: `dbt test` sets CARGO_TARGET_DIR for its own cargo builds, and a
@@ -96,7 +95,7 @@ if (UNIX)
         WORKING_DIRECTORY ${RUST_WS}
         DEPENDS ${RUST_SOURCES}
             ${RUST_WS}/Cargo.lock
-            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml ${RUST_EVENTS}/Cargo.toml
+            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
             ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
         COMMENT "Building Rust deluge_test_rust staticlib (host)"
         VERBATIM)
@@ -115,7 +114,7 @@ if (UNIX)
     # Own glob (not layered on RUST_SOURCES -- GLOB_RECURSE patterns are wildcards, not a list of
     # already-resolved paths to re-glob), mirroring src/platform/host/CMakeLists.txt's own SIM_RUST_SOURCES.
     file(GLOB_RECURSE RUST_SOURCES_SIM CONFIGURE_DEPENDS
-        ${RUST_ALLOC}/src/*.rs ${RUST_EVENTS}/src/*.rs ${RUST_RESOURCE}/src/*.rs
+        ${RUST_ALLOC}/src/*.rs ${RUST_RESOURCE}/src/*.rs
         ${RUST_SAMPLE_READER}/src/*.rs ${RUST_SAMPLE_PEAKS}/src/*.rs ${RUST_SAMPLE_FILL}/src/*.rs
         ${RUST_SAMPLE_SOURCE}/src/*.rs ${RUST_STREAM}/src/*.rs ${RUST_CONVERT}/src/*.rs ${RUST_CONVERT}/build.rs
         ${RUST_TEST_RUST}/src/*.rs)
@@ -126,7 +125,7 @@ if (UNIX)
         WORKING_DIRECTORY ${RUST_WS}
         DEPENDS ${RUST_SOURCES_SIM}
             ${RUST_WS}/Cargo.lock
-            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml ${RUST_EVENTS}/Cargo.toml
+            ${RUST_WS}/Cargo.toml ${RUST_ALLOC}/Cargo.toml
             ${RUST_RESOURCE}/Cargo.toml ${RUST_TEST_RUST}/Cargo.toml
             ${RUST_SAMPLE_READER}/Cargo.toml ${RUST_SAMPLE_PEAKS}/Cargo.toml ${RUST_SAMPLE_FILL}/Cargo.toml
             ${RUST_SAMPLE_SOURCE}/Cargo.toml ${RUST_STREAM}/Cargo.toml ${RUST_CONVERT}/Cargo.toml
@@ -184,13 +183,17 @@ add_library(deluge_spec STATIC
 # umbrella staticlib above, because audio_file_format.cpp's header parse is its Rust decoder (deluge-sdk's
 # deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: the
 # project headers import the module deluge.music. deluge_base_log: fault_pattern.cpp logs on the fault channel.
-# deluge_ui_l10n: the legacy string ids (gui/l10n/strings.h) are the module deluge.ui.l10n's. deluge_dsp_fp: the audio
-# engine's and the sample recorder's headers import deluge.dsp.fp.dynamics.
+# deluge_ui_l10n: the specs and the UI import deluge.ui.l10n for their text. deluge_dsp_fp: the audio
+# engine's and the sample recorder's headers import deluge.dsp.fp.dynamics. deluge_synth_voice: the audio engine's and the
+# sound's headers import deluge.synth.voice. deluge_instruments_classic_public: definitions_cxx.hpp imports the
+# instrument's words. deluge_note_devices_arp: the param sets' and the players' headers import
+# deluge.note_devices.arp.params.
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_midi deluge_serialization
   deluge_ui_widgets_oled deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid
   deluge_ui_shell deluge_base_notify deluge_rust_rs deluge_music deluge_base_log deluge_base_numeric
-  deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n)
+  deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n deluge_synth_voice
+  deluge_note_devices_arp deluge_instruments_classic_public)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
 # The paths its sources read and write (support/test_paths.h).

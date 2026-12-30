@@ -38,7 +38,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/sound_matrix.h"
@@ -54,6 +53,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief What the instrument answers about one sound, as text per family of questions: its readers, each rule, each
@@ -98,7 +99,7 @@ inline std::string text_of(const std::optional<serialization::Value>& value) {
 }
 
 /// @brief A range's text in the reference: each field the file writes, side by side, as the recorded hashes pin it.
-inline std::string range_text(const synth::SourceRange& r) {
+inline std::string range_text(const instruments::classic::state::SourceRange& r) {
 	return std::format(
 	    "{{top_note {}, file \"{}\", start {}, end {}, loop_start {}, loop_end {}, transpose {}, cents {}}}",
 	    r.top_note, r.file_path, r.zone.start, r.zone.end, r.zone.loop_start, r.zone.loop_end, r.tuning.transpose,
@@ -114,7 +115,7 @@ inline std::string readers_text(const in::SoundState& state) {
 		   << " ranges ";
 		os << '[';
 		const char* separator = "";
-		for (const synth::SourceRange& r : in::source_ranges(state, id)) {
+		for (const instruments::classic::state::SourceRange& r : in::source_ranges(state, id)) {
 			os << separator << range_text(r);
 			separator = " ";
 		}
@@ -127,7 +128,7 @@ inline std::string readers_text(const in::SoundState& state) {
 	else {
 		os << "none";
 	}
-	const std::array<synth::Pitch, 2> mods = in::modulators(state);
+	const std::array<instruments::classic::state::Pitch, 2> mods = in::modulators(state);
 	os << " | voicing " << in::voicing(state) << " sync " << int{in::oscillator_sync(state)} << " modulators ["
 	   << mods[0] << " " << mods[1] << "] m1_to_m0 " << int{in::modulator1_to_modulator0(state)} << " lfos [";
 	for (size_t l = 0; l < 4; l++) {
@@ -316,7 +317,7 @@ inline std::string change_to_text(const in::SoundState& state) {
 		    {std::format("switch_engine {}", std::to_underlying(mode)), text_of(in::switch_engine(sound, mode))});
 	}
 	for (const in::SourceId id : {in::SourceId::A, in::SourceId::B}) {
-		const std::vector<synth::SourceRange>& ranges = in::source_ranges(sound, id);
+		const std::vector<instruments::classic::state::SourceRange>& ranges = in::source_ranges(sound, id);
 		for (const in::OscType type : kMatrixKinds) {
 			for (const bool wavetable : {false, true}) {
 				answers.push_back({std::format("switch_source {} {} {}", in::slot_index(id), std::to_underlying(type),

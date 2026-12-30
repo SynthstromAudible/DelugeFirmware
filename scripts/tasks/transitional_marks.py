@@ -31,7 +31,7 @@ PHASES = ("A2", "B", "C", "D")
 # Each transitional part's file, and the phase that removes it.
 TABLE: dict[str, str] = {
     # Value's kept number text: the legacy readers read values as text.
-    "src/serialization/value.h": "A2",
+    "src/serialization/value/tree.cppm": "A2",
     # parse_xml and tree.h's legacy helpers: main's XML still loads in the firmware.
     "src/serialization/parse_xml.h": "B",
     "src/serialization/tree.h": "B",
@@ -43,6 +43,7 @@ TABLE: dict[str, str] = {
     # The tree backend on the device: the firmware's songs load through the tree.
     "src/serialization/schema/value_reader.h": "C",
     "src/serialization/schema/value_writer.h": "C",
+    "src/serialization/schema/value_codec.h": "C",
     "src/serialization/parse_json.h": "C",
     "src/serialization/write_json.h": "C",
     # The legacy Value callers in src/project: today's decoders and readers.

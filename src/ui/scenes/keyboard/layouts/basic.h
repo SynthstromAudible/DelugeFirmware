@@ -2,11 +2,11 @@
 /// @file
 /// @brief The keyboard's note grids: isomorphic, in-key, piano and norns.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 
@@ -22,7 +22,7 @@ public:
 	void horizontal(int32_t offset, bool shift, std::span<const PressedPad> presses, bool encoder_pressed) override;
 	void precalculate() override;
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_ISOMORPHIC; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutIsomorphic; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 
 private:
@@ -43,7 +43,7 @@ public:
 	void horizontal(int32_t offset, bool shift, std::span<const PressedPad> presses, bool encoder_pressed) override;
 	void precalculate() override;
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_IN_KEY; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutInKey; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 	[[nodiscard]] RequiredScaleMode required_scale_mode() const override { return RequiredScaleMode::Enabled; }
 
@@ -70,7 +70,7 @@ public:
 	void horizontal(int32_t offset, bool shift, std::span<const PressedPad> presses, bool encoder_pressed) override;
 	void precalculate() override;
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_PIANO; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutPiano; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 
 private:
@@ -88,7 +88,7 @@ public:
 	void horizontal(int32_t, bool, std::span<const PressedPad>, bool) override {}
 	void precalculate() override {}
 	void render(PadImage& image) override;
-	[[nodiscard]] l10n::String name() const override { return l10n::String::STRING_FOR_KEYBOARD_LAYOUT_NORNS; }
+	[[nodiscard]] l10n::TextId name() const override { return l10n::TextId::KeyboardLayoutNorns; }
 	[[nodiscard]] bool supports_instrument() const override { return true; }
 	[[nodiscard]] bool has_columns() const override { return false; }
 };

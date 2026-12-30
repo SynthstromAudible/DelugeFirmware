@@ -6,7 +6,6 @@
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
@@ -28,7 +27,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
-#include "serialization/value.h"
 #include "support/held_gestures.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -51,10 +49,13 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace chains = deluge::host::chains;
 using deluge::ui::controls::Resolution;
 

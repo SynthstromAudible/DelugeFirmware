@@ -7,6 +7,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 
 void NoteReadout::show(std::string_view text, ReadoutKind kind) {
@@ -61,7 +63,8 @@ std::optional<project::RowParam> NoteReadout::row_probability_or_iterance(int32_
 void NoteReadout::show_probability(int32_t probability, bool latched) {
 	// a latched probability's value is its low seven bits; each step is 5 %
 	const int32_t percent = (probability > project::kProbabilityValueCount ? probability & 127 : probability) * 5;
-	show("Probability " + std::to_string(percent) + (latched ? "% latching" : "%"), ReadoutKind::Probability);
+	show("Probability " + deluge::base::text::int_text(percent) + (latched ? "% latching" : "%"),
+	     ReadoutKind::Probability);
 }
 
 void NoteReadout::show_iterance(project::Iterance iterance) {

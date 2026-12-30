@@ -18,15 +18,15 @@
 #include "storage/value_tree_deserializer.h"
 
 #include "base/error.h"
-#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 
 import std.compat;
 import deluge.base.text.hex;
+import deluge.serialization.version;
 
 // Defined in storage_manager.cpp; forward-declared here to keep this lean adapter free of the
 // FatFS-heavy storage_manager.h. tryReadingFirmwareTagFromFile sets it, exactly as XMLDeserializer does.
-extern FirmwareVersion song_firmware_version;
+extern deluge::serialization::version::FirmwareVersion song_firmware_version;
 
 namespace deluge::storage {
 
@@ -284,11 +284,11 @@ Error ValueTreeDeserializer::tryReadingFirmwareTagFromFile(char const* tagName, 
 	// Format-agnostic: identical logic to XMLDeserializer::tryReadingFirmwareTagFromFile. Sets the
 	// global song_firmware_version, which gates dozens of version-conditional parse branches.
 	if (!strcmp(tagName, "firmwareVersion")) {
-		song_firmware_version = FirmwareVersion::parse(readTagOrAttributeValue());
+		song_firmware_version = deluge::serialization::version::FirmwareVersion::parse(readTagOrAttributeValue());
 	}
 	// If this tag doesn't exist, it's from old firmware so is ok
 	else if (!strcmp(tagName, "earliestCompatibleFirmware")) {
-		auto earliestFirmware = FirmwareVersion::parse(readTagOrAttributeValue());
+		auto earliestFirmware = deluge::serialization::version::FirmwareVersion::parse(readTagOrAttributeValue());
 		if (earliestFirmware > current_firmware_version() && !ignoreIncorrectFirmware) {
 			// (XMLDeserializer closeWriter()s here; the adapter has no writer -- only the Error matters.)
 			return Error::FILE_FIRMWARE_VERSION_TOO_NEW;

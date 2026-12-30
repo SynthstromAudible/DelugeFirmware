@@ -18,7 +18,6 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -34,7 +33,6 @@
 
 #include "effects/settings.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -75,8 +73,6 @@
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
-#include "synth/voice/voicing_state.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -87,6 +83,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
+
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;
 using deluge::ui::scenes::bind::Target;
@@ -361,7 +361,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		const deluge::project::ModKnobControl upper{.button = 1, .knob = 1};
 		for (deluge::project::ControllerMapping& mapping : controls) {
 			if (mapping.control == upper) {
-				mapping.target = deluge::project::engine_target(deluge::instruments::classic::param::kHpfFrequency.value);
+				mapping.target = deluge::project::engine_target(deluge::instruments::classic::params::kHpfFrequency.value);
 			}
 		}
 		const deluge::project::ControlsAddress synth{.kind = deluge::project::ControlsAddress::Kind::OUTPUT, .id = id};

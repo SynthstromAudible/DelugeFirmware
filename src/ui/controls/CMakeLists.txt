@@ -10,5 +10,5 @@ target_compile_features(deluge_ui_controls PUBLIC cxx_std_23)
 target_link_libraries(deluge_ui_controls PUBLIC deluge_project deluge_plugin deluge_base_contract)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deluge_library.cmake)
 deluge_library_target(deluge_ui_controls)
-# The sources that import a module (through project/doc_note.h) are scanned, which takes them out of the unity build.
+# The sources that import a module (through project/note.h) are scanned, which takes them out of the unity build.
 set_source_files_properties(knob_focus.cpp pages.cpp PROPERTIES CXX_SCAN_FOR_MODULES ON)

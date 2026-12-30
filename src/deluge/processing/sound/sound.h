@@ -21,6 +21,8 @@
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "modulation/knob_target.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/engine_view.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/set_kind.h"
 #include "processing/players/sound_player.h"
@@ -53,17 +55,16 @@
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/lfo.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
-#include "synth/voice/voice_clock.h"
-#include "synth/voice/voice_host.h"
 #include "util/containers.h"
 import std.compat;
 #include <cstddef>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.synth.voice;
+import deluge.instruments.classic.state;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -698,12 +699,19 @@ public:
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;
 
-	deluge::dsp::UQ<32> getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config);
+	deluge::dsp::UQ<32> getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config);
 
 	/// @brief Does this sound have any active voices?
 	[[nodiscard]] bool hasActiveVoices() const override {
 		return synth_.voices().read([](const SoundVoiceHost::List& voices) { return !voices.empty(); });
 	}
+
+	/// @brief The engine the sound's engine view reads as: its mode, and in subtractive its first source's kind.
+	[[nodiscard]] deluge::plugin::EngineKind engineViewKind() const;
+	/// @brief [interaction] The local params' final values from @p paramManager's knobs alone, every source at zero:
+	/// what a voice would start from, for an engine drawing while nothing sounds.
+	void restingLocalFinals(ParamManager& paramManager,
+	                        std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const;
 
 	/// @brief Get the number of active voices
 	[[nodiscard]] size_t numActiveVoices() const {
@@ -719,7 +727,7 @@ public:
 	/// @brief Culls the voice cullRating() names, freeing it when the cull stops it (pool's cull()).
 	/// @param kind How it is culled.
 	/// @param increment The release increment, for FAST_RELEASE.
-	void cull(deluge::synth::CullKind kind, uint32_t increment = 0);
+	void cull(deluge::plugin::CullKind kind, uint32_t increment = 0);
 	/// @brief The sound's voices, to read through the pool with the render excluded.
 	/// @return The pool.
 	[[nodiscard]] const deluge::instruments::classic::VoicePool<SoundVoiceHost>& voicePool() const {
@@ -752,6 +760,13 @@ protected:
 
 private:
 	friend struct SoundVoiceHost;
+
+	/// [audio] When this is the watched sound, its newest voice's local values into this block's engine view
+	/// (processing/engines/engine_watch.h), a block of @p frames.
+	void reportEngineView(uint32_t frames);
+	/// [audio] The engine view's extra for @p record's kind from @p voices (newest last): a DX7's op levels, a
+	/// sample's play positions.
+	void fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices);
 
 	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
 	void resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state);

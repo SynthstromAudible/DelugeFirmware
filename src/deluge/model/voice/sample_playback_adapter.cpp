@@ -29,6 +29,8 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
 
+using deluge::dsp::fixed::sample_read::LoopType;
+
 // --- App-side note lifecycle --------------------------------------------------------------------------------
 
 bool SamplePlaybackAdapter::note_on(uint32_t samplesLate, int32_t priorityRating) {
@@ -199,6 +201,19 @@ int32_t SamplePlaybackAdapter::interpolation_buffer_size(uint32_t phaseIncrement
 
 uint32_t SamplePlaybackAdapter::pending_samples_late() const {
 	return voiceSample_->pendingSamplesLate;
+}
+
+float SamplePlaybackAdapter::play_fraction() const {
+	if (voiceSample_ == nullptr || guide_ == nullptr || guide_->audioFileHolder == nullptr
+	    || guide_->audioFileHolder->audioFile == nullptr) {
+		return std::numeric_limits<float>::quiet_NaN();
+	}
+	auto* sample = static_cast<Sample*>(guide_->audioFileHolder->audioFile);
+	if (!sample->isLengthKnown() || sample->lengthInSamples == 0) {
+		return std::numeric_limits<float>::quiet_NaN();
+	}
+	const int32_t frame = voiceSample_->getPlaySample(sample, guide_);
+	return std::clamp(static_cast<float>(frame) / static_cast<float>(sample->lengthInSamples), 0.0F, 1.0F);
 }
 
 bool SamplePlaybackAdapter::done_first_render_yet() const {

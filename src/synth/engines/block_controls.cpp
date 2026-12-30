@@ -16,7 +16,7 @@
  */
 
 #include "synth/engines/block_controls.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;

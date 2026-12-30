@@ -934,7 +934,7 @@ void Session::reSyncClip(ModelStackWithTimelineCounter* modelStack, bool mustSet
 
 			// If this is in fact the sync-scaling Clip, we want to resync all Clips. The song will have already updated
 			// its inputTickMagnitude
-			if (clip == modelStack->song->getSyncScalingClip()) {
+			if (modelStack->song->sync_scaling_clip_id() == std::optional<uint32_t>{clip->id()}) {
 				playbackHandler.resyncInternalTicksToInputTicks(modelStack->song);
 			}
 

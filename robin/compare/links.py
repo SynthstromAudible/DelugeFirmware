@@ -106,8 +106,6 @@ class CMake:
 def short(library):
     """What a library is called in both builds."""
     library = re.sub(r"_module$|_cc$", "", library)
-    if library.endswith("l10n"):  # there are two, one below src/ui
-        return library
     return re.sub(r"^(deluge_)?(base_|ui_|storage_)?", "", library)
 
 

@@ -16,12 +16,14 @@
  */
 #pragma once
 
-#include "synth/sources/input/input_channel.h"           // synth::InputChannel
-#include "synth/sources/input/live/live_pitch_shifter.h" // synth::PitchShifter
-#include "synth/sources/source.h"                        // synth::Source, SourceBlock, SourceRenderResult
+#include "synth/sources/backend.h" // synth::Source, SourceBlock
+#include "synth/sources/input/live/pitch_shifter.h"
+#include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.pitch_shift;
+import deluge.synth.source;
 
 namespace deluge::synth {
 
@@ -40,9 +42,10 @@ class InputSource : public Source {
 	/// The oscillator's histories, which the pitch shifter reads.
 	const LiveInputs* live_inputs_ = nullptr;
 	PitchShifter live_pitch_shifter_{};
-	/// Which input channel this source plays — latched once at note-on (see @ref note_on), so the per-block
-	/// render context need not carry it.
-	InputChannel channel_ = InputChannel::Left;
+	/// Which sides of the live input this source plays: latched once at note-on (see @ref note_on), so the per-block
+	/// render context need not carry it. Both folds to the left side at render time when the host has no stereo
+	/// input.
+	dsp::ChannelSelect channels_ = dsp::ChannelSelect::Left;
 
 public:
 	explicit InputSource(AudioInputPort* in) : in_(in) {}
@@ -64,7 +67,7 @@ public:
 
 private:
 	/// Render one block, *summing* the live input into @p oscBuffer. Channel routing follows the latched
-	/// @ref channel_ (L / R / stereo, with the internal-mic + condense rules); @p phaseIncrement != unity engages
+	/// @ref channels_ (L / R / stereo, with the internal-mic + condense rules); @p phaseIncrement != unity engages
 	/// the pitch-shifter. @p interpolationBufferSize is precomputed by Voice (only used on the pitch-shift arm).
 	/// When @p stereoUnison is set, oscBuffer is an interleaved stereo buffer and this unison part's mono input
 	/// is panned across it with @p amplitudeL / @p amplitudeR (the stereo-unison-spread fix).

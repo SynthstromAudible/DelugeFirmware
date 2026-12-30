@@ -61,7 +61,6 @@
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
@@ -82,6 +81,8 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace {
 
@@ -552,7 +553,7 @@ int ringModLeg(Sound& sound, Song& song, const char* name) {
 	if (!address || sound.getSynthMode() == SynthMode::Fm || sound.oscType(0) != OscType::Sample) {
 		return 0;
 	}
-	const std::vector<deluge::synth::SourceRange> ranges =
+	const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 	    deluge::instruments::classic::source_ranges(sound.state(), deluge::instruments::classic::SourceId::A);
 	const Value slotBefore = (*deluge::harness::encodedSlot(song, *address));
 	deluge::edits::Context ctx{song, song.project};
@@ -577,8 +578,9 @@ int ringModLeg(Sound& sound, Song& song, const char* name) {
 
 /// @p ranges with each range's tuning nudged and its zone's start moved on by one sample where the zone has room: an
 /// in-place change of every range.
-std::vector<deluge::synth::SourceRange> nudged(std::vector<deluge::synth::SourceRange> ranges) {
-	for (deluge::synth::SourceRange& range : ranges) {
+std::vector<deluge::instruments::classic::state::SourceRange>
+nudged(std::vector<deluge::instruments::classic::state::SourceRange> ranges) {
+	for (deluge::instruments::classic::state::SourceRange& range : ranges) {
 		range.tuning.transpose = static_cast<int16_t>(range.tuning.transpose == 0 ? 1 : 0);
 		if (range.zone.start + 1 < range.zone.end) {
 			range.zone.start++;
@@ -600,7 +602,8 @@ int rangeLeg(Sound& sound, Song& song, const char* name) {
 		    || sound.sourceResources[s].ranges.empty()) {
 			continue;
 		}
-		const std::vector<deluge::synth::SourceRange> old = deluge::bridge::rangesOf(sound.sourceResources[s]);
+		const std::vector<deluge::instruments::classic::state::SourceRange> old =
+		    deluge::bridge::rangesOf(sound.sourceResources[s]);
 		for (const auto& ranges : {nudged(old), old}) {
 			deluge::edits::SetSourceRanges edit{*address, static_cast<uint8_t>(s), ranges};
 			const std::string failed =
@@ -620,7 +623,7 @@ int rangeLeg(Sound& sound, Song& song, const char* name) {
 int affectEntireRangeLeg(Kit& kit, Song& song) {
 	deluge::edits::Context ctx{song, song.project};
 	std::vector<SoundDrum*> nudgedDrums;
-	std::vector<std::vector<deluge::synth::SourceRange>> before;
+	std::vector<std::vector<deluge::instruments::classic::state::SourceRange>> before;
 	for (Drum* drum : kit.drums()) {
 		auto* soundDrum = drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum) : nullptr;
 		const auto address = soundDrum != nullptr ? deluge::bridge::slotAddressOf(*soundDrum) : std::nullopt;
@@ -861,7 +864,8 @@ int liveRangeLeg(Song& song) {
 		if (sounding == 0) {
 			continue;
 		}
-		std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(synth->sourceResources[s]);
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges =
+		    deluge::bridge::rangesOf(synth->sourceResources[s]);
 		if (synth->oscType(s) == OscType::Sample) {
 			ranges.back().tuning.transpose = static_cast<int16_t>(ranges.back().tuning.transpose == 0 ? 1 : 0);
 		}

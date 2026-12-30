@@ -15,6 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+// The driver is in every device build's SDRAM sources (sdram_sources.txt), and is code only in a stream-bench image.
+#if DELUGE_STREAM_BENCH
+
 #include "bench/stream_bench.h"
 #include "libdeluge/trace.h"
 #include "processing/engines/render_stats.h"
@@ -619,3 +622,5 @@ void registerStreamBench() {
 }
 
 } // namespace deluge::bench
+
+#endif // DELUGE_STREAM_BENCH

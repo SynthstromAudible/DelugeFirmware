@@ -22,7 +22,6 @@
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "base/notify/dirty_set.h"
 #include "effects/state.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
@@ -33,6 +32,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patching.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/device_reader.h"
@@ -54,38 +54,39 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include "gui/l10n/param_names.h"
 #include "instruments/classic/cable_acceptance.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/param_mapping.h"
 #include "project/device_settings.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.base.text.number_format;
+import deluge.ui.l10n;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::menu::nodes {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 namespace {
 /// @brief The per-voice volume, one of the three volume params a patch cable reaches as one destination.
 constexpr uint8_t kLocalVolume =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume).param_index();
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume).param_index();
 /// @brief The post-FX volume, the destination that stands for the three volumes.
 constexpr uint8_t kPostFxVolume =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostFX).param_index();
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolumePostFX).param_index();
 /// @brief The post-FX volume's reverb send, the third of the three volume params.
 constexpr uint8_t kPostReverbSendVolume =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostReverbSend)
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolumePostReverbSend)
         .param_index();
 /// @brief The first of the sound's global patched params; the per-voice ones come before it.
 constexpr uint8_t kFirstGlobal =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::kFirstGlobalParam).param_index();
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kFirstGlobalParam)
+        .param_index();
 
 /// @brief The polarity a cable made without one takes where its source fixes none: the device's setting.
 /// @param ctx The menu's context, whose device port holds the setting.
@@ -133,8 +134,8 @@ void append_cable_value(char* out, size_t& len, size_t cap, int32_t value) {
 
 /// @brief The address of the cable from @p from to @p destination on the sound @p ctx edits, or nullopt where it edits
 ///        none.
-std::optional<deluge::project::ParamAddress> cable_address(const MenuContext& ctx, PatchSource from,
-                                                           deluge::synth::CableTarget destination) {
+std::optional<deluge::project::ParamAddress>
+cable_address(const MenuContext& ctx, PatchSource from, deluge::instruments::classic::patch::CableTarget destination) {
 	const deluge::ui::scenes::bind::Target cable{.kind = deluge::ui::scenes::bind::Target::Kind::CABLE,
 	                                             .param =
 	                                                 deluge::instruments::classic::cable_depth_of(from, destination)};
@@ -183,7 +184,7 @@ deluge::ui::scenes::bind::CableList cables_of(const MenuContext& ctx) {
 ///        param, with the source of the cable whose depth it modulates when it modulates one).
 struct CableEnds {
 	PatchSource from{PatchSource::NotAvailable};
-	deluge::synth::CableTarget destination{};
+	deluge::instruments::classic::patch::CableTarget destination{};
 };
 
 CableEnds ends_of(deluge::plugin::ParamId depth) {
@@ -194,18 +195,19 @@ CableEnds ends_of(deluge::plugin::ParamId depth) {
 	}
 	CableEnds ends{.from = static_cast<PatchSource>(route->source)};
 	if (const auto inner = cable_route(route->destination)) {
-		ends.destination = deluge::synth::CableTarget::depth_of(static_cast<uint8_t>(inner->destination.value),
-		                                                        static_cast<PatchSource>(inner->source));
+		ends.destination = deluge::instruments::classic::patch::CableTarget::depth_of(
+		    static_cast<uint8_t>(inner->destination.value), static_cast<PatchSource>(inner->source));
 	}
 	else {
-		ends.destination = deluge::synth::CableTarget::param(static_cast<int32_t>(route->destination.value));
+		ends.destination =
+		    deluge::instruments::classic::patch::CableTarget::param(static_cast<int32_t>(route->destination.value));
 	}
 	return ends;
 }
 
 /// @brief The engine's cable from @p from to @p destination on the sound @p ctx edits, or nullopt.
-std::optional<deluge::ui::scenes::bind::CableFact> find_cable(const MenuContext& ctx, PatchSource from,
-                                                              deluge::synth::CableTarget destination) {
+std::optional<deluge::ui::scenes::bind::CableFact>
+find_cable(const MenuContext& ctx, PatchSource from, deluge::instruments::classic::patch::CableTarget destination) {
 	const deluge::plugin::ParamId depth = deluge::instruments::classic::cable_depth_of(from, destination);
 	for (const deluge::ui::scenes::bind::CableFact& cable : cables_of(ctx)) {
 		if (cable.depth == depth) {
@@ -216,32 +218,34 @@ std::optional<deluge::ui::scenes::bind::CableFact> find_cable(const MenuContext&
 }
 
 /// @brief The value the cable plays now, as the engine stores it; nullopt where the sound has no such cable.
-std::optional<int32_t> cable_value(const MenuContext& ctx, PatchSource from, deluge::synth::CableTarget destination) {
+std::optional<int32_t> cable_value(const MenuContext& ctx, PatchSource from,
+                                   deluge::instruments::classic::patch::CableTarget destination) {
 	const std::optional<deluge::project::ParamAddress> address = cable_address(ctx, from, destination);
 	return address && ctx.ports.controls != nullptr ? ctx.ports.controls->param_value(*address) : std::nullopt;
 }
 
-/// @brief The destination's short name (`l10n::patched_param_short_name`), the morph params named after what the
+/// @brief The destination's short name (`services::patched_param_short_name`), the morph params named after what the
 ///        sound's filter modes make them.
 /// @param ctx The menu context, whose sound's filter modes name the morph params.
 /// @param p   The destination's index in the patched set: the low byte of a cable's destination.
 /// @return The name; empty for an index no patched param has.
 std::string_view destination_short_name(const MenuContext& ctx, uint8_t p) {
-	const deluge::plugin::ParamId id = deluge::instruments::classic::flat_param_id(p);
+	const deluge::plugin::ParamId id = deluge::instruments::classic::params::flat_param_id(p);
 	const deluge::instruments::classic::SoundState* state = sound_state_of(ctx);
 	if (state != nullptr) {
-		deluge::l10n::EnvelopeModes modes{};
+		services::EnvelopeModes modes{};
 		for (size_t e = 0; e < modes.size(); ++e) {
 			modes[e] = deluge::instruments::classic::envelope(*state, e).mode;
 		}
-		if (const auto name = deluge::l10n::envelope_param_name(id, modes, /*brief=*/true)) {
-			return *name;
+		if (const auto name = services::envelope_param_name(id, modes, /*brief=*/true)) {
+			return deluge::ui::l10n::text(*name);
 		}
 	}
 	const deluge::effects::FilterState* filter =
 	    state != nullptr ? &deluge::instruments::classic::sound_effects(*state).filter : nullptr;
-	return filter != nullptr ? deluge::l10n::patched_param_short_name(id, filter->lpf_mode, filter->hpf_mode)
-	                         : deluge::l10n::patched_param_short_name(id);
+	return deluge::ui::l10n::text(filter != nullptr
+	                                  ? services::patched_param_short_name(id, filter->lpf_mode, filter->hpf_mode)
+									  : services::patched_param_short_name(id));
 }
 
 /// @brief `((int64_t)paramValue * kMaxMenuPatchCableValue + (1 << 29)) >>
@@ -272,13 +276,14 @@ constexpr std::array<PatchSource, kNumPatchSources> kSourceMenuContents{
 /// regular source, i.e. the cable whose depth is being modulated (`source_selection::Range::getDestinationDescriptor`
 /// in `origin/main:src/deluge/gui/menu_item/source_selection/range.cpp`, the `patch_cable_strength` twin in
 /// `origin/main:src/deluge/gui/menu_item/patch_cable_strength/range.cpp`).
-deluge::synth::CableTarget destination_for(const MenuState& state, bool range) {
-	deluge::synth::CableTarget desc{};
+deluge::instruments::classic::patch::CableTarget destination_for(const MenuState& state, bool range) {
+	deluge::instruments::classic::patch::CableTarget desc{};
 	if (range) {
-		desc = deluge::synth::CableTarget::depth_of(state.walk.patching_param, state.walk.patch_source);
+		desc = deluge::instruments::classic::patch::CableTarget::depth_of(state.walk.patching_param,
+		                                                                  state.walk.patch_source);
 	}
 	else {
-		desc = deluge::synth::CableTarget::param(state.walk.patching_param);
+		desc = deluge::instruments::classic::patch::CableTarget::param(state.walk.patching_param);
 	}
 	return desc;
 }
@@ -313,8 +318,9 @@ ValueText spell_cable_value(int32_t value, ValueTextUse use, std::span<char> out
 
 /// @brief `PatchCableStrength::readCurrentValue` for a `Fixed` item's own cable.
 int32_t fixed_strength(const MenuContext& ctx, const PatchCableStrengthItem& item) {
-	return cable_value_to_menu(
-	    cable_value(ctx, item.fixed_source(), deluge::synth::CableTarget::param(item.fixed_param())).value_or(0));
+	return cable_value_to_menu(cable_value(ctx, item.fixed_source(),
+	                                       deluge::instruments::classic::patch::CableTarget::param(item.fixed_param()))
+	                               .value_or(0));
 }
 
 } // namespace
@@ -378,7 +384,7 @@ deluge::ui::views::oled::MenuList PatchCablesItem::present(const MenuContext& ct
 			break;
 		}
 		const CableEnds ends = ends_of(cable.depth);
-		const deluge::synth::CableTarget desc = ends.destination;
+		const deluge::instruments::classic::patch::CableTarget desc = ends.destination;
 		size_t len = 0;
 		char* buf = text.text[n];
 		append(buf, len, kRowChars, source_short_name(ends.from));
@@ -389,7 +395,7 @@ deluge::ui::views::oled::MenuList PatchCablesItem::present(const MenuContext& ct
 		}
 		append_cable_value(buf, len, kRowChars, cable_value_to_menu(cable_value(ctx, ends.from, desc).value_or(0)));
 		append(buf, len, kRowChars, " ");
-		// The destination's short name, from `l10n::patched_param_short_name_at`.
+		// The destination's short name, from `services::patched_param_short_name_at`.
 		append(buf, len, kRowChars, destination_short_name(ctx, static_cast<uint8_t>(desc.param_index())));
 		text.rows[n] = {};
 		text.rows[n].label = std::string_view{buf, len};
@@ -426,7 +432,8 @@ namespace {
 
 /// @brief The sources this picker may offer, in `kSourceMenuContents` order.
 /// @return How many were written to @p out.
-size_t allowed_sources(const MenuContext& ctx, deluge::synth::CableTarget destination, std::span<PatchSource> out) {
+size_t allowed_sources(const MenuContext& ctx, deluge::instruments::classic::patch::CableTarget destination,
+                       std::span<PatchSource> out) {
 	size_t n = 0;
 	for (const PatchSource s : kSourceMenuContents) {
 		if (n >= out.size()) {
@@ -457,7 +464,7 @@ void SourceSelectionItem::on_focus(const MenuContext& ctx, MenuState& state) con
 		}
 	}
 
-	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
+	const deluge::instruments::classic::patch::CableTarget destination = destination_for(state, which_ == Which::Range);
 	PatchSource sources[kNumPatchSources];
 	const size_t n = allowed_sources(ctx, destination, sources);
 
@@ -505,7 +512,7 @@ deluge::ui::views::oled::MenuList SourceSelectionItem::present(const MenuState& 
 
 deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widgets::oled::OledFrame& f,
                                                               const MenuContext& ctx, MenuState& state) const {
-	const deluge::synth::CableTarget destination = destination_for(state, which_ == Which::Range);
+	const deluge::instruments::classic::patch::CableTarget destination = destination_for(state, which_ == Which::Range);
 	PatchSource sources[kNumPatchSources];
 	const size_t n = allowed_sources(ctx, destination, sources);
 	Rows text;
@@ -542,7 +549,8 @@ PatchSource strength_source(const MenuState& state, PatchCableStrengthItem::Whic
 
 /// @brief `PatchCableStrength::getDestinationDescriptor()`
 /// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`).
-deluge::synth::CableTarget strength_destination(const MenuState& state, PatchCableStrengthItem::Which which) {
+deluge::instruments::classic::patch::CableTarget strength_destination(const MenuState& state,
+                                                                      PatchCableStrengthItem::Which which) {
 	return destination_for(state, which == PatchCableStrengthItem::Which::Range);
 }
 
@@ -555,21 +563,22 @@ int32_t strength_read(const MenuContext& ctx, const MenuState& state, PatchCable
 
 } // namespace
 
-deluge::synth::CableTarget PatchCableStrengthItem::learn_descriptor(const MenuContext& /*ctx*/,
-                                                                    const MenuState& state) const {
+deluge::instruments::classic::patch::CableTarget
+PatchCableStrengthItem::learn_descriptor(const MenuContext& /*ctx*/, const MenuState& state) const {
 	if (which_ == Which::Range) {
 		// `Range::getLearningThing` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength/range.cpp`).
-		return deluge::synth::CableTarget::depth_of_depth(state.walk.patching_param, state.walk.patch_source,
-		                                                  state.walk.patch_range_source);
+		return deluge::instruments::classic::patch::CableTarget::depth_of_depth(
+		    state.walk.patching_param, state.walk.patch_source, state.walk.patch_range_source);
 	}
 	if (which_ == Which::Fixed) {
 		// `Fixed` inherits `Regular::getLearningThing`
 		// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength/regular.cpp`) over the destination and source it
 		// installs itself (`on_focus` below), so its cable is known before its session begins.
-		return deluge::synth::CableTarget::depth_of(param_, source_);
+		return deluge::instruments::classic::patch::CableTarget::depth_of(param_, source_);
 	}
 	// `Regular::getLearningThing` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength/regular.cpp`).
-	return deluge::synth::CableTarget::depth_of(state.walk.patching_param, state.walk.patch_source);
+	return deluge::instruments::classic::patch::CableTarget::depth_of(state.walk.patching_param,
+	                                                                  state.walk.patch_source);
 }
 
 void PatchCableStrengthItem::on_focus(const MenuContext& ctx, MenuState& state) const {
@@ -588,7 +597,7 @@ void PatchCableStrengthItem::on_focus(const MenuContext& ctx, MenuState& state) 
 		const int32_t cursor = state.list[state.depth - 1].cursor;
 		if (cursor >= 0 && static_cast<size_t>(cursor) < cables.size()) {
 			const CableEnds cable = ends_of(cables[cursor].depth);
-			const deluge::synth::CableTarget desc = cable.destination;
+			const deluge::instruments::classic::patch::CableTarget desc = cable.destination;
 			state.walk.patching_param = static_cast<uint8_t>(desc.param_index());
 			if (desc.is_param()) {
 				state.walk.patch_source = cable.from;
@@ -646,7 +655,7 @@ deluge::ui::views::oled::MenuCableStrength
 PatchCableStrengthItem::present(const MenuContext& ctx, const MenuState& state,
                                 deluge::ui::widgets::oled::DecimalTick tick) const {
 	const PatchSource source = strength_source(state, which_);
-	const deluge::synth::CableTarget destination = strength_destination(state, which_);
+	const deluge::instruments::classic::patch::CableTarget destination = strength_destination(state, which_);
 	deluge::ui::views::oled::MenuCableStrength m{};
 	// `PatchCableStrength::renderOLED`'s first block: the cable's own source first, then -- for a cable modulating
 	// another cable's depth -- that outer cable's source, then the destination param.
@@ -726,7 +735,7 @@ bool PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuSt
                                             instruments::classic::Polarity polarity) const {
 	bool written = false;
 	const PatchSource source = strength_source(state, which_);
-	const deluge::synth::CableTarget destination = strength_destination(state, which_);
+	const deluge::instruments::classic::patch::CableTarget destination = strength_destination(state, which_);
 	if (ctx.ports.writes != nullptr && find_cable(ctx, source, destination).has_value()) {
 		const std::optional<deluge::project::ParamAddress> address = cable_address(ctx, source, destination);
 		if (address) {
@@ -753,7 +762,7 @@ bool PatchCableStrengthItem::commit_pending(const MenuContext& ctx, MenuState& s
 
 std::optional<deluge::project::ParamAddress> PatchCableStrengthItem::automation_address(const MenuContext& ctx,
                                                                                         const MenuState& state) const {
-	const deluge::synth::CableTarget learn = learn_descriptor(ctx, state);
+	const deluge::instruments::classic::patch::CableTarget learn = learn_descriptor(ctx, state);
 	return cable_address(ctx, learn.bottom_source(), learn.modulated());
 }
 
@@ -840,10 +849,9 @@ const Node* patch_cables_chain(const MenuContext& ctx, const MenuState& state) {
 	                                                            : &patch_cable_strength_range;
 }
 
-std::optional<deluge::ui::scenes::bind::WriteRequest> cable_request(const MenuContext& ctx,
-                                                                    deluge::synth::CableTarget learn,
-                                                                    int32_t menu_value,
-                                                                    instruments::classic::Polarity polarity) {
+std::optional<deluge::ui::scenes::bind::WriteRequest>
+cable_request(const MenuContext& ctx, deluge::instruments::classic::patch::CableTarget learn, int32_t menu_value,
+              instruments::classic::Polarity polarity) {
 	const std::optional<deluge::project::ParamAddress> address =
 	    cable_address(ctx, learn.bottom_source(), learn.modulated());
 	if (!address) {
@@ -957,7 +965,7 @@ SourcePress SourceSelectionItem::source_press(const MenuContext& ctx, MenuState&
 	state.walk.patching_param = folded_volume(previous);
 	if (!patching::source_is_allowed(ctx, source, destination_for(state, false))) {
 		state.walk.patching_param = previous;
-		deluge::base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		deluge::base::notify::notice_string(std::to_underlying(TextId::ParameterNotApplicable));
 		return SourcePress::Unhandled;
 	}
 	state.walk.patch_source = source;
@@ -978,21 +986,21 @@ SourcePress PatchCableStrengthItem::source_press(const MenuContext& /*ctx*/, Men
 // The nodes. Defined here rather than in the header -- see `nodes/patch_cables.h` for why (the chain is
 // cyclic, so at least one edge has to be an `extern` address rather than a `constexpr` initialiser).
 
-const Node source_selection_regular =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_WITH), &kSourceSelectionRegularItem),
-	                  &source_selection_regular_chain, kSourceSelectionRegularChain);
+constexpr Node source_selection_regular =
+    with_select_chain(custom(sid(TextId::ModulateWith), &kSourceSelectionRegularItem), &source_selection_regular_chain,
+	                  kSourceSelectionRegularChain);
 
-const Node patch_cable_strength_regular =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_WITH), &kPatchCableStrengthRegularItem),
-	                  &patch_cable_strength_chain, kPatchCableStrengthChain);
+constexpr Node patch_cable_strength_regular =
+    with_select_chain(custom(sid(TextId::ModulateWith), &kPatchCableStrengthRegularItem), &patch_cable_strength_chain,
+	                  kPatchCableStrengthChain);
 
-const Node source_selection_range =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_DEPTH), &kSourceSelectionRangeItem),
-	                  &source_selection_range_chain, kSourceSelectionRangeChain);
+constexpr Node source_selection_range =
+    with_select_chain(custom(sid(TextId::ModulateDepth), &kSourceSelectionRangeItem), &source_selection_range_chain,
+	                  kSourceSelectionRangeChain);
 
-const Node patch_cable_strength_range =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_DEPTH), &kPatchCableStrengthRangeItem),
-	                  &patch_cable_strength_chain, kPatchCableStrengthChain);
+constexpr Node patch_cable_strength_range =
+    with_select_chain(custom(sid(TextId::ModulateDepth), &kPatchCableStrengthRangeItem), &patch_cable_strength_chain,
+	                  kPatchCableStrengthChain);
 
 } // namespace deluge::ui::scenes::menu::nodes
 
@@ -1013,10 +1021,11 @@ bool source_may_patch(const MenuContext& ctx, PatchSource source, int32_t param)
 	const bool is_drum = ctx.addresses.slot->kind == deluge::project::SlotAddress::Kind::DRUM;
 	return deluge::instruments::classic::cable_allowed(
 	    static_cast<deluge::instruments::classic::PatchSource>(source),
-	    deluge::instruments::classic::flat_param_id(static_cast<uint32_t>(param)), *state, is_drum);
+	    deluge::instruments::classic::params::flat_param_id(static_cast<uint32_t>(param)), *state, is_drum);
 }
 
-bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth::CableTarget destination) {
+bool source_is_allowed(const MenuContext& ctx, PatchSource source,
+                       deluge::instruments::classic::patch::CableTarget destination) {
 	// Main's `SourceSelection::sourceIsAllowed` (`origin/main:src/deluge/gui/menu_item/source_selection.cpp`), patching
 	// to another cable's range: a global source can control any range, a local one only a cable that goes to a local
 	// param.
@@ -1026,7 +1035,7 @@ bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth
 		if (state != nullptr
 		    && !deluge::instruments::classic::param_is_live(
 		        deluge::instruments::classic::synth_mode(*state),
-		        deluge::instruments::classic::flat_param_id(destination.param_index()))) {
+		        deluge::instruments::classic::params::flat_param_id(destination.param_index()))) {
 			return false;
 		}
 		if (source < PatchSource::Envelope0) {
@@ -1044,7 +1053,8 @@ bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth
 	return allowed(p);
 }
 
-bool source_is_patched(const MenuContext& ctx, PatchSource source, deluge::synth::CableTarget destination) {
+bool source_is_patched(const MenuContext& ctx, PatchSource source,
+                       deluge::instruments::classic::patch::CableTarget destination) {
 	if (find_cable(ctx, source, destination).has_value()) {
 		return true;
 	}

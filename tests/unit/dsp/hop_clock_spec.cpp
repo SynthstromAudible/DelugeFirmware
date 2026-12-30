@@ -15,11 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's hop clock, hop budget and lent cache-tail buffers (synth/sources/sample/hop_clock.h and
-// stretch_context.h) against the legacy's records: the first hop (S1), a fudge's start (S2) and the hop check (S3).
+// The time stretcher's hop clock, hop budget and lent cache-tail buffers (dsp/fixed/timestretch/hop_clock.cppm and
+// context.cppm) against the legacy's records: the first hop (S1), a fudge's start (S2) and the hop check (S3).
 
-#include "synth/sources/sample/hop_clock.h"
-#include "synth/sources/sample/stretch_context.h"
+import deluge.dsp.fixed.timestretch;
 
 #include <array>
 #include <cstddef>
@@ -37,11 +36,11 @@ import deluge.dsp.fixed.sample_read;
 namespace {
 namespace r = time_stretcher_records;
 using deluge::dsp::fixed::sample_read::Increment;
-using deluge::synth::fudge_into;
-using deluge::synth::HopBudget;
-using deluge::synth::HopClock;
-using deluge::synth::TailBuffers;
-using deluge::synth::TailLoan;
+using deluge::dsp::fixed::timestretch::fudge_into;
+using deluge::dsp::fixed::timestretch::HopBudget;
+using deluge::dsp::fixed::timestretch::HopClock;
+using deluge::dsp::fixed::timestretch::TailBuffers;
+using deluge::dsp::fixed::timestretch::TailLoan;
 
 static_assert(std::is_trivially_copyable_v<HopClock> && std::is_trivially_copyable_v<HopBudget>);
 static_assert(sizeof(TailBuffers) <= 16 * 1024 + 8);
@@ -86,7 +85,7 @@ std::size_t hop_check_mismatches() {
 } // namespace
 
 // clang-format off
-describe hop_clock_spec_body("deluge::synth::HopClock", ${
+describe hop_clock_spec_body("deluge::dsp::fixed::timestretch::HopClock", ${
 	it("draws the first hop as the legacy did (S1)", _ {
 		std::size_t bad = 0;
 		for (const auto& row : r::kFirstHopGoldens) {

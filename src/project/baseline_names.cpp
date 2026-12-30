@@ -19,6 +19,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::project {
 
 namespace {
@@ -53,7 +55,7 @@ bool is_baseline_tag(std::string_view tag, BaselineHolder holder) {
 }
 
 std::string cc_key(uint8_t cc) {
-	return "p" + std::to_string(cc);
+	return "p" + deluge::base::text::int_text(cc);
 }
 
 std::optional<uint8_t> cc_of_key(std::string_view key) {

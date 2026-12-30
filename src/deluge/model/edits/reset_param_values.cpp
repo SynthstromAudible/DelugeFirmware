@@ -113,6 +113,15 @@ void follow_param_set(::Song& song, const project::OwnerKey& set, const project:
 	};
 	mark_missing(before.cables, now->cables);
 	mark_missing(now->cables, before.cables);
+	// A cable both hold whose polarity changed (a flip's undo) is followed too
+	for (const project::DocCable& cable : now->cables) {
+		const auto was = std::ranges::find(before.cables, cable.depth, &project::DocCable::depth);
+		if (was != before.cables.end() && was->polarity != cable.polarity) {
+			modulation::markStructureChanged(song, set, modulation::StructureKind::Cables,
+			                                 cables::records_of(std::span{&cable, 1})[0].target.param_index());
+			cables_moved = true;
+		}
+	}
 	if (before.midi_params.size() != now->midi_params.size()) {
 		modulation::markStructureChanged(song, set, modulation::StructureKind::Ccs);
 		modulation::followStructureNow(song, set, modulation::StructureKind::Ccs);

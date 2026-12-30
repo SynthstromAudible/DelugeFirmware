@@ -19,7 +19,6 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
@@ -44,17 +43,18 @@
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/matrix/descriptors.h"        // kParamNeutral, kParamRange
-#include "synth/modulation/envelope_state.h" // kInstantAttack
+#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -298,7 +298,7 @@ bool AudioOutput::renderContent(ModelStackWithTimelineCounter* modelStack, std::
 		if (activeAudioClip.voiceSample) {
 
 			int32_t attackNeutralValue = deluge::synth::matrix::kParamNeutral[deluge::bridge::patchedIndex(
-			    deluge::instruments::classic::param::kEnv1Attack)];
+			    deluge::instruments::classic::params::kEnv1Attack)];
 			// The attack's neutral read at Q31 (its units are the envelope's rate); the negated knob, a quarter, is
 			// its octaves at Q26
 			int32_t attack =
@@ -326,7 +326,8 @@ renderEnvelope:
 
 			else {
 
-				if (amplitudeLastTime == deluge::dsp::Q<31>{} && attack > deluge::synth::kInstantAttack) {
+				if (amplitudeLastTime == deluge::dsp::Q<31>{}
+				    && attack > deluge::instruments::classic::state::kInstantAttack) {
 					amplitudeLastTime = amplitudeLocal;
 				}
 

@@ -6,8 +6,6 @@
 ///        kind and the arp's mode.
 
 #include "app/hosts.h"
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "ports/menu_view_of.h"
 #include "project/device_settings.h"
@@ -46,6 +44,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.note_devices.arp.params;
 
 using deluge::ui::gfx::Color;
 
@@ -355,9 +354,9 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		    .to_be_true();
 		kit->renderOutput(setupModelStackWithSong(memory, f.song), buffer, nullptr, 0, 0, false, true);
 		// What the kit's arp plays this block.
-		const deluge::arp::Values& rendered = kit->arpeggiator.values();
-		expect(rendered.unsigned_word(deluge::arp::param::kSpreadGate)).to_equal(menu::bindings::menu_to_unsigned(30));
-		expect(rendered.unsigned_word(deluge::arp::param::kNoteProbability)).to_equal(menu::bindings::menu_to_unsigned(20));
+		const deluge::note_devices::arp::params::Values& rendered = kit->arpeggiator.values();
+		expect(rendered.unsigned_word(deluge::note_devices::arp::params::kSpreadGate)).to_equal(menu::bindings::menu_to_unsigned(30));
+		expect(rendered.unsigned_word(deluge::note_devices::arp::params::kNoteProbability)).to_equal(menu::bindings::menu_to_unsigned(20));
 		expect(menu::bindings::read(menu::nodes::spread_gate_midi, ctx)).to_equal(30);
 		expect(menu::bindings::read(menu::nodes::note_probability_midi, ctx)).to_equal(20);
 		// The MIDI drum's own arp is not the kit's: its settings are untouched.
@@ -385,7 +384,7 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		    .to_be_true();
 		const ArpeggiatorSettings clip_before = f.clip->arpSettings;
 		kit->renderOutput(setupModelStackWithSong(memory, f.song), buffer, nullptr, 0, 0, false, true);
-		expect(kit->arpeggiator.values().unsigned_word(deluge::arp::param::kSpreadGate))
+		expect(kit->arpeggiator.values().unsigned_word(deluge::note_devices::arp::params::kSpreadGate))
 		    .to_equal(menu::bindings::menu_to_unsigned(30));
 		expect(std::memcmp(&clip_before, &f.clip->arpSettings, sizeof(ArpeggiatorSettings))).to_equal(0);
 		deluge::app::take_down_uis();

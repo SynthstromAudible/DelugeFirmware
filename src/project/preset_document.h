@@ -11,10 +11,10 @@
 #include "project/doc_output.h"
 #include "project/document.h"
 #include "project/mapping_table.h"
-#include "serialization/schema/extras.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

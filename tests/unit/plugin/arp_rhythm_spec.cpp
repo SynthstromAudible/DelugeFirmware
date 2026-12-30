@@ -21,6 +21,11 @@ describe arp_rhythm("arp rhythms", ${
 		expect(arp_rhythm_plays(0, 7)).to_be_true();
 	});
 
+	it("labels a rhythm with its menu value and its name", _ {
+		expect(arp_rhythm_label(1)).to_equal(std::string("1: 0--"));
+		expect(arp_rhythm_label(kMaxMenuSteps)).to_equal(std::string("50: ") + std::string(kArpRhythms[50].name));
+	});
+
 	it("reads the first three-step rhythm", _ {
 		expect(std::string(kArpRhythms[1].name)).to_equal(std::string("0--"));
 		expect(static_cast<int>(kArpRhythms[1].length)).to_equal(3);

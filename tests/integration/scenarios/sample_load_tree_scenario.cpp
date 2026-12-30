@@ -85,7 +85,6 @@
 #include "storage/save/document_saver.h"
 #include "storage/save/song_saver.h"
 #include "storage/storage_manager.h"
-#include "synth/sources/source_state.h"
 
 #include <array>
 #include <cstdint>
@@ -98,6 +97,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.instruments.classic.state;
 
 using deluge::storage::load::songLoader;
 
@@ -644,7 +645,8 @@ void checkLiveZoneMove() {
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, synth, clip, &clip->paramManager);
 		synth->Sound::noteOn(ms, &synth->arpeggiator, 60, zeroMPEValues);
 		const size_t sounding = synth->numActiveVoices();
-		std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(synth->sourceResources[0]);
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges =
+		    deluge::bridge::rangesOf(synth->sourceResources[0]);
 		if (ranges[0].zone.start + 1000 < ranges[0].zone.end) {
 			ranges[0].zone.start += 1000;
 		}

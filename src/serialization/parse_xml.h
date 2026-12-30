@@ -1,6 +1,6 @@
 #pragma once
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 import std;
 
 namespace deluge::serialization {

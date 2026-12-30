@@ -31,21 +31,14 @@
 #include "project/midi_command.h"
 #include "project/sequence_direction.h"
 #include "project/timeline_limits.h"
-#include "synth/modulation/patch_source.h"
-#include "synth/types/lfo_type.h"
-#include "synth/types/limits.h"
-#include "synth/types/loop_type.h"
-#include "synth/types/midi_characteristic.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
 #include "ui/widgets/core/metrics.h"
 #include "util/misc.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.metrics;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1
@@ -274,11 +267,11 @@ constexpr int32_t kFlangerMinTime = (3 << 16);
 constexpr int32_t kFlangerAmplitude = (kModFXMaxDelay - kFlangerMinTime);
 constexpr int32_t kFlangerOffset = ((kModFXMaxDelay + kFlangerMinTime) >> 1);
 
-using deluge::synth::kNumEnvelopes;
+using deluge::instruments::classic::types::kNumEnvelopes;
 constexpr int32_t kNumLFOs = 2;
-using deluge::synth::kNumModulators;
+using deluge::instruments::classic::types::kNumModulators;
 
-using deluge::synth::kMaxNumVoicesUnison;
+using deluge::instruments::classic::types::kMaxNumVoicesUnison;
 
 constexpr int32_t kMaxNumNoteOnsPending = 64;
 
@@ -292,10 +285,10 @@ using deluge::plugin::VoicePriority;
 
 using deluge::plugin::kNumVoicePriorities;
 
-using deluge::synth::kFirstLocalSource;
-using deluge::synth::kLastPatchSource;
-using deluge::synth::kNumPatchSources;
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::kFirstLocalSource;
+using deluge::instruments::classic::patch::kLastPatchSource;
+using deluge::instruments::classic::patch::kNumPatchSources;
+using deluge::instruments::classic::patch::PatchSource;
 
 // Menu Min Max Values
 
@@ -328,7 +321,7 @@ enum class PerformanceEditingMode : uint8_t {
 	PARAM,
 };
 
-using deluge::synth::OscType;
+using deluge::instruments::classic::types::OscType;
 
 constexpr OscType kLastRingmoddableOscType = OscType::Wavetable;
 constexpr int32_t kNumOscTypesRingModdable = util::to_underlying(kLastRingmoddableOscType) + 1;
@@ -347,21 +340,21 @@ enum LFO_ID {
 	// LFO_ID is used exlusively is as an array index, so an enum class would
 	// only add extra noise to get the underlying value in all places where this
 	// is used.
-	LFO1_ID = deluge::synth::kLfo1, // LFO 1 (global)
-	LFO2_ID = deluge::synth::kLfo2, // LFO 2 (local)
-	LFO3_ID = deluge::synth::kLfo3, // LFO 3 (global)
-	LFO4_ID = deluge::synth::kLfo4, // LFO 4 (local)
-	LFO_COUNT = deluge::synth::kLfoSlots,
+	LFO1_ID = deluge::instruments::classic::types::kLfo1, // LFO 1 (global)
+	LFO2_ID = deluge::instruments::classic::types::kLfo2, // LFO 2 (local)
+	LFO3_ID = deluge::instruments::classic::types::kLfo3, // LFO 3 (global)
+	LFO4_ID = deluge::instruments::classic::types::kLfo4, // LFO 4 (local)
+	LFO_COUNT = deluge::instruments::classic::types::kLfoSlots,
 };
 
-using deluge::synth::LFOType;
+using deluge::instruments::classic::types::LFOType;
 
 constexpr int32_t kNumLFOTypes = util::to_underlying(LFOType::Warbler) + 1;
 
 using deluge::effects::kNumModFxTypes;
 using deluge::effects::ModFxType;
 
-using deluge::synth::SynthMode;
+using deluge::instruments::classic::types::SynthMode;
 constexpr int kNumSynthModes = util::to_underlying(::SynthMode::Dx7) + 1;
 
 constexpr int32_t SAMPLE_MAX_TRANSPOSE = 24;
@@ -372,7 +365,7 @@ enum WavFormat : uint8_t {
 	WAV_FORMAT_FLOAT = 3,
 };
 
-using deluge::synth::PolyphonyMode;
+using deluge::instruments::classic::types::PolyphonyMode;
 
 constexpr auto kNumPolyphonyModes = util::to_underlying(PolyphonyMode::Choke) + 1;
 
@@ -384,13 +377,13 @@ constexpr int32_t kNumAllpassFiltersPhaser = 6;
 
 using Error = deluge::Error;
 
-using deluge::synth::SampleRepeatMode;
+using deluge::instruments::classic::types::SampleRepeatMode;
 constexpr auto kNumRepeatModes = util::to_underlying(SampleRepeatMode::Stretch) + 1;
 
 using FilterType = deluge::effects::FilterType;
 constexpr int32_t kNumFilterTypes = deluge::effects::kNumFilterTypes;
 
-using deluge::synth::kNumSources; // sources as in oscillators - within a Sound (synth).
+using deluge::instruments::classic::types::kNumSources; // sources as in oscillators - within a Sound (synth).
 
 enum class OldArpMode {
 	OFF,
@@ -610,11 +603,6 @@ enum TimeType {
 	AFTER = 1,
 };
 
-enum class ExistenceChangeType {
-	CREATE = 0,
-	DELETE = 1,
-};
-
 enum CCNumber {
 	/// note - only for incoming/outgoing midi. Internally use CC_NUMBER_Y_AXIS
 	CC_EXTERNAL_MOD_WHEEL = 1,
@@ -738,8 +726,6 @@ constexpr int32_t kMIDIKeyInputLatency = 100;
 
 constexpr int32_t kLinearRecordingEarlyFirstNoteAllowance = (100 * 44); // In samples;
 
-using deluge::synth::LoopType;
-
 using deluge::project::SequenceDirection;
 constexpr auto kNumSequenceDirections = util::to_underlying(SequenceDirection::OBEY_PARENT);
 
@@ -756,7 +742,7 @@ constexpr int32_t kWavetableMaxCycleSize = 65536; // TODO: work out what this sh
 
 constexpr int32_t kMaxImageStoreWidth = kDisplayWidth;
 
-using deluge::synth::kNumExpressionDimensions;
+using deluge::instruments::classic::types::kNumExpressionDimensions;
 
 enum Expression {
 	X_PITCH_BEND,
@@ -820,11 +806,11 @@ constexpr int32_t kNoteForDrum = 60;
 constexpr int32_t kDefaultNoteOffVelocity = 64;
 
 enum BendRange {
-	BEND_RANGE_MAIN = deluge::synth::kBendRangeMain,
-	BEND_RANGE_FINGER_LEVEL = deluge::synth::kBendRangeFingerLevel,
+	BEND_RANGE_MAIN = deluge::instruments::classic::types::kBendRangeMain,
+	BEND_RANGE_FINGER_LEVEL = deluge::instruments::classic::types::kBendRangeFingerLevel,
 };
 
-using MIDICharacteristic = deluge::synth::MidiCharacteristic;
+using MIDICharacteristic = deluge::instruments::classic::types::MidiCharacteristic;
 
 enum class IndependentNoteRowLengthIncrease {
 	DOUBLE,

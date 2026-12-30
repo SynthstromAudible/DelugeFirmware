@@ -13,11 +13,13 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
-#include "serialization/value.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 
@@ -28,14 +30,14 @@ Error AttachRecordedSample::apply(Context& ctx) {
 	    || range_ >= sound->sourceResources[source_].ranges.size()) {
 		return Error::UNSPECIFIED;
 	}
-	SetEngineSetting type{slot_, "osc" + std::to_string(source_ + 1) + "/type",
+	SetEngineSetting type{slot_, "osc" + deluge::base::text::int_text(source_ + 1) + "/type",
 	                      deluge::serialization::Value::make_text("sample")};
 	if (const Error error = type.apply(ctx); error != Error::NONE) {
 		return error;
 	}
 	// The record names the take, its zone the whole take with no loop, as a file the user picks with none in it; the
 	// engine follows the record and binds the take
-	std::vector<deluge::synth::SourceRange> ranges = deluge::instruments::classic::source_ranges(
+	std::vector<deluge::instruments::classic::state::SourceRange> ranges = deluge::instruments::classic::source_ranges(
 	    sound->state(), static_cast<deluge::instruments::classic::SourceId>(source_));
 	if (range_ >= ranges.size()) {
 		return Error::UNSPECIFIED;

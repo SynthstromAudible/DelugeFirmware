@@ -24,6 +24,8 @@ export import :hop_planner;
 export import :hop_scheduler;
 export import :input_history;
 export import :limits;
+export import :live_input;
+export import :live_shifter;
 export import :percussive_search;
 export import :pitch_shift_tuning;
 export import :play_head;

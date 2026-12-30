@@ -18,9 +18,9 @@
 #include "deluge.h"
 #include "app/hosts.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/message.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "hid/display/halt_hook.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "io/debug/event_drain.h"
@@ -71,10 +71,10 @@ using namespace deluge::site::literals;
 #include "libdeluge/signals.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/memory_report.h"
+#include "memory/plugin_memory.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/favourite/favourite_manager.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -86,7 +86,6 @@ using namespace deluge::site::literals;
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
 #include "ports/ports.h"
-#include "ports/string_notice.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/player_block.h"
@@ -99,6 +98,7 @@ using namespace deluge::site::literals;
 #include "storage/smsysex.h"
 #include "storage/startup_song.h"
 #include "storage/storage_manager.h"
+#include "util/notify.h"
 #include <stdlib.h>
 
 #include "app/composition.h"
@@ -227,7 +227,7 @@ bool picSaysOLEDPresent = false;
 
 namespace Deluge {
 void factoryReset() {
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FACTORY_RESET);
+	deluge::base::notify::notice(deluge::base::notify::Message::FactoryReset);
 	FlashStorage::factoryReset();
 	runtimeFeatureSettings.factoryReset();
 	deluge::midi::settings::factory_reset();
@@ -284,7 +284,8 @@ void setupBlankSong() {
 
 	preLoadedSong->ensureAtLeastOneSessionClip();
 
-	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
+	deluge::bridge::discardPendingMappingOps();      // the table writes the render held were for the song going
+	preLoadedSong->live.rows.settle(*preLoadedSong); // its rows, as the render plays them from the swap on
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
 	(void)deluge::bridge::publish_incoming(*preLoadedSong); // the render reads its outputs from the swap on
 	{
@@ -297,7 +298,8 @@ void setupBlankSong() {
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
 	deluge::markSongChanged();            // the index and the takeover states are the current song's
 
-	AudioEngine::getReverbParamsFromSong(currentSong);
+	// Its reverb's knobs, pan and sidechain came with its settings part at the promote; the model is rebuilt here
+	AudioEngine::setReverbModel(static_cast<deluge::effects::ReverbModel>(currentSong->settings().reverb.model));
 
 	setUIForNewSong(currentSong);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
@@ -379,9 +381,9 @@ void registerJobs() {
 	AudioEngine::reclaimJob = appLoop.add("reclaim retired", &AudioEngine::reclaimRoutine, kNever, 0);
 	// Anything handed over before the job existed asked for nobody's run.
 	appLoop.request(AudioEngine::reclaimJob);
-	// Lends the delays' arena a region when a tape the render took has used its margin, and returns the regions it no
-	// longer needs. Runs when the render takes or gives back a tape.
-	deluge::model::registerDelayArenaJob();
+	// Keeps the host's render memory: lends the tapes' arena a region when its margin runs short, and tops up and trims
+	// the block pools. Runs when the render's takes leave a margin short.
+	deluge::memory::registerRenderMemoryJob();
 	deluge::app::register_pending_ui_job();
 	// The MIDI debug cable's read of the event ring, when a host has turned it on; nothing to do otherwise.
 	appLoop.add("event drain", [] { deluge::debug::drainEvents(); }, us(0.02), 0);
@@ -698,18 +700,24 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		const uint64_t next = appLoop.service(now_us, reasons);
 		// The lanes the jobs changed, published for the render now the jobs are done with them
 		deluge::modulation::publishDirtyLanes(true);
-		if (currentSong != nullptr) {
-			deluge::players::reserveExpressionRoom(*currentSong); // room for the rows a launch may bind on the render
-		}
 #ifdef DELUGE_HOST
-		// Every instance write the jobs made published the track table: held to the store before the refresh below
-		// republishes it anyway
+		// Every instance write the jobs made rebuilt the track table: held to the store before the refresh below
+		// rebuilds it anyway
 		if (currentSong != nullptr) {
 			deluge::model::check_track_shadow(*currentSong);
 		}
 #endif
-		// The topology the jobs (and the render, since the last job) changed, into the model
+		// The topology the jobs (and the render, since the last job) changed, into the model; its snapshot and track
+		// table wait for the batch below
 		deluge::bridge::refresh_topology_if_dirty();
+		// The rows the jobs (and the drain) changed, with that snapshot and table, as one batch the render takes at
+		// the top of a block: a block sees the pass's rows, lists and tracks together
+		if (currentSong != nullptr) {
+			static_cast<void>(currentSong->live.rows.publish(*currentSong));
+		}
+		if (currentSong != nullptr) {
+			deluge::players::reserveExpressionRoom(*currentSong); // room for the rows a launch may bind on the render
+		}
 		// No gesture holds an undo step between jobs: a history a failed record broke is dropped here
 		actionLogger.settle();
 		return next;
@@ -753,6 +761,9 @@ void deleteOldSongBeforeLoadingNew() {
 	// loader reads the new song over many jobs, and every other job that runs between them must find no song, not the
 	// freed one.
 	Song* toDelete = currentSong;
+	if (toDelete != nullptr) {
+		toDelete->live.rows.settle_staged(*toDelete); // its waiting batch leaves the slots before the song goes
+	}
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's

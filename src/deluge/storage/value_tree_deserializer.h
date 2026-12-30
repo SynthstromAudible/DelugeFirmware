@@ -18,11 +18,11 @@
 #pragma once
 
 #include "base/error.h"
-#include "serialization/value.h"
 #include "storage/deserializer.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

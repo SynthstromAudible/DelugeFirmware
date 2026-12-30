@@ -55,7 +55,8 @@ void wireShellGuestServices();
 bool offerMidiLearn(deluge::midi::GroupRef from, deluge::midi::Kind kind, int32_t channelOrZone, int32_t data1,
                     int32_t data2);
 
-/// @brief Install the UI's receivers of received MIDI (`control::UiReceivers`): learn offers go to `offerMidiLearn`,
+/// @brief Install the UI's receivers of received MIDI (`host::midi::control::UiReceivers`): learn offers go to
+/// `offerMidiLearn`,
 ///        and global commands to the shell's `GlobalControls`, which meets them with the gates the panel's buttons
 ///        meet. Idempotent; `wireShellGuestServices()` calls it.
 void installUiReceivers();

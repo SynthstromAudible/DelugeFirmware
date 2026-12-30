@@ -41,11 +41,12 @@
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/sources/source_slot.h"
-#include "synth/voice/voice_clock.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/synth_noise.h"
 import std.compat;
+import deluge.dsp.fixed.sample_read;
+import deluge.synth.voice;
 
 using namespace deluge::log::literals;
 using deluge::audio::audio_log;
@@ -174,7 +175,8 @@ bool Sound::voiceSampleZoneChanged(SoundVoice& voice, ModelStackWithSoundFlags& 
 	const bool reversed = playsReversed(s);
 	voice.part.guides[s].setupPlaybackBounds(reversed);
 
-	LoopType loopingType = voice.part.guides[s].getLoopingType(synth_.config().sources[s].repeat_mode);
+	deluge::dsp::fixed::sample_read::LoopType loopingType =
+	    voice.part.guides[s].getLoopingType(synth_.config().sources[s].repeat_mode);
 
 	// Check we're still within bounds - for each unison part.
 	// Well, that is, make sure we're not past the new end. Being before the start is ok, because we'll come back into

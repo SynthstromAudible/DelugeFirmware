@@ -81,7 +81,7 @@ mod device {
     /// Writes one whole line to the event stream's text frames, beside the log. A frame that does not fit is dropped
     /// whole, so the host sees a gap in `seq`, and the decoder drops the partial line.
     pub(crate) fn emit(line: &str) {
-        crate::trace::text(line.as_bytes());
+        deluge_events_emit::text(line.as_bytes());
     }
 
     fn line(f: impl FnOnce(&mut heapless::String<{ wire::MAX_LINE }>) -> core::fmt::Result) {
@@ -129,13 +129,6 @@ mod device {
         }
     }
 
-    /// The host's command channel, handed over by the runtime once RTT is set up.
-    static DOWN: Mutex<RefCell<Option<rtt_target::DownChannel>>> = Mutex::new(RefCell::new(None));
-
-    pub(crate) fn set_input_channel(channel: rtt_target::DownChannel) {
-        critical_section::with(|cs| *DOWN.borrow_ref_mut(cs) = Some(channel));
-    }
-
     fn resend() {
         let us = now_us();
         let snapshot = with(|s| s.clone());
@@ -170,7 +163,7 @@ mod device {
                 true
             }
             Command::Level { hash, level } => {
-                crate::trace::channels::apply(hash, level);
+                deluge_events_emit::channels::apply(hash, level);
                 true
             }
         }
@@ -198,11 +191,8 @@ mod device {
                 }
             }
             let mut buf = [0u8; 64];
-            let n = critical_section::with(|cs| {
-                DOWN.borrow_ref_mut(cs)
-                    .as_mut()
-                    .map_or(0, |d| d.read(&mut buf))
-            });
+            // The host's command lines on RTT down 0.
+            let n = deluge_events_emit::rtt::read_input(&mut buf);
             for &b in &buf[..n] {
                 if b == b'\n' {
                     if too_long {

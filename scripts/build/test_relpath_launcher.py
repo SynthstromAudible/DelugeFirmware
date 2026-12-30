@@ -25,7 +25,7 @@ def device_compile(root: str) -> list[str]:
         "/opt/llvm/bin/clang++",
         f"--sysroot={TOOLCHAIN}/llvm-runtimes",
         f"-I{root}/build/src/deluge",
-        f"-I{root}/src/deluge/gui/l10n/../..",
+        f"-I{root}/src/ui/scenes/../../deluge",
         "-isystem",
         f"{root}/build/_deps/etl-src/include",
         f"-isystem{root}/lib/argon/include",

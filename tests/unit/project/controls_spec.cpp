@@ -1,7 +1,5 @@
-#include "arp/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "project/controller_mapping.h"
 #include "project/controls_codec.h"
@@ -13,15 +11,18 @@
 #include <string_view>
 #include <vector>
 
-#include "serialization/value.h"
 #include "support/printers/param_target_printer.h"
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
+
 using namespace deluge::project;
 using deluge::plugin::ParamId;
 using deluge::serialization::Value;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 
 namespace {
 Value element(std::string_view xml, std::string_view name) {
@@ -81,8 +82,8 @@ describe controls("a sound's mod knobs as model records", ${
 			<modKnob controlsParam="arpGate" /><modKnob controlsParam="arpRate" />
 			<modKnob controlsParam="arpRate" patchAmountFromSource="lfo1" /></modKnobs></sound>)", "sound");
 		const auto controls = decode_controls(sound, deluge::instruments::classic::kNaming);
-		expect(target_at(controls, 0, 0)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kGate}});
-		expect(target_at(controls, 0, 1)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate}});
+		expect(target_at(controls, 0, 0)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::note_devices::arp::params::kGate}});
+		expect(target_at(controls, 0, 1)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::note_devices::arp::params::kRate}});
 		expect(target_at(controls, 1, 0))
 		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(
 		        deluge::instruments::classic::PatchSource::LfoGlobal1, ip::kArpRate))});

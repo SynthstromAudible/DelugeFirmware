@@ -27,7 +27,6 @@
 #include "effects/state.h"
 #include "extern.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/usb/usb_audio.h"
@@ -75,6 +74,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/engines/engine_watch.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/render_stats.h"
 #include "processing/engines/voice_budget.h"
@@ -94,15 +94,13 @@
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/envelope.h"
-#include "synth/sources/sample/sample_stretcher.h"
-#include "synth/sources/sample/stretch_context.h"
-#include "synth/voice/voice_host.h"
 #include "util/audio_owned_list.h"
 #include "util/boot.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/render_model_writes.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
 
@@ -117,19 +115,24 @@ import deluge.base.profile;
 import deluge.base.concurrency.retire_list;
 import deluge.base.concurrency.snapshot_domain;
 import deluge.base.concurrency.spsc_ring;
+import deluge.synth.voice;
+import deluge.instruments.classic.params;
 
 using namespace deluge::site::literals;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
+#include "model/song/settings_publication.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "plugin/types/sync.h"
 #include "processing/audio_log.h"
 #include "processing/engines/render_domain.h"
 #include "util/model_retire_queue.h"
 import deluge.dsp.core;
 import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.dynamics;
@@ -177,11 +180,11 @@ deluge::util::ModelRetireQueue modelRetired{renderDomain_};
 
 /// What the render must let go of before a retired object may be destroyed.
 struct RetireRequest {
-	Output* output = nullptr;  ///< a retired output (a SoundInstrument is a Sound; a Kit owns SoundDrums)
-	SoundDrum* drum = nullptr; ///< a retired drum
-	Clip* clip = nullptr;      ///< a retired clip
-	Song* song = nullptr;      ///< a retired song, no longer currentSong
-	uint64_t sequence = 0;     ///< its place in the order requests reach the render (see retireSequenceLetGo)
+	Output* output = nullptr; ///< a retired output (a SoundInstrument is a Sound; a Kit owns SoundDrums)
+	Drum* drum = nullptr;     ///< a retired drum
+	Clip* clip = nullptr;     ///< a retired clip
+	Song* song = nullptr;     ///< a retired song, no longer currentSong
+	uint64_t sequence = 0;    ///< its place in the order requests reach the render (see retireSequenceLetGo)
 };
 deluge::base::concurrency::SpscRing<RetireRequest, 64> retireRing;
 std::vector<RetireRequest> retireOverflow; ///< [interaction] requests the ring had no room for, re-pushed at reclaim
@@ -274,7 +277,7 @@ void letGoOfSong(Song* song) {
 		sound.letGoWithSong = true;
 		anyMarked = true;
 	};
-	for (Output* first : {song->live.media.first_output, song->live.parked.parked().head()}) {
+	for (Output* first : {song->live.media.first_output.head(), song->live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type == OutputType::SYNTH) {
 				mark(*static_cast<SoundInstrument*>(output));
@@ -305,8 +308,8 @@ void letGo(const RetireRequest& r) {
 	if (r.clip != nullptr) {
 		letGoOfClip(r.clip);
 	}
-	if (r.drum != nullptr) {
-		letGoOfSound(*r.drum);
+	if (r.drum != nullptr && r.drum->type == DrumType::SOUND) {
+		letGoOfSound(*static_cast<SoundDrum*>(r.drum)); // a gate or MIDI drum has no sound to let go of
 	}
 	if (r.output != nullptr) {
 		if (r.output->type == OutputType::SYNTH) {
@@ -328,6 +331,7 @@ void letGo(const RetireRequest& r) {
 /// [interaction] Retired objects destroyed while the render could still reach them: a Sound still in the registry
 /// when its destroy ran, i.e. before the render let go of it. Must stay 0; see AudioEngine::retireViolations().
 std::size_t retireViolations_ = 0;
+std::size_t retireHandovers_ = 0;
 
 /// [interaction] Whether the render can still reach @p sound through the Sound registry.
 bool stillRegistered(Sound* sound) {
@@ -372,6 +376,7 @@ void pushOrOverflow(const RetireRequest& r) {
 /// left to the Song/Clip deletion work, and until then it freezes rather than corrupt the list.
 void handOver(RetireRequest r, void* object, void (*destroy)(void*)) {
 	deluge::contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E473"_f);
+	++retireHandovers_;
 	const bool renderHasRun = renderDomain_.audio_epoch() != 0;
 	if (!renderHasRun) {
 		letGo(r);
@@ -485,12 +490,20 @@ constexpr int MIN_VOICES = 7;
 #endif
 
 PLACE_ENGINE_STATIC deluge::effects::Reverb reverb{};
+namespace {
+// [audio] The reverb the render plays: its own working copies of the song's settings part (playReverbSettings), and on
+// auto the sidechain's rates of the owner with the most reverb (updateReverbParams). Only the render writes them.
 deluge::effects::SidechainState reverbSidechainSettings = deluge::modulation::default_sidechain_state();
 int32_t reverbSidechainVolume;
 int32_t reverbSidechainShape;
 int32_t reverbPan = 0;
+// [audio] Knobs a take played while the reverb's model was changing, for the first reverb block after its commit.
+std::optional<deluge::effects::Reverb::Settings> pendingReverbKnobs;
+} // namespace
 
-bool mustUpdateReverbParamsBeforeNextRender = false;
+deluge::plugin::SyncType reverbSidechainSyncType = deluge::modulation::default_sidechain_state().sync_type;
+
+std::atomic<bool> mustUpdateReverbParamsBeforeNextRender{false};
 
 int32_t sideChainHitPending = false;
 
@@ -535,10 +548,10 @@ bool renderInStereo = true;
 bool bypassCulling = false;
 namespace {
 /// The routine's hops, across stretchers and the pitch shifter (S3).
-deluge::synth::HopBudget g_hopBudget;
+deluge::dsp::fixed::timestretch::HopBudget g_hopBudget;
 /// Decision 2: the cache-tail buffers a stretcher leaving a cache is lent, made with the engine so the render
 /// allocates none.
-PLACE_ENGINE_STATIC deluge::synth::TailBuffers g_tailBuffers;
+PLACE_ENGINE_STATIC deluge::dsp::fixed::timestretch::TailBuffers g_tailBuffers;
 /// The sample reads' staging, in on-chip memory with the engine: 4 KB the audio routine's interrupt stack could not
 /// spare.
 deluge::dsp::fixed::sample_read::Staging g_readStaging;
@@ -719,13 +732,13 @@ const deluge::plugin::clap::DelugeBudget kLegacyBudget{
 		        }
 		        switch (static_cast<deluge::plugin::CullKind>(kind)) {
 		        case deluge::plugin::CullKind::Immediate:
-			        sound->cull(deluge::synth::CullKind::Immediate);
+			        sound->cull(deluge::plugin::CullKind::Immediate);
 			        break;
 		        case deluge::plugin::CullKind::FastRelease:
-			        sound->cull(deluge::synth::CullKind::FastRelease, 2 * kSoftCullIncrement);
+			        sound->cull(deluge::plugin::CullKind::FastRelease, 2 * kSoftCullIncrement);
 			        break;
 		        case deluge::plugin::CullKind::SpeedUp:
-			        sound->cull(deluge::synth::CullKind::SpeedUp);
+			        sound->cull(deluge::plugin::CullKind::SpeedUp);
 			        break;
 		        }
 	        });
@@ -1103,10 +1116,15 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// A new block: advance the lifetime epoch, then let go of everything retired since the last one -- before any
 	// walk below can reach it.
 	renderRetirementStep();
+	// The last pass's batch, whole, before anything this block plays reads it: its rows, lists and tracks together
+	if (currentSong != nullptr) {
+		currentSong->live.rows.take(*currentSong);
+	}
 #ifdef DELUGE_HOST
 	// The published topology snapshot, held to the lists this block walks
 	if (currentSong != nullptr) {
 		deluge::model::check_topology_shadow(*currentSong);
+		const deluge::RenderReadProbe on_purpose; // the check holds the tables to the model, so it reads the model
 		deluge::model::check_track_shadow(*currentSong);
 	}
 #endif
@@ -1288,6 +1306,8 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 
 	g_hopBudget.new_routine();
 	usbInputMonitoredByTrack = false;
+	// The watched sound's engine view: the list taken now, the record filled as the song renders, published below
+	deluge::processing::begin_engine_view_block();
 
 	// Render audio for song: its outputs, then its master around the reverb and the sample preview; without the song's
 	// effects, only the master's half before the reverb.
@@ -1317,6 +1337,7 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 			masterVolumeAdjustmentR = kMasterVolumeWithoutSong;
 		}
 	}
+	deluge::processing::end_engine_view_block();
 
 	sinks.before_measure(renderingBuffer);
 
@@ -1492,9 +1513,9 @@ void renderReverb(size_t numSamples) {
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
 
-	if (currentSong && mustUpdateReverbParamsBeforeNextRender) {
+	playPendingReverbKnobs();
+	if (currentSong && mustUpdateReverbParamsBeforeNextRender.exchange(false, std::memory_order_acq_rel)) {
 		updateReverbParams();
-		mustUpdateReverbParamsBeforeNextRender = false;
 	}
 
 	// The return's duck advances whether or not the reverb renders this block. The tick inverse is read only while it
@@ -1722,8 +1743,8 @@ uint32_t routine() {
 
 #if MEM_GUARD
 	// Periodically validate the whole heap from a safe point. inRoutine guards against re-entry, and
-	// checkEverythingOk additionally bails if an alloc/dealloc is in flight (lock held), so the boundary tags are
-	// stable while we walk.
+	// checkEverythingOk excludes every other context's heap step for its walk, so the boundary tags are stable
+	// while it reads them.
 	static uint32_t memGuardWalkCountdown = MEM_GUARD_WALK_INTERVAL;
 	if (--memGuardWalkCountdown == 0) {
 		memGuardWalkCountdown = MEM_GUARD_WALK_INTERVAL;
@@ -1763,6 +1784,10 @@ uint32_t routine() {
 				// The interaction tier runs this block's render work, as deluge_app_render's block holds it: the
 				// recorded values, the ticks and the render. It is the render tier while it does.
 				deluge::memory::RenderBlock renderBlock;
+				if (currentSong != nullptr) {
+					currentSong->live.rows.take(
+					    *currentSong); // each offline block takes the last pass's batch, as a live one
+				}
 				stepWindow(numSamples, stemExportSinks());
 			}
 			sideChainHitPending = 0;
@@ -2035,8 +2060,8 @@ void registerSideChainHit(int32_t strength) {
 
 PreviewVolume PreviewVolume::neutral() {
 	return {
-	    .volumePostFX = deluge::plugin::find_param(deluge::instruments::classic::kParams,
-		                                           deluge::instruments::classic::param::kVolumePostFX)
+	    .volumePostFX = deluge::plugin::find_param(deluge::instruments::classic::params::kParams,
+		                                           deluge::instruments::classic::params::kVolumePostFX)
 		                    ->default_value,
 	    .localVolume = 0,
 	    .velocityCableDepth = cableDepthFromPreset(kSampleDrumVelocityCableUserValue),
@@ -2058,8 +2083,8 @@ void soundPreview(PreviewVolume const& volume) {
 	const auto setLevel = [&](int32_t p, int32_t value) {
 		previewParams->params[p].setBase(*previewParams->docForParam(p), previewParams->baselineOf(p), value);
 	};
-	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), volume.volumePostFX);
-	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume), volume.localVolume);
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolumePostFX), volume.volumePostFX);
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume), volume.localVolume);
 
 	// setupAsSample() gives the preview drum one patch cable, VELOCITY -> the volume (kVolume), unless it ran out of
 	// memory.
@@ -2081,7 +2106,8 @@ void soundPreview(PreviewVolume const& volume) {
 		bindPreviewPlayer();
 	}
 	sampleForPreview->recalculatePatchingToParam(
-	    deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), paramManagerForSamplePreview);
+	    deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolumePostFX),
+	    paramManagerForSamplePreview);
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStack = setupModelStackWithThreeMainThingsButNoNoteRow(
@@ -2130,25 +2156,57 @@ void setReverbModel(deluge::effects::ReverbModel model) {
 	}
 }
 
-void publishReverbSettings(const deluge::project::ReverbSettings& knobs) {
-	AudioExcludedSection section; // the render reads the settings at its next block
-	reverb.publish({.room_size = knobs.room_size,
-	                .damping = knobs.damping,
-	                .width = knobs.width,
-	                .hpf = knobs.hpf,
-	                .lpf = knobs.lpf});
-}
-
-void getReverbParamsFromSong(Song* song) {
-	const deluge::project::ReverbSettings& settings = song->settings().reverb;
-	setReverbModel(static_cast<deluge::effects::ReverbModel>(settings.model));
-	publishReverbSettings(settings);
+void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge::plugin::SyncType sync_type) {
+	const deluge::effects::Reverb::Settings knobs{.room_size = settings.room_size,
+	                                              .damping = settings.damping,
+	                                              .width = settings.width,
+	                                              .hpf = settings.hpf,
+	                                              .lpf = settings.lpf};
+	if (reverb.changing()) {
+		// The changing tier's prepare configures from the knobs last published, with the render live: they stay as
+		// they are until its commit, and the render's reverb block plays these then (playPendingReverbKnobs)
+		pendingReverbKnobs = knobs != reverb.settings() ? std::optional{knobs} : std::nullopt;
+	}
+	else {
+		pendingReverbKnobs.reset();
+		if (knobs != reverb.settings()) {
+			reverb.publish(knobs); // the render's own: it configures from them at its next reverb block
+		}
+	}
 	reverbPan = settings.pan;
 	reverbSidechainVolume = settings.sidechain_volume;
 	reverbSidechainShape = settings.sidechain_shape;
-	reverbSidechainSettings.attack = settings.sidechain_attack;
-	reverbSidechainSettings.release = settings.sidechain_release;
-	reverbSidechainSettings.sync_level = settings.sidechain_sync;
+	if (settings.sidechain_volume >= 0) {
+		// On auto the rates are the candidate's, which updateReverbParams sets
+		reverbSidechainSettings.attack = settings.sidechain_attack;
+		reverbSidechainSettings.release = settings.sidechain_release;
+		reverbSidechainSettings.sync_level = settings.sidechain_sync;
+	}
+	reverbSidechainSettings.sync_type = sync_type;
+	mustUpdateReverbParamsBeforeNextRender.store(true, std::memory_order_release);
+}
+
+void playPendingReverbKnobs() {
+	if (pendingReverbKnobs.has_value() && !reverb.changing()) {
+		reverb.publish(*pendingReverbKnobs);
+		pendingReverbKnobs.reset();
+	}
+}
+
+int32_t played_reverb_pan() noexcept {
+	return reverbPan;
+}
+
+deluge::effects::SidechainState played_reverb_sidechain() noexcept {
+	return reverbSidechainSettings;
+}
+
+int32_t played_reverb_sidechain_volume() noexcept {
+	return reverbSidechainVolume;
+}
+
+int32_t played_reverb_sidechain_shape() noexcept {
+	return reverbSidechainShape;
 }
 
 VoiceSample* solicitVoiceSample() {
@@ -2163,7 +2221,7 @@ void voiceSampleUnassigned(VoiceSample* voiceSample) {
 	VoiceSamplePool::recycle(voiceSample);
 }
 
-deluge::synth::SampleStretcher* solicitStretcher() {
+deluge::dsp::fixed::timestretch::SampleStretcher* solicitStretcher() {
 	try {
 		return SampleStretcherPool::get().acquire().release();
 	} catch (deluge::exception e) {
@@ -2172,11 +2230,11 @@ deluge::synth::SampleStretcher* solicitStretcher() {
 }
 
 // There are no destructors: the stretcher's end has given everything back
-void stretcherUnassigned(deluge::synth::SampleStretcher* stretcher) {
+void stretcherUnassigned(deluge::dsp::fixed::timestretch::SampleStretcher* stretcher) {
 	SampleStretcherPool::recycle(stretcher);
 }
 
-deluge::synth::HopBudget& hopBudget() {
+deluge::dsp::fixed::timestretch::HopBudget& hopBudget() {
 	return g_hopBudget;
 }
 
@@ -2184,8 +2242,8 @@ deluge::dsp::fixed::sample_read::Staging& readStaging() {
 	return g_readStaging;
 }
 
-deluge::synth::StretchContext stretchContext() {
-	return deluge::synth::StretchContext{
+deluge::dsp::fixed::timestretch::StretchContext stretchContext() {
+	return deluge::dsp::fixed::timestretch::StretchContext{
 	    .budget = &g_hopBudget, .noise = &deluge::synth_noise, .tails = &g_tailBuffers};
 }
 
@@ -2389,16 +2447,33 @@ deluge::base::concurrency::SnapshotDomain& renderDomain() {
 /// The published snapshot and table may name what is being retired: they are published again without it first, so
 /// the render never reads it after its handover.
 namespace {
-void republish_without(const void* object, bool republish_tracks = true) {
+/// How a retire's republish treats the track table.
+enum class TableRepublish : uint8_t {
+	Always,  ///< rebuilt from the records: the object may be any instance or output
+	IfNamed, ///< rebuilt only if the published table names the object (a drum): one it does not name stands
+};
+
+void republish_without(const void* object, TableRepublish table = TableRepublish::Always) {
+	// A waiting batch first: what it carries was built before @p object left its list, and may name it
+	if (currentSong != nullptr) {
+		currentSong->live.rows.settle_staged(*currentSong, object);
+	}
+	// Asked after the settle: the table the batch carried is the one the render reads now
+	const bool republish_tracks =
+	    table == TableRepublish::Always || deluge::model::published_tracks_name(static_cast<const Drum*>(object));
 	deluge::model::republish_topology_without(object);
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {
 		if (republish_tracks) {
+			// The table built now, from the records, is the newest. It may be newer than the published snapshot,
+			// which waits for the next take with the held one: every output either names is alive
+			deluge::model::drop_held_tracks();
 			deluge::model::publish_tracks(*currentSong);
 		}
 	}
 	else {
 		deluge::model::clear_published_tracks();
+		deluge::model::clear_published_settings();
 	}
 #ifdef DELUGE_HOST
 	deluge::model::check_retired_unnamed(object);
@@ -2406,16 +2481,18 @@ void republish_without(const void* object, bool republish_tracks = true) {
 }
 } // namespace
 
-void retire(SoundDrum* drum) {
+void retire(Drum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// A drum is named only by its kit's rows in the table: one the table does not name leaves it as it is
-	republish_without(drum, deluge::model::published_tracks_name(drum));
+	republish_without(drum, TableRepublish::IfNamed);
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
-		auto* d = static_cast<SoundDrum*>(p);
-		checkLetGoBeforeDestroy(nullptr, d);
+		auto* d = static_cast<Drum*>(p);
+		if (d->type == DrumType::SOUND) {
+			checkLetGoBeforeDestroy(nullptr, static_cast<SoundDrum*>(d));
+		}
 		void* memory = dynamic_cast<void*>(d);
-		d->~SoundDrum();
+		d->~Drum();
 		delugeDealloc(memory);
 	});
 }
@@ -2465,6 +2542,9 @@ void retire(Clip* clip) {
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
+	if (currentSong != nullptr && clip->type == ClipType::INSTRUMENT) {
+		currentSong->live.rows.gone(*static_cast<InstrumentClip*>(clip)); // no batch names it once it is handed over
+	}
 	republish_without(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {
 		auto* c = static_cast<Clip*>(p);
@@ -2494,7 +2574,7 @@ void retire(Song* song) {
 #endif
 	handOver(RetireRequest{.song = song}, song, [](void* p) {
 		auto* s = static_cast<Song*>(p);
-		for (Output* first : {s->live.media.first_output, s->live.parked.parked().head()}) {
+		for (Output* first : {s->live.media.first_output.head(), s->live.parked.parked().head()}) {
 			for (Output* output = first; output != nullptr; output = output->next) {
 				checkLetGoBeforeDestroy(output, nullptr);
 			}
@@ -2559,6 +2639,10 @@ void reclaimRetired() {
 
 std::size_t retireViolations() {
 	return retireViolations_;
+}
+
+std::size_t retireHandovers() {
+	return retireHandovers_;
 }
 
 #ifdef DELUGE_HOST

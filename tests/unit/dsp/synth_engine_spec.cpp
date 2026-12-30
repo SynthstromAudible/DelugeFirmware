@@ -9,11 +9,8 @@
 // contracts alone, and a voice whose sound changes mode while it sounds.
 
 #include "modulation/params/param.h"
-#include "synth/engines/engine.h"
-#include "synth/sources/source.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
+#include "synth/sources/backend.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
@@ -31,8 +28,13 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.synth.engine;
+import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+
+using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;
 
 namespace {

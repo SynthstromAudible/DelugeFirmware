@@ -54,11 +54,11 @@
 #include "project/param_node.h"
 #include "project/song.h"
 #include "project/while_recording.h"
-#include "synth/modulation/cable.h"
 #include "util/notify.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.instruments.classic.patch;
 
 namespace deluge::model {
 
@@ -114,7 +114,7 @@ std::optional<uint8_t> route_polarity(const ::Song& song, const project::ParamAd
 		return std::nullopt;
 	}
 	PatchSource source{};
-	synth::CableTarget target{0};
+	instruments::classic::patch::CableTarget target{0};
 	PatchCableSet::dissectParamId(bridge::cableWordOf(at.id), &target, &source);
 	return std::to_underlying(PatchCable::getDefaultPolarity(source));
 }

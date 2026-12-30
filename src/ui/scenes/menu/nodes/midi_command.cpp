@@ -20,7 +20,6 @@
 
 #include "ui/scenes/menu/nodes/midi_command.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
@@ -46,17 +45,18 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-using deluge::l10n::String;
 using deluge::project::kFirstCcChannel;
 using deluge::project::kFirstProgramChangeChannel;
+using deluge::ui::l10n::TextId;
 
-/// @brief `l10n::get(id)` through the profile's own table.
-std::string_view text_of(String id, deluge::ui::shell::TextScratch& scratch) {
+/// @brief `l10n::c_str(id)` through the profile's own table.
+std::string_view text_of(TextId id, deluge::ui::shell::TextScratch& scratch) {
 	return deluge_profile().text_or_digits(sid(id), scratch);
 }
 
@@ -67,7 +67,7 @@ deluge::ui::views::oled::MenuMidiCommand MidiCommandItem::present(const MenuCont
 	const Node* node = state.depth < kMenuDepth ? state.path[state.depth] : nullptr;
 	deluge::ui::views::oled::MenuMidiCommand m{
 	    .title = node != nullptr ? deluge_profile().text_or_digits(node->title, text.title) : std::string_view{},
-	    .unassigned = text_of(String::STRING_FOR_COMMAND_UNASSIGNED, text.unassigned)};
+	    .unassigned = text_of(TextId::CommandUnassigned, text.unassigned)};
 
 	// A context with no MIDI devices port has no binding to show: the command reads as unassigned.
 	std::optional<bind::LearnedBinding> command =
@@ -78,8 +78,7 @@ deluge::ui::views::oled::MenuMidiCommand MidiCommandItem::present(const MenuCont
 	m.assigned = true;
 
 	// Row 0: the display name of the device the binding names, or "ANY MIDI DEVICE" for a binding with none.
-	m.device = command->device ? ctx.ports.midi->name(*command->device)
-	                           : text_of(String::STRING_FOR_ANY_MIDI_DEVICE, text.device);
+	m.device = command->device ? ctx.ports.midi->name(*command->device) : text_of(TextId::AnyMidiDevice, text.device);
 
 	// Row 1: the channel or MPE zone. The "great CC channel hack" is that `channel_or_zone` carries the message type in
 	// its high range (`kFirstCcChannel`, `kFirstProgramChangeChannel` -- `project/midi_command.h`), so the printed
@@ -98,13 +97,13 @@ deluge::ui::views::oled::MenuMidiCommand MidiCommandItem::present(const MenuCont
 		band = kFirstCcChannel;
 	}
 	if (channel == project::kMidiChannelLowerZone) {
-		m.channel = text_of(String::STRING_FOR_MPE_LOWER_ZONE, text.channel);
+		m.channel = text_of(TextId::MpeLowerZone, text.channel);
 	}
 	else if (channel == project::kMidiChannelUpperZone) {
-		m.channel = text_of(String::STRING_FOR_MPE_UPPER_ZONE, text.channel);
+		m.channel = text_of(TextId::MpeUpperZone, text.channel);
 	}
 	else {
-		m.channel = text_of(String::STRING_FOR_CHANNEL, text.channel);
+		m.channel = text_of(TextId::Channel, text.channel);
 		m.channel_number = channel + 1 - band;
 	}
 
@@ -179,7 +178,7 @@ bool MidiCommandItem::learn_program_change(const MenuContext& ctx, deluge::midi:
 	// a program change cannot drive -- it is a momentary hold, and a PC has no off half -- so legacy refuses it with a
 	// popup; the menu still uses the message, as `SoundEditor::pcReceivedForMidiLearn` does.
 	if (command_ == deluge::project::GlobalCommand::FILL) {
-		deluge::base::notify::notice_string(sid(String::STRING_FOR_CANT_LEARN_PC));
+		deluge::base::notify::notice_string(sid(TextId::CantLearnPc));
 		return false;
 	}
 	return learn_note_on(ctx, device, channel + kFirstProgramChangeChannel, program);

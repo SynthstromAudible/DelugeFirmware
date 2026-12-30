@@ -7,10 +7,12 @@
 #include "ui/shell/profile.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
+
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::services {
 
@@ -113,8 +115,7 @@ bool ClipLaunch::section_pad(uint8_t section, project::ClipAddress clip, bool on
 		}
 		if (ctx.shift) {
 			if (!launch->cycle_clip_section(clip)) {
-				(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(
-				                                     deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)),
+				(void)base::notify::notice_popup(std::to_underlying(deluge::ui::l10n::TextId::RecordingToArrangement),
 				                                 0, false);
 			}
 			return true;
@@ -145,7 +146,7 @@ void ClipLaunch::show_repeats() const {
 	const std::string text = repeats == -2   ? std::string{"Launch \nexclusively"}
 	                         : repeats == -1 ? std::string{"Launch non-\nexclusively"}
 	                         : repeats == 0  ? std::string{"Repeats: infinite"}
-	                                         : "Repeats: " + std::to_string(repeats);
+	                                         : "Repeats: " + deluge::base::text::int_text(repeats);
 	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = facts.grid_layout()};
 	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
 	std::copy_n(text.data(), len, n.text);

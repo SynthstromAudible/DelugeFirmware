@@ -13,7 +13,6 @@
 #include "project/song.h"
 #include "project/structure_codec.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"
@@ -35,6 +34,8 @@ import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;
@@ -260,15 +261,15 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("encodes a clip's name, direction and values and decodes them back", _ {
 		DocClip clip;
-		clip.name = "VERSE";
-		clip.sequence_direction = SequenceDirection::PINGPONG;
-		clip.values.midi_bank = 3;
-		clip.values.bend_range = 12;
+		clip.fields.name = "VERSE";
+		clip.fields.sequence_direction = SequenceDirection::PINGPONG;
+		clip.fields.values.midi_bank = 3;
+		clip.fields.values.bend_range = 12;
 		DocClip back;
 		expect(decode(encode(clip), back).has_value()).to_be_true();
-		expect(back.name).to_equal(std::string{"VERSE"});
-		expect(back.sequence_direction).to_equal(SequenceDirection::PINGPONG);
-		expect(back.values).to_equal(clip.values);
+		expect(back.fields.name).to_equal(std::string{"VERSE"});
+		expect(back.fields.sequence_direction).to_equal(SequenceDirection::PINGPONG);
+		expect(back.fields.values).to_equal(clip.fields.values);
 	});
 
 	it("round-trips a clip's arp and a kit row's arp through their records", _ {
@@ -314,7 +315,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		expect(holds_setting(song, arp, "arpeggiator/rate")).to_be_false();
 		expect(write_setting(song, arp, "arpeggiator/rate", Value::make_text("12"))).to_be_true();
 		expect(holds_setting(song, arp, "arpeggiator/rate")).to_be_true();
-		expect(host_value(*song.clip_structure.find(7)->values.arp, "arpeggiator/rate")).to_equal(std::optional<int32_t>{12});
+		expect(host_value(*song.clip_structure.find(7)->fields.values.arp, "arpeggiator/rate")).to_equal(std::optional<int32_t>{12});
 	});
 
 	it("encodes an arp's record and decodes it back, absolute and relative to a tick magnitude", _ {
@@ -375,8 +376,8 @@ describe setting_groups_owners("the owner setting groups", $ {
 		arp.set("numOctaves", Value::make_text("3"));
 		clipElement.set("arpeggiator", arp);
 		expect(decode(clipElement, clip).has_value()).to_be_true();
-		expect(clip.values.arp.has_value()).to_be_true();
-		expect(static_cast<int>(clip.values.arp->num_octaves)).to_equal(3);
+		expect(clip.fields.values.arp.has_value()).to_be_true();
+		expect(static_cast<int>(clip.fields.values.arp->num_octaves)).to_equal(3);
 	});
 
 	it("round-trips the audio clip group through a clip's descriptor", _ {

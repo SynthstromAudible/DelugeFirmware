@@ -1,14 +1,12 @@
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
+#include "project/note.h"
 #include "project/note_probability.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/report.h"
-#include "serialization/value.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
-#include "support/printers/doc_note_printer.h"
+#include "support/printers/note_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
@@ -20,6 +18,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
@@ -34,23 +35,24 @@ inline constexpr sch::Schema<DocNoteRow> kRowSchema{&kNoteRowDesc};
 DocNoteRow row_with_notes() {
 	DocNoteRow row;
 	row.y = 60;
-	row.notes = {
-	    {.pos = 0, .length = 24, .velocity = 100, .probability = 20, .iterance = 0, .fill = 0, .lift = 64},
+	const std::vector<Note> notes{
+	    {.pos = 0, .length = 24, .velocity = 100, .probability = 20, .iterance = {}, .fill = 0, .lift = 64},
 	    {.pos = 24,
 		 .length = 12,
 		 .velocity = 90,
 		 .probability = kFollowPreviousProbability | 10,
-		 .iterance = 0,
+		 .iterance = {},
 		 .fill = 1,
 		 .lift = 70},
 	    {.pos = 48,
 		 .length = 6,
 		 .velocity = 1,
 		 .probability = 5,
-		 .iterance = Iterance{.divisor = 4, .steps = 0b1010}.packed(),
+		 .iterance = Iterance{.divisor = 4, .steps = 0b1010},
 		 .fill = 2,
 		 .lift = 127},
 	};
+	(void)row.notes.assign(notes);
 	return row;
 }
 

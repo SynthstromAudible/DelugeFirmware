@@ -4,7 +4,6 @@
 /// @brief A param element (`soundParams`, `defaultParams`, `kitParams`, `songParams`, an audio clip's `params`, a MIDI
 /// clip's `midiParams`, `expressionData`) read into a store, with the names its owner's plugin publishes.
 
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "project/automation_codec.h"
@@ -12,10 +11,11 @@
 #include "project/baselines.h"
 #include "project/controller_mapping.h" // CodecPlugins
 #include "project/param_automation.h"
-#include "serialization/firmware_version.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 
@@ -24,7 +24,7 @@ struct ParamRead {
 	/// The plugin whose names the element's engine params have; null: none (a MIDI or CV clip's store).
 	const plugin::ParamNaming* naming{nullptr};
 	/// The arp the element's arp attributes belong to; none: they are dropped.
-	std::optional<arp::Owner> arp;
+	std::optional<note_devices::arp::params::Owner> arp;
 	/// The automation bound in ticks: no node at or past it is read (0: none at all).
 	int32_t up_to{0};
 	/// The plugins, whose instrument codec reads a sound's cable depths; null: its cables are passed over.
@@ -70,9 +70,9 @@ struct ParamRead {
 /// @param loop_length The clip's loop length, which X's nodes are re-placed within.
 /// @param store       Read into.
 /// @return Nothing, or OUT_OF_MEMORY.
-[[nodiscard]] std::expected<void, AutomationError> decode_midi_params(const serialization::Value& midiParams,
-                                                                      const FirmwareVersion& firmware, int32_t up_to,
-                                                                      int32_t loop_length, DocParamManager& store);
+[[nodiscard]] std::expected<void, AutomationError>
+decode_midi_params(const serialization::Value& midiParams, const serialization::version::FirmwareVersion& firmware,
+                   int32_t up_to, int32_t loop_length, DocParamManager& store);
 
 /// @brief A pre-V2.0 MIDI clip's CC lanes made to interpolate as V2.0 does (CCs interpolated before it): each CC
 /// lane of @p ccs below the expression keys (120 on), in CC order, re-placed within @p clip_length.
@@ -119,8 +119,8 @@ void read_baseline_tag(std::string_view tag, const serialization::Value& map, co
 
 /// @brief The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of
 /// #5425's, whose lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
-inline constexpr FirmwareVersion kUpstreamLayersFirmware =
-    FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
+inline constexpr serialization::version::FirmwareVersion kUpstreamLayersFirmware =
+    serialization::version::FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
 
 /// @brief Whether a song saving our layers lets a clip play the routes it lacks at its owner's baselines: from
 /// `paramLayers` 2. A song saved before played such a clip without them, so its load pins them.

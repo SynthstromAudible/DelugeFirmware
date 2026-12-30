@@ -2,13 +2,14 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
 
 #include <cstdlib>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
 
 using namespace deluge::instruments::classic;
 using deluge::effects::HpfMode;
@@ -21,7 +22,7 @@ SoundState settled(const char* xml, const char* firmware) {
 	const auto root = deluge::serialization::parse_xml(xml);
 	SoundState state;
 	(void)decode(*root->find("sound"), state, {.input_tick_magnitude = 1});
-	settle_as_written(state, FirmwareVersion::parse(firmware));
+	settle_as_written(state, deluge::serialization::version::FirmwareVersion::parse(firmware));
 	return state;
 }
 

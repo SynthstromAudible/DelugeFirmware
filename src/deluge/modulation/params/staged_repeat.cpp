@@ -21,7 +21,9 @@
 #include "base/function_ref.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
@@ -35,6 +37,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "project/edit_guard.h"
 #include "project/param_edit.h"
 
 import std.compat;
@@ -103,7 +106,7 @@ auto rowWalk(NoteRow& row, ModelStackWithNoteRow* rowStack, ModelStackWithNoteRo
 	return [&row, rowStack, otherRowStack](int32_t offset, ManagerVisit visit) {
 		(void)rowStack;
 		NoteRow* otherRow = otherRowStack->getNoteRow();
-		const int32_t otherLength = otherRow->loopLengthIfIndependent();
+		const int32_t otherLength = otherRow->heard_loop_length();
 		if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
 		    && otherRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			visit(row.paramManager, otherRow->paramManager,
@@ -166,7 +169,7 @@ void catchUp(Song& song, InstrumentClip& take) {
 		take.forEachRowWithOwnLength(
 		    stacks.take, stacks.source,
 		    [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
-			    const int32_t otherLength = otherRow->getNoteRow()->loopLengthIfIndependent();
+			    const int32_t otherLength = otherRow->getNoteRow()->heard_loop_length();
 			    TakeRepeats& r = row.repeats;
 			    drain(r, [&] {
 				    appendRepeat(r.inModel, r.paramLength, rowWalk(row, thisRow, otherRow));
@@ -277,6 +280,62 @@ bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 	return true;
 }
 
+/// Keep one repeat of the source row @p otherRow names appended past take row @p row's length, ahead of the render
+/// (model::AheadRepeat): appended once, taken back and appended again when the source's notes, length or direction
+/// changed since, and let go once the render has played into it. On the render (a take's clone, its rows not yet the
+/// model's) the repeat is appended with its source unknown, so the drain appends it again.
+/// A row the append fails on holds no repeat, and its loop end counts it late.
+void keepRowRepeatAhead(NoteRow& row, ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack) {
+	NoteRow& other = *otherModelStack->getNoteRow();
+	const SequenceDirection direction = other.getEffectiveSequenceDirectionMode(otherModelStack);
+	// One edit of the row's notes, the render live: a loop end it reaches meanwhile grows the row past offset, which
+	// the next pass finds as one it played into
+	const project::EditGuard guard{project::ModelEdit::RowRecord};
+	const int32_t offset = thisModelStack->getLoopLength();
+	const int32_t otherLength = otherModelStack->getLoopLength();
+	if (otherLength <= 0) {
+		return;
+	}
+	const int32_t at = row.ahead.at.load(std::memory_order_relaxed);
+	if (at == offset) {
+		if (row.ahead.known && row.ahead.source_length == otherLength && row.ahead.direction == direction
+		    && row.ahead.source == other.notes()) {
+			row.ahead.kept = true;
+			return;
+		}
+		row.take_back_repeat(offset);
+	}
+	else if (at != model::AheadRepeat::kNone) {
+		// The render has played into it: the take holds it now, all but notes it held past the length the render grew
+		// to (the source's length changed since it was appended), which the next repeat replaces
+		row.ahead.clear();
+		const int32_t past = row.notes().first_at_or_after(offset);
+		if (past < std::ssize(row.notes())) {
+			NoteVector& notes = row.write_notes();
+			notes.erase(notes.begin() + past, notes.end());
+		}
+	}
+	const int32_t before = row.notes().first_at_or_after(offset) - 1;
+	const int32_t beforePos = before >= 0 ? row.notes()[before].pos : model::AheadRepeat::kNone;
+	const int32_t beforeLength = before >= 0 ? row.notes()[before].length : 0;
+	const int32_t whichRepeatThisIs =
+	    static_cast<int32_t>(static_cast<uint32_t>(offset) / static_cast<uint32_t>(otherLength));
+	if (row.appendNoteRow(thisModelStack, otherModelStack, offset, whichRepeatThisIs, otherLength) != Error::NONE) {
+		return;
+	}
+	const bool edited = before >= 0 && row.notes()[before].length != beforeLength;
+	row.ahead.edited_pos = edited ? beforePos : model::AheadRepeat::kNone;
+	row.ahead.edited_length = beforeLength;
+	// On the render the source's notes are not shared (that copies their spine): the drain appends the repeat again
+	row.ahead.known = !memory::onRenderTier();
+	row.ahead.source = row.ahead.known ? other.notes().share() : project::NoteSequence{};
+	row.ahead.source_length = otherLength;
+	row.ahead.direction = direction;
+	row.ahead.at.store(offset, std::memory_order_release);
+	row.ahead.kept = true;
+	channel::note_repeat_held();
+}
+
 /// Stage @p take's next repeat, and each of its rows' with its own length, where caught up: one counted and not yet in
 /// the model would be staged at the wrong length, and the next commit catches up.
 void stage(Song& song, InstrumentClip& take) {
@@ -385,6 +444,13 @@ void countRowRepeat(NoteRow& row) {
 	g_repeatsPending.store(true, std::memory_order_release);
 }
 
+void keepNoteRepeatsAhead(Song& song, InstrumentClip& take, InstrumentClip& source) {
+	TakeStacks stacks{song, take, source};
+	constexpr auto keep = &keepRowRepeatAhead;
+	take.forEachRowWithOwnLength(stacks.take, stacks.source, keep, false);
+	take.forEachRowWithOwnLength(stacks.take, stacks.source, keep, true);
+}
+
 void catchUpArrangementTakes(Song& song) {
 	if (!g_repeatsPending.exchange(false, std::memory_order_acquire)) {
 		return;
@@ -466,7 +532,7 @@ void appendRepeatIntoTakeCopies(InstrumentClip& take, ModelStackWithTimelineCoun
 
 void appendRepeatIntoRowCopies(NoteRow& row, ModelStackWithNoteRow* rowModelStack,
                                ModelStackWithNoteRow* otherRowModelStack) {
-	const int32_t offset = row.loopLengthIfIndependent() - otherRowModelStack->getNoteRow()->loopLengthIfIndependent();
+	const int32_t offset = row.heard_loop_length() - otherRowModelStack->getNoteRow()->heard_loop_length();
 	appendRepeatIntoCopiesOf(row.repeats.appended.load(std::memory_order_relaxed), offset,
 	                         rowWalk(row, rowModelStack, otherRowModelStack));
 }
@@ -485,7 +551,7 @@ const TakeRepeats* takeRepeatsOf(const deluge::bridge::LaneTarget& lane) {
 		return nullptr;
 	}
 	NoteRow* row = lane.note_row;
-	return row != nullptr && row->loopLengthIfIndependent() != 0 ? &row->repeats : &take.repeats;
+	return row != nullptr && row->heard_loop_length() != 0 ? &row->repeats : &take.repeats;
 }
 
 bool swapStagedRepeat(InstrumentClip& take, ModelStackWithTimelineCounter* thisModelStack,
@@ -498,7 +564,7 @@ bool swapStagedRepeat(InstrumentClip& take, ModelStackWithTimelineCounter* thisM
 
 bool swapStagedRowRepeat(NoteRow& row, ModelStackWithNoteRow* rowModelStack,
                          ModelStackWithNoteRow* otherRowModelStack) {
-	const int32_t offset = row.loopLengthIfIndependent() - otherRowModelStack->getNoteRow()->loopLengthIfIndependent();
+	const int32_t offset = row.heard_loop_length() - otherRowModelStack->getNoteRow()->heard_loop_length();
 	return swapRepeats(row.repeats, offset, rowWalk(row, rowModelStack, otherRowModelStack));
 }
 

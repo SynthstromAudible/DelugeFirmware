@@ -443,7 +443,7 @@ RULES = textwrap.dedent(
     [[rule]]
     name = "legacy-includes-ui"
     files = ["src/deluge/{model,io}/**"]
-    pattern = '^(gui/(?!l10n/)|hid/)'
+    pattern = '^(gui/|hid/)'
     reason = "the model raises notifications"
 
     [[rule]]
@@ -534,14 +534,14 @@ class CountedRules(unittest.TestCase):
     def test_other_families_are_not_counted(self):
         self.repo.plant(
             "src/ui/scenes/menu/planted.cpp",
-            '#include "ui/scenes/bind/settings.h"\n#include "gui/l10n/strings.h"\n#include "ui/widgets/oled/columns.h"\n',
+            '#include "ui/scenes/bind/settings.h"\n#include "ui/l10n/catalog.cppm"\n#include "ui/widgets/oled/columns.h"\n',
         )
         self.assertEqual(self.counts(), {})
 
     def test_braces_expand_in_a_glob(self):
         self.repo.plant(
             "src/deluge/io/midi/planted.cpp",
-            '#include "gui/ui/ui.h"\n#include "gui/l10n/strings.h"\n',
+            '#include "gui/ui/ui.h"\n#include "util/misc.h"\n',
         )
         self.repo.plant("src/deluge/storage/planted.cpp", '#include "gui/ui/ui.h"\n')
         self.assertEqual(
@@ -988,8 +988,12 @@ class RealTable(unittest.TestCase):
         )
 
     def test_the_plugin_api_may_use_the_document_tree_but_not_the_model(self):
+        self.repo.plant(
+            "src/serialization/value.cppm",
+            "export module deluge.serialization.value;\n",
+        )
         self.assertEqual(
-            self.library_found("plugin", '#include "serialization/value.h"\n'), []
+            self.library_found("plugin", "import deluge.serialization.value;\n"), []
         )
         self.assertEqual(
             len(self.library_found("plugin", '#include "project/song.h"\n')),
@@ -1037,7 +1041,7 @@ class RealTable(unittest.TestCase):
         self.assertEqual(
             len(
                 self.library_found(
-                    "host-chains", '#include "instruments/classic/params.h"\n'
+                    "host-chains", "import deluge.instruments.classic.params;\n"
                 )
             ),
             1,

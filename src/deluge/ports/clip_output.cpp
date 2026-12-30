@@ -18,7 +18,6 @@
 #include "playback/mode/playback_mode.h"
 #include "ports/error_code.h"
 #include "processing/sound/sound_instrument.h"
-#include "serialization/value.h"
 #include "storage/load/preset_acquirer.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -28,6 +27,7 @@
 #include "util/outcome.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::ports {
 

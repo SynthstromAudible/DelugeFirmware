@@ -6,11 +6,11 @@
 #include "ui/scenes/keyboard/columns/columns.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 
@@ -21,20 +21,20 @@ namespace {
 /// @brief A chord the chord column offers: what it adds above the played note, and its name.
 struct ColumnChord {
 	std::array<uint8_t, project::kChordColumnNotes> offsets;
-	l10n::String name;
+	l10n::TextId name;
 };
 
 /// @brief Row y plays chord y + 1; chord 0 is none.
 constexpr std::array<ColumnChord, 9> kColumnChords{{
-    {{0, 0, 0, 0}, l10n::String::STRING_FOR_NONE},
-    {{0, 7, 0, 0}, l10n::String::STRING_FOR_FIFTH},
-    {{0, 2, 7, 0}, l10n::String::STRING_FOR_SUS2},
-    {{0, 3, 7, 0}, l10n::String::STRING_FOR_MINOR},
-    {{0, 4, 7, 0}, l10n::String::STRING_FOR_MAJOR},
-    {{0, 5, 7, 0}, l10n::String::STRING_FOR_SUS4},
-    {{0, 3, 7, 10}, l10n::String::STRING_FOR_MINOR7},
-    {{0, 4, 7, 10}, l10n::String::STRING_FOR_DOMINANT7},
-    {{0, 4, 7, 11}, l10n::String::STRING_FOR_MAJOR7},
+    {.offsets = {0, 0, 0, 0}, .name = l10n::TextId::None},
+    {.offsets = {0, 7, 0, 0}, .name = l10n::TextId::Fifth},
+    {.offsets = {0, 2, 7, 0}, .name = l10n::TextId::Sus2},
+    {.offsets = {0, 3, 7, 0}, .name = l10n::TextId::Minor},
+    {.offsets = {0, 4, 7, 0}, .name = l10n::TextId::Major},
+    {.offsets = {0, 5, 7, 0}, .name = l10n::TextId::Sus4},
+    {.offsets = {0, 3, 7, 10}, .name = l10n::TextId::Minor7},
+    {.offsets = {0, 4, 7, 10}, .name = l10n::TextId::Dominant7},
+    {.offsets = {0, 4, 7, 11}, .name = l10n::TextId::Major7},
 }};
 
 void set_active(project::ChordColumnState& s, uint8_t chord) {

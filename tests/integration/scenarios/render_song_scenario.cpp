@@ -63,9 +63,9 @@
 ///   - `RS-STREAM reads=<n>`: card reads while playing, which is the sample data streaming in.
 ///   - `RS-UNDERRUN wait=<n> unassign=<n>`: sample data playback needed and did not have.
 ///   - `RS-DELAY-OFF silenced=<n>`: blocks in which a delay that is OFF had feedback enough to sound and sound coming
-///     in (the delay arena's off_silenced_blocks); the check requires none.
-///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
-///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
+///     in (deluge::effects::off_silenced_blocks); the check requires none.
+///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the host's tape
+///     arena (the check requires none), the regions it holds at the end, and how often the render memory job ran.
 ///   - `RS-REACTIONS lpf=<n> patching=<n> arp_rate=<n> reverb_flag=<n> expression=<n> cc_send=<n>`: the reactions to
 ///     played values' changes, counted by kind whichever path made them; recorded with the render (`reactions`).
 ///   - `RS-PLAYER-READS manager_reads=<n> sound=<n> track=<n> song=<n> tick_automation=<n> tick_step=<n> arp=<n>
@@ -118,6 +118,9 @@
 ///   - `RS-RESULT failures=<n>`.
 
 #include "definitions.h"
+#include "effects/delay.h"
+#include "host/memory/host_memory.h"
+#include "memory/plugin_memory.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/launch_command.h"
@@ -141,11 +144,13 @@
 #include "effects/reverb.h"
 #include "effects/words.h"
 #include "harness/streaming_underrun.h"
+#include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -160,7 +165,6 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/param_ids.h"
@@ -188,7 +192,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
-#include "serialization/value.h"
 #include "storage/load/song_loader.h"
 #include "support/lane_values.h"
 #include "ui/scenes/services/follow.h"
@@ -206,6 +209,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 using deluge::storage::load::songLoader;
 
@@ -593,6 +598,12 @@ void readReverbSwitches() {
 	}
 }
 
+/// @brief The render plays @p knobs from its next block, as the take of the write's settings part makes it play them.
+void play_knobs(const deluge::project::ReverbSettings& knobs) {
+	AudioExcludedSection section;
+	AudioEngine::playReverbSettings(knobs, AudioEngine::reverbSidechainSyncType);
+}
+
 /// Apply @p switched to the current song's reverb as its menu does, at render block @p block.
 void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	// The record written as the menu's SetSetting writes it; the engine takes it below, as the menu's projection does
@@ -607,23 +618,23 @@ void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	}
 	else if (s == "room") {
 		knobs.room_size = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "damping") {
 		knobs.damping = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "width") {
 		knobs.width = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "hpf") {
 		knobs.hpf = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "lpf") {
 		knobs.lpf = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else {
 		return;
@@ -913,7 +924,7 @@ void printOverdub(const char* when) {
 		int32_t notes = 0;
 		if (clip->type == ClipType::INSTRUMENT) {
 			for (const NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-				notes += static_cast<int32_t>(row.notes.size());
+				notes += static_cast<int32_t>(row.notes().size());
 			}
 		}
 		printf("RS-OVERDUB %s clip=%d type=%d pending=%d recording=%d active=%d len=%d notes=%d\n", when, c,
@@ -1155,12 +1166,12 @@ void forEachPairedManager(InstrumentClip& take, InstrumentClip& source, Visit vi
 	const bool kit = take.output->type == OutputType::KIT;
 	for (int32_t r = 0; r < std::ssize(source.noteRows); r++) {
 		NoteRow& sourceRow = source.noteRows[r];
-		if (sourceRow.loopLengthIfIndependent() != 0) {
+		if (sourceRow.heard_loop_length() != 0) {
 			continue;
 		}
 		for (int32_t t = 0; t < std::ssize(take.noteRows); t++) {
 			NoteRow& takeRow = take.noteRows[t];
-			if (kit ? t == r : takeRow.y() == sourceRow.y()) {
+			if (kit ? t == r : takeRow.heard_y() == sourceRow.heard_y()) {
 				visit(takeRow.paramManager, sourceRow.paramManager, r);
 				break;
 			}
@@ -1229,8 +1240,8 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 	}
 	const int32_t r = static_cast<int32_t>(row - &take.noteRows[0]);
 	NoteRow& sourceRow = source->noteRows[r]; // a kit's: the take's rows are its source's, by index
-	const int32_t newLength = row->loopLengthIfIndependent();
-	const int32_t sourceLength = sourceRow.loopLengthIfIndependent();
+	const int32_t newLength = row->heard_loop_length();
+	const int32_t sourceLength = sourceRow.heard_loop_length();
 	checkRepeatPlayed(row->paramManager, sourceRow.paramManager, newLength - sourceLength, newLength, t,
 	                  newLength / sourceLength - 1, r);
 }
@@ -1448,7 +1459,7 @@ void stepLoading() {
 		playingClips++;
 		if (clip->type == ClipType::INSTRUMENT) {
 			for (const NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-				notes += static_cast<int32_t>(std::ssize(row.notes));
+				notes += static_cast<int32_t>(std::ssize(row.notes()));
 			}
 		}
 	}
@@ -1690,6 +1701,12 @@ void report() {
 	if (const std::string writes = deluge::harness::instance_writes_failure("RS"); !writes.empty()) {
 		g_report.fail("INSTANCE-WRITES %s", writes.c_str());
 	}
+	// Each arrangement take's loop end found its next repeat written ahead by the drain (model/channel/take_repeats.h)
+	const uint32_t repeatsLate = deluge::channel::take_repeats_late();
+	printf("RS-TAKE-REPEAT-LATE n=%u\n", static_cast<unsigned>(repeatsLate));
+	if (repeatsLate != 0) {
+		g_report.fail("TAKE-REPEAT-LATE %u loop ends found no repeat ahead", static_cast<unsigned>(repeatsLate));
+	}
 	uint64_t voices[3];
 	for (uint8_t tier = 0; tier < 3; tier++) {
 		voices[tier] = deluge_sim_voice_render_count(tier) - g_voiceBase[tier];
@@ -1843,9 +1860,9 @@ void report() {
 			g_report.fail("TAKE-PLAYED no take grew by a repeat with automation in it");
 		}
 	}
-	printf("RS-DELAY-OFF silenced=%u\n", deluge::model::delayArena().off_silenced_blocks());
-	printf("RS-DELAY-ARENA shortfalls=%u regions=%zu jobs=%u\n", deluge::model::delayArena().shortfalls(),
-	       deluge::model::delayArena().regions(), deluge::model::delayArenaMaintenanceRuns());
+	printf("RS-DELAY-OFF silenced=%u\n", deluge::effects::off_silenced_blocks());
+	const deluge::host::HostMemory::Stats memory = deluge::memory::hostMemory().stats();
+	printf("RS-DELAY-ARENA shortfalls=%u regions=%u jobs=%u\n", memory.shortfalls, memory.regions, memory.runs);
 	printf("RS-CAPTURE frames=%llu stereo=%d\n", static_cast<unsigned long long>(g_captured), g_stereo ? 1 : 0);
 	if (g_wrongWidthTicks != 0) {
 		g_report.fail("CAPTURE %s", g_stereo ? "the app rendered in mono with headphones plugged in"

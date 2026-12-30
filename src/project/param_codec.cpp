@@ -1,6 +1,4 @@
 #include "project/param_codec.h"
-#include "arp/element_names.h"
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/param_naming.h"
@@ -13,12 +11,13 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
-#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.serialization.version;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 namespace {
@@ -34,7 +33,8 @@ constexpr std::size_t kExpressionDimensions = 3;
 constexpr int32_t kModWheelCc = 1;
 /// How far a pre-3.2 pitch bend's nodes are quantised when made to interpolate again.
 constexpr int32_t kBendQuantization = 22;
-constexpr FirmwareVersion kModWheelAsCcSince = FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0});
+constexpr serialization::version::FirmwareVersion kModWheelAsCcSince =
+    serialization::version::FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0});
 /// The flat names an older clip gives its expression dimensions (no flat `pressure` was written).
 constexpr std::array<std::string_view, 3> kFlatExpressionNames{"pitchBend", "yExpression", "channelPressure"};
 
@@ -131,8 +131,9 @@ DocAutoParam* layered_lane(DocParamManager& store, const ParamRead& read, std::s
 		return nullptr;
 	}
 	const auto row =
-	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
-	return row != arp::kParams.end() ? store.arp->find(row->info.id) : nullptr;
+	    std::ranges::find(note_devices::arp::params::kParams, name,
+		                  [](const note_devices::arp::params::Param& param) { return param.info.file_name; });
+	return row != note_devices::arp::params::kParams.end() ? store.arp->find(row->info.id) : nullptr;
 }
 
 } // namespace
@@ -155,9 +156,11 @@ DocParamManager new_store(const ParamRead& read) {
 		}
 	}
 	if (read.arp) {
-		DocParamSet arp{.first = plugin::ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
-		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			set_base(arp.params[i], kUnownedBaseline, arp::default_value(*read.arp, arp::id_at(i)));
+		DocParamSet arp{.first = plugin::ParamId{0},
+		                .params = std::vector<DocAutoParam>(note_devices::arp::params::kParamCount)};
+		for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; ++i) {
+			set_base(arp.params[i], kUnownedBaseline,
+			         note_devices::arp::params::default_value(*read.arp, note_devices::arp::params::id_at(i)));
 		}
 		store.arp = std::move(arp);
 	}
@@ -214,7 +217,8 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 			lane = engine_lane(store, row->id);
 		}
 		else if (store.arp) {
-			if (const plugin::ParamElementName* arp_row = plugin::find_element_name(arp::kElementNames, {}, key)) {
+			if (const plugin::ParamElementName* arp_row =
+			        plugin::find_element_name(note_devices::arp::params::kElementNames, {}, key)) {
 				lane = store.arp->find(arp_row->id);
 			}
 		}
@@ -260,7 +264,10 @@ std::expected<void, AutomationError> decode_expression(const Value& element, int
 	return {};
 }
 
-std::expected<void, AutomationError> decode_midi_params(const Value& midiParams, const FirmwareVersion& firmware,
+// One branch per `cc` form (none, bend, aftertouch, a number by firmware) and per target the value lands on:
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
+                                                        const serialization::version::FirmwareVersion& firmware,
                                                         int32_t up_to, int32_t loop_length, DocParamManager& store) {
 	for (const Value* param : serialization::elements_named(midiParams, "param")) {
 		if (!param->is_map()) {

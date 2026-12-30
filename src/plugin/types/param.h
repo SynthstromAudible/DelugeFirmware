@@ -34,6 +34,9 @@ struct ParamId {
 /// whose stored word is a Q30 depth. A plugin's other ids stay below it.
 inline constexpr uint32_t kCableDepthFlag = 0x4000'0000;
 
+/// @brief Every effect's dry/wet param id: 0 dry, 1 wet, equal-power.
+inline constexpr ParamId kDryWetParam{0xFFFF};
+
 /// @brief Whether a param can take a different value in each voice, or has one value for the whole instance.
 enum class ParamScope : uint8_t { PerVoice, PerSound };
 

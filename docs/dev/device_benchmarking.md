@@ -17,10 +17,13 @@ for and since when. A second run is refused with exit code 75 and the holder's n
 connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A holder that dies, or goes
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
-**What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
+**What comes over RTT.** deluge-sdk's event emitter (`deluge-events-emit`) owns the image's RTT block: up 0 carries
+the event stream, up 1 text (the HAL's fault reports), and down 0 takes the host's lines (level commands; the rig
+harness's gestures). J-Link's RTT telnet port, which `deluge_jlink.py` reads, serves up 0 only: after a fault, read up
+1 with `tools/openocd_rtt.py ELF --channel 1` (it reads RTT over OpenOCD without halting the core). The device writes one binary event stream on up 0: framed records the image's
 `.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
-backtraces ([contracts.md](contracts.md)). `tools/deluge-events` decodes it
-against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
+backtraces ([contracts.md](contracts.md)). `tools/deluge-events` (deluge-sdk's `deluge-events-tool`, at the SDK pin)
+decodes it against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats), and `dbt debug-view` shows it live ("Watching the stream", below); the capture links
 (`deluge_jlink.py`, `rig_session.py`, and the tools that run them) read through it. `deluge_jlink.py --save-stream
 FILE` keeps the stream for decoding later. An image without the build-id note, built before the stream, is read as
 plain text. `deluge_run.py` (probe-rs) only loads and launches: it reads no RTT.
@@ -300,6 +303,21 @@ then says how much of the time ran after a gap. Trace a narrower `--range` (the 
 for the stacks to hold; `--function NAME` without `--profile` gives per-instruction timing of one
 function instead.
 
+**Watching the stream: `dbt debug-view`.** `./dbt debug-view` builds the device dev image (`relwithdebinfo`, or the
+configuration named; `--file ELF` for one already built), loads it on the rig over J-Link (`--jlink SELECT` for
+another probe, `--usb` for a unit in dev mode on this machine, `--no-upload` to attach to what runs, decoding with the
+ELF built last or `--file`'s, which must be the running image's) and opens
+deluge-sdk's debug view (`cargo deluge view`, from the SDK at the pin; its README in `tools/cargo-deluge` says what the
+page shows). The page has the log with its query box; the spans, counters and stats on one timeline; each channel's
+level, sent to the device, which confirms it; a fault's backtrace with what the halted core's ring still held; and a
+Perfetto export of what it shows. The view records the stream into `build/view-captures/`; `cargo deluge view --open
+<capture>`, run in a deluge-sdk checkout (or with cargo-deluge installed), replays one with no device. Against the rig
+(a probe selected by `IP=`) it holds the rig's lock while it runs (`--wait` waits for it); restart
+the rig first if a previous session wedged the probe (`tools/rig.py restart`), and park it after (`tools/rig.py
+park`). After `--` go the view's page options: `--no-open` prints the page's URL instead of opening a browser, `--http-port`
+and `--host` choose where the page is served; the task refuses there the options it sets itself. The
+capture links (`deluge_jlink.py`, `rig_session.py`) stay the tools' and the benches' way in.
+
 What the trace, the PMU and the L2 cache's counters can each see, how they connect on the chip, and how to combine
 them for a cache question: [debug_and_trace.md](debug_and_trace.md).
 
@@ -320,24 +338,24 @@ The channels:
 | `audio_detail` | each output (`output {name}`), track chain (`track chain`) and sound's effects (`sound fx`) |
 | `ui` | the pad pass (`grid`) and the OLED pass (`oled`) that draw |
 
-The platform's Rust code has the same sites through the `dlog` crate (`src/base/dlog/README.md`): log lines, closure
-spans, instrumented futures, counters and stats, on its own channels (a channel of the same name in C++ is the same
-channel):
+The platform's Rust code has the same sites through deluge-sdk's `dlog` crate (its `crates/dlog/README.md`): log lines,
+closure spans, instrumented futures, counters and stats, on its own channels (a channel of the same name in C++ is the
+same channel), and the emitter's two, `tasks` and `rust`:
 
 | channel | what it marks |
 | --- | --- |
 | `audio` | each render of the drive (`render`), around the app's block |
 | `audio_timing` | stats only: the render's time and queue, the render task's wake lateness, the drive's overruns, the USB audio streams (see "Audio timing") |
-| `storage` | the streaming fill: each pop (`pop`), and each chunk (`chunk`) with its `begin`, `read` (an instrumented future: a slice per poll) and `finish` |
+| `storage` | the streaming fill: each pop (`pop`), and each chunk (`chunk`) with its `begin`, `read` (an instrumented future: a slice per poll) and `finish`; the audio loader's slow opens (`LOADER-OPEN`) |
 | `usb` | the USB0 interrupt handler (`interrupt`) |
 | `platform` | the gate timer's handler (`gate timer`) |
-| `tasks` | the Embassy executors' task frames (see below); off until raised |
-| `rust` | the `log` crate's calls, and the dlog sites that keep that name |
+| `tasks` | the emitter's: the Embassy executors' task frames (see below); off until raised |
+| `rust` | the emitter's: the `log` crate's calls |
 
 **Interrupts get tracks at the trace floor.** A span inside an interrupt handler is on that interrupt's own track, `irq <n>`, not the
 tier it interrupted. Each GIC interrupt the platform registers takes a context id from 16 (at most 112), and the stream
 names them (`IRQ_SLOT` frames at boot and at each heartbeat, so a capture that starts late still learns them). The
-audio and storage executors' SGIs take none: their work is their tiers'. The hook that tells the platform an interrupt
+audio and storage executors' SGIs take none: their work is their tiers'. The hook that tells the emitter an interrupt
 was entered is the HAL's `trace` feature (`rza1-hal`), which the trace floor turns on: below it no interrupt pays for
 the lookup, and there are no spans to place.
 
@@ -365,7 +383,7 @@ Capture with the channels at trace, then write the trace:
 tools/bench_image.py --out .superpowers/profile.elf   # the stream bench, at DELUGE_LOG_FLOOR=trace
 python3 tools/deluge_jlink.py .superpowers/profile.elf --select IP=pi-top --timeout 120 --quiet \
     --level audio=trace --level ui=trace --save-stream play.stream --until-event STREAM-BENCH-DONE
-cargo run -q --release -p deluge-events -- --elf .superpowers/profile.elf --perfetto play.pftrace play.stream
+cargo run -q --release -p deluge-events-cli -- --elf .superpowers/profile.elf --perfetto play.pftrace play.stream
 ```
 
 and open `play.pftrace` at ui.perfetto.dev. Each execution context is a track: `audio` (the audio tier),
@@ -473,7 +491,7 @@ cold. The list also times `fp::Ladder` in both flavours as a processor over the 
 which every lane's `fp::Drift` reconfigures its whole chain at the start of each block, inside the timed region. The
 figures are in `docs/dev/a9_dsp_performance.md`.
 
-The `wfm` list times the Wavetable FM stage (`synth::fp::WfmStage::render_block`) for six recipes: `additive` (six
+The `wfm` list times the Wavetable FM stage (`audio::pool::WfmStage::render_block`) for six recipes: `additive` (six
 operators heard, no cells, 1×), `stack` (a chain into operator 6), `fb2` (a two-operator loop and a chain of four),
 `fb_all` (all six in a loop), `posfb` (position feedback on two wavetable operators) and `posmod` (four sines moving
 two wavetable carriers' positions); each under the split schedule at 1, 2 and 4 parts (`_split_N`) and under the
@@ -496,27 +514,28 @@ the `float_warp` list's `fp_warp_wt_*` (`Shape::WAVETABLE`) and `fp_warp_wt2d_*`
 from the list's synthetic source. T0's layout probe that the list first held is retired; its figures stay in
 `docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
-The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
-parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
+The `float_pool` list times the float voice slice's BLEP voice through `audio::pool::VoicePool`: held at 1, 2, 3, 4, 5
+and 8 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
 between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three
 edges), against the slice's held voice in Mono and Poly4. The pool writes every part's block values inside the timed
 region. Steady cases are per voice-sample, the churn case per pool-sample.
 
 The `float_pool_warp` list times the warp voice (a saw with FM phase from a triangle and a fold, through the same SVF
-and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two SUPER sounds
-(seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. Its `fp_pool_warp_wt*`
-cases put osc 1 on a wavetable shape (each class at its costliest recipe: the flat and 2D shapes with a dry blend
-and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), each at 1, 2 and 4 parts; the list no longer fits one image whole, and runs as
-`DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt` and `DELUGE_DSP_BENCH_SKIP=fp_pool_warp_wt`. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
-`BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
-(`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables), are in
-`docs/dev/a9_dsp_performance.md`.
+and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two
+SUPER sounds (seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. Its
+`fp_pool_warp_wt*` cases put osc 1 on a wavetable shape (each class at its costliest recipe: the flat and 2D shapes with
+a dry blend and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), each at 1, 2 and 4 parts; the
+list no longer fits one image whole, and runs as `DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt` and
+`DELUGE_DSP_BENCH_SKIP=fp_pool_warp_wt`. It is its own list so its image does not also carry the BLEP pool. The image
+prints the two band builds' `BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
+(`audio::pool::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables),
+are in `docs/dev/a9_dsp_performance.md`.
 
 The `float_pool_stages` list times the warp row's voice through the pool with the tone stages (`WarpToneChain`: the
 warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 parts on today's chain (`fp_pool_warp_N`,
 `WarpVoiceChain`) and on the tone chain at None and SvfAmp (`fp_tone_plain_N`), the LPG followed and struck
 (`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SvfAmp (`fp_tone_<kind>_N`), per voice-sample. The first
-two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
+two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `audio::pool::tone_costs`
 books. Each shaper case runs its kind in the layout `kShaperSampleLaned` chose for its width (today sample lanes at 1 and
 2 parts, voice lanes at 4), so `fp_tone_<kind>_N` less `fp_tone_plain_N`, times N, is that width's entry in the chosen
 layout's table: `kToneShaperSampleCosts` at 1 and 2 parts, `kToneShaperCosts` (voice lanes) at 4. The other layout's
@@ -536,7 +555,7 @@ did. The 155 cases run whole in one capture, or in batches of one kind and tempe
 `DELUGE_DSP_BENCH_ONLY=sl_cold_` with the other kinds' `sl_cold_<kind>_` in `DELUGE_DSP_BENCH_SKIP`, so
 `sl_cold_sweep` comes along). `tools/sample_lanes_breakover.py batches` prints each batch's build and run commands (one --out per
 batch); `table` and `choice` read the runs and print the table and the cheaper layout per kind and width, which
-`synth::fp::kShaperSampleLaned` records.
+`audio::pool::kShaperSampleLaned` records.
 
 The `look_ahead` list measures look-ahead's breakover: whether a part alone in a Mono bank renders faster with its
 fused tail stepped four samples at a time in closed form (the SvfAmp path's SVF and envelope) than stepped exactly. It
@@ -548,7 +567,7 @@ the Poly2 and Poly4 banks' `fp_pool_blep_N` and `fp_tone_plain_N`. It runs in th
 `la_warm_`, `la_cold_` and `la_split_`); `tools/sample_lanes_breakover.py look-ahead-batches` prints their commands, and
 `look-ahead` reads every round's runs and prints the table (each case the mean over the rounds ± half their spread), the
 decision per voice (on where the cold ahead mean is cheaper) and the
-comment line that goes beside a chain's `synth::fp::kChainLooksAhead` switch.
+comment line that goes beside a chain's `audio::pool::kChainLooksAhead` switch.
 
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind

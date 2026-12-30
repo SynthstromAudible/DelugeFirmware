@@ -26,10 +26,10 @@
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "util/notify.h"
 import std.compat;
+import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace deluge::bridge {
 
@@ -109,9 +109,12 @@ void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCab
 	const std::vector<deluge::instruments::classic::CableState>& cables = decoded.cables;
 	set.truncateCables(0);
 	for (const deluge::instruments::classic::CableState& state : cables) {
-		const deluge::synth::CableTarget target = deluge::synth::CableTarget{cableWordOf(state.depth())}.modulated();
+		const deluge::instruments::classic::patch::CableTarget target =
+		    deluge::instruments::classic::patch::CableTarget{cableWordOf(state.depth())}.modulated();
 		PatchCable* added =
-		    set.appendCable({state.source, {target.word}, static_cast<deluge::synth::CablePolarity>(state.polarity)});
+		    set.appendCable({state.source,
+			                 {target.word},
+			                 static_cast<deluge::instruments::classic::patch::CablePolarity>(state.polarity)});
 		if (added == nullptr) {
 			break; // out of memory, or at kMaxNumPatchCables: keep the cables read so far
 		}

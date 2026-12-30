@@ -24,11 +24,10 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/limits.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 
@@ -47,7 +46,7 @@ struct RangeState {
 };
 
 /// @brief A record range from the file's layout.
-[[nodiscard]] inline synth::SourceRange source_range_of(const RangeState& r) {
+[[nodiscard]] inline state::SourceRange source_range_of(const RangeState& r) {
 	return {
 	    .top_note = r.top_note,
 	    .file_path = r.file_path,
@@ -56,7 +55,7 @@ struct RangeState {
 }
 
 /// @brief A record range in the file's layout.
-[[nodiscard]] inline RangeState range_state_of(const synth::SourceRange& r) {
+[[nodiscard]] inline RangeState range_state_of(const state::SourceRange& r) {
 	return {.top_note = r.top_note,
 	        .file_path = r.file_path,
 	        .start_pos = r.zone.start,
@@ -112,7 +111,7 @@ struct FlatSoundState {
 	std::array<LFOType, 4> lfo_wave_type{LFOType::Triangle, LFOType::Triangle, LFOType::Triangle, LFOType::Triangle};
 	std::array<plugin::SyncType, 4> lfo_sync_type{};
 	std::array<plugin::SyncLevel, 4> lfo_sync_level{};
-	std::array<synth::EnvelopeState, synth::kNumEnvelopes>
+	std::array<state::EnvelopeState, types::kNumEnvelopes>
 	    envelopes{};                       ///< each envelope's mode, curve and follow input
 	deluge::effects::EffectStates effects; ///< the sound's own effects' settings
 	std::array<SourceState, kSourceCount> sources;

@@ -31,6 +31,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -62,6 +63,7 @@
 #include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
@@ -73,6 +75,7 @@
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_store_handle.h"
+#include "model/project_bridge/row_access.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
@@ -81,6 +84,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
+#include "model/song/settings_publication.h"
 #include "model/song/track_reconciler.h"
 #include "model/song/track_state.h"
 #include "model/timeline_counter.h"
@@ -142,7 +146,6 @@
 #include "project/while_recording.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -158,6 +161,7 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
+#include "util/render_model_writes.h"
 
 #include <cstring>
 #include <etl/string.h>
@@ -168,6 +172,7 @@ import deluge.base.text.number_format;
 import deluge.base.text.hex;
 import deluge.base.text.ascii;
 import deluge.dsp.core;
+import deluge.serialization.value;
 
 extern "C" {}
 
@@ -259,7 +264,7 @@ namespace {
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
 	auto& song = *static_cast<Song*>(context);
-	for (Output* const first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (Output* const first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;
@@ -281,6 +286,8 @@ Song::Song() {
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	deluge::bridge::install_lane_access(*this);
+	deluge::bridge::install_row_access(*this);
+	deluge::model::install_row_publishing(*this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
@@ -425,7 +432,7 @@ Song::~Song() {
 	// Free all ParamManagers which are backed up
 	deleteAllBackedUpParamManagers();
 
-	deleteAllOutputs(&live.media.first_output);
+	deleteAllOutputs(live.media.first_output.link());
 	live.parked.let_go_all(*this);
 }
 
@@ -950,7 +957,23 @@ bool Song::areAllClipsInSectionPlaying(int32_t section) {
 	return true;
 }
 
+const deluge::project::SongSettings& Song::settings() const {
+	if (deluge::note_settings_record_read()) [[unlikely]] {
+		return deluge::model::played_settings_record(*this);
+	}
+	return *project.settings.get();
+}
+
+const deluge::project::SongSettings& Song::settings_as_played() const {
+	return deluge::memory::onRenderTier() ? deluge::model::played_settings_record(*this) : *project.settings.get();
+}
+
 uint32_t Song::getInputTickScale() {
+	if (deluge::memory::onRenderTier()) {
+		if (const deluge::model::SettingsPart* part = deluge::model::played_settings(*this); part != nullptr) {
+			return part->input_tick_scale;
+		}
+	}
 	if (!live.sync_scaling_clip) {
 		return 3;
 	}
@@ -959,6 +982,15 @@ uint32_t Song::getInputTickScale() {
 		inputTickScale >>= 1;
 	}
 	return inputTickScale;
+}
+
+std::optional<uint32_t> Song::sync_scaling_clip_id() const {
+	if (deluge::memory::onRenderTier()) {
+		if (const deluge::model::SettingsPart* part = deluge::model::played_settings(*this); part != nullptr) {
+			return part->sync_clip_id;
+		}
+	}
+	return live.sync_scaling_clip != nullptr ? std::optional<uint32_t>{live.sync_scaling_clip->id()} : std::nullopt;
 }
 
 Clip* Song::getSyncScalingClip() {
@@ -973,7 +1005,8 @@ void Song::seedBendRangesFromEngine(Clip& clip) {
 	}
 	auto& instrumentClip = static_cast<InstrumentClip&>(clip);
 	if (const ExpressionParamSet* expression = instrumentClip.paramManager.getExpressionParamSet()) {
-		auto& values = instrumentClip.docClip_->values;
+		// A load's seed: no step holds it (as the rows' seed below)
+		auto& values = instrumentClip.docClip_->fields.values;
 		values.bend_range = values.bend_range.value_or(expression->bendRange(BEND_RANGE_MAIN));
 		values.bend_range_mpe = values.bend_range_mpe.value_or(expression->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
@@ -1062,6 +1095,7 @@ void Song::writeSettings(const deluge::project::SongSettings& after) {
 	if (after == settings()) {
 		return;
 	}
+	deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::SongSettingsRecord);
 	const deluge::project::Shared<deluge::project::SongSettings> before = project.settings.version();
 	*project.settings.write() = after;
 	deluge::bridge::project_song_settings(*this, *before);
@@ -2024,7 +2058,7 @@ unknownTag:
 
 			else if (!strcmp(tagName, "instruments")) {
 				reader.match('[');
-				Output** lastPointer = &live.media.first_output;
+				Output** lastPointer = live.media.first_output.link();
 				while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) {
 
 					void* memory;
@@ -2861,7 +2895,7 @@ void Song::setSwingAmount(int8_t amount) {
 }
 
 bool Song::hasAnySwing() {
-	return settings().groove.hasSwing();
+	return settings_as_played().groove.hasSwing(); // the render's tick asks
 }
 
 void Song::resyncLFOs(bool reset_state) {
@@ -3614,7 +3648,7 @@ void Song::addOutput(Output* output, bool atStart) {
 
 	if (readingFromFile_) {
 		// The read lists its outputs as its file names them: its records' tracks are seeded from the list at its end
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		if (!atStart) {
 			while (*prevPointer) {
 				prevPointer = &(*prevPointer)->next;
@@ -3692,7 +3726,7 @@ int32_t Song::removeOutputFromMainList(
 	// Remove the Output from the main list
 	Output** prevPointer;
 	int32_t outputIndex = 0;
-	for (prevPointer = &live.media.first_output; *prevPointer != output; prevPointer = &(*prevPointer)->next) {
+	for (prevPointer = live.media.first_output.link(); *prevPointer != output; prevPointer = &(*prevPointer)->next) {
 		if (*prevPointer == nullptr) {
 			return -1; // Shouldn't be necessary, but better to safeguard
 		}
@@ -3729,7 +3763,7 @@ int32_t Song::removeOutputFromMainList(
 		deluge::model::reconcile_tracks(*this);
 		(void)live.parked.unpark(*this, *output);
 		// The walk below goes on from the place the output left
-		prevPointer = &live.media.first_output;
+		prevPointer = live.media.first_output.link();
 		for (int32_t i = 0; i < outputIndex && *prevPointer != nullptr; ++i) {
 			prevPointer = &(*prevPointer)->next;
 		}
@@ -3789,7 +3823,7 @@ void Song::moveOutput(Output* output, int32_t direction) {
 		}
 	}
 	if (direction >= 0) {
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		while (*prevPointer != output) {
 			prevPointer = &((*prevPointer)->next);
 		}
@@ -3801,7 +3835,7 @@ void Song::moveOutput(Output* output, int32_t direction) {
 		higher->next = output;
 	}
 	else {
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		while ((*prevPointer)->next != output) {
 			prevPointer = &((*prevPointer)->next);
 		}
@@ -4884,6 +4918,10 @@ void Song::resumeClipsClonedForArrangementRecording() {
 
 		Clip* clonedClip = originalClip->output->getActiveClip();
 		if (clonedClip && clonedClip->beingRecordedFromClip == originalClip) {
+			if (clonedClip->type == ClipType::INSTRUMENT && !deluge::memory::onRenderTier()) {
+				// Its rows end at their length now: an undo's revert unlists the take before a drain could
+				deluge::channel::take_back_repeats(*static_cast<InstrumentClip*>(clonedClip));
+			}
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounterClone =
 			    modelStackClone->addTimelineCounter(clonedClip);
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounterOriginal =

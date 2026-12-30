@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "synth/modulation/cable.h"
-
 #include <format>
 #include <ostream>
+
+import deluge.instruments.classic.patch;
 
 /// @file
 /// @brief Prints a modulation cable's target in a failed CppSpec comparison, alone or as a field of a record that
@@ -30,7 +30,7 @@
 /// as its address. The operator lives in the type's own namespace so that lookup finds it from inside CppSpec. Every
 /// spec that compares the type includes this header: whether a type streams is decided once per type in a binary, so
 /// a spec linked with others that print the same type must agree with them.
-namespace deluge::synth {
+namespace deluge::instruments::classic::patch {
 
 /// @brief Prints a target as its packed word in hex: the param in the low byte, then up to three sources, `ff` for
 ///        none, e.g. `{word 0xffff0305}`.
@@ -41,4 +41,4 @@ inline std::ostream& operator<<(std::ostream& os, const CableTarget& t) {
 	return os << std::format("{{word {:#010x}}}", t.word);
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::patch

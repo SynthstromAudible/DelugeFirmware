@@ -22,10 +22,10 @@
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
 #include "project/instrument_slot.h"
-#include "serialization/firmware_version.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 class Kit;
 class Output;
@@ -46,7 +46,7 @@ namespace deluge::bridge {
 /// @return Nothing, or why the plugin could not read the element.
 [[nodiscard]] std::expected<void, deluge::plugin::StateError>
 readSoundElement(const deluge::serialization::Value& element, deluge::instruments::classic::SoundState& state,
-                 int32_t tick_magnitude, const FirmwareVersion& firmware);
+                 int32_t tick_magnitude, const serialization::version::FirmwareVersion& firmware);
 
 /// @brief Make the slot @p address names hold what @p sound settled, and the sound play it there: its state moves into
 /// a fresh slot of the owner's record, at @p song's input tick magnitude, and the sound binds to it. Nothing when the

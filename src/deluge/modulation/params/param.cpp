@@ -16,13 +16,14 @@
  */
 
 #include "modulation/params/param.h"
-#include "arp/params.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
+#include "host/params/rows.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace deluge::modulation::params {
 
@@ -31,9 +32,11 @@ const plugin::ParamInfo* paramInfoFor(Kind kind, int32_t paramId) {
 		return nullptr;
 	}
 	if (kind == Kind::Arp) {
-		return static_cast<std::size_t>(paramId) < arp::kParamCount ? &arp::kParams[paramId].info : nullptr;
+		return static_cast<std::size_t>(paramId) < note_devices::arp::params::kParamCount
+		           ? &note_devices::arp::params::kParams[paramId].info
+				   : nullptr;
 	}
-	return instruments::classic::param_row_at(kind, static_cast<uint32_t>(paramId));
+	return deluge::host::params::param_row_at(kind, static_cast<uint32_t>(paramId));
 }
 
 bool hasParamFlag(Kind kind, int32_t paramId, plugin::ParamFlag flag) {
@@ -42,15 +45,16 @@ bool hasParamFlag(Kind kind, int32_t paramId, plugin::ParamFlag flag) {
 }
 
 bool isParamBipolar(Kind kind, int32_t paramID) {
-	return instruments::classic::is_bipolar_at(kind, static_cast<uint32_t>(paramID));
+	return deluge::host::params::is_bipolar_at(kind, static_cast<uint32_t>(paramID));
 }
 
 bool isParamArpRhythm(Kind kind, int32_t paramID) {
-	return kind == Kind::Arp && paramID >= 0 && arp::is_rhythm(arp::id_at(static_cast<std::size_t>(paramID)));
+	return kind == Kind::Arp && paramID >= 0
+	       && note_devices::arp::params::is_rhythm(note_devices::arp::params::id_at(static_cast<std::size_t>(paramID)));
 }
 
 bool isParamStutter(Kind kind, int32_t paramID) {
-	return instruments::classic::is_stutter_rate_at(kind, static_cast<uint32_t>(paramID));
+	return deluge::host::params::is_stutter_rate_at(kind, static_cast<uint32_t>(paramID));
 }
 
 bool isParamQuantizedStutter(Kind kind, int32_t paramID, const deluge::model::EffectsOwner* owner) {
@@ -76,9 +80,10 @@ constexpr char const* tableName(std::span<const plugin::ParamInfo> table, ParamT
 constexpr char const* paramNameForFileConst(Kind const kind, ParamType const param, bool forMidiFollowFile = false) {
 	// Patched params have one name whichever collection asks, the runtime index's param's
 	if (param < UNPATCHED_START) {
-		return param < kNumParams ? tableName(instruments::classic::kParams,
-		                                      static_cast<ParamType>(instruments::classic::flat_param_id(param).value))
-		                          : "none";
+		return param < kNumParams
+		           ? tableName(instruments::classic::params::kParams,
+				               static_cast<ParamType>(instruments::classic::params::flat_param_id(param).value))
+				   : "none";
 	}
 	if (kind == Kind::UnpatchedGlobal) {
 		const auto unpatched = static_cast<UnpatchedGlobal>(param - UNPATCHED_START);
@@ -97,7 +102,7 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 	}
 	// A sound's own unpatched params only for a sound's collection; the shared ones for any
 	if (kind == Kind::UnpatchedSound || param < UNPATCHED_START + UNPATCHED_NUM_SHARED) {
-		return tableName(instruments::classic::kParams, param);
+		return tableName(instruments::classic::params::kParams, param);
 	}
 	return "none";
 }

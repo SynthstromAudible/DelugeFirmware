@@ -21,13 +21,13 @@
 /// @brief Where a runtime read finds a param of the instrument's or the host chain's table: its index in the runtime's
 /// patched or unpatched set, and the store a global effectable's unpatched params bind to.
 
-#include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.instruments.classic.params;
 
 namespace deluge::bridge {
 
@@ -35,8 +35,8 @@ namespace deluge::bridge {
 /// @param id One of the instrument's patched ids.
 /// @return The index into a sound's PatchedParamSet.
 [[nodiscard]] constexpr int32_t patchedIndex(plugin::ParamId id) {
-	deluge::contract::audit(instruments::classic::kParamBlocks[0].contains(id));
-	return static_cast<int32_t>(instruments::classic::flat_index(id));
+	deluge::contract::audit(instruments::classic::params::kParamBlocks[0].contains(id));
+	return static_cast<int32_t>(instruments::classic::params::flat_index(id));
 }
 
 /// @brief The runtime's index of an owner's unpatched param.

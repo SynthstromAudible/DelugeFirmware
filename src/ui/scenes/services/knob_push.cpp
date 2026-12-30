@@ -1,20 +1,15 @@
 #include "ui/scenes/services/knob_push.h"
 #include "effects/chain.h"
-#include "effects/compressor.h" // IWYU pragma: keep — host: no member named 'compressor_ratio' in namespace 'deluge::dsp::fixed'
+#include "effects/compressor.h" // IWYU pragma: keep — its module import supplies dsp::fixed::compressor_*
 #include "effects/reverb_presets.h"
 #include "effects/setting_params.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/l10n/effect_names.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/pages.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/display_mapping.h"
@@ -26,8 +21,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/page.h"
@@ -42,18 +35,25 @@
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/effect_names.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
 import std.compat;
 import deluge.music.note_length;
+import deluge.base.text.number_format;
+import deluge.ui.l10n;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::services {
 
 namespace {
 
-using deluge::l10n::String;
 using deluge::project::ControllerMapping;
-namespace ip = deluge::instruments::classic::param;
+using deluge::ui::l10n::TextId;
+namespace ip = deluge::instruments::classic::params;
 
 /// The song compressor's lower-knob settings, by name, in the compressor view's order.
 constexpr std::array<const char*, 5> kCompParamNames{"ratio", "attack", "release", "hpf", "blend"};
@@ -63,7 +63,7 @@ constexpr std::array<const char*, 5> kCompParamNames{"ratio", "attack", "release
 struct Reads {
 	effects::EffectStates effects; ///< the owner's effect settings (a new chain's for none)
 	/// the sound's envelopes' modes; all ADSR for no sound
-	l10n::EnvelopeModes envelopes{};
+	EnvelopeModes envelopes{};
 	ui::controls::PageSources pages; ///< the publishers and the device facts (the alternative delay knobs)
 	const bind::SoundFacts* sound{}; ///< the sounds' states, which say which engine's params the knobs reach
 	bool button_held{false};         ///< the mode's mod button is held
@@ -86,13 +86,9 @@ Reads reads_of(const bind::KnobFocus& focus, const PushInputs& gesture) {
 		}
 	}
 	if (sound != nullptr) {
-		out.envelopes = owner_envelope_modes(focus, *sound).value_or(l10n::EnvelopeModes{});
+		out.envelopes = owner_envelope_modes(focus, *sound).value_or(EnvelopeModes{});
 	}
 	return out;
-}
-
-const char* text(String s) {
-	return deluge::l10n::get(s);
 }
 
 /// The input tick magnitude the song plays at: its settings with the clock's match.
@@ -103,42 +99,42 @@ int32_t tick_magnitude(const project::Song& song) {
 const char* filter_type_name(effects::FilterType type) {
 	switch (type) {
 	case effects::FilterType::Lpf:
-		return text(String::STRING_FOR_LPF);
+		return l10n::c_str(TextId::Lpf);
 	case effects::FilterType::Hpf:
-		return text(String::STRING_FOR_HPF);
+		return l10n::c_str(TextId::Hpf);
 	case effects::FilterType::Eq:
-		return text(String::STRING_FOR_EQ);
+		return l10n::c_str(TextId::Eq);
 	}
-	return text(String::STRING_FOR_NONE);
+	return l10n::c_str(TextId::None);
 }
 
 const char* lpf_mode_name(effects::LpfMode mode) {
 	switch (mode) {
 	case effects::LpfMode::Transistor12dB:
-		return text(String::STRING_FOR_12DB_LADDER);
+		return l10n::c_str(TextId::Ladder12db);
 	case effects::LpfMode::Transistor24dB:
-		return text(String::STRING_FOR_24DB_LADDER);
+		return l10n::c_str(TextId::Ladder24db);
 	case effects::LpfMode::Transistor24dBDrive:
-		return text(String::STRING_FOR_DRIVE);
+		return l10n::c_str(TextId::Drive);
 	case effects::LpfMode::SvfBand:
-		return text(String::STRING_FOR_SVF_BAND);
+		return l10n::c_str(TextId::SvfBand);
 	case effects::LpfMode::SvfNotch:
-		return text(String::STRING_FOR_SVF_NOTCH);
+		return l10n::c_str(TextId::SvfNotch);
 	default:
-		return text(String::STRING_FOR_NONE);
+		return l10n::c_str(TextId::None);
 	}
 }
 
 const char* hpf_mode_name(effects::HpfMode mode) {
 	switch (mode) {
 	case effects::HpfMode::HpLadder:
-		return text(String::STRING_FOR_HPLADDER);
+		return l10n::c_str(TextId::Hpladder);
 	case effects::HpfMode::SvfBand:
-		return text(String::STRING_FOR_SVF_BAND);
+		return l10n::c_str(TextId::SvfBand);
 	case effects::HpfMode::SvfNotch:
-		return text(String::STRING_FOR_SVF_NOTCH);
+		return l10n::c_str(TextId::SvfNotch);
 	default:
-		return text(String::STRING_FOR_NONE);
+		return l10n::c_str(TextId::None);
 	}
 }
 
@@ -151,19 +147,19 @@ const char* filter_mode_name(effects::FilterType type, const effects::EffectStat
 	case effects::FilterType::Eq:
 		break;
 	}
-	return text(String::STRING_FOR_NONE);
+	return l10n::c_str(TextId::None);
 }
 
 const char* delay_type_name(effects::DelayType type) {
 	switch (type) {
 	case effects::DelayType::Off:
-		return text(String::STRING_FOR_DELAY_OFF);
+		return l10n::c_str(TextId::DelayOff);
 	case effects::DelayType::Analog:
-		return text(String::STRING_FOR_ANALOG_DELAY);
+		return l10n::c_str(TextId::AnalogDelay);
 	case effects::DelayType::Digital:
 		break;
 	}
-	return text(String::STRING_FOR_DIGITAL_DELAY);
+	return l10n::c_str(TextId::DigitalDelay);
 }
 
 const char* sync_type_name(plugin::SyncType type) {
@@ -178,7 +174,7 @@ const char* sync_type_name(plugin::SyncType type) {
 }
 
 const char* ping_pong_name(bool ping_pong) {
-	return text(ping_pong ? String::STRING_FOR_ENABLED : String::STRING_FOR_DISABLED);
+	return l10n::c_str(ping_pong ? TextId::Enabled : TextId::Disabled);
 }
 
 /// The delay's sync level as a note length. Naming it writes nothing (legacy's getter wrapped 256th to off).
@@ -188,8 +184,8 @@ std::string delay_sync_level_name(const project::Song& song, const effects::Effe
 }
 
 const char* sidechain_name(const project::Song& song, const effects::EffectStates& fx) {
-	return text(plugin::index_of(fx.sidechain.sync_level) == 7 - tick_magnitude(song) ? String::STRING_FOR_SLOW
-	                                                                                  : String::STRING_FOR_FAST);
+	return l10n::c_str(plugin::index_of(fx.sidechain.sync_level) == 7 - tick_magnitude(song) ? TextId::Slow
+	                                                                                         : TextId::Fast);
 }
 
 std::string filter_popup(effects::FilterType type, const effects::EffectStates& fx) {
@@ -222,7 +218,7 @@ size_t next_reverb_preset(const project::Song& song) {
 
 /// Reverb preset @p preset's popup name.
 std::string reverb_name(size_t preset) {
-	return std::string{l10n::reverb_preset_name(preset)};
+	return std::string{l10n::text(reverb_preset_name(preset))};
 }
 
 std::string sidechain_reverb_popup(const project::Song& song, const effects::EffectStates& fx) {
@@ -238,8 +234,8 @@ std::string comp_reverb_popup(const project::Song& song, const bind::CompView& c
 }
 
 std::string mod_fx_popup(effects::ModFxType type, effects::ModFxParam param) {
-	return std::string{"Type: "} + std::string{l10n::mod_fx_name(type)}
-	       + "\nParam: " + std::string{l10n::mod_fx_param_name(type, param, false)};
+	return std::string{"Type: "} + std::string{l10n::text(mod_fx_name(type))}
+	       + "\nParam: " + std::string{l10n::text(mod_fx_param_name(type, param, false))};
 }
 
 /// The chain's record, as the focus names it.
@@ -326,7 +322,8 @@ void fix_mod_fx_view(KnobPush& out, const project::Song& song, const bind::KnobF
 	if (param != view) {
 		out.chain_view.emplace("modFXCurrentParam", effects::kModFxParamWords[param]);
 	}
-	say(out, inputs, mod_fx_popup(type, static_cast<effects::ModFxParam>(param)), std::string{l10n::mod_fx_name(type)});
+	say(out, inputs, mod_fx_popup(type, static_cast<effects::ModFxParam>(param)),
+	    std::string{l10n::text(mod_fx_name(type))});
 }
 
 /// A press of knob @p pressed that moved @p focus's section from @p pages's current page to @p page: a sound's filter
@@ -374,7 +371,7 @@ void select_page_push(KnobPush& out, const project::Song& song, const bind::Knob
 			out.chain_view.emplace("modFXCurrentParam", effects::kModFxParamWords[page.page_id]);
 		}
 		say(out, inputs, mod_fx_popup(fx.mod_fx.type, param),
-		    std::string{l10n::mod_fx_param_name(fx.mod_fx.type, param, false)});
+		    std::string{l10n::text(mod_fx_param_name(fx.mod_fx.type, param, false))});
 		out.edited = true;
 		return;
 	}
@@ -431,11 +428,11 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	using Kind = project::ModKnobCc::Kind;
 	switch (cc.kind) {
 	case Kind::NONE:
-		return text(String::STRING_FOR_NO_PARAM);
+		return l10n::c_str(TextId::NoParam);
 	case Kind::BEND:
-		return text(String::STRING_FOR_PITCH_BEND);
+		return l10n::c_str(TextId::PitchBend);
 	case Kind::AFTERTOUCH:
-		return text(String::STRING_FOR_CHANNEL_PRESSURE);
+		return l10n::c_str(TextId::ChannelPressure);
 	case Kind::NUMBER:
 		break;
 	}
@@ -443,13 +440,13 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	// CC 1's own (`HostEditSink::midi_cc_select`'s lane, as legacy's `MIDIInstrument::learnedLaneFor`). No
 	// record holds a 1: the codec reads a file's 1 as the Y axis, and the CC choice steps over it.
 	if (cc.number == project::ModKnobCc::kYAxisNumber || cc.number == 1) {
-		return text(String::STRING_FOR_MOD_WHEEL);
+		return l10n::c_str(TextId::ModWheel);
 	}
 	if (const auto label = output.device->cc_labels.find(cc.number);
 	    label != output.device->cc_labels.end() && !label->second.empty()) {
 		return label->second;
 	}
-	return "CC " + std::to_string(cc.number);
+	return "CC " + deluge::base::text::int_text(cc.number);
 }
 
 /// The name a mod button shows for knob @p knob: its param's, as the filter modes name morph and the envelopes' modes
@@ -464,38 +461,41 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 	}
 	const plugin::ParamId id = address->id;
 	if (address->space == project::ParamSpace::ARP) {
-		return std::string{l10n::arp_param_name(id)};
+		return std::string{l10n::text(arp_param_name(id))};
 	}
 	if (instruments::classic::is_cable_depth(id)) {
 		const int level = instruments::classic::detail::depth_level(id.value);
-		const auto first = static_cast<synth::PatchSource>(instruments::classic::detail::source_field(id.value, 0) - 1);
-		const auto second =
-		    level > 1
-		        ? static_cast<synth::PatchSource>(instruments::classic::detail::source_field(id.value, level - 1) - 1)
-		        : synth::PatchSource::None;
+		const auto first = static_cast<instruments::classic::patch::PatchSource>(
+		    instruments::classic::detail::source_field(id.value, 0) - 1);
+		const auto second = level > 1 ? static_cast<instruments::classic::patch::PatchSource>(
+		                                    instruments::classic::detail::source_field(id.value, level - 1) - 1)
+		                              : instruments::classic::patch::PatchSource::None;
 		const plugin::ParamId root = instruments::classic::cable_root(id);
-		const plugin::ParamId destination = instruments::classic::runtime_slot(root) ? root : plugin::ParamId{0};
-		std::string out = second == synth::PatchSource::None ? std::string{text(source_display_string(first))}
-		                                                     : std::string{source_short_name(first)};
+		const plugin::ParamId destination =
+		    instruments::classic::params::runtime_slot(root) ? root : plugin::ParamId{0};
+		std::string out = second == instruments::classic::patch::PatchSource::None
+		                      ? std::string{l10n::c_str(source_display_string(first))}
+		                      : std::string{source_short_name(first)};
 		out += " -> ";
-		if (second != synth::PatchSource::None) {
+		if (second != instruments::classic::patch::PatchSource::None) {
 			out += source_short_name(second);
 			out += " -> ";
 		}
-		out += l10n::envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
-		           .value_or(l10n::patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode));
+		out += l10n::text(envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
+		                      .value_or(patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode)));
 		return out;
 	}
 	if (assignment.plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		return host::chains::kParamBlock.contains(id)
-		           ? std::string{l10n::param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)}
+		           ? std::string{l10n::text(param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode))}
 				   : std::string{};
 	}
-	if (!instruments::classic::runtime_slot(id)) {
+	if (!instruments::classic::params::runtime_slot(id)) {
 		return {};
 	}
-	return std::string{l10n::envelope_param_name(id, inputs.envelopes)
-	                       .value_or(l10n::param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode))};
+	return std::string{
+	    l10n::text(envelope_param_name(id, inputs.envelopes)
+		               .value_or(param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)))};
 }
 
 /// Both knobs' names, the upper first; the stutter button's lower knob has none on the song.
@@ -552,13 +552,13 @@ bind::KnobAssignment playing_assignment(const project::Song& song, const bind::K
 	return assignment;
 }
 
-std::optional<l10n::EnvelopeModes> owner_envelope_modes(const bind::KnobFocus& focus, const bind::SoundFacts& sound) {
+std::optional<EnvelopeModes> owner_envelope_modes(const bind::KnobFocus& focus, const bind::SoundFacts& sound) {
 	const auto* focused = std::get_if<bind::SoundFocus>(&focus.owner);
 	const instruments::classic::SoundState* state = focused != nullptr ? sound.sound_state(focused->slot) : nullptr;
 	if (state == nullptr) {
 		return std::nullopt;
 	}
-	l10n::EnvelopeModes modes{};
+	EnvelopeModes modes{};
 	for (size_t e = 0; e < modes.size(); ++e) {
 		modes[e] = instruments::classic::envelope(*state, e).mode;
 	}
@@ -689,35 +689,35 @@ CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effect
 	int32_t shown = 0;
 	const char* unit = "";
 	if (arm.path == "audioCompressor/thresh") {
-		out.title = text(String::STRING_FOR_THRESHOLD);
+		out.title = l10n::c_str(TextId::Threshold);
 		shown = (64 + knob) * plugin::kMaxMenuSteps / 128;
 	}
 	else if (arm.path == "audioCompressor/ratio") {
-		out.title = text(String::STRING_FOR_RATIO);
+		out.title = l10n::c_str(TextId::Ratio);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_ratio(dsp::Q<31>::from_raw(stored)));
 		unit = " : 1";
 	}
 	else if (arm.path == "audioCompressor/attack") {
-		out.title = text(String::STRING_FOR_ATTACK);
+		out.title = l10n::c_str(TextId::Attack);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_attack_ms(dsp::Q<31>::from_raw(stored)));
 		unit = " MS";
 	}
 	else if (arm.path == "audioCompressor/release") {
-		out.title = text(String::STRING_FOR_RELEASE);
+		out.title = l10n::c_str(TextId::Release);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_release_ms(dsp::Q<31>::from_raw(stored)));
 		unit = " MS";
 	}
 	else if (arm.path == "audioCompressor/compHPF") {
-		out.title = text(String::STRING_FOR_HPF);
+		out.title = l10n::c_str(TextId::Hpf);
 		shown = static_cast<int32_t>(dsp::fixed::compressor_sidechain_hz(dsp::Q<31>::from_raw(stored)));
 		unit = " HZ";
 	}
 	else {
-		out.title = text(String::STRING_FOR_BLEND);
+		out.title = l10n::c_str(TextId::Blend);
 		shown = dsp::fixed::compressor_blend_percent(dsp::Q<31>::from_raw(stored));
 		unit = " %";
 	}
-	out.value_text = std::to_string(shown) + unit;
+	out.value_text = deluge::base::text::int_text(shown) + unit;
 	return out;
 }
 

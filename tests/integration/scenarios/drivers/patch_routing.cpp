@@ -23,7 +23,6 @@
 #include "synth/modulation/patch_routing.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
-#include "instruments/classic/params.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/patch/patch_cable.h"
@@ -39,7 +38,9 @@
 
 #include "plugin/types/param.h"
 #include "scenarios/drivers/driver.h"
-#include "synth/modulation/cable.h"
+
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace {
 
@@ -52,17 +53,19 @@ constexpr int32_t kCases = 20000;
 /// The patched ids the topologies draw from: the params the digest was pinned with.
 constexpr uint32_t kDrawnParams = 55;
 
-/// @p word with its param byte the runtime's index of the id the topology drew (synth::CableTarget's layout).
-deluge::synth::CableTarget runtimeTarget(deluge::synth::CableTarget word) {
-	return word.with_param(
-	    static_cast<uint8_t>(deluge::instruments::classic::flat_index(deluge::plugin::ParamId{word.param_index()})));
+/// @p word with its param byte the runtime's index of the id the topology drew
+/// (instruments::classic::patch::CableTarget's layout).
+deluge::instruments::classic::patch::CableTarget runtimeTarget(deluge::instruments::classic::patch::CableTarget word) {
+	return word.with_param(static_cast<uint8_t>(
+	    deluge::instruments::classic::params::flat_index(deluge::plugin::ParamId{word.param_index()})));
 }
 
 /// @p word with its param byte the id the runtime's index names: the inverse of runtimeTarget.
 uint32_t idWord(uint32_t word) {
-	const deluge::synth::CableTarget target{word};
+	const deluge::instruments::classic::patch::CableTarget target{word};
 	return target
-	    .with_param(static_cast<uint8_t>(deluge::instruments::classic::flat_param_id(target.param_index()).value))
+	    .with_param(
+	        static_cast<uint8_t>(deluge::instruments::classic::params::flat_param_id(target.param_index()).value))
 	    .word;
 }
 /// The digest of kCases topologies routed by setupPatching.
@@ -81,7 +84,7 @@ struct Rng {
 
 struct TopologyCable {
 	PatchSource from;
-	deluge::synth::CableTarget target;
+	deluge::instruments::classic::patch::CableTarget target;
 	Polarity polarity;
 };
 
@@ -110,16 +113,17 @@ Topology randomTopology(uint32_t seed) {
 		}
 	}
 	const auto n = static_cast<size_t>(rng.below(kMaxNumPatchCables + 1));
-	auto exists = [&](PatchSource from, deluge::synth::CableTarget target) {
+	auto exists = [&](PatchSource from, deluge::instruments::classic::patch::CableTarget target) {
 		return std::ranges::any_of(t.cables,
 		                           [&](const TopologyCable& c) { return c.from == from && c.target == target; });
 	};
 	for (int32_t attempts = 0; t.cables.size() < n && attempts < 1000; attempts++) {
 		const PatchSource from = randomSource(rng);
-		deluge::synth::CableTarget target;
+		deluge::instruments::classic::patch::CableTarget target;
 		const uint32_t kind = rng.below(20);
 		if (kind < 13 || t.cables.empty()) {
-			target = deluge::synth::CableTarget::param(static_cast<int32_t>(rng.below(kDrawnParams)));
+			target =
+			    deluge::instruments::classic::patch::CableTarget::param(static_cast<int32_t>(rng.below(kDrawnParams)));
 		}
 		else if (kind < 18) {
 			const TopologyCable& other = t.cables[rng.below(t.cables.size())];
@@ -127,14 +131,14 @@ Topology randomTopology(uint32_t seed) {
 			    || other.target.param_index() == params::PLACEHOLDER_RANGE) {
 				continue;
 			}
-			target = deluge::synth::CableTarget::depth_of(other.target.param_index(), other.from);
+			target = deluge::instruments::classic::patch::CableTarget::depth_of(other.target.param_index(), other.from);
 		}
 		else if (kind < 19) {
-			target =
-			    deluge::synth::CableTarget::depth_of(static_cast<int32_t>(randomRangeParam(rng)), randomSource(rng));
+			target = deluge::instruments::classic::patch::CableTarget::depth_of(
+			    static_cast<int32_t>(randomRangeParam(rng)), randomSource(rng));
 		}
 		else {
-			target = deluge::synth::CableTarget{};
+			target = deluge::instruments::classic::patch::CableTarget{};
 		}
 		if (exists(from, target)) {
 			continue;
@@ -148,15 +152,17 @@ Topology randomTopology(uint32_t seed) {
 }
 
 /// patchCableIsUsable's rule, with the table standing in for Sound::maySourcePatchToParam.
-bool usableIn(const Topology& t, PatchSource from, deluge::synth::CableTarget target) {
-	if (target.is_null() || (target == deluge::synth::CableTarget::param(params::PLACEHOLDER_RANGE))) {
+bool usableIn(const Topology& t, PatchSource from, deluge::instruments::classic::patch::CableTarget target) {
+	if (target.is_null()
+	    || (target == deluge::instruments::classic::patch::CableTarget::param(params::PLACEHOLDER_RANGE))) {
 		return false;
 	}
 	PatchSource s = target.top_source();
 	if (s == PatchSource::NotAvailable) {
 		s = from;
 	}
-	return t.usable[std::to_underlying(s)][deluge::instruments::classic::flat_param_id(target.param_index()).value];
+	return t
+	    .usable[std::to_underlying(s)][deluge::instruments::classic::params::flat_param_id(target.param_index()).value];
 }
 
 uint32_t fold(uint32_t h, uint32_t v) {
@@ -202,7 +208,8 @@ void route(PatchCableSet& set, ParamCollectionSummary& summary, const Topology& 
 	std::bitset<kMaxNumPatchCables> usable;
 	for (const TopologyCable& c : t.cables) {
 		usable[set.numPatchCables] = usableIn(t, c.from, c.target);
-		set.appendCable({c.from, {c.target.word}, static_cast<deluge::synth::CablePolarity>(c.polarity)});
+		set.appendCable(
+		    {c.from, {c.target.word}, static_cast<deluge::instruments::classic::patch::CablePolarity>(c.polarity)});
 	}
 	set.setupPatching(summary, usable);
 }
@@ -210,7 +217,8 @@ void route(PatchCableSet& set, ParamCollectionSummary& summary, const Topology& 
 deluge::instruments::classic::CableRecords recordsOf(const Topology& t) {
 	deluge::instruments::classic::CableRecords r;
 	for (const TopologyCable& c : t.cables) {
-		r.append({c.from, {c.target.word}, static_cast<deluge::synth::CablePolarity>(c.polarity)});
+		r.append(
+		    {c.from, {c.target.word}, static_cast<deluge::instruments::classic::patch::CablePolarity>(c.polarity)});
 	}
 	return r;
 }
@@ -218,11 +226,11 @@ deluge::instruments::classic::CableRecords recordsOf(const Topology& t) {
 /// Whether the library's compile of @p t gives the runtime's routing of it, @p set.
 bool agrees(const Topology& t, const PatchCableSet& set, int32_t seed) {
 	deluge::instruments::classic::CableRecords records = recordsOf(t);
-	const auto usable =
-	    deluge::synth::usability_of(records.records(), [&](PatchSource s, deluge::synth::CableTarget target) {
-		    return target != deluge::synth::CableTarget::param(params::PLACEHOLDER_RANGE)
+	const auto usable = deluge::synth::usability_of(
+	    records.records(), [&](PatchSource s, deluge::instruments::classic::patch::CableTarget target) {
+		    return target != deluge::instruments::classic::patch::CableTarget::param(params::PLACEHOLDER_RANGE)
 		           && t.usable[std::to_underlying(s)]
-		                      [deluge::instruments::classic::flat_param_id(target.param_index()).value];
+		                      [deluge::instruments::classic::params::flat_param_id(target.param_index()).value];
 	    });
 	static deluge::synth::RoutingBuild b;
 	deluge::synth::compile_routing(records.records(), usable, b);

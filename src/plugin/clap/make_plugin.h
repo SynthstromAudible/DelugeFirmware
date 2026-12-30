@@ -26,10 +26,10 @@
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
 #include "plugin/types/cull_kind.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <clap/events.h>
@@ -47,6 +47,8 @@
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect
@@ -401,7 +403,7 @@ private:
 		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
 		auto values = serialization::Value::make_map();
 		for (const FloatParam& p : inst_.params()) {
-			values.set(std::to_string(p.id.value),
+			values.set(deluge::base::text::int_text(p.id.value),
 			           serialization::Value::make_integer(std::bit_cast<uint32_t>(inst_.value(p.id))));
 		}
 		document.set("params", std::move(values));

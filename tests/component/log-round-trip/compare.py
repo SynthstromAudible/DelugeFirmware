@@ -8,7 +8,9 @@ record, and every decoded record must be located at its call line in fixture.cpp
 
 Gate log-round-trip:
     one fixture logging every argument type, hint and named-field form, built with host records and with device
-    records (asm into .deluge.sites), renders the same through L1's host sink and through deluge-events
+    records (asm into .deluge.sites), renders the same through L1's host sink and through deluge-events, and the
+    device image's channel records (.deluge.channels) and name records (.deluge.channel_names) are the fixture's
+    channels
 
 Usage: compare.py [--run-ctests]
     --run-ctests builds and runs both halves first (the gate's command).
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,10 +31,22 @@ ROOT = HERE.parents[2]
 HOST_TREE = ROOT / "build/test-host"
 ARM_TREE = ROOT / "build/log-round-trip-arm"
 KEYS = ("channel", "level", "text", "fields")
-OBJCOPY = ROOT / "toolchain/v30/linux-x86_64/atfe/bin/llvm-objcopy"
 
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "scripts/tasks"))
 import deluge_events
+import llvm_root
+
+
+def objcopy() -> str:
+    """The llvm-objcopy that goes with the host compilers: DELUGE_LLVM_ROOT's, else PATH's. Any reads the ARM image's
+    sections; one that is missing stops the gate, since an empty section would read as missing channel records."""
+    tool = llvm_root.host_tool("llvm-objcopy")
+    if shutil.which(tool) is None:
+        raise SystemExit(
+            f"{tool} is not an executable: set DELUGE_LLVM_ROOT or put llvm-objcopy on PATH"
+        )
+    return tool
 
 
 def call_lines(source: str) -> list[int]:
@@ -92,7 +107,7 @@ def section_bytes(elf: Path, name: str) -> bytes:
         out = Path(tmp) / "section.bin"
         proc = subprocess.run(
             [
-                str(OBJCOPY),
+                objcopy(),
                 "--dump-section",
                 f"{name}={out}",
                 str(elf),
@@ -113,6 +128,32 @@ def channel_differences(host: list[str], section: bytes) -> list[str]:
     return [
         f".deluge.channels hashes {[hex(h) for h in got]}, the fixture's channels {[hex(h) for h in want]}"
     ]
+
+
+def channel_names(section: bytes) -> list[str]:
+    """The names in a .deluge.channel_names section: [length u8][name] records, zero bytes between them skipped; a
+    record cut short ends them."""
+    names: list[str] = []
+    i = 0
+    while i < len(section):
+        n = section[i]
+        i += 1
+        if n == 0:
+            continue
+        if i + n > len(section):
+            break
+        names.append(section[i : i + n].decode())
+        i += n
+    return names
+
+
+def name_differences(host: list[str], section: bytes) -> list[str]:
+    """What differs between the channels the host records log on and the device image's channel name records."""
+    want = sorted({json.loads(h)["channel"] for h in host if h.strip()})
+    got = sorted(set(channel_names(section)))
+    if got == want:
+        return []
+    return [f".deluge.channel_names {got}, the fixture's channels {want}"]
 
 
 def run_ctests() -> None:
@@ -178,6 +219,9 @@ def main(argv: list[str] | None = None) -> int:
     found = differences(host, decoded, call_lines((HERE / "fixture.cpp").read_text()))
     found += channel_differences(
         host, section_bytes(ARM_TREE / "log_round_trip_device", ".deluge.channels")
+    )
+    found += name_differences(
+        host, section_bytes(ARM_TREE / "log_round_trip_device", ".deluge.channel_names")
     )
     for line in found:
         print(f"log-round-trip: {line}", file=sys.stderr)

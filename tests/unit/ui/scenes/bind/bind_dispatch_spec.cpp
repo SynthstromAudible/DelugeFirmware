@@ -1,5 +1,3 @@
-#include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
@@ -9,7 +7,6 @@
 #include "project/device_settings.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "support/model_fixture.h"
 #include "support/record_state.h"
 #include "ui/scenes/bind/dispatch.h"
@@ -17,6 +14,7 @@
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/slot_reader.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include <array>
 #include <cstddef>
@@ -28,9 +26,12 @@
 
 #include <cppspec.hpp>
 
+import deluge.ui.l10n.id;
+import deluge.serialization.value;
+
 using namespace deluge::ui::scenes::bind;
 using deluge::instruments::classic::OscType;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::bind::test::kDrum;
 using deluge::ui::scenes::bind::test::kSynth;
 using deluge::ui::scenes::bind::test::ModelFixture;
@@ -73,7 +74,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		expect(shown->greatest + 1).to_equal(deluge::plugin::applicable_choice_count(row, shown_for, reader.reader()));
 		expect(shown->stale.has_value()).to_be_false();
 		// With no input plugged in, the one input entry is named as legacy names it ("Input"), by the context.
-		const auto* names = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, "osc2/type", shown_for);
+		const auto* names = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, "osc2/type", shown_for);
 		std::vector<int64_t> want;
 		for (size_t choice = 0; choice < row.choices.size(); ++choice) {
 			if (deluge::plugin::setting_choice_applies(row, shown_for, reader.reader(), choice)) {
@@ -85,9 +86,9 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 
 	it("lists a two-way setting a menu shows as a list (the FM modulator's destination) by the name table's names", _ {
 		ModelFixture fixture;
-		const auto* table = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, "modulator2/toModulator1");
+		const auto* table = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, "modulator2/toModulator1");
 		std::vector<int64_t> want;
-		for (const String name : table->choices) {
+		for (const TextId name : table->choices) {
 			want.push_back(static_cast<int64_t>(name));
 		}
 		expect(want.size()).to_equal(size_t(2));
@@ -103,7 +104,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		expect(shown->stale.has_value()).to_be_true();
 		expect(shown->value).to_equal(*shown->stale);
 		const auto names = names_of(fixture, "osc1/type", kDrum);
-		const auto* table = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, "osc1/type");
+		const auto* table = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, "osc1/type");
 		const auto input_r = -static_cast<int64_t>(table->choices[static_cast<size_t>(OscType::InputR)]);
 		expect(names[static_cast<size_t>(*shown->stale)]).to_equal(input_r);
 		expect(request_for(sound("osc1/type"), &fixture.song, at(kDrum), fixture.ports(), *shown->stale).has_value())
@@ -189,7 +190,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		}
 		std::array<ChoiceName, 4> out{};
 		expect(choice_names(cursor, nullptr, Addresses{}, host.ports(), out)).to_equal(size_t{3});
-		expect(static_cast<int>(out[0].name)).to_equal(static_cast<int>(String::STRING_FOR_FAST));
+		expect(static_cast<int>(out[0].name)).to_equal(static_cast<int>(TextId::Fast));
 		const auto request = request_for(cursor, nullptr, Addresses{}, host.ports(), 1);
 		expect(request.has_value()).to_be_true();
 		if (request) {

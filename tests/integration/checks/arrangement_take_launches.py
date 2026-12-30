@@ -12,7 +12,7 @@ on the render. The scenario prints:
     RS-PCM            the rendered output, against the baseline's.
     RS-SONGLANE-*     the song's own lanes before the take, after it, undone and redone: undone must equal before (the
                       take's undo restores the automation it trimmed, a fix the baseline's code lacked), redone after.
-    RS-INSTANCE-WRITES  the render wrote no arrangement instance itself, and no take instance found no room.
+    RS-INSTANCE-WRITES  no take instance found no room; the record operations the render ended itself, reported.
 
 `./dbt test --update arrangement-take-launches` records the baseline
 (tests/golden/arrangement_take_launches/RS_ARRANGE_TAKE_AUTOMATED.txt) from a run whose other checks all passed. The

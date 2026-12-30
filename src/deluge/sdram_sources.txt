@@ -6,23 +6,31 @@
 # (src/platform/device/build/device.rs archives their objects into libdeluge_app_gui.a, which
 # linker/sdram_sections.x places in SDRAM).
 ports/
+storage/DX7Cartridge.cpp
+storage/audio/blocking_sample_load.cpp
 storage/load/
+storage/make_folder.cpp
 storage/save/
 storage/browse/
+storage/song_preview.cpp
 model/session/
+model/edits/add_note.cpp
 model/edits/attach_recorded_sample.cpp
 model/edits/audio_input_for.cpp
 model/edits/clear_clip.cpp
 model/edits/clear_note_row.cpp
 model/edits/clear_song_automation.cpp
 model/edits/expression_set.cpp
+model/edits/learn_mapping.cpp
 model/edits/move_mod_knob_cc.cpp
 model/edits/move_notes.cpp
 model/edits/multiply_clip.cpp
+model/edits/note_params.cpp
 model/edits/nudge_note.cpp
 model/edits/pad_notes.cpp
 model/edits/paste_note_row.cpp
 model/edits/paste_param_automation.cpp
+model/edits/preview_scope.cpp
 model/edits/quantize_row.cpp
 model/edits/repeat_note_edit.cpp
 model/edits/resize_audio_clip.cpp
@@ -30,13 +38,18 @@ model/edits/set_cable_polarity.cpp
 model/edits/set_chain_view.cpp
 model/edits/set_clip_colour.cpp
 model/edits/set_clip_launch_style.cpp
+model/edits/set_clip_scale_mode.cpp
 model/edits/set_clip_section.cpp
 model/edits/set_dx_patch.cpp
 model/edits/set_euclidean_events.cpp
 model/edits/set_kit_lane_setting.cpp
 model/edits/set_kit_setting.cpp
+model/edits/set_mod_knob_cc.cpp
+model/edits/set_mod_knob_mode.cpp
 model/edits/set_note_row_length.cpp
+model/edits/set_song_settings.cpp
 model/edits/set_velocity_to_level.cpp
+model/edits/setting_step.cpp
 model/edits/shift_clip.cpp
 model/edits/shift_lane.cpp
 model/edits/shift_note_row.cpp
@@ -47,5 +60,10 @@ model/instrument/slice_core.cpp
 model/instrument/sound_target.cpp
 model/clip/row_colours.cpp
 model/project_bridge/clean_entries.cpp
+model/project_bridge/row_access.cpp
 playback/tap_tempo.cpp
 hid/led/pad_timing.cpp
+model/note/row_publication.cpp
+model/song/settings_publication.cpp
+# The stream bench's driver: it loads and times songs from the app loop, and no render root reaches it.
+bench/stream_bench.cpp

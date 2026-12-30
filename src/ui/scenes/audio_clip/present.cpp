@@ -80,15 +80,15 @@ std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_n
 		std::array<char, 12> digits{};
 		append(base::text::format_int(digits, v));
 	};
-	const uint32_t section = static_cast<uint32_t>(record->section) + 1;
-	if (record->name.empty()) {
+	const uint32_t section = static_cast<uint32_t>(record->fields.section) + 1;
+	if (record->fields.name.empty()) {
 		append("Section ");
 		append_int(section);
 	}
 	else {
 		append_int(section);
 		append(": ");
-		append(record->name);
+		append(record->fields.name);
 	}
 	text.info_len = len;
 
@@ -142,7 +142,7 @@ AudioClipScene::present_waveform(const deluge::ui::scenes::services::WaveformFra
 gfx::Color AudioClipScene::present_colour() const {
 	// `AudioClip::getColour`: the pastel hue its colour offset names.
 	const deluge::project::DocClip* record = doc();
-	return gfx::Color::from_hue_pastel(widgets::grid::row_hue(record != nullptr ? record->colour_offset : 0));
+	return gfx::Color::from_hue_pastel(widgets::grid::row_hue(record != nullptr ? record->fields.colour_offset : 0));
 }
 
 deluge::ui::views::grid::PadImage AudioClipScene::present_overview() const {

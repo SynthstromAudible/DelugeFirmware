@@ -1,5 +1,0 @@
-[specs.control_specs]
-only = ["native", "mac"]
-use = ["app_warnings"]
-sources = ["**/*_spec.cpp"]
-deps = ["app_for_specs", "control", "midi"]

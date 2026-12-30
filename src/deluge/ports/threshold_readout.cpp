@@ -3,14 +3,13 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/popup_type.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "util/misc.h"
 
 #include <etl/string.h>
 
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::gui::ui::threshold_readout {
 namespace {
@@ -20,21 +19,21 @@ deluge::base::notify::PopupToken token = 0;
 
 /// @brief Show @p song's mode: "Threshold: <mode>".
 void show(const Song& song) {
-	using deluge::l10n::String;
+	using deluge::ui::l10n::TextId;
 	etl::string<40> text;
 	text.append("Threshold: ");
 	switch (song.thresholdRecordingMode) {
 	case ThresholdRecordingMode::OFF:
-		text.append(deluge::l10n::get(String::STRING_FOR_DISABLED));
+		text.append(deluge::ui::l10n::c_str(TextId::Disabled));
 		break;
 	case ThresholdRecordingMode::LOW:
-		text.append(deluge::l10n::get(String::STRING_FOR_LOW));
+		text.append(deluge::ui::l10n::c_str(TextId::Low));
 		break;
 	case ThresholdRecordingMode::MEDIUM:
-		text.append(deluge::l10n::get(String::STRING_FOR_MEDIUM));
+		text.append(deluge::ui::l10n::c_str(TextId::Medium));
 		break;
 	case ThresholdRecordingMode::HIGH:
-		text.append(deluge::l10n::get(String::STRING_FOR_HIGH));
+		text.append(deluge::ui::l10n::c_str(TextId::High));
 		break;
 	default:
 		break;

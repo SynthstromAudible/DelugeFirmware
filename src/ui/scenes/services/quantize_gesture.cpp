@@ -2,7 +2,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "base/notify/popup_type.h"
-#include "gui/l10n/strings.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -12,6 +11,9 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
+
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::services {
 
@@ -19,15 +21,15 @@ namespace {
 
 constexpr uint8_t kPopupTypeQuantize = std::to_underlying(base::notify::PopupType::Quantize);
 
-std::string_view text(l10n::String id) {
-	return text_lookup(static_cast<uint16_t>(id));
+std::string_view text(l10n::TextId id) {
+	return text_lookup(std::to_underlying(id));
 }
 
 std::string_view reach_words(int32_t direction, QuantizeReach reach) {
 	if (reach == QuantizeReach::Held) {
-		return text(direction >= 0 ? l10n::String::STRING_FOR_QUANTIZE : l10n::String::STRING_FOR_HUMANIZE);
+		return text(direction >= 0 ? l10n::TextId::Quantize : l10n::TextId::Humanize);
 	}
-	return text(direction >= 0 ? l10n::String::STRING_FOR_QUANTIZE_ALL : l10n::String::STRING_FOR_HUMANIZE_ALL);
+	return text(direction >= 0 ? l10n::TextId::QuantizeAll : l10n::TextId::HumanizeAll);
 }
 
 } // namespace
@@ -43,7 +45,7 @@ QuantizeWords quantize_start_words(int32_t direction, QuantizeReach reach) {
 QuantizeWords quantize_words(int32_t amount, QuantizeReach reach) {
 	std::string words{reach_words(amount, reach)};
 	words += ' ';
-	words += std::to_string((amount < 0 ? -amount : amount) * 10);
+	words += deluge::base::text::int_text((amount < 0 ? -amount : amount) * 10);
 	words += '%';
 	return {.text = std::move(words), .popup_type = kPopupTypeQuantize};
 }

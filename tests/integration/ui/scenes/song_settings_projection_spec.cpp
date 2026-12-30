@@ -7,11 +7,13 @@
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
+#include "memory/heaps.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/setting_step.h"
+#include "model/note/row_publication.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -25,7 +27,6 @@
 #include "project/while_recording.h"
 
 #include "project/song_settings.h"
-#include "serialization/value.h"
 #include "support/card_access.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
@@ -54,6 +55,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::playback::ClockTiming;
@@ -194,13 +197,22 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 		}
 	});
 
-	it("follows a reverb change", _ {
+	it("follows a reverb change from the block that takes its pass's batch", _ {
 		Song* song = fresh_song();
+		const auto pass_and_take = [song] {
+			static_cast<void>(song->live.rows.publish(*song));
+			deluge::memory::noteRenderBlock(true);
+			song->live.rows.take(*song);
+			deluge::memory::noteRenderBlock(false);
+		};
+		pass_and_take();
 		const float before = settings_of(*song).reverb.room_size;
 		const float to = before < 0.5F ? 0.8F : 0.2F;
 		deluge::edits::songSettingFor("reverb/roomSize",
 		                              deluge::serialization::Value::make_integer(deluge::project::q31_of(to)));
 		expect(deluge::project::q31_of(settings_of(*song).reverb.room_size)).to_equal(deluge::project::q31_of(to));
+		expect(deluge::project::q31_of(AudioEngine::reverb.settings().room_size)).to_equal(deluge::project::q31_of(before));
+		pass_and_take();
 		expect(deluge::project::q31_of(AudioEngine::reverb.settings().room_size)).to_equal(deluge::project::q31_of(to));
 		deluge::edits::songSettingFor("reverb/roomSize",
 		                              deluge::serialization::Value::make_integer(deluge::project::q31_of(before)));

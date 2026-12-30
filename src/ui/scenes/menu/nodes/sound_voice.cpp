@@ -21,14 +21,11 @@
 
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/context.h"
 
 import std;
 
 namespace deluge::ui::scenes::menu::nodes {
-
-using deluge::l10n::String;
 
 namespace {
 constexpr const Node* kRoots[] = {&voice};

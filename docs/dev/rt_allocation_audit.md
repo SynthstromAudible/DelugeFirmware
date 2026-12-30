@@ -31,7 +31,7 @@ read-streaming and cache-write cluster traffic.
 
 The legacy stretcher allocated its cache-tail buffer (`allocMaxSpeed`) on the render thread and freed it there. Its
 rewrite lends one of eight stereo buffers the engine makes at start (`TailBuffers`,
-`src/synth/sources/sample/stretch_context.h`; decision 2 of `docs/dev/time_stretcher_design.md`), so the render no
+`src/dsp/fixed/timestretch/context.cppm`; decision 2 of `docs/dev/time_stretcher_design.md`), so the render no
 longer allocates for it; with all eight lent there is no crossfade.
 
 ## Family 3 — ObjectPool miss (Voice / VoiceSample / SampleStretcher)
@@ -48,15 +48,25 @@ not an allocation), mirroring the cluster-miss fallback.
 
 Two effects take heap work on the audio tier on purpose; neither belongs to the families above.
 
-- **The delay arena.** A delay that needs a tape (it starts, or its rate needs a larger one) takes it from
-  `DelayArena::take` (`src/effects/delay_arena.cpp:42`, called from `Delay::takeTape`, `src/effects/delay.cpp:88`),
-  a `heap_alloc` from the first region with room, and gives it back by `heap_free` (`delay_arena.cpp:65`). When a
-  take leaves less than the margin for the largest tapes, it asks for maintenance off the audio tier
-  (`delay_arena.cpp:47`); the margin check's trial takes and gives back (`:179`, `:186`) are heap calls too.
+- **The host's tape arena.** A delay that needs a tape (it starts, or its rate needs a larger one) takes it against its
+  reservation (`MemoryService::take`, `host::RenderArena::take`): a bounded-time heap allocation from the first region
+  the interaction tier lent with room, given back the same way. When a take leaves less than the margin for the largest
+  tapes, it wakes the render memory job off the audio tier; the margin check's trial takes and gives back are heap calls
+  too, made inside the service's sections (the job's, a reservation's and a release's). A voice's live pitch shifter
+  takes a block from the host's shifter pool, a free-list pop, and allocates nothing.
 - **`Reverb::clear`** (`src/effects/reverb.cpp:72`, from `AudioEngine`, `audio_engine.cpp:1505`, so the old tail
   does not play when the reverb starts again) zeroes the held model's part of the reverb's buffer through
   `reset_model` (`reverb.cpp:41`): Freeverb's 28,522 words or the plate's 32,768 floats, the 128 KB union
   (`reverb.h:145`). A zero, not an allocation, but 128 KB of stores inside one render.
+
+## Family 5 — a song swap's settings write (resolved)
+
+A song swap at a launch runs on the render. When it kept the tempo playing it wrote the incoming song's settings
+record there, and the record's write copied its shared version first: a heap allocation on the render. Since P5-5
+plan W5 the swap writes no record: it reads the settings part the arm published (`model/song/settings_publication.h`)
+and hands the tempo to its interaction side, which writes the record. A settings part the render takes or promotes
+displaces the one before it, which the interaction tier retires (`AudioEngine::RenderRetire`, room reserved before the
+batch is staged): the render frees nothing either.
 
 ## Consequences for the Phase 2 plan
 

@@ -2337,9 +2337,9 @@ class ModuleAttachments(unittest.TestCase):
     def test_an_attachment_is_dropped_from_a_mangled_name(self):
         self.assertEqual(
             compare_codegen.strip_mangled_attachments(
-                "_ZN6deluge13serializationW6delugeW13serializationW15display_version14DisplayVersion6appendEv"
+                "_ZN6deluge13serialization7versionW6delugeW13serializationW7version14DisplayVersion6appendEv"
             ),
-            "_ZN6deluge13serialization14DisplayVersion6appendEv",
+            "_ZN6deluge13serialization7version14DisplayVersion6appendEv",
         )
         self.assertEqual(
             compare_codegen.strip_mangled_attachments(

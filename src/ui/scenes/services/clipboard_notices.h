@@ -5,10 +5,10 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -16,29 +16,29 @@ namespace deluge::ui::scenes::services {
 enum class ClipboardWhat : uint8_t { Notes, Pattern, Automation };
 
 namespace detail {
-inline void clipboard_popup(l10n::String text) {
-	(void)base::notify::notice_popup(static_cast<uint16_t>(std::to_underlying(text)), 0, false);
+inline void clipboard_popup(l10n::TextId text) {
+	(void)base::notify::notice_popup(std::to_underlying(text), 0, false);
 }
 inline void clipboard_out_of_memory() {
 	base::notify::notice_error_code(static_cast<int16_t>(std::to_underlying(Error::INSUFFICIENT_RAM)));
 }
 /// @return The popup that says @p what was copied.
-inline l10n::String copied(ClipboardWhat what) {
+inline l10n::TextId copied(ClipboardWhat what) {
 	switch (what) {
 	case ClipboardWhat::Notes:
-		return l10n::String::STRING_FOR_NOTES_COPIED;
+		return l10n::TextId::NotesCopied;
 	case ClipboardWhat::Pattern:
-		return l10n::String::STRING_FOR_PATTERN_SAVED;
+		return l10n::TextId::PatternSaved;
 	case ClipboardWhat::Automation:
 		break;
 	}
-	return l10n::String::STRING_FOR_AUTOMATION_COPIED;
+	return l10n::TextId::AutomationCopied;
 }
 } // namespace detail
 
 /// @brief Say what a copy of @p what did.
 inline void show_copy(bind::CopyResult result, ClipboardWhat what) {
-	using l10n::String;
+	using l10n::TextId;
 	switch (result) {
 	case bind::CopyResult::Copied:
 		detail::clipboard_popup(detail::copied(what));
@@ -46,7 +46,7 @@ inline void show_copy(bind::CopyResult result, ClipboardWhat what) {
 	case bind::CopyResult::Skipped:
 		return;
 	case bind::CopyResult::NothingToCopy:
-		detail::clipboard_popup(String::STRING_FOR_NO_AUTOMATION_TO_COPY);
+		detail::clipboard_popup(TextId::NoAutomationToCopy);
 		return;
 	case bind::CopyResult::OutOfMemory:
 		detail::clipboard_out_of_memory();
@@ -56,21 +56,20 @@ inline void show_copy(bind::CopyResult result, ClipboardWhat what) {
 
 /// @brief Say what a paste of @p what did: notes with nothing copied say nothing.
 inline void show_paste(bind::PasteResult result, ClipboardWhat what) {
-	using l10n::String;
+	using l10n::TextId;
 	switch (result) {
 	case bind::PasteResult::Pasted:
-		detail::clipboard_popup(what == ClipboardWhat::Automation ? String::STRING_FOR_AUTOMATION_PASTED
-		                                                          : String::STRING_FOR_NOTES_PASTED);
+		detail::clipboard_popup(what == ClipboardWhat::Automation ? TextId::AutomationPasted : TextId::NotesPasted);
 		return;
 	case bind::PasteResult::Skipped:
 		return;
 	case bind::PasteResult::NothingToPaste:
 		if (what == ClipboardWhat::Automation) {
-			detail::clipboard_popup(String::STRING_FOR_NO_AUTOMATION_TO_PASTE);
+			detail::clipboard_popup(TextId::NoAutomationToPaste);
 		}
 		return;
 	case bind::PasteResult::Refused:
-		detail::clipboard_popup(String::STRING_FOR_CANT_PASTE_AUTOMATION);
+		detail::clipboard_popup(TextId::CantPasteAutomation);
 		return;
 	case bind::PasteResult::OutOfMemory:
 		detail::clipboard_out_of_memory();
@@ -81,14 +80,14 @@ inline void show_paste(bind::PasteResult result, ClipboardWhat what) {
 /// @brief A lane's automation cleared (@p deleted): "Automation deleted"; nothing for a lane none could make.
 inline void show_lane_cleared(bool deleted) {
 	if (deleted) {
-		detail::clipboard_popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
+		detail::clipboard_popup(l10n::TextId::AutomationDeleted);
 	}
 }
 
 /// @brief Every lane of an owner cleared (@p cleared): "Automation cleared".
 inline void show_lanes_cleared(bool cleared) {
 	if (cleared) {
-		detail::clipboard_popup(l10n::String::STRING_FOR_AUTOMATION_CLEARED);
+		detail::clipboard_popup(l10n::TextId::AutomationCleared);
 	}
 }
 

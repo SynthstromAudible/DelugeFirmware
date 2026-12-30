@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/engine_view.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
@@ -168,6 +169,7 @@ struct Ports {
 	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
 	const ClipRowFacts* clip_rows{nullptr};       ///< what an instrument clip's rows show on the main pads
 	VuMeter* vu_meter{nullptr};                   ///< the song's VU meter, in a song view's sidebar
+	EngineViewPort* engine_view{nullptr};         ///< what the watched sound's engine draws
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

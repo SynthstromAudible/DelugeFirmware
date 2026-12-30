@@ -38,8 +38,6 @@
 #include <type_traits>
 #include <vector>
 
-#include "synth/sources/input/input_channel.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -52,9 +50,9 @@ namespace {
 namespace golden = deluge::test::golden;
 namespace pw = pitch_shift_workloads;
 namespace ps = deluge::dsp::fixed::pitch_shift;
+using deluge::dsp::ChannelSelect;
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
-using deluge::synth::InputChannel;
 
 constexpr std::string_view kHeader = "tests/unit/dsp/hop_scheduler_records.h";
 
@@ -111,7 +109,7 @@ bool schedules(const pw::Workload& w, Tally& tally, pw::Fnv& record) {
 				frames[i] = {.l = Q<31>::from_raw(f[0]), .r = Q<31>::from_raw(f[1])};
 			}
 			else {
-				frames[i] = Q<31>::from_raw(f[w.channel == InputChannel::Right ? 1 : 0]);
+				frames[i] = Q<31>::from_raw(f[w.channel == ChannelSelect::Right ? 1 : 0]);
 			}
 		}
 		history->write(frames);
@@ -196,7 +194,7 @@ describe hop_scheduler("deluge::dsp::fixed::pitch_shift::HopScheduler", ${
 				continue;
 			}
 			pw::Fnv record;
-			const bool held = w.channel == InputChannel::Stereo ? schedules<StereoSample>(w, tally, record)
+			const bool held = w.channel == ChannelSelect::Both ? schedules<StereoSample>(w, tally, record)
 			                                                    : schedules<Q<31>>(w, tally, record);
 			expect(held).to_be_true();
 			if (updating) {

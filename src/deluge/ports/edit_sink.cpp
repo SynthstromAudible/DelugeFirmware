@@ -82,7 +82,6 @@
 #include "ui/scenes/bind/target.h"
 
 #include "base/error.h"
-#include "effects/state.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
@@ -95,13 +94,13 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/target.h"
 #include <etl/string.h>
 import std.compat;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::gui::ui_log;
@@ -480,7 +479,7 @@ void HostEditSink::set_song_threshold_recording(int32_t mode) {
 }
 
 void HostEditSink::set_reverb_sidechain_sync_type(plugin::SyncType type) {
-	AudioEngine::reverbSidechainSettings.sync_type = type;
+	AudioEngine::reverbSidechainSyncType = type; // the next pass's settings part carries it to the render
 }
 
 bool HostEditSink::write(const WriteRequest& request) {
@@ -614,7 +613,10 @@ void HostEditSink::apply(const WriteRequest& request) {
 			// A turn after the toggle edits another layer: it starts a step of its own (#5425's TrackLink)
 			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 		}
-		bridge::seedArpRecordAt(*currentSong, *model); // an arp's writers seed its record from the arp first
+		if (model->group != project::SettingGroupId::CLIP_ARP) {
+			bridge::seedArpRecordAt(*currentSong,
+			                        *model); // a kit row's arp seeds its record first (a clip's: SetSetting)
+		}
 		edits::Context ctx{*currentSong, currentSong->project};
 		commit_both(ctx, [&](std::string on, const serialization::Value& value) {
 			return edits::SetSetting{*model, std::move(on), value};

@@ -16,6 +16,7 @@
  */
 #include "model/topology/track_table.h"
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -30,8 +31,11 @@
 #include "model/song/song.h"
 #include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_generation.h"
+#include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
 #include "modulation/params/lane_publication.h"
+#include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/render_domain.h"
 #include "project/song.h"
@@ -54,6 +58,7 @@ std::atomic<uint32_t> g_depth{0};
 std::atomic<uint32_t> g_agreed{0};
 std::atomic<uint32_t> g_mismatches{0};
 std::atomic<uint32_t> g_publishes{0};
+std::atomic<uint32_t> g_render_operation_ends{0};
 #endif
 
 } // namespace
@@ -110,9 +115,11 @@ namespace {
 		if (record->device.kit && output->type == OutputType::KIT) {
 			const auto& kit = static_cast<const ::Kit&>(*output);
 			track.rows.reserve(record->device.kit->rows.size());
+			track.row_ids.reserve(record->device.kit->rows.size());
 			for (const project::KitRow& row : record->device.kit->rows) {
 				if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
 					track.rows.push_back(drum);
+					track.row_ids.push_back(row.id);
 				}
 			}
 		}
@@ -158,6 +165,108 @@ void publish_tracks(::Song& song) noexcept {
 	}
 }
 
+namespace {
+/// [interaction] The table the pass rebuilt, waiting for its batch.
+std::unique_ptr<TrackTable> held_table;
+/// Whether a table is held: set before the held table, cleared after it is staged or let go, so the render, which
+/// reads it, never sees neither it nor the staged one while a table newer than the published one waits.
+std::atomic<bool> table_held{false};
+} // namespace
+
+void stage_tracks(::Song& song) noexcept {
+	try {
+		std::unique_ptr<TrackTable> table = build_table(song);
+		table_held.store(true, std::memory_order_release);
+		held_table = std::move(table);
+	} catch (...) {
+		// No room to build one: withdrawn, as a publish out of memory leaves it, after any batch whose table would
+		// otherwise be taken over the withdrawal
+		song.live.rows.settle_staged(song);
+		publish_tracks(song);
+	}
+}
+
+bool held_tracks_for(const ::Song& song) noexcept {
+	return held_table != nullptr && held_table->song == &song;
+}
+
+bool tracks_slot_free_for(const ::Song& song) noexcept {
+	const TrackTable* staged = g_tracks.staged();
+	return staged == nullptr || staged->song == &song;
+}
+
+void reserve_held_tracks() {
+	if (held_table != nullptr) {
+		AudioEngine::reclaimRetired(); // the tables earlier batches displaced, freed once the render is past them
+		g_tracks.reserve_stage();
+	}
+}
+
+bool stage_held_tracks() noexcept {
+	if (held_table == nullptr) {
+		return false;
+	}
+	g_tracks.stage(decltype(g_tracks)::Owned{held_table.release()});
+	table_held.store(false, std::memory_order_release);
+	return true;
+}
+
+void take_staged_tracks(const ::Song& song) noexcept {
+	if (!g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
+		note_batch_part_declined();
+		note_topology_change(); // the next pass builds the table again
+	}
+}
+
+void discard_staged_tracks() {
+	g_tracks.reserve_stage();
+	g_tracks.discard_staged();
+	note_topology_change(); // withdrawn with its batch: the next pass builds it again
+}
+
+void drop_held_tracks() noexcept {
+	if (held_table != nullptr) {
+		held_table.reset();
+		table_held.store(false, std::memory_order_release);
+		note_topology_change();
+	}
+}
+
+void drop_held_tracks_not_of(const ::Song& song) noexcept {
+	if (held_table != nullptr && held_table->song != &song) {
+		drop_held_tracks();
+	}
+}
+
+void drop_held_tracks_naming(const void* object) noexcept {
+	if (held_table == nullptr) {
+		return;
+	}
+	const bool names =
+	    held_table->song == object || std::ranges::any_of(held_table->tracks, [&](const TrackEntry& track) {
+		    return track.runtime == object || std::ranges::contains(track.rows, object)
+		           || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; });
+	    });
+	if (names) {
+		drop_held_tracks();
+	}
+}
+
+bool tracks_behind_newest() noexcept {
+	return table_held.load(std::memory_order_acquire) || g_tracks.staged() != nullptr;
+}
+
+const TrackTable* newest_tracks(const ::Song& song) noexcept {
+	if (held_tracks_for(song)) {
+		return held_table.get();
+	}
+	if (const TrackTable* staged = g_tracks.staged(); staged != nullptr && staged->song == &song) {
+		return staged;
+	}
+	const TrackTable* table = published_tracks();
+	return table != nullptr && table->song == &song ? table : nullptr;
+}
+
 bool publish_incoming_tracks(::Song& song) {
 	std::unique_ptr<TrackTable> table = build_table(song);
 	g_tracks.reserve_stage();
@@ -183,6 +292,14 @@ bool incoming_tracks_held() noexcept {
 
 bool swapped_out_tracks_held() noexcept {
 	return g_tracks.displaced_held();
+}
+
+uint32_t render_operation_ends() noexcept {
+	return g_render_operation_ends.load(std::memory_order_relaxed);
+}
+
+uint32_t tracks_direct_swaps() noexcept {
+	return g_publishes.load(std::memory_order_relaxed);
 }
 #endif
 
@@ -252,16 +369,41 @@ const TrackTable* published_tracks() noexcept {
 	return g_tracks.current();
 }
 
+Drum* TrackEntry::drum_of(project::KitRowId row) const noexcept {
+	const auto at = std::ranges::find(row_ids, row);
+	return at != row_ids.end() ? rows[static_cast<std::size_t>(at - row_ids.begin())] : nullptr;
+}
+
 const TrackTable* tracks_table_of(const ::Song& song) noexcept {
+	if (!memory::onRenderTier()) {
+		return newest_tracks(song); // the interaction tier owns the store: it reads its newest table
+	}
 	const TrackTable* table = published_tracks();
 	return table != nullptr && table->song == &song ? table : nullptr;
 }
 
-RecordOperation::RecordOperation(::Song& song) : RecordOperation{&song} {
+#ifdef DELUGE_HOST
+RecordOperation::RecordOperation(::Song* song, const char* file, uint32_t line)
+    : song_{song}, file_{file}, line_{line} {
+	begin();
 }
-
+#else
 RecordOperation::RecordOperation(::Song* song) : song_{song} {
-	g_depth.fetch_add(1, std::memory_order_relaxed);
+	begin();
+}
+#endif
+
+void RecordOperation::begin() {
+	const bool outermost = g_depth.fetch_add(1, std::memory_order_relaxed) == 0;
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	// Timed inside the hold, so the span counts no render block run as it lifts
+	if (outermost && !memory::onRenderTier()) {
+		timed_ = true;
+		startUs_ = playback::MaskedSpan::nowUs();
+	}
+#else
+	(void)outermost;
+#endif
 }
 
 RecordOperation::~RecordOperation() {
@@ -272,24 +414,44 @@ RecordOperation::~RecordOperation() {
 	// What the render reads is the current song's: a write to a song not yet current (a load) publishes nothing. A
 	// change to the lists is refreshed into the records and published with the table before the render resumes, unless
 	// a whole operation (an Edit, an undo, a take) is open: its end publishes them, its model whole again.
-	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
-		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !memory::onRenderTier()
-		    && !modulation::laneOperationOpen()) {
+	const bool outermost = g_depth.fetch_sub(1, std::memory_order_relaxed) == 1;
+	if (outermost && song_ != nullptr && song_ == currentSong) {
+		if (memory::onRenderTier()) {
+			// The render builds nothing: the next pass's refresh rebuilds the snapshot and table
+			note_topology_change();
+#ifdef DELUGE_HOST
+			g_render_operation_ends.fetch_add(1, std::memory_order_relaxed);
+#endif
+			return;
+		}
+		// Held for the pass's batch, which the render takes whole; readers off the render read them at once
+		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !modulation::laneOperationOpen()) {
 			try {
-				bridge::publish_topology_at_operation_end(*song_);
+				bridge::stage_topology_at_operation_end(*song_);
 			} catch (...) {
 				// No room to refresh: the change stays noted for the next publish point
 			}
 		}
-		publish_tracks(*song_);
+		stage_tracks(*song_);
 	}
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	if (timed_) {
+		const auto us = static_cast<uint32_t>(playback::MaskedSpan::nowUs() - startUs_);
+#ifdef DELUGE_HOST
+		playback::MaskedSpan::record("record-op", us, file_, line_);
+#else
+		playback::MaskedSpan::record("record-op", us);
+#endif
+	}
+#endif
 }
 
 #ifdef DELUGE_HOST
 namespace {
 
-/// Whether @p track holds @p output's rows as its records name them, and each row of the kit's clips plays the drum its
-/// link names (none where the link is cleared; a row on a drum with no id holds no link). True for any other output.
+/// Whether @p track holds @p output's rows and their ids as its records name them, and each row of the kit's clips
+/// plays the drum its link names (none where the link is cleared; a row on a drum with no id holds no link). True for
+/// any other output.
 [[nodiscard]] bool kit_agrees(const ::Song& song, const Output& output, const project::Track* record,
                               const TrackEntry& track) {
 	if (output.type != OutputType::KIT) {
@@ -303,13 +465,13 @@ namespace {
 			if (drum == nullptr) {
 				continue; // a row whose drum is not built yet: the table holds none for it either
 			}
-			if (at >= track.rows.size() || track.rows[at] != drum) {
+			if (at >= track.rows.size() || track.rows[at] != drum || track.row_ids[at] != row.id) {
 				return false;
 			}
 			++at;
 		}
 	}
-	if (at != track.rows.size()) {
+	if (at != track.rows.size() || track.row_ids.size() != track.rows.size()) {
 		return false;
 	}
 	// Every drum the pool holds is a record row's (the reconciler takes a drum whose row is gone out of it)
@@ -397,6 +559,9 @@ bool track_table_agrees(const ::Song& song) noexcept {
 void check_track_shadow(const ::Song& song) noexcept {
 	if (tracks_table_of(song) == nullptr || g_depth.load(std::memory_order_relaxed) != 0) {
 		return;
+	}
+	if (memory::onRenderTier() && tracks_behind_newest()) {
+		return; // the render reads the table its last batch carried: a newer one waits, checked off the render
 	}
 	(track_table_agrees(song) ? g_agreed : g_mismatches).fetch_add(1, std::memory_order_relaxed);
 }

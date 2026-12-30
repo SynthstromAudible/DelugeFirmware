@@ -27,6 +27,10 @@ public:
 	[[nodiscard]] uint32_t sample_time() const override;
 	[[nodiscard]] bool stereo_input_available() const override;
 	[[nodiscard]] const int32_t* ring_read_pos() const override;
+	[[nodiscard]] const int32_t* ring_begin() const override;
 	[[nodiscard]] const int32_t* ring_end() const override;
 	void report_hops(int32_t hopsEnded) override;
+	void report_shifter_refusal() override;
+	/// @return The blocks pitch-shifted voices rendered silent for want of a shifter block, since boot.
+	[[nodiscard]] static uint32_t shifterRefusals();
 };

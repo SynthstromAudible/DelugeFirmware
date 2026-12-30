@@ -18,10 +18,14 @@
 
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
 #include "project/clip_mode.h"
 #include "project/clip_params.h"
 #include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
 #include "project/edit_guard.h"
 #include "project/fx_chain.h"
@@ -30,6 +34,7 @@
 #include "project/shared.h"
 #include "project/song.h"
 #include "project/song_settings.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 import std.compat;
@@ -127,29 +132,70 @@ BackedParamRecords::Noted BackedParamRecords::on_noted(Song& song, Noted noted) 
 }
 
 Shared<DocAutoParam> ParamLaneRecords::live(const Song& song, const Key& key) {
-	// A lane its owner does not hold (a CC or an expression lane made on demand, dropped while empty) plays as an
-	// unautomated one at offset 0
 	const DocAutoParam* lane = song.read_lane(key);
-	return lane != nullptr ? Shared<DocAutoParam>::make(*lane) : Shared<DocAutoParam>::make();
+	return lane != nullptr ? Shared<DocAutoParam>::make(*lane) : Shared<DocAutoParam>{};
 }
 void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
-	DocAutoParam* lane = song.write_lane(key);
+	if (!version) {
+		(void)song.drop_lane(key);
+		return;
+	}
+	DocAutoParam* lane = song.make_lane(key);
 	if (lane == nullptr) {
 		return;
 	}
 	// One compound edit: the lane's nodes and its clip offset change together
 	const EditGuard guard{ModelEdit::NodeKernel};
-	if (!version) {
-		lane->clear_nodes();
-		lane->clip_offset = 0;
-		return;
-	}
 	lane->clip_offset = version->clip_offset;
 	lane->absolute_nodes = version->absolute_nodes;
 	lane->restore(version->version());
 }
 ParamLaneRecords::Noted ParamLaneRecords::on_noted(Song& song, Noted noted) {
 	return song.on_lane_noted(noted);
+}
+
+Shared<DocClipFields> ClipFieldRecords::live(const Song& song, const Key& key) {
+	return song.clip_fields_version(ClipId{key});
+}
+void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+	DocClip* clip = song.resolveClip(ClipAddress{key});
+	if (clip == nullptr || !version) {
+		return;
+	}
+	DocClipFields back = *version;
+	{
+		// One swap the render sees whole: every field changes together
+		const EditGuard guard{ModelEdit::Nodes};
+		std::swap(clip->fields, back);
+	}
+	// back, the fields as they were, is let go of outside the guard
+}
+ClipFieldRecords::Noted ClipFieldRecords::on_noted(Song& song, Noted noted) {
+	return song.on_clip_fields_noted(noted);
+}
+
+Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {
+	return song.note_row_version(key);
+}
+void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+	if (!version) {
+		(void)song.drop_note_row(key);
+		return;
+	}
+	DocNoteRow* row = song.make_note_row(key, *version);
+	if (row == nullptr) {
+		return;
+	}
+	DocNoteRow back = version->version();
+	{
+		// One swap the render sees whole: the row's fields and its notes change together
+		const EditGuard guard{ModelEdit::RowRecord};
+		std::swap(*row, back);
+	}
+	// back, the row as it was, is let go of outside the guard
+}
+NoteRowRecords::Noted NoteRowRecords::on_noted(Song& song, Noted noted) {
+	return song.on_row_noted(noted);
 }
 
 Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {

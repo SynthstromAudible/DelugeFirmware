@@ -18,10 +18,10 @@
 #include "instruments/classic/route_key.h"
 
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::instruments::classic {
 
@@ -32,7 +32,7 @@ constexpr std::string_view kUnknownName = "none";
 
 /// @brief Whether a route may end at @p param: a patched param or the unknown destination.
 constexpr bool is_route_destination(plugin::ParamId param) {
-	return param == kUnknownDestination || is_patched(param);
+	return param == kUnknownDestination || params::is_patched(param);
 }
 
 /// @brief The name a route key gives @p param, or empty where no route ends at it.
@@ -40,8 +40,8 @@ std::string_view destination_name(plugin::ParamId param) {
 	if (param == kUnknownDestination) {
 		return kUnknownName;
 	}
-	const plugin::ParamInfo* row = plugin::find_param(kParams, param);
-	return is_patched(param) && row != nullptr ? row->file_name : std::string_view{};
+	const plugin::ParamInfo* row = plugin::find_param(params::kParams, param);
+	return params::is_patched(param) && row != nullptr ? row->file_name : std::string_view{};
 }
 
 } // namespace
@@ -77,7 +77,7 @@ std::optional<plugin::ParamId> route_of_key(std::string_view key) {
 	if (destination == kUnknownName) {
 		id = kUnknownDestination;
 	}
-	else if (const plugin::ParamInfo* row = plugin::find_param(kParams, destination)) {
+	else if (const plugin::ParamInfo* row = plugin::find_param(params::kParams, destination)) {
 		id = row->id;
 	}
 	if (!id || !is_route_destination(*id)) {

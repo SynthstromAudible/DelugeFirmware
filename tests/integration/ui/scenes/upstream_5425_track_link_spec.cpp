@@ -5,7 +5,6 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -36,10 +35,12 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 using deluge::ui::controls::Resolution;
 
 namespace {

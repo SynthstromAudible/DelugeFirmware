@@ -24,6 +24,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.tween;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::shell {
 
@@ -1889,7 +1890,7 @@ std::string Shell::state_lines() const {
 					out += type;
 				}
 				else {
-					out += std::to_string(static_cast<unsigned>(popup_.popup_type()));
+					out += deluge::base::text::int_text(static_cast<unsigned>(popup_.popup_type()));
 				}
 			}
 		}
@@ -1898,10 +1899,10 @@ std::string Shell::state_lines() const {
 			// qualified by the `arg` that selects *which* clip/section/track the scene is showing.
 			// Omitted when zero, so the common "the scene, no argument" case stays `app16`.
 			out += "app";
-			out += std::to_string(static_cast<unsigned>(kind));
+			out += deluge::base::text::int_text(std::to_underlying(kind));
 			if (arg != 0) {
 				out += '/';
-				out += std::to_string(static_cast<unsigned>(arg));
+				out += deluge::base::text::int_text(static_cast<unsigned>(arg));
 			}
 		}
 		out += '\n';

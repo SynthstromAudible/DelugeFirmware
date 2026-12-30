@@ -31,7 +31,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/note_params.h"
@@ -50,6 +49,7 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -383,7 +383,7 @@ bool InstrumentClipScene::tempo_button() {
 	if (!takes_tempo_press()) {
 		return false;
 	}
-	base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_HUMANIZE_OR_QUANTIZE_ALL));
+	base::notify::notice_string(std::to_underlying(l10n::TextId::HumanizeOrQuantizeAll));
 	return true;
 }
 

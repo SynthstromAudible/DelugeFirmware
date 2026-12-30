@@ -20,7 +20,6 @@
 #include "instruments/classic/voice_pool.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/voice/voice_clock.h"
 
 #include <array>
 #include <cstddef>
@@ -31,6 +30,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.synth.voice;
 
 /// @file
 /// @brief A kernel and a host for the voice pool's specs: ratings set by hand, every host call logged.

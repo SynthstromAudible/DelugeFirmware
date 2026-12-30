@@ -21,10 +21,12 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/words.h"
 #include "project/main_keys.h"
-#include "serialization/schema/extras.h"
-#include "serialization/value.h"
 
 import std;
+
+import deluge.base.text.number_format;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::bridge {
 
@@ -96,7 +98,7 @@ void keepSoundMainValues(const Value& sound, Extras& into) {
 		}
 		auto kept = Value::make_map();
 		kept.set("main", *mode);
-		kept.set("as", Value::make_text(std::to_string(kStretch)));
+		kept.set("as", Value::make_text(deluge::base::text::int_text(kStretch)));
 		into.keep(loop_mode_key(osc), std::move(kept));
 	}
 }

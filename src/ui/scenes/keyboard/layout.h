@@ -4,15 +4,16 @@
 ///        asks the current one; each reads the clip it plays through the `LayoutContext` the scene binds before
 ///        every call.
 
-#include "gui/l10n/strings.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.core;
 import deluge.ui.gfx.color;
@@ -71,7 +72,7 @@ public:
 	virtual void precalculate() = 0;
 	virtual void render(PadImage& image) { (void)image; }
 
-	[[nodiscard]] virtual l10n::String name() const = 0;
+	[[nodiscard]] virtual l10n::TextId name() const = 0;
 	[[nodiscard]] virtual bool supports_instrument() const { return false; }
 	[[nodiscard]] virtual bool supports_kit() const { return false; }
 	[[nodiscard]] virtual RequiredScaleMode required_scale_mode() const { return RequiredScaleMode::Undefined; }

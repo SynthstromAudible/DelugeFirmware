@@ -46,11 +46,11 @@
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
-#include "synth/modulation/cable.h"
-
 #include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
+
+import deluge.instruments.classic.patch;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -294,8 +294,8 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_kit_song();
 			spec::make_current(f.song);
 			auto* drum = spec::add_drum<SoundDrum>(f);
-			const deluge::synth::CableTarget pitch =
-			    deluge::synth::CableTarget::param(static_cast<uint8_t>(params::LOCAL_PITCH_ADJUST));
+			const deluge::instruments::classic::patch::CableTarget pitch =
+			    deluge::instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(params::LOCAL_PITCH_ADJUST));
 			const project::ParamAddress address{.owner = project::OwnerId::drum(*drum->id()),
 			                                    .space = project::ParamSpace::ENGINE,
 			                                    .id = bridge::cable_depth(PatchSource::LfoGlobal1, pitch),

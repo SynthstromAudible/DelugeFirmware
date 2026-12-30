@@ -2,6 +2,7 @@
 
 #include "base/error.h"
 #include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -33,7 +34,7 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 	}
 	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, song, clip, row);
-	Note* note = stack != nullptr ? row.notes.tryGet(row.notes.firstAtOrAfter(pos)) : nullptr;
+	Note* note = stack != nullptr ? row.write_notes().try_get(row.notes().first_at_or_after(pos)) : nullptr;
 	if (note == nullptr || note->pos != pos) {
 		return;
 	}
@@ -42,7 +43,7 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 	if (how_far_into_note < 0) {
 		how_far_into_note += stack->getLoopLength();
 	}
-	if (how_far_into_note < note->getLength()) {
+	if (how_far_into_note < note->length) {
 		row.attemptLateStartOfNextNoteToPlay(stack, note);
 	}
 }
@@ -59,6 +60,7 @@ void with_clip_stack(Song& song, ::Clip& clip, Body&& body) {
 } // namespace
 
 void clip_length_changed(Song& song, ::Clip& clip, uint32_t old_length, bool may_resync) {
+	clip.play_record_length(); // the record's length overrides an extend the drain has not written
 	clip.output->clipLengthChanged(song, &clip, static_cast<int32_t>(old_length));
 	if (!playbackHandler.isEitherClockActive() || !song.isClipActive(&clip)) {
 		return;
@@ -82,9 +84,28 @@ void sample_restored(Song& song, ::AudioClip& clip) {
 	if (record == nullptr) {
 		return;
 	}
-	const bool same_sample = clip.sampleHolder.filePath == record->file_path
-	                         && clip.sampleHolder.startPos == record->start_pos
-	                         && clip.sampleHolder.endPos == record->end_pos;
+	const bool same_file = clip.sampleHolder.filePath == record->file_path;
+	const bool same_sample =
+	    same_file && clip.sampleHolder.startPos == record->start_pos && clip.sampleHolder.endPos == record->end_pos;
+	if (same_file && !same_sample) {
+		// Only its markers moved (a shift, a trim): the file stays, its voice starts again from the markers put back
+		const bool active =
+		    playbackHandler.isEitherClockActive() && song.isClipActive(&clip) && clip.voiceSample != nullptr;
+		clip.unassignVoiceSample(false);
+		clip.deriveEngineFromDoc();
+		if (clip.sampleHolder.audioFile != nullptr) {
+			clip.sampleHolder.claimClusterReasons(clip.sampleControls.isCurrentlyReversed(), CLUSTER_ENQUEUE);
+		}
+		if (active) {
+			deluge::playback::MoveSection section{"runtime::sample_restored"};
+			with_clip_stack(song, clip, [&](auto* stack) {
+				clip.expectEvent();
+				clip.resumePlayback(stack, true);
+			});
+		}
+		clip.notify_content_changed();
+		return;
+	}
 	if (!same_sample) {
 		clip.unassignVoiceSampleAndFile(true); // the old sample's voice and file go
 	}

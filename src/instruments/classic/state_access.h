@@ -21,12 +21,9 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h" // IWYU pragma: export — the sources' states it reads and writes
-#include "synth/voice/voicing_state.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 
 /// @file
 /// @brief The Deluge instrument's state as code outside the instrument reads and writes it.
@@ -42,10 +39,10 @@ enum class SourceId : uint8_t {
 };
 
 /// @brief An oscillator's own tuning. A sample oscillator plays its ranges' and keeps this one for the other kinds.
-using synth::Tuning;
+using state::Tuning;
 
 /// @brief How a sample oscillator plays its ranges.
-using synth::SamplePlayback;
+using state::SamplePlayback;
 
 /// @brief Slot @p id's index in a sound's two slots.
 [[nodiscard]] constexpr size_t slot_index(SourceId id) noexcept {
@@ -76,7 +73,7 @@ using synth::SamplePlayback;
 /// @param state The sound's state.
 /// @param id The slot.
 /// @return The ranges as the state holds them, valid until the state is next written.
-[[nodiscard]] const std::vector<synth::SourceRange>& source_ranges(const SoundState& state, SourceId id) noexcept;
+[[nodiscard]] const std::vector<state::SourceRange>& source_ranges(const SoundState& state, SourceId id) noexcept;
 
 /// @brief Whether an oscillator slot's ranges are the same in @p a and @p b, without copying them.
 /// @param a One state.
@@ -86,7 +83,7 @@ using synth::SamplePlayback;
 
 /// @brief The DX7 engine's state: the one playing, or the one the sound keeps while another engine plays.
 /// @param state The sound's state.
-[[nodiscard]] const synth::Dx7State& dx7_state(const SoundState& state) noexcept;
+[[nodiscard]] const state::Dx7State& dx7_state(const SoundState& state) noexcept;
 
 /// @brief The DX7 engine's patch (dx7_state()'s).
 /// @param state The sound's state.
@@ -95,7 +92,7 @@ using synth::SamplePlayback;
 
 /// @brief The DX7 engine's pitch (dx7_state()'s).
 /// @param state The sound's state.
-[[nodiscard]] synth::Pitch dx7_pitch(const SoundState& state) noexcept;
+[[nodiscard]] state::Pitch dx7_pitch(const SoundState& state) noexcept;
 
 /// @brief The settings of the sound's own effects.
 /// @param state The sound's state.
@@ -107,11 +104,11 @@ using synth::SamplePlayback;
 
 /// @brief How many unison parts each voice plays, how far apart and how wide.
 /// @param state The sound's state.
-[[nodiscard]] synth::UnisonState unison(const SoundState& state) noexcept;
+[[nodiscard]] state::UnisonState unison(const SoundState& state) noexcept;
 
 /// @brief How the sound's voices are allocated and tuned as a whole, its unison included.
 /// @param state The sound's state.
-[[nodiscard]] synth::VoicingState voicing(const SoundState& state) noexcept;
+[[nodiscard]] state::VoicingState voicing(const SoundState& state) noexcept;
 
 /// @brief Whether the second oscillator is hard-synced to the first (kept while FM plays).
 /// @param state The sound's state.
@@ -120,11 +117,11 @@ using synth::SamplePlayback;
 /// @brief Where an oscillator slot's phase starts a note: none for one that runs free. An FM sound's is its carrier's.
 /// @param state The sound's state.
 /// @param id The slot.
-[[nodiscard]] synth::Retrigger source_retrigger(const SoundState& state, SourceId id) noexcept;
+[[nodiscard]] state::Retrigger source_retrigger(const SoundState& state, SourceId id) noexcept;
 
 /// @brief FM's two modulators' pitches (kept while another engine plays).
 /// @param state The sound's state.
-[[nodiscard]] std::array<synth::Pitch, 2> modulators(const SoundState& state) noexcept;
+[[nodiscard]] std::array<state::Pitch, 2> modulators(const SoundState& state) noexcept;
 
 /// @brief Whether FM's second modulator modulates the first rather than the carriers.
 /// @param state The sound's state.
@@ -133,18 +130,18 @@ using synth::SamplePlayback;
 /// @brief One of the sound's four LFOs, in file order: LFO1 and LFO3 one per sound, LFO2 and LFO4 one per voice.
 /// @param state The sound's state.
 /// @param index 0..3.
-[[nodiscard]] synth::LfoState lfo(const SoundState& state, size_t index) noexcept;
+[[nodiscard]] state::LfoState lfo(const SoundState& state, size_t index) noexcept;
 
 /// @brief One of the sound's four envelopes' mode, curve and follow input.
 /// @param state The sound's state.
 /// @param index 0..3.
-[[nodiscard]] synth::EnvelopeState envelope(const SoundState& state, size_t index) noexcept;
+[[nodiscard]] state::EnvelopeState envelope(const SoundState& state, size_t index) noexcept;
 
 /// @brief @p state with one oscillator slot's ranges replaced.
 /// @param state The sound's state.
 /// @param id The slot.
 /// @param ranges Its new ranges, by top note.
-[[nodiscard]] SoundState with_ranges(SoundState state, SourceId id, std::vector<synth::SourceRange> ranges);
+[[nodiscard]] SoundState with_ranges(SoundState state, SourceId id, std::vector<state::SourceRange> ranges);
 
 /// @brief @p state with the DX7 engine's patch replaced (dx7_state()'s).
 /// @param state The sound's state.

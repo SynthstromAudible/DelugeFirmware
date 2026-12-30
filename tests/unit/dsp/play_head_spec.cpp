@@ -30,8 +30,6 @@
 #include <type_traits>
 #include <vector>
 
-#include "synth/sources/input/input_channel.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -45,16 +43,16 @@ namespace {
 namespace pw = pitch_shift_workloads;
 namespace ref = deluge::dsp::test::reference_pitch_shift;
 namespace ps = deluge::dsp::fixed::pitch_shift;
+using deluge::dsp::ChannelSelect;
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
-using deluge::synth::InputChannel;
 
 // A history of @p frames of the percussive signal, and the oracle's buffer holding the same frames
 template <typename Frame>
 struct Histories {
 	ps::InputHistory<Frame> history{};
 	pw::PooledBuffer<ref::ReferenceInputBuffer> reference;
-	explicit Histories(InputChannel channel, std::size_t frames) : reference(channel) {
+	explicit Histories(ChannelSelect channel, std::size_t frames) : reference(channel) {
 		pw::InputRing ring;
 		uint32_t time = 0;
 		for (std::size_t done = 0; done < frames; done += 128) {
@@ -85,7 +83,7 @@ struct Histories {
 template <typename Frame>
 bool renders_as_the_old_head(ps::HeadKind kind, bool linear, uint32_t phase_increment, uint32_t seed) {
 	constexpr int32_t kChannels = std::is_same_v<Frame, StereoSample> ? 2 : 1;
-	const InputChannel channel = kChannels == 2 ? InputChannel::Stereo : InputChannel::Left;
+	const ChannelSelect channel = kChannels == 2 ? ChannelSelect::Both : ChannelSelect::Left;
 	Histories<Frame> h(channel, 20000);
 	std::mt19937 rng(seed);
 	const auto cursor = static_cast<uint32_t>(std::uniform_int_distribution<int>(0, 2000)(rng));

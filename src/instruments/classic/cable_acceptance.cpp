@@ -20,13 +20,13 @@
 #include "effects/words.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
 import std;
+import deluge.instruments.classic.params;
 
 namespace deluge::instruments::classic {
 
@@ -39,7 +39,7 @@ constexpr bool is_local(PatchSource source) {
 
 /// Whether @p id is a param of each voice (its row's scope): the only params a voice's own source reaches.
 constexpr bool is_per_voice(plugin::ParamId id) {
-	const plugin::ParamInfo* row = plugin::find_param(kParams, id);
+	const plugin::ParamInfo* row = plugin::find_param(params::kParams, id);
 	return row != nullptr && row->scope == plugin::ParamScope::PerVoice;
 }
 
@@ -77,45 +77,45 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 		destination = *osc_a;
 	}
 	const auto is = [&](plugin::ParamId id) { return destination == id; };
-	if (is(param::kVolume)) {
+	if (is(params::kVolume)) {
 		return !is_envelope(source) && source != PatchSource::Sidechain;
 	}
-	if (is(param::kOscAPhaseWidth)) {
+	if (is(params::kOscAPhaseWidth)) {
 		return !fm;
 	}
-	if (is(param::kOscBPhaseWidth) || is(param::kNoiseVolume)) {
+	if (is(params::kOscBPhaseWidth) || is(params::kNoiseVolume)) {
 		return !fm;
 	}
-	if (is(param::kOscAVolume)) {
+	if (is(params::kOscAVolume)) {
 		return state.mode != SynthMode::Ringmod;
 	}
-	if (is(param::kOscBVolume)) {
+	if (is(params::kOscBVolume)) {
 		return state.mode != SynthMode::Ringmod;
 	}
-	if (is(param::kCarrier1Feedback) || is(param::kCarrier2Feedback) || is(param::kModulator1Volume)
-	    || is(param::kModulator2Volume) || is(param::kModulator1Pitch) || is(param::kModulator2Pitch)
-	    || is(param::kModulator1Feedback) || is(param::kModulator2Feedback)) {
+	if (is(params::kCarrier1Feedback) || is(params::kCarrier2Feedback) || is(params::kModulator1Volume)
+	    || is(params::kModulator2Volume) || is(params::kModulator1Pitch) || is(params::kModulator2Pitch)
+	    || is(params::kModulator1Feedback) || is(params::kModulator2Feedback)) {
 		return fm;
 	}
-	if (is(param::kLpfFrequency) || is(param::kLpfMorph) || is(param::kLpfResonance)) {
+	if (is(params::kLpfFrequency) || is(params::kLpfMorph) || is(params::kLpfResonance)) {
 		return state.lpf_mode != effects::LpfMode::Off;
 	}
-	if (is(param::kHpfFrequency) || is(param::kHpfMorph) || is(param::kHpfResonance)) {
+	if (is(params::kHpfFrequency) || is(params::kHpfMorph) || is(params::kHpfResonance)) {
 		return state.hpf_mode != effects::HpfMode::Off;
 	}
-	if (is(param::kLfo1Rate)) {
+	if (is(params::kLfo1Rate)) {
 		return state.lfo1_sync == plugin::SyncLevel::None;
 	}
-	if (is(param::kLfo3Rate)) {
+	if (is(params::kLfo3Rate)) {
 		return state.lfo3_sync == plugin::SyncLevel::None;
 	}
-	if (is(param::kVolumePostFX)) {
+	if (is(params::kVolumePostFX)) {
 		return false;
 	}
-	if (is(param::kPitch)) {
+	if (is(params::kPitch)) {
 		return source != PatchSource::X;
 	}
-	if (is(param::kVolumePostReverbSend)) {
+	if (is(params::kVolumePostReverbSend)) {
 		return source == PatchSource::Sidechain;
 	}
 	return true;

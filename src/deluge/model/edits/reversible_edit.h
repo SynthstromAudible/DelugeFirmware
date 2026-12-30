@@ -38,14 +38,12 @@ using Inverse = std::unique_ptr<ReversibleEdit, InverseDelete>;
 enum class MergeKey : uint8_t {
 	SWING,          ///< The swing amount: a knob turned on and on is one step.
 	MIDI_TRANSPOSE, ///< A run of MIDI transposes: one step, its inverse growing to cover the run (ChangeScale).
-	ROW_NOTES,      ///< A run of edits of one row's notes: the step keeps the oldest snapshot (scoped by row).
-	ROW_SHIFT,      ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
-	CLIP_SHIFT,     ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
-	NOTE_PARAMS,    ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
-	ROW_PARAMS,     ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
-	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
-	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
-	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
+	RowRun,       ///< A run of turns on one row (a nudge, a quantize, a repeat): one step, its pairs the run's (scoped
+	              ///< by the row).
+	ROW_SHIFT,    ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
+	CLIP_SHIFT,   ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
+	CLIP_LENGTH,  ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
+	CLIP_SECTION, ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
 	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
 	                   ///< baseline).
@@ -109,14 +107,6 @@ public:
 	/// @return Whether apply() puts back what its step's other records read (a replace's tracks, lead_newest_pairs): a
 	/// step reverts it before its others, undo and redo alike.
 	[[nodiscard]] virtual bool leads_step() const noexcept { return false; }
-	/// @return Whether apply() reads the lanes its step's lane record puts back (a length change, whose shortening
-	/// would trim them): the step reverts it after its lane record, undo and redo alike, its order among the others
-	/// kept.
-	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
-	/// @return Whether the lanes it writes are held by its step's lane record, though it is not versioned(): its
-	/// inverse restores every record it writes but its lanes (an audio clip's length and markers, which it sets back
-	/// itself).
-	[[nodiscard]] virtual bool keeps_lanes() const noexcept { return false; }
 	/// @return Whether it is its step's lane record (RecordPairs::set_lanes).
 	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 
@@ -193,19 +183,24 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 ///        records, undo and redo alike: they put back the tracks those records read (edits::replace_track's).
 void lead_newest_pairs(Action& step);
 
-/// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
-[[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);
-
 /// @brief Records @p inverse, of a change already made (the render's, at the commit), into @p step as an Edit's is:
 ///        merged into its run when its key and scope match one there, else added. An empty inverse, or no room,
 ///        breaks the history.
 void record_inverse(Action& step, Inverse inverse);
 
+/// @brief Which of a frame's pairs the step's record pairs take in (RecordPairs::fold).
+enum class FoldRule : uint8_t {
+	Always,    ///< every pair: a record the step holds keeps its before and takes the frame's after
+	Continues, ///< a pair whose before is the after the step holds (a take's frame): a record a write no step holds
+	           ///< changed between keeps a pair of its own, newer, so undo leaves that write standing
+};
+
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
-///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
-///        added, holding the kit rows they name in @p song. No room breaks the history.
+///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, by
+///        @p rule, else added, holding the kit rows they name in @p song. What the record does not take is added as a
+///        record of its own, newer. No room breaks the history.
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured,
-                  std::optional<RunKey> run = std::nullopt);
+                  std::optional<RunKey> run = std::nullopt, FoldRule rule = FoldRule::Always);
 
 /// @brief Folds @p captured, the versions owner records held either side of an edit made with no step of its own (a
 ///        write no gesture made: a menu's setup, a take's name, the render's queued table writes), into the newest

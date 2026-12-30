@@ -64,7 +64,6 @@
 
 #include "ui/scenes/menu/validate.h"
 
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/target.h"
@@ -74,12 +73,13 @@
 #include "ui/scenes/menu/shortcuts.h"
 
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.containers.fixed_vector;
+import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::menu {
 
@@ -153,12 +153,12 @@ bool collect(std::span<const Node* const> roots, Reachable& seen) {
 /// @brief Does @p param name a row of its table: the instrument's for a sound's param, the host chain's for a chain's,
 /// the arp's for an arp param?
 bool param_in_range(const ParamRef& param) {
-	std::span<const deluge::plugin::ParamInfo> table{deluge::instruments::classic::kParams};
+	std::span<const deluge::plugin::ParamInfo> table{deluge::instruments::classic::params::kParams};
 	if (param.table == deluge::ui::scenes::bind::ParamTable::CHAIN) {
 		table = deluge::host::chains::kParams;
 	}
 	else if (param.table == deluge::ui::scenes::bind::ParamTable::ARP) {
-		table = deluge::arp::kParamInfos;
+		table = deluge::note_devices::arp::params::kParamInfos;
 	}
 	return param.id && deluge::plugin::find_param(table, *param.id) != nullptr;
 }

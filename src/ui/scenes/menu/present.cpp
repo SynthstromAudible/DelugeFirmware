@@ -26,12 +26,9 @@
 
 #include "base/notify/notice_queue.h"
 
-#include "gui/l10n/short_label.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/oled/column_drawings.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
 #include "ui/scenes/menu/bindings.h"
@@ -39,6 +36,7 @@
 
 import std.compat;
 import deluge.base.text.number_format;
+import deluge.ui.l10n;
 
 import deluge.music.note_length;
 import deluge.ui.gfx.oled.canvas;
@@ -114,7 +112,7 @@ std::string_view column_label(const Node& node, const MenuContext& ctx, NodeText
 		return node_text(node.column_name, node, ctx, scratch);
 	}
 	if (node.short_column_label) {
-		if (const auto shortened = deluge::l10n::shortForm(static_cast<deluge::l10n::String>(node.name))) {
+		if (const auto shortened = deluge::ui::l10n::short_text(static_cast<deluge::ui::l10n::TextId>(node.name))) {
 			return *shortened;
 		}
 	}
@@ -159,7 +157,7 @@ std::string_view sync_level_name(const Node& node, const MenuContext& ctx, int32
 		return std::string_view{out.data(), n};
 	};
 	if (value == 0) {
-		return copy(deluge::l10n::getView(deluge::l10n::String::STRING_FOR_OFF));
+		return copy(deluge::ui::l10n::text(deluge::ui::l10n::TextId::Off));
 	}
 	const int32_t magnitude =
 	    node.bind.sync_name_magnitude != nullptr ? node.bind.sync_name_magnitude(ctx) : input_tick_magnitude(ctx);
@@ -271,7 +269,7 @@ void present_column(const Node& node, const MenuContext& ctx, int32_t value, Col
 		const auto [level, type_choice] = deluge::plugin::combined_sync_stored(value);
 		const auto sync_type = deluge::plugin::kSyncTypeChoices[static_cast<size_t>(type_choice)];
 		if (level == 0) {
-			draw_art({.text = deluge::l10n::getView(deluge::l10n::String::STRING_FOR_OFF)});
+			draw_art({.text = deluge::ui::l10n::text(deluge::ui::l10n::TextId::Off)});
 			break;
 		}
 		const auto label =

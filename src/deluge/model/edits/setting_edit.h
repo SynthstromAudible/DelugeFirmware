@@ -45,9 +45,11 @@
 #include "project/note_address.h"
 #include "project/setting_group.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the
@@ -74,7 +76,7 @@ inline std::optional<deluge::project::SlotAddress> songSlotOf(::Sound& sound) {
 /// @param name   Setting name within the oscillator.
 /// @return The path string, with `N` = @p source + 1.
 inline std::string oscSettingPath(int32_t source, std::string_view name) {
-	return "osc" + std::to_string(source + 1) + "/" + std::string(name);
+	return "osc" + deluge::base::text::int_text(source + 1) + "/" + std::string(name);
 }
 
 /// @brief A sound editor menu's change of @p sound's setting at @p path to @p value (its file form): an Edit on the
@@ -116,7 +118,7 @@ inline void effectSettingFor(deluge::model::LaneOwner owner, std::string_view pa
 /// @param ranges The source's new ranges.
 /// @param step   The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
 /// @return Error::NONE when the ranges landed, else why not (INSUFFICIENT_RAM for a range that could not be made).
-inline Error rangesFor(::Sound& sound, int32_t s, std::vector<synth::SourceRange> ranges,
+inline Error rangesFor(::Sound& sound, int32_t s, std::vector<instruments::classic::state::SourceRange> ranges,
                        const std::optional<StepOpening>& step = std::nullopt) {
 	Error error = Error::NONE;
 	if (const std::optional<deluge::project::SlotAddress> slot = songSlotOf(sound)) {
@@ -138,7 +140,7 @@ inline Error rangesFor(::Sound& sound, int32_t s, std::vector<synth::SourceRange
 /// @return Error::NONE when it landed; UNSPECIFIED when the source has no range @p i.
 template <class Change>
 Error editRange(::Sound& sound, int32_t s, size_t i, Change&& change) {
-	std::vector<synth::SourceRange> ranges = deluge::instruments::classic::source_ranges(
+	std::vector<instruments::classic::state::SourceRange> ranges = deluge::instruments::classic::source_ranges(
 	    sound.state(), static_cast<deluge::instruments::classic::SourceId>(s));
 	if (i >= ranges.size()) {
 		return Error::UNSPECIFIED;

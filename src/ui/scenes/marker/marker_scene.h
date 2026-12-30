@@ -103,17 +103,14 @@
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/grid/zoom_transition.h"
 
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.tween;
-
-namespace deluge::synth {
-struct SourceRange;
-} // namespace deluge::synth
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 struct SoundState;
@@ -169,7 +166,7 @@ public:
 	/// @brief May the editor open on @p ctx at all?
 	///
 	/// The survivable spelling of `SampleMarkerEditor::opened`'s two refusals: no file loaded where
-	/// the context points (which pops up `STRING_FOR_NO_SAMPLE` and returns false) and --
+	/// the context points (which upstream pops up as `STRING_FOR_NO_SAMPLE` and returns false) and --
 	/// an addition, because this layer resolves the address itself -- no range or clip to point at.
 	/// Legacy gets the second for free from `LoopPoint::checkPermissionToBeginSession`
 	/// (`origin/main:src/deluge/gui/menu_item/sample/loop_point.cpp`), which refuses before opening.
@@ -325,7 +322,7 @@ private:
 	/// @brief The edited source's slot; meaningful where sound_state() is not null.
 	deluge::instruments::classic::SourceId source_id() const;
 	/// @brief The edited range as the record holds it, or none.
-	std::optional<synth::SourceRange> edited_range() const;
+	[[nodiscard]] std::optional<instruments::classic::state::SourceRange> edited_range() const;
 	/// @brief An integer row of the audio clip's record, or 0 where it has none.
 	/// @param path The row's path.
 	int64_t audio_clip_row(std::string_view path) const;
@@ -344,7 +341,7 @@ private:
 
 	menu::MenuContext ctx_{};
 	/// The popup `set_loop_locked` queued during the pad press being handled, filed when `handle` returns.
-	std::optional<l10n::String> pending_popup_{};
+	std::optional<l10n::TextId> pending_popup_;
 	bind::WaveformAddress where_{};
 	/// Whose view the editor shows and records, resolved as it opens.
 	std::optional<services::ViewKey> view_key_{};

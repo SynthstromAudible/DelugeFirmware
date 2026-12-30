@@ -3,7 +3,7 @@
 ///        id. Device form (`DELUGE_SITE_DEVICE_RECORDS`): a record the call site's asm writes into `.deluge.sites`.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 export module deluge.base.site:record;
 import std;
@@ -13,7 +13,7 @@ import :assembly;
 
 export namespace deluge::site {
 
-/// @brief A call site's record (`deluge_base_events.h`).
+/// @brief A call site's record (`libdeluge/events.h`).
 using Record = ::DelugeEventsSite;
 
 /// @brief The signature of arguments @p A...: one type code each.

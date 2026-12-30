@@ -40,5 +40,5 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${CMAKE_CURRENT_LIST_DIR}/heaps_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/aeabi_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/chain_cases_host.cpp
-  LIBRARIES deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
+  LIBRARIES deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure deluge_instruments_modern_audio
   INCLUDES ${_app} ${DELUGE_REPO_ROOT}/src)

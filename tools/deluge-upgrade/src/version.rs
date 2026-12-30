@@ -1,6 +1,6 @@
-//! Firmware version stamps, compared as the firmware compares them (`src/serialization/firmware_version.h`,
-//! `semver.cpp`): official before community before unknown, then major, minor, patch, then a pre-release below its
-//! release, pre-release tags compared as plain strings.
+//! Firmware version stamps, compared as the firmware compares them (`src/serialization/version/firmware.cppm`,
+//! `version/semver.cpp`): official before community before unknown, then major, minor, patch, then a pre-release
+//! below its release, pre-release tags compared as plain strings.
 
 use crate::tree::Node;
 use std::borrow::Cow;

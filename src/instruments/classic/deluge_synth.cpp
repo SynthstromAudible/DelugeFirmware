@@ -22,18 +22,16 @@
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/state_access.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
-#include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
-#include "synth/voice/voicing_state.h"
 
 import std.compat;
 import deluge.dsp.fixed.pitch;
 import deluge.dsp.fixed.filter;
+import deluge.synth.voice;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 namespace {
@@ -57,7 +55,7 @@ constexpr Part slot_part(Part a, size_t s) noexcept {
 synth::SoundConfig DelugeSynth::derive(const State& state) noexcept {
 	using dsp::fixed::FineTune;
 	synth::SoundConfig config;
-	const synth::VoicingState v = instruments::classic::voicing(state);
+	const state::VoicingState v = instruments::classic::voicing(state);
 	synth::Voicing& voicing = config.voicing;
 	voicing.priority = v.priority;
 	voicing.polyphony = v.polyphony;
@@ -72,7 +70,7 @@ synth::SoundConfig DelugeSynth::derive(const State& state) noexcept {
 	engine.mode = synth_mode(state);
 	engine.osc_sync = oscillator_sync(state);
 	engine.modulator1_to_modulator0 = instruments::classic::modulator1_to_modulator0(state);
-	const std::array<synth::Pitch, 2> mods = modulators(state);
+	const std::array<state::Pitch, 2> mods = modulators(state);
 	for (size_t m = 0; m < engine.modulators.size(); m++) {
 		engine.modulators[m] = {.transpose = mods[m].tuning.transpose,
 		                        .cents = mods[m].tuning.cents,
@@ -100,15 +98,15 @@ synth::SoundConfig DelugeSynth::derive(const State& state) noexcept {
 		                     .pitch_and_speed_independent = playback.pitch_and_speed_independent,
 		                     .reversed = playback.reversed};
 	}
-	const synth::Pitch dx7 = dx7_pitch(state);
+	const state::Pitch dx7 = dx7_pitch(state);
 	config.dx7 = {.transpose = dx7.tuning.transpose, .tune = FineTune::of_cents(dx7.tuning.cents)};
 	return config;
 }
 
 Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 	Parts parts;
-	const synth::VoicingState was_voicing = voicing(before);
-	const synth::VoicingState now_voicing = voicing(after);
+	const state::VoicingState was_voicing = voicing(before);
+	const state::VoicingState now_voicing = voicing(after);
 	mark(parts, Part::Voicing,
 	     was_voicing.priority != now_voicing.priority || was_voicing.polyphony != now_voicing.polyphony
 	         || was_voicing.max_voices != now_voicing.max_voices);
@@ -127,13 +125,13 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 		mark(parts, slot_part(Part::SourceARanges, s), !same_ranges(before, after, id));
 		retrigger = retrigger || source_retrigger(before, id) != source_retrigger(after, id);
 	}
-	const synth::Dx7State& was_dx7 = dx7_state(before);
-	const synth::Dx7State& now_dx7 = dx7_state(after);
+	const state::Dx7State& was_dx7 = dx7_state(before);
+	const state::Dx7State& now_dx7 = dx7_state(after);
 	mark(parts, Part::Dx7Tuning, was_dx7.pitch.tuning != now_dx7.pitch.tuning);
 	mark(parts, Part::Dx7Patch, was_dx7.patch != now_dx7.patch);
 	retrigger = retrigger || was_dx7.pitch.retrigger != now_dx7.pitch.retrigger;
-	const std::array<synth::Pitch, 2> was_mods = modulators(before);
-	const std::array<synth::Pitch, 2> now_mods = modulators(after);
+	const std::array<state::Pitch, 2> was_mods = modulators(before);
+	const std::array<state::Pitch, 2> now_mods = modulators(after);
 	bool modulator_tuning = false;
 	for (size_t m = 0; m < was_mods.size(); m++) {
 		retrigger = retrigger || was_mods[m].retrigger != now_mods[m].retrigger;
@@ -146,9 +144,9 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 	         != instruments::classic::modulator1_to_modulator0(after));
 	bool lfo_wave = false;
 	bool lfo_sync = false;
-	for (size_t l = 0; l < synth::kLfoSlots; l++) {
-		const synth::LfoState was = lfo(before, l);
-		const synth::LfoState now = lfo(after, l);
+	for (size_t l = 0; l < types::kLfoSlots; l++) {
+		const state::LfoState was = lfo(before, l);
+		const state::LfoState now = lfo(after, l);
 		lfo_wave = lfo_wave || was.shape != now.shape;
 		lfo_sync = lfo_sync || was.sync_type != now.sync_type || was.sync_level != now.sync_level;
 	}

@@ -20,7 +20,6 @@
 
 #include "ui/scenes/menu/nodes/dynamic.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -42,8 +41,6 @@ import deluge.midi.device_id;
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
-
-using deluge::l10n::String;
 
 size_t depth_of(const MenuState& state) {
 	return state.depth < kMenuDepth ? state.depth : 0;

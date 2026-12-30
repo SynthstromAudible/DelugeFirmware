@@ -47,6 +47,7 @@ public:
 	void unassign() override;
 	std::span<const deluge::dsp::Q<24>> render(int32_t numSamples, uint32_t phaseIncrement, int32_t ampModParam,
 	                                           bool patchChanged, int midinote) override;
+	void op_levels(std::span<float, 6> out) const override;
 };
 
 } // namespace deluge::dsp

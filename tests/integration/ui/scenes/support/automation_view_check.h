@@ -13,8 +13,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "ports/automation_facts.h"
 #include "project/param_address.h"
@@ -39,6 +37,7 @@
 #include <vector>
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.l10n;
 
 namespace deluge::ui::test::automation_view {
 
@@ -254,9 +253,8 @@ inline std::string shown_instead(bool automated, int32_t status_y) {
 	static ExpectedScreen candidate;
 	for (int32_t n = -200; n <= 200; ++n) {
 		candidate.clear();
-		candidate.draw_string_centred(
-		    l10n::get(automated ? l10n::String::STRING_FOR_AUTOMATION_ON : l10n::String::STRING_FOR_AUTOMATION_OFF),
-		    status_y, kLineFont);
+		candidate.draw_string_centred(l10n::c_str(automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff),
+		                              status_y, kLineFont);
 		candidate.draw_string_centred(std::to_string(n), status_y + 12, kLineFont);
 		if (screen_matches(candidate, status_y)) {
 			return std::format(" (it shows {})", n);
@@ -272,9 +270,8 @@ inline std::string screen_misrendered(const ShownLane& lane, const std::array<in
 	expected.clear();
 	int32_t y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3) + 12;
 	const int32_t status_y = y;
-	expected.draw_string_centred(l10n::get(lane.facts.automated ? l10n::String::STRING_FOR_AUTOMATION_ON
-	                                                            : l10n::String::STRING_FOR_AUTOMATION_OFF),
-	                             y, kLineFont);
+	expected.draw_string_centred(
+	    l10n::c_str(lane.facts.automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff), y, kLineFont);
 	y += 12;
 	// The numbers as the host formats a knob position for this lane (`main`'s `calculateKnobPosForDisplay`, a MIDI
 	// clip's position as it is); the legs pin the formatting on its own.

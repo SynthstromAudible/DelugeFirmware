@@ -21,17 +21,23 @@
 #include "project/controller_mapping.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_access.h"
 #include "project/lane_write_scope.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/row_access.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
+#include "project/topology/ids.h"
 
 import std.compat;
 
@@ -115,6 +121,44 @@ DocAutoParam* Song::write_lane(const ParamAddress& address) {
 	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
 }
 
+DocAutoParam* Song::make_lane(const ParamAddress& address) {
+	const LaneAccess& access = lane_access_.hook;
+	if (access.make != nullptr) {
+		return access.make(*this, address, access.context);
+	}
+	return access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+}
+
+bool Song::drop_lane(const ParamAddress& address) {
+	const LaneAccess& access = lane_access_.hook;
+	if (access.drop != nullptr) {
+		return access.drop(*this, address, access.context);
+	}
+	DocAutoParam* lane = access.write != nullptr ? access.write(*this, address, access.context) : resolveParam(address);
+	if (lane == nullptr) {
+		return false;
+	}
+	const EditGuard guard{ModelEdit::NodeKernel};
+	lane->clear_nodes();
+	lane->clip_offset = 0;
+	return true;
+}
+
+void Song::note_lane_as_is(const ParamAddress& address) const {
+	if (const DocAutoParam* lane = read_lane(address)) {
+		note_lane(address, *lane);
+		return;
+	}
+	const LaneNoted& noted = lane_noted_.hook;
+	if (noted.note == nullptr) {
+		return; // nothing to clear or strand: the lane it makes holds no value a step left
+	}
+	if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+		return;
+	}
+	noted.note(address, Shared<DocAutoParam>{}, noted.context);
+}
+
 void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) const {
 	const LaneNoted& noted = lane_noted_.hook;
 	if (noted.note != nullptr) {
@@ -132,6 +176,125 @@ void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) cons
 	else {
 		note_unheld_record_edit(); // a lane an edit writes with no step's frame open strands the steps that hold it
 	}
+}
+
+const DocNoteRow* Song::read_note_row(const NoteRowAddress& address) const {
+	const DocClip* clip = resolveClip(ClipAddress{std::to_underlying(address.clip)});
+	return clip != nullptr ? clip->find_row(address.row) : nullptr;
+}
+
+Shared<DocNoteRow> Song::note_row_version(const NoteRowAddress& address) const {
+	const DocNoteRow* row = read_note_row(address);
+	if (row == nullptr) {
+		return {};
+	}
+	return Shared<DocNoteRow>::make(row->version());
+}
+
+Shared<DocClipFields> Song::clip_fields_version(ClipId clip) const {
+	const DocClip* record = resolveClip(ClipAddress{std::to_underlying(clip)});
+	return record != nullptr ? Shared<DocClipFields>::make(record->fields) : Shared<DocClipFields>{};
+}
+
+void Song::note_clip_fields(ClipId clip) const {
+	const ClipFieldsNoted& noted = clip_fields_noted_.hook;
+	if (noted.note != nullptr) {
+		const uint32_t key = std::to_underlying(clip);
+		if (noted.wants != nullptr && !noted.wants(key, noted.context)) {
+			return; // the frame keeps nothing of it: no copy is made
+		}
+		noted.note(key, clip_fields_version(clip), noted.context);
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // fields an edit writes with no step's frame open strand the steps that hold them
+	}
+}
+
+DocClipFields* Song::write_clip_fields(ClipId clip) {
+	DocClip* record = resolveClip(ClipAddress{std::to_underlying(clip)});
+	if (record == nullptr) {
+		return nullptr;
+	}
+	note_clip_fields(clip);
+	return &record->fields;
+}
+
+DocNoteRow* Song::make_note_row(const NoteRowAddress& address, const DocNoteRow& version) {
+	DocClip* clip = resolveClip(ClipAddress{std::to_underlying(address.clip)});
+	if (clip == nullptr) {
+		return nullptr;
+	}
+	if (DocNoteRow* row = clip->find_row(address.row)) {
+		rows_changed(address.clip, address.row); // the restore writes it
+		return row;
+	}
+	const RowAccess& access = row_access_.hook;
+	DocNoteRow* made = access.make != nullptr ? access.make(*this, address, version, access.context) : nullptr;
+	if (made != nullptr) {
+		rows_changed(address.clip, std::nullopt);
+	}
+	return made;
+}
+
+bool Song::drop_note_row(const NoteRowAddress& address) {
+	const RowAccess& access = row_access_.hook;
+	const bool dropped = access.drop != nullptr && access.drop(*this, address, access.context);
+	if (dropped) {
+		rows_changed(address.clip, std::nullopt);
+	}
+	return dropped;
+}
+
+bool Song::holds_row_presence(ClipId clip) const {
+	const RowAccess& access = row_access_.hook;
+	return access.holds_presence == nullptr || access.holds_presence(*this, clip, access.context);
+}
+
+void Song::rows_changed(ClipId clip, std::optional<NoteRowId> row) const {
+	const RowsChanged& changed = rows_changed_.hook;
+	if (changed.changed != nullptr) {
+		changed.changed(clip, row, changed.context);
+	}
+}
+
+void Song::note_row(const DocNoteRow& row) const {
+	rows_changed(row.clip, row.row_id);
+	if (!row.row_id) {
+		return; // a record no row is bound to: no step reaches it by an address
+	}
+	const NoteRowAddress address{.clip = row.clip, .row = *row.row_id};
+	const RowNoted& noted = row_noted_.hook;
+	if (noted.note != nullptr) {
+		if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+			return; // the frame keeps nothing of it: no version is made
+		}
+		noted.note(address, note_row_version(address), noted.context);
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // a row an edit writes with no step's frame open strands the steps that hold it
+	}
+}
+
+void Song::note_row_as_is(const NoteRowAddress& address) const {
+	if (const DocNoteRow* row = read_note_row(address)) {
+		note_row(*row);
+		return;
+	}
+	rows_changed(address.clip, std::nullopt); // a structure write makes or drops it
+	const RowNoted& noted = row_noted_.hook;
+	if (noted.note == nullptr) {
+		return; // nothing to strand: the row it makes holds nothing a step left
+	}
+	if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+		return;
+	}
+	noted.note(address, Shared<DocNoteRow>{}, noted.context);
 }
 
 const DocAutoParam* Song::read_param(const ParamAddress& address) const {

@@ -24,7 +24,6 @@
 /// `MenuWalkState` (`pending_dx_patch`, `pending_dx_program`) and the item's `commit_pending` writes it after the
 /// render.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
@@ -37,6 +36,7 @@
 #include "ui/widgets/oled/list.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -204,38 +204,38 @@ const Node* dx_global_params_chain(const MenuContext& ctx, const MenuState& stat
 /// @brief Where SELECT on "DX7 operator N" goes: the parameter page.
 const Node* dx_operator_params_chain(const MenuContext& ctx, const MenuState& state);
 
-/// @brief The parameter page -- `dxParam`, title `STRING_FOR_DX_PARAM` (the page draws its own, per param).
-inline constexpr Node dx_param = custom(sid(deluge::l10n::String::STRING_FOR_DX_PARAM), &kDxParam);
+/// @brief The parameter page -- upstream's `dxParam`, title `STRING_FOR_DX_PARAM` (the page draws its own, per param).
+inline constexpr Node dx_param = custom(sid(deluge::ui::l10n::TextId::DxParam), &kDxParam);
 
 inline constexpr const Node* kDxOperatorParamsChainArray[] = {&dx_param};
 /// @brief "DX7 operator N" -- `dxOperatorParams`, named as "DX7 parameters" is and titled
-///        `STRING_FOR_DX_OPERATOR_PARAMS` with the operator's number.
+///        `STRING_FOR_DX_OPERATOR_PARAMS` upstream, with the operator's number.
 inline constexpr Node dx_operator_params =
-    with_select_chain(with_title(custom(sid(deluge::l10n::String::STRING_FOR_DX_GLOBAL_PARAMS), &kDxOperatorParams),
-	                             sid(deluge::l10n::String::STRING_FOR_DX_OPERATOR_PARAMS)),
+    with_select_chain(with_title(custom(sid(deluge::ui::l10n::TextId::DxGlobalParams), &kDxOperatorParams),
+	                             sid(deluge::ui::l10n::TextId::DxOperatorParams)),
 	                  &dx_operator_params_chain, kDxOperatorParamsChainArray);
 
 inline constexpr const Node* kDxGlobalParamsChainArray[] = {&dx_param, &dx_operator_params};
 /// @brief "DX7 parameters" -- `dxGlobalParams`.
 inline constexpr Node dx_global_params =
-    with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_DX_GLOBAL_PARAMS), &kDxGlobalParams),
-	                  &dx_global_params_chain, kDxGlobalParamsChainArray);
+    with_select_chain(custom(sid(deluge::ui::l10n::TextId::DxGlobalParams), &kDxGlobalParams), &dx_global_params_chain,
+	                  kDxGlobalParamsChainArray);
 
 /// @brief "load DX7 .syx file" -- `dxBrowseMenu`.
-inline constexpr Node dx_browse = custom(sid(deluge::l10n::String::STRING_FOR_DX_BROWSER), &kDxBrowse);
+inline constexpr Node dx_browse = custom(sid(deluge::ui::l10n::TextId::DxBrowser), &kDxBrowse);
 /// @brief The cartridge page, which lists the bank (`dxCartridgeBank`). No list names it: the `.syx` browser lands on
 /// it
 ///        (`MenuScene::land_dx_cartridge`), so it has a place in `kAllRoots`.
-inline constexpr Node dx_cartridge = custom(sid(deluge::l10n::String::STRING_FOR_DX_CARTRIDGE), &kDxCartridge);
+inline constexpr Node dx_cartridge = custom(sid(deluge::ui::l10n::TextId::DxCartridge), &kDxCartridge);
 /// @brief The words "engine version" lists for its values (`with_value_names`).
 size_t dx_engine_names(const MenuContext& ctx, std::span<std::string_view> out);
 /// @brief "engine version" -- `dxEngineSelect`.
 inline constexpr Node dx_engine_select =
-    with_value_names(custom(sid(deluge::l10n::String::STRING_FOR_DX_ENGINE_SELECT), &kDxEngineSelect), dx_engine_names);
+    with_value_names(custom(sid(deluge::ui::l10n::TextId::DxEngineSelect), &kDxEngineSelect), dx_engine_names);
 
 inline constexpr const Node* kDxMenuChildren[] = {&dx_browse, &dx_global_params, &dx_engine_select};
 /// @brief "DX7 source" -- `dxMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`).
-inline constexpr Node dx_menu = submenu(sid(deluge::l10n::String::STRING_FOR_DX_1), kDxMenuChildren);
+inline constexpr Node dx_menu = submenu(sid(deluge::ui::l10n::TextId::Dx1), kDxMenuChildren);
 
 /// @brief Whether the sound the menu edits plays the DX7 engine.
 bool sound_is_dx7(const MenuContext& ctx);

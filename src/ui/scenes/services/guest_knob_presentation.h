@@ -3,16 +3,16 @@
 /// @file
 /// @brief `GuestKnobPresentation` -- the menu shell's `KnobPresentation`: its scene stack, its frame and its notices.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::services {
 
@@ -35,7 +35,8 @@ public:
 	/// (`origin/main:src/deluge/gui/views/view.cpp`))?
 	bool suppress_value_popup(const ModTurn& turn) override;
 	/// @brief Hand the turn to the popup, push it if it is not stacked yet, and owe a repaint when it redrew.
-	void show_value_popup(const ModTurn& turn, deluge::synth::PatchSource source1, deluge::synth::PatchSource source2,
+	void show_value_popup(const ModTurn& turn, deluge::instruments::classic::patch::PatchSource source1,
+	                      deluge::instruments::classic::patch::PatchSource source2,
 	                      const overlay::PopupContext& context, uint32_t now_ms) override;
 	void value_written() override {}
 	/// @brief Nothing: `ModKnobs::leds` declares the levels again.
@@ -54,7 +55,7 @@ public:
 	/// @brief A `Notification` notice, which the shell shows as its title-and-value popup.
 	void notification(std::string_view title, std::string_view value) override;
 	/// @brief Nothing: the frame redeclares both indicators from the records.
-	void popup(deluge::l10n::String string) override;
+	void popup(deluge::ui::l10n::TextId string) override;
 	void cancel_popup() override;
 	/// @}
 

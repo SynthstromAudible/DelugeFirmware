@@ -23,14 +23,12 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_codec.h"
 #include "project/mapping_table.h"
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "support/printers/mapping_printer.h"
 
 #include <cstddef>
@@ -40,10 +38,13 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
+
 using namespace deluge::project;
 using deluge::instruments::classic::PatchSource;
 using deluge::serialization::Value;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 
 namespace {
 

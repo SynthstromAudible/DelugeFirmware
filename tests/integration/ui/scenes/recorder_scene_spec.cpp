@@ -29,7 +29,6 @@
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/board.h"
 #include "model/fx/chain_params.h"
@@ -139,6 +138,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.l10n.id;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -580,7 +581,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(r.slot());
 		expect(state).not_().to_be_null();
 		if (state != nullptr) {
-			const std::vector<deluge::synth::SourceRange> ranges =
+			const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 			    deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A);
 			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::Sample);
 			expect(ranges.empty()).to_be_false();
@@ -1893,7 +1894,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(recorder_fakes::count_actions(first, ActionKind::Popup)).to_equal(size_t{1});
 		if (!first.actions.empty()) {
 			expect(first.actions[0].popup_string)
-			    .to_equal(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CLIPPING_OCCURRED));
+			    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::ClippingOccurred));
 		}
 		const deluge::ui::shell::Result second = r.scene.after_render();
 		expect(recorder_fakes::count_actions(second, ActionKind::Popup)).to_equal(size_t{0});

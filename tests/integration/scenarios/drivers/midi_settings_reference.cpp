@@ -31,8 +31,6 @@
 //
 // Exit: 0 = written; 255 = usage or IO.
 
-#include "arp/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/project_bridge/param_ids.h"
@@ -50,7 +48,6 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/midi_settings_snapshot.h"
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
@@ -70,6 +67,10 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.instruments.classic.params;
+import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace {
 
@@ -109,7 +110,7 @@ std::vector<std::string> follow_tags() {
 		add(deluge::modulation::params::paramNameForFile(deluge::modulation::params::Kind::UnpatchedSound,
 		                                                 deluge::modulation::params::UNPATCHED_START + id, true));
 	}
-	for (const deluge::arp::Param& row : deluge::arp::kParams) {
+	for (const deluge::note_devices::arp::params::Param& row : deluge::note_devices::arp::params::kParams) {
 		add(std::string{row.info.file_name}.c_str());
 	}
 	for (uint8_t id = 0; id < deluge::modulation::params::UNPATCHED_GLOBAL_MAX_NUM; id++) {
@@ -134,7 +135,7 @@ TagParams tag_params(const std::string& tag) {
 	TagParams found;
 	for (uint8_t id = 0; id < params::GLOBAL_NONE && !found.sound; id++) {
 		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(
-		    deluge::instruments::classic::kParams, deluge::instruments::classic::flat_param_id(id));
+		    deluge::instruments::classic::params::kParams, deluge::instruments::classic::params::flat_param_id(id));
 		if ((row == nullptr || !row->flags.has(deluge::plugin::ParamFlag::DestinationOnly))
 		    && tag == params::paramNameForFile(params::Kind::Patched, id, true)) {
 			found.sound = deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::Patched, id);
@@ -145,7 +146,7 @@ TagParams tag_params(const std::string& tag) {
 			found.sound = deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, id);
 		}
 	}
-	if (const std::optional<deluge::plugin::ParamId> arp = deluge::arp::find_by_file_name(tag)) {
+	if (const std::optional<deluge::plugin::ParamId> arp = deluge::note_devices::arp::params::find_by_file_name(tag)) {
 		const deluge::project::ParamTarget target{.space = deluge::project::ParamSpace::ARP, .id = *arp};
 		found.sound = found.sound.value_or(target);
 		found.global = target;

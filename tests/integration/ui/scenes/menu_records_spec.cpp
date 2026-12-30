@@ -9,7 +9,6 @@
 #include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
-#include "serialization/value.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -49,6 +48,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -344,9 +345,9 @@ describe menu_records("a menu's questions, answered from the record", ${
 		std::string name;
 		browser::descriptor(browser::BrowserId::Sample).start_at(ctx, dir, name);
 		const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(*ctx.addresses.slot);
-		const std::vector<deluge::synth::SourceRange> ranges =
+		const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 		    state != nullptr ? deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A)
-		                     : std::vector<deluge::synth::SourceRange>{};
+		                     : std::vector<deluge::instruments::classic::state::SourceRange>{};
 		expect(state).not_().to_be_null();
 		if (state != nullptr) {
 			expect(ranges.empty()).to_be_false();

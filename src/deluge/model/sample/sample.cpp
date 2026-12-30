@@ -42,7 +42,6 @@ using namespace deluge::site::literals;
 
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
 #include "model/sample/sample_log.h"
-#include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
@@ -400,11 +399,11 @@ void Sample::deleteCache(SampleCache* cache) {
 #define MEASURE_PERC_CACHE_PERFORMANCE 0
 
 // Returns error
-deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t endPosSamples, int32_t playDirection,
-                                              int32_t maxNumSamplesToProcess) {
-	deluge::synth::PercFill fill;
+deluge::dsp::fixed::timestretch::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t endPosSamples,
+                                                                int32_t playDirection, int32_t maxNumSamplesToProcess) {
+	deluge::dsp::fixed::timestretch::PercFill fill;
 	// A fill touches at most two perc chunks; a third would go unleased
-	auto touch = [&fill](deluge::synth::PercChunk chunk) {
+	auto touch = [&fill](deluge::dsp::fixed::timestretch::PercChunk chunk) {
 		const bool leased = fill.touch(chunk);
 		if constexpr (ALPHA_OR_BETA_VERSION) {
 			deluge::contract::check(leased, "PCF3"_f);
@@ -583,7 +582,7 @@ doReturnNoError:
 
 				// We're now guaranteed to have a bunch of perc cache secured in RAM, un-stealable. So we can take a
 				// breather and know we won't need access to the source Clusters for it anytime very soon
-				fill.lookahead = deluge::synth::PercFill::Lookahead::LetGo;
+				fill.lookahead = deluge::dsp::fixed::timestretch::PercFill::Lookahead::LetGo;
 				fill.filled_end = percCacheZone->endPos;
 
 				goto doReturnNoError;
@@ -815,7 +814,7 @@ getOut:
 	LOCK_EXIT
 
 	// The stretcher moves its lookahead reservation of source audio on to where the fill stopped
-	fill.lookahead = deluge::synth::PercFill::Lookahead::MoveTo;
+	fill.lookahead = deluge::dsp::fixed::timestretch::PercFill::Lookahead::MoveTo;
 	fill.lookahead_byte = sourceBytePos;
 
 	return fill;

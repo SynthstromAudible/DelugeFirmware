@@ -10,7 +10,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
@@ -32,12 +31,14 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.base.numeric.bits;
 import deluge.music.note_length;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::arranger {
 
@@ -115,7 +116,9 @@ void ArrangerScene::show_bars_and_beats(int32_t ticks) const {
 		if (at != n.text && end - at >= 3) {
 			at = std::copy_n(" : ", 3, at);
 		}
-		at = std::to_chars(at, end, part).ptr;
+		std::array<char, 21> digits{};
+		const std::string_view text = base::text::format_int(digits, part);
+		at = std::copy_n(text.data(), std::min(text.size(), static_cast<size_t>(end - at)), at);
 	}
 	(void)base::notify::notices().push(n);
 }
@@ -166,7 +169,7 @@ Result ArrangerScene::time_button(const UiEvent& event) {
 		// With X held and nothing else: the arrangement cleared.
 		if (x_enc_mode_ && mode() == Mode::None && !slide_running()) {
 			if (on && edits() != nullptr) {
-				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_ARRANGEMENT_CLEARED));
+				base::notify::notice_string(std::to_underlying(l10n::TextId::ArrangementCleared));
 				edits()->clear_arrangement();
 			}
 			return repaint();

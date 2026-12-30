@@ -6,8 +6,6 @@
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/setting_names.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -34,8 +32,10 @@
 #include "effects/state.h"
 #include "modulation/action/action_type.h"
 #include "project/param_address.h"
+#include "ui/scenes/services/setting_names.h"
 #include "ui/shell/gesture.h"
 import std.compat;
+import deluge.ui.l10n;
 
 namespace deluge::ports {
 namespace {
@@ -118,8 +118,8 @@ public:
 		}
 		// The song's own filter modes name its filter params, as `PerformanceView::songParamName` does.
 		const deluge::effects::FilterState& filter = currentSong->live.master_channel.binding().effects().filter;
-		return deluge::l10n::get(deluge::l10n::param_name(deluge::plugin::kGlobalEffectable, id,
-		                                                  {.lpf_mode = filter.lpf_mode, .hpf_mode = filter.hpf_mode}));
+		return deluge::ui::l10n::c_str(deluge::ui::scenes::services::param_name(
+		    deluge::plugin::kGlobalEffectable, id, {.lpf_mode = filter.lpf_mode, .hpf_mode = filter.hpf_mode}));
 	}
 
 	[[nodiscard]] bool quantized_stutter(deluge::plugin::ParamId id) const override {

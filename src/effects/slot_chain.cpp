@@ -24,14 +24,16 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
 
 import std.compat;
 #include <clap/ext/params.h>
 #include <clap/host.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
+
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

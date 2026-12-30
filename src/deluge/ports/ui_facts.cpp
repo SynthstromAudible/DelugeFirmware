@@ -20,11 +20,10 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 
-#include "serialization/semver.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 import std.compat;
-
-import deluge.serialization.display_version;
+import deluge.serialization.version;
+import deluge.serialization.version;
 
 // The battery's voltage, which the main loop sets (src/deluge/deluge.cpp). Declared at global scope: a namespaced
 // declaration would name a different, unlinked variable.
@@ -103,7 +102,7 @@ public:
 
 private:
 	/// The release version and the identity the image was built from, composed once: a stable view.
-	deluge::serialization::DisplayVersion firmwareVersion_ = deluge::serialization::display_version(
+	deluge::serialization::version::DisplayVersion firmwareVersion_ = deluge::serialization::version::display_version(
 	    deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease, deluge::serialization::kIsRelease,
 	    deluge_build_identity()->commit, deluge_build_identity()->dirty);
 };

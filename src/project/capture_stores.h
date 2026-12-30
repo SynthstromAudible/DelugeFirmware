@@ -23,15 +23,20 @@
 #include "project/baselines.h"
 #include "project/clip_mode.h"
 #include "project/doc_audio_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/lane_access.h"
 #include "project/mapping_table.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_store_map.h"
 #include "project/record_store.h"
+#include "project/row_access.h"
 #include "project/shared.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
@@ -127,6 +132,35 @@ struct AudioClipRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief Each clip's own fields (DocClip::fields), by clip id. A version is a copy, and a restore copies one into the
+///        live record: no step shares the record the render writes in place. A clip that is gone is left alone.
+struct ClipFieldRecords {
+	using Key = uint32_t;
+	using Record = DocClipFields;
+	using Noted = ClipFieldsNoted;
+	/// @return A copy of the clip's fields (Song::clip_fields_version); none where the clip is gone.
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	/// @brief The clip's fields take @p version's values in place; a gone clip, or no version, changes nothing.
+	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
+/// @brief Each note row, by its clip and id: its fields part by part and its notes note by note (doc_note_row.h). A
+///        row a version brings back is made (Song::make_note_row), one with no version dropped (Song::drop_note_row),
+///        through the song's row access; a row of a clip that is gone is left alone.
+struct NoteRowRecords {
+	using Key = NoteRowAddress;
+	using Record = DocNoteRow;
+	using Noted = RowNoted;
+	/// @return The row as a version (Song::note_row_version); none where its clip or row is gone.
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	/// @brief The row takes @p version's fields and notes, made first where the clip lacks it; no version drops it.
+	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static Noted on_noted(Song& song, Noted noted);
+	/// @return Whether @p a and @p b are the same version of a row: its fields and its notes.
+	[[nodiscard]] static bool same(const Record& a, const Record& b) { return a.same_as(b); }
+};
+
 /// @brief Each clip's own param manager (an audio or MIDI clip's), by clip id.
 struct ClipParamRecords {
 	using Key = uint32_t;
@@ -155,12 +189,17 @@ struct ParamLaneRecords {
 	using Key = ParamAddress;
 	using Record = DocAutoParam;
 	using Noted = LaneNoted;
-	/// @return The lane's value, its nodes version shared; an unautomated lane at offset 0 where its owner holds no
-	///         such lane (one made on demand and dropped while empty).
+	/// @return The lane's value, its nodes version shared; no version where its owner holds no such lane.
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	/// @brief The lane takes @p version's value (made where the access makes lanes on demand); an empty version leaves
-	///        it unautomated at offset 0. A lane the access cannot reach is left alone.
+	/// @brief The lane takes @p version's value, made first where its owner drops lanes and lacks it (Song::make_lane);
+	///        no version takes it away there, and elsewhere leaves it unautomated at offset 0 (Song::drop_lane). A lane
+	///        the access can neither reach nor make is left alone.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	/// @return Whether @p lane plays as no lane does: unautomated at offset 0. A pair judges such a lane and an absent
+	///         one the same, as a look-up may make a dropped lane again, empty.
+	[[nodiscard]] static bool plays_as_absent(const Record& lane) {
+		return lane.nodes().empty() && lane.clip_offset == 0;
+	}
 	static Noted on_noted(Song& song, Noted noted);
 	/// @return Whether @p a and @p b are the same version of a lane: its value and its node-state id, which a pair
 	///         judges the lane by; a rewrite to the same nodes is a change.
@@ -183,7 +222,7 @@ struct MasterChainRecord {
 struct SongSettingsRecord {
 	using Key = std::monostate;
 	using Record = SongSettings;
-	using Noted = NotedRecord<Record>::Noted;
+	using Noted = NotedRecord<Record, ModelEdit::Settings>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version);
 	static Noted on_noted(Song& song, Noted noted);
@@ -200,11 +239,13 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, the lanes after the managers
-/// that hold them, a clip's mode before its
-/// records, and the song's settings after the clips their sync scaling names.
-using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
-                                 ClipModeRecords, AudioClipRecords, ClipParamRecords, BackedParamRecords,
-                                 ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
+/// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
+/// lanes, so a row a step brings back is there when its lanes are, the lanes after the managers that hold them, a
+/// clip's mode before its records, a clip's fields before its rows (a length put back after them would trim what they
+/// put back), and the song's settings after the clips their sync scaling names.
+using CapturedStores =
+    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
+	          AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords,
+	          ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

@@ -16,8 +16,6 @@
  */
 
 #include "processing/players/clip_player.h"
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -47,6 +45,7 @@
 #include "project/lane_play.h"
 #include "project/param_address.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 
@@ -412,25 +411,25 @@ void ClipPlayer::tick_samples(int32_t samples) {
 	});
 }
 
-std::optional<arp::Values> ClipPlayer::arp_values() const {
+std::optional<note_devices::arp::params::Values> ClipPlayer::arp_values() const {
 	if (!clip_arp_.set().bound()) {
 		return std::nullopt;
 	}
-	arp::Values values;
-	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+	note_devices::arp::params::Values values;
+	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
 		const int32_t slot = clip_arp_.set().slot_of(static_cast<int32_t>(i));
 		values.words[i] = slot >= 0 ? clip_arp_.set().value(slot) : 0;
 	}
 	return values;
 }
 
-std::optional<arp::Values> ClipPlayer::row_arp_values(const NoteRow& row) const {
+std::optional<note_devices::arp::params::Values> ClipPlayer::row_arp_values(const NoteRow& row) const {
 	const_cast<ClipPlayer*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		const Block& block = *rows_[i];
 		if (block.kind == &kRowArp && block.row == &row && block.set().bound()) {
-			arp::Values values;
-			for (std::size_t p = 0; p < arp::kParamCount; p++) {
+			note_devices::arp::params::Values values;
+			for (std::size_t p = 0; p < note_devices::arp::params::kParamCount; p++) {
 				const int32_t slot = block.set().slot_of(static_cast<int32_t>(p));
 				values.words[p] = slot >= 0 ? block.set().value(slot) : 0;
 			}
@@ -648,7 +647,7 @@ std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const No
 	const uint32_t clipId = clip.id();
 	if (row != nullptr) {
 		if (row->drum == nullptr) {
-			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->y())};
+			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->heard_y())};
 		}
 		const std::optional<uint32_t> drum = row->drum->id();
 		return drum ? std::optional{project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clipId}}
@@ -672,9 +671,9 @@ void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_val
 	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, nullptr));
 }
 
-constexpr std::array<int32_t, arp::kParamCount> kArpKeys = [] {
-	std::array<int32_t, arp::kParamCount> keys{};
-	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+constexpr std::array<int32_t, note_devices::arp::params::kParamCount> kArpKeys = [] {
+	std::array<int32_t, note_devices::arp::params::kParamCount> keys{};
+	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
 		keys[i] = static_cast<int32_t>(i);
 	}
 	return keys;

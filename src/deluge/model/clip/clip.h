@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "memory/heaps.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param_manager.h"
 #include "project/doc_clip.h"
@@ -27,6 +28,7 @@
 #include "util/render_model_writes.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 class Song;
 class ParamManagerForTimeline;
@@ -39,9 +41,9 @@ class ModelStackWithTimelineCounter;
 class Serializer;
 class Deserializer;
 
-namespace deluge::serialization {
-class Value;
-}
+namespace deluge::project {
+class Song;
+} // namespace deluge::project
 
 class Clip : public TimelineCounter {
 
@@ -186,13 +188,21 @@ public:
 	bool activeIfNoSolo;
 
 	/// Clip colour offset lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] int16_t colourOffset() const { return docClip_->colour_offset; }
-	void setColourOffset(int32_t newOffset) { docClip_->colour_offset = static_cast<int16_t>(newOffset); }
+	[[nodiscard]] int16_t colourOffset() const { return fields().colour_offset; }
+	void setColourOffset(int32_t newOffset) {
+		if (fields().colour_offset != static_cast<int16_t>(newOffset)) {
+			write_fields().colour_offset = static_cast<int16_t>(newOffset);
+		}
+	}
 
 	const ClipType type;
 	/// Clip section lives in the DOM DocClip (see loopLength()). 255 = arrangement-only.
-	[[nodiscard]] uint8_t section() const { return docClip_->section; }
-	void setSection(uint8_t newSection) { docClip_->section = newSection; }
+	[[nodiscard]] uint8_t section() const { return fields().section; }
+	void setSection(uint8_t newSection) {
+		if (fields().section != newSection) {
+			write_fields().section = newSection;
+		}
+	}
 	/// @brief This new clip made an arrangement-only one: in no section, and never playing by itself (an instance plays
 	///        it).
 	void make_arrangement_only() {
@@ -227,22 +237,65 @@ public:
 	/// @param newName The new name; uniqueness within the track is the caller's to check.
 	void setName(std::string_view newName) {
 		name = newName;
-		docClip_->name = name;
+		if (fields().name != name) {
+			write_fields().name = name;
+		}
 	}
 	/// @brief Set the clip's direction in its record and on the clip, leaving its play position as it is.
 	/// @param mode The new direction.
 	void setSequenceDirectionModeRaw(SequenceDirection mode) {
 		sequenceDirectionMode = mode;
-		docClip_->sequence_direction = mode;
+		if (fields().sequence_direction != mode) {
+			write_fields().sequence_direction = mode;
+		}
 	}
-	[[nodiscard]] int32_t loopLength() const { return docClip_->loop_length; }
+	/// @brief The clip's own fields (its record's DocClipFields), to read.
+	[[nodiscard]] const deluge::project::DocClipFields& fields() const {
+		deluge::note_clip_field_read();
+		return docClip_->fields;
+	}
+	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
+	///        note_clip_fields), except on the render tier, whose writes (a take lengthening its clip) no step holds.
+	[[nodiscard]] deluge::project::DocClipFields& write_fields();
+	/// @brief Writes the clip's own fields by @p change (given a copy to change), through write_fields() only where it
+	///        changes one: a write that changes nothing is noted nowhere.
+	template <std::invocable<deluge::project::DocClipFields&> Change>
+	void update_fields(Change&& change) {
+		const deluge::project::DocClipFields& current = fields();
+		deluge::project::DocClipFields changed = current;
+		std::forward<Change>(change)(changed);
+		if (!(changed == current)) {
+			write_fields() = std::move(changed);
+		}
+	}
+	/// @return The clip's loop length: on the render tier, the length its take reached there while the drain has not
+	///         yet written it (extend_playback()); elsewhere, the record's.
+	[[nodiscard]] int32_t loopLength() const {
+		const int32_t playing = playback_length();
+		return playing != 0 && deluge::memory::onRenderTier() ? playing : fields().loop_length;
+	}
+	/// @brief Sets the record's loop length; the render plays it from now on (play_record_length()).
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
-		if (newLength != docClip_->loop_length) {
+		if (newLength != fields().loop_length) {
 			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+			write_fields().loop_length = newLength;
 		}
-		docClip_->loop_length = newLength;
+		play_record_length();
 	}
+	/// @brief [audio] The render's take reached its loop end and plays on to @p length: the render reads it from
+	///        loopLength() until the drain writes it into the record (land_extend()) or the record's length changes.
+	void extend_playback(int32_t length) { std::atomic_ref{playback_length_}.store(length, std::memory_order_relaxed); }
+	/// @return The length the render plays to past the record's (extend_playback()); 0 where it plays the record's.
+	[[nodiscard]] int32_t playback_length() const {
+		return std::atomic_ref{playback_length_}.load(std::memory_order_relaxed);
+	}
+	/// @brief [interaction] Writes @p length, an extend the render reached, into the record; the render goes back to
+	///        reading the record once it has reached no further.
+	void land_extend(int32_t length);
+	/// @brief [interaction] The render reads the record's loop length again: the record's length was written or put
+	///        back, which overrides an extend the drain has not written.
+	void play_record_length() { std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed); }
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
@@ -257,7 +310,10 @@ public:
 	/// @brief A clone takes @p other's kept main keys of its param set, and whether they are outdated.
 	void copyMainKeysFrom(const Clip& other);
 	/// Repoint this clip's structure at a specific tree record (used by edit gestures that dual-write the store).
-	void bindDomClip(deluge::project::DocClip* d) { docClip_ = d; }
+	void bindDomClip(deluge::project::DocClip* d) {
+		docClip_ = d;
+		play_record_length();
+	}
 	/// Whether this clip's structure is bound to a tree record. Always true after construction.
 	[[nodiscard]] bool isDomBound() const { return docClip_ != nullptr; }
 	/// Clip structure lives in a DOM `DocClip` (`Song::clip_structure`), never an engine field. `docClip_` is bound in
@@ -269,6 +325,8 @@ public:
 	bool timedMainKeysStale_{false};
 	/// The song's topology: where this clip's rows get their ids.
 	deluge::project::Topology* topology_{nullptr};
+	/// The song's model, holding this clip's records: its rows note their records to it before each write.
+	const deluge::project::Song* model_{nullptr};
 
 	// Before linear recording of this Clip began, and this Clip started getting extended to multiples of this
 	int32_t originalLength;
@@ -285,8 +343,12 @@ public:
 	[[nodiscard]] uint32_t id() const { return id_; }
 
 	/// Clip launch style lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] LaunchStyle launchStyle() const { return docClip_->launch_style; }
-	void setLaunchStyle(LaunchStyle s) { docClip_->launch_style = s; }
+	[[nodiscard]] LaunchStyle launchStyle() const { return fields().launch_style; }
+	void setLaunchStyle(LaunchStyle s) {
+		if (fields().launch_style != s) {
+			write_fields().launch_style = s;
+		}
+	}
 	int64_t fillEventAtTickCount;
 	bool overdubsShouldCloneOutput{};
 
@@ -320,4 +382,8 @@ protected:
 private:
 	/// Stable per-song serial identity; see id(). Minted in the ctor.
 	uint32_t id_{0};
+	/// The render's own loop length while its take's extend waits for the drain (extend_playback()); 0 for the
+	/// record's. Written by the render, cleared by the interaction tier: one aligned word, read whole.
+	/// Both tiers read and write it: only through std::atomic_ref.
+	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t playback_length_{0};
 };

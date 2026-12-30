@@ -37,7 +37,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
-#include "model/consequence/consequence_instrument_delta.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_param_automation.h"
@@ -139,11 +138,11 @@
 #include "support/lane_stacks.h"
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "util/misc.h"
 import deluge.dsp.core;
 import deluge.dsp.fixed.dx7;
+import deluge.instruments.classic.patch;
 
 using deluge::effects::LpfMode;
 
@@ -164,6 +163,15 @@ void check(bool ok, const char* what) {
 	if (!ok) {
 		std::fprintf(io.err, "FAIL: %s\n", what);
 		failures++;
+	}
+}
+
+/// A job's end as the render meets it: the refresh, the pass's batch handed over with the snapshot and table it built,
+/// and the next block's take.
+void publish_point() {
+	deluge::bridge::refresh_topology_if_dirty();
+	if (currentSong != nullptr) {
+		currentSong->live.rows.settle(*currentSong);
 	}
 }
 
@@ -382,9 +390,6 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	      "by address: a clear is one undo step holding the nodes");
 	actionLogger.firstAction[BEFORE] = nullptr;
 }
-
-// A cable topology edit's undo record holds its address, not a copy of the engine stack.
-static_assert(sizeof(ConsequenceInstrumentDelta) < sizeof(Consequence) + sizeof(CableEdit) + MODEL_STACK_MAX_SIZE);
 
 // The param Edits are built from an address alone.
 static_assert(!std::is_constructible_v<deluge::edits::SetParamValue, std::optional<deluge::project::ParamAddress>,
@@ -756,7 +761,8 @@ void testSetSourceRanges(deluge::edits::Context& ctx) {
 	deluge::edits::SetEngineSetting sample{*slot, "osc1/type", Value::make_text("sample")};
 	check(deluge::edits::apply(ctx, sample) == Error::NONE, "ranges: osc1 plays samples");
 	sound.getOrCreateFirstRange(0);
-	std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(sound.sourceResources[0]);
+	std::vector<deluge::instruments::classic::state::SourceRange> ranges =
+	    deluge::bridge::rangesOf(sound.sourceResources[0]);
 	check(ranges.size() == 1, "ranges: one range");
 	if (ranges.size() != 1) {
 		return;
@@ -789,14 +795,14 @@ void testSetSourceRanges(deluge::edits::Context& ctx) {
 	          != "SAMPLES/OTHER.WAV",
 	      "ranges: a refused list leaves the runtime's file");
 	auto longer = ranges;
-	longer.insert(longer.begin(),
-	              {deluge::synth::SourceRange{.top_note = 30}, deluge::synth::SourceRange{.top_note = 40}});
+	longer.insert(longer.begin(), {deluge::instruments::classic::state::SourceRange{.top_note = 30},
+	                               deluge::instruments::classic::state::SourceRange{.top_note = 40}});
 	deluge::edits::SetSourceRanges reshape{*slot, 0, longer};
 	check(deluge::edits::apply(ctx, reshape) != Error::NONE, "ranges: two ranges more at once is refused");
 	// A range added above the open top note, but below it in pitch: out of order, refused before the runtime takes it
 	auto unordered = ranges;
-	unordered.push_back(
-	    deluge::synth::SourceRange{.top_note = 40, .zone = {.end = deluge::instruments::classic::kUnsetEndPos}});
+	unordered.push_back(deluge::instruments::classic::state::SourceRange{
+	    .top_note = 40, .zone = {.end = deluge::instruments::classic::kUnsetEndPos}});
 	const auto heldBefore = std::ssize(sound.sourceResources[0].ranges);
 	deluge::edits::SetSourceRanges insertOutOfOrder{*slot, 0, unordered};
 	check(deluge::edits::apply(ctx, insertOutOfOrder) != Error::NONE
@@ -888,7 +894,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold =
 	    deluge::dsp::Q<31>::from_raw(12345); // the sound's effects come with it
 	// A square oscillator keeps its range for a switch back: the recall holds it
-	const deluge::synth::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
+	const deluge::instruments::classic::state::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
 	ctx.song.addOutput(synth);
 	const deluge::instruments::classic::SoundState* record =
 	    synth->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
@@ -897,7 +903,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	check(deluge::instruments::classic::sound_effects(*record).compressor.threshold
 	          == deluge::dsp::Q<31>::from_raw(12345),
 	      "handover: the record holds the sound's effects");
-	const deluge::synth::SourceRange* held = record->recall.slots[0].ranges.data();
+	const deluge::instruments::classic::state::SourceRange* held = record->recall.slots[0].ranges.data();
 	ctx.song.deleteOutputThatIsInMainList(synth, false); // a bare synth: nothing auditions it
 	check(&sound.state() != record && sound.state().recall.slots[0].ranges.data() == held,
 	      "handover: a record that goes moves the state back");
@@ -1134,7 +1140,7 @@ void testKnobTargets(deluge::edits::Context& /*ctx*/) {
 		}
 	}
 	const deluge::modulation::KnobTarget cable = deluge::modulation::knobTargetOf(
-	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
+	    deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
 	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UnpatchedSound),
 	                                    params::Kind::UnpatchedSound)
 	          == cable,
@@ -1516,9 +1522,9 @@ void testTwoOutputsOneIdInFile() {
 		      "topology: an edit of the current song's clips marks the topology");
 		// A retire withdraws the snapshot with nothing noted (an object the topology never held): the next publish
 		// point publishes again all the same
-		deluge::bridge::refresh_topology_if_dirty();
+		publish_point();
 		deluge::model::clear_published_topology();
-		deluge::bridge::refresh_topology_if_dirty();
+		publish_point();
 		check(deluge::model::published_topology() != nullptr,
 		      "topology: a withdrawn snapshot is published again at the next publish point");
 	}
@@ -1783,7 +1789,7 @@ void testSaveLeavesRecordsCoherent(deluge::edits::Context& ctx) {
 /// The render may walk the published snapshot only when it is the song's, current and whole.
 void test_render_topology(deluge::edits::Context& ctx) {
 	namespace model = deluge::model;
-	deluge::bridge::refresh_topology_if_dirty(); // a job's end
+	publish_point(); // a job's end
 	check(model::render_topology(ctx.song) != nullptr
 	          && model::render_topology(ctx.song) == model::published_topology(),
 	      "render topology: the current song's published snapshot is the render's");
@@ -1800,7 +1806,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	check(model::render_topology(ctx.song) != nullptr
 	          && model::render_topology(ctx.song) == model::published_topology(),
 	      "render topology: a stale generation still renders its song's snapshot");
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: the republished snapshot is walked");
 
 	// An output added inside an operation is in the snapshot when the operation ends, with no publish point run
@@ -1841,17 +1847,17 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	check(std::ranges::contains(model::kit_rows_of(ctx.song, kit, scratch), &drum),
 	      "kit rows: a kit the table does not hold is read from its rows and pool");
 	ctx.song.addOutput(kit_output);
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: a kit with a row is whole");
 	check(std::ranges::contains(model::kit_rows_of(ctx.song, kit, scratch), &drum),
 	      "kit rows: a kit the table holds is read from the table");
 	kit.removeDrum(&drum); // the kit hands the drum back before it goes
 	ctx.song.removeOutputFromMainList(kit_output);
-	deluge::bridge::refresh_topology_if_dirty(); // no snapshot names the drum or the kit now
+	publish_point(); // no snapshot names the drum or the kit now
 	void* kit_memory = dynamic_cast<void*>(kit_output);
 	kit_output->~Instrument();
 	delugeDealloc(kit_memory);
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the kit");
 
 	// A retire republishes the snapshot without what goes, with no publish point and no allocation
@@ -1878,7 +1884,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 		      starved ? "render topology: a retire with no room to allocate republishes without the output"
 		              : "render topology: a retired output leaves a snapshot without it");
 		check(model::topology_retired_while_named() == 0, "render topology: nothing retired while a snapshot named it");
-		deluge::bridge::refresh_topology_if_dirty();
+		publish_point();
 	}
 
 	// Two outputs on one id resolve to one: the counts agree, the objects do not, and the lists are walked
@@ -1888,20 +1894,20 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	Instrument* second = StorageManager::createNewInstrument(OutputType::KIT, &second_params);
 	ctx.song.addOutput(first);
 	ctx.song.addOutput(second);
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: two kits on their own ids are whole");
 	const uint32_t second_id = second->id().value_or(0);
 	second->setId(first->id().value_or(0));
 	deluge::bridge::mark_topology_dirty(); // a later id changes no list: the test notes it to republish
 	const model::TopologySnapshot* whole = model::published_topology();
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	// The records keep both tracks (they, not the list, are the song's tracks): the second names an id no output holds
 	// now, so no snapshot is built, and the render keeps the whole one
 	check(model::render_topology(ctx.song) == whole,
 	      "render topology: a snapshot whose track names no output the song holds is not published");
 	second->setId(second_id);
 	deluge::bridge::mark_topology_dirty();
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	// A list spliced behind the records (the two kits swapped): every track resolves, but not to the list's objects in
 	// its order, so the snapshot is built incomplete, counted, and not published
 	std::vector<Output*> order;
@@ -1909,7 +1915,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 		order.push_back(output);
 	}
 	const auto relink = [&](const std::vector<Output*>& outputs) {
-		Output** at = &ctx.song.live.media.first_output;
+		Output** at = ctx.song.live.media.first_output.link();
 		for (Output* output : outputs) {
 			*at = output;
 			at = &output->next;
@@ -1922,22 +1928,22 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	const uint32_t incomplete_before = model::incomplete_publishes();
 	relink(swapped);
 	deluge::bridge::mark_topology_dirty();
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	check(model::render_topology(ctx.song) == in_order && model::incomplete_publishes() == incomplete_before + 1,
 	      "render topology: a snapshot whose tracks are not the list's objects in its order is not published");
 	relink(order);
 	deluge::bridge::mark_topology_dirty();
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	for (Instrument* instrument : {first, second}) {
 		ctx.song.removeOutputFromMainList(instrument);
 	}
-	deluge::bridge::refresh_topology_if_dirty(); // no snapshot names them now
+	publish_point(); // no snapshot names them now
 	for (Instrument* instrument : {first, second}) {
 		void* instrument_memory = dynamic_cast<void*>(instrument);
 		instrument->~Instrument();
 		delugeDealloc(instrument_memory);
 	}
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the two kits");
 
 	// A walk over the snapshot whose visitor changes the lists is counted: it would not see the change
@@ -1954,7 +1960,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	check(model::render_walk_counts().changed_mid_walk == changed_before + 1,
 	      "render topology: a change noted during a snapshot walk is counted");
 	model::discount_deliberate_changed_walk(); // this one was on purpose: the harness fails a run with any other
-	deluge::bridge::refresh_topology_if_dirty();
+	publish_point();
 }
 
 int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {

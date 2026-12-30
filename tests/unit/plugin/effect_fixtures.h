@@ -21,11 +21,14 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
+#include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
+#include "plugin/types/resource.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
@@ -41,6 +44,8 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief Two small effects the effect specs drive: a gliding gain and a ringing echo that takes its line from the

@@ -630,6 +630,7 @@ void SongLoader::tickEssential() {
 
 void SongLoader::runArmSegment() {
 	preLoadedSong->project.metadata.name = stagedName();
+	preLoadedSong->live.rows.settle(*preLoadedSong);            // its rows, as the render plays them from the swap on
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap, armed or now, hands it to the render
 	(void)deluge::bridge::publish_incoming(*preLoadedSong);     // and its outputs, read from the swap's first block
 	// Read and its essential samples in: a launch event or a stop may swap it in from here on, and not before.

@@ -16,7 +16,6 @@
 ///       `session_view_root` / `kit_global_fx` arguments. See `context.cpp` for the branch-by-branch
 ///       mapping and for what stayed behind.
 
-#include "instruments/classic/sound_state.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
@@ -299,7 +298,7 @@ int32_t range_top_note(const MenuContext& ctx, int32_t index);
 
 /// @brief The addressed source's recorded ranges, empty where the context edits no sound: the list a range edit
 ///        rewrites and hands back to the sound writes, as legacy's edge edit builds it (`deluge::bridge::rangesOf`).
-std::vector<synth::SourceRange> ranges_of(const MenuContext& ctx);
+std::vector<instruments::classic::state::SourceRange> ranges_of(const MenuContext& ctx);
 
 /// @brief Make sure @p ctx's source has at least one `MultiRange`, and point @p ctx at it when the choice is
 ///        unambiguous -- `Source::getOrCreateFirstRange()` in `main`'s

@@ -22,17 +22,20 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.head_search;
 import deluge.dsp.fixed.sample_read;
 
+// The module's own short names for the components it reads, not exported
+namespace deluge::dsp::fixed::timestretch {
+using head_search::SlopeFollower;
+using sample_read::Direction;
+using sample_read::FrameRun;
+using sample_read::Increment;
+} // namespace deluge::dsp::fixed::timestretch
+
 export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief The time stretcher's transient ("perc") analysis: how percussive the sample is around each 128-frame pixel,
 /// which the hop planner reads to place hops on transients (P1 to P3, P5 of docs/dev/time_stretcher_contracts.md). Its
 /// slope follower and percussiveness are the pitch shifter's, shared (decision 6).
-
-using head_search::SlopeFollower;
-using sample_read::Direction;
-using sample_read::FrameRun;
-using sample_read::Increment;
 
 /// Frames per perc pixel.
 inline constexpr int32_t kPercPixelFrames = 128;

@@ -23,14 +23,11 @@
 
 #include "plugin/plugin.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.serialization.schema;
 
 namespace deluge::plugin {
 namespace detail {
@@ -58,7 +55,7 @@ concept sync_type_number = std::same_as<T, uint8_t> || std::same_as<T, SyncType>
 
 template <sync_type_number T>
 void write_sync_type(const T& type, const serialization::schema::ScalarRule& rule, serialization::schema::Writer& out) {
-	const std::string word = std::to_string(static_cast<uint8_t>(type));
+	const std::string word = deluge::base::text::int_text(static_cast<uint8_t>(type));
 	if (std::ranges::contains(rule.words, std::string_view{word})) {
 		out.text(word);
 	}

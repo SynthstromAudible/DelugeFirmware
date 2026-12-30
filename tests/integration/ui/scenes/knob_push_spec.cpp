@@ -4,11 +4,9 @@
 // settings, knob mappings, chain views, reverb, stutter and text after every push. And the mod button's popup, as the
 // engine showed it.
 
-#include "arp/params.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "effects/state.h"
-#include "gui/l10n/param_names.h"
 #include "instruments/classic/sound_state.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
@@ -24,6 +22,7 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/knob_push.h"
+#include "ui/scenes/services/param_names.h"
 
 #include "ports/host_ports.h"
 
@@ -69,6 +68,9 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.ui.l10n;
+import deluge.note_devices.arp.params;
 
 namespace {
 
@@ -576,14 +578,14 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 			for (deluge::project::ControllerMapping& m : record->controls.write()) {
 				if (m.control.button == 0) {
 					m.target = ParamTarget{.space = ParamSpace::ARP,
-					                       .id = m.control.knob == 1 ? deluge::arp::param::kGate : deluge::arp::param::kRate};
+					                       .id = m.control.knob == 1 ? deluge::note_devices::arp::params::kGate : deluge::note_devices::arp::params::kRate};
 				}
 			}
 			deluge::ui::scenes::spec::PopupCapture popups{deluge::ui::scenes::spec::PopupCapture::Mode::QUIET};
 			(void)deluge::edits::modKnobModeFor(side.mode_owner, 0);
 			const std::string shown = services::mod_button_popup(side.song->project, side.focus, 0, inputs_of(side, true));
-			expect(shown).to_equal(std::string{deluge::l10n::arp_param_name(deluge::arp::param::kGate)} + "\n"
-			                       + std::string{deluge::l10n::arp_param_name(deluge::arp::param::kRate)});
+			expect(shown).to_equal(std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::note_devices::arp::params::kGate))} + "\n"
+			                       + std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::note_devices::arp::params::kRate))});
 		}
 		deluge::test::make_current(before);
 	});

@@ -22,8 +22,6 @@
 #include "instruments/classic/sound_state.h"
 #include "project/device_settings.h"
 #include "project/features.h"
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 
@@ -41,12 +39,14 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
+using deluge::instruments::classic::patch::PatchSource;
 using deluge::project::DevicePath;
 using deluge::project::Feature;
 using deluge::project::ShortcutOverlay;
 using deluge::project::ShortcutsVersion;
-using deluge::synth::PatchSource;
 using deluge::ui::scenes::menu::kNoBlink;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::spec::FakeHostRig;

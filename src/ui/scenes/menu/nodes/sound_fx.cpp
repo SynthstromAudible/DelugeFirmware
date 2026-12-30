@@ -21,7 +21,6 @@
 
 #include "ui/scenes/menu/nodes/sound_fx.h"
 #include "effects/state.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/display_mapping.h"
@@ -39,12 +38,13 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu::nodes {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 namespace {
 
@@ -131,18 +131,18 @@ void set_reverb_sidechain_sync(const MenuContext& ctx, int32_t value) {
 size_t stutter_direction_names(const MenuContext& ctx, std::span<std::string_view> out) {
 	// `StutterDirection::getOptions` (`origin/main:src/deluge/gui/menu_item/stutter/direction.h`), FULL spelling.
 	size_t n = 0;
-	const auto emit = [&](String s) {
+	const auto emit = [&](TextId s) {
 		if (n < out.size()) {
 			out[n++] = deluge::ui::scenes::text_lookup(sid(s));
 		}
 	};
 	if (show_use_song(ctx)) {
-		emit(String::STRING_FOR_USE_SONG);
+		emit(TextId::UseSong);
 	}
-	emit(String::STRING_FOR_FORWARD);
-	emit(String::STRING_FOR_REVERSED);
-	emit(String::STRING_FOR_FORWARD_PING_PONG);
-	emit(String::STRING_FOR_REVERSED_PING_PONG);
+	emit(TextId::Forward);
+	emit(TextId::Reversed);
+	emit(TextId::ForwardPingPong);
+	emit(TextId::ReversedPingPong);
 	return n;
 }
 
@@ -274,7 +274,7 @@ ValueText stutter_direction_text(const MenuContext& ctx, int32_t value, ValueTex
 		return kValueTextFallback;
 	}
 	if (show_use_song(ctx) && value == 0) {
-		return put_view(deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_USE_SONG_SHORT)), out);
+		return put_view(deluge::ui::scenes::text_lookup(sid(TextId::UseSongShort)), out);
 	}
 	std::string_view names[5];
 	const size_t n = stutter_direction_names(ctx, names);

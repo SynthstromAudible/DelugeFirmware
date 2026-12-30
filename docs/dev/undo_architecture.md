@@ -23,8 +23,9 @@ decides whether a change is recorded. A menu that edits makes Edits like any oth
 
 **A take's step is addressed by the take, not by "the newest open RECORD step".**
 - The drain (and a live note) records into the take's own step, whatever steps opened since.
-- This is safe because a take's records are exact deltas (`RecordedNotes`, `ClipLengthState`): each entry holds its own
-  values, so it does not depend on what other steps left in the row.
+- This is safe because a take's writes are frames (`edits::record_take_writes`): each pair holds the versions before
+  and after it, and a frame's pair folds only into a pair it continues (`FoldRule::Continues`), so a take's pairs never
+  take in what another step left in the row.
 - Then a step can never take in the wrong take's changes: a launch's next take, a pad note after a launch, a finish
   noted after a close.
 
@@ -148,21 +149,92 @@ events become writes to the note records, and an undo applies a transaction's in
     - **One pair per lane per step.** A step's lane pairs are a record of their own in the step (`RecordPairs::
       set_lanes`), standing where its frame first recorded: older than the frame's other pairs, newer than records the
       frame made first (a kit row's expression set). A gesture opens its step's frame through `edits::LaneCapture`, a
-      take's commit into its pass's step (else the newest). A record that adds or removes a lane's owner and carries
-      the lane (a cable, a CC) reverts first when it brings the lane back and last when it takes it away.
+      take's commit into its pass's step (else the newest). A lane's presence is part of its record (P5-5 step 3d,
+      below).
     - **Refused on a clash.** Undo puts a lane back only where it still holds what the step left (its node-state id
       and value); a preset save shifts a kept set's pairs as it shifts the lanes (`RecordPairs::keep_values`).
     - **Every Edit's lanes are pairs (P5-5 step 3c-ii).** No Edit holds its own way back of a lane: a clear, a length
       change, a multiply, a shift, a nudge and a note move write their lanes through the node kernels' changed forms
       (`project::shift_changed` and the rest), each lane noted for the frame first (`edits::note_lane`). A `versioned()`
-      edit's lanes and sets are its pairs alone; a `keeps_lanes()` edit (a clip's length or shift, a note move) keeps an
-      inverse for what is not yet a capture store (a clip's structure, its sample window, the rows it made) and holds
-      only its lanes as pairs. An edit's lanes fold into the step's lane record only where nothing but record pairs
-      stands newer; otherwise they make a newer lane record, so they go back before that inverse does. An inverse that
-      sets a length (`follows_lane_record()`) and stands before its pass's first lane record, in the order that pass
-      reverts, goes right after that lane record, so it meets the lanes as the step left them; the length's own revert
-      writes no lane, so a second lane record of the step meets them as it left them too. A later edit's
+      edit's lanes and sets are its pairs alone (a clip's length and shift and a note move among them, P5-5 B-ii-b-ii:
+      the clip's fields, its sample window and the rows it makes are records). The lanes of a melodic row a frame
+      makes or drops stay with the row's pair, in one record that judges both before restoring either: an undo drops
+      the row its lanes are on, a redo makes it before they go back, and a lane's restore makes a melodic row's
+      expression set where the row holds none. An edit's lanes fold into the step's lane record only where nothing but record pairs
+      stands newer; otherwise they make a newer lane record, so they go back before that inverse does. A take's extend is
+      a frame's pair like any other, so the step reverts in plain pass order. A later edit's
       lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
+  - a lane's presence, a cable and a CC are versions (P5-5 step 3d):
+    - **Presence is part of the record.** A lane its owner does not hold reads as no version
+      (`ParamLaneRecords::live`), and a lane with no nodes at offset 0 is judged the same as an absent one
+      (`plays_as_absent`). Restoring no version drops the lane where its owner can (a listed CC, `LaneAccess::drop`)
+      and clears it where it cannot; restoring a version makes it first (`LaneAccess::make`).
+    - **Structure writes run in the structure step.** A CC's add or move and a cable's add, removal, reroute, polarity
+      and delete-at-zero run in `edits::in_structure_step` (`edits::cableEditInStep` for cables): each lane it makes,
+      moves or drops is noted first (`Song::note_lane_as_is`) and held as a lane pair. A cable's list is its sound's
+      manager pair, judged and restored as structure only (`FollowManager`); a CC's listing is its lane's presence,
+      the managers shielded. Inside an edit under way the edit's frame notes the lanes and, past the shield a plain
+      Edit puts on the managers (`project::NotedPastShields`), the managers, so one frame's pairs hold both, in the
+      edit's step: its lane record stands older than the managers' pairs, so undo puts the list back before the lanes
+      onto it. On redo the lane record goes first: a cable the step made comes back with its depth in its manager's
+      version, and its lane pair, finding no cable, leaves it. A write that changes nothing opens no step.
+    - **One kind of record.** Every undo record is a `ConsequenceEdit`: an Edit's inverse or record pairs.
+  - notes live in the row record (P5-5 plan B-i): a clip row's notes are its record's (`DocNoteRow::notes`, a
+    `project::NoteSequence`), one model note type (`project::Note`) throughout. The sequence is a spine of shared,
+    sorted chunks of up to 64 notes (`project::ChunkedPosVector`), so a later version can share every chunk an edit
+    leaves alone. The row's runtime object reads and writes its record's notes (`NoteRow::notes()`); a row bound to no
+    record keeps its own until it is bound, and its notes move with the binding either way.
+  - note rows are captured records (P5-5 plan B-ii-a): the capture's row store (`NoteRowRecords`, keyed by
+    `NoteRowAddress`) notes a row at its first write, so every gesture's Edit is versioned and its step holds the
+    rows it wrote as pairs. A version is a share of the row's notes (the spine copied, the chunks shared), so a pair
+    costs the chunks the edit changed. The row's note defaults (`NoteDefaults`) are in its record and go back with
+    its notes; the scale change keeps beside its pairs only what no record holds (the key, the clips' scrolls, a
+    merged-away row's expression set).
+    - **Per-note restore.** A row changed since the step goes back note by note (`restore3` over its notes): what the
+      step changed returns, a note changed since in the same place is a clash, and a clash refuses the whole step
+      before anything moves (`Action::revert_refusal`). The result is built from a share of the live row and swapped
+      in whole.
+    - **Presence.** A melodic row's pair holds its presence: undo drops a row the step made and makes again, under its
+      id, a row the step dropped. A kit row's presence stays with its drum (`holds_row_presence`): its row comes back
+      with the drum. A step's rows go back drops first, then the rows there, then the rows made, and a row made back is
+      judged against the pitches the step's other rows leave.
+    - **Copies share (P5-5 plan B-iii-b-i).** A copy of a row's notes holds the same chunks, and a write to a chunk
+      another holder shares copies it first: a version a step holds of a live row, a restore, and a clone's rows all
+      share every chunk until one writes. The render writes no note row (a counted fault, `render_note_row_faults()`),
+      so it never writes a shared chunk and never allocates for one.
+    - **Published rows (P5-5 plan B-iii-b-ii-a).** The render plays a row only as its clip last published it, one
+      batch per pass (`model::RowPublishing`, `docs/dev/song_topology.md`, "Published rows"), so a restore, an Edit
+      and a take's frame write the row's record and notes with the render running (`ModelEdit::RowRecord`): a restore
+      swaps a version in whole, and the render hears it with the next batch. An operation's topology snapshot and
+      track table ride in the same batch (P5-5 plan B-iii-b-ii-b-i): a restore that adds or removes a track is heard
+      whole, with its rows, from the block that takes the batch.
+    - **Published settings (P5-5 plan W5).** The render reads the song's settings only as the pass's batch published
+      them (`model/song/settings_publication.h`: the record's version, the input tick scale, the sync clip, the reverb
+      sidechain's sync type), so a settings write, its undo and its redo swap the record's version with the render
+      running (`ModelEdit::Settings`); the render hears it from the block that takes the batch. A render read of
+      `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
+    - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
+      finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
+      pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
+      same record only when it continues it (the older pair's after is the newer's before: by identity, else the
+      store's `same`, else value equality); otherwise the remainder is a newer record, which reverts first.
+  - a clip's fields are captured records (P5-5 plan B-ii-b-i): its name, play direction, clip values (MIDI program,
+    bend ranges, arp), length, colour, launch style and section are one record, `DocClipFields` (`DocClip::fields`),
+    which the capture's clip store (`ClipFieldRecords`, keyed by clip id) notes at its first write in a step.
+    - **In place.** The live record stays in the clip's `DocClip`, so the render writes a take's length there with no
+      lookup and no allocation, and never notes it (`Clip::write_fields` skips the render tier). A version is a copy of
+      the record, never a share of the live one; a restore copies a version in under one guard.
+    - **Order.** The store sits after the audio-clip records and before the note rows, so a clip's length is back
+      before its rows are judged against it.
+    - **The engine follows.** `Follow<ClipFieldRecords>::restored` makes the clip's engine copies match
+      (`bridge::project_clip_fields`: name, direction, MIDI program, arp, bend ranges), runs the length's runtime
+      follow-up where the length went back, and redraws a recoloured clip.
+    - **Undoable.** Clip settings (the CLIP, CLIP_VALUES and CLIP_ARP groups) and colour are undoable: a setting write
+      or a run of colour nudges of one clip is a setting step. `SetClipSection`, `SetClipLaunchStyle` and
+      `MultiplyClip` are versioned, a run of section or launch-style turns still one step by its merge key; a scale
+      change's colours and an audio take's name are the step's clip pairs.
+    - **Kit-row exception.** `AddNoteRow` and `RemoveNoteRow` keep the clip's colour offset in their own inverse: they
+      are not versioned, so their frame keeps nothing of the clip's fields.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the

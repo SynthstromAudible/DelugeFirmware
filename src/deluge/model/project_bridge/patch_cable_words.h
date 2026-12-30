@@ -23,8 +23,8 @@
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
-#include "synth/modulation/cable.h"
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::bridge {
 
@@ -33,7 +33,8 @@ namespace deluge::bridge {
 /// @param from        The cable's source.
 /// @param destination The cable's destination descriptor.
 /// @return The packed cable word.
-[[nodiscard]] inline uint32_t cable_word(PatchSource from, deluge::synth::CableTarget destination) noexcept {
+[[nodiscard]] inline uint32_t cable_word(PatchSource from,
+                                         deluge::instruments::classic::patch::CableTarget destination) noexcept {
 	destination = destination.add_source(from);
 	return destination.word;
 }
@@ -43,7 +44,8 @@ namespace deluge::bridge {
 /// @param from        The cable's source.
 /// @param destination The cable's destination descriptor.
 /// @return The cable's depth id.
-[[nodiscard]] inline deluge::plugin::ParamId cable_depth(PatchSource from, deluge::synth::CableTarget destination) {
+[[nodiscard]] inline deluge::plugin::ParamId cable_depth(PatchSource from,
+                                                         deluge::instruments::classic::patch::CableTarget destination) {
 	return deluge::instruments::classic::cable_depth_of(from, destination);
 }
 

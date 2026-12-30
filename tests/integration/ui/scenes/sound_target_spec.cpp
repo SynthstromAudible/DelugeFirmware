@@ -8,7 +8,6 @@
 #include "model/instrument/sound_target.h"
 #include "model/lane_owner.h"
 #include "processing/ranges_retype.h"
-#include "serialization/value.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -25,6 +24,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 namespace {
 

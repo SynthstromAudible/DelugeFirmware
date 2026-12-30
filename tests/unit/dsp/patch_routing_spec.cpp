@@ -16,7 +16,6 @@
  */
 
 #include "instruments/classic/cable_records.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 
 #include "modulation/params/param.h"
@@ -29,12 +28,13 @@
 #include <utility>
 #include <vector>
 
-#include "synth/modulation/patch_source.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.patch;
+
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::patch;
 using deluge::instruments::classic::CableRecords;
 namespace params = deluge::modulation::params;
 

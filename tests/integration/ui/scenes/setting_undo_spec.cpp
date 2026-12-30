@@ -31,14 +31,14 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+#include "project/version_capture.h"
 #include "support/menu_over_root_up.h"
-#include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -63,6 +63,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.state;
+
+import deluge.serialization.value;
 namespace spec = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
 using deluge::effects::DelayType;
@@ -258,7 +261,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		(void)sound.getOrCreateFirstRange(0);
 		deluge::edits::recordRanges(sound, 0);
 		actionLogger.deleteAllLogs();
-		std::vector<deluge::synth::SourceRange> ranges = spec::first_ranges(s.slot);
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges = spec::first_ranges(s.slot);
 		const uint64_t end = ranges[0].zone.end;
 		ranges[0].zone.end = end + 1000;
 		expect(deluge::ports::host_ports().sound_writes->write_ranges(s.slot, 0, ranges, {})).to_be_true();
@@ -365,10 +368,10 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		deluge::edits::recordRanges(sound, 0);
 		actionLogger.deleteAllLogs();
 		const DelayType before = sound_effects(*r.f.song, r.slot).delay.type;
-		const std::vector<deluge::synth::SourceRange> ranges_before = spec::first_ranges(r.slot);
+		const std::vector<deluge::instruments::classic::state::SourceRange> ranges_before = spec::first_ranges(r.slot);
 		expect(delay_type(r.where, "digital")).to_be_true();
 		const std::size_t steps_before = steps();
-		std::vector<deluge::synth::SourceRange> ranges = ranges_before;
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges = ranges_before;
 		ranges[0].zone.end += 1000;
 		expect(deluge::ports::host_ports().sound_writes->write_ranges(
 		           r.slot, 0, ranges, {.kind = bind::RangesCause::Kind::Setup}))
@@ -390,7 +393,7 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(delay_type(r.where, "digital")).to_be_true();
 		expect(undo()).to_be_true();
 		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
-		std::vector<deluge::synth::SourceRange> ranges = spec::first_ranges(r.slot);
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges = spec::first_ranges(r.slot);
 		ranges[0].zone.end += 1000;
 		expect(deluge::ports::host_ports().sound_writes->write_ranges(
 		           r.slot, 0, ranges, {.kind = bind::RangesCause::Kind::Setup}))
@@ -465,7 +468,8 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		// The instrument part's state is a copy of its own, which the step holds and counts
 		expect(step_bytes).to_be_greater_than(sizeof(deluge::instruments::classic::SoundState));
 		expect(step_bytes).to_be_less_than(sizeof(Action) + view_bytes + kSlotPartBytes
-		                                   + sizeof(deluge::instruments::classic::SoundState) + 512);
+		                                   + sizeof(deluge::instruments::classic::SoundState) + 512
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::ClipFieldRecords>));
 	});
 });
 // clang-format on

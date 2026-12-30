@@ -20,7 +20,6 @@
 
 #include "ui/scenes/menu/nodes/output_items.h"
 
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -48,6 +47,7 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -376,7 +376,7 @@ deluge::ui::views::oled::MenuOutputSource SpecificOutputItem::present(const Menu
 	    ctx.ports.tracks != nullptr ? ctx.ports.tracks->tracks() : std::vector<bind::TrackFact>{};
 	deluge::ui::views::oled::MenuOutputSource m{
 	    .title = node_title(state, text.title),
-	    // Main's `drawPixelsForOled` empty case. Not an l10n id: legacy's literal is not in `gui/l10n/strings.h`, and
+	    // Main's `drawPixelsForOled` empty case. Not an l10n id: legacy's literal is not in the l10n catalog, and
 	    // inventing one would be a change to the l10n data rather than a port.
 	    .empty = "No track"};
 	const bind::TrackFact* out = track_at(tracks, editing_of(ctx), state.list[depth_of(state)].cursor);

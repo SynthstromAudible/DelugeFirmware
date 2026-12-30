@@ -24,9 +24,9 @@
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
 #include "project/drum_type.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: the structure records' codecs on Value elements, for today's legacy load and save.
 

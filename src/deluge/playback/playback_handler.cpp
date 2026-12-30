@@ -22,7 +22,6 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "base/notify/popup_type.h"
-#include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
@@ -58,6 +57,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/settings_publication.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/sync.h"
@@ -84,7 +84,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/device_settings.h"
-#include "project/lane_write_scope.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
 #include "project/play_request.h"
@@ -114,6 +113,7 @@ import deluge.midi.wire;
 import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
+import deluge.host.midi.control;
 
 using namespace deluge::site::literals;
 
@@ -1522,6 +1522,9 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 
 // Caller must remove OLED working animation.
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
+	// The tempo the swap keeps playing, if it keeps one: the clock plays it from the swap, and the swap's interaction
+	// side writes it into the incoming song's record. Nothing here writes a record: the swap may run on the render.
+	std::optional<deluge::playback::SwapTempo> kept;
 
 	if (currentSong) {
 
@@ -1530,11 +1533,12 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 			// If we're preserving the tempo (either cos we chose to or because we're following external clock)
 			if (isExternalClockActive() || songSwapShouldPreserveTempo) {
-				// The incoming song's settings take the tempo playing now, as its load would: it is not yet
-				// current, and no history holds it. The two songs might have different magnitudes, so the
-				// difference is applied to the tick length before it is copied or compared.
-				const deluge::project::DefaultWriteScope swap_scope{deluge::project::LaneWrite::Load};
-				const deluge::project::SongSettings& incoming = preLoadedSong->settings();
+				// The incoming song takes the tempo playing now. Its settings as its arm published them: the
+				// render reads no record. The two songs might have different magnitudes, so the difference is
+				// applied to the tick length before it is copied or compared.
+				const deluge::model::SettingsPart* part = deluge::model::incoming_settings(*preLoadedSong);
+				const deluge::project::SongSettings& incoming =
+				    part != nullptr ? *part->settings.get() : preLoadedSong->settings_as_played();
 				int32_t clock_scale = incoming.clock_scale;
 				uint64_t playing = clock_.samples_per_timer_tick_big;
 				const int32_t magnitudeDifference = clock_scale - clock_.inside_world_tick_magnitude();
@@ -1558,9 +1562,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 					}
 				}
 
-				auto written = preLoadedSong->project.settings.write();
-				written->clock_scale = clock_scale;
-				written->samples_per_timer_tick_big = playing;
+				kept = deluge::playback::SwapTempo{.samples_per_timer_tick_big = playing, .clock_scale = clock_scale};
 			}
 
 			// Any MIDI or gate notes wouldn't be stopped by our killAllVoices() call below
@@ -1576,7 +1578,15 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 		AudioExcludedSection section; // the render's song and its snapshot change together
 		currentSong = preLoadedSong;
 		deluge::model::promote_incoming(*currentSong);
-		adopt_clock(*currentSong);
+		// Its settings as promoted, with the tempo the swap keeps
+		deluge::playback::ClockTiming clock = deluge::playback::ClockTiming::of(currentSong->settings_as_played());
+		if (kept.has_value()) {
+			clock.samples_per_timer_tick_big = kept->samples_per_timer_tick_big;
+			clock.inverse_samples_per_timer_tick =
+			    deluge::playback::ClockTiming::inverse_of(kept->samples_per_timer_tick_big);
+			clock.clock_scale = kept->clock_scale;
+		}
+		adopt_clock(clock);
 	}
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
@@ -1587,7 +1597,9 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	preLoadedSongIsComplete.store(false, std::memory_order_release);
 
 	currentSong->sendAllMIDIPGMs();
-	AudioEngine::getReverbParamsFromSong(currentSong);
+	// Its reverb's knobs, pan and sidechain came with its settings part at the promote; the model is rebuilt here
+	AudioEngine::setReverbModel(
+	    static_cast<deluge::effects::ReverbModel>(deluge::model::played_settings_record(*currentSong).reverb.model));
 
 	// Some more "if we're playing" stuff - this needs to happen after currentSong is swapped over, because
 	// resyncInternalTicksToInputTicks() references it
@@ -1649,7 +1661,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
-	deluge::playback::songSwappedOut(outgoing);
+	deluge::playback::songSwappedOut(outgoing, currentSong, kept);
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {
@@ -2878,6 +2890,10 @@ void PlaybackHandler::expectEvent() {
 	scheduleNextEvent();
 }
 
+void PlaybackHandler::expectEventRendered() {
+	scheduleNextEvent();
+}
+
 void PlaybackHandler::scheduleNextEvent() {
 	if (!currentlyActioningSwungTickOrResettingPlayPos && isEitherClockActive()) {
 		int32_t newSwungTicksTilNextEvent = getNumSwungTicksInSinceLastActionedSwungTick() + 1;
@@ -3097,14 +3113,14 @@ doCreateNextOverdub:
 
 namespace {
 
-using deluge::control::Arrival;
-using deluge::control::ChannelRole;
-using deluge::control::Control;
-using deluge::control::ControlKind;
-using deluge::control::Edge;
-using deluge::control::kAllNotes;
-using deluge::control::kAllNotesOffCc;
-using deluge::control::Target;
+using deluge::host::midi::control::Arrival;
+using deluge::host::midi::control::ChannelRole;
+using deluge::host::midi::control::Control;
+using deluge::host::midi::control::ControlKind;
+using deluge::host::midi::control::Edge;
+using deluge::host::midi::control::kAllNotes;
+using deluge::host::midi::control::kAllNotesOffCc;
+using deluge::host::midi::control::Target;
 using deluge::midi::Kind;
 using deluge::midi::Message;
 using deluge::project::GlobalCommand;
@@ -3135,18 +3151,18 @@ bool isNoteEvent(const Message& message) {
 }
 
 /// The global commands MidiBindings says a control hits, then the sections and session clips the mapping index does.
-class FirmwareLookup final : public deluge::control::Lookup {
+class FirmwareLookup final : public deluge::host::midi::control::Lookup {
 public:
 	explicit FirmwareLookup(deluge::midi::GroupRef from) : from_{from} {}
 
-	void visit(const Control& control, deluge::control::CommandScope scope,
+	void visit(const Control& control, deluge::host::midi::control::CommandScope scope,
 	           deluge::base::function_ref<void(const Target&)> hit) const override {
 		const MidiBindings& bindings = midiBindings();
 		std::array<bool, deluge::project::kGlobalCommandCount> commands{};
 		for (size_t c = 0; c < commands.size(); c++) {
 			const auto command = static_cast<GlobalCommand>(c);
-			const bool asked = scope == deluge::control::CommandScope::All
-			                   || std::ranges::contains(deluge::control::kMomentaryCommands, command);
+			const bool asked = scope == deluge::host::midi::control::CommandScope::All
+			                   || std::ranges::contains(deluge::host::midi::control::kMomentaryCommands, command);
 			commands[c] = asked && bindings.commandAnswers(command, from_.device(), control);
 		}
 		// Every hit is collected before any acts: a clip toggle can delete clips (a pending overdub) or reach a write
@@ -3180,12 +3196,12 @@ private:
 };
 
 /// What each part of the app does with a received message, as PlaybackHandler's receive functions did.
-class FirmwareReceivers final : public deluge::control::Receivers {
+class FirmwareReceivers final : public deluge::host::midi::control::Receivers {
 public:
 	FirmwareReceivers(deluge::midi::GroupRef from, bool* doingMidiThru) : from_{from}, thru_{doingMidiThru} {}
 
 	bool learn(const Arrival& arrival) override {
-		deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+		deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
 		return ui != nullptr && ui->learn(from_, arrival);
 	}
 
@@ -3208,13 +3224,15 @@ public:
 	}
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
-		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+		if (deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
+		    ui != nullptr) {
 			ui->command(command, edge, control);
 		}
 	}
 
 	void mapping(const Target& target, Edge edge) override {
-		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+		if (deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
+		    ui != nullptr) {
 			ui->mapping(target, edge);
 		}
 	}
@@ -3337,7 +3355,7 @@ void PlaybackHandler::dispatchReceivedMidi(deluge::midi::GroupRef from, const de
 	}
 	FirmwareLookup lookup{from};
 	FirmwareReceivers receivers{from, allNotesOff ? nullptr : doingMidiThru};
-	deluge::control::dispatch(arrival, lookup, receivers);
+	deluge::host::midi::control::dispatch(arrival, lookup, receivers);
 }
 
 namespace {
@@ -3355,16 +3373,22 @@ uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_
 
 } // namespace
 
-void PlaybackHandler::adopt_clock(const Song& song) {
-	clock_ = deluge::playback::ClockTiming::of(song.settings());
+void PlaybackHandler::adopt_clock(const deluge::playback::ClockTiming& clock) {
+	clock_ = clock;
 	followed_tick_ = clock_.samples_per_timer_tick_big;
+}
+
+void PlaybackHandler::adopt_clock(const Song& song) {
+	adopt_clock(deluge::playback::ClockTiming::of(song.settings()));
 	if (&song == currentSong) {
+		deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::ClockMatch);
 		currentSong->project.clock_match = 0;
 	}
 }
 
 void PlaybackHandler::publish_match() {
 	if (currentSong != nullptr) {
+		deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::ClockMatch);
 		currentSong->project.clock_match = clock_.match_adjustment;
 	}
 }
@@ -3378,7 +3402,7 @@ void PlaybackHandler::follow_settings(const Song& song) {
 		followed_tick_ = settings.samples_per_timer_tick_big;
 		clock_.tempo_from_automation = false;
 		play_tick_length(settings.samples_per_timer_tick_big);
-		// Synced delays' tapes follow the tempo: their reserves in the delay arena with them
+		// Synced delays' tapes follow the tempo: their reserves in the host's tape arena with them
 		if (!deluge_in_audio_context() && !deluge::memory::inRenderBlock()) {
 			deluge::model::refreshDelayReserves(*currentSong);
 		}

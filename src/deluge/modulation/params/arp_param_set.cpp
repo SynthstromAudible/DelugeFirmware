@@ -1,6 +1,4 @@
 #include "modulation/params/arp_param_set.h"
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_set.h"
 #include "plugin/types/param.h"
@@ -13,8 +11,9 @@
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
-ArpParamSet::ArpParamSet(ParamCollectionSummary* summary, deluge::arp::Owner owner)
+ArpParamSet::ArpParamSet(ParamCollectionSummary* summary, deluge::note_devices::arp::params::Owner owner)
     : ParamSet(sizeof(ArpParamSet), summary), owner_(owner) {
 	params = params_.data();
 	numParams_ = static_cast<int32_t>(params_.size());
@@ -54,14 +53,15 @@ Error ArpParamSet::clone(ParamCollection*& result, bool copy_automation, int32_t
 }
 
 void ArpParamSet::set_to_defaults() {
-	for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
-		set_word(deluge::arp::id_at(i), deluge::arp::default_value(owner_, deluge::arp::id_at(i)));
+	for (std::size_t i = 0; i < deluge::note_devices::arp::params::kParamCount; ++i) {
+		set_word(deluge::note_devices::arp::params::id_at(i),
+		         deluge::note_devices::arp::params::default_value(owner_, deluge::note_devices::arp::params::id_at(i)));
 	}
 }
 
-deluge::arp::Values ArpParamSet::values() const {
-	deluge::arp::Values v;
-	for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
+deluge::note_devices::arp::params::Values ArpParamSet::values() const {
+	deluge::note_devices::arp::params::Values v;
+	for (std::size_t i = 0; i < deluge::note_devices::arp::params::kParamCount; ++i) {
 		v.words[i] = deluge::players::shownValue(*this, static_cast<int32_t>(i)); // what plays
 	}
 	return v;
@@ -71,9 +71,9 @@ int32_t ArpParamSet::word(deluge::plugin::ParamId id) const {
 	return deluge::players::shownValue(*this, static_cast<int32_t>(id.value)); // what plays
 }
 
-void ArpParamSet::set_words(const deluge::arp::Values& values) {
-	for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
-		set_word(deluge::arp::id_at(i), values.words[i]);
+void ArpParamSet::set_words(const deluge::note_devices::arp::params::Values& values) {
+	for (std::size_t i = 0; i < deluge::note_devices::arp::params::kParamCount; ++i) {
+		set_word(deluge::note_devices::arp::params::id_at(i), values.words[i]);
 	}
 }
 

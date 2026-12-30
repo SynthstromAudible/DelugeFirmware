@@ -14,7 +14,7 @@ consteval ParsedFormat<N + 1> parse(const char (&s)[N]) {
 }
 } // namespace
 
-// The grammar table; src/base/events/tests/render.rs holds the same rows.
+// The grammar table; deluge-sdk's `deluge-events` crate (its tests/render.rs) holds the same rows.
 describe site_text(
     "deluge.base.site format text", $ {
 	    it(

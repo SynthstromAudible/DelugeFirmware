@@ -23,8 +23,6 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
-#include "synth/sources/source_state.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
@@ -36,6 +34,7 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/engine_view.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
@@ -82,6 +81,8 @@
 
 import deluge.midi.device_id;
 import deluge.music.core;
+import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind::test {
 
@@ -316,8 +317,8 @@ struct RecordingSoundWrites final : SoundWrites {
 		/// The range an ATTACH, DEFAULT_RANGE or TRANSPOSE names, or an INSERT_RANGE's position or a DELETE_RANGE's
 		/// index; none for a source's own transpose.
 		std::optional<uint16_t> range;
-		std::vector<synth::SourceRange> ranges; ///< RANGES' ranges
-		RangesCause cause{};                    ///< RANGES' cause
+		std::vector<instruments::classic::state::SourceRange> ranges; ///< RANGES' ranges
+		RangesCause cause{};                                          ///< RANGES' cause
 		/// INSERT_RANGE's new top note, DX_PROGRAM's program, TRANSPOSE's menu value.
 		int64_t value{0};
 		/// An INSERT_RANGE's new top for the range below the inserted one; a DELETE_RANGE's new top for the range
@@ -330,8 +331,8 @@ struct RecordingSoundWrites final : SoundWrites {
 	};
 	std::vector<Call> calls; ///< every request taken, in order
 	bool accept{true};       ///< what each request answers (set_default_range answers nothing)
-	bool write_ranges(project::SlotAddress slot, uint8_t source, std::span<const synth::SourceRange> ranges,
-	                  RangesCause cause) override;
+	bool write_ranges(project::SlotAddress slot, uint8_t source,
+	                  std::span<const instruments::classic::state::SourceRange> ranges, RangesCause cause) override;
 	void set_default_range(project::SlotAddress slot, uint8_t source, uint16_t range) override;
 	bool insert_range(project::SlotAddress slot, uint8_t source, uint16_t at, int16_t top_note,
 	                  std::optional<int16_t> previous_top) override;
@@ -970,6 +971,31 @@ struct RecordingCardActions final : CardActions {
 	void remove_file(std::string_view path) override { removed.emplace_back(path); }
 };
 
+/// @brief An engine view answering set data for the sound it watches, recording what it is asked to draw.
+struct FakeEngineView final : EngineViewPort {
+	std::optional<project::OwnerId> watched; ///< the watched sound, none when unwatched
+	uint8_t layer{0};                        ///< the watched layer
+	project::OwnerId known{};                ///< the one sound the fake holds: any other draws None
+	EngineLive answer{};                     ///< what `live` answers while the known sound is watched
+	EngineDrawing drawing{};                 ///< what `draw` answers while the known sound is watched
+	std::vector<DrawingRequest> requests;    ///< every `draw` request, in order
+	void watch(project::OwnerId sound, uint8_t l) override {
+		watched = sound;
+		layer = l;
+	}
+	void unwatch() override { watched.reset(); }
+	[[nodiscard]] EngineLive live() const override {
+		return holds() ? answer : EngineLive{.sounding = false, .sequence = answer.sequence};
+	}
+	void draw(DrawingRequest r, EngineDrawing& out) override {
+		requests.push_back(r);
+		out = holds() ? drawing : EngineDrawing{};
+	}
+
+private:
+	[[nodiscard]] bool holds() const { return watched.has_value() && *watched == known; }
+};
+
 /// @brief A favourites bank in memory, recording what the browser asks of it.
 struct FakeFavourites final : Favourites {
 	std::array<std::optional<uint8_t>, 16> slots{}; ///< each slot's colour, or nothing when empty
@@ -1088,6 +1114,7 @@ struct FakeHost {
 	FakeLister lister;                           ///< the lister's fake
 	RecordingCardActions card_actions;           ///< the card actions' recorder
 	FakeFavourites favourites;                   ///< the favourites bank's fake
+	FakeEngineView engine_view;                  ///< the engine view's fake
 	/// The wipe, the take visit's calls, the drum's name, the tick clear, the take's begin and the audition end, in the
 	/// order they came.
 	std::vector<std::string_view> order;
@@ -1128,7 +1155,8 @@ struct FakeHost {
 		        .macros = &macros,
 		        .lister = &lister,
 		        .card_actions = &card_actions,
-		        .favourites = &favourites};
+		        .favourites = &favourites,
+		        .engine_view = &engine_view};
 	}
 };
 

@@ -8,7 +8,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
@@ -39,6 +38,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
+
 namespace {
 
 namespace menu = deluge::ui::scenes::menu;
@@ -55,7 +56,7 @@ ParamAddress lpf_on(spec::SongFixture& fx) {
 	auto* synth = static_cast<SoundInstrument*>(fx.instrument);
 	return ParamAddress{.owner = OwnerId::instrument(*synth->id()),
 	                    .space = ParamSpace::ENGINE,
-	                    .id = deluge::instruments::classic::param::kLpfFrequency,
+	                    .id = deluge::instruments::classic::params::kLpfFrequency,
 	                    .clip_id = fx.clip->id()};
 }
 

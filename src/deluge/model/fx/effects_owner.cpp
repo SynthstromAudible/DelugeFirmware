@@ -123,7 +123,7 @@ void chainWontRender(EffectsOwner owner) {
 	{
 		AudioExcludedSection section; // the render gives tapes back to the same arena
 		owner.core->delay().discard_buffers();
-		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
+		noteStructuralEdit(StructuralContainer::RENDER_MEMORY);
 	}
 	endStutter(nullptr);
 }

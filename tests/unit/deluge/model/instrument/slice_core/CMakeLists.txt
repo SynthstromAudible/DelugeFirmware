@@ -27,6 +27,7 @@ deluge_specs_driver(deluge_model_slice_core_specs TREES host NEON
   LIBRARIES
     etl::etl
     deluge_ui_gfx_oled
+    deluge_instruments_classic_public
     deluge_ui_gfx_grid
     deluge_serialization
     deluge_instruments_classic
@@ -35,6 +36,10 @@ deluge_specs_driver(deluge_model_slice_core_specs TREES host NEON
     deluge_midi
     deluge_base_profile # the render stats sound.h reaches
     deluge_base_text # the deserializers' hex fields
+    deluge_synth_source # the sound's header reaches the synth's sources, engines and voice
+    deluge_synth_engine
+    deluge_synth_voice
+    deluge_note_devices_arp # the param sets' headers
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

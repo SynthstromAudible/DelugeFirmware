@@ -106,7 +106,6 @@
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
-#include "serialization/semver.h"
 #include "support/current_song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -131,9 +130,10 @@
 
 import deluge.midi.device_id;
 import deluge.music.core;
-import deluge.serialization.display_version;
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
+import deluge.serialization.version;
+import deluge.serialization.version;
 
 using deluge::ui::gfx::Color;
 
@@ -148,9 +148,10 @@ namespace {
 
 /// What a host test build's UI shows: the release version, and the fixed identity every host build but the emulator
 /// reports (commit "test", clean).
-const deluge::serialization::DisplayVersion kTestFirmwareVersion =
-    deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
-	                                       deluge::serialization::kIsRelease, "test", false);
+const deluge::serialization::version::DisplayVersion kTestFirmwareVersion =
+    deluge::serialization::version::display_version(deluge::serialization::kReleaseVersion,
+	                                                deluge::serialization::kPrerelease,
+	                                                deluge::serialization::kIsRelease, "test", false);
 
 constexpr size_t kClusterSize = 32768;
 constexpr int32_t kNumClusters = 32;
@@ -1397,6 +1398,18 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		deluge::gui::ui::releaseShellSlicerBeforeClose();
 		expect(waveforms.info(slice).has_value()).to_be_false();
 		range->sampleHolder.filePath.clear();
+	});
+
+	it("holds the engine-view contract on the app's port", _ {
+		const bind::Ports& p = deluge::ports::host_ports();
+		expect(p.engine_view).not_().to_be_null();
+		if (p.engine_view == nullptr) {
+			return;
+		}
+		expect(bind::contract::engine_view_unwatched_draws_none(*p.engine_view)).to_be_true();
+		expect(bind::contract::engine_view_unknown_sound_draws_none(*p.engine_view,
+		                                                            deluge::project::OwnerId::instrument(0xFFFF)))
+		    .to_be_true();
 	});
 
 	it("holds the waveforms contract on the app's port: a loaded range, and a range at a slot no sound holds", _ {

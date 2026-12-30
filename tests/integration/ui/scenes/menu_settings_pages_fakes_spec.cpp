@@ -6,8 +6,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "project/device_settings.h"
@@ -15,7 +13,6 @@
 #include "project/instrument_slot.h"
 #include "project/midi_command.h"
 #include "project/song.h"
-#include "serialization/value.h"
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"
 #include "support/mocks/fake_surfaces.h"
@@ -60,6 +57,8 @@ import deluge.music.core;
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.oled.metrics;
+import deluge.ui.l10n;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;
@@ -223,7 +222,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		                                       std::string{device_path::kUsbAudioEnabled} + "=1"});
 		expect(popups.seen())
 		    .to_equal(std::vector<std::string>{
-		        "popup: " + std::string(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RESTART_TO_APPLY))});
+		        "popup: " + std::string(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::RestartToApply))});
 		expect(r.fakes.host.writes.requests.empty()).to_be_true();
 	});
 
@@ -360,8 +359,8 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		ctx.source_index = 0;
 		deluge::instruments::classic::SoundState& state = r.fakes.host.sound.states[7];
 		state = deluge::instruments::classic::with_ranges(state, deluge::instruments::classic::SourceId::A,
-		                                        {deluge::synth::SourceRange{.top_note = 60},
-		                                         deluge::synth::SourceRange{.top_note = 72}});
+		                                        {deluge::instruments::classic::state::SourceRange{.top_note = 60},
+		                                         deluge::instruments::classic::state::SourceRange{.top_note = 72}});
 		// Range 1 starts at the note above range 0's top, 61: C sharp 3 or D flat 3.
 		std::array<char, 32> buf{};
 		deluge::ui::shell::TextScratch scratch;

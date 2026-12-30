@@ -8,7 +8,6 @@
 /// it names (`favouritesManager.setCategory`): the sample browser's `SAMPLES`, the song browser's `SONG`. A browser
 /// owns one row, binds it to the favourites port when it opens, and draws it while its keyboard shows.
 
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/favourites.h"
@@ -17,6 +16,7 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::browser {
 
@@ -33,7 +33,7 @@ public:
 		std::string path; ///< list the favourite's folder and land on it (`setFileByFullPath`)
 	};
 	struct Refused {
-		deluge::l10n::String popup; ///< shown, and nothing else happens
+		deluge::ui::l10n::TextId popup; ///< shown, and nothing else happens
 	};
 	/// @brief Nothing more for the browser (a favourite set or unset, a bank still loading), a favourite to recall, or
 	///        a popup.
@@ -74,7 +74,7 @@ public:
 	void select_bank(uint8_t bank_index);
 	/// @brief `Browser::verticalEncoderAction`'s SHIFT arm: recolour the current favourite.
 	/// @return The popup to show when the bank could not be read, or nothing.
-	[[nodiscard]] std::optional<deluge::l10n::String> recolour(int32_t delta);
+	[[nodiscard]] std::optional<deluge::ui::l10n::TextId> recolour(int32_t delta);
 
 	/// @brief The rows are drawn afresh (`drawKeys`), and their flash restarts.
 	void changed() { flash_anchor_ms_.reset(); }

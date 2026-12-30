@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "synth/engines/engine.h"
+#include "synth/sources/backend.h"
 
 namespace deluge::synth {
 

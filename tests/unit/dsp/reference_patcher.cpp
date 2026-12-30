@@ -12,7 +12,6 @@
 #include "raw_words.h"
 #include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "synth/modulation/patch_routing.h"
-#include "synth/modulation/patch_source.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -20,7 +19,11 @@
 #include <functional>
 #include <utility>
 
+import deluge.instruments.classic.patch;
+
 namespace deluge::synth::test {
+
+using namespace deluge::instruments::classic::patch;
 
 namespace params = deluge::modulation::params;
 using deluge::synth::RoutedCable;

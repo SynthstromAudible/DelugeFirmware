@@ -41,6 +41,22 @@ class Units(unittest.TestCase):
             [e["file"] for e in check.release_units(commands)], ["/a.cpp", "/b.c"]
         )
 
+    def test_leaves_out_a_synthesized_targets_module_only_compiles(self):
+        commands = [
+            {
+                "file": "/m.cppm",
+                "command": 'clang -DCMAKE_INTDIR=\\"Release\\" -c m.cppm -fmodule-output=m.pcm',
+            },
+            {
+                "file": "/m.cppm",
+                "command": 'clang -DCMAKE_INTDIR=\\"Release\\" -x c++-module m.cppm --precompile',
+            },
+        ]
+        self.assertEqual(
+            [e["command"] for e in check.release_units(commands)],
+            [commands[0]["command"]],
+        )
+
 
 class Command(unittest.TestCase):
     def test_drops_output_dependencies_and_thinlto_and_asks_for_the_remarks(self):

@@ -16,8 +16,9 @@
  */
 #pragma once
 
+#include "synth/sources/backend.h"
 #include "synth/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/va/va_shapes.h" // the shape vocabulary + va_shape::Wave
 import std.compat;
 import deluge.dsp.core;

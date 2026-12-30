@@ -43,6 +43,10 @@ void ModelRetireCase::setup(std::size_t /*n*/) {
 }
 void ModelRetireCase::block(std::size_t /*n*/) {
 }
+void LongRowCase::setup(std::size_t /*n*/) {
+}
+void LongRowCase::block(std::size_t /*n*/) {
+}
 void EnvelopeCase::setup(std::size_t /*n*/) {
 }
 void EnvelopeCase::block(std::size_t /*n*/) {

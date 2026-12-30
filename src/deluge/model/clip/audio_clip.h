@@ -29,10 +29,12 @@
 #include "project/record_store.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
+#include "util/render_model_writes.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 class VoiceSample;
 class SampleRecorder;
@@ -234,6 +236,7 @@ public:
 
 	/// @return This clip's descriptor record, to read; null while unbound. Valid until the record's next write.
 	[[nodiscard]] const deluge::project::DocAudioClip* doc() const {
+		deluge::note_clip_field_read();
 		return audioClips_ != nullptr ? audioClips_->find(id()) : nullptr;
 	}
 	/// @return A write of this clip's descriptor record. @pre The clip is bound: its record is made with it (the
@@ -260,7 +263,7 @@ private:
 	AudioClip* nextClipInSection{};
 	void removeClipFromSection(AudioClip* clip);
 	void detachAudioClipFromOutput(Song* song, bool shouldRetainLinksToOutput, bool shouldTakeParamManagerWith = false);
-	LoopType getLoopingType(ModelStackWithTimelineCounter const* modelStack);
+	deluge::dsp::fixed::sample_read::LoopType getLoopingType(ModelStackWithTimelineCounter const* modelStack);
 	void clearSample(Song& song, Action* action);
 	/// Priority for loading our Clusters: ahead of every Voice of the same VoicePriority (lower = more urgent).
 	[[nodiscard]] int32_t getClusterPriority() const;

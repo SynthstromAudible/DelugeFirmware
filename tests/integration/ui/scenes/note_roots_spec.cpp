@@ -7,7 +7,6 @@
 /// not here) -- it already owns every other root's row of that same table.
 
 #include "app/hosts.h"
-#include "gui/l10n/setting_names.h"
 #include "modulation/action/action_type.h"
 #include "ports/menu_view_of.h"
 #include "project/device_settings.h"
@@ -27,6 +26,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include "ui/widgets/grid/effects.h"
 #include "util/menu_entry.h"
@@ -283,15 +283,15 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 	// The case guards the wiring: the menu reads the row's own table. The table's order is pinned by
 	// `setting_names_spec` (against the legacy menu's options) and the play-direction parity script.
 	it("names the play direction's options as the row's own names: three on a clip, NONE fourth on a note row", _ {
-		const deluge::l10n::SettingNames* names =
-		    deluge::l10n::setting_names(deluge::project::SettingGroupId::NOTE_ROW, "sequenceDirection");
+		const deluge::ui::scenes::services::SettingNames* names =
+		    deluge::ui::scenes::services::setting_names(deluge::project::SettingGroupId::NOTE_ROW, "sequenceDirection");
 		expect(names != nullptr).to_equal(true);
 		if (names == nullptr) {
 			return;
 		}
 		expect(names->choices.size()).to_equal(size_t{4});
 		const auto expected = [&](size_t i) {
-			return std::string(deluge::ui::scenes::text_lookup(static_cast<uint16_t>(names->choices[i])));
+			return std::string(deluge::ui::scenes::text_lookup(std::to_underlying(names->choices[i])));
 		};
 
 		spec::SongFixture fx = spec::make_synth_song();

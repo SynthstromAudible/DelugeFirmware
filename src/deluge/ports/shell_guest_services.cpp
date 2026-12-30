@@ -19,10 +19,7 @@
 #include "app/app.h"
 #include "app/composition.h"
 #include "base/notify/notice_queue.h"
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/legacy_ui_modes.h"
@@ -117,6 +114,8 @@ import std.compat;
 import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.wire;
+import deluge.ui.l10n;
+import deluge.host.midi.control;
 
 using deluge::storage::load::songLoader;
 
@@ -575,15 +574,15 @@ deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
 namespace deluge::gui::ui {
 namespace {
 
-using deluge::control::Arrival;
-using deluge::control::Control;
-using deluge::control::Edge;
-using deluge::control::Target;
+using deluge::host::midi::control::Arrival;
+using deluge::host::midi::control::Control;
+using deluge::host::midi::control::Edge;
+using deluge::host::midi::control::Target;
 using deluge::midi::Kind;
 using deluge::project::GlobalCommand;
 
 /// What MIDI follow reads of the screen, as the song, arranger, performance and automation views show it.
-class HostFollowView final : public deluge::control::FollowView {
+class HostFollowView final : public deluge::host::midi::control::FollowView {
 public:
 	Clip* selected_clip() override {
 		const UIType uiType = deluge::ports::view::root_kind() ? deluge::ports::root_ui_type() : UIType::NONE;
@@ -612,7 +611,7 @@ public:
 	void cant_control(const deluge::bridge::RuntimeParam& param) override {
 		etl::string<40> popupMsg;
 		const char* name = deluge::ports::getParamDisplayName(param);
-		if (name != deluge::l10n::get(deluge::l10n::String::STRING_FOR_NONE)) {
+		if (name != deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::None)) {
 			popupMsg.append("Can't control: \n");
 			popupMsg.append(name);
 		}
@@ -681,7 +680,7 @@ namespace {
 /// What of a received MIDI message is the user's input: MIDI learn goes to the shell's input chain (the scene, then
 /// the services, the song view's learn among them), and to legacy's own learn when nothing there takes it; between
 /// songs, to legacy's alone. A global command goes to the shell's `GlobalControls`.
-class HostUiReceivers final : public deluge::control::UiReceivers {
+class HostUiReceivers final : public deluge::host::midi::control::UiReceivers {
 public:
 	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
 		const deluge::midi::Message& m = arrival.message;
@@ -709,7 +708,7 @@ public:
 		}
 	}
 
-	deluge::control::FollowView& follow_view() override { return follow_; }
+	deluge::host::midi::control::FollowView& follow_view() override { return follow_; }
 
 	deluge::project::WhileRecording while_recording() override { return deluge::app::user_write_while_recording(); }
 
@@ -731,7 +730,7 @@ private:
 void installUiReceivers() {
 	static HostUiReceivers receivers;
 	sharedGlobalControls().set_ports(&deluge::ports::host_ports());
-	deluge::control::set_ui_receivers(&receivers);
+	deluge::host::midi::control::set_ui_receivers(&receivers);
 }
 
 void showPadRefreshTime(int32_t ms) {

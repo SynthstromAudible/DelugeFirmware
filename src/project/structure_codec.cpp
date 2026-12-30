@@ -27,6 +27,7 @@
 #include "project/doc_output.h"
 #include "project/drum_type.h"
 #include "project/main_keys.h"
+#include "project/model_memory.h"
 
 #include "project/midi_channels.h"
 #include "project/note_codec.h"
@@ -43,9 +44,11 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 namespace deluge::project {
 
@@ -118,27 +121,27 @@ bool is_midi_element(std::string_view element) {
 
 Value encode(const DocClip& clip) {
 	auto map = Value::make_map();
-	if (!clip.name.empty()) {
-		map.set("clipName", text(clip.name));
+	if (!clip.fields.name.empty()) {
+		map.set("clipName", text(clip.fields.name));
 	}
-	if (clip.sequence_direction != SequenceDirection::FORWARD) {
-		map.set("sequenceDirection", text(to_string(clip.sequence_direction)));
+	if (clip.fields.sequence_direction != SequenceDirection::FORWARD) {
+		map.set("sequenceDirection", text(to_string(clip.fields.sequence_direction)));
 	}
 	for (std::string_view path : {"midiBank", "midiSub", "midiPGM", "bendRange", "bendRangeMPE"}) {
-		if (const std::optional<int32_t>* value = value_at(clip.values, path); value->has_value()) {
+		if (const std::optional<int32_t>* value = value_at(clip.fields.values, path); value->has_value()) {
 			map.set(std::string{path}, Value::make_integer(**value));
 		}
 	}
-	if (clip.values.arp) {
-		map.set("arpeggiator", encode(*clip.values.arp, std::nullopt));
+	if (clip.fields.values.arp) {
+		map.set("arpeggiator", encode(*clip.fields.values.arp, std::nullopt));
 	}
-	map.set("length", Value::make_integer(clip.loop_length));
-	map.set("colourOffset", Value::make_integer(clip.colour_offset));
-	if (clip.section != 255) {
-		map.set("section", Value::make_integer(clip.section));
+	map.set("length", Value::make_integer(clip.fields.loop_length));
+	map.set("colourOffset", Value::make_integer(clip.fields.colour_offset));
+	if (clip.fields.section != 255) {
+		map.set("section", Value::make_integer(clip.fields.section));
 	}
-	if (clip.launch_style != LaunchStyle::DEFAULT) {
-		map.set("launchStyle", text(to_string(clip.launch_style)));
+	if (clip.fields.launch_style != LaunchStyle::DEFAULT) {
+		map.set("launchStyle", text(to_string(clip.fields.launch_style)));
 	}
 	return map;
 }
@@ -148,34 +151,34 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocClip& clip) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto section = int_of(clipElement.find("section"))) {
-		clip.section = std::min(static_cast<uint8_t>(*section), static_cast<uint8_t>(kMaxNumSections - 1));
+		clip.fields.section = std::min(static_cast<uint8_t>(*section), static_cast<uint8_t>(kMaxNumSections - 1));
 	}
 	if (auto colour = int_of(clipElement.find("colourOffset"))) {
-		clip.colour_offset = static_cast<int16_t>(*colour);
+		clip.fields.colour_offset = static_cast<int16_t>(*colour);
 	}
 	if (const std::string* name = text_of(clipElement.find("clipName"))) {
-		clip.name = *name;
+		clip.fields.name = *name;
 	}
 	if (const std::string* direction = text_of(clipElement.find("sequenceDirection"))) {
-		clip.sequence_direction = parse_sequence_direction(*direction).value_or(SequenceDirection::FORWARD);
+		clip.fields.sequence_direction = parse_sequence_direction(*direction).value_or(SequenceDirection::FORWARD);
 	}
 	for (std::string_view path : {"midiBank", "midiSub", "midiPGM", "bendRange", "bendRangeMPE"}) {
 		if (auto value = int_of(clipElement.find(path))) {
-			*value_at(clip.values, path) = *value;
+			*value_at(clip.fields.values, path) = *value;
 		}
 	}
 	if (const Value* arp = clipElement.find("arpeggiator")) {
-		decode(*arp, clip.values.arp.emplace(), std::nullopt);
+		decode(*arp, clip.fields.values.arp.emplace(), std::nullopt);
 	}
 	if (const std::string* style = text_of(clipElement.find("launchStyle"))) {
-		clip.launch_style = parse_launch_style(*style).value_or(LaunchStyle::DEFAULT);
+		clip.fields.launch_style = parse_launch_style(*style).value_or(LaunchStyle::DEFAULT);
 	}
 	const Value* length = clipElement.find("length");
 	if (length == nullptr) {
 		length = clipElement.find("trackLength");
 	}
 	if (auto value = int_of(length)) {
-		clip.loop_length = std::max<int32_t>(1, *value);
+		clip.fields.loop_length = std::max<int32_t>(1, *value);
 	}
 	// Main's keys of the clip's own param set (a synth's, a kit's or an audio clip's), as the loader keeps them
 	for (std::string_view set : {"soundParams", "kitParams", "params"}) {
@@ -241,7 +244,9 @@ std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, 
 	}
 	row.y = static_cast<int16_t>(std::max<int32_t>(row.y, static_cast<int16_t>(min_y)));
 	min_y = row.y + 1;
-	row.notes = decode_notes(rowElement, context.firmware);
+	if (!row.notes.assign(decode_notes(rowElement, context.firmware))) {
+		model_out_of_memory();
+	}
 	keep_main_keys(rowElement, MainKeyHome::NoteRow, row.extras);
 	return {};
 }
@@ -371,7 +376,7 @@ Value encode_identity(const DocOutput& output, std::string_view element) {
 		device.set("definitionFile", std::move(definition));
 		auto labels = Value::make_map();
 		for (const auto& [cc, label] : output.device->cc_labels) {
-			labels.set(std::to_string(cc), text(label));
+			labels.set(deluge::base::text::int_text(cc), text(label));
 		}
 		device.set("ccLabels", std::move(labels));
 		auto hide = Value::make_map();

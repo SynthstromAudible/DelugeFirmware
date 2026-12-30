@@ -45,7 +45,11 @@ std::expected<Inverse, Error> ChangeScale::apply(Context& ctx) {
 	// The rows' pitches, and so their colours, follow the scale and its root
 	base::notify::raise(base::notify::Dirty::RowColours);
 	if (!replaced) {
-		return Inverse{}; // done, with no undo
+		// Done, with no undo: the step's pairs alone would put the rows back under the new key
+		if (ctx.step != nullptr) {
+			actionLogger.note_record_failed();
+		}
+		return Inverse{};
 	}
 	return make_inverse<ChangeScale>(std::move(*replaced), joins_run_);
 }
@@ -55,6 +59,16 @@ bool ChangeScale::absorb(ReversibleEdit& newer) {
 	auto* later = std::get_if<ScaleSnapshot>(&static_cast<ChangeScale&>(newer).what_);
 	auto* mine = std::get_if<ScaleSnapshot>(&what_);
 	return later != nullptr && mine != nullptr && mine->absorb(std::move(*later));
+}
+
+bool ChangeScale::follows_versions() const noexcept {
+	const auto* snapshot = std::get_if<ScaleSnapshot>(&what_);
+	return snapshot != nullptr && snapshot->follows_pairs();
+}
+
+bool ChangeScale::leads_step() const noexcept {
+	const auto* snapshot = std::get_if<ScaleSnapshot>(&what_);
+	return snapshot != nullptr && snapshot->leads_pairs();
 }
 
 void ChangeScale::revert_early(::Song& song) const {

@@ -1,9 +1,11 @@
 #pragma once
 
-#include "serialization/firmware_version.h"
-#include "serialization/value.h"
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 import std.compat;
+
+import deluge.base.text.number_format;
 
 namespace deluge::serialization {
 
@@ -117,7 +119,7 @@ struct NamedChild {
 	if (a.is_array()) {
 		const size_t n = std::max(a.items().size(), b.items().size());
 		for (size_t i = 0; i < n; i++) {
-			const std::string path = prefix + "/" + std::to_string(i);
+			const std::string path = prefix + "/" + deluge::base::text::int_text(i);
 			if (i >= a.items().size() || i >= b.items().size()) {
 				return path;
 			}
@@ -147,10 +149,11 @@ struct NamedChild {
 /// @param element   The element, a song's or a preset's root.
 /// @param otherwise The firmware of the document it is part of.
 /// @return The firmware its stamp names, or @p otherwise when it holds none.
-[[nodiscard]] inline FirmwareVersion firmware_of(const Value& element, const FirmwareVersion& otherwise) {
+[[nodiscard]] inline version::FirmwareVersion firmware_of(const Value& element,
+                                                          const version::FirmwareVersion& otherwise) {
 	if (element.is_map()) {
-		if (const std::string* version = text_of(element.find("firmwareVersion"))) {
-			return FirmwareVersion::parse(*version);
+		if (const std::string* stamp = text_of(element.find("firmwareVersion"))) {
+			return version::FirmwareVersion::parse(*stamp);
 		}
 	}
 	return otherwise;

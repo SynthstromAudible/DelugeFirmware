@@ -50,9 +50,7 @@
 ///     abstract. The dump builds no `MenuContext` to expand against, and the walk never reads one: the only
 ///     `MenuContext`s it makes are the ones `option_names` asks the names hooks in (`g_names_contexts`): empty ones
 ///     with a source index, and the booted song's first instrument clip as its row editor sees it, for the values an
-///     owner adds. They feed only `"options"`, `"range"` and `"format"`, never the walk. The one line that is
-///     load-bearing is `l10n::chosenLanguage = &l10n::built_in::english;` in `dump_menu_tree`: `text_of()` segfaults
-///     without it.
+///     owner adds. They feed only `"options"`, `"range"` and `"format"`, never the walk.
 ///   * a node that offers values -> `"options"`, its value names in list order (`option_names`):
 ///     a target row's name table (with the names it takes with no audio input plugged in merged in), static
 ///     `bind.names`, a `bind.dynamic_names` hook asked in each of `g_names_contexts` and merged (`merge_names`), or a
@@ -93,7 +91,7 @@
 ///     everywhere else in this registry too.
 ///   * `"name"`/`"title"` are resolved display text (`deluge_profile().text_or_digits`), not the
 ///     l10n symbolic key the Python schema carries: `Node::name`/`Node::title` are plain
-///     `uint16_t` ids with no reverse mapping back to a `STRING_FOR_...` spelling, and resolved
+///     `uint16_t` ids with no reverse mapping back to a key spelling, and resolved
 ///     text is what a JSON consumer -- or a human spot-checking this dump against
 ///     `website/src/content/docs/reference/menu_hierarchies.mdx` -- actually wants.
 ///   * `"description"` is dropped entirely -- structurally absent from every emitted entry, not present-but-empty. The
@@ -121,8 +119,8 @@
 /// `options`, `range`, `rows`, `select_chain`, `shortcuts`, `title`, `type`) baked into `emit_node`'s own
 /// field-by-field writes rather than sorted at runtime --
 /// there is no hash-map/set iteration anywhere on the emission path. `text_of` resolves through
-/// `l10n::chosenLanguage`, pinned at the start of `dump_menu_tree` to the built-in English table before the walk
-/// starts, so every run resolves the same language regardless of process environment. Two-space
+/// `deluge::ui::l10n::current()`, the built-in English locale unless something selects another, which nothing in
+/// the dump does, so every run resolves the same language regardless of process environment. Two-space
 /// indentation, one trailing newline at end of file. golden_vt_render's `menu_dump` scenario writes it, and
 /// the `ui-menu-dump` gate compares the result byte for byte with the committed
 /// `website/src/data/generated/menu-tree.json`.
@@ -130,14 +128,9 @@
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 
-#include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
-#include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -164,6 +157,7 @@
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include <algorithm>
 #include <array>
@@ -182,6 +176,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -208,13 +206,13 @@ const deluge::plugin::ParamInfo* param_info(const deluge::ui::scenes::bind::Targ
 	std::span<const deluge::plugin::ParamInfo> table;
 	switch (target.param_table) {
 	case ParamTable::SOUND:
-		table = deluge::instruments::classic::kParams;
+		table = deluge::instruments::classic::params::kParams;
 		break;
 	case ParamTable::CHAIN:
 		table = deluge::host::chains::kParams;
 		break;
 	case ParamTable::ARP:
-		table = deluge::arp::kParamInfos;
+		table = deluge::note_devices::arp::params::kParamInfos;
 		break;
 	}
 	return deluge::plugin::find_param(table, target.param);
@@ -321,28 +319,28 @@ void merge_names(std::vector<std::string>& into, const std::vector<std::string>&
 /// a cable has no values to name.
 std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target& target) {
 	using Kind = deluge::ui::scenes::bind::Target::Kind;
-	const deluge::l10n::SettingNames* names = nullptr;
+	const deluge::ui::scenes::services::SettingNames* names = nullptr;
 	switch (target.kind) {
 	case Kind::SOUND:
-		names = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, target.path);
+		names = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, target.path);
 		break;
 	case Kind::EFFECT:
-		names = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, target.path);
+		names = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, target.path);
 		if (names == nullptr) {
-			names = deluge::l10n::setting_names(deluge::plugin::kGlobalEffectable, target.path);
+			names = deluge::ui::scenes::services::setting_names(deluge::plugin::kGlobalEffectable, target.path);
 		}
 		break;
 	case Kind::MODEL:
-		names = deluge::l10n::setting_names(target.group, target.path);
+		names = deluge::ui::scenes::services::setting_names(target.group, target.path);
 		break;
 	default:
 		break;
 	}
-	const auto spelled = [](const deluge::l10n::SettingNames* table) {
+	const auto spelled = [](const deluge::ui::scenes::services::SettingNames* table) {
 		std::vector<std::string> out;
 		if (table != nullptr) {
-			for (const deluge::l10n::String id : table->choices) {
-				out.push_back(text_of(static_cast<uint16_t>(id)));
+			for (const deluge::ui::l10n::TextId id : table->choices) {
+				out.push_back(text_of(std::to_underlying(id)));
 			}
 		}
 		return out;
@@ -351,8 +349,8 @@ std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target
 	if (names != nullptr && target.kind == Kind::SOUND) {
 		// With no audio input plugged in, a row may name its values otherwise (an oscillator's one "Input").
 		const deluge::plugin::SettingContext unplugged{.audio_inputs_present = false};
-		merge_names(out,
-		            spelled(deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, target.path, unplugged)));
+		merge_names(out, spelled(deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument,
+		                                                                     target.path, unplugged)));
 	}
 	return out;
 }
@@ -1181,9 +1179,8 @@ void emit_node(std::string& out, const menu::Node& node, int brace_level) {
 
 bool deluge::ui::scenes::menu::dump_menu_tree(std::string& out) {
 	// `text_of` below resolves every "name"/"title" through `deluge_profile().text_or_digits`,
-	// which reads the selected locale. Pinned to English (the default) rather than read from the
-	// environment so a run's language can never silently vary.
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+	// which reads the locale in use: English, the default, which nothing here or in the
+	// environment changes, so a run's language can never silently vary.
 	build_names_contexts();
 
 	uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);

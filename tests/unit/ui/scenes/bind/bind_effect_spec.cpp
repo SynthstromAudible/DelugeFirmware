@@ -2,7 +2,6 @@
 #include "effects/state.h"
 #include "effects/words.h"
 #include "fakes.h"
-#include "gui/l10n/setting_names.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/plugin_id.h"
@@ -12,6 +11,7 @@
 #include "ui/scenes/bind/chain_reader.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/setting_context.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include "ui/scenes/bind/target.h"
 #include <array>
@@ -59,7 +59,7 @@ std::vector<int64_t> names_at(ModelFixture& fixture, std::string_view path, cons
 /// The names @p owner's table gives @p path in @p context, every choice applying.
 std::vector<int64_t> table_names(deluge::plugin::PluginId owner, std::string_view path,
                                  deluge::plugin::SettingContext shown_for) {
-	const auto* names = deluge::l10n::setting_names(owner, path, shown_for);
+	const auto* names = deluge::ui::scenes::services::setting_names(owner, path, shown_for);
 	std::vector<int64_t> ids;
 	if (names != nullptr) {
 		for (const auto name : names->choices) {

@@ -20,10 +20,10 @@ public:
 	ClearClip(project::ClipAddress address, bool clearAutomation, bool clearSequenceAndMPE)
 	    : address_(address), clearAutomation_(clearAutomation), clearSequenceAndMPE_(clearSequenceAndMPE) {}
 
-	/// @return An instrument clip's notes before, as SetRowsNotes (empty when they stay, or for an audio clip, whose
-	///         sample, automation and MPE record into the step); Error::BUG where the song holds no such clip.
+	/// @return No inverse: the step's row pairs and lane record hold an instrument clip's rows and lanes (an audio
+	///         clip's sample records into the step); Error::BUG where the song holds no such clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record, as pairs of what they were and are.
+	/// Its rows and lanes are held by the step's records, as pairs of what they were and are.
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -42,8 +42,10 @@ public:
 	/// @param end     Its end.
 	ClearArea(project::ClipAddress address, int32_t start, int32_t end) : address_(address), start_(start), end_(end) {}
 
-	/// @return Every row's notes before, as SetRowsNotes; Error::BUG for a gone or audio clip.
+	/// @return No inverse: the step's row pairs hold the rows; Error::BUG for a gone or audio clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// Its rows are held by the step's row pairs, as pairs of what they were and are.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
@@ -65,8 +67,10 @@ public:
 	ClearRowArea(project::NoteRowAddress row, int32_t start, int32_t length, bool every_screen = false)
 	    : row_(row), start_(start), length_(length), every_screen_(every_screen) {}
 
-	/// @return The row's notes before, as SetRowNotes; Error::BUG for a gone row.
+	/// @return No inverse: the step's row pairs hold the row; Error::BUG for a gone row.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// Its row is held by the step's row pairs, as pairs of what it was and is.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 

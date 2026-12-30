@@ -180,7 +180,7 @@ void MIDIInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 
 	int32_t valueBig = (value - 64) << 25;
 
-	processParamFromInputMIDIChannel(cc, valueBig, modelStack, deluge::control::midi_while_recording());
+	processParamFromInputMIDIChannel(cc, valueBig, modelStack, deluge::host::midi::control::midi_while_recording());
 }
 
 int32_t MIDIInstrument::getOutputMasterChannel() {
@@ -437,7 +437,7 @@ void MIDIInstrument::writePresetCcValues(Serializer& writer, Clip& clip, const S
 			deluge::save::record_cc(writer, cc, value);
 		}
 		if (value != 0) {
-			const std::string name = "p" + std::to_string(cc);
+			const std::string name = "p" + deluge::base::text::int_text(cc);
 			writer.writeAttribute(name.c_str(), value);
 		}
 	}

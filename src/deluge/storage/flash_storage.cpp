@@ -30,7 +30,6 @@
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
 #include "project/device_settings.h"
-#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 #include "storage/settings_log.h"
 #include "util/functions.h"
@@ -42,6 +41,7 @@ import std.compat;
 import deluge.base.log;
 
 import deluge.music.core;
+import deluge.serialization.version;
 
 using namespace deluge;
 
@@ -56,10 +56,12 @@ constexpr uint8_t kLegacyMidiFollowChannelTypeNone = 3;
 
 /// First community release to store MIDI-follow settings at bytes 126-145. c1.0.x put unrelated settings there
 /// (see PR #843, which shuffled the block), so migrating from anything older reads garbage.
-constexpr FirmwareVersion kFirstVersionWithLegacyMidiFollowBlock = FirmwareVersion::community({1, 1, 0});
+constexpr serialization::version::FirmwareVersion kFirstVersionWithLegacyMidiFollowBlock =
+    serialization::version::FirmwareVersion::community({1, 1, 0});
 
 /// First community release to keep MIDI-follow settings in SETTINGS/MIDIFollow.XML instead of flash (PR #4526).
-constexpr FirmwareVersion kFirstVersionWithMidiFollowXML = FirmwareVersion::community({1, 3, 0});
+constexpr serialization::version::FirmwareVersion kFirstVersionWithMidiFollowXML =
+    serialization::version::FirmwareVersion::community({1, 3, 0});
 
 static bool legacyMidiFollowSettingsPending = false;
 
@@ -480,10 +482,10 @@ void readSettings() {
 	using namespace deluge::log::literals;
 	using deluge::storage::settings_log;
 
-	FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
+	serialization::version::FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
 
 	// If no settings were previously saved, get out
-	if (firmwareType == FirmwareVersion::Type::Unknown) {
+	if (firmwareType == serialization::version::FirmwareVersion::Type::Unknown) {
 		settings_log::info("FLASH-SETTINGS saved={saved} type={type} major={major} minor={minor} patch={patch}"_f,
 		                   false, uint8_t{0}, uint8_t{0}, uint8_t{0}, uint8_t{0});
 		resetSettings();
@@ -493,13 +495,14 @@ void readSettings() {
 	                   static_cast<uint8_t>(firmwareType), buffer[VERSION_MAJOR], buffer[VERSION_MINOR],
 	                   buffer[VERSION_PATCH]);
 
-	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::Community)
-	                                   ? FirmwareVersion(firmwareType, {0, 0, 0})
-	                                   : FirmwareVersion::community({
-	                                         .major = buffer[VERSION_MAJOR],
-	                                         .minor = buffer[VERSION_MINOR],
-	                                         .patch = buffer[VERSION_PATCH],
-	                                     });
+	serialization::version::FirmwareVersion savedVersion =
+	    (firmwareType != serialization::version::FirmwareVersion::Type::Community)
+	        ? serialization::version::FirmwareVersion(firmwareType, {0, 0, 0})
+	        : serialization::version::FirmwareVersion::community({
+	              .major = buffer[VERSION_MAJOR],
+	              .minor = buffer[VERSION_MINOR],
+	              .patch = buffer[VERSION_PATCH],
+	          });
 
 	for (int chan = 0; chan < NUM_PHYSICAL_CV_CHANNELS; ++chan) {
 		cvEngine.setCVVoltsPerOctave(chan, buffer[CV_VOLTS_PER_OCTAVE + chan]);
@@ -736,7 +739,7 @@ void readSettings() {
 	// This only works while the old bytes survive. writeSettings() zero-fills the whole buffer and no longer writes
 	// 126-145, so the first settings write on c1.3 destroys them - which is also why this can't be driven off the
 	// values themselves (a zeroed byte 126 is indistinguishable from a genuine "channel 1").
-	if (savedVersion.type() == FirmwareVersion::Type::Community
+	if (savedVersion.type() == serialization::version::FirmwareVersion::Type::Community
 	    && savedVersion >= kFirstVersionWithLegacyMidiFollowBlock && savedVersion < kFirstVersionWithMidiFollowXML
 	    && areLegacyMidiFollowSettingsValid(buffer)) {
 		midiEngine.midiFollowChannelType[util::to_underlying(MIDIFollowChannelType::A)].channelOrZone = buffer[126];
@@ -772,7 +775,7 @@ void readSettings() {
 
 	midiEngine.midiSelectKitRow = buffer[147];
 
-	if (savedVersion.type() != FirmwareVersion::Type::Community) {
+	if (savedVersion.type() != serialization::version::FirmwareVersion::Type::Community) {
 		resetAutomationSettings();
 	}
 	else {
@@ -863,7 +866,7 @@ void readSettings() {
 		defaultSwingInterval = 8 - defaultMagnitude; // 16th notes
 	}
 
-	if (savedVersion < FirmwareVersion::community({1, 2, 0})) {
+	if (savedVersion < serialization::version::FirmwareVersion::community({1, 2, 0})) {
 		defaultDisabledScales = {};
 	}
 	else {
@@ -930,8 +933,8 @@ void readSettings() {
 	// included. It can't catch a 1.3.0 nightly from before the setting landed, though, since every
 	// build off this tree stamps the same 1.3.0 -- so the timeout covers that: zero is outside the
 	// range this firmware ever writes, so it too only occurs on a unit that has never saved here.
-	if (savedVersion < FirmwareVersion::community({1, 3, 0}) || buffer[197] < kMinScreensaverTimeoutMinutes
-	    || buffer[197] > kMaxScreensaverTimeoutMinutes) {
+	if (savedVersion < serialization::version::FirmwareVersion::community({1, 3, 0})
+	    || buffer[197] < kMinScreensaverTimeoutMinutes || buffer[197] > kMaxScreensaverTimeoutMinutes) {
 		screensaverMode = kDefaultScreensaverMode;
 		screensaverTimeoutMinutes = kDefaultScreensaverTimeoutMinutes;
 	}

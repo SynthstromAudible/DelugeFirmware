@@ -13,6 +13,11 @@ deps = [
     "music",
     "dsp_core",
     "dsp_fixed",
+    "text",
+    "synth_voice",
+    "instruments_classic_public",
+    "note_devices_arp",
+    "serialization",
 ]
 link_deps = ["abort_report"]
 

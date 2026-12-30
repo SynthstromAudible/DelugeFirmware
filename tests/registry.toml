@@ -535,7 +535,7 @@ build = []
 # compares them.
 run = ["python3", "compare.py", "--run-ctests"]
 builds = ["test-host", "log-round-trip-arm"]
-requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "cargo"]
+requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "cargo", "llvm-objcopy"]
 tier = "pr"
 job = "unit"
 runtime_s = 60
@@ -547,14 +547,6 @@ path = "tools"
 gates = "the capture links read a device that writes the event stream through its decoder, keeping the decoder across a reconnect"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_events"]
-
-[[harness]]
-name = "dlog-device-records"
-template = "unittest"
-path = "tools"
-gates = "Rust log, span and stat sites built for the device write their records, locations, channels and stats where C++'s do"
-areas = ["tooling", "libraries"]
-run = ["python3", "-m", "unittest", "test_dlog_device_records"]
 
 [[harness]]
 name = "device-events-contract"
@@ -829,7 +821,7 @@ kind = "regression"
 gates = "an audio clip lets go of its voice sample and its sample file together, and the render never plays a voice sample through a file that is gone"
 areas = ["host-app", "model", "synth"]
 scenario = "audio_clip_sample_drop"
-markers = ["ACS-PAIR", "ACS-ORPHAN"]
+markers = ["ACS-PAIR", "ACS-ORPHAN", "ACS-TRIM-UNDO", "ACS-SHIFT-UNDO", "ACS-SHIFT-REDO"]
 result = "ACS-RESULT failures=0"
 tier = "pr"
 job = "app"
@@ -1856,9 +1848,9 @@ runner = "cargo"
 builds = ["test-host"]
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, dlog, the event renderer and CLI, the resource manager, the sample crates, build identity and the host link"
+gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates, build identity and the host link"
 areas = ["platform", "storage", "model"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "dlog", "-p", "dlog-macros", "-p", "deluge_base_events", "-p", "deluge-events", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity", "-p", "deluge_platform_host_link"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity", "-p", "deluge_platform_host_link"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest", "cmake", "clang"]
 tier = "pr"
@@ -2330,7 +2322,7 @@ kind = "regression"
 gates = "recording the session into the arrangement must make the takes it made when its baseline was recorded (tests/golden/arrangement_take)"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-TAKE", "RS-TAKE-PLAYED", "RS-TAKE-REPEATS", "RS-TAKE-LEFT", "RS-TAKE-STALE", "RS-KNOB", "RS-SNAPSHOT"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-TAKE", "RS-TAKE-PLAYED", "RS-TAKE-REPEATS", "RS-TAKE-LEFT", "RS-TAKE-STALE", "RS-KNOB", "RS-SNAPSHOT", "RS-TAKE-REPEAT-LATE"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/arrangement_take.py"
 env = { RENDER_ARRANGE_RECORD = "1", RENDER_KNOB = "400:synth:lpf:268435456,500:kit:volume:-536870912,600:audio:lpf:536870912,1100:synth:volume:-1073741824,1360:synth:lpf:-1073741824,1370:kit:volume:536870912", RENDER_SOURCE_EDIT = "1500" }
@@ -2364,7 +2356,7 @@ kind = "regression"
 gates = "a take recorded while clips launch and stop leaves instances, lanes and output as its baseline, and undoes and redoes"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-TAKE", "RS-TAKE-PLAYED", "RS-TAKE-REPEATS", "RS-TAKE-LEFT", "RS-TAKE-STALE", "RS-SNAPSHOT", "RS-LAUNCH", "RS-TAKE-INSTANCE", "RS-TAKE-UNDO", "RS-TAKE-UNDONE", "RS-TAKE-REDO", "RS-TAKE-REDONE", "RS-SONGLANE-BEFORE", "RS-SONGLANE-TAKEN", "RS-SONGLANE-UNDONE", "RS-SONGLANE-REDONE", "RS-INSTANCE-WRITES"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-TAKE", "RS-TAKE-PLAYED", "RS-TAKE-REPEATS", "RS-TAKE-LEFT", "RS-TAKE-STALE", "RS-SNAPSHOT", "RS-LAUNCH", "RS-TAKE-INSTANCE", "RS-TAKE-UNDO", "RS-TAKE-UNDONE", "RS-TAKE-REDO", "RS-TAKE-REDONE", "RS-SONGLANE-BEFORE", "RS-SONGLANE-TAKEN", "RS-SONGLANE-UNDONE", "RS-SONGLANE-REDONE", "RS-INSTANCE-WRITES", "RS-TAKE-REPEAT-LATE"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/arrangement_take_launches.py"
 env = { RENDER_ARRANGE_RECORD = "1", RENDER_UNDO_TAKE = "1", RENDER_KNOB = "100:audio:lpf:536870912,150:kit:volume:-536870912", RENDER_LAUNCH = "300:0,800:1,1250:0,1700:2" }
@@ -2395,7 +2387,7 @@ kind = "regression"
 gates = "undoing a take while it records puts the arrangement's instances, clips and song lanes back as before the take"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 scenario = "render_song"
-markers = ["RS-LOADED", "RS-RENDER", "RS-LAUNCH", "RS-TAKE-BEFORE", "RS-TAKE-ARRANGED-BEFORE", "RS-SONGLANE-BEFORE", "RS-TAKE-MIDUNDO", "RS-TAKE-MIDUNDONE", "RS-TAKE-ARRANGED-MIDUNDONE", "RS-SONGLANE-MIDUNDONE", "RS-INSTANCE-WRITES"]
+markers = ["RS-LOADED", "RS-RENDER", "RS-LAUNCH", "RS-TAKE-BEFORE", "RS-TAKE-ARRANGED-BEFORE", "RS-SONGLANE-BEFORE", "RS-TAKE-MIDUNDO", "RS-TAKE-MIDUNDONE", "RS-TAKE-ARRANGED-MIDUNDONE", "RS-SONGLANE-MIDUNDONE", "RS-INSTANCE-WRITES", "RS-TAKE-REPEAT-LATE"]
 result = "RS-RESULT failures=0"
 check = "tests/integration/checks/arrangement_take_undo_mid.py"
 env = { RENDER_ARRANGE_RECORD = "1", RENDER_UNDO_MID_TAKE = "1000", RENDER_KNOB = "100:audio:lpf:536870912,150:kit:volume:-536870912", RENDER_LAUNCH = "300:0,800:1,1250:0,1700:2" }
@@ -2709,6 +2701,22 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_flag_paths"]
 
 [[harness]]
+name = "device-image"
+level = "integration"
+runner = "script"
+kind = "regression"
+status = "gate"
+path = "."
+gates = "the shipping image links with its SRAM heap floor and passes the staging and placement checks"
+areas = ["platform", "storage", "model", "synth", "dsp", "effects", "ui", "ui-browser", "libraries"]
+requires = ["dbt-toolchain", "cargo"]
+run = ["python3", "scripts/tasks/device_image_gate.py"]
+tier = "pr"
+job = "tooling"
+alone = true
+runtime_s = 1500  # cold; with the compile cache warm, mostly the link (~2 min)
+
+[[harness]]
 name = "relpath-launcher-selftest"
 template = "unittest"
 path = "scripts/build"
@@ -2759,6 +2767,14 @@ areas = ["ui", "tooling"]
 run = ["python3", "-m", "unittest", "test_l10n_catalog"]
 
 [[harness]]
+name = "l10n-respell-selftest"
+template = "unittest"
+path = "scripts/codemods"
+gates = "the l10n respell rewrites the legacy string names, lookups and includes as ui/l10n's, leaves respelled code alone and refuses what it cannot"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_l10n_respell"]
+
+[[harness]]
 name = "l10n-generate-selftest"
 template = "unittest"
 path = "src/ui/l10n"
@@ -2800,7 +2816,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_robin_build", "test_runtimes_switch", "test_device_features", "test_transitional_marks", "test_oracle_reach"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_scenario_gate", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_unloaded_sections", "test_memory_routines", "test_check_setting_menus", "test_check_history_wipes", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_sdk_tools", "test_debug_view", "test_device_image_gate", "test_cargo_target_dir", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_robin_build", "test_runtimes_switch", "test_device_features", "test_transitional_marks", "test_oracle_reach"]
 
 [[harness]]
 name = "schema-lock-selftest"
@@ -3106,17 +3122,17 @@ paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/u
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
 paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
-         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/control/**",
+         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/host/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
-         "tests/unit/control/**",
+         "tests/unit/host/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
          "tests/fixtures/layered_saves/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
-paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
+paths = ["src/synth/**", "src/note_devices/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
-         "tests/unit/arp/**"]
+         "tests/unit/note_devices/**", "tests/unit/synth/**"]
 [area.dsp]
 paths = ["src/dsp/**", "tests/unit/dsp/**"]
 [area.effects]
@@ -3148,7 +3164,7 @@ paths = ["tests/component/stress/**"]
 # The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
 # shape gate checks.
 [area.libraries]
-paths = ["src/arp/**", "src/base/**", "src/control/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
+paths = ["src/base/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/note_devices/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
 
 # What clang-tidy and the shape gate read besides the code: the tidy configuration (src/.clang-tidy inherits the root's),
 # the scope, the layer table and the baseline.

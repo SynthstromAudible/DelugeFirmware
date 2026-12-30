@@ -1,8 +1,8 @@
 #pragma once
 
 /// @file
-/// @brief A note's iterance: which repeats of its clip it plays. The packed form is what a song stores
-///        (`project::DocNote::iterance`), and the presets are what the note menus step through.
+/// @brief A note's iterance: which repeats of its clip it plays. The packed form is what a song stores (a note's
+///        record in `noteDataWithSplitProb`), and the presets are what the note menus step through.
 
 #include "project/note_probability.h"
 

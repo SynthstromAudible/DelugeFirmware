@@ -134,7 +134,7 @@ Sample* g_preview_sample = nullptr;
 LoadAnswer loadAnswer = LoadAnswer::Loaded;
 int32_t auditionNoteCount = 0;
 int32_t lastAuditionOn = -1;
-std::vector<synth::SourceRange> lastAppliedRanges;
+std::vector<instruments::classic::state::SourceRange> lastAppliedRanges;
 
 void resetSlicerEnv() {
 	loadAnswer = LoadAnswer::Loaded;
@@ -163,7 +163,7 @@ void resetSlicerEnv() {
 	std::construct_at(&const_cast<deluge::instruments::classic::SoundState&>(g_drum.get()->state()),
 	                  deluge::instruments::classic::with_ranges(deluge::instruments::classic::SoundState{},
 	                                                            deluge::instruments::classic::SourceId::A,
-	                                                            {synth::SourceRange{}}));
+	                                                            {instruments::classic::state::SourceRange{}}));
 
 	// AUDIO, so graphicsRoutine()'s voice-position lookup short-circuits before it reaches the
 	// voice machinery. It is the deferral re-ask at the top of that function the specs are after.
@@ -213,7 +213,7 @@ void deluge::model::cutSound(const SoundTarget&) {
 }
 
 // The slicer's retype of a first drum that is not a sample oscillator: the audition specs never begin a slice.
-void deluge::model::setOscTypeFor(SoundTarget& /*target*/, deluge::synth::OscType /*type*/) {
+void deluge::model::setOscTypeFor(SoundTarget& /*target*/, deluge::instruments::classic::types::OscType /*type*/) {
 }
 
 MultiRange* SourceResources::getOrCreateFirstRange() {
@@ -445,7 +445,7 @@ DELUGE_STUB_RET(stub_laneAddressOf, "_ZN6deluge6bridge13laneAddressOfER4DrumR4So
                 std::optional<deluge::project::LaneAddress>, std::nullopt)
 DELUGE_STUB_RET(stub_applyLaneSetting,
                 "_ZN6deluge6bridge16applyLaneSettingER4DrumSt17basic_string_viewIcSt11char_traitsIcEERKNS_"
-                "13serialization5ValueE",
+                "13serializationW6delugeW13serializationW5value5ValueE",
                 Error, Error::NONE)
 DELUGE_STUB_DATA(stub_setSettingVtable, "_ZTVN6deluge5edits10SetSettingE", 64)
 // No setting group's table: a lane name the slicer gives its drums is refused before the drum, as the drum's own
@@ -463,7 +463,7 @@ DELUGE_STUB_FN(stub_soundNoteDestroyedWithLiveVoices, "_ZN5Sound27noteDestroyedW
 DELUGE_STUB_FN(stub_voiceHostUnassign, "_ZNK14SoundVoiceHost8unassignER10SoundVoiceP24ModelStackWithSoundFlags")
 DELUGE_STUB_FN(stub_voiceHostRelease, "_ZNK14SoundVoiceHost7releaseER10SoundVoice")
 DELUGE_STUB_FN(stub_voiceHostNoteEdit, "_ZN14SoundVoiceHost9note_editEv")
-DELUGE_STUB_FN(stub_audioEngineRetireDrum, "_ZN11AudioEngine6retireEP9SoundDrum")
+DELUGE_STUB_FN(stub_audioEngineRetireDrum, "_ZN11AudioEngine6retireEP4Drum")
 /// The Itanium ABI letter for std::size_t on this target: `j` (unsigned int) where it is 32 bits, `m` (unsigned long)
 /// where it is 64. A stub whose mangled name has a size_t parameter spells it with this.
 #if __SIZEOF_SIZE_T__ == 8
@@ -523,10 +523,11 @@ std::optional<deluge::project::SlotAddress> slotAddressOf(::Sound& /*sound*/) {
 ::Sound* soundAt(::Song& /*song*/, deluge::project::SlotAddress /*address*/) {
 	return nullptr;
 }
-std::vector<synth::SourceRange> rangesOf(const ::SourceResources& /*source*/) {
+std::vector<instruments::classic::state::SourceRange> rangesOf(const ::SourceResources& /*source*/) {
 	return {};
 }
-Error applyRanges(::Sound& /*sound*/, int32_t /*s*/, const std::vector<synth::SourceRange>& ranges) {
+Error applyRanges(::Sound& /*sound*/, int32_t /*s*/,
+                  const std::vector<instruments::classic::state::SourceRange>& ranges) {
 	deluge::test::lastAppliedRanges = ranges;
 	return Error::NONE;
 }

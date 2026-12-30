@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
+#include "model/note/note.h"
 #include "model/note/note_row_vector.h"
 #include "model/timeline_counter.h"
 #include "modulation/arpeggiator.h"
@@ -45,6 +46,9 @@ class Instrument;
 namespace deluge::project {
 struct ClipModes;
 } // namespace deluge::project
+namespace deluge::model {
+struct ClipRows;
+} // namespace deluge::model
 namespace deluge::storage {
 struct AcquireResult;
 struct AcquireWalkSpec;
@@ -53,7 +57,6 @@ class Drum;
 using StereoSample = deluge::dsp::StereoSample;
 class ParamManagerForTimeline;
 class Sound;
-class Note;
 class Action;
 class ParamManagerForTimeline;
 class ModelStackWithTimelineCounter;
@@ -124,6 +127,10 @@ public:
 	///        own, an accidental, never the in-scale row it is drawn on.
 	/// @return The new row; null when RAM is short.
 	NoteRow* create_note_row_for_pitch(int32_t pitch);
+	/// @brief The notes of a finished take: a note at or past the end leaves its row for @p moved_out (quantized
+	///        forward to the end, it belongs to the next overdub); a row its finish found auditioned and that lost
+	///        none has its last note lengthened to the end. Writes this clip's rows only.
+	void finish_take_notes(deluge::base::function_ref<void(const NoteRow&, const Note&)> moved_out);
 	int32_t getYVisualFromYNote(int32_t, Song* song);
 	int32_t getYNoteFromYVisual(int32_t, Song* song);
 	int32_t getYNoteFromYDisplay(int32_t yDisplay, Song* song);
@@ -189,6 +196,12 @@ public:
 	                              // capture and store this
 
 	NoteRowVector noteRows;
+	/// The table the render plays this clip's rows from (deluge::model::RowPublishing), owned by the clip; swapped by
+	/// the render as it takes a batch.
+	std::atomic<deluge::model::ClipRows*> played_rows{nullptr};
+	/// [interaction] The newest table handed over for this clip, taken or not: what the next one shares rows with.
+	/// Never read on the render.
+	deluge::model::ClipRows* newest_rows{nullptr};
 
 	/// An arrangement take's repeats while it records (deluge::modulation::catchUpArrangementTakes()).
 	deluge::modulation::TakeRepeats repeats;
@@ -271,7 +284,7 @@ public:
 	                         ParamManager* newParamManager, InstrumentClip* favourClipForCloningParamManager = nullptr);
 
 	void expectEvent() override;
-	int32_t getDistanceToNextNote(Note* givenNote, ModelStackWithNoteRow* modelStack);
+	int32_t getDistanceToNextNote(const Note* givenNote, ModelStackWithNoteRow* modelStack);
 	void reGetParameterAutomation(ModelStackWithTimelineCounter* modelStack) override;
 	void stopAllNotesForMIDIOrCV(ModelStackWithTimelineCounter* modelStack);
 	void sendMIDIPGM();
@@ -295,11 +308,12 @@ public:
 	/// @brief Call @p visit with each param manager of this take that a repeat at @p offset of the clip
 	///        @p otherModelStack names appends to, the source's paired one, and the append's arguments: as
 	///        the interaction tier appends them (deluge::modulation::catchUpArrangementTakes()).
-	/// @brief Call @p visit with each note row of this take whose source row has its own length, and that source row:
-	///        those repeat at their own end, each in its own stacks.
+	/// @brief Call @p visit with each note row of this take whose source row has its own length (@p ownLength), or
+	///        with each of the rest (they repeat with the clip), and that source row, each in its own stacks.
 	void forEachRowWithOwnLength(
 	    ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack,
-	    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit);
+	    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit,
+	    bool ownLength = true);
 	void forEachRepeatedManager(
 	    ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack, int32_t offset,
 	    deluge::base::function_ref<void(ParamManagerForTimeline&, ParamManagerForTimeline&, const RepeatArgs&)> visit);
@@ -407,7 +421,10 @@ private:
 	// The row Edits add and remove a clip's rows with their records, as its own create and delete do
 	friend class deluge::edits::AddNoteRow;
 	friend class deluge::edits::RemoveNoteRow;
-	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief Bind @p nr to a new record, under @p given's id or a new one; the row is noted as absent first, so an
+	/// open
+	///        capture frame holds that it was made.
+	void bindNoteRowStructure(NoteRow& nr, std::optional<deluge::project::NoteRowId> given = std::nullopt);
 	/// @brief [interaction] Room in the instrument's clip player for @p rows rows of this clip, made before a row can
 	///        be bound (the render binds only into room made off it). Nothing on the render, or with no clip player.
 	void reserveRowRoom(int32_t rows);
@@ -420,9 +437,11 @@ private:
 	void colour_new_row(NoteRow& row, const Song& song);
 	/// @brief Bind @p nr to a copy of the record it had (its id and link kept): a row put back by an undo.
 	void bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record);
-	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer.
+	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer; the row takes
+	///        its notes back first.
 	/// @param nr The engine note row being removed.
-	void unbindNoteRowStructure(NoteRow& nr);
+	/// @return The erased record, holding no notes, or none when the row had none.
+	std::optional<deluge::project::DocNoteRow> unbindNoteRowStructure(NoteRow& nr);
 
 	bool lastProbabilities[deluge::project::kProbabilityValueCount]{};
 	int32_t lastProbabiltyPos[deluge::project::kProbabilityValueCount]{};

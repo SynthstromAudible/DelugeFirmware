@@ -119,8 +119,21 @@ public:
 	/// @brief Whether the patch keys its LFO at note-on (byte 141).
 	[[nodiscard]] static constexpr bool key_sync_lfo(const Settings& s) { return (*s.patch)[kLfoSync] != 0; }
 
+	/// @brief Op @p op's (in the patch's order, op 6 first) envelope level as the last block left it, 0 to 1 on the
+	/// envelope's own doubling scale: a level meter, as the DX7 shows one, not a gain. 1 is the top a stage can
+	/// target, an op at output level 99 and level byte 99.
+	[[nodiscard]] float op_level(std::size_t op) const {
+		const float doublings = to_float(env_[op].state().level);
+		return std::clamp(doublings / kTopDoublings, 0.0F, 1.0F);
+	}
+
 private:
-	static constexpr std::size_t kOpBytes = 21;              ///< Each op's bytes.
+	static constexpr std::size_t kOpBytes = 21; ///< Each op's bytes.
+	/// The top level a stage targets, in doublings: Envelope::stage_target at level byte 99 (127 on the output scale,
+	/// as microsteps (127 >> 1) << 6) and the voice's top output level (127 × 32 plus velocity's 224), less the
+	/// offset, over a doubling's 256 microsteps.
+	static constexpr float kTopDoublings =
+	    static_cast<float>(((127 >> 1) << 6) + (127 * 32) + 224 - Envelope::kLevelOffset) / 256.0F;
 	static constexpr std::size_t kPitchEnv = 126;            ///< The pitch envelope's rates, then levels.
 	static constexpr std::size_t kAlgorithm = 134;           ///< 0 to 31.
 	static constexpr std::size_t kFeedback = 135;            ///< 0 to 7.

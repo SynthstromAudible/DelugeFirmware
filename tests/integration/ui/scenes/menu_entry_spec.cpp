@@ -27,8 +27,6 @@
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/lane_owner.h"
@@ -112,7 +110,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
 #include "memory/heaps.h"
@@ -282,9 +279,9 @@ struct RootUIGuard {
 	RootUIGuard& operator=(const RootUIGuard&) = delete;
 };
 
-/// @brief `l10n::get` as a `std::string`, for `to_equal`.
-std::string text(deluge::l10n::String s) {
-	return std::string{deluge::l10n::get(s)};
+/// @brief `l10n::c_str` as a `std::string`, for `to_equal`.
+std::string text_string(deluge::ui::l10n::TextId s) {
+	return std::string{deluge::ui::l10n::c_str(s)};
 }
 
 /// @brief A sample the marker editor can open on, without a card: `marker_scene_spec.cpp`'s fixture, cut to what the
@@ -751,7 +748,7 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 
 		expect(entry::openMenuAtShortcut(f.clip, px, py, false, false, false, false)).to_be_false();
 		expect(deluge::app::guest().is_open()).to_be_false();
-		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		expect(popups.last_popup()).to_equal(text(deluge::ui::l10n::TextId::ParameterNotApplicable));
 	});
 
 	it("does not wipe the undo log", _ {
@@ -899,9 +896,6 @@ describe menu_entry_tick_rate("the guest's tick rate with MenuScene as its tenan
 		// and the sample exists because the answer depends on the focused node's shortcut pads, so
 		// one root would not even sample the two branches. Do not read it as coverage of the roots
 		// the sites open.
-		// `Shell::tick` renders, and rendering resolves l10n strings: pin English (the default
-		// locale), as the other specs in this binary do.
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 
 		const uint32_t now = 100000;
 		for (int32_t which = 0; which < 3; which++) {
@@ -1813,7 +1807,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 			expect(entry::menuShortcutPadAction(5, 0, true)).to_equal(ActionResult::DEALT_WITH);
 		}
 		expect(deluge::app::guest().is_open()).to_be_false();
-		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		expect(popups.last_popup()).to_equal(text(deluge::ui::l10n::TextId::ParameterNotApplicable));
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Subtractive);
 		deluge::app::take_down_uis();
 	});
@@ -1830,7 +1824,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 			expect(entry::menuShortcutPadAction(4, 2, true)).to_equal(ActionResult::DEALT_WITH);
 		}
 		expect(deluge::app::guest().is_open()).to_be_false();
-		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
+		expect(popups.last_popup()).to_equal(text(deluge::ui::l10n::TextId::Unimplemented));
 	});
 
 	it("says nothing at all on a kit with neither affect-entire nor a selected row, even on a coming-soon cell", _ {

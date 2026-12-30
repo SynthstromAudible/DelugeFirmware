@@ -13,22 +13,22 @@ endif()
 include(${CMAKE_CURRENT_LIST_DIR}/dsp_specs.cmake)
 
 # The libraries as the tree builds them (tests/support/cmake/libs.cmake); the effects link-only, so their warning set
-# stays theirs. SOURCES: the allocator seam the synth library reaches, the frozen reference patcher and the rules model
-# the matrix specs compare against, and the metronome whose menu volume click_spec computes. The triangle
+# stays theirs. SOURCES: the frozen reference patcher and the rules model the matrix specs compare against, and the metronome whose menu volume click_spec computes. The triangle
 # distribution spec (dsp/core's header alone) is the host tree's only, as are the character checks against Mutable
 # Instruments' code (the reference_* specs): they render seconds of audio through both and scan their spectra, which
 # qemu would take minutes over.
 deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
   ONLY_HOST triangle_distribution_spec.cpp reference_mi_drums_spec.cpp reference_mi_macro_spec.cpp
             mi_physical_reference_spec.cpp analog_drums_reference_spec.cpp
-  SOURCES alloc_seams.cpp reference_patcher.cpp matrix_rules_model.cpp
+  SOURCES reference_patcher.cpp matrix_rules_model.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/bench/analog_drum_voicing.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/bench/layered_drum_voicing.cpp
           ${DELUGE_REPO_ROOT}/src/deluge/processing/metronome/metronome.cpp
           ${DELUGE_DSP_SPEC_ASM}
-  # deluge_ui_gfx_oled: the references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
+  # deluge_ui_gfx_oled, deluge_instruments_classic_public: the references include definitions_cxx.hpp, which imports
+  # deluge.ui.gfx.oled.font and deluge.instruments.classic.types.
   LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
-            deluge_ui_gfx_oled etl::etl
+            deluge_ui_gfx_oled deluge_instruments_classic_public etl::etl deluge_host_memory
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_specs)
@@ -56,7 +56,8 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
     ${DELUGE_REPO_ROOT}/src/synth/modulation/patch_routing.cpp
   )
-  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed)
+  target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed
+                                              deluge_instruments_classic_public)
   deluge_test_neon(synth_link_test)
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

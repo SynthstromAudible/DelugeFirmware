@@ -10,8 +10,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
@@ -19,6 +17,7 @@
 #include "ports/host_ports.h"
 #include "ports/undo_navigation.h"
 #include "ports/view.h"
+#include "project/clip_address.h"
 #include "storage/audio/audio_file_holder.h"
 #include "support/card_access.h"
 #include "support/root_view_is.h"
@@ -42,6 +41,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -258,6 +259,26 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		expect(model_snapshot(r)).to_equal(start);
 	});
 
+	it("undoes an audio clip's shift, its markers back and its sample kept", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		RootGuard root;
+		r.reseed(Sentinel{});
+		r.open_scene_only();
+		fresh_log();
+		const ModelSnapshot start = model_snapshot(r);
+		const deluge::project::ClipAddress address{.clip_id = r.f.clip->id()};
+		expect(deluge::ports::host_ports().clip_writes->shift_clip_horizontally(address, -48)).to_be_true();
+		const ModelSnapshot shifted = model_snapshot(r);
+		expect(shifted.start_pos).to_be_greater_than(start.start_pos);
+		actionLogger.undo();
+		expect(model_snapshot(r)).to_equal(start);
+		expect(static_cast<void*>(r.f.clip->sampleHolder.audioFile)).to_equal(static_cast<void*>(r.sample));
+		actionLogger.redo();
+		expect(model_snapshot(r)).to_equal(shifted);
+		expect(static_cast<void*>(r.f.clip->sampleHolder.audioFile)).to_equal(static_cast<void*>(r.sample));
+	});
+
 	it("records the view's scroll after a length edit without timestretching on its undo step, for its redo", _ {
 		spec_fixture::QuietAudio quiet;
 		Rig r;
@@ -380,7 +401,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		r.scene().set_clip_length_equal_to_sample_length();
 		expect(r.f.clip->loopLength()).to_equal(length);
 		expect(undo_depth()).to_equal(0);
-		expect(popups.seen_text()).to_contain(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_SAMPLE)});
+		expect(popups.seen_text()).to_contain(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::NoSample)});
 	});
 
 	// ---- colour and clearing --------------------------------------------------------------------------

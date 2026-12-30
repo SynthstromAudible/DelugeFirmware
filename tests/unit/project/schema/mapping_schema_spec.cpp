@@ -6,10 +6,7 @@
 #include "project/param_address.h"
 #include "project/schema/mapping_schema.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/report.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -26,6 +23,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

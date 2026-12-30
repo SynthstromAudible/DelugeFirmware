@@ -16,12 +16,10 @@
  */
 
 #include "io/midi/midi_follow.h"
-#include "arp/params.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device_manager.h"
@@ -64,6 +62,8 @@
 #include "ui/controls/takeover.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 using namespace deluge;
 using deluge::bridge::RuntimeParam;
@@ -72,7 +72,7 @@ using deluge::project::ParamTarget;
 
 namespace {
 
-static_assert(deluge::ui::controls::kFollowRefusedOnKitRow == deluge::instruments::classic::param::kPortamento.value);
+static_assert(deluge::ui::controls::kFollowRefusedOnKitRow == deluge::instruments::classic::params::kPortamento.value);
 
 /// The tables of which param each CC follows, as the controls library reads them.
 deluge::ui::controls::FollowTables followTablesOf(const MidiFollow& follow) {
@@ -170,9 +170,9 @@ void MidiFollow::mapGlobal(int32_t cc, ParamTarget target) {
 
 namespace {
 
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace gp = deluge::host::chains::param;
-namespace ap = deluge::arp::param;
+namespace ap = deluge::note_devices::arp::params;
 using deluge::project::ParamScope;
 
 /// One factory binding: a CC, the param it follows, and on which half.
@@ -345,7 +345,7 @@ void MidiFollow::initDefaultMappings() {
 namespace {
 
 /// What follow reads of the screen when no UI is installed: the current clip, nothing held, nothing shown.
-class NoScreen final : public deluge::control::FollowView {
+class NoScreen final : public deluge::host::midi::control::FollowView {
 public:
 	Clip* selected_clip() override { return getCurrentClip(); }
 	bool holding_row() override { return false; }
@@ -354,9 +354,9 @@ public:
 	void cant_control(const deluge::bridge::RuntimeParam&) override {}
 };
 
-deluge::control::FollowView& followView() {
+deluge::host::midi::control::FollowView& followView() {
 	static NoScreen none;
-	deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+	deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
 	return ui != nullptr ? ui->follow_view() : none;
 }
 

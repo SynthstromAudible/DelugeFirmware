@@ -9,7 +9,6 @@
 #include "project/arrangement_codec.h"
 #include "project/main_keys.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -19,6 +18,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::Value;

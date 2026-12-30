@@ -209,10 +209,6 @@ struct MadeClipCounts {
 /// @return The made clips the commits have handed in so far, how many the render had listed itself, and how many of
 ///         them were overdubs the render made.
 [[nodiscard]] MadeClipCounts made_clip_counts() noexcept;
-/// @brief Counts an instance-vector edit made on the render tier (it must stay 0).
-void note_render_instance_write() noexcept;
-/// @return Instance-vector edits made on the render tier.
-[[nodiscard]] uint32_t render_instance_writes() noexcept;
 #endif
 /// @return Take instances dropped for want of a copy or of room in one.
 [[nodiscard]] uint32_t take_instance_overflows() noexcept;

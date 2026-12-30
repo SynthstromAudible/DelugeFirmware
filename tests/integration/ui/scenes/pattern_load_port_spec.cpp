@@ -9,6 +9,7 @@
 #include "definitions_cxx.hpp"
 #include "model/drum/gate_drum.h"
 #include "modulation/action/action_type.h"
+#include "project/note.h"
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -192,15 +193,14 @@ describe pattern_load_port("the host's pattern loader", $ {
 		(void)fx::add_drum<GateDrum>(kit);
 		(void)fx::add_drum<GateDrum>(kit); // selected
 		for (NoteRow& row : kit.clip->noteRows) {
-			const auto i = row.notes.insertSorted(0);
-			row.notes[*i].setLength(12);
-			row.notes[*i].setVelocity(64);
+			const auto i = row.write_notes().insert_sorted(0);
+			row.write_notes()[*i] = deluge::project::new_note(row.notes()[*i].pos, 12, static_cast<uint8_t>(64));
 		}
 		actionLogger.deleteAllLogs();
 		deluge::ports::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
 		deluge::ports::pattern_load().begin();
-		expect(static_cast<int>(kit.clip->noteRows[0].notes.size())).to_equal(1);
-		expect(static_cast<int>(kit.clip->noteRows[1].notes.size())).to_equal(0);
+		expect(static_cast<int>(kit.clip->noteRows[0].notes().size())).to_equal(1);
+		expect(static_cast<int>(kit.clip->noteRows[1].notes().size())).to_equal(0);
 		actionLogger.deleteAllLogs();
 		deluge::app::take_down_uis();
 		fx::make_current(saved);

@@ -9,6 +9,7 @@
 
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -44,7 +45,6 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
-#include "synth/modulation/cable.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -57,6 +57,8 @@
 #include <tuple>
 #include <variant>
 #include <vector>
+
+import deluge.instruments.classic.patch;
 
 namespace {
 
@@ -87,8 +89,9 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	}
 	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
-	// The engine's one reverb takes the current song's, as when a loaded song becomes the one playing.
-	AudioEngine::getReverbParamsFromSong(song);
+	// The engine's one reverb takes the current song's, as when a loaded song becomes the one playing: its knobs came
+	// with its settings part at the promote; the model is rebuilt here.
+	AudioEngine::setReverbModel(static_cast<deluge::effects::ReverbModel>(song->settings().reverb.model));
 	return song;
 }
 
@@ -175,11 +178,16 @@ std::vector<Value> valuesOf(Song& song, const SettingAddress& address, const Set
 
 /// @brief Apply @p edit to @p song as the app applies an Edit in a job of its own: the job's end publishes the
 ///        lanes the Edit marked and clears the marks. Without it each later Edit would match every collection an
-///        earlier one marked against its snapshot again.
+///        earlier one marked against its snapshot again. Its batch goes too, and the next block takes it.
 Error applyAsJob(Song& song, deluge::edits::Edit& edit) {
 	deluge::edits::Context ctx{song, song.project};
 	const Error error = deluge::edits::apply(ctx, edit);
 	deluge::modulation::publishDirtyLanes(true);
+	static_cast<void>(song.live.rows.publish(song));
+	{
+		const deluge::memory::RenderBlock block;
+		song.live.rows.take(song);
+	}
 	return error;
 }
 
@@ -315,8 +323,8 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 /// @brief The table's name for patched param @p p of a sound, or (when @p unpatchedKind is given) unpatched param @p p
 ///        of that kind.
 deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> unpatchedKind = std::nullopt) {
-	deluge::synth::CableTarget descriptor =
-	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
+	deluge::instruments::classic::patch::CableTarget descriptor =
+	    deluge::instruments::classic::patch::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
 		                                unpatchedKind.value_or(params::Kind::UnpatchedSound))

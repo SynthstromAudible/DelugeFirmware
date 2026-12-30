@@ -17,9 +17,9 @@
 #include "model/song/clip_iterators.h"
 #include "modulation/arpeggiator.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -34,8 +34,6 @@ void clipArpSettingFor(::InstrumentClip& clip, std::string_view path, serializat
 		return;
 	}
 	if (const std::optional<deluge::project::ClipAddress> address = deluge::bridge::clipAddressOf(clip, *currentSong)) {
-		deluge::bridge::seedArpRecord(clip.docClip_->values.arp, clip.arpSettings,
-		                              deluge::bridge::arpHostValuesAreSettings({.clip = &clip}));
 		applySettingEdit({SettingGroupId::CLIP_ARP, *address}, path, std::move(value));
 		return;
 	}
@@ -83,7 +81,7 @@ void arpSettingFor(::ArpeggiatorSettings& arp, std::string_view path, serializat
 			return;
 		}
 	}
-	for (::Output* first : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+	for (::Output* first : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;

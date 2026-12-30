@@ -69,13 +69,20 @@ DROPPED_PREFIXES = ("-MD", "-MMD")
 
 
 def release_units(commands: list[dict]) -> list[dict]:
-    """The Release configuration's C and C++ units (the multi-config tree lists each unit once per configuration)."""
+    """The Release configuration's C and C++ units (the multi-config tree lists each unit once per configuration).
+
+    A synthesized target's compile of a module interface (`--precompile`: a BMI for importers whose flags differ from
+    the module's own) emits no code, so it has no loop to report. It is left out, and so is its module map: CMake writes
+    a synthesized target in every configuration though its importers reach it only in some, and in the others its map
+    may name two builds of one module (each found through a different link), which Clang cannot load together. The BMIs the
+    Release importers do reach come from their own maps."""
     return [
         e
         for e in commands
         if 'CMAKE_INTDIR=\\"Release\\"' in e.get("command", "")
         or 'CMAKE_INTDIR="Release"' in e.get("command", "")
         if e["file"].endswith(SOURCES)
+        if "--precompile" not in shlex.split(e["command"])
     ]
 
 

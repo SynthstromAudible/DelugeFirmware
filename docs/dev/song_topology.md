@@ -65,7 +65,8 @@ Song
 - **A clip** is content: notes, automation and playback properties, plus **clip values**: a value layer over the
   track's devices. Any device value resolves clip value → track value. Deluge's "two clips of one synth sound
   different" is this layer. The per-clip params, per-clip arp and per-clip MIDI program are all it, not separate
-  mechanisms. In the model it is `project::ClipValues` (`DocClip::values`) and the clip's arp record.
+  mechanisms. In the model it is `project::ClipValues` and the clip's arp record, in the clip's fields record
+  (`DocClip::fields`, a `project::DocClipFields`) with its name, direction, length, colour, launch style and section.
 - **The mapping table** is the only home of learned control. Knobs, clip mute, section launch, and a track's or
   kit row's note input are each an entry from a source to a target address: `project::MappingTable`, on the song.
 
@@ -152,13 +153,18 @@ storage does not, since the interaction tier reserves on every pass.
 
 The render's view of the topology is `model::TopologySnapshot` (`src/deluge/model/topology/`): the tracks in order,
 each with its runtime output, plus both clip lists, all as runtime pointers. It holds no drums: a kit's drums are the
-track table's (below). It is built from the records on the interaction tier (`build_topology_snapshot`) and published
-at the outermost end of every `model::RecordOperation` (`bridge::publish_topology_at_operation_end`), which refreshes
-the records from the runtime lists and rebases the lanes before it publishes; `Song::addOutput` is such an operation.
-The publish is an atomic swap, with the old snapshot handed to the engine's retire list so it outlives every block that
-read it. A publish that fails is tried again at the next publish point. Every `AudioEngine::retire` of a song, output,
-clip or drum withdraws the published snapshot first, so no snapshot outlives an object it names. The next publish
-point then publishes again.
+track table's (below). It is built from the records on the interaction tier (`build_topology_snapshot`) at the
+outermost end of every `model::RecordOperation` (`bridge::stage_topology_at_operation_end`), which refreshes the
+records from the runtime lists and rebases the lanes first, and at the pass end's refresh
+(`bridge::refresh_topology_if_dirty`); `Song::addOutput` is such an operation. The snapshot built is held, not
+published: the pass end stages it beside the pass's row batch, and the render takes the two together at the top of a
+block (see "One batch per operation", below). Readers off the render read the newest snapshot (`model::newest_topology`:
+held, else staged, else published) at once; the render reads the published one. An operation that ends on the render
+builds nothing: it notes the change for the next pass (`render_operation_ends()` counts it in host builds). A displaced
+snapshot goes to the engine's retire list so it outlives every block that read it. A build that fails is tried again at
+the next publish point. Every `AudioEngine::retire` of a song, output, clip or drum takes the waiting batch first, then
+withdraws or republishes the published snapshot without the object, so no snapshot outlives an object it names; a held
+snapshot that names the object goes, one that does not stays the newest.
 
 A song made current is published before the render sees it. Its loader, or the blank song's setup, builds the snapshot
 and the track table into incoming slots (`bridge::publish_incoming`); the swap that makes the song current
@@ -192,12 +198,14 @@ block was compared, or on a long run of stale blocks. The golden harness fails a
 
 The instances and each kit's rows are published apart from the snapshot, as `model::TrackTable`
 (`model/topology/track_table.h`): each output's instances with their clips resolved, and each kit's drums in its rows'
-order. Every write to the instances or to a kit's rows runs in a `model::RecordOperation`, which holds the render off
-and, at its outermost end, makes each kit's drums follow its rows (below) and publishes the table before the render
-resumes, so the table is never behind the store; an operation spans the write only, never a clip's or output's
-deletion (whose retire may wait on the render). A retire of a clip or output republishes it, as does a drum's when the
-table names the drum; a song's withdraws it; the job-end refresh republishes it for the outputs the list gained or
-lost. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
+order, beside each row's `KitRowId` (`TrackEntry::row_ids`; `TrackEntry::drum_of` finds a row's drum by its id).
+Every write to the instances or to a kit's rows runs in a `model::RecordOperation`, which holds the render off and, at
+its outermost end, makes each kit's drums follow its rows (below) and builds the table, held for the pass's batch as
+the snapshot is: the render plays the table it took with the last batch, and readers off the render read the newest
+(`model::newest_tracks`). An operation spans the write only, never a clip's or output's deletion (whose retire may
+wait on the render). A retire of a clip or output republishes the table at once, as does a drum's when the table names
+the drum; a song's withdraws it; the pass end's refresh rebuilds it for the outputs the list gained or lost. Every
+drum a table may name, of any kind, leaves through `AudioEngine::retire`, so no table outlives a drum it names. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
 through `model::kit_rows_of`: on the render, the published table's (`model::published_rows`; a kit the table does not
 hold has no rows there, counted by `kit_rows_missing`), on the interaction tier the kit's rows and pool.
 
@@ -215,7 +223,8 @@ clip row's drum against its link), every table read is compared with the records
 render= lists= mismatches=`), and the render songs that play an arrangement
 fail if no render-tier read took the table (`RENDER_EXPECT_SNAPSHOT_INSTANCES=1`).
 
-Each clip row's record (`project::DocNoteRow`) carries a `NoteRowId`, minted by the song's `Topology` whenever a row is
+Each clip row's record (`project::DocNoteRow`) owns the row's notes (`notes`, a `project::NoteSequence` of shared
+chunks, sorted by position) and carries a `NoteRowId`, minted by the song's `Topology` whenever a row is
 bound (a load, a new row, a clone's copy), and not saved: an id names a row while the song is open. A kit clip's row
 also links to its kit row, `kit_row`, the id of the drum it plays (`project::KitRowId`); the row's runtime object
 writes the link whenever its drum changes (`NoteRow::sync_kit_row`). The file names a kit row's drum the same way, as
@@ -295,8 +304,8 @@ walk (the walk would have missed it); the golden harness fails any scenario on t
 
 An Edit that undoes by model data is a `ReversibleEdit` (`src/deluge/model/edits/reversible_edit.h`): its `apply`
 returns its inverse, another `ReversibleEdit`, made from the state it replaced. The dispatch records that inverse in the
-undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
-redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns, which
+undo step as a `ConsequenceEdit`, the only kind of undo record, so a step undoes and redoes its records in exact
+reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns, which
 redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the step
 keeps the oldest inverse. The song's settings (tempo, swing, sync scaling, reverb) are a versioned record instead:
 `SetSongSettings` steps hold its versions. The arrangement's instances are edited the same way (`model/edits/instance_edits.h`): each Edit names its instance by
@@ -308,7 +317,7 @@ A kit's rows and its clips' rows are edited the same way (`model/edits/kit_row_e
 and its rows by id. A kit row's removal refreshes its record's arp state from the drum, and its inverse re-adds the row
 at its place, under its id, from that record; the reconciler takes the hibernated drum back. A clip row's removal moves
 the row (its notes and expression) into its inverse, its params going to the song's backup under its drum and clip,
-where the re-added row finds them again. The legacy records of a kit clip's rows (note changes, mutes, lengths, shifts,
+where the re-added row finds them again. The records of a kit clip's rows (note changes, mutes, lengths, shifts,
 the selected drum) find their row by its `NoteRowId`, so they survive rows moving. In the clip view, deleting a row or
 the unused rows, reordering rows by audition pad or drag, flipping a row's drum and adding a MIDI or gate drum are each
 one undo step (`ActionType::KIT_ROW_EDIT`; a drag records one per encoder detent). Adding a sound drum ends in a preset
@@ -336,12 +345,14 @@ edited by Edits.
 The note Edits (`AddNote`, `RemoveNote`, `NudgeNote`, `PasteNoteRow`, `ClearNoteRow`, `SetEuclideanEvents`,
 `RepeatNoteEdit`, `SetNoteRowLength`, `ShiftNoteRow`) name their row by `NoteRowAddress` and resolve it through the row
 bridge's flat `RowTarget` (`model/project_bridge/row_target.h`), as a param resolves through `LaneTarget`; none borrows
-a ModelStack or an undo step. Each records an inverse holding ids and values: the row's notes as they were
-(`SetRowNotes`), or for a rotation the opposite rotation. A clip's notes are still engine data, so the inverse holds a
-copy, shaped like the record write it becomes once notes are records. A gone melodic row is made again at its y under
-its id where no row holds that y; undoing a scale change brings merged-away rows back under their ids. The engine's
+a ModelStack or an undo step. A row's notes are its record's (`DocNoteRow`), so each is versioned: the step holds the
+rows it wrote as pairs of versions, and undo puts back each row's notes note by note. A row a step made goes with its
+undo. A scale change is versioned too: its rows' pitches, notes and presence are pairs, and its own record keeps what no
+record holds (the key, each clip's scroll and colour, and a merged-away row's expression set, traded back into the row
+its pair makes again under its id). A step whose rows trade pitches goes back drops first, then the rows there, then
+the rows made, so a row made back finds its pitch freed. The engine's
 note functions record nothing; the automation an Edit moves records into the step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
-the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
+the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run's pairs keep each row's oldest version, and a
 turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
 never on the current clip.
 
@@ -350,32 +361,47 @@ parameters: the view decides which notes and what change, and the Edit carries n
 engine change type or a screen width. `SetNoteParams` and `SetRowParams` (`model/edits/note_params.h`, the note-edit
 service's contract) turn a note's or a row's value by detents: the probability latch, the iterance presets and the
 fill wrap are model logic (`note_param_turn`, `row_param_turn`). A row change on a pitch with no row makes the row in
-the same step; its inverse (`SetRowState`) takes it away, and undo of a row-wide value restores the row's default with
-its notes. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
+the same step, and its undo takes it away; the row's note defaults are in its record (`NoteDefaults`), so undo of a
+row-wide value restores them with its notes by the row's pair. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
 `QuantizeRow` starts each turn of a run from the run's oldest notes, its humanize drawn from a seed so a turn is
-reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes emptied by its undo; `ClearClip`,
+reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes gone with its undo; `ClearClip`,
 `ClearArea` and `ClearRowArea` clear a clip, an overwriting paste's area, and a drum's area.
 
 Pad entry and clip length are Edits too (P5-3d2b). `PlaceNote`, `RemoveNotes` and `SetNoteLength` implement the clip
 grid's `NoteWrites` port and the clip view's pad presses; `classify_square` reads what a press reaches (a note's head,
 a blurred square, a tail, an empty square) and writes nothing, and the view picks the write from it. `SetClipLength`
-and `SetAudioClipLength` (an audio clip's marker and length together) share a `ClipLengthState` inverse: the length,
-the marker, and the notes and own lengths of the rows a shortening trims or resets. A clip's shortening turns are one
-run whose state gathers every row any turn reached; a lengthening right after resumes it. Runtime reactions to an
+and `SetAudioClipLength` (an audio clip's marker and length together) are versioned: the step's pairs hold the
+clip's length, the marker, and the rows a shortening trims or resets. A clip's shortening turns are one run whose
+pairs keep every row's oldest version; a lengthening right after resumes it. Runtime reactions to an
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
 (`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
-interaction-tier writes are Edits too (P5-3d3a): `RecordNoteOn` and `RecordNoteOff` write a take's notes, their inverse
-the exact changes (`RecordedNotes`: each note added, removed or changed, with its values), so undo is right in whatever
-order a take's notes and its clip's length changes lie in the step; the instant stop and a tempoless take's length are
-`SetClipLength` without a resync (`set_recorded_length`).
+interaction-tier writes are take frames (P5-5 B-iii-a): `edits::record_note_on` and `edits::record_note_end` write a
+take's notes under a capture frame (`edits::record_take_writes`) whose version pairs the take's pass's RECORD step
+holds, so undo is right in whatever order a take's notes and its clip's length changes lie in the step; the instant
+stop and a tempoless take's length are `SetClipLength` without a resync (`set_recorded_length`).
 
-The render records no undo (P5-3d3b). Where it changes a take, it notes the change on the recording-changes channel
-(`model/channel/recording_changes.h`), a fixed table it allocates nothing for:
-- the loop-end extend (`CLIP_EXTENDED`);
-- a finish's held-note lengthen and its move of a past-end note out of the take (`NOTE_LENGTHENED`, `NOTE_MOVED_OUT`);
-- a start's early notes (`NOTE_ADDED`);
-- an audio take's sample, whose record's state before goes in a small table of its own;
+The render records no undo and writes no record of a take (P5-5 B-iii-a). It reports what happened on the
+recording-changes channel (`model/channel/recording_changes.h`), a fixed table sized for one render block's worst case
+that it allocates nothing for:
+- the loop-end extend (`CLIP_EXTENDED`, the length the render reached);
+- a finish (`TAKE_FINISHED`, with the overdub it finished into): the render marks the rows still auditioned
+  (`NoteRow::lengthen_at_finish_`), and the drain trims, moves out and lengthens (`InstrumentClip::finish_take_notes`);
+- a start's early notes (`NOTE_ADDED` on a row the clip has, `NOTE_DEFERRED` on a pitch it lacks);
+- an audio take's sample, which the clip's holder has until the drain lands it;
 - an aborted audio take.
+
+A clip's newer extend replaces its pending one (a length is absolute), and a finish has room kept for it, so early
+notes and extends cannot cost a take its finish. A finish lands the render's length first where the record's is behind
+it, so a lost extend costs no notes; forgetting an aborted take's reports puts the render back on the record's length.
+A finish made off the render (a tempoless take's) lands at once. A change whose write throws in the drain fails alone:
+the history breaks, and the drain goes on. A report the full table cannot hold is a counted fault (`channel::recording_changes_lost()`): the note sounds, the
+model misses it, the history breaks; the render never writes instead.
+
+**The render's loop length.** The render keeps its own loop length for a playing clip (`Clip::playback_length_`): set
+from the record when the clip starts or its record's length changes, grown by the render at an extend
+(`Clip::extend_playback`). On the render `loopLength()` reads it; the UI, the edits and the save read the record, which
+the drain writes from the extend's report (`Clip::land_extend`). An extend the record's length overtook (a length
+write or an undo before the drain) is dropped: the render plays the record's length at once.
 
 Each change, and each recording begun, carries the recording pass it was noted in (`playback::RecordingPass`). A
 launch's step end begins the next pass (`playback::begin_pass()` in `Session::doLaunch`), as record start, play start
@@ -384,20 +410,29 @@ and record off do.
 The interaction tier drains the channel where no gesture holds a step (`modulation::commit_take`). That is the commit
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
 It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
-change's exact inverse is recorded by id into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
-run on its row, or a `ClipLengthState` that does not merge, so an instant stop later in the step keeps its own place.
+change's write is a frame of the take's whose pairs its pass's RECORD step holds (`ActionLogger::step_for`,
+`edits::record_take_writes`); an arrangement take's writes record no undo. An arrangement take's end is reported too,
+and the drain lands it (`Output::land_arrangement_end`): its last repeat taken back, its length quantized, its notes
+trimmed. While the arrangement records a take, the drain keeps the take's next repeat of its source appended past each
+row's length (`channel::top_up_take_repeats`, `model::AheadRepeat`), appended again when the source changes before the
+render reaches it; at the loop end the render only grows the length into it, and a loop end with no repeat ahead
+counts a late repeat (`channel::take_repeats_late()`). The undo itself drains first, so the take it
+undoes holds everything the render reported.
 A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
 its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
 nothing is left to note in them.
 
 The render makes no row either. A note whose row the clip lacks (an early note on a new pitch, a moved note's row in
-the next overdub) waits on the channel, and the drain makes the row and adds it; its sound already played from the
+the next overdub) waits for the drain, which makes the row unrecorded and adds it; its sound already played from the
 strike. A moved note's add is not recorded: the next overdub's own start undoes that clip.
 
 The engine's legacy note and length records (`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence`,
 `ConsequenceClipLength`) are gone. A probe counts model-record writes on the render
-(`util/render_model_writes.h`), and the recording gate allows only a take's length and an overdub's basics copied at
-a launch.
+(`util/render_model_writes.h`). The render writes no note row: each such write is a fault
+(`render_note_row_faults()`), which fails a scene run and a render_song run (`RENDER-NOTE-WRITE`). One render write
+of a record remains, which no step holds: a launch copies the finishing take's basics into its pending overdub
+(`Clip::copyBasicsFrom`). An arrangement take row's own length grows at its loop end (`ROW_LENGTH`), counted, not a
+record's notes.
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
@@ -492,6 +527,48 @@ publish walk takes in the tracks' and sound drums' clipless sets and the sample 
 (`docs/dev/params.md`, "How the render reaches a lane"). The players play from them (below), and the interaction
 tier's played-value writes stop with the per-clip managers (P5-4a2c).
 
+## Published rows (P5-5 plan B-iii-b-ii-a)
+
+The render plays a clip's note rows only as the clip last published them, as it plays lanes and sets. A write to a
+row's record or its notes marks the row (`song.live.rows.mark`, `model::RowPublishing`); a clip whose row list changes,
+a clone and every clip handed in are marked whole. At the end of each pass, after the lanes, the marked clips' rows
+are published as one batch: per clip, a table of its rows' records, each a version that shares its notes' chunks with
+the model. The render takes the waiting batch at the top of its next block, before anything the block plays reads it,
+and binds each row to its entry (`NoteRow::played_`); the table the batch displaced is retired on the interaction
+tier. An incoming song publishes and takes its rows before it is swapped in (`RowPublishing::settle`).
+
+### One batch per operation (P5-5 plan B-iii-b-ii-b-i)
+
+The batch carries the pass's topology snapshot and track table too, when the pass or an operation in it changed them
+(`RowBatch::topology_generation`, `RowBatch::tracks`). Both are staged in their own publication slots just before the
+batch, and only the batch's take (`RowPublishing::take`, at the block top after `renderRetirementStep`, in the live
+routine and in each of the stem export's offline blocks) moves them to current: a block sees an operation's rows, lists
+and tracks together, or none of them. A part the take cannot install is counted (`batch_parts_declined()`, reported as
+`BATCH-TAKE declined=` per scene, failing it) and noted as a change for the next pass to rebuild.
+
+A pass whose last batch the render has not taken yet holds its changes back for the next pass (`passes_held_back()`),
+as does a pass while another song's incoming snapshot or table waits for its swap. A direct publisher (a retire's
+republish, a song's clear, a song swap's incoming stage, a table build that ran out of memory) first takes the waiting
+batch with the render held off (`RowPublishing::settle_staged`), so nothing older than what it installs can be taken
+after it. In host builds the shadow checks at a block's top skip while a newer part is held or staged
+(`topology_behind_newest`, `tracks_behind_newest`).
+
+Code both tiers run reads a row as its tier hears it (`NoteRow::heard_*`): the published record on the render, the
+model's on the interaction tier. A read of a row's model record on the render is a counted fault
+(`render_row_read_faults()`), reported per scene with its site and failing an `ALPHA_OR_BETA_VERSION` image (E485).
+A row a clip has published nothing for yet plays nothing. A bound row keeps no copy of its record's fields; an unbound
+one (being made, read from a file or let go of) holds them in a record of its own until it binds.
+
+An edit reaches the render with its pass's batch. Where an edit asked for the clip's next events
+(`InstrumentClip::expectEvent`) and changed its rows, the take finds them again from the new rows; a pass's take
+repeats leave the clock's schedule alone. A take row that reaches its loop end grows on the render alone
+(`NoteRow::extend_playback`): the drain lands the grown length in the record before it keeps the row's repeat ahead
+(`land_take_length`), and the render plays the record's length again once it takes the batch carrying it.
+
+Since the render reads none of them in place, a row's record and notes are edited with the render running
+(`ModelEdit::RowRecord`, probe container `ROW_RECORD`); an edit of a clip's row list still holds it off
+(`ModelEdit::Nodes`).
+
 ## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
 
 The render plays each sound-family instance — a synth, each sound drum, a kit's own chain, an audio track, the song's
@@ -547,7 +624,6 @@ published sets do not change the player.
   (`edits::TakeFact`, handed to the take handler) and never restores launch state.
 - **`random()` draws the render's noise** (TODO.md): a clip's colour still shifts the audio's noise stream, as the arp
   pattern did until it got a generator of its own.
-- **`ConsequenceOutputExistence` has no maker** until P5-5 records tracks by Edits.
 
 Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);
 a melodic clip's pitch rows keep their own values.

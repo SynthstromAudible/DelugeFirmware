@@ -20,9 +20,9 @@
 #include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

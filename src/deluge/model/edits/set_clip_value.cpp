@@ -50,9 +50,9 @@
 #include "project/param_layers.h"
 #include "project/shared.h"
 #include "project/song.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::edits {
 
@@ -63,9 +63,9 @@ bool is_route(const project::ParamAddress& address) {
 }
 
 /// A route's source and target, from its depth id.
-std::pair<PatchSource, synth::CableTarget> ends_of(const project::ParamAddress& route) {
+std::pair<PatchSource, instruments::classic::patch::CableTarget> ends_of(const project::ParamAddress& route) {
 	PatchSource source{};
-	synth::CableTarget target{0};
+	instruments::classic::patch::CableTarget target{0};
 	PatchCableSet::dissectParamId(bridge::cableWordOf(route.id), &target, &source);
 	return {source, target};
 }
@@ -124,7 +124,8 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 			polarity_before = cables[*index].polarity;
 			// An undo puts back the polarity the route had: a run through zero made it again at its source's default
 			if (is_offset_ && polarity_ && *polarity_ != *polarity_before) {
-				if (!cables::set_polarity(song, set, *index, static_cast<synth::CablePolarity>(*polarity_))) {
+				if (!cables::set_polarity(song, set, *index,
+				                          static_cast<instruments::classic::patch::CablePolarity>(*polarity_))) {
 					return std::unexpected(Error::UNSPECIFIED);
 				}
 				follow_cables(song, set);
@@ -136,9 +137,10 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 		}
 		else {
 			const uint8_t polarity = polarity_.value_or(std::to_underlying(PatchCable::getDefaultPolarity(source)));
-			if (!cables::add(
-			        song, set,
-			        {.source = source, .target = target, .polarity = static_cast<synth::CablePolarity>(polarity)})) {
+			if (!cables::add(song, set,
+			                 {.source = source,
+			                  .target = target,
+			                  .polarity = static_cast<instruments::classic::patch::CablePolarity>(polarity)})) {
 				return std::unexpected(Error::TooManyPatchCables);
 			}
 			follow_cables(song, set);

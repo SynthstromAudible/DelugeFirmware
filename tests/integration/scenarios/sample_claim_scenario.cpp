@@ -111,8 +111,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
-
-#include "synth/modulation/cable.h"
 #include "synth/voice/sound_config.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/shell/profile.h"
@@ -145,8 +143,6 @@
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "util/misc.h"
 #include <cstdint>
 #include <cstdio>
@@ -157,6 +153,9 @@
 #include <utility>
 #include <vector>
 
+import deluge.instruments.classic.patch;
+
+import deluge.serialization.value;
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.
 #ifdef printf
@@ -1300,7 +1299,7 @@ bool openOsc2Claim() {
 
 /// @p target named as a preset file names a knob: the param, then a cable's sources after `<`.
 std::string knobName(const deluge::modulation::KnobTarget& target) {
-	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
+	const deluge::instruments::classic::patch::CableTarget word = deluge::modulation::knobWord(target);
 	std::string name = deluge::modulation::params::paramNameForFile(deluge::modulation::params::Kind::UnpatchedSound,
 	                                                                word.param_index());
 	if (!word.is_param()) {
@@ -1958,7 +1957,7 @@ int32_t kitClipNotes() {
 	auto* clip = static_cast<InstrumentClip*>(g_kitClip);
 	int32_t notes = 0;
 	for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
-		notes += static_cast<int32_t>(clip->noteRows[i].notes.size());
+		notes += static_cast<int32_t>(clip->noteRows[i].notes().size());
 	}
 	return notes;
 }

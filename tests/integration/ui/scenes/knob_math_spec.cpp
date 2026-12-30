@@ -13,7 +13,6 @@
 
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -41,6 +40,8 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.instruments.classic.params;
 
 namespace {
 
@@ -96,7 +97,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		deluge::test::make_current(f.song);
 		const OwnerId synth = OwnerId::instrument(*f.instrument->id());
 		std::vector<std::string> found;
-		for (const ParamInfo& info : deluge::instruments::classic::kParams) {
+		for (const ParamInfo& info : deluge::instruments::classic::params::kParams) {
 			const ParamAddress address{.owner = synth, .space = ParamSpace::ENGINE, .id = info.id, .clip_id = f.clip->id()};
 			if (std::string why = disagreement(*f.song, address, &info); !why.empty()) {
 				found.push_back(why);
@@ -104,7 +105,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		}
 		// A cable: LFO 1 to pitch, made first.
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kPitch);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::params::kPitch);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = synth, .space = ParamSpace::ENGINE, .id = *depth, .clip_id = f.clip->id()};

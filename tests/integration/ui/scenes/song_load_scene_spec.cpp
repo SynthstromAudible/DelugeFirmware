@@ -11,7 +11,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 
-#include "gui/l10n/strings.h"
 #include "ports/lister.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/favourites.h"
@@ -30,7 +29,6 @@
 #include "ui/shell/shell.h"
 
 #include "fakes.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -44,6 +42,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 namespace {
 
@@ -286,7 +286,7 @@ describe song_load_scene("the song browser", $ {
 		expect(std::string{sl::song_load_scene().entered_text()}).to_equal(std::string{"LIVE"});
 		o.run(500); // past the move's slide, which takes no buttons
 		const deluge::ui::shell::Result r = shift_save(sl::song_load_scene());
-		expect(popup_of(r)).to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+		expect(popup_of(r)).to_equal(static_cast<int>(deluge::ui::l10n::TextId::FoldersCannotBeDeletedOnTheDeluge));
 		expect(o.cards.removed.empty()).to_be_true();
 	});
 });

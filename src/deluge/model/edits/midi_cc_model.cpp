@@ -22,7 +22,7 @@
 #include "definitions_cxx.hpp"
 
 #include "model/clip/clip.h"
-#include "model/edits/edit_midi_cc.h"
+#include "model/edits/structure_write.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_log.h"
 #include "model/project_bridge/lane_target.h"
@@ -101,9 +101,13 @@ std::optional<bridge::LaneTarget> lane_for(::Song& song, const bridge::MidiCcs& 
 	return lane;
 }
 
-/// Move @p from's lane content to @p to in @p ccs's clip, keeping what @p to held in @p edit: the move a Rekey makes,
-/// and its redo.
-Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t to, CcEdit& edit) {
+/// @return The address of @p cc's lane in @p clip.
+project::ParamAddress cc_lane(const project::ParamAddress& clip, uint8_t cc) {
+	return {.owner = clip.owner, .space = project::ParamSpace::MIDI_CC, .id = {cc}};
+}
+
+/// Move @p from's lane content to @p to in @p ccs's clip; what @p to held is the step's to give back.
+Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t to) {
 	std::vector<project::DocMidiParam>& list = *ccs.collection->domMidi();
 	const std::optional<bridge::LaneTarget> out = lane_for(song, ccs, from);
 	if (!out) {
@@ -119,8 +123,7 @@ Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t 
 		project::set_base(*bridge::doc_of(*out), 0,
 		                  0); // the expression key's store slot (baseline 0), its persisted source
 	}
-	edit.to_listed = listed_kind(to) && holds(list, to);
-	if (listed_kind(to) && !edit.to_listed) {
+	if (listed_kind(to) && !holds(list, to)) {
 		insert(list, to, {});
 		ccs.collection->takeListAdditions();
 	}
@@ -129,37 +132,7 @@ Error move_lane(::Song& song, const bridge::MidiCcs& ccs, uint8_t from, uint8_t 
 		return Error::INSUFFICIENT_RAM;
 	}
 	automation::swap_state(*in, &carried);
-	edit.lane.clip_offset = carried.clip_offset;
-	edit.lane.restore(std::move(carried.version));
-	edit.played = carried.value;
 	return Error::NONE;
-}
-
-/// Undo move_lane(): @p to gets back what it held, and @p from its content.
-void unmove_lane(::Song& song, const bridge::MidiCcs& ccs, CcEdit& edit) {
-	std::vector<project::DocMidiParam>& list = *ccs.collection->domMidi();
-	const std::optional<bridge::LaneTarget> in = lane_for(song, ccs, edit.to);
-	if (!in) {
-		return;
-	}
-	AutoParamState carried;
-	carried.version = edit.lane.version();
-	carried.clip_offset = edit.lane.clip_offset;
-	carried.value = edit.played;
-	edit.lane = {};
-	edit.played = 0;
-	automation::swap_state(*in, &carried); // carried: the content the move brought
-	if (listed_kind(edit.to) && !edit.to_listed) {
-		(void)take(list, edit.to);
-		ccs.collection->followList();
-	}
-	if (listed_kind(edit.cc) && !holds(list, edit.cc)) {
-		insert(list, edit.cc, {});
-		ccs.collection->takeListAdditions();
-	}
-	if (const std::optional<bridge::LaneTarget> out = lane_for(song, ccs, edit.cc)) {
-		automation::swap_state(*out, &carried);
-	}
 }
 
 } // namespace
@@ -184,53 +157,76 @@ std::span<const project::DocMidiParam> list_at(::Song& song, const project::Para
 	return store ? std::span<const project::DocMidiParam>{store->ccs} : std::span<const project::DocMidiParam>{};
 }
 
-std::optional<CcEdit> ensure(Store store, uint8_t cc) {
-	if (holds(store.ccs, cc)) {
-		return std::nullopt;
+bool make_lane(::Song& song, const project::ParamAddress& lane) {
+	const auto cc = static_cast<uint8_t>(lane.id.value);
+	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, lane);
+	if (lane.space != project::ParamSpace::MIDI_CC || !listed_kind(cc) || !ccs
+	    || ccs->collection->domMidi() == nullptr) {
+		return false;
 	}
-	insert(store.ccs, cc, {});
-	return CcEdit{.op = CcEdit::Op::Add, .cc = cc, .lane = {}};
+	std::vector<project::DocMidiParam>& list = *ccs->collection->domMidi();
+	if (holds(list, cc)) {
+		return true;
+	}
+	insert(list, cc, {});
+	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
+	// The lane's content goes in next, through the collection, and an undo's later lanes resolve through it: it
+	// follows now, not at the revert's publish
+	modulation::followStructureNow(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
+	return true;
 }
 
-void apply(Store store, CcEdit& edit, TimeType time) {
-	if (edit.op == CcEdit::Op::Rekey) {
-		return; // a lane move: the song form's
+bool drop_lane(::Song& song, const project::ParamAddress& lane) {
+	const auto cc = static_cast<uint8_t>(lane.id.value);
+	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, lane);
+	if (lane.space != project::ParamSpace::MIDI_CC || !listed_kind(cc) || !ccs
+	    || ccs->collection->domMidi() == nullptr) {
+		return false;
 	}
-	// An Add's CC is in the list after it and out before it
-	const bool present = time == AFTER;
-	if (present && !holds(store.ccs, edit.cc)) {
-		insert(store.ccs, edit.cc, std::move(edit.lane));
-		edit.lane = {};
+	std::vector<project::DocMidiParam>& list = *ccs->collection->domMidi();
+	if (!holds(list, cc)) {
+		return false;
 	}
-	else if (!present && holds(store.ccs, edit.cc)) {
-		edit.lane = take(store.ccs, edit.cc);
-	}
+	(void)take(list, cc);
+	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
+	modulation::followStructureNow(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
+	return true;
 }
 
-std::optional<CcEdit> ensure(::Song& song, const project::ParamAddress& owner, uint8_t cc, Record record) {
+bool ensure(::Song& song, const project::ParamAddress& owner, uint8_t cc, Record record) {
 	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, owner);
 	if (!ccs) {
-		return std::nullopt;
+		return false;
 	}
 	if (ccs->collection->domMidi() == nullptr) {
 		model_log::info("the MIDI clip's CC collection reads no model list: CC edit refused"_f); // a missed bind
-		return std::nullopt;
+		return false;
 	}
-	std::optional<CcEdit> made = ensure(Store{*ccs->collection->domMidi()}, cc);
-	if (!made) {
+	std::vector<project::DocMidiParam>& list = *ccs->collection->domMidi();
+	if (holds(list, cc)) {
 		// Listed already, perhaps by an edit in this job the publish has not followed yet: the caller's lane must
 		// be in the collection now
 		ccs->collection->takeListAdditions();
-		return std::nullopt;
+		return false;
 	}
-	// Recorded against the clip, not a track's address: an undo finds the clip whichever clip is active by then
+	const project::ParamAddress lane = cc_lane(ccs->clip, cc);
 	if (record == Record::Yes) {
-		recordCcEdit(ccs->clip, *made);
+		// Held against the clip, not a track's address: an undo finds the clip whichever clip is active by then
+		(void)in_structure_step(song, [&] {
+			// A CC is its lane alone: its pair holds it, absent before, and no manager pair holds the list
+			const project::ParamStoresShield sets{song.project};
+			song.project.note_lane_as_is(lane);
+			insert(list, cc, {});
+			return StructureWrite{.changed = true};
+		});
+	}
+	else {
+		insert(list, cc, {});
 	}
 	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
 	// The write that made it finds its lane now; the publish's follow takes whatever else changed
 	ccs->collection->takeListAdditions();
-	return made;
+	return true;
 }
 
 Error rekey(::Song& song, const project::ParamAddress& owner, uint8_t from, uint8_t to) {
@@ -238,41 +234,15 @@ Error rekey(::Song& song, const project::ParamAddress& owner, uint8_t from, uint
 	if (!ccs || ccs->collection->domMidi() == nullptr || from == to) {
 		return Error::NONE;
 	}
-	CcEdit edit{.op = CcEdit::Op::Rekey, .cc = from, .to = to};
-	Error error = Error::NONE;
-	{
-		// The edit's record holds both lanes it moves: no frame around it notes them as well
-		const project::VersionCapture own{song.project, project::VersionCapture::Keeps::Nothing};
-		error = move_lane(song, *ccs, from, to, edit);
-	}
-	if (error == Error::NONE) {
-		recordCcEdit(ccs->clip, std::move(edit));
-	}
+	const Error error = in_structure_step(song, [&] {
+		const project::ParamStoresShield sets{song.project}; // both lanes' pairs hold the move, as ensure()'s does
+		song.project.note_lane_as_is(cc_lane(ccs->clip, from));
+		song.project.note_lane_as_is(cc_lane(ccs->clip, to));
+		const Error moved = move_lane(song, *ccs, from, to);
+		return StructureWrite{.error = moved, .changed = moved == Error::NONE};
+	});
 	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
 	return error;
-}
-
-void apply(::Song& song, const project::ParamAddress& owner, CcEdit& edit, TimeType time) {
-	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, owner);
-	if (!ccs || ccs->collection->domMidi() == nullptr) {
-		return;
-	}
-	if (edit.op == CcEdit::Op::Rekey) {
-		modulation::followStructureNow(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
-		if (time == AFTER) {
-			(void)move_lane(song, *ccs, edit.cc, edit.to, edit);
-		}
-		else {
-			unmove_lane(song, *ccs, edit);
-		}
-		modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
-		return;
-	}
-	apply(Store{*ccs->collection->domMidi()}, edit, time);
-	modulation::markStructureChanged(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
-	// The consequences an undo or redo reverts after this one (a write to the CC's lane) resolve their lanes through
-	// the collection: it follows now, not at the revert's publish
-	modulation::followStructureNow(song, key_of(ccs->clip), modulation::StructureKind::Ccs);
 }
 
 } // namespace deluge::edits::midi_ccs

@@ -6,7 +6,7 @@
 #include "plugin/types/param_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/patch_source.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/param_facts.h"
@@ -16,21 +16,22 @@
 #include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
+#include "host/params/rows.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/arp_rhythm.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
 #include "project/midi_command.h"
 
 import std.compat;
+import deluge.base.text.number_format;
+import deluge.ui.l10n;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::overlay {
 
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 
 using deluge::project::ParamSpace;
 using deluge::project::PluginParam;
@@ -68,11 +69,8 @@ struct FixedAppend {
 		buf[len] = '\0';
 	}
 	void append_int(int32_t v) {
-		char tmp[16];
-		const int n = std::snprintf(tmp, sizeof(tmp), "%d", v);
-		if (n > 0) {
-			append(std::string_view{tmp, static_cast<size_t>(n)});
-		}
+		std::array<char, 12> digits{};
+		append(deluge::base::text::format_int(digits, v));
 	}
 };
 
@@ -117,28 +115,34 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 		// The param at the root of the cable's chain of depths
 		const deluge::plugin::ParamId destination = deluge::instruments::classic::cable_root(id);
-		const std::optional<std::string_view> envelope_name =
-		    context.envelopes ? deluge::l10n::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
+		const std::optional<deluge::ui::l10n::TextId> envelope_name =
+		    context.envelopes ? services::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
 			                  : std::nullopt;
-		out.append(envelope_name    ? *envelope_name
-		           : context.filter ? deluge::l10n::patched_param_short_name(destination, context.filter->lpf_mode,
-		                                                                     context.filter->hpf_mode)
-		                            : deluge::l10n::patched_param_short_name(destination));
+		if (envelope_name) {
+			out.append(deluge::ui::l10n::text(*envelope_name));
+		}
+		else if (context.filter) {
+			out.append(deluge::ui::l10n::text(
+			    services::patched_param_short_name(destination, context.filter->lpf_mode, context.filter->hpf_mode)));
+		}
+		else {
+			out.append(deluge::ui::l10n::text(services::patched_param_short_name(destination)));
+		}
 	}
 	else if (context.midi_clip) {
 		// The MIDI-clip CC/expression form. The caller has already resolved
 		// `knobsOnClipContext() && getCurrentOutputType() == OutputType::MIDI_OUT`; a non-null instrument *is* that
 		// test having passed.
 		if (param.target.space == ParamSpace::EXPRESSION) {
-			if (id == deluge::instruments::classic::kExpressionPitchBend) {
-				out.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PITCH_BEND));
+			if (id == deluge::host::params::kExpressionPitchBend) {
+				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::PitchBend));
 			}
-			else if (id == deluge::instruments::classic::kExpressionPressure) {
-				out.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CHANNEL_PRESSURE));
+			else if (id == deluge::host::params::kExpressionPressure) {
+				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ChannelPressure));
 			}
-			else if (id == deluge::instruments::classic::kExpressionSlide) {
+			else if (id == deluge::host::params::kExpressionSlide) {
 				// In mono expression this is the mod wheel; the y axis is not directly controllable.
-				out.append(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MOD_WHEEL));
+				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ModWheel));
 			}
 		}
 		else if (std::cmp_less(id.value, deluge::project::kNumRealCcNumbers)) {
@@ -152,31 +156,36 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 	}
 	else {
-		std::string_view name = deluge::l10n::getView(deluge::l10n::String::STRING_FOR_NONE);
+		std::optional<deluge::ui::l10n::TextId> name;
 		switch (param.target.space) {
 		case ParamSpace::EXPRESSION:
-			name = deluge::l10n::expression_param_name(id);
+			name = services::expression_param_name(id);
 			break;
 		case ParamSpace::MIDI_CC:
 			break;
 		case ParamSpace::ARP:
-			name = deluge::l10n::arp_param_name(id);
+			name = services::arp_param_name(id);
 			break;
 		case ParamSpace::ENGINE: {
-			const std::optional<std::string_view> envelope_name =
+			const std::optional<deluge::ui::l10n::TextId> envelope_name =
 			    context.envelopes && param.plugin == deluge::project::OwnerPlugin::INSTRUMENT
-			        ? deluge::l10n::envelope_param_name(id, *context.envelopes)
+			        ? services::envelope_param_name(id, *context.envelopes)
 			        : std::nullopt;
-			name = envelope_name ? *envelope_name
-			       : context.filter
-			           ? deluge::l10n::param_name(param.plugin, id, context.filter->lpf_mode, context.filter->hpf_mode)
-			           : deluge::l10n::param_name(param.plugin, id);
+			if (envelope_name) {
+				name = envelope_name;
+			}
+			else if (context.filter) {
+				name = services::param_name(param.plugin, id, context.filter->lpf_mode, context.filter->hpf_mode);
+			}
+			else {
+				name = services::param_name(param.plugin, id);
+			}
 			break;
 		}
 		}
-		// `param_name` answers the very string `STRING_FOR_NONE` names for a param it does not know, as legacy's did.
-		if (name.data() != deluge::l10n::getView(deluge::l10n::String::STRING_FOR_NONE).data()) {
-			out.append(name);
+		// The maps name a param they do not know `None`, which the popup leaves out, as legacy's did.
+		if (name && *name != deluge::ui::l10n::TextId::None) {
+			out.append(deluge::ui::l10n::text(*name));
 		}
 	}
 }
@@ -219,13 +228,7 @@ int32_t format_value(const PluginParam& param, int32_t knob_pos, const PopupCont
 	}
 	if (deluge::ui::scenes::bind::is_arp_rhythm(param)) {
 		const int32_t display_value = calculate_knob_pos_for_display(param, knob_pos + plugin::kMaxKnobPosition / 2);
-		char name[12];
-		const std::string_view pattern = plugin::kArpRhythms[static_cast<size_t>(display_value)].name;
-		const int n = std::snprintf(name, sizeof(name), "%d: %.*s", static_cast<int>(display_value),
-		                            static_cast<int>(pattern.size()), pattern.data());
-		if (n > 0) {
-			out.append(std::string_view{name, std::min(static_cast<size_t>(n), sizeof(name) - 1)});
-		}
+		out.append(plugin::arp_rhythm_label(display_value));
 		return display_value;
 	}
 	const int32_t display_value = calculate_knob_pos_for_display(param, knob_pos + plugin::kMaxKnobPosition / 2);

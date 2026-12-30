@@ -22,10 +22,8 @@
 ///        the song as the app's knobs do, and the scenario reads the song.
 
 #include "board_controls.hpp"
-#include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
@@ -40,14 +38,18 @@
 #include <cstdint>
 #include <string_view>
 
+import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
+
 namespace deluge::scenarios {
 
 /// @brief A presentation that shows nothing.
 class NoKnobPresentation final : public deluge::ui::scenes::services::KnobPresentation {
 public:
 	bool suppress_value_popup(const deluge::ui::scenes::services::ModTurn& /*turn*/) override { return false; }
-	void show_value_popup(const deluge::ui::scenes::services::ModTurn& /*turn*/, deluge::synth::PatchSource /*source1*/,
-	                      deluge::synth::PatchSource /*source2*/,
+	void show_value_popup(const deluge::ui::scenes::services::ModTurn& /*turn*/,
+	                      deluge::instruments::classic::patch::PatchSource /*source1*/,
+	                      deluge::instruments::classic::patch::PatchSource /*source2*/,
 	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {}
 	void value_written() override {}
 	void indicators_changed() override {}
@@ -57,7 +59,7 @@ public:
 	void popup_text(std::string_view /*text*/) override {}
 	void notice_text(std::string_view /*text*/) override {}
 	void notification(std::string_view /*title*/, std::string_view /*value*/) override {}
-	void popup(deluge::l10n::String /*string*/) override {}
+	void popup(deluge::ui::l10n::TextId /*string*/) override {}
 	void cancel_popup() override {}
 };
 

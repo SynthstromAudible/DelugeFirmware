@@ -33,6 +33,8 @@ class LaneStates;
 class RecordStates;
 } // namespace deluge::edits
 
+/// @brief An undo record in an Action's list. ConsequenceEdit, a ReversibleEdit's inverse, is the only kind; this base
+///        is the list's link and the walk's interface.
 class Consequence {
 public:
 	enum {
@@ -71,9 +73,6 @@ public:
 	/// @return Whether revert() reads what the step's version pairs put back (a track listed again), so it goes after
 	///         the step's others, undo and redo alike.
 	[[nodiscard]] virtual bool reverts_last() const noexcept { return false; }
-	/// @return Whether it reverts after its step's lane record (ReversibleEdit::follows_lane_record), undo and redo
-	/// alike.
-	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
 	/// @return Whether it is its step's lane record.
 	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 	/// @return The pass Action::revert takes this record in: 0 first, 1 with the step's others, 2 last.

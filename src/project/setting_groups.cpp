@@ -29,13 +29,15 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "project/song_settings.h"
-#include "serialization/schema/lookup.h"
+#include "project/topology/ids.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.music.core;
 import deluge.base.numeric.int_limits;
+import deluge.base.text.number_format;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 
@@ -143,8 +145,9 @@ constexpr plugin::SettingDescriptorExtras kPanExtras{
 std::span<const SettingInfo> song_table() {
 	static const std::vector<std::string> scale_paths = [] {
 		std::vector<std::string> paths;
+		paths.reserve(music::built_in_scales().size());
 		for (std::size_t i = 0; i < music::built_in_scales().size(); i++) {
-			paths.push_back(std::string{kDisabledPrefix} + std::to_string(i));
+			paths.push_back(std::string{kDisabledPrefix} + deluge::base::text::int_text(i));
 		}
 		return paths;
 	}();
@@ -372,8 +375,9 @@ constexpr std::string_view kCcLabelPrefix = "ccLabels/";
 std::span<const SettingInfo> instrument_device_table() {
 	static const std::vector<std::string> label_paths = [] {
 		std::vector<std::string> paths;
+		paths.reserve(kNumRealCcNumbers);
 		for (int32_t cc = 0; cc < kNumRealCcNumbers; cc++) {
-			paths.push_back(std::string{kCcLabelPrefix} + std::to_string(cc));
+			paths.push_back(std::string{kCcLabelPrefix} + deluge::base::text::int_text(cc));
 		}
 		return paths;
 	}();
@@ -580,7 +584,7 @@ std::optional<Value> read_routing(const SoundRouting& routing, std::string_view 
 		return number(routing.side_chain_send);
 	}
 	if (path == "midiOutput/channel") {
-		return Value::make_text(std::to_string(routing.midi_channel.value_or(SoundRouting::kNone)));
+		return Value::make_text(deluge::base::text::int_text(routing.midi_channel.value_or(SoundRouting::kNone)));
 	}
 	if (path == "midiOutput/noteForDrum") {
 		return number(routing.midi_note.value_or(SoundRouting::kNone));
@@ -810,13 +814,23 @@ bool is_arp_group(SettingGroupId group) {
 	return group == SettingGroupId::CLIP_ARP || group == SettingGroupId::LANE_ARP;
 }
 
+/// @brief Notes the clip @p address names before a write of its fields (Song::note_clip_fields): a clip setting, a
+///        clip value or a clip's arp. Other owners' records note themselves.
+void note_clip_owner(const Song& song, const SettingAddress& address) {
+	const bool clip_group = address.group == SettingGroupId::CLIP || address.group == SettingGroupId::CLIP_VALUES
+	                        || address.group == SettingGroupId::CLIP_ARP;
+	if (const auto* clip = std::get_if<ClipAddress>(&address.owner); clip_group && clip != nullptr) {
+		song.note_clip_fields(ClipId{clip->clip_id});
+	}
+}
+
 /// The slot of the arp record @p address names (empty until one is recorded); nullptr when the owner does not resolve.
 template <class SongT>
 auto* arp_record_of(SongT& song, const SettingAddress& address) {
 	if (address.group == SettingGroupId::CLIP_ARP) {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
 		auto* record = clip != nullptr ? song.clip_structure.find(clip->clip_id) : nullptr;
-		return record != nullptr ? &record->values.arp : nullptr;
+		return record != nullptr ? &record->fields.values.arp : nullptr;
 	}
 	const auto* lane = std::get_if<LaneAddress>(&address.owner);
 	auto* drum = lane != nullptr ? drum_record(song, lane->drum_id) : nullptr;
@@ -910,6 +924,7 @@ bool restore_setting_record(Song& song, const SettingAddress& address, const Set
 	if (record == nullptr) {
 		return false;
 	}
+	note_clip_owner(song, address);
 	*record = *snapshot.arp;
 	return true;
 }
@@ -1004,12 +1019,13 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 			return std::nullopt;
 		}
 		if (address.group == SettingGroupId::CLIP_VALUES) {
-			return number(resolve(record->values, path, plugin::find_setting(kClipValuesTable, path)->default_value));
+			return number(
+			    resolve(record->fields.values, path, plugin::find_setting(kClipValuesTable, path)->default_value));
 		}
 		if (path == "name") {
-			return Value::make_text(record->name);
+			return Value::make_text(record->fields.name);
 		}
-		return Value::make_text(std::string{to_string(record->sequence_direction)});
+		return Value::make_text(std::string{to_string(record->fields.sequence_direction)});
 	}
 	case SettingGroupId::CLIP_ARP:
 	case SettingGroupId::LANE_ARP: {
@@ -1095,7 +1111,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	case SettingGroupId::CLIP:
 	case SettingGroupId::CLIP_VALUES: {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
-		DocClip* record = clip != nullptr ? song.clip_structure.find(clip->clip_id) : nullptr;
+		DocClipFields* record = clip != nullptr ? song.write_clip_fields(ClipId{clip->clip_id}) : nullptr;
 		if (record == nullptr) {
 			return false;
 		}
@@ -1120,6 +1136,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 		if (record == nullptr) {
 			return false;
 		}
+		note_clip_owner(song, address);
 		write_arp(record->has_value() ? **record : record->emplace(), path, value);
 		return true;
 	}
@@ -1138,11 +1155,11 @@ namespace {
 /// The slot of @p address's own value at @p path when it may be left to the track, or nullptr.
 template <class SongT>
 auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path) {
-	using Slot = decltype(&song.clip_structure.find(0)->values.midi_bank);
+	using Slot = decltype(&song.clip_structure.find(0)->fields.values.midi_bank);
 	if (address.group == SettingGroupId::CLIP_VALUES) {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
 		auto* record = clip != nullptr ? song.clip_structure.find(clip->clip_id) : nullptr;
-		return record != nullptr ? static_cast<Slot>(value_at(record->values, path)) : nullptr;
+		return record != nullptr ? static_cast<Slot>(value_at(record->fields.values, path)) : nullptr;
 	}
 	if (address.group == SettingGroupId::NOTE_ROW && path == "bendRange") {
 		const auto* row_address = std::get_if<NoteRowAddress>(&address.owner);
@@ -1197,6 +1214,7 @@ bool holds_setting(const Song& song, const SettingAddress& address, std::string_
 }
 
 void forget_setting(Song& song, const SettingAddress& address, std::string_view path) {
+	note_clip_owner(song, address);
 	if (ArpRecord* record = arp_host_owner(song, address, path)) {
 		set_host_value(*record, path, std::nullopt);
 	}

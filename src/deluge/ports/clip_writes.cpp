@@ -24,7 +24,6 @@
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "storage/flash_storage.h"
 
 #include "base/error.h"
@@ -33,6 +32,7 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::ports {
 namespace {
@@ -44,8 +44,9 @@ public:
 		if (currentSong == nullptr) {
 			return false;
 		}
+		// A run of nudges of one clip's colour is one step
 		edits::SetClipColour edit{clip, offset};
-		return applied(edit);
+		return setting_applied(edit, setting_run(std::pair{clip, std::string{"colourOffset"}}));
 	}
 
 	bool clear_clip(project::ClipAddress clip, bool clear_automation, bool clear_sequence_and_mpe) override {

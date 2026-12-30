@@ -75,6 +75,7 @@
 #include "base/notify/popup_type.h"
 #include "board_layout.hpp"
 #include "libdeluge/file_io.h"
+#include "libdeluge/system.h"
 #include "model/lane_owner.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
@@ -292,6 +293,35 @@ int32_t g_outgoingAuditioning = -1;
 int32_t g_overflowsAtLegStart = 0;
 bool g_dropAuditioned = false;
 int32_t g_dropOutgoingAuditioning = -1;
+
+/// swap_clock: the current song's set tempo and the clock's, read at the first interaction-tier step after an armed
+/// swap (its interaction side has run): the swap must leave them the same (SU-SWAPCLOCK).
+struct SwapClock {
+	bool seen = false;
+	uint64_t settings = 0;
+	uint64_t clock = 0;
+};
+SwapClock g_editorSwapClock;
+SwapClock g_floodedSwapClock;
+
+/// @brief [interaction] The current song's set tempo and the clock's, now.
+SwapClock swapClockNow() {
+	return {.seen = true,
+	        .settings = currentSong->settings().samples_per_timer_tick_big,
+	        .clock = playbackHandler.clock().samples_per_timer_tick_big};
+}
+
+/// @brief Prints @p seen under @p stage, and fails the run when the swap left the set tempo and the clock apart.
+void reportSwapClock(const char* stage, const SwapClock& seen) {
+	printf("SU-SWAPCLOCK stage=%s seen=%d settings=%llu clock=%llu\n", stage, seen.seen ? 1 : 0,
+	       static_cast<unsigned long long>(seen.settings), static_cast<unsigned long long>(seen.clock));
+	if (!seen.seen) {
+		g_report.fail("SWAPCLOCK %s no step saw the song after its swap, so nothing was tested", stage);
+	}
+	else if (seen.settings != seen.clock) {
+		g_report.fail("SWAPCLOCK %s the swapped-in song's set tempo is not the tempo its clock plays", stage);
+	}
+}
 
 /// The note pad tapped just before NEXT_SONG: its release deletes the note and records an undo action.
 constexpr int32_t kNoteX = 0;
@@ -618,6 +648,7 @@ void stepEditorRun() {
 		// app-loop job is, so what it finds is what any MIDI handler or other job would.
 		if (swapped && !g_swapWorkChecked) {
 			g_swapWorkChecked = true;
+			g_editorSwapClock = swapClockNow();
 			g_staleFollowClips = staleFollowClips();
 			g_armedAfterSwap =
 			    songLoader.arm_engaged() && songLoader.arm_state() == deluge::base::notify::ArmState::NewSongPlaying;
@@ -656,6 +687,7 @@ void stepEditorRun() {
 	       "madeCurrent=%d externalAudition=%d outgoingAuditioning=%d\n",
 	       g_swapWorkChecked ? 1 : 0, g_staleFollowClips, loadingMode ? 1 : 0, g_animationAfterSwap ? 1 : 0,
 	       g_loadPopupAfterSwap ? 1 : 0, g_madeCurrentAfterSwap, g_externalAuditioned ? 1 : 0, g_outgoingAuditioning);
+	reportSwapClock("editor", g_editorSwapClock);
 	if (!g_swapWorkChecked) {
 		g_report.fail("SWAPWORK no step saw the load in flight after the swap, so nothing was tested");
 	}
@@ -729,10 +761,19 @@ void stepAuditionRun() {
 			if (g_auditionChecked && !g_dropAuditioned
 			    && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 				g_dropAuditioned = auditionFromExternalMidi(g_auditioned);
+				// flooded_swap: armed, the load has set whether the swap keeps the tempo; this one keeps it, and
+				// tempo automation moves it after the arm, so the incoming song's own does not match it and only
+				// the swap's own slot can carry the tempo its record must take
+				playbackHandler.songSwapShouldPreserveTempo = true;
+				{
+					AudioExcludedSection section;
+					playbackHandler.play_automated_tempo(playbackHandler.clock().samples_per_timer_tick_big * 2 / 3);
+				}
 			}
 		}
 		else if (g_dropOutgoingAuditioning < 0) {
 			g_dropOutgoingAuditioning = deluge::playback::outgoingAuditioningAfterLastSwap();
+			g_floodedSwapClock = swapClockNow();
 		}
 	}
 	if (!settled(loadOver())) {
@@ -759,6 +800,7 @@ void stepAuditionRun() {
 	else if (g_dropOutgoingAuditioning != 0) {
 		g_report.fail("SWAPDROP a swap whose place the full queue lost did not stop the outgoing song's auditioning");
 	}
+	reportSwapClock("flooded", g_floodedSwapClock);
 	g_stage = Stage::NoteSetup;
 }
 
@@ -965,10 +1007,16 @@ void report() {
 	const int32_t armWrites = renderInteractionWrites(InteractionOwned::SongArm);
 	const int32_t flagWrites = renderInteractionWrites(InteractionOwned::LoadSongFlag);
 	const int32_t auditionWrites = renderInteractionWrites(InteractionOwned::Auditioning);
+	const int32_t settingsWrites = renderInteractionWrites(InteractionOwned::SongSettingsRecord);
+	const int32_t matchWrites = renderInteractionWrites(InteractionOwned::ClockMatch);
 	deluge::playback::watchRenderInteractionWrites(false);
-	printf("SU-SWAP renderWrites midiFollow=%d animation=%d instrumentLoad=%d songArm=%d loadFlag=%d audition=%d\n",
-	       followWrites, animationWrites, loadWrites, armWrites, flagWrites, auditionWrites);
-	if (followWrites + animationWrites + loadWrites + armWrites + flagWrites + auditionWrites != 0) {
+	printf("SU-SWAP renderWrites midiFollow=%d animation=%d instrumentLoad=%d songArm=%d loadFlag=%d audition=%d "
+	       "songSettings=%d clockMatch=%d\n",
+	       followWrites, animationWrites, loadWrites, armWrites, flagWrites, auditionWrites, settingsWrites,
+	       matchWrites);
+	if (followWrites + animationWrites + loadWrites + armWrites + flagWrites + auditionWrites + settingsWrites
+	        + matchWrites
+	    != 0) {
 		g_report.fail("SWAP the render wrote state only the interaction tier writes");
 	}
 	if (!g_scriptPath.empty()) {

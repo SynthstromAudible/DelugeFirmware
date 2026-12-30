@@ -39,9 +39,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
@@ -140,6 +137,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.l10n;
 
 using deluge::ui::gfx::Color;
 
@@ -299,10 +297,6 @@ struct RefusingClaimSpy {
 	RefusingClaimSpy& operator=(const RefusingClaimSpy&) = delete;
 };
 
-void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-}
-
 bool scene_on_stack(Shell& shell, SceneKind kind) {
 	for (const deluge::ui::shell::Scene* s : shell.stack().scenes()) {
 		if (s->kind() == kind) {
@@ -446,7 +440,6 @@ struct ShellRig {
 
 	/// @brief `open_menu_at` on @p ctx instead of the model's single-range context.
 	void open_menu_at(const Node& node, const MenuContext& ctx) {
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(node, ctx);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(node)});
@@ -494,7 +487,6 @@ struct GuestRig {
 
 	/// `ShellRig::open_browser`'s two halves, over the clip view as the device always has a root beneath a menu.
 	bool open() {
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
@@ -549,7 +541,6 @@ struct MidiRig {
 	MIDIInstrument* instrument() { return static_cast<MIDIInstrument*>(song.instrument); }
 
 	void open_browser() {
-		select_language();
 		instrument()->deviceDefinitionFileName.clear();
 		browser::browser_scene().open(spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false,
 		                                           false, /*kit_global_fx=*/false));
@@ -788,7 +779,6 @@ void press_button(Shell& shell, uint32_t& clock, uint8_t x, uint8_t y, bool shif
 
 /// @brief Open the menu on @p page with @p column focused, as a shortcut pad's page landing does, on @p ctx.
 void open_page_at(ShellRig& r, const Node& page, const Node& column, const MenuContext& ctx) {
-	select_language();
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(page, ctx);
 	const uint16_t arg = menu_scene().arm_page_landing(page, column);
@@ -820,7 +810,6 @@ struct KitRig {
 	}
 
 	void open_browser() {
-		select_language();
 		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false,
 		                               /*kit_global_fx=*/false);
 		(void)menu::ensure_first_range(ctx);
@@ -1115,7 +1104,6 @@ describe browser_choice_claim(
 		        ClaimSpy spy;
 		        ScratchCard card;
 		        ShellRig r;
-		        select_language();
 		        (void)menu::assign_node_ids(nodes::kAllRoots);
 		        MenuContext ctx = r.model.ctx();
 		        ctx.horizontal_menus = false;
@@ -1353,7 +1341,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		SongRig model;
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
@@ -1427,7 +1414,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		SongRig model;
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
@@ -1500,7 +1486,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).to_equal(before);
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_DELETING_FILE)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ErrorDeletingFile)});
 		const std::size_t said = popups.events().size();
 		deluge::ports::shellFileDeleteDone(kChosenPath, deluge::ports::FileDeleteOutcome::Missing);
 		uitest::present_outcomes();
@@ -1509,7 +1495,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		uitest::present_outcomes();
 		expect(std::string{browser::browser_scene().entered_text()}).not_().to_equal(before);
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::FileDeleted)});
 		for (int32_t i = 0; i < browser::browser_scene().entry_count(); ++i) {
 			expect(std::string{"SAMPLES/OSC_A/"} + std::string{browser::browser_scene().entry_at(i)->name})
 			    .not_()
@@ -1527,7 +1513,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ports::shellFileDeleteDone(kChosenPath, deluge::ports::FileDeleteOutcome::Removed);
 		uitest::present_outcomes();
 		expect(popups.last_popup())
-		    .to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FILE_DELETED)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::FileDeleted)});
 	});
 
 	it("claims RECORD from the global RECORD while the sample browser is frontmost", _ {
@@ -1539,7 +1525,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		SongRig model;
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
@@ -1579,7 +1564,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		SongRig model;
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sample0_recorder, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
@@ -1612,7 +1596,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		SongRig model;
-		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
@@ -1640,7 +1623,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 			ModelStackWithNoteRow* with_row = model.song.clip->getNoteRowForYNote(row->y(), stack);
 			(void)row->attemptNoteAdd(0, 24, 64, deluge::project::kProbabilityValueCount, row->getDefaultIterance(), 0, with_row);
 		}
-		expect(static_cast<int32_t>(row->notes.size())).to_equal(1);
+		expect(static_cast<int32_t>(row->notes().size())).to_equal(1);
 		model.song.song->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		model.song.song->persistentView.xZoom[NAVIGATION_CLIP] = 48;
 		const int32_t note_y = row->y();

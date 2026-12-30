@@ -25,6 +25,7 @@
 #include "model/edits/quantize_row.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_scale_mode.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -47,6 +48,7 @@
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/load_browser_opens.h"
+#include "ports/ports.h"
 #include "ports/scale_commands.h"
 #include "ports/undo_navigation.h"
 #include "ports/view.h"
@@ -146,7 +148,7 @@ public:
 	/// @param clip The clip, whose rows the turn neither adds nor removes.
 	explicit NotePlaces(const InstrumentClip& clip) {
 		for (const NoteRow& row : clip.noteRows) {
-			for (const Note& note : row.notes) {
+			for (const Note& note : row.notes()) {
 				places_.push_back({.pos = note.pos, .length = note.length});
 			}
 			row_ends_.push_back(static_cast<uint32_t>(std::ssize(places_)));
@@ -177,7 +179,7 @@ private:
 	/// @return Whether @p row's notes sit at @p places, in order.
 	[[nodiscard]] static bool same_places(const NoteRow& row, std::span<const NotePlace> places) {
 		auto place = places.begin();
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			if (place == places.end() || *place++ != NotePlace{.pos = note.pos, .length = note.length}) {
 				return false;
 			}
@@ -395,10 +397,6 @@ public:
 		    open != nullptr && open->type == ActionType::NOTE_NUDGE && open->openForAdditions) {
 			deluge::edits::restore_runs_except(ctx, *open, reached);
 		}
-		if (reached.empty()) {
-			// A turn that reaches no notes still files its step, empty, which BACK then takes
-			(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-		}
 		const auto seed = static_cast<uint32_t>(deluge::synth_noise.next()); // one per turn, shared by its rows
 		for (const project::NoteRowAddress& row : reached) {
 			deluge::edits::QuantizeRow edit{row, static_cast<int32_t>(square_ticks), amount, seed};
@@ -406,6 +404,9 @@ public:
 			    ctx, edit,
 			    deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
 		}
+		// A turn that moves no note still files its step, empty, which BACK then takes, as main does: its rows' pairs
+		// hold nothing, so the step their Edits opened is dropped, and this files it again
+		(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
 
 		if (playbackHandler.isEitherClockActive() && ic->isActiveOnOutput()) {
 			deluge::playback::MoveSection section{"deluge::ports::quantize"};
@@ -445,7 +446,8 @@ public:
 		for (NoteRow& row : ic->noteRows) {
 			const int32_t pitch = row.y();
 			const int32_t to = destination(pitch);
-			if (to != pitch && std::ranges::any_of(row.notes, on_screen) && !ic->isScrollWithinRange(to - pitch, to)) {
+			if (to != pitch && std::ranges::any_of(row.notes(), on_screen)
+			    && !ic->isScrollWithinRange(to - pitch, to)) {
 				return false;
 			}
 		}
@@ -457,7 +459,7 @@ public:
 			if (to == pitch || !from) {
 				continue;
 			}
-			for (const Note& note : row.notes) {
+			for (const Note& note : row.notes()) {
 				if (on_screen(note)) {
 					moves.push_back({.from = *from,
 					                 .pos = note.pos,
@@ -544,8 +546,10 @@ public:
 	}
 
 	void shift_colour(project::ClipAddress clip, int32_t offset) override {
-		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
-			ic->setColourOffset(ic->colourOffset() + offset);
+		if (instrument_clip_at(clip) != nullptr && currentSong != nullptr) {
+			// A run of nudges of one clip's colour is one step
+			edits::SetClipColour edit{clip, offset};
+			(void)setting_applied(edit, setting_run(std::pair{clip, std::string{"colourOffset"}}));
 		}
 	}
 

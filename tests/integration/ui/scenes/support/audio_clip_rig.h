@@ -34,7 +34,6 @@
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
 #include "storage/flash_storage.h"
 #include "support/held_gestures.h"
 #include "support/peak_seed.h"
@@ -91,6 +90,7 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.dsp.fixed.sample_format;
+import deluge.serialization.value;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at
@@ -332,8 +332,12 @@ struct Rig {
 	///       `CLIP_LENGTH_DECREASE`) nor either `PATTERN_PASTE` test matches it.
 	void reseed(const Sentinel& s) const {
 		seed(s);
-		f.clip->sampleHolder.startPos = 0;
-		f.clip->sampleHolder.endPos = static_cast<int64_t>(kSampleLength);
+		{
+			// The clip's markers through its record, which an undo puts them back from
+			const deluge::project::DefaultWriteScope markers{deluge::project::LaneWrite::Load};
+			f.clip->setSampleStartPos(0);
+			f.clip->setSampleEndPos(kSampleLength);
+		}
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		// A realistic tempo, which `Song::setupDefault()` does not leave behind: a fresh song's

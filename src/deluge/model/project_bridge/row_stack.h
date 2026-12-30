@@ -25,6 +25,7 @@
 /// only the address. The stack return is transitional: it goes with the engine methods that take one.
 
 #include "base/function_ref.h"
+#include "model/note/note.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 
@@ -34,7 +35,6 @@ class Drum;
 class InstrumentClip;
 class Kit;
 class NonAudioDrum;
-class Note;
 class NoteRow;
 class Song;
 class ModelStackWithNoteRow;

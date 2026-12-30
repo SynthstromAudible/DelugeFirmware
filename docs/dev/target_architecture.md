@@ -307,7 +307,7 @@ Today's directories don't map 1:1 to target libraries; these dissolve:
 | `hid/display/numeric_layer` | gfx-7seg |
 | `hid/led/pad_leds` animations, `gui/colour` | gfx-grid |
 | `hid/buttons`, `encoders`, `matrix` semantics | ui-shell (input routing); raw events already come from libdeluge |
-| `gui/l10n` | ui-tokens (string tables; every user-visible string is an l10n key, §5.4) |
+| `ui/l10n` (`deluge.ui.l10n`) | ui-tokens (string tables; every user-visible string is an l10n key, §5.4) |
 | `io/midi` | engine (midi runtime) + model (learned bindings data) + files (device defs) |
 | `io/debug` | base (diagnostics) |
 | `storage/` | files + stream + xml (the `Serializer` machinery) |
@@ -355,7 +355,7 @@ not the application contracts.
 
 ### 4.2 Task ↔ audio sharing
 
-Exactly three sanctioned mechanisms, in order of preference:
+Exactly four sanctioned mechanisms, in order of preference:
 
 1. **Immutable snapshot + atomic swap** for configuration the audio path
    reads: compiled patch/routing tables (§7.2), routing topology, settings.
@@ -376,6 +376,11 @@ Exactly three sanctioned mechanisms, in order of preference:
    (`// COOP-READ:`), counted by the ratchet (§9), and burned down by moving
    the data into mechanism 1 as the engine extraction proceeds. New code may
    not add them.
+4. **Observations (newest wins)** for sampled state the render reports upward
+   for display only — never a control input the model acts on:
+   `Observation<T>` (`src/base/concurrency/observation.cppm`), a triple buffer
+   of a trivially copyable `T`; neither side waits, a read is never torn,
+   nothing allocates. Flows that must not drop stay on mechanism 2.
 
 No locks in `[audio]`, ever. Mutexes between task-context subsystems are
 allowed but discouraged in favor of single-ownership.
@@ -481,7 +486,7 @@ then and prohibitively churny if done later.
 
 Every user-visible string is an **l10n key resolved at presentation time**
 (in the presenter sets / shell), never embedded English in core libraries.
-String tables live in `deluge-ui-tokens` (today's `gui/l10n`). In particular,
+String tables live in `deluge-ui-tokens` (today's `src/ui/l10n`, `deluge.ui.l10n`). In particular,
 `ParamInfo::display_name` (§7.2) is an l10n key — otherwise the param
 registry bakes English into the engine layer.
 

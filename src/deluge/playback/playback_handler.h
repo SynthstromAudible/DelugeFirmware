@@ -111,6 +111,10 @@ public:
 	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false,
 	                       const deluge::project::PlayRequest& request = {});
 	void expectEvent();
+	/// @brief [render], or [interaction] with the render held off: bring the next-event schedule forward to the next
+	/// swung tick, if one is due. Unlike expectEvent it reaches nothing of the interaction tier's edit path, which the
+	/// placement walk cannot tell apart from the render's arm at link time.
+	void expectEventRendered();
 	void setMidiInClockEnabled(bool newValue);
 	int32_t getActualArrangementRecordPos();
 	int32_t getArrangementRecordPosAtLastActionedSwungTick();
@@ -269,17 +273,18 @@ public:
 	void toggleMetronomeStatus();
 	void commandDisplayTempo();
 	void setMidiOutClockMode(bool newValue);
-	/// @brief Hand a received channel-voice message to the control layer's dispatcher (deluge::control::dispatch),
-	/// which decides what hears it: MIDI learn, MPE expression, the global commands and the song's section and clip
-	/// mappings (as MidiBindings and the mapping index match them), MIDI follow, the song's learned knobs and the
-	/// outputs.
+	/// @brief Hand a received channel-voice message to the MIDI dispatcher
+	/// (deluge::host::midi::control::dispatch), which decides what hears it: MIDI learn, MPE expression, the global
+	/// commands and the song's section and clip mappings (as MidiBindings and the mapping index match them), MIDI
+	/// follow, the song's learned knobs and the outputs.
 	/// @param from          The group the message arrived on.
 	/// @param message       The message; a CC 123 at 0 is all notes off, other channel-mode CCs reach nothing.
 	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
 	///                      none).
 	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
 	/// @name The engine's half of the global MIDI commands
-	/// The UI's receivers (`control::UiReceivers`) decide whether a command acts, and call these when it does.
+	/// The UI's receivers (`host::midi::control::UiReceivers`) decide whether a command acts, and call these when it
+	/// does.
 	/// @{
 	/// @brief PLAY by MIDI: start or stop playback with the MIDI key latency.
 	/// @param request What the UI's held controls ask of the press, as for the PLAY button.
@@ -365,6 +370,9 @@ public:
 	[[nodiscard]] const deluge::playback::ClockTiming& clock() const { return clock_; }
 	/// @brief [interaction] The clock plays @p song's settings as set, nothing playing on its own: a song made current.
 	void adopt_clock(const Song& song);
+	/// @brief [audio] [interaction] The clock plays @p clock: a song swap's, which writes no model (the swap's
+	///        interaction side publishes the match, publish_match()).
+	void adopt_clock(const deluge::playback::ClockTiming& clock);
 	/// The clock's match, published on the current song's model for what shows.
 	void publish_match();
 	/// @brief [interaction] The clock follows the current song's settings where they differ from what it follows:

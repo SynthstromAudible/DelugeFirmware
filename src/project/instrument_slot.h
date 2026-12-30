@@ -20,16 +20,12 @@
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
-#include "serialization/firmware_version.h"
-#include "serialization/schema/extras.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.serialization.version;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 
@@ -74,7 +70,7 @@ struct InstrumentCodec {
 	/// The instrument a sound element holds, its sync levels relative to @p tick_magnitude, read as @p firmware wrote
 	/// it (a file older than a rule's version is read by that rule).
 	plugin::StateHandle (*decode)(const serialization::Value& element, int32_t tick_magnitude,
-	                              const FirmwareVersion& firmware) = nullptr;
+	                              const serialization::version::FirmwareVersion& firmware) = nullptr;
 	/// Writes @p state's entries into @p element, in the order a sound element holds them, its sync levels relative to
 	/// @p tick_magnitude. The slot's routing is the model's, which it writes beside them.
 	void (*encode)(const plugin::StateHandle& state, serialization::Value& element, int32_t tick_magnitude) = nullptr;

@@ -1,11 +1,5 @@
-#include "serialization/schema/codec.h"
-#include "serialization/schema/json_writer.h"
-#include "serialization/schema/traversal.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "serialization/sink.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/schema/generator.h"
 #include "test_schemas.h"
@@ -17,6 +11,10 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.json;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using deluge::serialization::StringSink;
 using deluge::serialization::Value;

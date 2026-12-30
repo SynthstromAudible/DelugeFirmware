@@ -22,6 +22,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::plugin {
 
 /// @brief What a setting holds: one of an enum's names, an integer in a range, a bool, free text (a name), or a
@@ -691,7 +693,7 @@ inline constexpr DisplayMapping kLinearMapping{};
 /// @brief The text a file writes for stored value @p stored of @p row; the inverse of stored_value.
 /// @param row     The setting's row.
 /// @param stored  The stored value.
-/// @param scratch Where an Integer's digits are written; 12 characters hold any int32_t.
+/// @param scratch Where an Integer's digits are written; 11 characters hold any int32_t.
 /// @return The text (a Choice's word, "0"/"1", or the digits in @p scratch), or nullopt for a choice index the row
 ///         does not have, a Bool other than 0 or 1, a @p scratch too small, or a Text or Structured row.
 [[nodiscard]] inline std::optional<std::string_view> stored_text(const SettingInfo& row, int32_t stored,
@@ -706,9 +708,13 @@ inline constexpr DisplayMapping kLinearMapping{};
 		       : stored == 1 ? std::optional<std::string_view>{"1"}
 		                     : std::nullopt;
 	case SettingKind::Integer: {
-		const auto [end, error] = std::to_chars(scratch.data(), scratch.data() + scratch.size(), stored);
-		return error == std::errc{} ? std::optional<std::string_view>{std::string_view(scratch.data(), end)}
-		                            : std::nullopt;
+		std::array<char, 12> digits{};
+		const std::string_view text = base::text::format_int(digits, stored);
+		if (text.size() > scratch.size()) {
+			return std::nullopt;
+		}
+		std::ranges::copy(text, scratch.begin());
+		return std::string_view{scratch.data(), text.size()};
 	}
 	case SettingKind::Text:
 	case SettingKind::Structured:

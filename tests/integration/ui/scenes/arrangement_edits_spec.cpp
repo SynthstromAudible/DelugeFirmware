@@ -5,8 +5,6 @@
 #include "app/hosts.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
 #include "project/param_layers.h"
@@ -16,6 +14,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "support/arranger_rig.h"
+#include "support/pattern_card.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/root_kinds.h"
@@ -24,8 +23,13 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_writes.h"
+#include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/take_writes.h"
+#include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -69,7 +73,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 namespace ar = deluge::ui::test::arranger;
+namespace spec = deluge::ui::scenes::spec;
 using deluge::ui::scenes::bind::EditRefusal;
 using deluge::ui::scenes::bind::InstancePlace;
 
@@ -326,7 +333,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(empty.size()).to_equal(size_t{1});
 		if (empty.size() == 1) {
 			expect(empty[0].text).to_equal(std::string{
-			    deluge::l10n::get(deluge::l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION)});
+			    deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::EmptyClipInstancesCantBeMovedToTheSession)});
 		}
 		expect(said(EditRefusal::Overlaps).size()).to_equal(size_t{0});
 	});
@@ -425,6 +432,49 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		kept.push_back(40 * ar::bar());
 		kept.push_back(56 * ar::bar());
 		expect(positions(0)).to_equal(kept);
+	});
+
+	it("undoes a take whose made clip's row was written past what its step held", _ {
+		ArrangerRig rig;
+		Output& output = output_at(0);
+		auto& source = *static_cast<InstrumentClip*>(currentSong->clipForId(std::to_underlying(ar::session_clip(0))));
+		const std::vector<int32_t> was = positions(0);
+		const std::size_t clips_were = currentSong->live.clips.arrangement_only_clips.size();
+		actionLogger.deleteAllLogs();
+		Action* step = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			// The take's clip, made as the render makes one, with a row its repeats write in the take's frame
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &source);
+			expect(source.clone(stack, true)).to_equal(Error::NONE);
+			auto* take = static_cast<InstrumentClip*>(stack->getTimelineCounter());
+			take->setSection(255);
+			expect(deluge::channel::note_made_clip(*take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			                                       deluge::channel::MadeKind::TAKE))
+			    .to_equal(true);
+			deluge::channel::hand_in_made_clips(*currentSong);
+			(void)deluge::channel::begin_take_instance(output, *take, 40 * ar::bar(), ar::bar());
+			deluge::channel::commit_instance_copies(*currentSong);
+			spec::add_note(take, 60, 0, 12);
+			deluge::edits::record_take_writes(*currentSong, step, [&] {
+				spec::add_note(take, 60, 24, 12);
+				take->setLoopLength(2 * ar::bar());
+			});
+			// The render's writes since, which no frame holds: the frame's own note lengthened, as a held note is
+			if (NoteRow* row = take->getNoteRowForYNote(60); row != nullptr) {
+				if (Note* note = row->write_notes().try_get(row->notes().first_at_or_after(24))) {
+					note->length = 30;
+				}
+			}
+			take->setLoopLength(3 * ar::bar());
+			deluge::channel::end_take_instances(output);
+			deluge::channel::finish_take(*currentSong);
+			actionLogger.closeAction(ActionType::ARRANGEMENT_RECORD);
+		}
+		expect(undo()).to_equal(true);
+		expect(positions(0)).to_equal(was);
+		expect(currentSong->live.clips.arrangement_only_clips.size()).to_equal(clips_were);
 	});
 
 	it("undo of removing an instance and its clip brings both back", _ {

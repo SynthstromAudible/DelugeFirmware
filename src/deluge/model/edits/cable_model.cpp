@@ -15,9 +15,9 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::edits::cables {
 
@@ -27,29 +27,30 @@ using instruments::classic::CableDelta;
 using instruments::classic::CableRecords;
 using instruments::classic::CableSide;
 
-project::DocCable doc_of(const synth::CableRecord& record) {
+project::DocCable doc_of(const instruments::classic::patch::CableRecord& record) {
 	return {.depth = {static_cast<uint32_t>(PatchCableSet::getParamId(record.target, record.source))},
 	        .polarity = static_cast<uint8_t>(record.polarity)};
 }
 
-synth::CableRecord record_of(const project::DocCable& cable) {
-	synth::CableTarget target;
+instruments::classic::patch::CableRecord record_of(const project::DocCable& cable) {
+	instruments::classic::patch::CableTarget target;
 	PatchSource source;
 	PatchCableSet::dissectParamId(cable.depth.value, &target, &source);
-	return {source, target, static_cast<synth::CablePolarity>(cable.polarity)};
+	return {source, target, static_cast<instruments::classic::patch::CablePolarity>(cable.polarity)};
 }
 
 /// The depth lane's id of @p cable, as the depth store keys it.
-plugin::ParamId lane_id(const synth::CableRecord& cable) {
+plugin::ParamId lane_id(const instruments::classic::patch::CableRecord& cable) {
 	return bridge::cable_depth(cable.source, cable.target);
 }
 
-std::vector<project::DocCableDepth>::iterator lane_in(Store store, const synth::CableRecord& cable) {
+std::vector<project::DocCableDepth>::iterator lane_in(Store store,
+                                                      const instruments::classic::patch::CableRecord& cable) {
 	return std::ranges::find(store.depths, lane_id(cable), &project::DocCableDepth::depth);
 }
 
 /// Take @p cable's depth lane out of @p store (empty when it has none).
-project::DocAutoParam take_lane(Store store, const synth::CableRecord& cable) {
+project::DocAutoParam take_lane(Store store, const instruments::classic::patch::CableRecord& cable) {
 	project::DocAutoParam lane;
 	if (const auto found = lane_in(store, cable); found != store.depths.end()) {
 		lane = std::move(found->amount);
@@ -59,7 +60,7 @@ project::DocAutoParam take_lane(Store store, const synth::CableRecord& cable) {
 }
 
 /// Give @p cable the depth lane @p lane in @p store, replacing any it has.
-void put_lane(Store store, const synth::CableRecord& cable, project::DocAutoParam lane) {
+void put_lane(Store store, const instruments::classic::patch::CableRecord& cable, project::DocAutoParam lane) {
 	if (const auto found = lane_in(store, cable); found != store.depths.end()) {
 		found->amount = std::move(lane);
 		return;
@@ -68,13 +69,14 @@ void put_lane(Store store, const synth::CableRecord& cable, project::DocAutoPara
 }
 
 /// Finish @p delta from the store as the edit left it: the list after, and the edited cable's place in it.
-CableEdit finish(Store store, CableDelta delta, project::DocAutoParam lane = {}) {
+CableEdit finish(Store store, CableDelta delta) {
 	delta.records_after = records_of(store.cables);
-	const synth::CableRecord& edited = delta.op == CableDelta::Op::Remove ? delta.before : delta.after;
+	const instruments::classic::patch::CableRecord& edited =
+	    delta.op == CableDelta::Op::Remove ? delta.before : delta.after;
 	if (const std::optional<size_t> i = delta.records_after.find(edited.source, edited.target)) {
 		delta.index = static_cast<uint8_t>(*i);
 	}
-	return {std::move(delta), std::move(lane)};
+	return {std::move(delta)};
 }
 
 project::DocAutoParam empty_lane() {
@@ -107,7 +109,7 @@ std::span<const project::DocCable> list_at(::Song& song, const project::ParamAdd
 }
 
 std::optional<size_t> index_in(std::span<const project::DocCable> cables, PatchSource source,
-                               synth::CableTarget target) {
+                               instruments::classic::patch::CableTarget target) {
 	return records_of(cables).find(source, target);
 }
 
@@ -121,7 +123,7 @@ std::optional<size_t> index_of_depth(std::span<const project::DocCable> cables, 
 	return static_cast<size_t>(found - cables.begin());
 }
 
-std::optional<CableEdit> add(Store store, synth::CableRecord cable) {
+std::optional<CableEdit> add(Store store, instruments::classic::patch::CableRecord cable) {
 	std::optional<CableDelta> delta = instruments::classic::begin_add(records_of(store.cables), cable);
 	if (!delta) {
 		return std::nullopt;
@@ -140,16 +142,15 @@ std::optional<CableEdit> remove(Store store, size_t index) {
 	if (!delta) {
 		return std::nullopt;
 	}
-	project::DocAutoParam lane;
 	{
 		const project::EditGuard guard{project::ModelEdit::ParamStore};
-		lane = take_lane(store, delta->before);
+		(void)take_lane(store, delta->before);
 		store.cables.erase(store.cables.begin() + static_cast<std::ptrdiff_t>(index)); // in place
 	}
-	return finish(store, std::move(*delta), std::move(lane));
+	return finish(store, std::move(*delta));
 }
 
-std::optional<CableEdit> set_polarity(Store store, size_t index, synth::CablePolarity polarity) {
+std::optional<CableEdit> set_polarity(Store store, size_t index, instruments::classic::patch::CablePolarity polarity) {
 	std::optional<CableDelta> delta =
 	    instruments::classic::begin_set_polarity(records_of(store.cables), index, polarity);
 	if (!delta) {
@@ -162,7 +163,7 @@ std::optional<CableEdit> set_polarity(Store store, size_t index, synth::CablePol
 	return finish(store, std::move(*delta));
 }
 
-std::optional<CableEdit> reroute(Store store, size_t index, synth::CableTarget target) {
+std::optional<CableEdit> reroute(Store store, size_t index, instruments::classic::patch::CableTarget target) {
 	std::optional<CableDelta> delta = instruments::classic::begin_reroute(records_of(store.cables), index, target);
 	if (!delta) {
 		return std::nullopt;
@@ -176,11 +177,13 @@ std::optional<CableEdit> reroute(Store store, size_t index, synth::CableTarget t
 	return finish(store, std::move(*delta));
 }
 
-std::optional<CableEdit> ensure(Store store, PatchSource source, synth::CableTarget target) {
+std::optional<CableEdit> ensure(Store store, PatchSource source, instruments::classic::patch::CableTarget target) {
 	if (!instruments::classic::needs_cable(records_of(store.cables), source, target)) {
 		return std::nullopt;
 	}
-	return add(store, {source, target, static_cast<synth::CablePolarity>(PatchCable::getDefaultPolarity(source))});
+	return add(store,
+	           {source, target,
+	            static_cast<instruments::classic::patch::CablePolarity>(PatchCable::getDefaultPolarity(source))});
 }
 
 std::optional<CableEdit> settle(Store store, size_t index, bool holds_something, bool clip_active) {
@@ -188,47 +191,6 @@ std::optional<CableEdit> settle(Store store, size_t index, bool holds_something,
 		return std::nullopt;
 	}
 	return remove(store, index);
-}
-
-void apply(Store store, CableEdit& edit, TimeType time) {
-	const CableDelta& delta = edit.delta;
-	const CableSide side = time == AFTER ? CableSide::After : CableSide::Before;
-	const CableRecords& to = side == CableSide::After ? delta.records_after : delta.records_before;
-	// A rerouted cable changes identity across the edit, so its depth is carried from one identity to the other; an
-	// added or removed one takes its depth with it while it is out of the clip.
-	const synth::CableRecord& leaving = side == CableSide::After ? delta.before : delta.after;
-	const synth::CableRecord& arriving = side == CableSide::After ? delta.after : delta.before;
-	const bool carries = delta.op == CableDelta::Op::Reroute || !delta.present_at(side);
-	const bool restores =
-	    delta.op == CableDelta::Op::Reroute || (delta.present_at(side) && delta.op != CableDelta::Op::SetPolarity);
-	const CableRecords from = records_of(store.cables); // worked out before the render is held off
-	const project::EditGuard guard{project::ModelEdit::ParamStore};
-	if (carries) {
-		const synth::CableRecord& out = delta.op == CableDelta::Op::Reroute ? leaving : delta.cable();
-		if (lane_in(store, out) != store.depths.end()) {
-			edit.lane = take_lane(store, out);
-		}
-	}
-	// Every cable the list loses loses its lane; every cable it gains starts empty, unless it is the one coming back,
-	// whose lane moves back in (the next undo or redo takes it out again).
-	for (const synth::CableRecord& cable : from.records()) {
-		if (!to.find(cable.source, cable.target)) {
-			(void)take_lane(store, cable);
-		}
-	}
-	const synth::CableRecord& back = delta.op == CableDelta::Op::Reroute ? arriving : delta.cable();
-	for (const synth::CableRecord& cable : to.records()) {
-		if (from.find(cable.source, cable.target)) {
-			continue;
-		}
-		const bool returning = restores && cable.source == back.source && cable.target == back.target;
-		put_lane(store, cable, returning ? std::move(edit.lane) : empty_lane());
-	}
-	store.cables.clear(); // within the reserved capacity
-	store.cables.reserve(kMaxNumPatchCables);
-	for (const synth::CableRecord& cable : to.records()) {
-		store.cables.push_back(doc_of(cable));
-	}
 }
 
 Affected affected(const CableEdit& edit) {
@@ -265,7 +227,8 @@ std::optional<CableEdit> at_owner(::Song& song, const project::ParamAddress& own
 }
 } // namespace
 
-std::optional<CableEdit> add(::Song& song, const project::ParamAddress& owner, synth::CableRecord cable) {
+std::optional<CableEdit> add(::Song& song, const project::ParamAddress& owner,
+                             instruments::classic::patch::CableRecord cable) {
 	return at_owner(song, owner, [&](Store store) { return add(store, cable); });
 }
 
@@ -274,33 +237,23 @@ std::optional<CableEdit> remove(::Song& song, const project::ParamAddress& owner
 }
 
 std::optional<CableEdit> set_polarity(::Song& song, const project::ParamAddress& owner, size_t index,
-                                      synth::CablePolarity polarity) {
+                                      instruments::classic::patch::CablePolarity polarity) {
 	return at_owner(song, owner, [&](Store store) { return set_polarity(store, index, polarity); });
 }
 
 std::optional<CableEdit> reroute(::Song& song, const project::ParamAddress& owner, size_t index,
-                                 synth::CableTarget target) {
+                                 instruments::classic::patch::CableTarget target) {
 	return at_owner(song, owner, [&](Store store) { return reroute(store, index, target); });
 }
 
 std::optional<CableEdit> ensure(::Song& song, const project::ParamAddress& owner, PatchSource source,
-                                synth::CableTarget target) {
+                                instruments::classic::patch::CableTarget target) {
 	return at_owner(song, owner, [&](Store store) { return ensure(store, source, target); });
 }
 
 std::optional<CableEdit> settle(::Song& song, const project::ParamAddress& owner, size_t index, bool holds_something,
                                 bool clip_active) {
 	return at_owner(song, owner, [&](Store store) { return settle(store, index, holds_something, clip_active); });
-}
-
-void apply(::Song& song, const project::ParamAddress& owner, CableEdit& edit, TimeType time) {
-	if (const std::optional<Store> store = store_at(song, owner)) {
-		apply(*store, edit, time);
-		mark_changed(song, owner, edit);
-		// The consequences an undo or redo reverts after this one (a write to the cable's depth) resolve their lanes
-		// through the set: it follows now, not at the revert's publish
-		modulation::followStructureNow(song, project::OwnerKey::of(owner), modulation::StructureKind::Cables);
-	}
 }
 
 } // namespace deluge::edits::cables

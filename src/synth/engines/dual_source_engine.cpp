@@ -17,14 +17,14 @@
 
 #include "synth/engines/dual_source_engine.h"
 #include "synth/engines/block_controls.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
+#include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
+#include "synth/sources/backend.h"
 #include "synth/sources/interpolation_buffer_size.h"
-#include "synth/sources/source.h"
 #include "synth/sources/source_slot.h"
-#include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
@@ -32,6 +32,8 @@ import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.dsp.fixed.vca;
 import deluge.base.numeric.divide;
+import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -69,17 +71,19 @@ bool DualSourceEngine::render_noise(const EngineBlock& block, int32_t channels) 
 	return false;
 }
 
-std::array<dsp::UQ<32>, kMaxNumVoicesUnison> DualSourceEngine::capture_sync(const EngineBlock& block) {
-	std::array<dsp::UQ<32>, kMaxNumVoicesUnison> phases{};
+std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>
+DualSourceEngine::capture_sync(const EngineBlock& block) {
+	std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison> phases{};
 	for (int32_t u = 0; u < block.config->voicing.unison.count; u++) {
 		phases[u] = block.parts[u].slots[0].current_osc_phase();
 	}
 	return phases;
 }
 
-std::array<int32_t, kNumSources> DualSourceEngine::wave_index_increments(const EngineBlock& block) {
-	std::array<int32_t, kNumSources> increments{};
-	for (int32_t s = 0; s < kNumSources; s++) {
+std::array<int32_t, instruments::classic::types::kNumSources>
+DualSourceEngine::wave_index_increments(const EngineBlock& block) {
+	std::array<int32_t, instruments::classic::types::kNumSources> increments{};
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		increments[s] = base::numeric::divide_by_small(
 		    static_cast<int32_t>(block.dual().wave_index[s] - block.levels->wave_indexes_last_time[s]),
 		    block.num_samples);
@@ -87,8 +91,9 @@ std::array<int32_t, kNumSources> DualSourceEngine::wave_index_increments(const E
 	return increments;
 }
 
-void DualSourceEngine::store_levels(const EngineBlock& block, const std::array<dsp::Q<31>, kNumSources>* amplitudes) {
-	for (int32_t s = 0; s < kNumSources; s++) {
+void DualSourceEngine::store_levels(
+    const EngineBlock& block, const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>* amplitudes) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		if (amplitudes != nullptr) {
 			block.levels->amplitudes_last_time[s] = (*amplitudes)[s];
 		}
@@ -97,7 +102,7 @@ void DualSourceEngine::store_levels(const EngineBlock& block, const std::array<d
 }
 
 void DualSourceEngine::release(std::span<UnisonPart> parts, const ReleaseInfo& info, int32_t priority_rating) {
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		for (int32_t u = 0; u < info.num_unison; u++) {
 			parts[u].slots[s].release(info.osc_types[s], {.priority_rating = priority_rating});
 		}
@@ -109,7 +114,7 @@ bool DualSourceEngine::all_parts_inactive(const EngineBlock& block) {
 	if (cfg.noise_volume_contains_something) {
 		return false; // noise keeps the voice sounding
 	}
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		if (!cfg.source_ever_active[s]) {
 			continue;
 		}

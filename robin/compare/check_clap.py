@@ -9,7 +9,7 @@ from pathlib import Path
 import common
 from common import ROOT, need
 
-PLUGINS = ["deluge-float", "deluge-fx"]
+PLUGINS = ["deluge-modern", "deluge-fx"]
 # Libraries that CMake compiles and no plugin links.
 UNUSED = ["deluge_dsp_fp_fma"]
 

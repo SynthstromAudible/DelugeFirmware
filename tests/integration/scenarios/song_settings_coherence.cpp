@@ -382,7 +382,7 @@ std::string mappingIncoherence(::Song& song) {
 	if (std::string what = knobsIncoherence(song, {ControlsAddress::Kind::SONG, 0}); !what.empty()) {
 		return what;
 	}
-	for (::Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (::Output* first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (std::string what = outputMappingIncoherence(song, *output); !what.empty()) {
 				return what;

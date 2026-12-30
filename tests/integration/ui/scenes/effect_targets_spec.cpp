@@ -167,17 +167,17 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		const MenuContext kit = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, /*kit_global_fx=*/true);
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 		write(row, "sidechain/attack", 20);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 		write(kit, "sidechain/release", 20);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 		write(kit, "sidechain/syncLevel", 3);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 		write_notch(row);
 		write_notch(kit);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_false();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_false();
 	});
 });
 

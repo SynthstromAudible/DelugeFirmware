@@ -68,7 +68,7 @@ using bridge::unpatchedIndex;
 
 /// @brief The EQ's knobs, in effects::EqualizerParams order.
 /// @param set The owner's unpatched params.
-/// @param ids The owner's EQ ids (host::chains::kEqIds, instruments::classic::kEqIds).
+/// @param ids The owner's EQ ids (host::chains::kEqIds, instruments::classic::params::kEqIds).
 /// @return The knobs.
 [[nodiscard]] inline effects::EqualizerParams eqKnobs(const players::ParamReads& set,
                                                       const std::array<plugin::ParamId, 4>& ids) {
@@ -82,7 +82,7 @@ using bridge::unpatchedIndex;
 
 /// @brief The bitcrush's knobs, in effects::BitcrushParams order.
 /// @param set The owner's unpatched params.
-/// @param ids The owner's bitcrush ids (host::chains::kBitcrushIds, instruments::classic::kBitcrushIds).
+/// @param ids The owner's bitcrush ids (host::chains::kBitcrushIds, instruments::classic::params::kBitcrushIds).
 /// @return The knobs.
 [[nodiscard]] inline effects::BitcrushParams bitcrushKnobs(const players::ParamReads& set,
                                                            const std::array<plugin::ParamId, 2>& ids) {
