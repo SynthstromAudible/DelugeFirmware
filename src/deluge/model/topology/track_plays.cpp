@@ -18,6 +18,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
+#include "model/drum/gate_drum.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
@@ -32,16 +33,41 @@ namespace deluge::model {
 
 namespace {
 
+/// @brief The track @p output's record names as its source: an audio track's, resolved in @p song; null for any other.
+::Output* named_source(::Song& song, const ::Output& output) {
+	const project::DocOutput* record = output.doc();
+	if (output.type != OutputType::AUDIO || record == nullptr || !record->audio->recording_from_output_id) {
+		return nullptr;
+	}
+	return song.outputForId(*record->audio->recording_from_output_id);
+}
+
+/// @brief The source @p audio's record names, where the engine may record from it (AudioOutput::canRecordFrom, by the
+///        records' chain): not a MIDI or CV track, and no cycle back to @p audio nor a chain past kMaxRecordFromChain.
+::Output* recorded_source(::Song& song, const ::Output& audio) {
+	::Output* const source = named_source(song, audio);
+	if (source == nullptr || source->type == OutputType::MIDI_OUT || source->type == OutputType::CV) {
+		return nullptr;
+	}
+	const ::Output* link = source;
+	for (int32_t depth = 0; link != nullptr; ++depth) {
+		if (link == &audio || depth >= AudioOutput::kMaxRecordFromChain) {
+			return nullptr;
+		}
+		link = named_source(song, *link);
+	}
+	return source;
+}
+
 /// @brief Whether an audio track @p audio's record monitors @p output: it plays in a sampler or looper mode and
 ///        records from @p output.
-bool monitors(const ::Output& audio, const ::Output& output) {
+bool monitors(::Song& song, const ::Output& audio, const ::Output& output) {
 	const project::DocOutput* record = audio.doc();
-	if (audio.type != OutputType::AUDIO || &audio == &output || record == nullptr) {
+	if (audio.type != OutputType::AUDIO || record == nullptr) {
 		return false;
 	}
-	const project::AudioSettings& settings = *record->audio;
-	return static_cast<AudioOutputMode>(settings.audio_mode) != AudioOutputMode::player
-	       && settings.recording_from_output_id.has_value() && settings.recording_from_output_id == output.id();
+	return static_cast<AudioOutputMode>(record->audio->audio_mode) != AudioOutputMode::player
+	       && recorded_source(song, audio) == &output;
 }
 
 } // namespace
@@ -49,7 +75,7 @@ bool monitors(const ::Output& audio, const ::Output& output) {
 ArpeggiatorSettings new_row_arp(DrumType type) {
 	ArpeggiatorSettings arp;
 	if (type == DrumType::GATE) {
-		arp.numOctaves = 1; // GateDrum's
+		arp.numOctaves = kGateRowArpOctaves;
 	}
 	return arp;
 }
@@ -61,7 +87,7 @@ OutputPlays plays_from_records(::Song& song, const ::Output& output) {
 		return plays;
 	}
 	for (const ::Output* other = song.live.media.first_output; other != nullptr; other = other->next) {
-		if (monitors(*other, output)) {
+		if (monitors(song, *other, output)) {
 			plays.monitored = true;
 			break;
 		}
@@ -82,8 +108,7 @@ OutputPlays plays_from_records(::Song& song, const ::Output& output) {
 		const project::AudioSettings& audio = *record->audio;
 		plays.input_channel = static_cast<AudioInputChannel>(audio.input_channel);
 		plays.audio_mode = audio.audio_mode;
-		plays.recording_from =
-		    audio.recording_from_output_id ? song.outputForId(*audio.recording_from_output_id) : nullptr;
+		plays.recording_from = recorded_source(song, output);
 		break;
 	}
 	default:

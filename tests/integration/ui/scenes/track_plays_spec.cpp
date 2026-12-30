@@ -104,6 +104,10 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		expect(std::tuple{plays_from_records(*f.song, *f.instrument).monitored,
 		                  plays_from_engine(*f.instrument).monitored})
 		    .to_equal(std::tuple{true, false});
+		first->setMode(AudioOutputMode::player); // the scene ends with no track monitoring the synth
+		expect(std::tuple{plays_from_records(*f.song, *f.instrument).monitored,
+		                  plays_from_engine(*f.instrument).monitored})
+		    .to_equal(std::tuple{false, false});
 	});
 
 	it("audits a song with no mismatch on the fixtures", _ {
@@ -131,6 +135,35 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		expect(mismatches(*f.song))
 		    .to_equal(std::vector<std::string>{std::format("drum {}:arp.num_octaves", gate->id().value_or(0))});
 		gate->arpSettings.numOctaves = 1;
+	});
+
+	it("reports a listed track or kit row with no record", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		f.instrument->unbindModel();
+		gate->unbindModel();
+		const std::vector<std::string> found = mismatches(*f.song);
+		f.instrument->bindModel(f.song->project);
+		gate->bindModel(f.song->project);
+		expect(found).to_equal(std::vector<std::string>{std::format("output {}:record", f.instrument->id().value_or(0)),
+		                                                std::format("drum {}:record", gate->id().value_or(0))});
+	});
+
+	it("builds no source the engine refuses", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		AudioOutput* first = f.song->createNewAudioOutput();
+		AudioOutput* second = f.song->createNewAudioOutput();
+		first->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+		first->setOutputRecordingFrom(second);
+		second->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+		second->writeDoc()->audio.write().recording_from_output_id = first->id(); // a cycle, as a bad file holds
+		second->takeUpSource(*f.song);
+		const deluge::model::OutputPlays built = plays_from_records(*f.song, *second);
+		second->writeDoc()->audio.write().recording_from_output_id = std::nullopt;
+		first->setOutputRecordingFrom(nullptr);
+		expect(std::tuple{built.recording_from, plays_from_engine(*second).recording_from})
+		    .to_equal(std::tuple{static_cast<Output*>(nullptr), static_cast<Output*>(nullptr)});
 	});
 });
 // clang-format on

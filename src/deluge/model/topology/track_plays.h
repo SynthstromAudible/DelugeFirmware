@@ -31,15 +31,20 @@ namespace deluge::model {
 /// @brief What the render plays from one track: the values its MIDI, CV and audio paths and its monitoring read. A
 ///        value a track's type does not play keeps its default.
 struct OutputPlays {
-	bool monitored{false}; ///< An audio track renders this one, so the song does not (Output::shouldRenderInSong).
-	int32_t channel{0};    ///< A MIDI or CV track's channel.
-	bool collapse_aftertouch{false};                           ///< A MIDI track's.
-	bool collapse_mpe{true};                                   ///< A MIDI track's.
-	uint8_t output_mpe_y{CC_EXTERNAL_MPE_Y};                   ///< A MIDI track's MPE Y CC.
-	project::CvPlayModes cv{};                                 ///< A CV track's CV outputs and gates.
+	/// An audio track renders this one, so the song does not (Output::shouldRenderInSong). The records' rule: while any
+	/// listed audio track in a sampler or looper mode records it. The engine's claim is the last claimant's, so two
+	/// such tracks on one source, the claimant letting go, differ (accepted; W6a-ii plays the records' rule).
+	bool monitored{false};
+	int32_t channel{0};                      ///< A MIDI or CV track's channel.
+	bool collapse_aftertouch{false};         ///< A MIDI track's.
+	bool collapse_mpe{true};                 ///< A MIDI track's.
+	uint8_t output_mpe_y{CC_EXTERNAL_MPE_Y}; ///< A MIDI track's MPE Y CC.
+	/// A CV track's CV outputs and gates. The engine reads only the second CV's mode (cv[1]); the rest follows the
+	/// channel by the one rule both sides use (project::cv_channel_modes).
+	project::CvPlayModes cv{};
 	AudioInputChannel input_channel{AudioInputChannel::UNSET}; ///< An audio track's input.
 	uint8_t audio_mode{0};                                     ///< An audio track's AudioOutputMode.
-	const ::Output* recording_from{nullptr};                   ///< The track an audio track records from.
+	::Output* recording_from{nullptr}; ///< The track an audio track records from, where the engine may record from it.
 
 	bool operator==(const OutputPlays&) const = default;
 };
@@ -48,6 +53,8 @@ struct OutputPlays {
 struct DrumPlays {
 	uint8_t channel{0}; ///< A MIDI or gate row's.
 	uint8_t note{0};    ///< A MIDI row's.
+	/// The arp's settings. A sound row's host values are not what it plays (its arp values are its ArpParamSet's):
+	/// they hold the defaults here and in the engine alike.
 	ArpSettings arp;
 
 	bool operator==(const DrumPlays&) const = default;
@@ -64,7 +71,9 @@ struct DrumPlays {
 /// @param drum A kit row bound to its record.
 [[nodiscard]] DrumPlays plays_from_records(const ::Drum& drum);
 
-/// @brief [interaction] The arp a new kit row of @p type plays before anything is written to it.
+/// @brief [interaction] The arp a new kit row of @p type plays before anything is written to it: the arp its type
+///        constructs (a gate row's kGateRowArpOctaves), whose sync level follows the song being loaded, else the
+///        current song (the ArpeggiatorSettings constructor).
 [[nodiscard]] ArpeggiatorSettings new_row_arp(DrumType type);
 
 #ifdef DELUGE_HOST
@@ -80,7 +89,7 @@ struct PlaysMismatch {
 };
 
 /// @brief Every value of @p song's listed tracks, and of their kits' rows, that the records would play otherwise
-///        than the engine does.
+///        than the engine does. A listed track or row with no record is one: "<owner>:record".
 [[nodiscard]] std::vector<PlaysMismatch> audit_plays(::Song& song);
 #endif
 

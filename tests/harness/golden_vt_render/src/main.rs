@@ -924,12 +924,16 @@ fn hard_exit(mut code: i32) -> ! {
         }
     }
     // What the render plays from each track and kit row, built from the song's records, against the engine
-    // (`model/topology/track_plays.h`): a value the records would play otherwise fails an otherwise passing run (exit
-    // 3, as above).
-    // SAFETY: a host C-ABI call on the app loop, the song loaded; the scene name is a NUL-terminated literal.
-    let plays_mismatches = unsafe { deluge_plays_record_audit(c"render-song".as_ptr()) };
-    if plays_mismatches != 0 && code == 0 {
-        code = 3;
+    // (`model/topology/track_plays.h`), audited only on an otherwise passing run, which ends between operations: a
+    // value the records would play otherwise fails it (exit 3, as above). The line names the run's scenario.
+    if code == 0 {
+        let scenario = std::ffi::CString::new(std::env::var("GOLDEN_SCENARIO").unwrap_or_default())
+            .unwrap_or_default();
+        // SAFETY: a host C-ABI call on the app loop; the scenario name is a NUL-terminated string that outlives it.
+        let plays_mismatches = unsafe { deluge_plays_record_audit(scenario.as_ptr()) };
+        if plays_mismatches != 0 {
+            code = 3;
+        }
     }
     // Objects retired while the published topology snapshot still named them: one could be freed before the snapshot
     // (exit 3, as above).

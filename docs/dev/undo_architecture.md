@@ -221,8 +221,10 @@ events become writes to the note records, and an undo applies a transaction's in
       record holds its arp: a decoded row's from its element (a new row's where it holds none), a row joining the song
       seeded from the arp its type constructs (`Song::adoptDrum`). An audio track monitors its source while it records
       it in a sampler or looper mode; the records say a source is monitored while any track does. A host audit
-      (`audit_plays`) checks the records against the engine after every scene and every render-song run
-      (`PLAYS-RECORD-AUDIT`): a value they would play otherwise fails it. The render still reads the engine; W6a-ii
+      (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
+      passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
+      play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
+      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
       moves it onto the records.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's

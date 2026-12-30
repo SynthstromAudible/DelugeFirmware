@@ -117,24 +117,27 @@ DrumPlays plays_from_engine(::Drum& drum) {
 std::vector<PlaysMismatch> audit_plays(::Song& song) {
 	std::vector<PlaysMismatch> mismatches;
 	for (::Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		if (output->doc() == nullptr) {
-			continue;
-		}
 		const std::string owner = std::format("output {}", output->id().value_or(0));
-		each_output_value(plays_from_records(song, *output), plays_from_engine(*output),
-		                  [&](std::string_view field, bool same) {
-			                  if (!same) {
-				                  mismatches.push_back({owner, std::string{field}});
-			                  }
-		                  });
+		if (output->doc() == nullptr) {
+			mismatches.push_back({owner, "record"}); // the render would play the defaults
+		}
+		else {
+			each_output_value(plays_from_records(song, *output), plays_from_engine(*output),
+			                  [&](std::string_view field, bool same) {
+				                  if (!same) {
+					                  mismatches.push_back({owner, std::string{field}});
+				                  }
+			                  });
+		}
 		if (output->type != OutputType::KIT) {
 			continue;
 		}
 		for (::Drum* drum : static_cast<::Kit*>(output)->drums()) {
+			const std::string row = std::format("drum {}", drum->id().value_or(0));
 			if (drum->doc() == nullptr) {
+				mismatches.push_back({row, "record"});
 				continue;
 			}
-			const std::string row = std::format("drum {}", drum->id().value_or(0));
 			each_drum_value(plays_from_records(*drum), plays_from_engine(*drum),
 			                [&](std::string_view field, bool same) {
 				                if (!same) {
