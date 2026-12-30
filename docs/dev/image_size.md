@@ -335,7 +335,9 @@ and a sample pool; everything else runs or lives in SDRAM.
 - **The check.** `tools/check_placement.py` runs in the build's staging. It walks direct calls (and lld's long-branch
   thunks) from the boot's code before SDRAM is restarted, the audio and streaming tiers' tasks and every interrupt handler, and
   fails when one reaches SDRAM code. It cannot see an indirect call; for those it reports every SRAM vtable with an
-  entry in SDRAM code, against an allowlist of UI-tier classes. Findings present when it landed are listed with their
+  entry in SDRAM code, against an allowlist of UI-tier classes. The hot walk also follows the entries of every SRAM
+  vtable whose address a hot function loads, so an object the hot path builds keeps its virtuals' callees in SRAM; an
+  object built elsewhere and handed to the render is still invisible to it (the allowlist's job). Findings present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
   fails the build. `--report-hot` prints the size of the code the hot roots reach, by library.
 - **A file the render and the interaction tier share is split by tier.** The check walks direct calls only, so a
