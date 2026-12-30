@@ -2,7 +2,7 @@
 /// @brief A wavetable's drawing frames: six evenly spaced frames, each resampled to 128 points, handed over with a
 ///        version that moves on each fill.
 
-#include "instruments/classic/audio/engines/drawing/frame_cache.h"
+import deluge.instruments.classic.drawing;
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,7 @@
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 
-namespace drawing = deluge::synth::drawing;
+namespace drawing = deluge::instruments::classic::drawing;
 
 namespace {
 

@@ -66,42 +66,30 @@ public:
 		std::visit([&](auto& shape) { shape.set_increment(increment); }, shape_);
 	}
 
-	[[nodiscard]] constexpr std::optional<dsp::UQ<32>> current_phase() const override { return phase(); }
-	constexpr void advance_phase(dsp::UQ<32> delta) override { seek(add_wrap(phase(), delta)); }
+	[[nodiscard]] std::optional<dsp::UQ<32>> current_phase() const override;
+	void advance_phase(dsp::UQ<32> delta) override;
 
 	/// Jump the phase (e.g. a skipped source still advances, or an external reseed). Leaves the increment.
 	constexpr void seek(dsp::UQ<32> phase) {
 		std::visit([&](auto& shape) { shape.seek(phase); }, shape_);
 	}
 
-	constexpr void render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
-	                            std::span<dsp::Q<31>> scratch) {
-		// The engine owns its phase across blocks. The shape advances/seeks its phasor only meaningfully on a real
-		// hard-sync block (where it lands on the synced phase); otherwise we advance the original-domain phase by
-		// the block length here — exactly the legacy "phase += increment * numSamples, real-sync overrides" rule.
-		const dsp::UQ<32> start = phase();
-		const dsp::UQ<32> inc = increment();
-		std::visit([&](auto& shape) { shape.render_block(controls, output, scratch); }, shape_);
-		if (!controls.sync) {
-			seek(dsp::advanced(start, inc, static_cast<uint32_t>(output.size())));
-		}
-	}
+	/// Renders one block into @p output, VCA per @p controls, and advances the phase by the block (a real hard-sync
+	/// block leaves the phase where the shape's sync put it). Defined in the tier's ARM unit, as are this class's other
+	/// render members: the drawing data renders a cycle through them from the Thumb glue, and an inline body there
+	/// would give the link a Thumb copy to keep.
+	void render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 
 	/// Render one block into @p output (sets the per-block pitch first), VCA per @p controls. The public
 	/// block-render API used by @ref RingModEngine (raw render) and by @ref renderOscBlock. The engine owns its
 	/// phase across blocks.
-	constexpr void render_into(const backend::BlockControls& controls, dsp::UQ<32> phase_increment,
-	                           std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
-		set_increment(phase_increment);
-		render_block(controls, output, scratch);
-	}
+	void render_into(const backend::BlockControls& controls, dsp::UQ<32> phase_increment, std::span<dsp::Q<31>> output,
+	                 std::span<dsp::Q<31>> scratch);
 
 protected:
-	constexpr void render_osc_block(const backend::BlockControls& controls, const backend::SourceBlock& block,
-	                                std::span<dsp::Q<31>> out) override {
-		render_into(controls, block.phase_increment, out,
-		            std::span<dsp::Q<31>>{block.sync_scratch, static_cast<size_t>(block.num_samples)});
-	}
+	void render_osc_block(const backend::BlockControls& controls, const backend::SourceBlock& block,
+	                      std::span<dsp::Q<31>> out) override;
 
 private:
 	using Shape = std::variant<synth::va_shape::Sine, synth::va_shape::Triangle, synth::va_shape::Square,

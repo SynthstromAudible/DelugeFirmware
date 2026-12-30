@@ -271,6 +271,11 @@ may_include = [
     "synth/voice.cppm",
     # the numbers its records write as text
     "base/text/",
+    # the drawing data: the source contract's shapes and the DX7 operators it draws, and the legacy param numbering
+    # its engine-view records index by (classic's rewrites name params by typed ids)
+    "synth/source.cppm",
+    "dsp/fixed/dx7.cppm",
+    "modulation/params/param.h",
 ]
 
 # The rows of the runtime's param collections, by kind and index: the instrument's public params and the global
@@ -909,8 +914,8 @@ memory = "sdram"
 reason = "drawing data, computed on the UI task"
 
 [[placement]]
-path = "src/instruments/classic/audio/engines/drawing"
-namespace = "deluge::synth::drawing"
+path = "src/instruments/classic/drawing"
+namespace = "deluge::instruments::classic::drawing"
 memory = "sdram"
 reason = "drawing data, computed on the UI task"
 

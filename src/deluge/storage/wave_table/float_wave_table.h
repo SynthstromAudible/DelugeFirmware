@@ -81,7 +81,7 @@ public:
 
 private:
 	/// @brief [interaction] Hands the loaded table's drawing frames to its frame cache
-	/// (instruments/classic/audio/engines/drawing).
+	/// (instruments/classic/drawing).
 	void cache_drawing_frames();
 
 	FloatTable table_;

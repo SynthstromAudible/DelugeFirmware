@@ -50,4 +50,37 @@ VirtualAnalogSource::VirtualAnalogSource(synth::va_shape::Wave wave, deluge::dsp
     : shape_{make_shape(wave, seed)} {
 }
 
+std::optional<dsp::UQ<32>> VirtualAnalogSource::current_phase() const {
+	return phase();
+}
+
+void VirtualAnalogSource::advance_phase(dsp::UQ<32> delta) {
+	seek(add_wrap(phase(), delta));
+}
+
+void VirtualAnalogSource::render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+                                       std::span<dsp::Q<31>> scratch) {
+	// The engine owns its phase across blocks. The shape advances/seeks its phasor only meaningfully on a real
+	// hard-sync block (where it lands on the synced phase); otherwise we advance the original-domain phase by
+	// the block length here — exactly the legacy "phase += increment * numSamples, real-sync overrides" rule.
+	const dsp::UQ<32> start = phase();
+	const dsp::UQ<32> inc = increment();
+	std::visit([&](auto& shape) { shape.render_block(controls, output, scratch); }, shape_);
+	if (!controls.sync) {
+		seek(dsp::advanced(start, inc, static_cast<uint32_t>(output.size())));
+	}
+}
+
+void VirtualAnalogSource::render_into(const backend::BlockControls& controls, dsp::UQ<32> phase_increment,
+                                      std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+	set_increment(phase_increment);
+	render_block(controls, output, scratch);
+}
+
+void VirtualAnalogSource::render_osc_block(const backend::BlockControls& controls, const backend::SourceBlock& block,
+                                           std::span<dsp::Q<31>> out) {
+	render_into(controls, block.phase_increment, out,
+	            std::span<dsp::Q<31>>{block.sync_scratch, static_cast<size_t>(block.num_samples)});
+}
+
 } // namespace deluge::instruments::classic::audio::sources

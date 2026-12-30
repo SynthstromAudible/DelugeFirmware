@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-
 /// @file
 /// @brief A wavetable's drawing frames: six frames evenly spaced through the table, each resampled to 128 points,
 /// made where the table is built (the interaction tier) and read by the UI. The UI never reads a table itself.
-namespace deluge::synth::drawing {
+export module deluge.instruments.classic.drawing:frame_cache;
+
+import std.compat;
+
+export namespace deluge::instruments::classic::drawing {
 
 /// @brief A table's six drawing frames and how many times they have been filled.
 struct FrameCache {
@@ -47,4 +47,4 @@ void cache_frames(std::span<const int16_t> table, uint32_t frame_count, uint32_t
 /// not find its frames.
 void drop_frames(const void* table);
 
-} // namespace deluge::synth::drawing
+} // namespace deluge::instruments::classic::drawing

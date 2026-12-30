@@ -57,7 +57,7 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/codec.h"
-#include "instruments/classic/audio/engines/drawing/classic_drawing.h"
+import deluge.instruments.classic.drawing;
 #include "instruments/classic/audio/matrix/evaluator.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
 #include "instruments/classic/audio/matrix/matrix_fixed.h"
@@ -3274,7 +3274,8 @@ void Sound::fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundV
 		for (size_t v = first; v < voices.size(); ++v) {
 			oldest_first[v - first] = voices[v]->kernel.sample_play_fraction();
 		}
-		deluge::synth::drawing::newest_first(std::span<const float>{oldest_first.data(), voices.size() - first},
-		                                     std::span<float, kPositions>{record.extra.data(), kPositions});
+		deluge::instruments::classic::drawing::newest_first(
+		    std::span<const float>{oldest_first.data(), voices.size() - first},
+		    std::span<float, kPositions>{record.extra.data(), kPositions});
 	}
 }

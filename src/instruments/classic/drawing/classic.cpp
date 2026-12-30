@@ -15,24 +15,26 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/engines/drawing/classic_drawing.h"
+module;
 
-import deluge.instruments.classic.audio.controls;
-import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h"
-import deluge.instruments.classic.audio.sources;
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
+
+module deluge.instruments.classic.drawing;
 
 import std.compat;
 import deluge.base.numeric.fixed_point;
 import deluge.dsp.core;
 import deluge.dsp.fixed.dx7;
-import deluge.synth.source;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.types;
+import deluge.synth.source;
 
-namespace deluge::synth::drawing {
+namespace deluge::instruments::classic::drawing {
 
 namespace {
 
@@ -52,7 +54,7 @@ int32_t word_of(std::span<const float> params, std::size_t id, int32_t otherwise
 
 /// Whether @p type has a cycle the drawing renders.
 bool drawn(instruments::classic::types::OscType type) {
-	return va_shape::is_virtual_analog(type) || type == instruments::classic::types::OscType::Supersaw;
+	return synth::va_shape::is_virtual_analog(type) || type == instruments::classic::types::OscType::Supersaw;
 }
 
 /// @p type 's raw cycle at @p pulse_width, @p n samples long, handed to @p each a piece at a time as floats about
@@ -64,14 +66,12 @@ void render(instruments::classic::types::OscType type, uint32_t pulse_width, std
 	// Words in, as the sources take them: one cycle in n samples is 2^32 / n a sample, and the wave's zero-crossing
 	// phase is the slot's word (initial_phase_for_zero)
 	const auto increment = dsp::UQ<32>::from_raw(static_cast<uint32_t>(0x1p32 / static_cast<double>(n)));
-	const auto start = dsp::UQ<32>::from_raw(va_shape::initial_phase_for_zero(wave));
-	instruments::classic::audio::sources::VirtualAnalogSource source{va_shape::wave_for(wave),
-	                                                                 dsp::Phasor{start, increment}};
+	const auto start = dsp::UQ<32>::from_raw(synth::va_shape::initial_phase_for_zero(wave));
+	audio::sources::VirtualAnalogSource source{synth::va_shape::wave_for(wave), dsp::Phasor{start, increment}};
 	// The ring-mod engine's raw render: no amplitude, no sync, no retrigger
-	const instruments::classic::audio::backend::BlockControls controls =
-	    instruments::classic::audio::controls::make_block_controls(dsp::Q<31>{}, dsp::Q<31>{}, pulse_width,
-		                                                           /*apply_amplitude=*/false, /*do_osc_sync=*/false,
-		                                                           dsp::UQ<32>{}, dsp::UQ<32>{}, 0, 0);
+	const audio::backend::BlockControls controls = audio::controls::make_block_controls(
+	    dsp::Q<31>{}, dsp::Q<31>{}, pulse_width,
+	    /*apply_amplitude=*/false, /*do_osc_sync=*/false, dsp::UQ<32>{}, dsp::UQ<32>{}, 0, 0);
 	std::array<dsp::Q<31>, kChunk> block{};
 	std::array<dsp::Q<31>, kChunk> scratch{};
 	std::array<float, kChunk> piece{};
@@ -103,7 +103,7 @@ void scale_to_one(std::span<float> out) {
 
 /// Source @p source 's pulse width from its phase-width param.
 uint32_t pulse_width_of(std::span<const float> params, uint8_t source) {
-	return instruments::classic::audio::controls::pulse_width_from(
+	return audio::controls::pulse_width_from(
 	    word_of(params, params::LOCAL_OSC_A_PHASE_WIDTH + std::min<std::size_t>(source, 1)));
 }
 
@@ -233,4 +233,4 @@ float table_position(std::span<const float> params, uint8_t source) {
 	return std::clamp((word * 0x1p-32F) + 0.5F, 0.0F, 1.0F);
 }
 
-} // namespace deluge::synth::drawing
+} // namespace deluge::instruments::classic::drawing

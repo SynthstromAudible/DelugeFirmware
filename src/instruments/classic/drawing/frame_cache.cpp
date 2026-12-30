@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/engines/drawing/frame_cache.h"
+module deluge.instruments.classic.drawing;
 
 import std.compat;
 
-namespace deluge::synth::drawing {
+namespace deluge::instruments::classic::drawing {
 
 namespace {
 
@@ -95,4 +95,4 @@ void drop_frames(const void* table) {
 	std::erase_if(caches(), [table](const auto& entry) { return entry.first == table; });
 }
 
-} // namespace deluge::synth::drawing
+} // namespace deluge::instruments::classic::drawing

@@ -1,8 +1,7 @@
 #include "gui/ui/shell_host/engine_view.h"
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/engines/drawing/classic_drawing.h"
-#include "instruments/classic/audio/engines/drawing/frame_cache.h"
+import deluge.instruments.classic.drawing;
 #include "io/midi/mapping_index_stale.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -30,7 +29,7 @@ using deluge::plugin::EngineView;
 using deluge::ui::scenes::bind::DrawingRequest;
 using deluge::ui::scenes::bind::EngineDrawing;
 using deluge::ui::scenes::bind::EngineLive;
-namespace classic = deluge::synth::drawing;
+namespace classic = deluge::instruments::classic::drawing;
 namespace modern = deluge::instruments::modern::drawing;
 
 /// The synth @p owner names in the current song; null when gone (or not a synth: kit drums are not watched yet).

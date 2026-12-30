@@ -15,20 +15,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
 
-import std.compat;
-import deluge.instruments.classic.types;
-
 /// @file
 /// @brief The classic engines' drawing data: a source's cycle, ring mod's product, and the FM and DX7 operator boxes.
 /// Pure, on the UI task, into the caller's buffers; `params` is the engine-view record's: the matrix's values by
 /// local param id, as floats.
-namespace deluge::synth::drawing {
+export module deluge.instruments.classic.drawing:classic;
+
+import std.compat;
+import deluge.instruments.classic.types;
+
+export namespace deluge::instruments::classic::drawing {
 
 /// @brief One operator box: its level and whether it is heard.
 struct OpBoxLevel {
@@ -90,4 +92,4 @@ inline void newest_first(std::span<const float> oldest_first, std::span<float, 8
 	}
 }
 
-} // namespace deluge::synth::drawing
+} // namespace deluge::instruments::classic::drawing

@@ -13,12 +13,6 @@ if(_modules)
   target_sources(deluge_instruments_classic_audio PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR}
                  FILES ${_modules})
 endif()
-# The UI tier's drawing data stands outside the unity batches: in one it shifts the batches after it and is linked
-# into whatever needs a batch-mate (a spec that reaches the drawing data then pulls in the live input and its allocator
-# seam).
-set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/engines/drawing/classic_drawing.cpp
-                            ${CMAKE_CURRENT_LIST_DIR}/engines/drawing/frame_cache.cpp
-                            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 deluge_library_target(deluge_instruments_classic_audio ARM)
 target_include_directories(deluge_instruments_classic_audio PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../../..)
 target_include_directories(deluge_instruments_classic_audio PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../../deluge)

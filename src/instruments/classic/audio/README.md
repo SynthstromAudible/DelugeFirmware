@@ -8,8 +8,7 @@ It is private to the instrument: the host and the UI reach it through the instru
   (`backend.h`), and the ports through which they read the outside world (sample playback, audio input, DX7 voice).
 - `engines/` — a voice's timbre generators over its unison parts: subtractive, FM, ring modulation, dual-source, the
   slot and DX7 engines, the engine table and set, and what the voice derives for an engine each block (its controls,
-  block controls, source levels, pitch). `engines/drawing/` is the data the engine views draw, computed on the UI task
-  and placed in SDRAM.
+  block controls, source levels, pitch).
 - `voice/` — the voice kernel, its inputs, the param view it reads, unison and its parts, the sound's config and the
   block values.
 - `matrix/` — the modulation matrix: its descriptors, the compiler and the evaluator.

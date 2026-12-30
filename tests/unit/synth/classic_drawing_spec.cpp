@@ -1,4 +1,4 @@
-#include "instruments/classic/audio/engines/drawing/classic_drawing.h"
+import deluge.instruments.classic.drawing;
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
@@ -14,9 +14,8 @@
 
 import deluge.instruments.classic.types;
 
-using namespace deluge::synth;
-
 using namespace deluge::instruments::classic::types;
+namespace drawing = deluge::instruments::classic::drawing;
 namespace params = deluge::modulation::params;
 
 namespace {

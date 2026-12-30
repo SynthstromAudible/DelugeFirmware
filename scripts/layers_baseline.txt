@@ -37,8 +37,8 @@ src/host/chains	library-readme	0
 src/host/midi	library-readme	0
 src/host/params	library-readme	0
 src/instruments/classic	library-readme	0
-src/instruments/classic/audio/engines/drawing/classic_drawing.cpp	no-legacy-param-numbering	1
-src/instruments/classic/audio/engines/drawing/classic_drawing.h	no-legacy-param-numbering	1
+src/instruments/classic/drawing/classic.cpp	no-legacy-param-numbering	1
+src/instruments/classic/drawing/classic.cppm	no-legacy-param-numbering	1
 src/instruments/classic/audio/matrix/compiler.cpp	no-legacy-param-numbering	1
 src/instruments/classic/audio/matrix/descriptors.h	no-legacy-param-numbering	1
 src/instruments/classic/audio/matrix/evaluator.cpp	no-legacy-param-numbering	1
