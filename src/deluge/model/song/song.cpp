@@ -288,6 +288,7 @@ Song::Song() {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
+	live.followers.follow_on(*this, live.feed);
 	deluge::bridge::install_lane_access(*this);
 	deluge::bridge::install_row_access(*this);
 	deluge::model::install_row_publishing(*this);

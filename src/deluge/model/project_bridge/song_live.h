@@ -2,6 +2,7 @@
 
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/unlisted_clips.h"
+#include "model/edits/record_followers.h"
 #include "model/fx/master_channel.h"
 #include "model/fx/song_stutter.h"
 #include "model/instrument/kit_reconciler.h"
@@ -13,6 +14,7 @@
 #include "modulation/params/param.h"
 
 import std.compat;
+import deluge.project.change_feed;
 
 /// @brief The parts of a song the engine holds as live objects, beside its model (`::Song::project`), until later
 /// work turns them into model data.
@@ -42,4 +44,8 @@ struct SongLive {
 	deluge::model::ClipStagePending clip_stage;
 	/// The instrument clips' rows as published to the render, and the clips whose rows changed since.
 	deluge::model::RowPublishing rows;
+	/// The song's record changes, delivered to the engine's followers (each committed write, undo and redo).
+	deluge::project::ChangeFeed feed;
+	/// What of the engine follows the records the feed delivers. Declared after the feed it is set on.
+	deluge::edits::RecordFollowers followers;
 };
