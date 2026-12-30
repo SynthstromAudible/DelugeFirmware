@@ -100,16 +100,37 @@ uint32_t render_row_list_reads() noexcept;
 ///        notes its site); null for none.
 void set_row_read_hook(void (*hook)()) noexcept;
 
-/// @brief [task] Marks the render's row-record reads made in its lifetime as deliberate: a check holding the render's
-///        tables to the model, or a spec probing the fault. They count in render_row_reads(), not in
-///        render_row_read_faults(), and run no hook; a reach into a row list counts in render_row_list_reads(), not
-///        in render_row_list_read_faults().
+/// @brief [task] [audio] Notes a read of the song's settings record, faulted when the caller is on the render tier: the
+///        render reads the settings only as the song published them (model/song/settings_publication.h). Outside a
+///        RenderReadProbe the fault runs the settings-read hook, and an ALPHA_OR_BETA_VERSION device image fails on it
+///        (E492); every image reads the published settings instead.
+/// @return Whether the read is a fault, so the caller reads the published settings instead (the record where the song
+///         has published none); a read probed for the model reads the model.
+[[nodiscard]] bool note_settings_record_read();
+
+/// @brief [task] The render's reads of the song's settings record since boot outside any RenderReadProbe: each is a
+///        fault.
+/// @return The count.
+uint32_t render_settings_read_faults();
+
+/// @brief [task] The render's reads of the song's settings record since boot, probed ones included.
+/// @return The count.
+uint32_t render_settings_reads();
+
+/// @brief [task] Has @p hook run at each render read of the song's settings record outside a RenderReadProbe (the
+///        scene audit notes its site); null for none.
+void set_settings_read_hook(void (*hook)()) noexcept;
+
+/// @brief [task] Marks the render's row-record and settings-record reads made in its lifetime as deliberate: a check
+///        holding the render's tables to the model, or a spec probing the fault. They count in render_row_reads()
+///        (render_settings_reads()), not in render_row_read_faults() (render_settings_read_faults()), and run no hook;
+///        a reach into a row list counts in render_row_list_reads(), not in render_row_list_read_faults().
 class RenderReadProbe {
 public:
 	/// What a probed read reads.
 	enum class Reads : uint8_t {
 		Model,     ///< the model's record, as a check holding the render to the model needs
-		Published, ///< what a faulted read reads: the published row
+		Published, ///< what a faulted read reads: the published row, or the published settings
 	};
 	explicit RenderReadProbe(Reads reads = Reads::Model);
 	~RenderReadProbe();
@@ -132,6 +153,47 @@ void note_model_allocation();
 /// @return The count.
 uint32_t render_model_allocations();
 
+/// The render's reads of the model that later waves move onto what is published (W2: clip views; W3: the track
+/// table's outputs and clip lists), since boot: their starting figures, which those waves gate at zero.
+struct RenderReads {
+	uint32_t clip_fields; ///< reads of a clip's own fields or an audio clip's record (Clip::fields, AudioClip::doc)
+	uint32_t clip_lists;  ///< accesses of a song's clip list: each size, empty, operator[] or begin of a ClipArray
+	uint32_t outputs;     ///< reads of the output list's head (bridge::OutputHead): one per walk
+};
+
+namespace detail {
+void count_clip_field_read() noexcept;
+void count_clip_list_read() noexcept;
+void count_output_list_read() noexcept;
+} // namespace detail
+
+/// @brief [render] [interaction] Counts a read of a clip's fields when the caller is on the render tier: on the host
+///        only, where the harnesses report them. The device reads no count, and its SRAM spares no call at every clip
+///        access.
+inline void note_clip_field_read() noexcept {
+#ifdef DELUGE_HOST
+	detail::count_clip_field_read();
+#endif
+}
+
+/// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (the host only).
+inline void note_clip_list_read() noexcept {
+#ifdef DELUGE_HOST
+	detail::count_clip_list_read();
+#endif
+}
+
+/// @brief [render] [interaction] Counts a read of the output list's head when the caller is on the render tier (the
+///        host only).
+inline void note_output_list_read() noexcept {
+#ifdef DELUGE_HOST
+	detail::count_output_list_read();
+#endif
+}
+
+/// @brief [task] The render's counted reads since boot: zero on the device, which counts none.
+[[nodiscard]] RenderReads render_reads() noexcept;
+
 } // namespace deluge
 
 /// @brief [task] The render's writes of a bound note row's notes since boot (render_model_writes() at
@@ -146,6 +208,19 @@ extern "C" uint32_t deluge_render_row_read_faults(void);
 /// @brief [task] render_row_list_read_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
 extern "C" uint32_t deluge_render_row_list_read_faults(void);
+
+/// @brief [task] render_reads().clip_fields, for the harness: reported, not judged.
+extern "C" uint32_t deluge_render_clip_field_reads(void);
+
+/// @brief [task] render_reads().clip_lists, for the harness: reported, not judged.
+extern "C" uint32_t deluge_render_clip_list_reads(void);
+
+/// @brief [task] render_reads().outputs, for the harness: reported, not judged.
+extern "C" uint32_t deluge_render_output_list_reads(void);
+
+/// @brief [task] render_settings_read_faults(), for the harness and the scene audit: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_settings_read_faults(void);
 
 /// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.

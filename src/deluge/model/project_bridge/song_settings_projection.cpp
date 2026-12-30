@@ -27,41 +27,12 @@ import std.compat;
 namespace deluge::bridge {
 
 void project_reverb(const project::ReverbSettings& before, const project::ReverbSettings& after) {
-	bool changed = false;
-	if (before.room_size != after.room_size || before.damping != after.damping || before.width != after.width
-	    || before.hpf != after.hpf || before.lpf != after.lpf) {
-		AudioEngine::publishReverbSettings(after);
-		changed = true;
-	}
+	// The knobs, the pan and the sidechain's reach the render with the pass's settings part
+	// (model/song/settings_publication.h); the model is an engine structure, rebuilt here
 	if (before.model != after.model) {
 		AudioEngine::setReverbModel(static_cast<effects::ReverbModel>(after.model));
-		changed = true;
 	}
-	if (before.pan != after.pan) {
-		AudioEngine::reverbPan = after.pan;
-		changed = true;
-	}
-	if (before.sidechain_attack != after.sidechain_attack) {
-		AudioEngine::reverbSidechainSettings.attack = after.sidechain_attack;
-		changed = true;
-	}
-	if (before.sidechain_release != after.sidechain_release) {
-		AudioEngine::reverbSidechainSettings.release = after.sidechain_release;
-		changed = true;
-	}
-	if (before.sidechain_volume != after.sidechain_volume) {
-		AudioEngine::reverbSidechainVolume = after.sidechain_volume;
-		changed = true;
-	}
-	if (before.sidechain_shape != after.sidechain_shape) {
-		AudioEngine::reverbSidechainShape = after.sidechain_shape;
-		changed = true;
-	}
-	if (before.sidechain_sync != after.sidechain_sync) {
-		AudioEngine::reverbSidechainSettings.sync_level = after.sidechain_sync;
-		changed = true;
-	}
-	if (changed) {
+	if (before != after) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}
 }

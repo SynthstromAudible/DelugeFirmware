@@ -24,8 +24,6 @@
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
-#include "model/channel/instance_copy.h"
-#include "model/project_bridge/topology_bridge.h"
 #include "playback/move_section.h"
 #include "processing/engines/model_retire.h"
 #include "project/edit_guard.h"
@@ -79,8 +77,9 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 		return StructuralContainer::ROW_RECORD;
 	case ModelEdit::RowListUnwalked:
 		return StructuralContainer::ROW_LIST;
+	case ModelEdit::Settings:
+		return StructuralContainer::SETTINGS_RECORD;
 	case ModelEdit::Nodes:
-	case ModelEdit::Topology:
 	case ModelEdit::Records:
 	case ModelEdit::RowList:
 		break;
@@ -95,11 +94,12 @@ constexpr bool holdsRender(project::ModelEdit kind) {
 	return deluge::holdsRender(containerOf(kind));
 }
 
-static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Topology)
-              && holdsRender(project::ModelEdit::Records) && holdsRender(project::ModelEdit::RowList));
+static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records)
+              && holdsRender(project::ModelEdit::RowList));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
-              && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::RowListUnwalked));
+              && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings)
+              && !holdsRender(project::ModelEdit::RowListUnwalked));
 
 } // namespace deluge::bridge
 
@@ -114,9 +114,12 @@ int32_t g_editDepth = 0;
 #endif
 
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
-/// The outermost held edit on the interaction tier: the site it is timed under, and when it began.
+/// The outermost held edit on the interaction tier: the site it is timed under (a record edit's with the source line
+/// that opened it), and when it began.
 struct HeldEdit {
 	const char* site{nullptr};
+	const char* file{nullptr};
+	uint32_t line{0};
 	uint64_t startUs{0};
 };
 HeldEdit g_heldEdit{};
@@ -126,8 +129,6 @@ std::atomic<uint32_t> g_editsHeld{0};
 /// The span site an outermost held edit of @p kind (one deluge::bridge::holdsRender() holds) is timed under.
 const char* span_site(deluge::project::ModelEdit kind) {
 	switch (kind) {
-	case deluge::project::ModelEdit::Topology:
-		return "edit:topology";
 	case deluge::project::ModelEdit::Records:
 		return "edit:records";
 	default:
@@ -138,7 +139,13 @@ const char* span_site(deluge::project::ModelEdit kind) {
 
 } // namespace
 
+#ifdef DELUGE_HOST
+extern "C" bool deluge_model_edit_enter(uint8_t kind, const char* file, uint32_t line) noexcept {
+#else
 extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
+	[[maybe_unused]] constexpr const char* file = nullptr; // the device keeps no site
+	[[maybe_unused]] constexpr uint32_t line = 0;
+#endif
 	g_editDepth++;
 	if (!deluge::bridge::holdsRender(static_cast<deluge::project::ModelEdit>(kind))) {
 		return false;
@@ -149,7 +156,11 @@ extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
 		g_editsHeld.fetch_add(1, std::memory_order_relaxed);
 	}
 	if (entered && deluge_audio_excluded_depth() == 1 && deluge_tier_current() == DELUGE_TIER_INTERACTION) {
-		g_heldEdit = {.site = span_site(static_cast<deluge::project::ModelEdit>(kind)),
+		const auto edit = static_cast<deluge::project::ModelEdit>(kind);
+		const bool sited = edit == deluge::project::ModelEdit::Records && file != nullptr;
+		g_heldEdit = {.site = span_site(edit),
+		              .file = sited ? file : nullptr,
+		              .line = sited ? line : 0,
 		              .startUs = deluge::playback::MaskedSpan::nowUs()};
 	}
 #else
@@ -163,7 +174,8 @@ extern "C" void deluge_model_edit_exit(bool entered) noexcept {
 	// Timed inside the hold, so the span counts no render block run as it lifts.
 	if (entered && deluge_audio_excluded_depth() == 1 && g_heldEdit.site != nullptr) {
 		deluge::playback::MaskedSpan::record(
-		    g_heldEdit.site, static_cast<uint32_t>(deluge::playback::MaskedSpan::nowUs() - g_heldEdit.startUs));
+		    g_heldEdit.site, static_cast<uint32_t>(deluge::playback::MaskedSpan::nowUs() - g_heldEdit.startUs),
+		    g_heldEdit.file, g_heldEdit.line);
 		g_heldEdit = {};
 	}
 #endif
@@ -200,14 +212,6 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::NodesAtIndex:
 		deluge::noteIndexedNodeEdit(g_editDepth);
 		break;
-	case ModelEdit::Topology:
-#ifdef DELUGE_HOST
-		if (deluge::memory::onRenderTier()) {
-			deluge::channel::note_render_instance_write(); // the render writes a take's instances to its copy only
-		}
-#endif
-		deluge::bridge::mark_topology_dirty();
-		break;
 	case ModelEdit::Nodes:
 	case ModelEdit::ParamStore:
 	case ModelEdit::NodeKernel:
@@ -216,6 +220,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::RowRecord:
 	case ModelEdit::RowList:
 	case ModelEdit::RowListUnwalked:
+	case ModelEdit::Settings:
 		break;
 	}
 	deluge::noteStructuralEdit(deluge::bridge::containerOf(edit));

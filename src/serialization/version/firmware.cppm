@@ -5,8 +5,10 @@ export module deluge.serialization.version:firmware;
 import std.compat;
 import :semver;
 
+export namespace deluge::serialization::version {
+
 /// @brief A Deluge firmware version, as a document records the firmware that wrote it.
-export struct FirmwareVersion {
+struct FirmwareVersion {
 	/// @brief The type of firmware (e.g. Official vs Community); its values are the byte the flash settings store.
 	enum class Type : uint8_t {
 		Official = 0,
@@ -51,3 +53,5 @@ private:
 	Type type_ = Type::Community;
 	SemVer version_;
 };
+
+} // namespace deluge::serialization::version

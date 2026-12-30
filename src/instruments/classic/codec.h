@@ -127,7 +127,7 @@ encode_entry(const SoundState& state, std::string_view key, const plugin::CodecC
 /// community 1.2 rendered no filter, whatever filter modes it saved, so its filters are off.
 /// @param state    The state decode read.
 /// @param firmware The firmware that wrote the element.
-void settle_as_written(SoundState& state, const FirmwareVersion& firmware);
+void settle_as_written(SoundState& state, const serialization::version::FirmwareVersion& firmware);
 
 /// @brief What a sound's slot says once it is changed: the record it decodes to, and its instrument entries the change
 /// touched, in file order.

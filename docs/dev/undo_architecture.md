@@ -208,6 +208,11 @@ events become writes to the note records, and an undo applies a transaction's in
       swaps a version in whole, and the render hears it with the next batch. An operation's topology snapshot and
       track table ride in the same batch (P5-5 plan B-iii-b-ii-b-i): a restore that adds or removes a track is heard
       whole, with its rows, from the block that takes the batch.
+    - **Published settings (P5-5 plan W5).** The render reads the song's settings only as the pass's batch published
+      them (`model/song/settings_publication.h`: the record's version, the input tick scale, the sync clip, the reverb
+      sidechain's sync type), so a settings write, its undo and its redo swap the record's version with the render
+      running (`ModelEdit::Settings`); the render hears it from the block that takes the batch. A render read of
+      `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
     - **Row lists (P5-5 plan B-iii-b-ii-b-ii).** The render plays a melodic clip's rows through its row players, from
       the published records alone, so an Edit or a restore that adds, drops or reorders a melodic clip's rows runs with
       the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with the next batch. A kit's row

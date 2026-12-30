@@ -27,8 +27,8 @@ describe release_version("the release version this build was configured with", $
 	});
 
 	it("is the community firmware version", _ {
-		const FirmwareVersion current = current_firmware_version();
-		expect(static_cast<int>(current.type())).to_equal(static_cast<int>(FirmwareVersion::Type::Community));
+		const version::FirmwareVersion current = current_firmware_version();
+		expect(static_cast<int>(current.type())).to_equal(static_cast<int>(version::FirmwareVersion::Type::Community));
 		expect(static_cast<int>(current.version().major)).to_equal(0);
 		expect(static_cast<int>(current.version().minor)).to_equal(0);
 		expect(static_cast<int>(current.version().patch)).to_equal(0);

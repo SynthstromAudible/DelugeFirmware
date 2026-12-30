@@ -305,7 +305,8 @@ Song* loadSong(std::string_view text, FILE* err) {
 	}
 	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
-	AudioEngine::getReverbParamsFromSong(song);
+	// Its reverb's knobs came with its settings part at the promote; the model is rebuilt here, as at a swap
+	AudioEngine::setReverbModel(static_cast<deluge::effects::ReverbModel>(song->settings().reverb.model));
 	return song;
 }
 
@@ -1969,7 +1970,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	}
 	f.owners.push_back({ControlsAddress::Kind::SONG, 0});
 	f.ownerIsSound.push_back(false);
-	for (Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (Output* first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* o = first; o != nullptr; o = o->next) {
 			f.outputIds.push_back(*o->id());
 			if (o->type == OutputType::SYNTH || o->type == OutputType::KIT || o->type == OutputType::AUDIO) {

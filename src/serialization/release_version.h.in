@@ -10,7 +10,7 @@ import deluge.serialization.version;
 namespace deluge::serialization {
 
 /// @brief The release version: major, minor and patch.
-inline constexpr SemVer kReleaseVersion{@RELEASE_VERSION_MAJOR@, @RELEASE_VERSION_MINOR@, @RELEASE_VERSION_PATCH@};
+inline constexpr version::SemVer kReleaseVersion{@RELEASE_VERSION_MAJOR@, @RELEASE_VERSION_MINOR@, @RELEASE_VERSION_PATCH@};
 
 /// @brief The prerelease suffix the version string carries: "-<RELEASE_TYPE>", empty on a release or with none set.
 inline constexpr std::string_view kPrerelease = "@RELEASE_PRERELEASE@";
@@ -25,6 +25,6 @@ inline constexpr std::string_view kReleaseShortString =
 } // namespace deluge::serialization
 
 /// @brief The version of the firmware this build is, as a document records it.
-constexpr FirmwareVersion current_firmware_version() {
-	return FirmwareVersion::community(deluge::serialization::kReleaseVersion);
+constexpr deluge::serialization::version::FirmwareVersion current_firmware_version() {
+	return deluge::serialization::version::FirmwareVersion::community(deluge::serialization::kReleaseVersion);
 }

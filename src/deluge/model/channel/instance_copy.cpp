@@ -107,7 +107,6 @@ Table g_table;
 
 std::atomic<uint32_t> g_overflows{0};
 #ifdef DELUGE_HOST
-std::atomic<uint32_t> g_render_writes{0};
 MadeClipCounts g_made_clip_counts;
 #endif
 
@@ -856,14 +855,6 @@ void forget_take_added(const Output& output) {
 }
 
 #ifdef DELUGE_HOST
-void note_render_instance_write() noexcept {
-	g_render_writes.fetch_add(1, std::memory_order_relaxed);
-}
-
-uint32_t render_instance_writes() noexcept {
-	return g_render_writes.load(std::memory_order_relaxed);
-}
-
 MadeClipCounts made_clip_counts() noexcept {
 	return g_made_clip_counts;
 }

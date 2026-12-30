@@ -396,7 +396,7 @@ describe cable_edits("a patch cable set by its address", ${
 		deluge::edits::SetPatchCable send{cable(f, PatchSource::Sidechain, params::GLOBAL_VOLUME_POST_REVERB_SEND),
 		                                  0x01000000, Polarity::Unipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, send)).to_equal(Error::NONE);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 	});
 	it("follows two edits with no publish between at the one publish, with one compile", _ {

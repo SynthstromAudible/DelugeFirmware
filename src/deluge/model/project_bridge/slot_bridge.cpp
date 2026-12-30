@@ -53,10 +53,9 @@ import deluge.serialization.version;
 
 namespace deluge::bridge {
 
-std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::serialization::Value& element,
-                                                                 deluge::instruments::classic::SoundState& state,
-                                                                 int32_t tick_magnitude,
-                                                                 const FirmwareVersion& firmware) {
+std::expected<void, deluge::plugin::StateError>
+readSoundElement(const deluge::serialization::Value& element, deluge::instruments::classic::SoundState& state,
+                 int32_t tick_magnitude, const serialization::version::FirmwareVersion& firmware) {
 	if (auto read = deluge::instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
 	    !read) {
 		return read;

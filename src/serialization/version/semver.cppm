@@ -4,10 +4,12 @@ export module deluge.serialization.version:semver;
 
 import std.compat;
 
+export namespace deluge::serialization::version {
+
 /**
  * @brief Represents a simple Semantic Version number such as "4.3.7-beta"
  */
-export struct SemVer {
+struct SemVer {
 	/// Major version
 	uint8_t major{};
 
@@ -113,3 +115,5 @@ export struct SemVer {
 		return Parser{input}.parse();
 	}
 };
+
+} // namespace deluge::serialization::version

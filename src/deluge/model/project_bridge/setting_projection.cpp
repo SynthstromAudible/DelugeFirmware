@@ -1,6 +1,8 @@
 #include "model/project_bridge/setting_projection.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/sync.h"
 #include "plugin/types/param.h"
@@ -106,81 +108,70 @@ std::optional<int32_t> integer_of(const Value& value) {
 	return serialization::int_of(&value);
 }
 
-/// @brief Copy reverb path @p path's value @p v onto the engine's one reverb: a knob publishes the song's knobs, which
-///        the render takes up at its next block, and the model rebuilds the reverb.
+/// @brief Reverb path @p path's write, for the engine's one reverb: the model rebuilds the reverb; the knobs, the pan
+///        and the sidechain's reach the render with the pass's settings part (model/song/settings_publication.h).
 /// @return Error::UNSPECIFIED when @p path is not a reverb path.
-Error applyReverbSetting(::Song& song, std::string_view path, int32_t v) {
-	if (path == "reverb/roomSize" || path == "reverb/dampening" || path == "reverb/width" || path == "reverb/hpf"
-	    || path == "reverb/lpf") {
-		AudioEngine::publishReverbSettings(song.settings().reverb);
-	}
-	else if (path == "reverb/pan") {
-		AudioEngine::reverbPan = v;
-	}
-	else if (path == "reverb/model") {
+Error applyReverbSetting(std::string_view path, int32_t v) {
+	if (path == "reverb/model") {
 		AudioEngine::setReverbModel(static_cast<effects::ReverbModel>(v));
 	}
-	else if (path == "reverb/compressor/attack") {
-		AudioEngine::reverbSidechainSettings.attack = v;
-	}
-	else if (path == "reverb/compressor/release") {
-		AudioEngine::reverbSidechainSettings.release = v;
-	}
-	else if (path == "reverb/compressor/volume") {
-		AudioEngine::reverbSidechainVolume = v;
-	}
-	else if (path == "reverb/compressor/shape") {
-		AudioEngine::reverbSidechainShape = v;
-	}
-	else if (path == "reverb/compressor/syncLevel") {
-		AudioEngine::reverbSidechainSettings.sync_level = song.settings().reverb.sidechain_sync;
-	}
-	else {
+	else if (path != "reverb/roomSize" && path != "reverb/dampening" && path != "reverb/width" && path != "reverb/hpf"
+	         && path != "reverb/lpf" && path != "reverb/pan" && path != "reverb/compressor/attack"
+	         && path != "reverb/compressor/release" && path != "reverb/compressor/volume"
+	         && path != "reverb/compressor/shape" && path != "reverb/compressor/syncLevel") {
 		return Error::UNSPECIFIED;
 	}
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	return Error::NONE;
 }
 
-/// @brief The engine reverb's value at reverb path @p path, in the record's form.
-std::optional<Value> engineReverbValue(std::string_view path) {
+/// @brief The engine reverb's value at reverb path @p path, in the record's form: the model as the engine last
+///        prepared it, the rest as the render plays them (its working copies, set when it takes the song's settings
+///        part), read with the render held off. On auto the sidechain's rates are the candidate's, which no record
+///        holds: those read @p song's record.
+std::optional<Value> engineReverbValue(const ::Song& song, std::string_view path) {
 	using project::q31_of;
 	auto number = [](int64_t v) { return Value::make_integer(v); };
-	if (path == "reverb/roomSize") {
-		return number(q31_of(AudioEngine::reverb.settings().room_size));
-	}
-	if (path == "reverb/dampening") {
-		return number(q31_of(AudioEngine::reverb.settings().damping));
-	}
-	if (path == "reverb/width") {
-		return number(q31_of(AudioEngine::reverb.settings().width));
-	}
-	if (path == "reverb/hpf") {
-		return number(q31_of(AudioEngine::reverb.settings().hpf));
-	}
-	if (path == "reverb/lpf") {
-		return number(q31_of(AudioEngine::reverb.settings().lpf));
-	}
-	if (path == "reverb/pan") {
-		return number(AudioEngine::reverbPan);
-	}
+	const AudioExcludedSection section;
 	if (path == "reverb/model") {
 		return number(std::to_underlying(AudioEngine::reverb.model()));
 	}
-	if (path == "reverb/compressor/attack") {
-		return number(AudioEngine::reverbSidechainSettings.attack);
+	const effects::Reverb::Settings& knobs = AudioEngine::reverb.settings();
+	if (path == "reverb/roomSize") {
+		return number(q31_of(knobs.room_size));
 	}
-	if (path == "reverb/compressor/release") {
-		return number(AudioEngine::reverbSidechainSettings.release);
+	if (path == "reverb/dampening") {
+		return number(q31_of(knobs.damping));
+	}
+	if (path == "reverb/width") {
+		return number(q31_of(knobs.width));
+	}
+	if (path == "reverb/hpf") {
+		return number(q31_of(knobs.hpf));
+	}
+	if (path == "reverb/lpf") {
+		return number(q31_of(knobs.lpf));
+	}
+	if (path == "reverb/pan") {
+		return number(AudioEngine::played_reverb_pan());
 	}
 	if (path == "reverb/compressor/volume") {
-		return number(AudioEngine::reverbSidechainVolume);
+		return number(AudioEngine::played_reverb_sidechain_volume());
 	}
 	if (path == "reverb/compressor/shape") {
-		return number(AudioEngine::reverbSidechainShape);
+		return number(AudioEngine::played_reverb_sidechain_shape());
+	}
+	const bool on_auto = AudioEngine::played_reverb_sidechain_volume() < 0;
+	const effects::SidechainState sidechain = AudioEngine::played_reverb_sidechain();
+	const project::ReverbSettings& recorded = song.settings().reverb;
+	if (path == "reverb/compressor/attack") {
+		return number(on_auto ? recorded.sidechain_attack : sidechain.attack);
+	}
+	if (path == "reverb/compressor/release") {
+		return number(on_auto ? recorded.sidechain_release : sidechain.release);
 	}
 	if (path == "reverb/compressor/syncLevel") {
-		return number(deluge::plugin::index_of(AudioEngine::reverbSidechainSettings.sync_level));
+		return number(deluge::plugin::index_of(on_auto ? recorded.sidechain_sync : sidechain.sync_level));
 	}
 	return std::nullopt;
 }
@@ -221,8 +212,8 @@ Error applySongSetting(::Song& song, std::string_view path, const Value& value) 
 	}
 	if (path.starts_with("reverb/")) {
 		// The engine has one reverb, the current song's; another song's reaches it when that song becomes current
-		// (`AudioEngine::getReverbParamsFromSong`).
-		return &song == currentSong ? applyReverbSetting(song, path, *v) : Error::NONE;
+		// (its settings part, promoted at the swap).
+		return &song == currentSong ? applyReverbSetting(path, *v) : Error::NONE;
 	}
 	return Error::UNSPECIFIED;
 }
@@ -1221,7 +1212,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return Value::make_integer(clip != nullptr ? int64_t{clip->id()} : -1);
 		}
 		if (path.starts_with("reverb/")) {
-			return engineReverbValue(path);
+			return engineReverbValue(song, path);
 		}
 		if (path.starts_with("scales/disabled/")) {
 			return project::read_setting(song.project, address, path); // the engine reads the record
@@ -1251,7 +1242,7 @@ std::optional<project::LaneAddress> laneAddressOf(::Drum& drum, ::Song& song) {
 		return std::nullopt;
 	}
 	// A hibernating kit keeps its rows' records, as a playing one does.
-	for (::Output* first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (::Output* first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (::Output* output = first; output != nullptr; output = output->next) {
 			if (output->type == OutputType::KIT && output->id() && findDrum(song, *output->id(), *drum_id) == &drum) {
 				return project::LaneAddress{.kit_id = *output->id(), .drum_id = *drum_id};

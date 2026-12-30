@@ -220,8 +220,8 @@ pub unsafe fn deluge_usable_size(h: *mut DelugeHeap, p: *mut u8) -> usize {
 /// Walks the heap's physical block chain and returns whether its boundary tags are intact.
 ///
 /// Read-only and never allocates; reads only block headers, so it is ASan-safe. A null handle
-/// passes. Takes no section: its caller, the `MEM_GUARD` periodic check, runs on the audio render,
-/// which nothing that touches a heap preempts.
+/// passes. Takes no section, since the walk is not O(1): the caller excludes every other context's
+/// heap step for the walk (the `MEM_GUARD` periodic check holds an `AudioExcludedSection`).
 #[no_mangle]
 pub unsafe extern "C" fn deluge_heap_check(h: *mut DelugeHeap) -> bool {
     if h.is_null() {

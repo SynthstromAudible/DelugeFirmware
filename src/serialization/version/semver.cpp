@@ -2,6 +2,8 @@ module deluge.serialization.version;
 
 import std.compat;
 
+namespace deluge::serialization::version {
+
 std::strong_ordering SemVer::operator<=>(const SemVer& other) const {
 	if (auto cmp = (this->major <=> other.major); cmp != 0) {
 		return cmp;
@@ -109,3 +111,5 @@ std::expected<void, SemVer::Parser::Error> SemVer::Parser::expect(char expected)
 
 	return {};
 }
+
+} // namespace deluge::serialization::version

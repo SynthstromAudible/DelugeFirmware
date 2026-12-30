@@ -66,7 +66,7 @@ public:
 
 private:
 	/// The release version and the identity the image was built from, composed once: a stable view.
-	deluge::serialization::DisplayVersion firmwareVersion_ = deluge::serialization::display_version(
+	deluge::serialization::version::DisplayVersion firmwareVersion_ = deluge::serialization::version::display_version(
 	    deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease, deluge::serialization::kIsRelease,
 	    deluge_build_identity()->commit, deluge_build_identity()->dirty);
 };

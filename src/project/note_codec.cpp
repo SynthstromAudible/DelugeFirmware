@@ -22,7 +22,8 @@ constexpr std::size_t kSplitProbabilityWidth = 28;
 /// Chars a note takes in the lift form: pos 8, length 8, velocity 2, lift 2, probability 2.
 constexpr std::size_t kLiftWidth = 22;
 /// The first firmware that wrote the current form.
-constexpr FirmwareVersion kSplitProbabilitySince = FirmwareVersion::community({.major = 1, .minor = 3, .patch = 0});
+constexpr serialization::version::FirmwareVersion kSplitProbabilitySince =
+    serialization::version::FirmwareVersion::community({.major = 1, .minor = 3, .patch = 0});
 
 /// The note one record holds, before normalise_notes. A lift-form record's probability byte also names its fill and
 /// iterance preset, as files before community 1.3 stored them.
@@ -143,7 +144,7 @@ void normalise_notes(std::vector<Note>& notes) {
 	});
 }
 
-std::vector<Note> decode_notes(const Value& row_element, const FirmwareVersion& firmware) {
+std::vector<Note> decode_notes(const Value& row_element, const serialization::version::FirmwareVersion& firmware) {
 	std::vector<Note> notes;
 	if (!row_element.is_map()) {
 		return notes;
