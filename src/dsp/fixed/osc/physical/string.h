@@ -465,8 +465,9 @@ template <size_t kHeld>
 /// in order, so one chain on its own leaves it waiting. Every tap of the second vector must be far enough back not to
 /// need the first, and kMinWideStringPeriod is where that starts.
 ///
-/// Every string plays through the one loop, so but for its input's gain, a string costs the same however it's set. The
-/// loop always does all that the fullest string needs:
+/// A string left ringing on its own, its taps still, plays through render_string_ringing() instead. Every other one
+/// plays through this, so but for its input's gain it costs the same however it's set. The loop always does all that
+/// the fullest string needs:
 /// - It adds to @p out. A caller with nothing there yet clears it first.
 /// - It adds @p input in, less its running average (StringState::average). With no excitation, the caller passes zeros.
 /// - Its taps step from @p from's to @p to's. With no glide they step by exactly 0.
@@ -481,7 +482,8 @@ template <size_t kHeld>
 /// @param from The taps as they were just before the block. Pass @p to itself for no glide.
 /// @param line The string's delay line, kStringFront floats into its kStringStorage.
 ///
-/// @p out and @p input need room for the block rounded up to 8, and @p input's samples past n must be zeros.
+/// @p out and @p input need room for the block rounded up to 8. @p input's samples past n must be finite, but aren't
+/// heard: what comes of them is written over by the next block.
 ///
 /// The allpass (stiff_loop()): the taps' sum u goes through it, and then the input is added. It's q = u − a·q₋₄, then
 /// y = a·q + q₋₄. Its last four q are kept in @p state.

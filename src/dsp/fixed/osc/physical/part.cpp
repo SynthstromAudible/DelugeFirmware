@@ -394,8 +394,8 @@ template <Exciter kType>
 	        .flip = kPulsed ? flip.GetLane<0>() : 0.f};
 }
 
-/// Sustained noise's settings. It costs the same wherever timbre is: what thins it below 0 and what holds it above are
-/// both worked out every time, and do nothing on the other side.
+/// Sustained noise's settings. They cost the same to work out wherever timbre is: what thins it below 0 and what holds
+/// it above are both worked out every time, and do nothing on the other side.
 ///
 /// At timbre 0 it's all of the noise. Below that it's thinned, to 1 sample in 2^12 at the bottom, and made up to be as
 /// loud: as clicks, the samples within 2^(12·timbre) of ±1, or once those are too few, as bursts. So sparse that its
@@ -1479,6 +1479,7 @@ constexpr float kAverageGone = 1e-5f;
 	ModalState& modes = resonator.modal;
 	const bool unheard = upper_unheard(coeffs);
 	if (unheard) {
+		// (At once, where a mode silenced by its coefficients alone would have its last two samples still to come)
 		stop_upper(modes);
 	}
 	float* const samples = drive.work; // the modes' own

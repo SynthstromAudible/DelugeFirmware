@@ -31,8 +31,8 @@
 ///
 /// Each mode is y = a1·y1 − a2·y2 + b·x, with b = sin ω times the mode's weight, so struck it rings at its weight
 /// whatever its pitch. Across the modes it's two vectors, each a chain of its own, so the A9's NEON unit has one to
-/// work on while the other's multiply finishes: eight modes cost about what four would. A sample's output is the
-/// modes' sum, four samples' sums at once from their vectors.
+/// work on while the other's multiply finishes, and eight modes cost well under twice what four do. A sample's output
+/// is the modes' sum, four samples' sums at once from their vectors.
 ///
 /// Each family (Resonator's BAR, BELL, DRUM) has one set of base modes, and the structure param bends all of them at
 /// once through the mode transforms, bend_power() and the rest: a bar undercut, a bell retuned from minor to major, a

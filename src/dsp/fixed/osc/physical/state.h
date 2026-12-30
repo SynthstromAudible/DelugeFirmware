@@ -88,7 +88,10 @@ inline constexpr size_t kMinWideStringPeriod = 9;
 ///   is in sight here. part.cpp asserts the same sum from the constants themselves, beside kMaxGlideWholes.
 /// - kCombClearPeriod: after the comb stops, render_string_source() (part.cpp) holds the period to at most
 ///   kCombClearPeriod − 1 + CombState::since, and plan_glide() takes the same bound. That keeps the comb's
-///   old history out of the taps until the string has written past it.
+///   old history out of the taps until the string has written past it. The comb works in whole eights, so that history
+///   runs up to 7 samples past its last block's end, to kCombOffset + 6 ahead of where the string writes next. The
+///   bound is on the whole loop, and the allpass takes at least 4 of its samples, so the taps' whole period is at most
+///   kCombClearPeriod − 5 and their farthest, 2 more back, reads kCombOffset + 7 ahead: one clear of it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
 inline constexpr uint32_t kCombMaxPeriod = 1240;

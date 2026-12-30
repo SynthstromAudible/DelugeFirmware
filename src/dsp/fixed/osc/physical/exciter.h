@@ -48,7 +48,8 @@ namespace exciter_internal {
 }
 
 /// Sustained noise that's neither held nor in bursts into @p out: what held_noise() makes with a hold of 0, bit for
-/// bit. It's all there is to do from timbre 0 down till its clicks turn to bursts
+/// bit. It's all there is to do from timbre 0 down till its clicks turn to bursts. As there, it works on through @p n
+/// rounded up to 8, and what's past the block's end is dropped
 [[gnu::noinline, PHYSICAL_NO_REORDER]] inline void plain_noise(int32_t n, ExciterState& state, float* out,
                                                                uint32_t threshold) {
 	if (n <= 0) {
@@ -109,7 +110,8 @@ namespace exciter_internal {
 /// yet: that's a loop of its own (lowpass_in_place()), so neither runs out of registers. It's all in 16 bits, plenty
 /// for noise, until it's stored as floats.
 ///
-/// Every kind of noise goes through the one loop, so it costs the same however it's set:
+/// It does every kind of noise, and costs the same however it's set (noise with no hold and no bursts has a cheaper
+/// loop, plain_noise()):
 /// - It's held: a clock steps on by @p hold a sample, and a sample takes its own random number only when the clock
 ///   wraps, keeping the last one taken until then. Within eight samples the last one taken is carried along in three
 ///   lane shifts. A hold of 0 passes every sample.
@@ -233,16 +235,10 @@ struct SoftClip {
 	Argon<float> out; ///< c
 
 	[[gnu::always_inline]] explicit SoftClip(float ceiling) : over{reciprocal_lane(1.5f * ceiling)}, out{ceiling} {}
-	/// Four samples of u to four of y
-	[[gnu::always_inline]] Argon<float> operator()(Argon<float> u) const {
-		// (Held to ±1 by going to Q31 and back, which saturates and needs no register for either)
-		const Argon<float> held = u.ConvertTo<int32_t, 31>().ConvertTo<float, 31>();
-		return (held * out) * neon::reciprocal_sqrt_step(held, held);
-	}
 };
 
 /// The colour lowpass, y = g·x + p·y₋₁ with p the @p pole and g its (1 − p) times @p gain: @p out through it in place,
-/// sixteen samples a loop, for @p n samples rounded up to 4. It carries on from the block's own last sample.
+/// sixteen samples a loop, for @p n samples rounded up to 8. It carries on from the block's own last sample.
 ///
 /// Four samples at once can't each wait on the one before, so it's split into three steps that don't:
 /// a = g·x + p·(g·x)₋₁, then b = a + p²·a₋₂, then y = b + p⁴·y₋₄. Together they're the same filter.
@@ -326,6 +322,7 @@ inline constexpr float kExciterCeiling = 1.f;
 /// They come in already times SoftClip::over
 [[gnu::noinline, PHYSICAL_NO_REORDER]] inline void saturate(float* out, int32_t n, float ceiling) {
 	const Argon<float> top{ceiling};
+	// (Held to ±1 by going to Q31 and back, which saturates and needs no register for either)
 	const auto held = [](Argon<float> u) __attribute__((always_inline)) { return u.ConvertTo<int32_t, 31>(); };
 	const auto to_float = [](Argon<int32_t> q31) __attribute__((always_inline)) { return q31.ConvertTo<float, 31>(); };
 	// SoftClip's sums, sixteen at a time, as each waits on the last
