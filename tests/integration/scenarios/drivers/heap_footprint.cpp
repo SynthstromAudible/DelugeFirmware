@@ -94,8 +94,8 @@ Counts count(Song& song) {
 			counts.add(clip->paramManager);
 			if (clip->type == ClipType::INSTRUMENT) {
 				for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-					if (row.paramManager.containsAnyParamCollectionsIncludingExpression()) {
-						counts.add(row.paramManager);
+					if (row.params().containsAnyParamCollectionsIncludingExpression()) {
+						counts.add(row.params());
 					}
 				}
 			}

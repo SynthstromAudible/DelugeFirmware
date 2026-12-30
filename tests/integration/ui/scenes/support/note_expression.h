@@ -37,8 +37,8 @@ inline void set_expression(project::NoteRowAddress row, int32_t dimension, uint3
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
 	NoteRow* note_row = stack->getNoteRow();
-	(void)note_row->paramManager.ensureExpressionParamSetExists(false);
-	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
+	(void)note_row->params().ensureExpressionParamSetExists(false);
+	ParamCollectionSummary* summary = note_row->params().getExpressionParamSetSummary();
 	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
 	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
 	    params, summary, dimension, &params->params[dimension]);
@@ -56,7 +56,7 @@ inline int32_t expression_at(project::NoteRowAddress row, int32_t dimension, int
 	if (note_row == nullptr) {
 		return 0;
 	}
-	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* summary = note_row->params().getExpressionParamSetSummary();
 	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
 	if (params == nullptr) {
 		return 0;

@@ -477,11 +477,11 @@ stopNote:
 						}
 						else if (clip->output->type == OutputType::KIT && drum && drum->type == DrumType::SOUND
 						         && clip->arpSettings.mode == ArpMode::OFF) { // For Kits
-							if (((SoundDrum*)drum)->hasCutModeSamples(&row.model->paramManager)) {
+							if (((SoundDrum*)drum)->hasCutModeSamples(&row.model->params())) {
 								goto stopNote;
 							}
 
-							if (((SoundDrum*)drum)->hasAnyTimeStretchSyncing(&row.model->paramManager)) {
+							if (((SoundDrum*)drum)->hasAnyTimeStretchSyncing(&row.model->params())) {
 								goto stopNote;
 							}
 						}
@@ -822,7 +822,7 @@ void ClipPlayer::send_pending(ModelStackWithTimelineCounter& clip_stack, Pending
 	if (clip_.output->type == OutputType::KIT) {
 		Drum* drum = pending.row.drum();
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStackWithNoteRow->addOtherTwoThings(model::owner_of(*drum), &pending.row.model->paramManager);
+		    modelStackWithNoteRow->addOtherTwoThings(model::owner_of(*drum), &pending.row.model->params());
 
 		drum->kit->noteOnPreKitArp(modelStackWithThreeMainThings, drum, pending.velocity, mpeValues, MIDI_CHANNEL_NONE,
 		                           pending.sampleSyncLength, pending.ticksLate);
@@ -920,7 +920,7 @@ storePendingNoteOn:
 		}
 	}
 	else if (drum && row.model != nullptr) {
-		ParamManagerForTimeline* paramManager = &row.model->paramManager;
+		ParamManagerForTimeline* paramManager = &row.model->params();
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack.addOtherTwoThings(model::owner_of(*drum), paramManager);
 
@@ -1050,7 +1050,7 @@ void ClipPlayer::late_start(ModelStackWithNoteRow& modelStack, PlayedRow& row, c
 	Drum* drum = row.drum();
 	if (drum && drum->type == DrumType::SOUND && row.model != nullptr) {
 		sound = (SoundDrum*)drum;
-		thisParamManager = &row.model->paramManager;
+		thisParamManager = &row.model->params();
 	}
 	else if (clip_.output->type == OutputType::SYNTH) {
 		sound = (SoundInstrument*)clip_.output;

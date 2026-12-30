@@ -271,7 +271,7 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 			if (sound->isDrum() && instrumentClip != nullptr) {
 				auto* drum = static_cast<SoundDrum*>(sound);
 				NoteRow* row = instrumentClip->getNoteRowForDrum(drum);
-				resolved.params = row != nullptr ? &row->paramManager : nullptr;
+				resolved.params = row != nullptr ? &row->params() : nullptr;
 				resolved.arp = &drum->arpSettings;
 			}
 		}

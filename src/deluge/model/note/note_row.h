@@ -340,7 +340,14 @@ public:
 	}
 	bool hasIndependentPlayPos();
 
-	ParamManagerForTimeline paramManager;
+	/// @return The row's params: its sound's for a kit row, its expression's for a melodic row.
+	[[nodiscard]] ParamManagerForTimeline& params() noexcept { return params_; }
+	[[nodiscard]] const ParamManagerForTimeline& params() const noexcept { return params_; }
+
+private:
+	ParamManagerForTimeline params_;
+
+public:
 	/// A take's row with its own length repeats at its own end (deluge::modulation::catchUpArrangementTakes()).
 	deluge::modulation::TakeRepeats repeats;
 	/// The repeat of its source a take's row holds past its length while the arrangement records it.

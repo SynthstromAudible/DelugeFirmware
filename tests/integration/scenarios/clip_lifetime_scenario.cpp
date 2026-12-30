@@ -722,7 +722,7 @@ bool setupLeg() {
 		// The kit is part of the old song's fixture only: the leg's probes and reports stay about the synth.
 		g_kit = nullptr;
 		g_drum = nullptr;
-		if (row == nullptr || !soundDrum(drum, kitClip, &row->paramManager)) {
+		if (row == nullptr || !soundDrum(drum, kitClip, &row->params())) {
 			return setupFailed("the old song's kit drum could not be sounded");
 		}
 		break;

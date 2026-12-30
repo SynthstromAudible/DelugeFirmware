@@ -78,7 +78,7 @@ ModelStackWithSoundFlags* modelStackFor(void* memory, ::Sound& sound, ::Song& so
 		NoteRow* noteRow = clip != nullptr ? clip->getNoteRowForDrum(&drum, &noteRowIndex) : nullptr;
 		if (noteRow != nullptr) {
 			return setupModelStackWithThreeMainThingsIncludingNoteRow(memory, &song, clip, noteRowIndex, noteRow, &drum,
-			                                                          &noteRow->paramManager)
+			                                                          &noteRow->params())
 			    ->addSoundFlags();
 		}
 		ParamManager* params = deluge::bridge::held_params(&drum, nullptr);

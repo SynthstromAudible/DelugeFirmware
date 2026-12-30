@@ -46,7 +46,7 @@ using namespace deluge::modulation::params;
 ModelStackWithThreeMainThings* ModelStackWithTimelineCounter::addNoteRowAndExtraStuff(int32_t noteRowIndex,
                                                                                       NoteRow* newNoteRow) const {
 
-	deluge::contract::check(newNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression(), "E389"_f);
+	deluge::contract::check(newNoteRow->params().containsAnyParamCollectionsIncludingExpression(), "E389"_f);
 
 	ModelStackWithThreeMainThings* toReturn = (ModelStackWithThreeMainThings*)this;
 
@@ -58,7 +58,7 @@ ModelStackWithThreeMainThings* ModelStackWithTimelineCounter::addNoteRowAndExtra
 	const deluge::model::LaneOwner owner =
 	    (isKit && newNoteRow->drum) ? deluge::model::owner_of(*newNoteRow->drum) : deluge::model::owner_of(*output);
 	toReturn->owner = owner;
-	toReturn->paramManager = &newNoteRow->paramManager;
+	toReturn->paramManager = &newNoteRow->params();
 	return toReturn;
 }
 
@@ -197,7 +197,7 @@ ModelStackWithThreeMainThings* ModelStackWithNoteRow::addOtherTwoThingsAutomatic
 	                                           ? deluge::model::owner_of(*noteRowHere->drum)
 	                                           : deluge::model::owner_of(*clip->output);
 	toReturn->owner = owner;
-	toReturn->paramManager = &noteRowHere->paramManager;
+	toReturn->paramManager = &noteRowHere->params();
 	return toReturn;
 }
 

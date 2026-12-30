@@ -113,7 +113,7 @@ void forEachChain(Song& song, const std::function<void(EffectsOwner, ParamManage
 			for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 				NoteRow& row = clip->noteRows[i];
 				if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
-					visit(*static_cast<SoundDrum*>(row.drum)->effectsOwner(), row.paramManager);
+					visit(*static_cast<SoundDrum*>(row.drum)->effectsOwner(), row.params());
 				}
 			}
 		}

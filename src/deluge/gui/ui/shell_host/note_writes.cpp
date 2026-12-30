@@ -102,7 +102,7 @@ PressLength press_length(const bridge::RowTarget& target, uint32_t start, uint32
 	else if (clip.output->type == OutputType::KIT && note_row.drum != nullptr
 	         && note_row.drum->type == DrumType::SOUND) {
 		sound = static_cast<SoundDrum*>(note_row.drum);
-		param_manager = &note_row.paramManager;
+		param_manager = &note_row.params();
 	}
 	if (sound != nullptr) {
 		const int32_t y_note = clip.output->type == OutputType::KIT ? 60 : note_row.y();
