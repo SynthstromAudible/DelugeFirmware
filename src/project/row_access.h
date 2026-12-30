@@ -24,6 +24,9 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 
+import std.compat;
+import deluge.project.row_order;
+
 namespace deluge::project {
 
 class Song;
@@ -40,6 +43,11 @@ struct RowAccess {
 	DocNoteRow* (*make)(Song& song, const NoteRowAddress& address, const DocNoteRow& version, void* context){nullptr};
 	/// @return Whether the row at @p address was held, and is now gone. Null: no row is dropped.
 	bool (*drop)(Song& song, const NoteRowAddress& address, void* context){nullptr};
+	/// @return @p clip's rows in order; none for a clip whose rows are ordered by pitch, or that is gone. Null: none.
+	std::optional<RowOrder> (*order)(const Song& song, ClipId clip, void* context){nullptr};
+	/// @brief @p clip's rows take @p order: the rows it names that the clip holds, in its order, then any others in
+	///        theirs. Null: no row moves.
+	void (*reorder)(Song& song, ClipId clip, const RowOrder& order, void* context){nullptr};
 	/// What the app's functions are given.
 	void* context{nullptr};
 };
@@ -52,6 +60,16 @@ struct RowNoted {
 	/// @return Whether note() keeps @p key's row as it stands: a transaction that keeps what it notes, under a recorded
 	///         write, with @p key not noted yet. Null keeps every row.
 	bool (*wants)(const NoteRowAddress& key, void* context){nullptr};
+};
+
+/// @brief What runs before a kit clip's row order is changed (a row made, dropped or moved), with the order as it
+///        stands (none for a clip ordered by pitch).
+struct RowOrderNoted {
+	void (*note)(const uint32_t& clip, const Shared<RowOrder>& before, void* context){nullptr};
+	void* context{nullptr};
+	/// @return Whether note() keeps @p clip's order as it stands: a transaction that keeps what it notes, under a
+	///         recorded write, with @p clip not noted yet. Null keeps every clip.
+	bool (*wants)(const uint32_t& clip, void* context){nullptr};
 };
 
 /// @brief What runs once a note row's record may have changed: written, made or dropped. The app publishes the

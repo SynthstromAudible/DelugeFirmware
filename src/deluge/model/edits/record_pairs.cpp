@@ -190,6 +190,9 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipMode>& version) {
 	return version ? sizeof(project::DocClipMode) : 0;
 }
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::RowOrder>& version) {
+	return version ? sizeof(project::RowOrder) + version->heap_bytes() : 0;
+}
 /// @return The bytes a lane's nodes version holds.
 [[nodiscard]] std::size_t nodes_bytes(const project::LaneVersion& version) {
 	return sizeof(project::LaneNodes) + (version->nodes.capacity() * sizeof(project::RelativeParamNode));

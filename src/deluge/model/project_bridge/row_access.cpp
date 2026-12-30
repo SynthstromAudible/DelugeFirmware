@@ -30,6 +30,9 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 
+import std.compat;
+import deluge.project.row_order;
+
 namespace deluge::bridge {
 
 namespace {
@@ -76,10 +79,58 @@ bool drop(project::Song& /*song*/, const project::NoteRowAddress& address, void*
 	return true;
 }
 
+/// @return Whether @p clip is a kit's: its rows are ordered as the user gave them, not by pitch.
+bool is_kit_clip(const ::InstrumentClip& clip) {
+	return clip.output != nullptr && clip.output->type == OutputType::KIT;
+}
+
+std::optional<project::RowOrder> order(const project::Song& /*song*/, project::ClipId id, void* context) {
+	const ::InstrumentClip* clip = clip_of(context, id);
+	if (clip == nullptr || !is_kit_clip(*clip)) {
+		return std::nullopt;
+	}
+	project::RowOrder order;
+	order.rows.reserve(static_cast<std::size_t>(std::ssize(clip->noteRows)));
+	for (const NoteRow& row : clip->noteRows) {
+		if (const std::optional<project::NoteRowId> row_id = row.row_id()) {
+			order.rows.push_back(*row_id);
+		}
+	}
+	return order;
+}
+
+void reorder(project::Song& /*song*/, project::ClipId id, const project::RowOrder& order, void* context) {
+	::InstrumentClip* clip = clip_of(context, id);
+	if (clip == nullptr || !is_kit_clip(*clip)) {
+		return;
+	}
+	// Each row the order names moves up into its place, one neighbour at a time, as a gesture's move does
+	model::RecordOperation operation{*static_cast<::Song*>(context)};
+	int32_t placed = 0;
+	for (const project::NoteRowId wanted : order.rows) {
+		int32_t at = placed;
+		while (at < std::ssize(clip->noteRows) && clip->noteRows[at].row_id() != wanted) {
+			at++;
+		}
+		if (at == std::ssize(clip->noteRows)) {
+			continue; // a row the clip no longer holds
+		}
+		for (; at > placed; at--) {
+			clip->noteRows.swapRows(at - 1, at);
+		}
+		placed++;
+	}
+}
+
 } // namespace
 
 void install_row_access(::Song& song) {
-	song.project.set_row_access({.holds_presence = &holds_presence, .make = &make, .drop = &drop, .context = &song});
+	song.project.set_row_access({.holds_presence = &holds_presence,
+	                             .make = &make,
+	                             .drop = &drop,
+	                             .order = &order,
+	                             .reorder = &reorder,
+	                             .context = &song});
 }
 
 } // namespace deluge::bridge
