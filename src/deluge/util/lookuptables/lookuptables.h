@@ -27,6 +27,10 @@ extern const uint16_t decayTableSmall4[];
 extern const uint16_t decayTableSmall8[];
 extern const uint16_t expTableSmall[];
 extern const int16_t tanHSmall[];
+/// tanHSmall for a quicker look-up (dsp/filter/ladder_components.h's tanhFromLines()): each entry is the line through
+/// half of one of its segments, with its value (of 2^31) in the top 16 bits and what that rises over 2^16 in the bottom
+/// 16
+extern const std::array<int32_t, 512> tanHLines;
 extern const int16_t tanH2d[][129];
 extern const int16_t hanningWindow[];
 

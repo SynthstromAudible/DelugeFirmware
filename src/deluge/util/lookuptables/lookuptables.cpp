@@ -142,7 +142,7 @@ const uint16_t expTableSmall[257] = {
 65535, };
 
 
-const int16_t tanHSmall[] = {
+constexpr int16_t tanHSmall[] = {
 -32767, -32766, -32764, -32762, -32761, -32759, -32757, -32755, -32753, -32750, -32748, -32745, -32742, -32739, -32736, -32733,
 -32729, -32725, -32721, -32717, -32712, -32707, -32702, -32697, -32691, -32684, -32677, -32670, -32663, -32655, -32646, -32637,
 -32627, -32616, -32605, -32594, -32581, -32568, -32553, -32538, -32522, -32505, -32487, -32467, -32447, -32425, -32401, -32377,
@@ -160,6 +160,22 @@ const int16_t tanHSmall[] = {
 32627, 32637, 32646, 32655, 32663, 32670, 32677, 32684, 32691, 32697, 32702, 32707, 32712, 32717, 32721, 32725,
 32729, 32733, 32736, 32739, 32742, 32745, 32748, 32750, 32753, 32755, 32757, 32759, 32761, 32762, 32764, 32766,
 32767, };
+
+// The bottom 16 bits of the input count along the line, as signed. So over a segment's first half they count up from its
+// start, and over its second they count down from its end, and each needs a line of its own
+static constexpr std::array<int32_t, 512> makeTanHLines() {
+	std::array<int32_t, 512> lines{};
+	for (int32_t half = 0; half < 512; half++) {
+		const int32_t segment = half / 2;
+		const int32_t rise = tanHSmall[segment + 1] - tanHSmall[segment];
+		lines[half] = (tanHSmall[segment + half % 2] << 16) + rise;
+	}
+	// Everything past the ends lands on these two
+	lines[0] = tanHSmall[0] * 65536;
+	lines[511] = tanHSmall[256] * 65536;
+	return lines;
+}
+constinit const std::array<int32_t, 512> tanHLines = makeTanHLines();
 
 deluge::l10n::String presetReverbNames[] = {
 	deluge::l10n::String::STRING_FOR_SMALL_ROOM_REVERB, //<
