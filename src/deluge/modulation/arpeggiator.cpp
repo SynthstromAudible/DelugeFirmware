@@ -1682,7 +1682,7 @@ deluge::dsp::Q<24> ArpeggiatorSettings::rate_from_knob(deluge::dsp::Q<31> knob) 
 	    deluge::dsp::fixed::preset_combination(knob));
 }
 
-uint32_t ArpeggiatorSettings::getPhaseIncrement(deluge::dsp::Q<24> arpRate) {
+uint32_t ArpSettings::getPhaseIncrement(deluge::dsp::Q<24> arpRate) const {
 	uint32_t phaseIncrement;
 	if (syncLevel == SYNC_LEVEL_NONE) {
 		// The rate's word ≫ 5 is the phase per sample: the base rate's 2^24 steps 2^19
@@ -1707,20 +1707,7 @@ uint32_t ArpeggiatorSettings::getPhaseIncrement(deluge::dsp::Q<24> arpRate) {
 }
 
 void ArpeggiatorSettings::cloneFrom(ArpeggiatorSettings const* other) {
-	// Static params
-	preset = other->preset;
-	mode = other->mode;
-	octaveMode = other->octaveMode;
-	noteMode = other->noteMode;
-	chordTypeIndex = other->chordTypeIndex;
-	numOctaves = other->numOctaves;
-	numStepRepeats = other->numStepRepeats;
-	includeInKitArp = other->includeInKitArp;
-	randomizerLock = other->randomizerLock;
-	syncType = other->syncType;
-	syncLevel = other->syncLevel;
-	mpeVelocity = other->mpeVelocity;
-	host_values = other->host_values;
+	static_cast<ArpSettings&>(*this) = *other;
 }
 
 bool ArpeggiatorSettings::readCommonTagsFromFile(Deserializer& reader, char const* tagName,

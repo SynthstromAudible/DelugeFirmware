@@ -33,6 +33,7 @@ model/edits/paste_param_automation.cpp
 model/edits/preview_scope.cpp
 model/edits/quantize_row.cpp
 model/edits/record_followers.cpp
+model/edits/record_projection.cpp
 model/edits/repeat_note_edit.cpp
 model/edits/resize_audio_clip.cpp
 model/edits/set_cable_polarity.cpp
@@ -57,14 +58,17 @@ model/edits/shift_note_row.cpp
 model/edits/shift_song_time.cpp
 model/edits/square.cpp
 model/action/reversion.cpp
+model/instrument/drum_build.cpp
 model/instrument/slice_core.cpp
 model/instrument/sound_target.cpp
 model/clip/row_colours.cpp
+model/project_bridge/arp_bridge.cpp
 model/project_bridge/clean_entries.cpp
 model/project_bridge/row_access.cpp
 playback/tap_tempo.cpp
 hid/encoder_input.cpp
 model/note/row_publication.cpp
 model/song/settings_publication.cpp
+model/topology/track_plays.cpp
 # The stream bench's driver: it loads and times songs from the app loop, and no render root reaches it.
 bench/stream_bench.cpp

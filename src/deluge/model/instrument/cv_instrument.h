@@ -32,7 +32,6 @@ class ParamManagerForTimeline;
 class ModelStackWithThreeMainThings;
 class ModelStackWithSoundFlags;
 using deluge::project::CVMode;
-enum class GateMode : uint8_t { off, gate, trigger };
 enum CVInstrumentMode { one, two, both };
 constexpr int32_t kNumCVInstrumentChannels = both + 1;
 
@@ -87,7 +86,9 @@ public:
 	/// channel write. Defined in cv_instrument.cpp so the header does not need the complete DocOutput type.
 	/// @param channel The CV channel (a CVInstrumentMode value); out-of-range values fall back to channel 0.
 	void setChannel(int channel) override;
-	CVMode getCV2Mode() { return cvmode[1]; }
+	CVMode getCV2Mode() { return modes_.cv[1]; }
+	/// @brief What the track's CV outputs and gates play.
+	[[nodiscard]] const deluge::project::CvPlayModes& playModes() const { return modes_; }
 
 	void setCV2Mode(CVMode mode);
 
@@ -102,38 +103,9 @@ public:
 
 private:
 	void updatePitchBendOutput(bool outputToo = true);
-	void setMode(CVInstrumentMode channel) {
-		clearModes();
-		switch (channel) {
-		case CVInstrumentMode::one: {
-			gateMode[0] = GateMode::gate;
-			cvmode[0] = CVMode::PITCH;
-			break;
-		}
-		case CVInstrumentMode::two: {
-			gateMode[1] = GateMode::gate;
-			cvmode[1] = CVMode::PITCH;
-			break;
-		}
-		case CVInstrumentMode::both: {
-			gateMode[0] = GateMode::gate;
-			gateMode[1] = GateMode::trigger;
-			cvmode[0] = CVMode::PITCH;
-			if (cvmode[1] == CVMode::OFF) {
-				cvmode[1] = CVMode::AFTERTOUCH;
-			}
-			break;
-		}
-		}
-	}
-	void clearModes() {
-		gateMode[0] = GateMode::off;
-		gateMode[1] = GateMode::off;
-		cvmode[0] = CVMode::OFF;
-		cvmode[1] = CVMode::OFF;
-	}
+	/// @brief The modes @p channel plays, its second CV as the channel leaves it (project::cv_channel_modes).
+	void setMode(CVInstrumentMode channel) { modes_ = deluge::project::cv_channel_modes(channel); }
 
-	GateMode gateMode[2]{GateMode::off, GateMode::off};
-	CVMode cvmode[2]{CVMode::OFF, CVMode::OFF};
+	deluge::project::CvPlayModes modes_{}; ///< What the CV outputs and gates play
 	void sendMonophonicExpressionEvent(int32_t dimension);
 };
