@@ -5,10 +5,11 @@ Gate placement-selftest:
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
     instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
     bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
-    its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
-    the frame limit
+    its rule, reports a known entry that covers nothing as stale, sums each function's stack reservations against
+    the frame limit and reports a function of the ARM libraries' namespaces whose linked symbol is Thumb
 """
 
+import re
 import unittest
 from pathlib import Path
 
@@ -264,6 +265,81 @@ class KnownTests(unittest.TestCase):
         )
         self.assertEqual(len(remaining), 1)
         self.assertEqual(len(stale), 1)
+
+
+READELF = """
+Symbol table '.symtab' contains 7 entries:
+   Num:    Value  Size Type    Bind   Vis       Ndx Name
+     0: 00000000     0 NOTYPE  LOCAL  DEFAULT   UND 
+     1: 20099540     0 NOTYPE  LOCAL  DEFAULT     8 $t
+     2: 20233fb1    88 FUNC    WEAK   DEFAULT     8 _ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv
+     3: 2009e42c   120 FUNC    WEAK   DEFAULT     8 _ZN6deluge11instruments7classic5audio7sourcesW6deluge7advanceEv
+     4: 20234049    36 FUNC    LOCAL  HIDDEN      8 _ZN4glue4drawEv
+     5: 20100001     4 OBJECT  GLOBAL DEFAULT     8 thumb_looking_data
+     6: 0c186cc1   284 FUNC    GLOBAL DEFAULT     9 _ZN6deluge11instruments7classic5audio4coldEv
+"""
+
+
+class IsaTests(unittest.TestCase):
+    def test_reads_the_thumb_bit_of_function_symbols_only(self):
+        self.assertEqual(
+            cp.thumb_functions(READELF),
+            {
+                "_ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv": 0x20233FB0,
+                "_ZN4glue4drawEv": 0x20234048,
+                "_ZN6deluge11instruments7classic5audio4coldEv": 0x0C186CC0,
+            },
+        )
+
+    def test_a_thumb_function_of_an_arm_namespace_is_a_finding(self):
+        thumb = cp.thumb_functions(READELF)
+        names = {
+            "_ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv": "deluge::instruments::classic::audio::sources::VirtualAnalogSource@deluge.instruments.classic.audio.sources::render_block()",
+            "_ZN4glue4drawEv": "glue::draw()",
+            "_ZN6deluge11instruments7classic5audio4coldEv": "deluge::instruments::classic::audio::cold()",
+        }
+        found = cp.isa_findings(
+            thumb, names, ["^deluge::instruments::classic::audio::"]
+        )
+        self.assertEqual(
+            [(v.rule, v.function) for v in found],
+            [
+                ("isa", "_ZN6deluge11instruments7classic5audio4coldEv"),
+                (
+                    "isa",
+                    "_ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv",
+                ),
+            ],
+        )
+        self.assertIn("0x20233fb0", found[1].chain[0])
+
+    def test_module_owners_are_stripped_before_matching(self):
+        self.assertEqual(
+            cp.strip_owners("deluge::a::B@deluge.a::f(deluge::a::C@deluge.a const&)"),
+            "deluge::a::B::f(deluge::a::C const&)",
+        )
+
+    def test_the_arm_namespaces_are_configured(self):
+        config = tomllib.loads(
+            Path(cp.__file__).with_name("placement_roots.toml").read_text()
+        )
+        rx = [re.compile(a) for a in config["isa"]["arm"]]
+        hit = lambda name: any(r.search(name) for r in rx)
+        self.assertTrue(
+            hit(
+                "deluge::instruments::classic::audio::sources::VirtualAnalogSource::render_block()"
+            )
+        )
+        self.assertTrue(
+            hit(
+                "void deluge::instruments::classic::audio::sources::VirtualAnalogKind::build<int>(int&)"
+            )
+        )
+        self.assertTrue(hit("auto bool deluge::instruments::modern::audio::f()"))
+        self.assertFalse(
+            hit("std::__2::pair<int, deluge::instruments::classic::audio::X>::pair()")
+        )
+        self.assertFalse(hit("deluge::instruments::classic::drawing::source_cycle()"))
 
 
 if __name__ == "__main__":

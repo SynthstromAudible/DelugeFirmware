@@ -34,6 +34,18 @@ app_roots = [
   'TaskStorage<deluge_platform_device::storage::streaming_loader::__streaming_fill_task_task::.*>>::poll$',
 ]
 
+[isa]
+# The namespaces only the ARM libraries (deluge_library_target ARM: the classic and modern render tiers) define: none
+# of their functions may be linked as Thumb. A Thumb library (the instruments' glue, the app) that instantiates one of
+# their inline members emits a weak copy of its own, and the link may keep it over the tier's ARM copy. A return type
+# may precede the name (a template's demangled name starts with it). src/dsp is ARM too, but legacy code defines
+# deluge::dsp names and the app instantiates its templates with its own types, so its namespace cannot be named here.
+arm = [
+  '^(?:\w[\w:]*[*&]* )*deluge::instruments::classic::audio::',
+  '^(?:\w[\w:]*[*&]* )*deluge::instruments::modern::audio::',
+  '^(?:\w[\w:]*[*&]* )*deluge::instruments::modern::matrix::',
+]
+
 [frame]
 # The most stack one function may reserve. The program stack is 32 KB (PROGRAM_STACK_SIZE, linker/memory.x); start's
 # frame (about 0.4 KB) stays at its base for the whole run and the interrupt executors nest on what is left, so a frame
@@ -92,3 +104,25 @@ reason = "AudioEngine::renderSamplePreview asks whether the sample preview UI is
 rule = "vtable"
 function = '^deluge::midi::\(anonymous namespace\)::KnobHitsOf$'
 reason = "MIDI learn's knob-hit query (any, of, the destructors), asked while handling MIDI input on the interaction tier"
+
+# Thumb copies of render-tier functions the tier never emits out of line: it inlines every use, and only Thumb code
+# (the glue, the app) calls them as functions, so the Thumb copy is the only one.
+[[known]]
+rule = "isa"
+function = '^deluge::instruments::classic::audio::engine_table::(dual_state_for|mode_of)\('
+reason = "the engine table's state helpers, called out of line by the glue's state rules only"
+
+[[known]]
+rule = "isa"
+function = '^(auto )?(void|bool) deluge::instruments::classic::audio::backend::(find_row|for_each_row)<.*(engine_table::(dual_state_for|mode_of)\(|classic::param_is_live\()'
+reason = "the row walks instantiated with the lambdas of the glue's out-of-line copies (dual_state_for, mode_of, param_is_live)"
+
+[[known]]
+rule = "isa"
+function = '^deluge::instruments::classic::audio::backend::interpolation_buffer_size\('
+reason = "called out of line by the app's sample playback adapter only; the tier inlines it"
+
+[[known]]
+rule = "isa"
+function = '^deluge::instruments::classic::audio::ports::(DxVoice|AudioInput|SamplePlayback)Port::~(DxVoice|AudioInput|SamplePlayback)Port\(\)$'
+reason = "the ports' empty virtual destructors, folded by identical-code folding into one copy with a Thumb twin"
