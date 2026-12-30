@@ -38,35 +38,35 @@ CVInstrument::CVInstrument() : NonAudioInstrument(OutputType::CV) {
 	polyPitchBendValue = 0;
 }
 
-// Reseeds the record's cv2_source field (and, via the base, channel) from the current native values.
-void CVInstrument::seedDocOutputIdentity() {
-	NonAudioInstrument::seedDocOutputIdentity();
+void CVInstrument::recordUnboundSettings() {
+	NonAudioInstrument::recordUnboundSettings();
 	if (doc() != nullptr) {
-		writeDoc()->device.write().cv2_source = getCV2Mode();
+		writeDoc()->device.write().cv2_source = modesUnbound_.cv[1];
 	}
 }
 
-void CVInstrument::projectRecord(Song& song) {
-	NonAudioInstrument::projectRecord(song);
-	if (doc() != nullptr) {
-		modes_ = deluge::project::cv_play_modes(getChannel() <= both ? getChannel() : 0, doc()->device->cv2_source);
-	}
-}
-
-// setMode (called below) mutates modes_.cv[1] (= cv2_source) as a side effect of a channel change, so reseed
-// cv2_source here too — not just channel — after delegating to the base setter.
+// A channel change sets the second CV's source as the channel leaves it (project::cv_channel_modes).
 void CVInstrument::setChannel(int channel) {
-	if (channel <= both) {
-		NonAudioInstrument::setChannel(channel);
-		setMode(static_cast<CVInstrumentMode>(channel));
+	const int played = channel <= both ? channel : 0;
+	const deluge::project::CvPlayModes modes = deluge::project::cv_channel_modes(static_cast<CVInstrumentMode>(played));
+	NonAudioInstrument::setChannel(played);
+	if (doc() != nullptr) {
+		writeDoc()->device.write().cv2_source = modes.cv[1];
 	}
 	else {
-		NonAudioInstrument::setChannel(0);
-		setMode(static_cast<CVInstrumentMode>(0));
+		modesUnbound_ = modes;
 	}
-	if (doc() != nullptr) {
-		writeDoc()->device.write().cv2_source = getCV2Mode();
+}
+
+deluge::project::CvPlayModes CVInstrument::playModes() const {
+	if (deluge::memory::onRenderTier()) {
+		return played().cv;
 	}
+	if (doc() == nullptr) {
+		return modesUnbound_;
+	}
+	const int32_t channel = getChannel();
+	return deluge::project::cv_play_modes(channel <= both ? channel : 0, doc()->device->cv2_source);
 }
 
 void CVInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) {
@@ -144,7 +144,7 @@ bool CVInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutput
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 	// Read the identity record's cv2_source when bound (rebuild-at-save); fall back to the native field when
 	// unbound.
-	writer.writeAttribute("cv2Source", std::to_underlying(doc() != nullptr ? doc()->device->cv2_source : modes_.cv[1]));
+	writer.writeAttribute("cv2Source", std::to_underlying(getCV2Mode()));
 	if (clipForSavingOutputOnly || !midiInput.containsSomething()) {
 		return false; // If we don't need to write a "device" tag, opt not to end the opening tag
 	}
@@ -159,7 +159,7 @@ bool CVInstrument::readTagFromFile(Deserializer& reader, char const* tagName) {
 		return true;
 	}
 	else if (!strcmp(tagName, "cv2Source")) {
-		modes_.cv[1] = static_cast<CVMode>(reader.readTagOrAttributeValueInt());
+		setCV2Mode(static_cast<CVMode>(reader.readTagOrAttributeValueInt()));
 	}
 	else {
 		return false;
@@ -231,12 +231,14 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 	}
 }
 void CVInstrument::setCV2Mode(CVMode mode) {
-	modes_.cv[1] = mode;
 	if (doc() != nullptr) {
 		writeDoc()->device.write().cv2_source = mode;
+	}
+	else {
+		modesUnbound_.cv[1] = mode;
 	}
 }
 
 CVMode CVInstrument::cvMode(std::size_t i) const {
-	return deluge::memory::onRenderTier() ? played().cv.cv[i] : modes_.cv[i];
+	return deluge::memory::onRenderTier() ? played().cv.cv[i] : playModes().cv[i];
 }

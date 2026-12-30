@@ -43,25 +43,17 @@ using namespace deluge::site::literals;
 MIDIDrum::MIDIDrum() : NonAudioDrum(DrumType::MIDI) {
 }
 
-// The engine's copy of the record's note (the drum is bound before any read: adopt precedes tag reads at load;
-// runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
+// The record's note (the drum is bound before any read: adopt precedes tag reads at load; runtime drums bind on
+// addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t MIDIDrum::note() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3T"_f);
 	}
-	return deluge::memory::onRenderTier() ? played().note : note_;
+	return deluge::memory::onRenderTier() ? played().note : doc()->identity->note;
 }
 
 void MIDIDrum::setNote(uint8_t newNote) {
 	writeDoc()->identity.write().note = newNote;
-	note_ = newNote;
-}
-
-void MIDIDrum::projectRecord() {
-	NonAudioDrum::projectRecord();
-	if (const deluge::project::DocDrum* record = doc()) {
-		note_ = record->identity->note;
-	}
 }
 
 void MIDIDrum::noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t velocity, int16_t const* mpeValues,

@@ -29,24 +29,17 @@ import deluge.base.contract;
 
 using namespace deluge::site::literals;
 
-// The engine's copy of the record's channel (the drum is bound before any read: adopt precedes tag reads at load;
-// runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
+// The record's channel (the drum is bound before any read: adopt precedes tag reads at load; runtime drums bind on
+// addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t NonAudioDrum::channel() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3C"_f);
 	}
-	return deluge::memory::onRenderTier() ? played().channel : channel_;
+	return deluge::memory::onRenderTier() ? played().channel : doc()->identity->channel;
 }
 
 void NonAudioDrum::setChannel(uint8_t newChannel) {
 	writeDoc()->identity.write().channel = newChannel;
-	channel_ = newChannel;
-}
-
-void NonAudioDrum::projectRecord() {
-	if (const deluge::project::DocDrum* record = doc()) {
-		channel_ = record->identity->channel;
-	}
 }
 
 void NonAudioDrum::killAllVoices() {
@@ -102,7 +95,6 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 		auto record = writeDoc();
 		record->identity.write().*field = static_cast<uint8_t>(newValue);
 	}
-	projectRecord();
 
 	if (wasOn) {
 		noteOn(modelStack, lastVelocity, zeroMPEValues);

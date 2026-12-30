@@ -46,14 +46,8 @@ public:
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	bool readTagFromFile(Deserializer& reader, const char* tagName) override;
 
-	/// @brief Reseeds the record's channel and cv2_source from the current native values.
-	///
-	/// channel and cv2_source are record-authoritative at save. Calls the NonAudioInstrument base first, which
-	/// reseeds channel.
-	void seedDocOutputIdentity() override;
-	/// @copydoc Output::projectRecord
-	/// The modes follow the channel, as setChannel() sets them, and the second CV its record's source.
-	void projectRecord(Song& song) override;
+	/// @copydoc Output::recordUnboundSettings
+	void recordUnboundSettings() override;
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDmiension) override;
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) override;
 	void setupWithoutActiveClip(ModelStack* modelStack) override;
@@ -80,17 +74,16 @@ public:
 	int32_t polyPitchBendValue;
 
 	char const* getXMLTag() override { return "cvChannel"; }
-	/// @brief Sets the channel and the matching CV mode.
-	///
-	/// setMode() mutates cvmode[1] as a side effect, so this also reseeds the record's cv2_source after the base
-	/// channel write. Defined in cv_instrument.cpp so the header does not need the complete DocOutput type.
+	/// @brief [interaction] Sets the channel and the second CV's source as the channel leaves it
+	///        (project::cv_channel_modes): in the record when the track has one, else in what it holds unbound.
 	/// @param channel The CV channel (a CVInstrumentMode value); out-of-range values fall back to channel 0.
 	void setChannel(int channel) override;
-	CVMode getCV2Mode() { return modes_.cv[1]; }
-	/// @brief What the track's CV outputs and gates play.
-	[[nodiscard]] const deluge::project::CvPlayModes& playModes() const { return modes_; }
-	/// @return [audio] [interaction] What CV output @p i (0 or 1) carries: on the render as the take published it,
-	///         else the engine's.
+	/// @return [audio] [interaction] The second CV's source, as cvMode() reads it.
+	[[nodiscard]] CVMode getCV2Mode() const { return cvMode(1); }
+	/// @return [audio] [interaction] What the track's CV outputs and gates play: on the render as the take published
+	///         it, else as its record says (project::cv_play_modes), or what it holds while it has none.
+	[[nodiscard]] deluge::project::CvPlayModes playModes() const;
+	/// @return [audio] [interaction] What CV output @p i (0 or 1) carries, as playModes() reads.
 	[[nodiscard]] CVMode cvMode(std::size_t i) const;
 
 	void setCV2Mode(CVMode mode);
@@ -106,9 +99,6 @@ public:
 
 private:
 	void updatePitchBendOutput(bool outputToo = true);
-	/// @brief The modes @p channel plays, its second CV as the channel leaves it (project::cv_channel_modes).
-	void setMode(CVInstrumentMode channel) { modes_ = deluge::project::cv_channel_modes(channel); }
-
-	deluge::project::CvPlayModes modes_{}; ///< What the CV outputs and gates play
+	deluge::project::CvPlayModes modesUnbound_{}; ///< What the CV outputs and gates play while the track has no record
 	void sendMonophonicExpressionEvent(int32_t dimension);
 };

@@ -20,6 +20,7 @@
 #include "playback/take_handler.h"
 
 #include "processing/audio_output.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
@@ -170,7 +171,10 @@ describe take_facts("take facts", ${
 
 	it("keeps a clip whose overdubs record in place on when its take is undone", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		f.output->mode = AudioOutputMode::looper;
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			f.output->setMode(AudioOutputMode::looper);
+		}
 		expect(f.clip->shouldCloneForOverdubs()).to_be_false();
 		expect(on_after_take_undo(*f.song, *f.clip)).to_be_true();
 		fresh();

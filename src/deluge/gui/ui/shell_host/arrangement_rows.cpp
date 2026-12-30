@@ -254,8 +254,8 @@ project::TrackKindDetail output_kind_detail(const ::Output& output) {
 	case OutputType::CV:
 		return project::track_kind_detail_of(*kind, static_cast<const ::NonAudioInstrument&>(output).getChannel());
 	case OutputType::AUDIO:
-		return project::track_kind_detail_of(*kind,
-		                                     static_cast<int32_t>(static_cast<const ::AudioOutput&>(output).mode));
+		return project::track_kind_detail_of(
+		    *kind, static_cast<int32_t>(static_cast<const ::AudioOutput&>(output).playedMode()));
 	default:
 		return std::monostate{};
 	}

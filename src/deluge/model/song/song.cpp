@@ -1669,6 +1669,7 @@ void Song::adoptOutput(Output* output) {
 			d->track_link = true;
 		}
 	}
+	output->recordUnboundSettings(); // its record made above: it takes what the output held without one
 	// All 15 Output-hierarchy identity fields are DOM-owned, seeded here so the record is correct at save for a
 	// freshly-loaded, never-edited output.
 	output->seedDocOutputIdentity();
@@ -2476,7 +2477,7 @@ loadOutput:
 		thisOutput->loaded_instances.clear();
 		if (thisOutput->type == OutputType::AUDIO) {
 			auto ao = (AudioOutput*)thisOutput;
-			if (ao->inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
+			if (ao->playedInputChannel() == AudioInputChannel::SPECIFIC_OUTPUT) {
 				// getOutputFromIndex() falls back to the first output, so don't let a missing or bad index land there
 				int32_t index = ao->outputRecordingFromIndex;
 				ao->setOutputRecordingFrom((index >= 0 && index < getNumOutputs()) ? getOutputFromIndex(index)
@@ -5493,7 +5494,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput, bool list) {
 		defaultAudioOutputInputChannel = AudioInputChannel::LEFT;
 		for (Output* output = live.media.first_output; output; output = output->next) {
 			if (output->type == OutputType::AUDIO) {
-				defaultAudioOutputInputChannel = ((AudioOutput*)output)->inputChannel;
+				defaultAudioOutputInputChannel = ((AudioOutput*)output)->playedInputChannel();
 				break;
 			}
 		}

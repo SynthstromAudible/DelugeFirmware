@@ -222,6 +222,11 @@ public:
 	/// (dir_path/default_velocity), and every polymorphic call site covers those fields too.
 	virtual void seedDocOutputIdentity();
 
+	/// @brief [interaction] At the bind: the record takes the settings the output held while it had none (its device
+	///        and audio settings, which once bound live in the record alone). adoptOutput() calls it once, before
+	///        seedDocOutputIdentity(); a reseed of a bound output leaves those settings to the record.
+	virtual void recordUnboundSettings() {}
+
 	/// @brief Re-reads each copy the output keeps of its record (the reverse of seedDocOutputIdentity()), once an undo
 	/// or redo has put another version of the record in place. Writes nothing to the record.
 	/// @param song The song that holds the output.

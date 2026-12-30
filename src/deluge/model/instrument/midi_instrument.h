@@ -58,17 +58,18 @@ public:
 
 	/// @brief Reseeds the record's identity fields from the current native values.
 	///
-	/// Calls the base (channel), then reseeds channelSuffix, deviceDefinitionFileName, collapseAftertouch,
-	/// collapseMPE and outputMPEY.
+	/// Reseeds channelSuffix, deviceDefinitionFileName, the labels and the knobs.
 	void seedDocOutputIdentity() override;
+	/// @copydoc Output::recordUnboundSettings
+	void recordUnboundSettings() override;
 	/// @copydoc Output::projectRecord
 	/// A knob past the record's mod_knob_ccs sends nothing (an unedited track's record holds none), as it saves.
 	void projectRecord(Song& song) override;
 
 	/// @name "Record-authoritative fields"
-	/// channelSuffix, deviceDefinitionFileName, collapseAftertouch, collapseMPE and outputMPEY are
-	/// record-authoritative at save: every write funnels through these setters, which update the native cache and the
-	/// record together (guarded, no FREEZE), like Output::set*() and Instrument::set*().
+	/// channelSuffix and deviceDefinitionFileName are record-authoritative at save: their setters update the native
+	/// cache and the record together. collapseAftertouch, collapseMPE and outputMPEY live in the record alone once
+	/// the track has one: their setters write it, or what the track holds unbound.
 	/// @{
 
 	/// @brief Sets the channel suffix.
@@ -161,11 +162,8 @@ public:
 	}
 	int32_t channelSuffix{-1};
 	int32_t lastNoteCode{32767};
-	bool collapseAftertouch{false};
-	bool collapseMPE{true};
-	CCNumber outputMPEY{CC_EXTERNAL_MPE_Y};
 	/// @return [audio] [interaction] Whether the track folds aftertouch to channel pressure: on the render as the take
-	///         published it, else the engine's.
+	///         published it, else its record's (what it holds while it has none).
 	[[nodiscard]] bool collapsesAftertouch() const;
 	/// @return [audio] [interaction] Whether the track folds MPE to one channel, as collapsesAftertouch() reads.
 	[[nodiscard]] bool collapsesMpe() const;
@@ -173,6 +171,12 @@ public:
 	[[nodiscard]] CCNumber mpeYCc() const;
 	float ratio{}; // for combining per finger and global bend
 
+private:
+	bool collapseAftertouchUnbound_{false};         ///< while the track has no record
+	bool collapseMpeUnbound_{true};                 ///< while the track has no record
+	CCNumber outputMpeYUnbound_{CC_EXTERNAL_MPE_Y}; ///< while the track has no record
+
+public:
 	std::array<int8_t, kNumModButtons * kNumPhysicalModKnobs> modKnobCCAssignments{};
 
 	// Numbers 0 to 15 can all be an MPE member depending on configuration

@@ -257,7 +257,8 @@ inline void settle_loads() {
 		                   output->soloingInArrangementMode ? 'S' : '-', output->armedForRecording ? 'A' : '-',
 		                   output->wantsToBeginArrangementRecording() ? 'W' : '-');
 		if (output->type == OutputType::AUDIO) {
-			out += std::format(" in={}", static_cast<int32_t>(static_cast<const AudioOutput*>(output)->inputChannel));
+			out += std::format(" in={}",
+			                   static_cast<int32_t>(static_cast<const AudioOutput*>(output)->playedInputChannel()));
 		}
 		for (const deluge::model::InstanceView v : deluge::model::instances_of(song, *output)) {
 			out += std::format(" i{}@{}+{}", std::to_underlying(v.id), v.pos, v.length);

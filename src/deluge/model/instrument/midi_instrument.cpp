@@ -77,17 +77,23 @@ MIDIInstrument::MIDIInstrument()
 	modKnobCCAssignments.fill(CC_NUMBER_NONE);
 }
 
-// Reseeds the record's channelSuffix, device definition file name, collapse and MPE-Y fields (and, via the base,
-// channel) from the current native values.
+void MIDIInstrument::recordUnboundSettings() {
+	NonAudioInstrument::recordUnboundSettings();
+	if (doc() != nullptr) {
+		auto record = writeDoc();
+		record->device.write().collapse_aftertouch = collapseAftertouchUnbound_;
+		record->device.write().collapse_mpe = collapseMpeUnbound_;
+		record->device.write().output_mpe_y = static_cast<uint8_t>(outputMpeYUnbound_);
+	}
+}
+
+// Reseeds the record's channelSuffix, device definition file name, labels and knobs from the current native values.
 void MIDIInstrument::seedDocOutputIdentity() {
 	NonAudioInstrument::seedDocOutputIdentity();
 	if (doc() != nullptr) {
 		auto record = writeDoc();
 		record->device.write().channel_suffix = channelSuffix;
 		record->device.write().device_definition_file_name = deviceDefinitionFileName;
-		record->device.write().collapse_aftertouch = collapseAftertouch;
-		record->device.write().collapse_mpe = collapseMPE;
-		record->device.write().output_mpe_y = static_cast<uint8_t>(outputMPEY);
 		record->device.write().hide_unlabeled_cc = hideUnlabeledCC;
 		// What the track saves: every knob once it is edited, none before.
 		record->mod_knob_ccs.clear();
@@ -113,9 +119,6 @@ void MIDIInstrument::projectRecord(Song& song) {
 	const deluge::project::OutputDevice& device = *doc()->device;
 	channelSuffix = device.channel_suffix;
 	deviceDefinitionFileName = device.device_definition_file_name;
-	collapseAftertouch = device.collapse_aftertouch;
-	collapseMPE = device.collapse_mpe;
-	outputMPEY = static_cast<CCNumber>(device.output_mpe_y);
 	hideUnlabeledCC = device.hide_unlabeled_cc;
 	labels.clear();
 	for (const auto& [cc, label] : device.cc_labels) {
@@ -140,21 +143,27 @@ void MIDIInstrument::setDeviceDefinitionFileName(std::string_view v) {
 	}
 }
 void MIDIInstrument::setCollapseAftertouch(bool v) {
-	collapseAftertouch = v;
 	if (doc() != nullptr) {
 		writeDoc()->device.write().collapse_aftertouch = v;
 	}
+	else {
+		collapseAftertouchUnbound_ = v;
+	}
 }
 void MIDIInstrument::setCollapseMPE(bool v) {
-	collapseMPE = v;
 	if (doc() != nullptr) {
 		writeDoc()->device.write().collapse_mpe = v;
 	}
+	else {
+		collapseMpeUnbound_ = v;
+	}
 }
 void MIDIInstrument::setOutputMPEY(CCNumber v) {
-	outputMPEY = v;
 	if (doc() != nullptr) {
 		writeDoc()->device.write().output_mpe_y = static_cast<uint8_t>(v);
+	}
+	else {
+		outputMpeYUnbound_ = v;
 	}
 }
 
@@ -391,14 +400,12 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		}
 		writer.writeClosingTag("modKnobs");
 
-		// Read the identity record's collapseAftertouch/collapseMPE/outputMPEY when bound (rebuild-at-save); fall back
-		// to the native fields when unbound. Stays inside the editedByUser||clipForSavingOutputOnly branch.
+		// The record's when bound, what the track holds unbound otherwise. Stays inside the
+		// editedByUser||clipForSavingOutputOnly branch.
 		writer.writeOpeningTagBeginning("polyToMonoConversion");
-		writer.writeAttribute("aftertouch",
-		                      (int32_t)(doc() != nullptr ? doc()->device->collapse_aftertouch : collapseAftertouch));
-		writer.writeAttribute("mpe", (int32_t)(doc() != nullptr ? doc()->device->collapse_mpe : collapseMPE));
-		writer.writeAttribute(
-		    "yCC", (int32_t)(doc() != nullptr ? doc()->device->output_mpe_y : static_cast<uint8_t>(outputMPEY)));
+		writer.writeAttribute("aftertouch", static_cast<int32_t>(collapsesAftertouch()));
+		writer.writeAttribute("mpe", static_cast<int32_t>(collapsesMpe()));
+		writer.writeAttribute("yCC", static_cast<int32_t>(mpeYCc()));
 		writer.closeTag();
 
 		writeDeviceDefinitionFile(writer, true);
@@ -527,15 +534,15 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "aftertouch")) {
-				collapseAftertouch = (bool)reader.readTagOrAttributeValueInt();
+				setCollapseAftertouch(reader.readTagOrAttributeValueInt() != 0);
 				editedByUser = true;
 			}
 			else if (!strcmp(tagName, "mpe")) {
-				collapseMPE = (bool)reader.readTagOrAttributeValueInt();
+				setCollapseMPE(reader.readTagOrAttributeValueInt() != 0);
 				editedByUser = true;
 			}
 			else if (!strcmp(tagName, "yCC")) {
-				outputMPEY = static_cast<CCNumber>(reader.readTagOrAttributeValueInt());
+				setOutputMPEY(static_cast<CCNumber>(reader.readTagOrAttributeValueInt()));
 				editedByUser = true;
 			}
 			reader.exitTag(tagName);
@@ -1389,13 +1396,22 @@ void MIDIInstrument::setNameForCC(int32_t cc, std::string_view name) {
 }
 
 bool MIDIInstrument::collapsesAftertouch() const {
-	return deluge::memory::onRenderTier() ? played().collapse_aftertouch : collapseAftertouch;
+	if (deluge::memory::onRenderTier()) {
+		return played().collapse_aftertouch;
+	}
+	return doc() != nullptr ? doc()->device->collapse_aftertouch : collapseAftertouchUnbound_;
 }
 
 bool MIDIInstrument::collapsesMpe() const {
-	return deluge::memory::onRenderTier() ? played().collapse_mpe : collapseMPE;
+	if (deluge::memory::onRenderTier()) {
+		return played().collapse_mpe;
+	}
+	return doc() != nullptr ? doc()->device->collapse_mpe : collapseMpeUnbound_;
 }
 
 CCNumber MIDIInstrument::mpeYCc() const {
-	return deluge::memory::onRenderTier() ? static_cast<CCNumber>(played().output_mpe_y) : outputMPEY;
+	if (deluge::memory::onRenderTier()) {
+		return static_cast<CCNumber>(played().output_mpe_y);
+	}
+	return doc() != nullptr ? static_cast<CCNumber>(doc()->device->output_mpe_y) : outputMpeYUnbound_;
 }

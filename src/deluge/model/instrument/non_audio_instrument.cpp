@@ -31,28 +31,19 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.note_devices.arp.params;
 
-// Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
-// song.cpp/view.cpp.
-void NonAudioInstrument::seedDocOutputIdentity() {
-	MelodicInstrument::seedDocOutputIdentity();
+void NonAudioInstrument::recordUnboundSettings() {
+	MelodicInstrument::recordUnboundSettings();
 	if (doc() != nullptr) {
-		writeDoc()->device.write().channel = getChannel();
+		writeDoc()->device.write().channel = channelUnbound_;
 	}
 }
 
-void NonAudioInstrument::projectRecord(Song& song) {
-	MelodicInstrument::projectRecord(song);
-	if (doc() != nullptr) {
-		channel = doc()->device->channel;
-	}
-}
-
-// Every write funnels through this setter (native cache + record; guarded, no FREEZE), like
-// Output::set*()/Instrument::set*().
 void NonAudioInstrument::setChannel(int newChannel) {
-	channel = newChannel;
 	if (doc() != nullptr) {
-		writeDoc()->device.write().channel = getChannel();
+		writeDoc()->device.write().channel = newChannel;
+	}
+	else {
+		channelUnbound_ = newChannel;
 	}
 }
 
@@ -294,5 +285,8 @@ bool NonAudioInstrument::needsEarlyPlayback() const {
 }
 
 int32_t NonAudioInstrument::getChannel() const {
-	return deluge::memory::onRenderTier() ? played().channel : channel;
+	if (deluge::memory::onRenderTier()) {
+		return played().channel;
+	}
+	return doc() != nullptr ? doc()->device->channel : channelUnbound_;
 }

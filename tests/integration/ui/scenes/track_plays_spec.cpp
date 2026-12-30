@@ -6,6 +6,8 @@
 #include "memory/heaps.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/record_pairs.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -20,9 +22,13 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/cv_mode.h"
+#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "util/render_model_writes.h"
@@ -32,6 +38,7 @@
 #include "support/current_song.h"
 #include "support/midi_out_tap.h"
 #include "support/song_fixture.h"
+#include "support/song_load.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -122,6 +129,32 @@ std::vector<std::string> note_statuses(int32_t pitch) {
 		}
 	}
 	return found;
+}
+
+/// @return A song file holding one MIDI track whose element holds @p inner.
+std::string midi_song_xml(std::string_view inner) {
+	return std::string{R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion="c1.3.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" timerTickFraction="-1342177280" inputTickMagnitude="2">
+	<instruments>
+		<midiChannel channel="2" suffix="-1">
+)"} + std::string{inner}
+	       + R"(
+		</midiChannel>
+	</instruments>
+	<sessionClips>
+	</sessionClips>
+</song>
+)";
+}
+
+/// @return @p song's first MIDI track, or null.
+MIDIInstrument* first_midi(Song& song) {
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::MIDI_OUT) {
+			return static_cast<MIDIInstrument*>(output);
+		}
+	}
+	return nullptr;
 }
 
 /// A MIDI song settled: its first table taken.
@@ -476,6 +509,90 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		// next sends the off on the new channel, as the engine plays it at the note's end, and leaves the first
 		// channel's note on: the take does as next does
 		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "81"});
+	});
+	it("reads a loaded MIDI track's settings from its record", _ {
+		Song* const before = currentSong;
+		Song* song = spec::load_song(midi_song_xml(R"(<polyToMonoConversion aftertouch="0" mpe="0" yCC="1" />)"));
+		MIDIInstrument* midi = song != nullptr ? first_midi(*song) : nullptr;
+		expect(midi).not_().to_be_null();
+		if (midi != nullptr && midi->doc() != nullptr) {
+			deluge::test::make_current(song);
+			const bool loaded = midi->collapsesMpe();
+			{
+				const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+				midi->writeDoc()->device.write().collapse_mpe = true; // the record alone, as an undo leaves it
+			}
+			expect(std::tuple{loaded, midi->collapsesMpe()}).to_equal(std::tuple{false, true});
+		}
+		deluge::test::make_current(before);
+	});
+
+	it("writes a CV channel to the record only", _ {
+		spec::SongFixture f = spec::make_cv_song();
+		pass(*f.song);
+		take(*f.song);
+		auto& cv = static_cast<CVInstrument&>(*f.instrument);
+		const auto played_mode = [&] {
+			deluge::memory::noteRenderBlock(true);
+			const deluge::project::CVMode m = cv.cvMode(0);
+			deluge::memory::noteRenderBlock(false);
+			return m;
+		};
+		const deluge::project::CVMode old = played_mode();
+		const int32_t unbound = [&] {
+			cv.unbindModel(); // what the engine holds of its own, the record aside
+			const int32_t c = cv.getChannel();
+			cv.bindModel(f.song->project);
+			return c;
+		}();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			cv.setChannel(1); // the fixture's track plays both channels (2)
+		}
+		cv.unbindModel();
+		const int32_t held = cv.getChannel();
+		cv.bindModel(f.song->project);
+		expect(std::tuple{static_cast<int32_t>(cv.doc()->device->channel), held, played_mode()})
+		    .to_equal(std::tuple{1, unbound, old});
+	});
+
+	it("follows an audio track's source from its record", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		AudioOutput* audio = f.song->createNewAudioOutput();
+		AudioOutput* other = f.song->createNewAudioOutput();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			audio->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			audio->setOutputRecordingFrom(f.instrument);
+			audio->setMode(AudioOutputMode::looper);
+		}
+		const uint32_t id = *audio->id();
+		deluge::project::Shared<deluge::project::DocOutput> was = f.song->project.output_structure.version(id);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			audio->setOutputRecordingFrom(other);
+		}
+		deluge::project::CapturedVersions pairs;
+		pairs.of<deluge::project::OutputRecords>().push_back(
+		    {.key = id, .before = std::move(was), .after = f.song->project.output_structure.version(id)});
+		deluge::edits::RecordPairs undo_of{std::move(pairs)};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		bool undone = false;
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime};
+			undone = undo_of.apply(ctx).has_value();
+		}
+		const Output* source = audio->getOutputRecordingFrom();
+		const Output* recording = f.instrument->getOutputRecordingThis();
+		const Output* other_recording = other->getOutputRecordingThis();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			audio->setMode(AudioOutputMode::player); // the scene ends with no track monitoring the synth
+		}
+		const Output* synth = f.instrument;
+		const Output* track = audio;
+		expect(std::tuple{undone, source, recording, other_recording})
+		    .to_equal(std::tuple{true, synth, track, static_cast<const Output*>(nullptr)});
 	});
 });
 // clang-format on

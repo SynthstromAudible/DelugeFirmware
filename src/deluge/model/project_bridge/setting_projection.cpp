@@ -443,7 +443,7 @@ Error applyAudioInputSetting(::AudioOutput& output, ::Song& song, std::string_vi
 			return Error::UNSPECIFIED;
 		}
 		// Leaving a specific track lets go of it and of its monitoring.
-		if (output.inputChannel == AudioInputChannel::SPECIFIC_OUTPUT
+		if (output.playedInputChannel() == AudioInputChannel::SPECIFIC_OUTPUT
 		    && *channel != project::kInputChannelSpecificTrack) {
 			output.clearRecordingFrom();
 		}
@@ -1030,13 +1030,13 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 		return Value::make_text(midi.deviceDefinitionFileName);
 	}
 	if (path == "outputMpeY") {
-		return Value::make_integer(static_cast<int32_t>(midi.outputMPEY));
+		return Value::make_integer(static_cast<int32_t>(midi.mpeYCc()));
 	}
 	if (path == "collapseAftertouch") {
-		return Value::make_integer(midi.collapseAftertouch ? 1 : 0);
+		return Value::make_integer(midi.collapsesAftertouch() ? 1 : 0);
 	}
 	if (path == "collapseMpe") {
-		return Value::make_integer(midi.collapseMPE ? 1 : 0);
+		return Value::make_integer(midi.collapsesMpe() ? 1 : 0);
 	}
 	if (path == "hideUnlabeledCC") {
 		return Value::make_integer(midi.hideUnlabeledCC ? 1 : 0);
@@ -1133,10 +1133,10 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		}
 		auto& audio = static_cast<::AudioOutput&>(*output);
 		if (path == "mode") {
-			return Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(audio.mode)]});
+			return Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(audio.playedMode())]});
 		}
 		if (path == "inputChannel") {
-			const int32_t channel = std::max(0, util::to_underlying(audio.inputChannel));
+			const int32_t channel = std::max(0, util::to_underlying(audio.playedInputChannel()));
 			return channel < std::ssize(project::kInputChannelWords)
 			           ? std::optional<Value>{Value::make_text(std::string{project::kInputChannelWords[channel]})}
 					   : std::nullopt;

@@ -221,7 +221,7 @@ describe song_settings_edit("SetSetting", $ {
 			expect(std::string{path} + "=" + recorded(*f.song, address, path)).to_equal(std::string{path} + "=" + value.str());
 			expect(std::string{path} + "=" + projected(*f.song, address, path)).to_equal(std::string{path} + "=" + value.str());
 		}
-		expect(static_cast<int>(midi.outputMPEY)).to_equal(static_cast<int>(CC_EXTERNAL_MOD_WHEEL));
+		expect(static_cast<int>(midi.mpeYCc())).to_equal(static_cast<int>(CC_EXTERNAL_MOD_WHEEL));
 	});
 
 	it("marks a MIDI instrument edited when its Y axis or collapsing changes, so its device definition saves them", _ {
@@ -450,7 +450,7 @@ describe song_settings_edit("SetSetting", $ {
 		expect(recorded(*f.song, input, "outputRecordingFrom")).to_equal(std::to_string(*source->id()));
 		expect(recorded(*f.song, input, "mode")).to_equal(std::string{"Looper/FX"});
 		expect(f.output->getOutputRecordingFrom()).to_equal(source);
-		expect(f.output->mode).to_equal(AudioOutputMode::looper);
+		expect(f.output->playedMode()).to_equal(AudioOutputMode::looper);
 		expect(projected(*f.song, input, "outputRecordingFrom")).to_equal(std::to_string(*source->id()));
 	});
 
