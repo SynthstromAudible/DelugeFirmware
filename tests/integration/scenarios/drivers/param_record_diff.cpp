@@ -843,9 +843,8 @@ void clipCases(Song* song) {
 		for (int32_t i = 0; i < std::ssize(kit->noteRows) && row == nullptr; i++) {
 			NoteRow& nr = kit->noteRows[i];
 			if (nr.drum != nullptr && nr.drum->type == DrumType::SOUND) {
-				row = setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, kit, kit->getNoteRowId(&nr, i), &nr,
-				                                                         deluge::model::owner_of(*nr.drum),
-				                                                         &nr.paramManager)
+				row = setupModelStackWithThreeMainThingsIncludingNoteRow(
+				          m, song, kit, kit->getNoteRowId(&nr, i), &nr, deluge::model::owner_of(*nr.drum), &nr.params())
 				          ->getPatchedAutoParamFromId(params::LOCAL_LPF_FREQ);
 			}
 		}

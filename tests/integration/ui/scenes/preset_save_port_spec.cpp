@@ -146,7 +146,7 @@ describe preset_save_port("the host's preset saver", $ {
 		deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                           .output_type = OutputType::SYNTH,
 		                                           .drum = drum,
-		                                           .params = row != nullptr ? &row->paramManager : nullptr});
+		                                           .params = row != nullptr ? &row->params() : nullptr});
 		bind::PresetSave& port = deluge::gui::shell_host::preset_save();
 		expect(std::string{port.target_name()}).to_equal(std::string{"KICK"});
 		expect(std::string{port.target_dir()}).to_equal(std::string{"SYNTHS/DRUMS"});

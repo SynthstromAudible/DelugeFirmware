@@ -90,9 +90,9 @@ PLACE_SDRAM_BSS constinit std::optional<uint8_t> newest_press;
 		return nullptr;
 	}
 	if (make) {
-		note_row->paramManager.ensureExpressionParamSetExists(); // a failure leaves no set, which is checked next
+		note_row->params().ensureExpressionParamSetExists(); // a failure leaves no set, which is checked next
 	}
-	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* summary = note_row->params().getExpressionParamSetSummary();
 	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
 	return params != nullptr ? stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(params, summary)
 	                         : nullptr;
