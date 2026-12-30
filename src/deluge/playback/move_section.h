@@ -85,21 +85,30 @@ public:
 	MaskedSpan(const MaskedSpan&) = delete;
 	MaskedSpan& operator=(const MaskedSpan&) = delete;
 
-	/// One site's spans.
+	/// One site's spans: a name, and for a site timed where it was opened, the source line that opened it.
 	struct Site {
-		const char* name;
+		const char* name; ///< a static name: a MoveSection's, "record-op" or "edit:records"
+		/// The site's source file (__builtin_FILE() where it opened, on the host), or null for a named one.
+		const char* file{nullptr};
+		uint32_t line{0}; ///< the site's source line, beside its file
 		uint32_t longestUs;
 		uint32_t count;
 	};
+	/// The sites measured since boot; a span whose site finds no room is counted as dropped.
+	static constexpr size_t kSpanSites = 160;
 	/// @brief [interaction] Call @p visit with each site measured so far, in the order first seen.
 	static void forEachSite(void (*visit)(const Site&));
-	/// @brief [interaction] Print each site measured so far as a `PM-SPAN` debug line (ALPHA builds; nothing in a
-	/// release
-	///        build, which prints no debug lines).
+	/// @brief [interaction] Print each site measured so far as a `PM-SPAN` debug line, with ` at=file:line` for a site
+	///        opened at a source line, then `PM-SPAN-DROPPED` when spans found no room (ALPHA builds; nothing in a
+	///        release build, which prints no debug lines).
 	static void report();
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 	/// @brief [interaction] Record a span of @p us at @p site (a static name) measured some other way.
-	static void record(const char* site, uint32_t us);
+	/// @param file The source file that opened the span (__builtin_FILE() where it opened), or null for a named site.
+	/// @param line The source line that opened it.
+	static void record(const char* site, uint32_t us, const char* file = nullptr, uint32_t line = 0);
+	/// @brief [interaction] Spans whose site found no room among kSpanSites, since boot.
+	[[nodiscard]] static uint32_t droppedSites();
 	/// @brief [interaction] The clock spans are measured on, in µs.
 	static uint64_t nowUs();
 #endif
