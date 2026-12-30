@@ -14,8 +14,9 @@ Rules, with roots from tools/placement_roots.toml:
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed, or the function
   that entry names is (`[vtables] entries`: a virtual no audio-tier code calls, in a class the render does call). The
   walks follow direct branches and lld's long-branch thunks, and the hot walk the vtables hot code loads, so a virtual
-  call on an object built elsewhere and handed to a hot root is invisible to them; this is where such a call shows,
-  for a class whose vtable is in SRAM. A placement entry with match = "defined" moves its
+  call on an object built elsewhere and handed to a hot root (the playback modes, clips, outputs) is invisible to them;
+  this is where such a call shows, for a class whose vtable is in SRAM. It checks the entry, not what the entry calls:
+  SDRAM code behind an SRAM entry the render calls through is kept off the render by run-time tier guards alone. A placement entry with match = "defined" moves its
   namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
 - frame: no function reserves more stack than `[frame] limit` bytes, counted as the sum of its `sub sp` immediates (an
   upper bound when it adjusts sp more than once). Not a placement rule, but it reads the same disassembly: the program

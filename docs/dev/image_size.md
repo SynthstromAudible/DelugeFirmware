@@ -355,8 +355,11 @@ and a sample pool; everything else runs or lives in SDRAM.
   thunks) from the boot's code before SDRAM is restarted, the audio and streaming tiers' tasks and every interrupt handler, and
   fails when one reaches SDRAM code. It cannot see an indirect call; for those it reports every SRAM vtable with an
   entry in SDRAM code, against an allowlist of UI-tier classes. The hot walk also follows the entries of every SRAM
-  vtable whose address a hot function loads, so an object the hot path builds keeps its virtuals' callees in SRAM; an
-  object built elsewhere and handed to the render is still invisible to it (the allowlist's job). Findings present when it landed are listed with their
+  vtable whose address a hot function loads, so an object the hot path builds keeps its virtuals' callees in SRAM. A
+  virtual call on an object built elsewhere and handed to the render (the playback modes the tick calls through,
+  clips, outputs) is still invisible to it: the vtable rule checks that such an entry is in SRAM, not what it calls,
+  so SDRAM code behind it is kept off the render only by run-time tier guards (`onRenderTier()`, a request the render
+  posts instead of running, an `AudioExcludedSection`). Findings present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
   fails the build. `--report-hot` prints the size of the code the hot roots reach, by library.
 - **A file the render and the interaction tier share is split by tier.** The check walks direct calls only, so a
@@ -381,7 +384,9 @@ Measured on the shipping image (both benches off), from `next` `09dabc8e3`:
 | SDRAM content (raw → deflated) | 755,676 → 318,512 B | 750,500 → 314,996 B | 974,216 → 470,586 B |
 
 **The cold model code.** The edits (`model/edits/`), most of the project bridge, the legacy writers and favourites run
-from SDRAM: no hot root reaches them, by direct call or by a vtable hot code loads. What stays in SRAM of those
+from SDRAM: no hot root reaches them, by direct call or by a vtable hot code loads. The render does reach some of them
+through the playback modes' virtuals (an arrangement's end, a take landing, a song swap), past a tier guard each time:
+those paths are not gated. What stays in SRAM of those
 directories, and why, is in the comments of `sdram_sources.txt`: the bridge's lane hooks (installed pointers the
 check cannot follow), three bridge sources whose header inlines the render calls (`baseline_codec.cpp`,
 `param_projection.cpp`, `param_serialization.cpp`), and what a song load's BEGIN step runs (the legacy readers,
