@@ -29,6 +29,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
@@ -293,6 +294,9 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (declined != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// What the render plays from each track and kit row, built from the records, against the engine
+	// (model/topology/track_plays.h): report only until the records hold every value
+	static_cast<void>(deluge_plays_record_audit(id));
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

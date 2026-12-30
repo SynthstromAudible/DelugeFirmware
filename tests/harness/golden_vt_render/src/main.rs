@@ -268,6 +268,7 @@ unsafe extern "C" {
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
     fn deluge_render_settings_read_faults() -> u32;
+    fn deluge_plays_record_audit(scene: *const std::ffi::c_char) -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -922,6 +923,10 @@ fn hard_exit(mut code: i32) -> ! {
             code = 3;
         }
     }
+    // What the render plays from each track and kit row, built from the song's records, against the engine
+    // (`model/topology/track_plays.h`): the line is a report until the records hold every value.
+    // SAFETY: a host C-ABI call on the app loop, the song loaded; the scene name is a NUL-terminated literal.
+    let _plays_mismatches = unsafe { deluge_plays_record_audit(c"render-song".as_ptr()) };
     // Objects retired while the published topology snapshot still named them: one could be freed before the snapshot
     // (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.

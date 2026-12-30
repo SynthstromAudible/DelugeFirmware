@@ -1,13 +1,41 @@
 /// @file
-/// @brief What the render plays from a track and a kit row: the arp's settings apart from what it generated.
+/// @brief What the render plays from a track and a kit row: built from the records alone, it equals what the engine
+/// plays.
 
 #include "definitions_cxx.hpp"
+#include "model/instrument/cv_instrument.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/song/song.h"
+#include "model/topology/track_plays.h"
 #include "modulation/arpeggiator.h"
+#include "processing/audio_output.h"
+#include "project/cv_mode.h"
+#include "project/lane_write_scope.h"
+
+#include "support/current_song.h"
+#include "support/song_fixture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import std.compat;
+
+namespace {
+namespace spec = deluge::ui::scenes::spec;
+using deluge::model::audit_plays;
+using deluge::model::plays_from_engine;
+using deluge::model::plays_from_records;
+
+/// @brief The fields @p song's audit finds the records would play otherwise, as "owner:field".
+std::vector<std::string> mismatches(Song& song) {
+	std::vector<std::string> found;
+	for (const deluge::model::PlaysMismatch& m : audit_plays(song)) {
+		found.push_back(m.owner + ":" + m.field);
+	}
+	return found;
+}
+
+} // namespace
 
 // clang-format off
 describe track_plays_spec_body("what the render plays from a track or a kit row", $ {
@@ -21,6 +49,68 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		static_cast<ArpSettings&>(arp) = settings;
 		expect(std::tuple{arp.mode, arp.numOctaves, arp.notePattern[0], arp.lockedNoteProbabilityValues[0]})
 		    .to_equal(std::tuple{ArpMode::ARP, uint8_t{3}, int8_t{5}, int8_t{9}});
+	});
+
+	it("builds an output's plays from its records", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		midi.setCollapseMPE(false);
+		midi.setChannel(6);
+		const deluge::model::OutputPlays built = plays_from_records(*f.song, midi);
+		expect(std::tuple{built.channel, built.collapse_mpe}).to_equal(std::tuple{6, false});
+		expect(built).to_equal(plays_from_engine(midi));
+	});
+
+	it("derives the CV modes the engine plays", _ {
+		spec::SongFixture f = spec::make_cv_song();
+		auto& cv = static_cast<CVInstrument&>(*f.instrument);
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		std::vector<std::string> differ;
+		for (int32_t channel : {0, 1, 2}) {
+			for (deluge::project::CVMode source : {deluge::project::CVMode::OFF, deluge::project::CVMode::PITCH,
+			                                       deluge::project::CVMode::MOD, deluge::project::CVMode::AFTERTOUCH,
+			                                       deluge::project::CVMode::VELOCITY}) {
+				cv.setChannel(channel);
+				cv.setCV2Mode(source);
+				if (plays_from_records(*f.song, cv).cv != plays_from_engine(cv).cv) {
+					differ.push_back(std::format("{}/{}", channel, std::to_underlying(source)));
+				}
+			}
+			cv.setChannel(channel); // a channel change alone, CV2 as the channel leaves it
+			if (plays_from_records(*f.song, cv).cv != plays_from_engine(cv).cv) {
+				differ.push_back(std::format("{}/set", channel));
+			}
+		}
+		expect(differ).to_equal(std::vector<std::string>{});
+	});
+
+	it("derives the monitoring as its rule says", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		AudioOutput* first = f.song->createNewAudioOutput();
+		AudioOutput* second = f.song->createNewAudioOutput();
+		for (AudioOutput* audio : {first, second}) {
+			audio->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			audio->setOutputRecordingFrom(f.instrument);
+			audio->setMode(AudioOutputMode::looper);
+		}
+		second->setMode(AudioOutputMode::player); // the second lets go; the first still records the synth
+		// The records' rule: monitored while any audio track records it. The engine's claim is the last writer's,
+		// which the second gave back: today the synth plays in the song too (W6a-ii plays the records' rule)
+		expect(std::tuple{plays_from_records(*f.song, *f.instrument).monitored,
+		                  plays_from_engine(*f.instrument).monitored})
+		    .to_equal(std::tuple{true, false});
+	});
+
+	it("audits a song with no mismatch on the fixtures", _ {
+		std::vector<std::string> found;
+		for (spec::SongFixture f : {spec::make_synth_song(), spec::make_midi_song(), spec::make_cv_song()}) {
+			std::ranges::copy(mismatches(*f.song), std::back_inserter(found));
+		}
+		spec::AudioSongFixture audio = spec::make_audio_clip_song();
+		std::ranges::copy(mismatches(*audio.song), std::back_inserter(found));
+		expect(found).to_equal(std::vector<std::string>{});
 	});
 });
 // clang-format on
