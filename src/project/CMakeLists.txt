@@ -10,9 +10,12 @@ file(GLOB_RECURSE deluge_project_SOURCES CONFIGURE_DEPENDS
 )
 
 add_library(deluge_project STATIC ${deluge_project_SOURCES})
-# deluge.project.transaction: the record versions one write replaced
+# deluge.project.transaction: the record versions one write replaced; deluge.project.change_feed: who follows them;
+# deluge.project.retains and deluge.project.step_retain: what versions keep alive
 target_sources(deluge_project PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR}
                FILES ${CMAKE_CURRENT_LIST_DIR}/transaction.cppm
+                     ${CMAKE_CURRENT_LIST_DIR}/change_feed.cppm ${CMAKE_CURRENT_LIST_DIR}/retains.cppm
+                     ${CMAKE_CURRENT_LIST_DIR}/step_retain.cppm
                      # deluge.project.clip_places: each clip's place in the song
                      ${CMAKE_CURRENT_LIST_DIR}/clip_places.cppm)
 # The model's codecs and edits run on the UI tier, off the audio path.

@@ -5,6 +5,7 @@
 #include "project/doc_note_row.h"
 
 import std.compat;
+import deluge.project.change_feed;
 import deluge.project.transaction;
 
 #include "base/error.h"
@@ -136,6 +137,7 @@ bool follows_held_lanes(Action& step, const ReversibleEdit& edit) {
 ///        an older lane record meets it as the newer ones leave it. What else the edit's frame noted is the edit's
 ///        inverse's alone.
 void follow_held_lanes(Action& step, ::Song& song, project::CapturedVersions captured, const ReversibleEdit* target) {
+	song.live.feed.deliver(project::Change{captured, project::Cause::Write}); // whatever of it a lane record takes
 	if (target == nullptr || captured.empty()) {
 		return;
 	}
@@ -289,6 +291,8 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured,
 
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run,
                   FoldRule rule) {
+	// The engine's followers hear the write whole, before the step keeps what it keeps of it
+	song.live.feed.deliver(project::Change{captured, project::Cause::Write});
 	// A row made or dropped in a clip that does not hold its rows' presence (a kit row, which comes and goes with its
 	// drum) is no step's to make or drop: its drum's own records bring it back
 	std::erase_if(captured.template of<project::NoteRowRecords>(), [&](const auto& pair) {
@@ -376,12 +380,14 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 			record_pairs(*step, song, std::move(captured), run);
 		}
 		else {
+			song.live.feed.deliver(project::Change{captured, project::Cause::Write}); // made, though no step takes it
 			actionLogger.note_record_failed(); // no step of the preview's could open: no older step takes its write
 		}
 		return;
 	}
 	Action* const newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr) {
+		song.live.feed.deliver(project::Change{captured, project::Cause::Write}); // no step takes it, but it is made
 		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it
 		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
 		song.live.parked.let_go_unheld_unparkable(song);
