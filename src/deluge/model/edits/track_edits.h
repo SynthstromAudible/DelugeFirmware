@@ -252,21 +252,6 @@ void preset_run_landed(const StepOpening& opening, project::TrackId now);
 /// @return Whether @p landed was the run's first device, and the run was undone.
 [[nodiscard]] bool step_back_to_run_origin(const ::Output& landed, project::TrackId current);
 
-/// @return The run of @p track's moves while it is held: one step, which its release closes.
-[[nodiscard]] constexpr RunKey track_order_run(project::TrackId track) {
-	return RunKey{.key = MergeKey::TrackOrder, .scope = std::to_underlying(track)};
-}
-
-/// @return The step a held track's moves open, or join while it holds their run; with none to open (a menu up), the
-///         history breaks, as a track gesture's does.
-[[nodiscard]] constexpr StepOpening track_order_step(project::TrackId track) {
-	return StepOpening{.type = kTrackStep.type,
-	                   .addition = ActionAddition::ALLOWED,
-	                   .break_history_without_step = true,
-	                   .join_same_scope_only = true,
-	                   .run = track_order_run(track)};
-}
-
 /// @brief [interaction] Puts @p output, made or woken for a new track, in @p song's pool for a CreateTrack to list: its
 ///        id first (a new one when it has none, or one another output's record holds); one already parked keeps its
 ///        place and its id.

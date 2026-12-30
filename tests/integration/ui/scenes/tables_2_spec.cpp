@@ -701,7 +701,7 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		NoteRow* row_b = k.song.clip->getNoteRowForDrum(k.drum_b);
 		expect(row_b).not_().to_be_null();
 		if (row_b != nullptr) {
-			PatchedParamSet* params_b = row_b->paramManager.getPatchedParamSet();
+			PatchedParamSet* params_b = row_b->params().getPatchedParamSet();
 			namespace mp = deluge::modulation::params;
 			setValueForTest(*params_b, mp::LOCAL_ENV_0_SUSTAIN, -2147483648);
 			setValueForTest(*params_b, mp::LOCAL_ENV_0_DECAY, -2147483648);

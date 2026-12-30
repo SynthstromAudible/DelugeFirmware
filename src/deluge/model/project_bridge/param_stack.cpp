@@ -50,7 +50,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
@@ -224,7 +224,7 @@ Holding holding_at_untyped(::Song& song, const project::ParamAddress& address) {
 		        .timeline = clip,
 		        .note_row_id = address.owner.row,
 		        .note_row = noteRow,
-		        .manager = &noteRow->paramManager,
+		        .manager = &noteRow->params(),
 		        .holder = Holder::NOTE_CLIP};
 	}
 	if (!address.clip_id) {
@@ -260,7 +260,7 @@ Holding holding_at_untyped(::Song& song, const project::ParamAddress& address) {
 		        .timeline = clip,
 		        .note_row_id = noteRowIndex,
 		        .note_row = noteRow,
-		        .manager = &noteRow->paramManager,
+		        .manager = &noteRow->params(),
 		        .holder = drum->type == DrumType::SOUND ? Holder::SOUND : Holder::NOTE_CLIP};
 	}
 	return {};
@@ -542,7 +542,7 @@ void bind_clip_player(::TimelineCounter* timeline) {
 		return;
 	}
 	auto* const instrument_clip = static_cast<::InstrumentClip*>(clip);
-	players::ClipPlayer& player = static_cast<::Instrument*>(clip->output)->clip_player();
+	players::ActiveClipSets& player = static_cast<::Instrument*>(clip->output)->active_sets();
 	if (player.clip() == instrument_clip) {
 		player.bind(instrument_clip);
 	}

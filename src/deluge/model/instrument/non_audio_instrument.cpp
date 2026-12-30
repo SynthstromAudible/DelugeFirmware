@@ -54,7 +54,7 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 	if (activeClip) {
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;
 		// The clip's arp plays its own set's values: its instrument's clip player's, where it plays them
-		if (const std::optional<deluge::note_devices::arp::params::Values> played = clip_player().arp_values()) {
+		if (const std::optional<deluge::note_devices::arp::params::Values> played = active_sets().arp_values()) {
 			arpeggiator.play_by(*played);
 		}
 

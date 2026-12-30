@@ -39,12 +39,12 @@ void note_placed(Song& song, ::InstrumentClip& clip, ::NoteRow& row, int32_t pos
 		return;
 	}
 	// If the play position is inside the note, it may start late
-	int32_t how_far_into_note = static_cast<int32_t>(row.getLivePos(stack)) - note->pos;
+	int32_t how_far_into_note = static_cast<int32_t>(clip.player().live_pos(*stack, row)) - note->pos;
 	if (how_far_into_note < 0) {
 		how_far_into_note += stack->getLoopLength();
 	}
 	if (how_far_into_note < note->length) {
-		row.attemptLateStartOfNextNoteToPlay(stack, note);
+		clip.player().late_start(*stack, row, *note);
 	}
 }
 

@@ -432,7 +432,7 @@ describe param_by_address("a param set by its address", ${
 		auto* drum = spec::add_drum<SoundDrum>(kit);
 		int32_t row_index = 0;
 		NoteRow* row = kit.clip->getNoteRowForDrum(drum, &row_index);
-		ModelStackWithAutoParam* drum_cable = legacy_cable(*kit.song, kit.clip, drum, &row->paramManager, row_index, row,
+		ModelStackWithAutoParam* drum_cable = legacy_cable(*kit.song, kit.clip, drum, &row->params(), row_index, row,
 		                                                   PatchSource::Envelope0, params::LOCAL_LPF_FREQ, true, memory);
 		expect(drum_cable).not_().to_be_null();
 		if (drum_cable != nullptr) {

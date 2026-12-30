@@ -1025,7 +1025,7 @@ void Song::seedBendRangesFromEngine(Clip& clip) {
 		values.bend_range_mpe = values.bend_range_mpe.value_or(expression->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
 	for (int32_t i = 0; NoteRow* row = instrumentClip.noteRows.tryGet(i); i++) {
-		const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
+		const ExpressionParamSet* expression = row->params().getExpressionParamSet();
 		if (expression != nullptr && row->docNoteRow_ != nullptr && !row->docNoteRow_->bend_range) {
 			row->docNoteRow_->bend_range = expression->bendRange(BEND_RANGE_FINGER_LEVEL);
 		}
@@ -2374,7 +2374,7 @@ loadOutput:
 						for (int32_t n = 0; n < std::ssize(ic->noteRows); n++) {
 							NoteRow& nr = ic->noteRows[n];
 							if (nr.drum == nullptr || nr.drum->type != DrumType::SOUND
-							    || !nr.paramManager.containsAnyMainParamCollections()) {
+							    || !nr.params().containsAnyMainParamCollections()) {
 								continue;
 							}
 							std::optional<uint32_t> drumId = nr.drum->id();
@@ -2387,17 +2387,17 @@ loadOutput:
 							const deluge::bridge::ParamStoreHandle drumHandle{
 							    .model = &project,
 							    .owner = deluge::project::BackedParamKey{.owner = drumOwner, .clip_id = clipKey}};
-							UnpatchedParamSet* du = nr.paramManager.getUnpatchedParamSet();
+							UnpatchedParamSet* du = nr.params().getUnpatchedParamSet();
 							relocateParamStoreToTree(du, dmgr, drumHandle);
-							if (PatchedParamSet* dp = nr.paramManager.getPatchedParamSet()) {
+							if (PatchedParamSet* dp = nr.params().getPatchedParamSet()) {
 								relocateParamStoreToTree(dp, dmgr, drumHandle);
 							}
 							// Per-drum expression (MPE) automation: same (drum, clip) key.
-							if (ExpressionParamSet* de = nr.paramManager.getExpressionParamSet()) {
+							if (ExpressionParamSet* de = nr.params().getExpressionParamSet()) {
 								relocateParamStoreToTree(de, dmgr, drumHandle);
 							}
 							// Per-drum cable depth lanes: the same (drum, clip) key.
-							if (PatchCableSet* dpcs = nr.paramManager.getPatchCableSet()) {
+							if (PatchCableSet* dpcs = nr.params().getPatchCableSet()) {
 								dpcs->relocateDepthsInto(drumHandle);
 								dpcs->bindCables(drumHandle);
 							}
@@ -2563,7 +2563,7 @@ loadOutput:
 					for (int32_t n = 0; n < std::ssize(instrumentClip->noteRows); n++) {
 						NoteRow& noteRow = instrumentClip->noteRows[n];
 						if (noteRow.drum != nullptr && noteRow.drum->type == DrumType::SOUND) {
-							noteRow.paramManager.bindMainParamSetDomStores(); // per-SoundDrum: unpatched + patched
+							noteRow.params().bindMainParamSetDomStores(); // per-SoundDrum: unpatched + patched
 						}
 					}
 				}
@@ -2993,7 +2993,7 @@ ParamManagerForTimeline* Song::findParamManagerForDrum(Kit* kit, Drum* drum, Cli
 	if (!noteRow) {
 		return nullptr;
 	}
-	return &noteRow->paramManager;
+	return &noteRow->params();
 }
 
 void Song::setupPatchingForAllParamManagersForDrum(SoundDrum* drum) {
@@ -3060,10 +3060,10 @@ traverseClips:
 				    instrumentClip->output; // The "if" check at the start should be unnecessary... but just in case.
 			}
 
-			if (noteRow->paramManager.containsAnyMainParamCollections()) {
+			if (noteRow->params().containsAnyMainParamCollections()) {
 
-				ModelStackWithParamCollection* modelStackWithParamCollection = noteRow->paramManager.getPatchCableSet(
-				    modelStackWithNoteRow->addOtherTwoThings(drum, &noteRow->paramManager));
+				ModelStackWithParamCollection* modelStackWithParamCollection = noteRow->params().getPatchCableSet(
+				    modelStackWithNoteRow->addOtherTwoThings(drum, &noteRow->params()));
 
 				((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 				    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
@@ -3256,10 +3256,10 @@ traverseClips:
 		}
 
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStackWithNoteRow->addModControllable((SoundDrum*)drum)->addParamManager(&noteRow->paramManager);
+		    modelStackWithNoteRow->addModControllable((SoundDrum*)drum)->addParamManager(&noteRow->params());
 
 		ModelStackWithParamCollection* modelStackWithParamCollection =
-		    noteRow->paramManager.getPatchCableSet(modelStackWithThreeMainThings);
+		    noteRow->params().getPatchCableSet(modelStackWithThreeMainThings);
 
 		PatchCableSet* patchCableSet = (PatchCableSet*)modelStackWithParamCollection->paramCollection;
 
@@ -3328,10 +3328,10 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge:
 
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    modelStackWithNoteRow->addModControllable((SoundDrum*)drum)
-					        ->addParamManager(&noteRow->paramManager);
+					        ->addParamManager(&noteRow->params());
 
 					ModelStackWithParamCollection* modelStackWithParamCollection =
-					    noteRow->paramManager.getPatchCableSet(modelStackWithThreeMainThings);
+					    noteRow->params().getPatchCableSet(modelStackWithThreeMainThings);
 
 					PatchCableSet* patchCableSet = (PatchCableSet*)modelStackWithParamCollection->paramCollection;
 

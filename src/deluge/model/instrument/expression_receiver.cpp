@@ -26,8 +26,12 @@
 namespace deluge::model {
 
 ExpressionReceiver expressionReceiverOf(const InstrumentClip& clip, const NoteRow* noteRow) {
+	return expressionReceiverOfDrum(clip, noteRow != nullptr ? noteRow->drum : nullptr);
+}
+
+ExpressionReceiver expressionReceiverOfDrum(const InstrumentClip& clip, Drum* row_drum) {
 	if (clip.output->type == OutputType::KIT) {
-		return {.drum = noteRow != nullptr ? noteRow->drum : nullptr};
+		return {.drum = row_drum};
 	}
 	return {.melodic = static_cast<MelodicInstrument*>(clip.output)};
 }

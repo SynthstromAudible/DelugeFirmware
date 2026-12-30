@@ -172,7 +172,7 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 		player().tick_samples(static_cast<int32_t>(output.size()));
 		// The clip's and its rows' expression: the instrument's expression player ticks it
-		clip_player().tick_samples(static_cast<int32_t>(output.size()));
+		active_sets().tick_samples(static_cast<int32_t>(output.size()));
 	}
 }
 

@@ -1172,7 +1172,7 @@ describe automation_edits("scenes/automation the lane edits", $ {
 		const auto expression_set = [] {
 			::Drum* const drum = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
 			::NoteRow* const row = drum != nullptr ? getCurrentInstrumentClip()->getNoteRowForDrum(drum) : nullptr;
-			return row != nullptr ? static_cast<const void*>(row->paramManager.getExpressionParamSet()) : nullptr;
+			return row != nullptr ? static_cast<const void*>(row->params().getExpressionParamSet()) : nullptr;
 		};
 		run.feed(Steps{}.pad(15, 0));
 		run.settle();

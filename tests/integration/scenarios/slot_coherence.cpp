@@ -363,7 +363,7 @@ std::string parkedIncoherence(::Song& song) {
 			for (NoteRow& row : instrumentClip->noteRows) {
 				if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
 					auto* drum = static_cast<SoundDrum*>(row.drum);
-					if (std::string what = parkedIn(row.paramManager, drum->getSynthMode()); !what.empty()) {
+					if (std::string what = parkedIn(row.params(), drum->getSynthMode()); !what.empty()) {
 						return "kit row: " + what;
 					}
 				}

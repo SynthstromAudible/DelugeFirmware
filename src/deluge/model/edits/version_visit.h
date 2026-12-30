@@ -24,6 +24,9 @@
 import std.compat;
 
 class Action;
+namespace deluge::project {
+struct CapturedVersions;
+}
 class ActionLogger;
 class Song;
 
@@ -82,9 +85,13 @@ public:
 	/// @return Whether a step was taken: false with no preview open, or a newest step not the preview's.
 	[[nodiscard]] bool adopt_newest();
 
+	/// @brief Adds @p pairs, record versions a write noted in a transaction of its own, to the held step; nothing with
+	///        the visit not open.
+	void record(project::CapturedVersions pairs);
 	/// @brief [interaction] Links the held step as the history's newest, ending the redo history; a held step that
 	///        holds nothing is freed. Closes the visit.
-	void commit();
+	/// @return The linked step's id (Action::id); 0 when none was linked (it held nothing, or the visit was not open).
+	uint32_t commit();
 	/// @brief [interaction] Puts back what the held step holds, newest first, part by part, and frees it. Closes the
 	///        visit.
 	VisitCancel cancel();

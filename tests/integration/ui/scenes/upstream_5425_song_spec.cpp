@@ -597,7 +597,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		NoteRow& note_row = *clip.noteRows.begin();
-		ExpressionParamSet* expression = note_row.paramManager.getExpressionParamSet();
+		ExpressionParamSet* expression = note_row.params().getExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		if (expression == nullptr) {
 			return;
@@ -607,7 +607,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0, true, 0}, {0x300, true, 0x10000000}};
 		expect(nodes_of(pressure.nodes())).to_equal(nodes);
 		// and its automation plays
-		ParamCollectionSummary* summary = note_row.paramManager.getExpressionParamSetSummary();
+		ParamCollectionSummary* summary = note_row.params().getExpressionParamSetSummary();
 		expect(summary).not_().to_be_null();
 		if (summary != nullptr) {
 			expect(summary->whichParamsAreAutomated[0] & 4U).to_equal(4U);
@@ -630,7 +630,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		}
 		auto& clip = *static_cast<InstrumentClip*>(loaded.clips[0]);
 		ExpressionParamSet* expression =
-		    clip.noteRows.empty() ? nullptr : clip.noteRows.begin()->paramManager.getExpressionParamSet();
+		    clip.noteRows.empty() ? nullptr : clip.noteRows.begin()->params().getExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		if (expression == nullptr) {
 			return;

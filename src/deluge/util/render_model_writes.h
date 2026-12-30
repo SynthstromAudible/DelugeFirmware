@@ -70,6 +70,32 @@ private:
 /// @return The count.
 uint32_t render_row_read_faults();
 
+/// @brief [task] [audio] Notes the render reaching into a clip's row list in the model for a clip whose render no
+///        longer walks it (players::render_walks_rows()): a fault outside a RenderReadProbe, which every image counts
+///        (none fails on it); the caller finds no row.
+void render_row_list_read() noexcept;
+
+/// @brief [audio] While one lives, the render plays a clip's rows from their players: a read of a model row's record
+///        (NoteRow::heard()) is a reach into the clip's row list (render_row_list_read()).
+class RowListOffLimits {
+public:
+	RowListOffLimits() noexcept;
+	~RowListOffLimits();
+	RowListOffLimits(const RowListOffLimits&) = delete;
+	RowListOffLimits& operator=(const RowListOffLimits&) = delete;
+};
+
+/// @return [audio] Whether a RowListOffLimits lives.
+[[nodiscard]] bool row_list_off_limits() noexcept;
+
+/// @brief [task] The render's faulted reaches into a clip's row list since boot.
+/// @return The count.
+uint32_t render_row_list_read_faults() noexcept;
+
+/// @brief [task] The render's reaches into a clip's row list since boot, probed ones included.
+/// @return The count.
+uint32_t render_row_list_reads() noexcept;
+
 /// @brief [task] Has @p hook run at each render read of a note row's record outside a RenderReadProbe (the scene audit
 ///        notes its site); null for none.
 void set_row_read_hook(void (*hook)()) noexcept;
@@ -97,7 +123,8 @@ void set_settings_read_hook(void (*hook)()) noexcept;
 
 /// @brief [task] Marks the render's row-record and settings-record reads made in its lifetime as deliberate: a check
 ///        holding the render's tables to the model, or a spec probing the fault. They count in render_row_reads()
-///        (render_settings_reads()), not in render_row_read_faults() (render_settings_read_faults()), and run no hook.
+///        (render_settings_reads()), not in render_row_read_faults() (render_settings_read_faults()), and run no hook;
+///        a reach into a row list counts in render_row_list_reads(), not in render_row_list_read_faults().
 class RenderReadProbe {
 public:
 	/// What a probed read reads.
@@ -184,6 +211,10 @@ extern "C" uint32_t deluge_render_note_row_writes(void);
 /// @brief [task] render_row_read_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
 extern "C" uint32_t deluge_render_row_read_faults(void);
+
+/// @brief [task] render_row_list_read_faults(), for the harness and the scene audit: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_row_list_read_faults(void);
 
 /// @brief [task] render_reads().clip_fields, for the harness: reported, not judged.
 extern "C" uint32_t deluge_render_clip_field_reads(void);

@@ -16,8 +16,8 @@ templates (+57.8 KB), against −18.2 KB of exception handling and RTTI and −5
   The heap starts after the C++ constructor list, which ends the image (see [Applied](#applied)), and rza1l-hal
   ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at
   least `__sram_heap_floor` (100 KiB; 80 KiB for an image that is never shipped, `build/device.rs`). The heap fills
-  at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed, not memory: 110,448 B at
-  `6797876da`. The audit below predates that layout: there, the HAL
+  at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed, not memory: 131,248 B on
+  2026-12-30. The audit below predates that layout: there, the HAL
   started the heap at the image end rounded up to 64 KB, the image had to end at or below `0x202E0000`, and headroom
   was `0x202E0000 - __exidx_end`. `./dbt test device-image` builds the shipping image as `dbt build relwithdebinfo`
   does and prints its heap and the margin over the floor; it is a pr-tier gate, so a change that grows SRAM past the
@@ -266,14 +266,15 @@ Rust levers:
   [Applied](#applied)).
 - Move the shared path-walk and directory-entry helpers out of line (`#[inline(never)]` on non-async helpers, or one
   shared future), so the tasks stop each carrying a copy (*not measured*).
-- Make the `.data` tables (`HANDLES`, `TASK_FILES`, `REGISTRY`) zero-initialised or move them to SDRAM.
+- Make the `.data` tables (`HANDLES`, `TASK_FILES`) zero-initialised or move them to SDRAM, as `REGISTRY` is (see
+  [Applied](#applied)).
 - `bench_park` is spawned behind a runtime check (`bench_ran`), so non-bench images carry it (1.9 KB plus its task
   pool). A `cfg` gate drops it.
 
 ## Applied
 
 On branch `feat/image-size` (with rza1l-hal `40ec4195` on deluge-sdk branch `fix/sram-heap-at-image-end`), everything in
-steps 1 and 2 below except moving the sample-stream `REGISTRY`:
+steps 1 and 2 below; the sample-stream `REGISTRY` moved to SDRAM later, with the USB and OLED task pools:
 
 | | Before (`10e2f7133`) | After |
 |---|---:|---:|
@@ -292,6 +293,24 @@ steps 1 and 2 below except moving the sample-stream `REGISTRY`:
 - `bench_park` compiled only into `DELUGE_DSP_BENCH` images (`cfg(dsp_bench)`, read from the CMake cache).
 - The storage channels' state and the efatfs mount's tables in SDRAM, by v0-mangled module path in
   `linker/sdram_sections.x`. The fragment is passed before rza1-rt's `link.x`, so its patterns win.
+- The sample-stream slot table (`deluge_storage_stream`'s `REGISTRY`, 12,296 B of `.data`) and the futures of the
+  USB host's supervisor, hub and MIDI device tasks, the USB session task and the OLED render task (their embassy task
+  pools, 12,520 B of `.bss`) in SDRAM, by v0-mangled path in `linker/sdram_sections.x`: SRAM heap 106,400 →
+  131,248 B on 2026-12-30, measured on the Robin shipping build (`dbt build relwithdebinfo --robin`); the CMake build
+  that `dbt test device-image` makes reads 131,440 B. Only a task itself reads or writes its future's state, on the
+  thread-mode executor, and the audio and streaming tiers never do; a waker (the USB interrupt, the time driver's
+  alarm, another executor) writes only the pool's task header, which is fine in cached SDRAM on this single core, as
+  for the storage channels' pools. No DMA reads or writes them: the USB host receives by FIFO reads (rza1-hal's DMA
+  receive bounces through its static `RX_BOUNCE`), isochronous audio goes through its static scratch buffers, bulk
+  MIDI by FIFO reads, and the OLED through an uncached staging copy. Open, close and the setters reach `REGISTRY` on
+  the main and load tiers, and the streaming fill looks a handle up in it once per read, as it does the efatfs
+  tables; the render never does. Each moved static sits between its own boundary symbols, ASSERTed at half its
+  size, so a rename that stops a pattern matching fails the link. A DSP bench image spawns neither the USB nor the
+  OLED task, so its link drops their pools, and `build/device.rs` defines `__sdram_app_tasks_absent` to waive
+  their ASSERTs.
+  A Rust static's pattern must name its own path; a crate-wide glob such as `*11usb_classes*` also matches generics
+  of other crates that the crate instantiated first (v0 appends the instantiating crate), such as
+  `log::__private_api::log`, which the boot and the streaming tier call.
 - The SDRAM heap starts at `__sdram_static_end`, the end of all static SDRAM content, whatever the section order.
 - The setting descriptor and name tables (their rows, extras, conditions and choice words) in SDRAM: every C++
   `menu_tables` inline namespace's `.rodata`, matched in `linker/sdram_sections.x`. A menu or an Edit reads them, never
@@ -335,7 +354,12 @@ and a sample pool; everything else runs or lives in SDRAM.
 - **The check.** `tools/check_placement.py` runs in the build's staging. It walks direct calls (and lld's long-branch
   thunks) from the boot's code before SDRAM is restarted, the audio and streaming tiers' tasks and every interrupt handler, and
   fails when one reaches SDRAM code. It cannot see an indirect call; for those it reports every SRAM vtable with an
-  entry in SDRAM code, against an allowlist of UI-tier classes. Findings present when it landed are listed with their
+  entry in SDRAM code, against an allowlist of UI-tier classes. The hot walk also follows the entries of every SRAM
+  vtable whose address a hot function loads, so an object the hot path builds keeps its virtuals' callees in SRAM. A
+  virtual call on an object built elsewhere and handed to the render (the playback modes the tick calls through,
+  clips, outputs) is still invisible to it: the vtable rule checks that such an entry is in SRAM, not what it calls,
+  so SDRAM code behind it is kept off the render only by run-time tier guards (`onRenderTier()`, a request the render
+  posts instead of running, an `AudioExcludedSection`). Findings present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
   fails the build. `--report-hot` prints the size of the code the hot roots reach, by library.
 - **A file the render and the interaction tier share is split by tier.** The check walks direct calls only, so a
@@ -358,6 +382,28 @@ Measured on the shipping image (both benches off), from `next` `09dabc8e3`:
 | SDRAM text | 319,146 B | 314,128 B | 521,860 B |
 | Room under the RTT reserve | 151,092 B | 148,656 B | 236,624 B |
 | SDRAM content (raw → deflated) | 755,676 → 318,512 B | 750,500 → 314,996 B | 974,216 → 470,586 B |
+
+**The cold model code.** The edits (`model/edits/`), most of the project bridge, the legacy writers and favourites run
+from SDRAM: no hot root reaches them, by direct call or by a vtable hot code loads. The render does reach some of them
+through the playback modes' virtuals (an arrangement's end, a take landing, a song swap), past a tier guard each time:
+those paths are not gated. What stays in SRAM of those
+directories, and why, is in the comments of `sdram_sources.txt`: the bridge's lane hooks (installed pointers the
+check cannot follow), three bridge sources whose header inlines the render calls (`baseline_codec.cpp`,
+`param_projection.cpp`, `param_serialization.cpp`), and what a song load's BEGIN step runs (the legacy readers,
+`param_build.cpp`, `param_tree.cpp`, `setting_apply.cpp`, `setting_projection.cpp`, `song_serialization.cpp`): from
+SDRAM they made BEGIN 38 ms longer. The shipping heap, floor 102,400 B:
+
+| | SRAM heap | Margin |
+|---|---:|---:|
+| `next` `eb011167fc` | 106,592 B | 4,192 B |
+| + the edits | 212,832 B | 110,432 B |
+| + the project bridge, the serializers, favourites | 287,792 B | 185,392 B |
+| `next` `1ba21a3b49` | 131,536 B | 29,136 B |
+| the same moves on `1ba21a3b49`, the load path back in SRAM | 280,656 B | 178,256 B |
+
+The stream bench's second load (Glitchy_2 while Cordae plays), medians of three rounds, `1ba21a3b49` → the moves:
+armed 1,250 → 1,260 ms; STAGE 149 → 146, BEGIN 543 → 551, ESSENTIAL 116 → 112, SETTLE 92 → 89 ms; no new
+`Audio routine latency high` lines.
 
 ## Refactor targets
 
@@ -466,9 +512,10 @@ unless marked measured.
     - `chords.cpp`'s 3.8 KB of static initialisation, which could be `constexpr`.
 11. **Static destructors, ~6 KB.** 302 `__dtor_` thunks and 305 `atexit` registrations (`-fno-use-cxa-atexit`) for
     globals that are never destroyed. Use `-fno-c++-static-destructors`.
-12. **Streaming statics to SDRAM, ~45 KB.** `deluge_storage_sample_source::abi::POOL` (28 KB) and the sample-stream
-    `REGISTRY` (12 KB), plus `streaming_fill_task::POOL` and `app_task::POOL` (4.4 KB, which the channel pattern
-    misses). Check whether the render path walks them, then bench.
+12. **Streaming statics to SDRAM, ~33 KB.** `deluge_storage_sample_source::abi::POOL` (28 KB, opened and closed on
+    the audio tier), plus `streaming_fill_task::POOL` and `app_task::POOL` (5.5 KB, which the channel pattern
+    misses). Check whether the render path walks them, then bench. The sample-stream `REGISTRY` is in SDRAM
+    (see [Applied](#applied)).
 
 Leave in SRAM: `SD_DMA_BUF` (64 KB) and the SSI buffers (24 KB), which are DMA targets on the audio path, and the hot
 DSP kernels.
@@ -488,7 +535,6 @@ fill); `std::function` (0.3 KB).
      saves nothing, because `.data` and `.bss` are both SRAM.
 2. Needs a check with the DSP bench (`tools/dsp_bench.py`):
    - Cold `-Oz` and Rust `opt-level = "z"`.
-   - The sample-stream `REGISTRY` (12 KB) to SDRAM, since the playback path may look it up.
    - The efatfs path walk out of line: measure it as a variant after `"z"`, which already inlines less.
 3. Structural:
    - Remove exceptions (`BAD_ALLOC` → returned errors) and discard `.ARM.exidx`.
