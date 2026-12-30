@@ -14,21 +14,25 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/classic/audio/sources/wavetable/wavetable_source.h"
 
-import deluge.instruments.classic.audio.backend;
+module;
+
 #include "instruments/classic/audio/sources/va/va_shapes.h" // multiply_pulse_rewrite
+
+module deluge.instruments.classic.audio.sources;
+
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
-import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.osc;
+import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.wavetable;
+import deluge.instruments.classic.audio.backend;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::sources {
 
-void WavetableSource::render_block(const instruments::classic::audio::backend::BlockControls& controls,
-                                   std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+void WavetableSource::render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+                                   std::span<dsp::Q<31>> scratch) {
 	// Raw: the pulse rewrite works on the phases' words
 	const uint32_t orig_phase = phasor_.phase().raw();
 	const uint32_t orig_inc = phasor_.increment().raw();
@@ -48,8 +52,8 @@ void WavetableSource::render_block(const instruments::classic::audio::backend::B
 		do_osc_sync = true;
 		resetter_phase = orig_phase;
 		resetter_inc = orig_inc;
-		const va_shape::PulseRewrite rewrite =
-		    va_shape::multiply_pulse_rewrite(controls.pulse_width, resetter_phase, resetter_inc);
+		const synth::va_shape::PulseRewrite rewrite =
+		    synth::va_shape::multiply_pulse_rewrite(controls.pulse_width, resetter_phase, resetter_inc);
 		render_phase = rewrite.phase + controls.retrigger_phase;
 		render_inc = rewrite.increment;
 	}
@@ -98,4 +102,4 @@ void WavetableSource::render_block(const instruments::classic::audio::backend::B
 	}
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

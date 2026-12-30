@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 import std;
 import deluge.instruments.classic.types;
 
@@ -25,7 +25,7 @@ namespace deluge::synth {
 
 /// One unison part's source slots, the same in every synth mode: FM's per-part modulator state lives in FMEngine.
 struct UnisonPart {
-	std::array<SourceSlot, instruments::classic::types::kNumSources> slots;
+	std::array<instruments::classic::audio::sources::SourceSlot, instruments::classic::types::kNumSources> slots;
 };
 
 } // namespace deluge::synth

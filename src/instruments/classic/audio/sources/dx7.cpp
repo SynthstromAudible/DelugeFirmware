@@ -14,23 +14,24 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/classic/audio/sources/dx7/dx7_source.h"
 
-import deluge.instruments.classic.audio.backend;
+module deluge.instruments.classic.audio.sources;
+
 import std;
 import deluge.dsp.core;
+import deluge.instruments.classic.audio.backend;
 import deluge.synth.source;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::sources {
 
-SourceRenderResult DX7Source::render(const instruments::classic::audio::backend::SourceBlock& block) {
+synth::SourceRenderResult DX7Source::render(const backend::SourceBlock& block) {
 	// The port renders the FM block (a pooled dx7::Voice + log-pitch/control derivation); the bespoke per-unison
 	// amplitude+sum below is Voice's buffer layout. An empty span means the voice has ended.
 	// The port derives the voice's log pitch from the increment's word
 	std::span<const dsp::Q<24>> fm = dx_->render(block.num_samples, block.phase_increment.raw(),
 	                                             block.dx7.amp_mod_param, block.dx7.patch_changed, block.dx7.note_code);
 	if (fm.empty()) {
-		return SourceRenderResult::Unassign;
+		return synth::SourceRenderResult::Unassign;
 	}
 
 	using dsp::Q;
@@ -45,18 +46,17 @@ SourceRenderResult DX7Source::render(const instruments::classic::audio::backend:
 		for (int i = 0; i < block.num_samples; i++) {
 			amplitude = add_wrap(amplitude, step);
 			const auto amplified = mul_as_wrap<Q<31>>(dsp::reinterpret_bits<Q<26>>(fm[i]), amplitude);
-			instruments::classic::audio::backend::add_panned(&block.osc_buffer[i << 1], amplified, amplitude_l,
-			                                                 amplitude_r);
+			backend::add_panned(&block.osc_buffer[i << 1], amplified, amplitude_l, amplitude_r);
 		}
 	}
 	else {
 		for (int i = 0; i < block.num_samples; i++) {
 			amplitude = add_wrap(amplitude, step);
 			const auto amplified = mul_as_wrap<Q<31>>(dsp::reinterpret_bits<Q<26>>(fm[i]), amplitude);
-			instruments::classic::audio::backend::add_into(&block.osc_buffer[i], amplified);
+			backend::add_into(&block.osc_buffer[i], amplified);
 		}
 	}
-	return SourceRenderResult::Active;
+	return synth::SourceRenderResult::Active;
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

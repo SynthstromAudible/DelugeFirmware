@@ -67,7 +67,7 @@
 #include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/lfo_sync.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison.h"
 #include "instruments/classic/codec.h"
@@ -152,7 +152,7 @@ import deluge.dsp.fixed.sample_read;
 using namespace deluge;
 
 using deluge::instruments::classic::audio::backend::BlockValues;
-using deluge::synth::SourceSlot;
+using deluge::instruments::classic::audio::sources::SourceSlot;
 
 namespace params = deluge::modulation::params;
 

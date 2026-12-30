@@ -18,7 +18,7 @@
 #pragma once
 
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/dx7/dx7_source.h"
+import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -62,9 +62,9 @@ public:
 private:
 	/// @brief One unison part's DX7.
 	struct Part {
-		DX7Source dx7{nullptr};        ///< The part's pooled DX7 voice, through its port
-		dsp::UQ<32> phase_increment{}; ///< The part's pitch
-		bool active{};                 ///< The part sounds
+		instruments::classic::audio::sources::DX7Source dx7{nullptr}; ///< The part's pooled DX7 voice, through its port
+		dsp::UQ<32> phase_increment{};                                ///< The part's pitch
+		bool active{};                                                ///< The part sounds
 	};
 	std::array<Part, instruments::classic::types::kMaxNumVoicesUnison> parts_{};
 };

@@ -20,7 +20,7 @@
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h"
-#include "instruments/classic/audio/sources/va/virtual_analog_source.h"
+import deluge.instruments.classic.audio.sources;
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
@@ -65,7 +65,8 @@ void render(instruments::classic::types::OscType type, uint32_t pulse_width, std
 	// phase is the slot's word (initial_phase_for_zero)
 	const auto increment = dsp::UQ<32>::from_raw(static_cast<uint32_t>(0x1p32 / static_cast<double>(n)));
 	const auto start = dsp::UQ<32>::from_raw(va_shape::initial_phase_for_zero(wave));
-	VirtualAnalogSource source{va_shape::wave_for(wave), dsp::Phasor{start, increment}};
+	instruments::classic::audio::sources::VirtualAnalogSource source{va_shape::wave_for(wave),
+	                                                                 dsp::Phasor{start, increment}};
 	// The ring-mod engine's raw render: no amplitude, no sync, no retrigger
 	const instruments::classic::audio::backend::BlockControls controls =
 	    instruments::classic::audio::controls::make_block_controls(dsp::Q<31>{}, dsp::Q<31>{}, pulse_width,

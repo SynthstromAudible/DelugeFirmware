@@ -15,22 +15,25 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/sources/source_table.h"
-#include "instruments/classic/audio/sources/supersaw/supersaw_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
-#include "instruments/classic/audio/sources/va/virtual_analog_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
-#include "instruments/classic/audio/sources/wavetable/wavetable_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "instruments/classic/audio/voice/voice_inputs.h"
+
+export module deluge.instruments.classic.audio.sources:slot;
+
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.types;
+import :supersaw;
+import :table;
+import :virtual_analog;
+import :wavetable;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::sources {
 
 /// @brief The phase state of one source slot that every synth mode shares, and the engines and the app read.
 struct SlotPhase {
@@ -64,30 +67,29 @@ public:
 	void bind(const SourcePorts& ports);
 	/// Starts this slot for a note. @p priority_rating is the voice's in the cull order (a sample's cluster loads are
 	/// ranked by it). @return false if the note cannot play.
-	bool note_on(const SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase, bool reset_everything,
-	             instruments::classic::types::SynthMode synth_mode, int32_t note_code, uint8_t velocity,
-	             int32_t priority_rating, dsp::fixed::Cong& noise);
+	bool note_on(const synth::SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase,
+	             bool reset_everything, instruments::classic::types::SynthMode synth_mode, int32_t note_code,
+	             uint8_t velocity, int32_t priority_rating, dsp::fixed::Cong& noise);
 	/// Lets go of the note: the slot goes inactive and its port-backed sources release what they hold.
 	void unassign(bool deleting_song);
 	/// @brief The note-off for a source of @p type: its ported row's release, which may end the note and unassign the
 	/// slot; a held wave has nothing to release.
 	/// @param type The slot's type as set.
 	/// @param release The voice's cull rating, which a sample's loop-end release ranks its loads by.
-	void release(instruments::classic::types::OscType type,
-	             const instruments::classic::audio::backend::SourceRelease& release);
+	void release(instruments::classic::types::OscType type, const backend::SourceRelease& release);
 
 	/// The source that renders a source of @p type now: a port-backed one by type, else the held oscillator, whatever
 	/// its class (a VA wave changed on a re-triggered voice keeps the wave it built). Null when the slot holds none (a
 	/// mode change under a live voice can leave it so).
-	[[nodiscard]] instruments::classic::audio::backend::Source* source_for(instruments::classic::types::OscType type);
+	[[nodiscard]] backend::Source* source_for(instruments::classic::types::OscType type);
 	/// The held oscillator, for an engine that renders it directly (ring-mod renders the raw wave).
-	[[nodiscard]] Oscillator& oscillator() { return oscillator_; }
+	[[nodiscard]] constexpr Oscillator& oscillator() { return oscillator_; }
 	/// The held oscillator's phase, else @ref osc_pos. (Osc sync seeds the slave from the master at block start.)
 	[[nodiscard]] dsp::UQ<32> current_osc_phase() const;
 	/// Advances the held oscillator's phase by @p delta, else @ref osc_pos (a skipped osc-sync master still runs).
 	void advance_osc_phase(dsp::UQ<32> delta);
 
-	[[nodiscard]] SampleSource& sample() { return std::get<SampleSource>(ported_); }
+	[[nodiscard]] constexpr synth::SampleSource& sample() { return std::get<synth::SampleSource>(ported_); }
 
 private:
 	/// Builds or keeps the oscillator for a Subtractive or Ringmod note of @p osc_type; else holds none.
@@ -107,11 +109,11 @@ private:
 
 	/// @brief Each ported source with no port yet.
 	/// @return The tuple.
-	[[nodiscard]] static PortedSources unbound_ported() {
+	[[nodiscard]] static constexpr PortedSources unbound_ported() {
 		return []<class... Source>(std::type_identity<std::tuple<Source...>>) {
 			return PortedSources{Source{nullptr}...};
 		}(std::type_identity<PortedSources>{});
 	}
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

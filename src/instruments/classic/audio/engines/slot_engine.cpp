@@ -19,8 +19,7 @@
 
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/source_slot.h"
-#include "instruments/classic/audio/sources/source_table.h"
+import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison_part.h" // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -39,7 +38,7 @@ std::optional<uint32_t> base_phase_increment(const SourceSetup& source,
                                              instruments::classic::types::SynthMode synth_mode,
                                              int32_t transposed_note_code) {
 	// A sample or live input plays at its own rate: its neutral increment is the root note's
-	if (plays_at_own_rate(source.osc_type, synth_mode)) {
+	if (instruments::classic::audio::sources::plays_at_own_rate(source.osc_type, synth_mode)) {
 		int32_t note_within_octave = static_cast<uint16_t>(transposed_note_code + 240) % 12;
 		int32_t octave = static_cast<uint16_t>(transposed_note_code + 120) / 12;
 
@@ -145,7 +144,7 @@ bool SlotEngine::start_sources(const instruments::classic::audio::backend::Engin
 		}
 		for (int32_t u = 0; u < config.voicing.unison.count; u++) {
 			// Only a part marked active: among other things, a SAMPLE source then has a sample loaded
-			SourceSlot& slot = note.parts[u].slots[s];
+			instruments::classic::audio::sources::SourceSlot& slot = note.parts[u].slots[s];
 			if (slot.active
 			    && !slot.note_on(setup.sources[s], note.samples_late, config.engine.osc_retrigger_phase[s], note.reset,
 			                     config.engine.mode, note.note_code, note.velocity, note.priority_rating, *note.noise))

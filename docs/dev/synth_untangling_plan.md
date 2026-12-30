@@ -261,7 +261,7 @@ each tier is built from the one below and is independently testable:
 |---|---|---|---|
 | **Phasor** | phase accumulation (UQ0.32) | L0 | `deluge::dsp::Phasor` |
 | **Osc** | one waveform = phasor + shape; pure DSP, owns phase | L0 | the `va_shapes` variant inside `VirtualAnalogSource` (`instruments/classic/audio/sources/va/`) |
-| **Source** | one voice source (osc / wavetable / sample / live-input / FM-op) + its per-source amplitude · sync-as-phase · pulse-width; reports a lifecycle outcome (`ACTIVE`/`UNASSIGN`/`SKIP`) | L1 | `synth::SourceSlot` (`instruments/classic/audio/sources/source_slot.h`), each source in `instruments/classic/audio/sources/` |
+| **Source** | one voice source (osc / wavetable / sample / live-input / FM-op) + its per-source amplitude · sync-as-phase · pulse-width; reports a lifecycle outcome (`ACTIVE`/`UNASSIGN`/`SKIP`) | L1 | `sources::SourceSlot` (`instruments/classic/audio/sources/slot.cppm`), each source in `instruments/classic/audio/sources/` |
 | **Engine** | *coordinates* multiple Sources: hard-sync master/slave, ring-mod pairing, the 4-op FM matrix | L1 | the engines in `instruments/classic/audio/engines/` (`DualSourceEngine` and its subtractive and ring-mod forms, FM, DX7) |
 | **Voice** | the per-voice chain *wrapping* one Engine: VCA + filter + envelopes + LFOs + unison + MPE smoothing | L2 | the rest of `Voice::render` → the `synth::Voice` lift |
 | **Instrument** | the whole synth: + mod-FX chain, arpeggiator, preset/serialization (the Vital/Serum/Massive/Pigments altitude) | L3 | `DelugeSynth` (`instruments/classic/deluge_synth.h`), with `Sound` the app's adapter over it |

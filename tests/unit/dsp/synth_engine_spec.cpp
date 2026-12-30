@@ -14,7 +14,7 @@ import deluge.instruments.classic.audio.backend;
 #include "voice_rig.h"
 
 #include "instruments/classic/audio/engines/slot_engine.h"
-#include "instruments/classic/audio/sources/oscillator_source.h"
+import deluge.instruments.classic.audio.sources;
 
 #include <algorithm>
 #include <array>
@@ -33,6 +33,7 @@ import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::audio::backend;
+using namespace deluge::instruments::classic::audio::sources;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;

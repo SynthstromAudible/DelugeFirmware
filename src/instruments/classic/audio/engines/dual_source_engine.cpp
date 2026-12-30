@@ -19,7 +19,7 @@
 
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -136,7 +136,7 @@ bool DualSourceEngine::render_source(const instruments::classic::audio::backend:
 	bool unison_part_became_inactive = false;
 
 	for (int32_t u = 0; u < block.config->voicing.unison.count; u++) {
-		SourceSlot& slot = block.parts[u].slots[s];
+		instruments::classic::audio::sources::SourceSlot& slot = block.parts[u].slots[s];
 
 		// Samples may become inactive
 		if (!slot.active) {
@@ -189,7 +189,7 @@ SourceRenderResult DualSourceEngine::render_part(const instruments::classic::aud
                                                  bool stereo_unison, dsp::Q<30> amplitude_l, dsp::Q<30> amplitude_r) {
 	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
 	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
-	SourceSlot& slot = block.parts[u].slots[s];
+	instruments::classic::audio::sources::SourceSlot& slot = block.parts[u].slots[s];
 
 	const uint32_t osc_retrigger_phase = block.config->engine.osc_retrigger_phase[s]; // needed even without osc sync
 	const dsp::UQ<32> sync_pos_this_unison = do_osc_sync ? sync_pos[u] : dsp::UQ<32>{};

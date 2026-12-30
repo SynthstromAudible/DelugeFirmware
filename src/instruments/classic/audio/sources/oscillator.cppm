@@ -14,25 +14,26 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-import deluge.instruments.classic.audio.backend;
+export module deluge.instruments.classic.audio.sources:oscillator;
+
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.audio.backend;
 import deluge.synth.source;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::sources {
 
 /// @brief Shared base for the oscillator-family @ref Source%s (virtual-analog, wavetable). Both render a mono block
 /// (VCA applied per @ref BlockControls) into a work buffer and pan-fold it into the voice's stereo buffer, with the
 /// same osc-sync freq-too-high SKIP. The *only* per-engine difference — setting the engine's per-block inputs and
 /// running the block render — is the @ref renderOscBlock hook each concrete engine implements.
-class OscillatorSource : public instruments::classic::audio::backend::Source {
+class OscillatorSource : public backend::Source {
 public:
-	SourceRenderResult render(const instruments::classic::audio::backend::SourceBlock& block) final {
+	constexpr synth::SourceRenderResult render(const backend::SourceBlock& block) final {
 		// Osc sync with the master too high to render: skip this unison part without unassigning.
 		if (block.sync.has_value() && block.sync->increment == dsp::UQ<32>{}) {
-			return SourceRenderResult::Skip;
+			return synth::SourceRenderResult::Skip;
 		}
 
 		// Stereo voices render mono into a scratch buffer, then pan-fold; mono renders straight into oscBuffer.
@@ -47,19 +48,17 @@ public:
 
 		if (block.stereo_buffer) {
 			for (int32_t i = 0; i < block.num_samples; i++) {
-				instruments::classic::audio::backend::add_panned(&block.osc_buffer[i << 1], render_buffer[i],
-				                                                 block.amplitude_l, block.amplitude_r);
+				backend::add_panned(&block.osc_buffer[i << 1], render_buffer[i], block.amplitude_l, block.amplitude_r);
 			}
 		}
-		return SourceRenderResult::Active;
+		return synth::SourceRenderResult::Active;
 	}
 
 protected:
 	/// Set the engine's per-block inputs (pitch — and, for the wavetable, its table + morph index) and render the
 	/// mono block into @p out. The oscillator hard-sync work buffer is @c block.sync_scratch.
-	virtual void render_osc_block(const instruments::classic::audio::backend::BlockControls& controls,
-	                              const instruments::classic::audio::backend::SourceBlock& block,
+	virtual void render_osc_block(const backend::BlockControls& controls, const backend::SourceBlock& block,
 	                              std::span<dsp::Q<31>> out) = 0;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

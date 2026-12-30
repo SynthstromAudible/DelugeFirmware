@@ -20,7 +20,7 @@
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
+import deluge.instruments.classic.audio.sources;
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -44,7 +44,7 @@ using deluge::dsp::Ramp;
 using deluge::dsp::UQ;
 using deluge::dsp::fixed::Supersaw;
 using deluge::instruments::classic::audio::backend::BlockControls;
-using deluge::synth::SupersawSource;
+using deluge::instruments::classic::audio::sources::SupersawSource;
 namespace internal = deluge::dsp::fixed::supersaw_internal;
 
 constexpr double kSampleRate = 44100;

@@ -14,21 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
 
-import deluge.instruments.classic.audio.backend;
+module deluge.instruments.classic.audio.sources;
+
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
-import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.bandlimited;
 import deluge.dsp.fixed.osc;
+import deluge.dsp.fixed.vca;
+import deluge.instruments.classic.audio.backend;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::sources {
 
-void SupersawSource::render_into(const instruments::classic::audio::backend::BlockControls& controls,
-                                 dsp::UQ<32> phase_increment, int32_t wave_index_last, int32_t wave_index_increment,
-                                 std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+void SupersawSource::render_into(const backend::BlockControls& controls, dsp::UQ<32> phase_increment,
+                                 int32_t wave_index_last, int32_t wave_index_increment, std::span<dsp::Q<31>> output,
+                                 std::span<dsp::Q<31>> scratch) {
 	using deluge::dsp::fixed::Supersaw;
 	const size_t num_samples = output.size();
 
@@ -51,4 +52,4 @@ void SupersawSource::render_into(const instruments::classic::audio::backend::Blo
 	}
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

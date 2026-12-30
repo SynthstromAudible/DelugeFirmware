@@ -26,10 +26,9 @@ import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/dx7/dx7_source.h"
+import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/sources/source_slot.h"
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
@@ -275,7 +274,7 @@ void Voice::dx7_op_levels(instruments::classic::types::SynthMode mode, std::span
 	else if (instruments::classic::audio::backend::Source* source =
 	             unison_parts[0].slots[0].source_for(instruments::classic::types::OscType::Dx7);
 	         source != nullptr) {
-		port = static_cast<DX7Source*>(source)->port();
+		port = static_cast<instruments::classic::audio::sources::DX7Source*>(source)->port();
 	}
 	if (port == nullptr) {
 		std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
@@ -873,7 +872,8 @@ void Voice::auto_release_if_due(const SoundConfig& config, const instruments::cl
 		}
 
 		// Calculated for the last unison part, which has the highest pitch, so ends soonest
-		SourceSlot* slot = &unison_parts[config.voicing.unison.count - 1].slots[s];
+		instruments::classic::audio::sources::SourceSlot* slot =
+		    &unison_parts[config.voicing.unison.count - 1].slots[s];
 		if (!slot->active) {
 			continue;
 		}

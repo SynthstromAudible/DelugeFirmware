@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Behavioural spec for the L1 deluge::synth::VirtualAnalogSource, run on x86 (SIMDe) and ARM/QEMU via CTest.
-// Bit-exact equivalence with the legacy renderOsc on real presets is the golden harness's job; here we pin that
-// the engine composes the right DSP library oscillator and applies the right standalone scale per wave. We drive it
-// with apply_amplitude=false (the raw "standalone" wave) and cross-check against the DSP library kernel built
+// Behavioural spec for the L1 deluge::instruments::classic::audio::sources::VirtualAnalogSource, run on x86 (SIMDe) and
+// ARM/QEMU via CTest. Bit-exact equivalence with the legacy renderOsc on real presets is the golden harness's job; here
+// we pin that the engine composes the right DSP library oscillator and applies the right standalone scale per wave. We
+// drive it with apply_amplitude=false (the raw "standalone" wave) and cross-check against the DSP library kernel built
 // directly. cpu_direness is set high to force the crude (non-band-limited) arms for deterministic comparison.
 
 import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h"
-#include "instruments/classic/audio/sources/va/virtual_analog_source.h"
+import deluge.instruments.classic.audio.sources;
 
 #include "oscillator_kernels.h"
 #include <array>
@@ -45,7 +45,7 @@ using deluge::dsp::Phasor;
 using deluge::dsp::Ramp;
 using deluge::dsp::UQ;
 using deluge::instruments::classic::audio::backend::BlockControls;
-using deluge::synth::VirtualAnalogSource;
+using deluge::instruments::classic::audio::sources::VirtualAnalogSource;
 using Wave = deluge::synth::va_shape::Wave;
 
 constexpr std::size_t kN = 8;
@@ -89,7 +89,7 @@ std::array<int32_t, kN> renderEngine(Wave wave, uint32_t phase, uint32_t increme
 } // namespace
 
 // clang-format off
-describe vae_spec("deluge::synth::VirtualAnalogSource", ${
+describe vae_spec("deluge::instruments::classic::audio::sources::VirtualAnalogSource", ${
 	constexpr uint32_t kPhase = 0x12340000u;
 	constexpr uint32_t kInc = 0x02000000u; // low pitch ⇒ low table number ⇒ crude arms (with cpu_direness 7)
 

@@ -20,7 +20,7 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -264,7 +264,7 @@ std::optional<int32_t> SliceCore::play_position() {
 			SoundVoice* voice = *std::ranges::max_element(valid_voices_view, {}, &SoundVoice::order);
 
 			const int32_t u = drum->config().voicing.unison.count >> 1;
-			deluge::synth::SourceSlot* part = &voice->kernel.unison_parts[u].slots[0];
+			deluge::instruments::classic::audio::sources::SourceSlot* part = &voice->kernel.unison_parts[u].slots[0];
 			if (part != nullptr && part->active) {
 				voiceSample = voice->part.ports(u, 0).sample.voiceSample();
 				guide = &voice->part.guides[target_.sourceIndex];

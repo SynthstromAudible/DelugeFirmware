@@ -14,36 +14,40 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/classic/audio/sources/va/virtual_analog_source.h"
+
+module;
 
 #include "instruments/classic/audio/sources/va/va_shapes.h"
+
+module deluge.instruments.classic.audio.sources;
+
 import deluge.dsp.core;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::sources {
 
 // The one note-on dispatch: build the variant alternative for the wave (replaces the legacy per-block OscType
 // megaswitch). Rendering + the per-block crude/BL/pulse/sync choice all live inside the shape. The switch is
 // exhaustive over the closed va_shape::Wave — no default, so -Wswitch flags any future wave that isn't handled.
-VirtualAnalogSource::Shape VirtualAnalogSource::make_shape(va_shape::Wave wave, deluge::dsp::Phasor seed) {
+VirtualAnalogSource::Shape VirtualAnalogSource::make_shape(synth::va_shape::Wave wave, deluge::dsp::Phasor seed) {
 	switch (wave) {
-	case va_shape::Wave::Sine:
-		return va_shape::Sine{seed};
-	case va_shape::Wave::Triangle:
-		return va_shape::Triangle{seed};
-	case va_shape::Wave::Square:
-		return va_shape::Square{seed};
-	case va_shape::Wave::Saw:
-		return va_shape::Saw{seed};
-	case va_shape::Wave::AnalogSaw:
-		return va_shape::AnalogSaw{seed};
-	case va_shape::Wave::AnalogSquare:
-		return va_shape::AnalogSquare{seed};
+	case synth::va_shape::Wave::Sine:
+		return synth::va_shape::Sine{seed};
+	case synth::va_shape::Wave::Triangle:
+		return synth::va_shape::Triangle{seed};
+	case synth::va_shape::Wave::Square:
+		return synth::va_shape::Square{seed};
+	case synth::va_shape::Wave::Saw:
+		return synth::va_shape::Saw{seed};
+	case synth::va_shape::Wave::AnalogSaw:
+		return synth::va_shape::AnalogSaw{seed};
+	case synth::va_shape::Wave::AnalogSquare:
+		return synth::va_shape::AnalogSquare{seed};
 	}
-	return va_shape::Sine{seed}; // unreachable: Wave is closed (the switch above is exhaustive).
+	return synth::va_shape::Sine{seed}; // unreachable: Wave is closed (the switch above is exhaustive).
 }
 
-VirtualAnalogSource::VirtualAnalogSource(va_shape::Wave wave, deluge::dsp::Phasor seed)
+VirtualAnalogSource::VirtualAnalogSource(synth::va_shape::Wave wave, deluge::dsp::Phasor seed)
     : shape_{make_shape(wave, seed)} {
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

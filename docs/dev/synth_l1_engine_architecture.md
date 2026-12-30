@@ -53,10 +53,10 @@ its param planes.
 optional `SyncMaster`, scratch, the noise stream) and a small block per source type (wavetable bands and morph, DX7
 patch state, a sample's porta and cache inputs, the live input's interpolation size).
 
-### Source slots (`src/instruments/classic/audio/sources/source_slot.h`)
+### Source slots (`src/instruments/classic/audio/sources/slot.cppm`)
 
 A unison part (`UnisonPart`, `src/instruments/classic/audio/voice/unison_part.h`) has two `SourceSlot`s. The kinds of source a slot plays
-are the rows of one table (`src/instruments/classic/audio/sources/source_table.h`): each row names its source class, the `OscType`s it
+are the rows of one table (`src/instruments/classic/audio/sources/table.cppm`): each row names its source class, the `OscType`s it
 plays, whether the slot holds it per note or keeps it bound to a port, and its hooks (bind, note-on, build, release).
 The slot's variant and its ported members are generated from the rows, and its note-on, lookup, binding and release
 walk them. A slot holds:

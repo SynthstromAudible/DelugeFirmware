@@ -15,33 +15,35 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/sources/source_slot.h"
+module;
 
-import deluge.instruments.classic.audio.engine_table;
-import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/source_table.h"
 #include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "instruments/classic/audio/voice/voice_inputs.h"
+
+module deluge.instruments.classic.audio.sources;
+
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
-import deluge.instruments.classic.types;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.engine_table;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.types;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::sources {
 
 SourceSlot::~SourceSlot() {
 	unassign(false);
 }
 
 void SourceSlot::bind(const SourcePorts& ports) {
-	instruments::classic::audio::backend::for_each_row<PortedKinds>(
+	backend::for_each_row<PortedKinds>(
 	    [&]<class Kind>(Kind) { Kind::bind(std::get<typename Kind::Source>(ported_), ports); });
 }
 
 template <class Fn>
 bool SourceSlot::with_ported(instruments::classic::types::OscType type, Fn fn) {
-	return instruments::classic::audio::backend::find_row<PortedKinds>([&]<class Kind>(Kind) {
+	return backend::find_row<PortedKinds>([&]<class Kind>(Kind) {
 		if (!Kind::plays(type)) {
 			return false;
 		}
@@ -50,10 +52,10 @@ bool SourceSlot::with_ported(instruments::classic::types::OscType type, Fn fn) {
 	});
 }
 
-bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase,
+bool SourceSlot::note_on(const synth::SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase,
                          bool reset_everything, instruments::classic::types::SynthMode synth_mode, int32_t note_code,
                          uint8_t velocity, int32_t priority_rating, dsp::fixed::Cong& noise) {
-	const instruments::classic::audio::backend::SourceNote note{
+	const backend::SourceNote note{
 	    .samples_late = samples_late,
 	    .note_code = note_code,
 	    .velocity = velocity,
@@ -65,7 +67,7 @@ bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint3
 	// of the slot's) and any other type builds its held wave
 	bool started = true;
 	bool owned = false;
-	const bool plays_slots = instruments::classic::audio::engine_table::holds_oscillators(synth_mode);
+	const bool plays_slots = engine_table::holds_oscillators(synth_mode);
 	const bool ported = plays_slots && with_ported(source.osc_type, [&]<class Kind>(Kind, auto& src) {
 		                    started = Kind::note_on(src, note);
 		                    owned = Kind::kOwnsNote;
@@ -92,7 +94,8 @@ bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint3
 void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type, bool engine_mode,
                                   uint32_t osc_retrigger_phase, bool reset_everything, dsp::fixed::Cong& noise) {
 	// The retrigger phase's word is the phase it adds; kFreeRunningPhase marks none
-	const auto seed_phase = dsp::UQ<32>::from_raw(va_shape::initial_phase_for_zero(osc_type) + osc_retrigger_phase);
+	const auto seed_phase =
+	    dsp::UQ<32>::from_raw(synth::va_shape::initial_phase_for_zero(osc_type) + osc_retrigger_phase);
 	const bool retrigger = osc_retrigger_phase != instruments::classic::state::kFreeRunningPhase;
 	const HeldBuild build{.type = osc_type,
 	                      .seed = seed_phase,
@@ -100,7 +103,7 @@ void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type,
 	                      .reset_everything = reset_everything,
 	                      .osc_pos = osc_pos,
 	                      .noise = &noise};
-	const bool held = engine_mode && instruments::classic::audio::backend::find_row<HeldKinds>([&]<class Kind>(Kind) {
+	const bool held = engine_mode && backend::find_row<HeldKinds>([&]<class Kind>(Kind) {
 		                  if (!Kind::plays(osc_type)) {
 			                  return false;
 		                  }
@@ -117,12 +120,11 @@ void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type,
 
 void SourceSlot::unassign(bool deleting_song) {
 	active = false;
-	instruments::classic::audio::backend::for_each_row<PortedKinds>(
+	backend::for_each_row<PortedKinds>(
 	    [&]<class Kind>(Kind) { std::get<typename Kind::Source>(ported_).unassign(deleting_song); });
 }
 
-void SourceSlot::release(instruments::classic::types::OscType type,
-                         const instruments::classic::audio::backend::SourceRelease& release) {
+void SourceSlot::release(instruments::classic::types::OscType type, const backend::SourceRelease& release) {
 	bool keeps = true;
 	(void)with_ported(type, [&]<class Kind>(Kind, auto& src) { keeps = Kind::release(src, release, active); });
 	if (!keeps) {
@@ -130,13 +132,13 @@ void SourceSlot::release(instruments::classic::types::OscType type,
 	}
 }
 
-instruments::classic::audio::backend::Source* SourceSlot::source_for(instruments::classic::types::OscType type) {
-	instruments::classic::audio::backend::Source* ported = nullptr;
+backend::Source* SourceSlot::source_for(instruments::classic::types::OscType type) {
+	backend::Source* ported = nullptr;
 	if (with_ported(type, [&]<class Kind>(Kind, auto& src) { ported = &src; })) {
 		return ported;
 	}
 	return std::visit(
-	    []<class Held>(Held& held) -> instruments::classic::audio::backend::Source* {
+	    []<class Held>(Held& held) -> backend::Source* {
 		    if constexpr (std::is_same_v<Held, std::monostate>) {
 			    return nullptr;
 		    }
@@ -173,4 +175,4 @@ void SourceSlot::advance_osc_phase(dsp::UQ<32> delta) {
 	    oscillator_);
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::sources

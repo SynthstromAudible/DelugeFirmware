@@ -19,7 +19,7 @@
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.ports;
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -82,7 +82,7 @@ bool Dx7Engine::note_on(const instruments::classic::audio::backend::EngineNote& 
 	const int32_t count = note.config->voicing.unison.count;
 	for (int32_t u = 0; u < count; u++) {
 		parts_[u].active = dx7.ever_active;
-		for (SourceSlot& slot : note.parts[u].slots) {
+		for (instruments::classic::audio::sources::SourceSlot& slot : note.parts[u].slots) {
 			slot.active = false; // DX7 mode plays no slot
 		}
 	}

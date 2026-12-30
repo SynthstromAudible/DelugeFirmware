@@ -23,7 +23,7 @@
 #include "instruments/classic/audio/matrix/matrix_block.h"
 #include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -51,7 +51,7 @@ import deluge.synth.voice;
 using namespace deluge::log::literals;
 using deluge::audio::audio_log;
 
-using deluge::synth::SourceSlot;
+using deluge::instruments::classic::audio::sources::SourceSlot;
 
 namespace params = deluge::modulation::params;
 

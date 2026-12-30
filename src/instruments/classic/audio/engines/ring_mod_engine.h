@@ -18,7 +18,7 @@
 
 #include "instruments/classic/audio/engines/dual_source_engine.h"
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.wavetable;
@@ -33,7 +33,8 @@ class RingModEngine : public DualSourceEngine {
 public:
 	/// One source of one unison part, ready to render raw.
 	struct RingSource {
-		SourceSlot* part{};            ///< holds the oscillator (VA, wavetable or supersaw) the note built
+		instruments::classic::audio::sources::SourceSlot*
+		    part{};                    ///< holds the oscillator (VA, wavetable or supersaw) the note built
 		dsp::UQ<32> phase_increment{}; ///< already pitch-adjusted
 		int32_t pulse_width{};         ///< the source's pulse width, pre-shifted (no-op unless square)
 		deluge::dsp::fixed::WaveTableData

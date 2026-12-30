@@ -20,7 +20,7 @@
 import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/engines/slot_engine.h"
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/source_slot.h"
+import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
@@ -647,7 +647,7 @@ void FMEngine::render_unison_part(const instruments::classic::audio::backend::En
 	if (carrier_pair) {
 		std::array<FeedbackOperator, 2> carriers{};
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			const SlotPhase& carrier = block.parts[u].slots[s];
+			const instruments::classic::audio::sources::SlotPhase& carrier = block.parts[u].slots[s];
 			carriers[s] = {.phase = carrier.osc_pos,
 			               .increment = phase_increments[s],
 			               .amplitude = pass.source_amplitudes_now[s],
@@ -662,7 +662,7 @@ void FMEngine::render_unison_part(const instruments::classic::audio::backend::En
 			render_carrier_pair_with_feedback<false>(fm_osc_buffer, num_samples, nullptr, carriers);
 		}
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			SlotPhase& carrier = block.parts[u].slots[s];
+			instruments::classic::audio::sources::SlotPhase& carrier = block.parts[u].slots[s];
 			carrier.osc_pos = carriers[s].phase;
 			carrier.carrier_feedback = carriers[s].feedback_value;
 		}
@@ -673,7 +673,7 @@ void FMEngine::render_unison_part(const instruments::classic::audio::backend::En
 		if (pass.source_amplitudes[s] == Q<31>{}) {
 			continue;
 		}
-		SlotPhase& carrier = block.parts[u].slots[s];
+		instruments::classic::audio::sources::SlotPhase& carrier = block.parts[u].slots[s];
 		if (modulated) {
 			// The carriers render into their own buffer, modulated by the modulators'
 			// NOLINTNEXTLINE(readability-suspicious-call-argument)

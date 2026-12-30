@@ -20,10 +20,7 @@
 import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/engines/dual_source_engine.h"
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/source_slot.h"
-#include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
-#include "instruments/classic/audio/sources/va/virtual_analog_source.h"
-#include "instruments/classic/audio/sources/wavetable/wavetable_source.h"
+import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 import std.compat;
 import deluge.dsp.core;
@@ -190,14 +187,14 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 		const std::span<dsp::Q<31>> sync_block = sync_scratch.first(static_cast<size_t>(num_samples));
 		std::visit(
 		    [&]<class Held>(Held& held) {
-			    if constexpr (std::is_same_v<Held, VirtualAnalogSource>) {
+			    if constexpr (std::is_same_v<Held, instruments::classic::audio::sources::VirtualAnalogSource>) {
 				    held.render_into(controls, source.phase_increment, out, sync_block);
 			    }
-			    else if constexpr (std::is_same_v<Held, SupersawSource>) {
+			    else if constexpr (std::is_same_v<Held, instruments::classic::audio::sources::SupersawSource>) {
 				    held.render_into(controls, source.phase_increment, source.wave_index_last,
 					                 source.wave_index_increment, out, sync_block);
 			    }
-			    else if constexpr (std::is_same_v<Held, WavetableSource>) {
+			    else if constexpr (std::is_same_v<Held, instruments::classic::audio::sources::WavetableSource>) {
 				    held.render_into(controls, source.wave_table, source.wave_index_last, source.wave_index_increment,
 					                 source.phase_increment, out, sync_block);
 			    }
