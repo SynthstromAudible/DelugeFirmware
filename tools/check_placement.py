@@ -9,11 +9,14 @@ Rules, with roots from tools/placement_roots.toml:
 - pre_sdram: no function the boot reaches before it has restarted SDRAM (Board::new) lies in SDRAM, which it cannot
   fetch from until then.
 - hot: no function the audio tier, the streaming tier or an interrupt reaches lies in SDRAM, where every fetch
-  competes with sample streaming for the one 16-bit bus.
+  competes with sample streaming for the one 16-bit bus. Besides direct calls, this walk follows the entries of every
+  SRAM vtable whose address a reached function loads: code that builds an object can run its virtuals.
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed, or the function
   that entry names is (`[vtables] entries`: a virtual no audio-tier code calls, in a class the render does call). The
-  walk follows direct branches and lld's long-branch thunks only, so a virtual call from a hot root is invisible to
-  it; this is where such a call shows, for a class whose vtable is in SRAM. A placement entry with match = "defined" moves its
+  walks follow direct branches and lld's long-branch thunks, and the hot walk the vtables hot code loads, so a virtual
+  call on an object built elsewhere and handed to a hot root (the playback modes, clips, outputs) is invisible to them;
+  this is where such a call shows, for a class whose vtable is in SRAM. It checks the entry, not what the entry calls:
+  SDRAM code behind an SRAM entry the render calls through is kept off the render by run-time tier guards alone. A placement entry with match = "defined" moves its
   namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
 - frame: no function reserves more stack than `[frame] limit` bytes, counted as the sum of its `sub sp` immediates (an
   upper bound when it adjusts sp more than once). Not a placement rule, but it reads the same disassembly: the program
@@ -34,6 +37,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from bisect import bisect_right
 from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -225,6 +229,43 @@ def vtable_hits(
     return hits
 
 
+def vtable_edges(
+    fns: dict[str, Function], vtables: list[tuple[int, int, set[str]]]
+) -> dict[str, set[str]]:
+    """For each function, the entries of every vtable (start, end, entry names) whose range holds one of its constants.
+
+    Code that loads a vtable's address builds an object of that class, so the object's virtuals can run wherever that
+    code runs. Any address inside the range counts: a class with several bases has an address point per base."""
+    ranges = sorted(vtables, key=lambda r: r[0])
+    starts = [r[0] for r in ranges]
+    edges: dict[str, set[str]] = {}
+    for name, f in fns.items():
+        if hit := _ranges_holding(f.constants, ranges, starts):
+            edges[name] = set().union(*(ranges[i][2] for i in hit))
+    return edges
+
+
+def vtables_loaded(
+    functions: list[Function], vtables: list[tuple[int, int, set[str]]]
+) -> int:
+    """How many vtables hold a constant of one of @p functions."""
+    ranges = sorted(vtables, key=lambda r: r[0])
+    starts = [r[0] for r in ranges]
+    return len(
+        set().union(*(_ranges_holding(f.constants, ranges, starts) for f in functions))
+    )
+
+
+def _ranges_holding(constants: set[int], ranges, starts: list[int]) -> set[int]:
+    """The indices into @p ranges (sorted by start, @p starts their starts) of those holding one of @p constants."""
+    hit = set()
+    for c in constants:
+        i = bisect_right(starts, c) - 1
+        if i >= 0 and c < ranges[i][1]:
+            hit.add(i)
+    return hit
+
+
 def unexcused_hits(
     hits: list[int], names_by_address: dict[int, str], entries: list[re.Pattern]
 ) -> list[int]:
@@ -350,6 +391,22 @@ def _vtable_words(
     return words
 
 
+def _vtable_ranges(
+    syms, words: dict[str, list[int]], fns: dict[str, Function], demangled
+) -> list[tuple[int, int, set[str]]]:
+    """Each SRAM vtable's address range, with the functions its words name (the Thumb bit cleared)."""
+    at = {f.address: name for name, f in fns.items()}
+    ranges = []
+    for sym, (addr, size) in syms.items():
+        cls = demangled.get(sym, sym).removeprefix("vtable for ")
+        if not sym.startswith("_ZTV") or cls not in words or not size:
+            continue
+        entries = {at[w & ~1] for w in words[cls] if w & ~1 in at}
+        if entries:
+            ranges.append((addr, addr + size, entries))
+    return ranges
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -419,13 +476,20 @@ def main(argv: list[str] | None = None) -> int:
         for n in prefix_fns
         if SDRAM[0] <= fns[n].address < SDRAM[1]
     ]
-    findings += sdram_reached(fns, graph, hot, *SDRAM, rule="hot")
+    # Only the hot walk follows virtual calls: nothing before SDRAM restarts builds an object with a vtable.
+    words = _vtable_words(args.objcopy, args.readelf, args.elf, syms, demangled)
+    vtables = _vtable_ranges(syms, words, fns, demangled)
+    hot_graph = {n: set(c) for n, c in graph.items()}
+    for name, extra in vtable_edges(fns, vtables).items():
+        hot_graph[name] |= extra
+    hot_parents = reach(hot_graph, hot)
+    followed = vtables_loaded([fns[n] for n in hot_parents if n in fns], vtables)
+    findings += sdram_reached(fns, hot_graph, hot, *SDRAM, rule="hot")
 
     lo, hi = syms["__sdram_text_start"][0], syms["__sdram_text_end"][0]
     allow = [re.compile(a) for a in config.get("vtables", {}).get("allow", [])]
     entries = [re.compile(e) for e in config.get("vtables", {}).get("entries", [])]
     names_by_address = {fn.address: fn_names[n] for n, fn in fns.items()}
-    words = _vtable_words(args.objcopy, args.readelf, args.elf, syms, demangled)
     for cls, hits in sorted(vtable_hits(words, lo, hi).items()):
         if any(a.search(cls) for a in allow):
             continue
@@ -455,14 +519,14 @@ def main(argv: list[str] | None = None) -> int:
         chain = " -> ".join(demangled.get(n, n) for n in v.chain)
         print(f"{v.rule}: {demangled.get(v.function, v.function)}\n    {chain}")
 
-    hot_set = [n for n in reach(graph, hot) if n in fns]
+    hot_set = [n for n in hot_parents if n in fns]
     if args.report_hot:
         sizes = {n: s for n, (_, s) in syms.items()}
         for group, size in hot_report(hot_set, sizes, demangled):
             print(f"{size:9d}  {group}")
     print(
         f"check_placement: {len(findings)} finding(s), {len(covered)} known, {len(stale)} stale known; "
-        f"{len(reach(graph, pre))} pre-SDRAM and {len(hot_set)} hot functions walked"
+        f"{len(reach(graph, pre))} pre-SDRAM and {len(hot_set)} hot functions walked, {followed} vtables followed"
     )
     return verdict(len(findings), len(stale), args.bench_image)
 
