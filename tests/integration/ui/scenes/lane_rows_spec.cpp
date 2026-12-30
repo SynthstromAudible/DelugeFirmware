@@ -66,6 +66,18 @@ std::vector<int32_t> keys_of(const std::vector<LaneRow>& rows) {
 	return keys;
 }
 
+std::vector<int32_t> sorted(std::vector<int32_t> keys) {
+	std::ranges::sort(keys);
+	return keys;
+}
+
+/// The keys @p collection's stored-lane walk visits, in its order.
+std::vector<int32_t> walk_order(ParamCollection& collection) {
+	std::vector<int32_t> keys;
+	collection.forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam&) { keys.push_back(key); });
+	return keys;
+}
+
 /// The snapshot the separate lane and base walks build over @p collection, sharing what @p old holds unchanged.
 LaneSnapshot* walked_snapshot(ParamCollection& collection, const LaneSnapshot* old) {
 	return modulation::buildSnapshot([&](modulation::LaneVisit visit) { collection.forEachLane(visit); },
@@ -93,6 +105,41 @@ int32_t cable_key(PatchSource source, uint8_t destination) {
 	return PatchCableSet::getParamId(deluge::instruments::classic::patch::CableTarget::param(destination), source);
 }
 
+/// Two cables on the fixture's synth clip, the higher key added first.
+void add_cables_higher_key_first(spec::SongFixture& f) {
+	const uint8_t pan = static_cast<uint8_t>(deluge::modulation::params::LOCAL_PAN);
+	const uint8_t pitch = static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+	const bool panFirst = cable_key(PatchSource::Random, pan) > cable_key(PatchSource::Random, pitch);
+	add_cable(f, PatchSource::Random, panFirst ? pan : pitch);
+	add_cable(f, PatchSource::Random, panFirst ? pitch : pan);
+}
+
+/// An automated lane on @p set's param @p param.
+void automate(PatchedParamSet& set, int32_t param) {
+	const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
+	(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(param), 96, 1 << 28, false);
+}
+
+/// @p built holds what @p walked holds, base by base and entry by entry, and shares @p walked's lanes.
+void expect_same_snapshot(auto& self, const LaneSnapshot& built, const LaneSnapshot& walked) {
+	expect(built.baseCount).to_equal(walked.baseCount);
+	expect(built.count).to_equal(walked.count);
+	if (built.baseCount == walked.baseCount) {
+		for (size_t i = 0; i < walked.bases().size(); i++) {
+			expect(built.bases()[i].key).to_equal(walked.bases()[i].key);
+			expect(built.bases()[i].clip_offset()).to_equal(walked.bases()[i].clip_offset());
+			expect(built.bases()[i].baseline).to_equal(walked.bases()[i].baseline);
+		}
+	}
+	if (built.count == walked.count) {
+		for (size_t i = 0; i < walked.entries().size(); i++) {
+			expect(built.entries()[i].key).to_equal(walked.entries()[i].key);
+			expect(built.entries()[i].lane).to_equal(walked.entries()[i].lane);
+		}
+	}
+}
+
 constexpr int32_t kAutomatedParam = 0;
 constexpr int32_t kEditedParam = 1;
 
@@ -105,7 +152,7 @@ describe lane_rows("a publish built from one read of its collection", ${
 		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
 		const std::vector<LaneRow> rows = rows_of(set);
 		expect(rows.size()).to_be_greater_than(0u);
-		expect(std::ranges::is_sorted(keys_of(rows))).to_be_true();
+		expect(keys_of(rows)).to_equal(sorted(keys_of(rows)));
 		for (const LaneRow& row : rows) {
 			expect(row.lane).to_equal(set.readDocParamForKey(row.key));
 			expect(row.baseline).to_equal(set.baselineOf(row.key));
@@ -114,53 +161,62 @@ describe lane_rows("a publish built from one read of its collection", ${
 
 	it("sorts a cable set's rows by key, whatever order its cables were added in", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const uint8_t pan = static_cast<uint8_t>(deluge::modulation::params::LOCAL_PAN);
-		const uint8_t pitch = static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST);
-		// The higher key first
-		const bool panFirst = cable_key(PatchSource::Random, pan) > cable_key(PatchSource::Random, pitch);
-		add_cable(f, PatchSource::Random, panFirst ? pan : pitch);
-		add_cable(f, PatchSource::Random, panFirst ? pitch : pan);
+		add_cables_higher_key_first(f);
 		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		// The walk itself comes in cable order, not key order: the rows are what sort them
+		const std::vector<int32_t> walked = walk_order(cables);
+		expect(walked).not_().to_equal(sorted(walked));
 		const std::vector<LaneRow> rows = rows_of(cables);
 		expect(rows.size()).to_equal(static_cast<size_t>(cables.numPatchCables));
-		expect(std::ranges::is_sorted(keys_of(rows))).to_be_true();
+		expect(keys_of(rows)).to_equal(sorted(walked));
 	});
 
 	it("builds the snapshot the separate lane and base walks build", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
-			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomatedParam), 96,
-			                                    1 << 28, false);
-		}
+		automate(set, kAutomatedParam);
 		LaneSnapshot* walked = walked_snapshot(set, nullptr);
 		LaneSnapshot* built = rows_snapshot(set, walked); // shares every lane, all unchanged
-		expect(built->baseCount).to_equal(walked->baseCount);
-		expect(built->count).to_equal(walked->count);
-		for (size_t i = 0; i < walked->bases().size(); i++) {
-			expect(built->bases()[i].key).to_equal(walked->bases()[i].key);
-			expect(built->bases()[i].clip_offset()).to_equal(walked->bases()[i].clip_offset());
-			expect(built->bases()[i].baseline).to_equal(walked->bases()[i].baseline);
-		}
-		for (size_t i = 0; i < walked->entries().size(); i++) {
-			expect(built->entries()[i].key).to_equal(walked->entries()[i].key);
-			expect(built->entries()[i].lane).to_equal(walked->entries()[i].lane);
-		}
+		expect_same_snapshot(self, *built, *walked);
 		modulation::discardSnapshot(built, walked);
 		modulation::discardSnapshot(walked, nullptr);
+	});
+
+	it("builds a cable set's snapshot as the separate walks build it, out of cable order", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		add_cables_higher_key_first(f);
+		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		LaneSnapshot* walked = walked_snapshot(cables, nullptr);
+		LaneSnapshot* built = rows_snapshot(cables, walked);
+		expect_same_snapshot(self, *built, *walked);
+		modulation::discardSnapshot(built, walked);
+		modulation::discardSnapshot(walked, nullptr);
+	});
+
+	it("leaves an unchanged collection's snapshot in place when the song publishes again", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
+		automate(set, kAutomatedParam);
+		add_cables_higher_key_first(f);
+		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		expect(modulation::publishSongLanes(*f.song)).to_be_true();
+		expect(modulation::checkPublished(*f.song)).to_equal(0);
+		const LaneSnapshot* setSnapshot = set.published();
+		const LaneSnapshot* cableSnapshot = cables.published();
+		const uint32_t setPublications = set.publications();
+		const uint32_t cablePublications = cables.publications();
+		expect(setSnapshot->count).to_be_greater_than(0u); // the automated lane is an entry the compare walks
+		expect(modulation::publishSongLanes(*f.song)).to_be_true();
+		expect(set.published()).to_equal(setSnapshot);
+		expect(cables.published()).to_equal(cableSnapshot);
+		expect(set.publications()).to_equal(setPublications);
+		expect(cables.publications()).to_equal(cablePublications);
 	});
 
 	it("shares an unchanged automated lane when another param's base moves", _ {
 		ParamCollectionSummary summary{};
 		PatchedParamSet set{&summary};
-		{
-			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
-			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomatedParam), 96,
-			                                    1 << 28, false);
-		}
+		automate(set, kAutomatedParam);
 		LaneSnapshot* old = rows_snapshot(set, nullptr);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
@@ -175,7 +231,9 @@ describe lane_rows("a publish built from one read of its collection", ${
 
 	it("publishes a fresh song so that every snapshot matches its model", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		expect(modulation::publishSongLanes(*f.song)).to_be_true();
+		uint32_t collections = 0;
+		expect(modulation::publishSongLanes(*f.song, collections)).to_be_true();
+		expect(collections).to_be_greater_than(0u);
 		expect(modulation::checkPublished(*f.song)).to_equal(0);
 		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
 		{

@@ -158,8 +158,10 @@ int32_t stagedSnapshotsLeft(Song& song);
 ///        is reached by no walk after an edit or a job.
 /// @return False when out of memory: those collections are read in the model until a later walk publishes them.
 bool publishSongLanes(Song& song);
-/// @brief [interaction] How many collections @p song plays: those publishSongLanes() visits.
-[[nodiscard]] uint32_t playedCollectionCount(Song& song);
+/// @brief [interaction] As publishSongLanes(Song&).
+/// @param collections Set to how many collections @p song plays: those the publish visited (0 when it may not
+///        publish now).
+bool publishSongLanes(Song& song, uint32_t& collections);
 
 /// @brief [interaction] Publishes the open operation's lanes and topology now, where its model is whole again before
 ///        the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the song. The
@@ -191,8 +193,8 @@ public:
 	static void mark(ParamCollection& collection);
 	/// @brief [interaction] As publishDirtyLanes().
 	static void publishDirty(bool settle);
-	/// @brief [interaction] As publishSongLanes().
-	static bool publishSong(Song& song);
+	/// @brief [interaction] As publishSongLanes(Song&, uint32_t&).
+	static bool publishSong(Song& song, uint32_t& collections);
 	/// @brief [interaction] As checkPublished().
 	static int32_t check(Song& song);
 	/// @brief [interaction] As publishParamManager().
@@ -226,7 +228,7 @@ private:
 	/// @param manager The manager that schedules @p collection: its next event is brought forward to the next block.
 	/// @return False when out of memory: the previous snapshot stays.
 	static bool publish(ParamCollection& collection, ParamManagerForTimeline& manager);
-	/// @brief Whether @p collection's snapshot holds exactly its lanes.
+	/// @brief Whether @p collection's snapshot holds exactly its lanes: false, too, when out of memory to read them.
 	static bool matches(ParamCollection& collection);
 	/// @brief Whether @p collection's published snapshot holds what @p rows (gatherRows) read of it.
 	static bool matches(ParamCollection& collection, std::span<const LaneRow> rows);

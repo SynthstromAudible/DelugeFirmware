@@ -377,7 +377,9 @@ stays published and the collection stays marked. A publish reads its collection 
 set walks in cable order); the comparison with the published snapshot and the new snapshot are both made from those
 rows. Before, a publish walked the lanes up to six times and resolved the store and two baseline maps on every probe.
 On the device, a Glitchy_2 arm publishes 148 collections in 26 ms (72 ms before), and its settle step takes 40 ms (84 ms
-before); the stream bench's `STREAM-BENCH-ARMED` line reports both (`arm_publish_us`, `arm_publishes`).
+before). The stream bench's `STREAM-BENCH-ARMED` line reports the arm publish's time and collection count
+(`arm_publish_us`, `arm_publishes`); the settle step is `STREAM-BENCH-LOADPHASE`'s `step_ms`. Out of memory for a
+collection's rows, its publish fails as above.
 
 The render writes no model lane. A node
 at or past a published lane's length is played without it, and a value set on

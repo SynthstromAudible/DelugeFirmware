@@ -374,10 +374,30 @@ void LanePublication::mark(ParamCollection& collection) {
 	g_anyPending.store(true, std::memory_order_relaxed);
 }
 
+namespace {
+
+/// The rows of the collection being compared or published, kept between uses so their room is made once. The
+/// interaction tier's alone, and nothing between a gather and the use of its rows gathers again.
+std::vector<LaneRow>& scratchRows() {
+	static std::vector<LaneRow> rows;
+	return rows;
+}
+
+/// gatherRows() into scratchRows(); false when out of memory for them.
+bool gatherScratch(ParamCollection& collection) {
+	try {
+		gatherRows(collection, scratchRows());
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+} // namespace
+
 bool LanePublication::matches(ParamCollection& collection) {
-	std::vector<LaneRow> rows;
-	gatherRows(collection, rows);
-	return matches(collection, rows);
+	// Out of memory for its rows, the collection reads as differing: a check counts it, a publish tries again later
+	return gatherScratch(collection) && matches(collection, scratchRows());
 }
 
 bool LanePublication::matches(ParamCollection& collection, std::span<const LaneRow> rows) {
@@ -530,9 +550,11 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 	if (!settleStaged(collection)) {
 		return false;
 	}
-	// One read of the collection, kept between publishes so its room is made once (the interaction tier's alone)
-	static std::vector<LaneRow> rows;
-	gatherRows(collection, rows);
+	// One read of the collection. Out of memory for it, the old snapshot stays published and the collection marked
+	if (!gatherScratch(collection)) {
+		return false;
+	}
+	const std::span<const LaneRow> rows = scratchRows();
 	if (collection.published() != nullptr && matches(collection, rows)) {
 		return true;
 	}
@@ -627,12 +649,14 @@ void LanePublication::walkDirty(bool settle) {
 	}
 }
 
-bool LanePublication::publishSong(Song& song) {
+bool LanePublication::publishSong(Song& song, uint32_t& collections) {
+	collections = 0;
 	if (!mayPublish()) {
 		return false;
 	}
 	bool published = true;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
+		collections++;
 		published = publish(collection, manager) && published;
 	});
 	return published;
@@ -723,14 +747,13 @@ void publishDirtyLanes(bool settle) {
 	LanePublication::publishDirty(settle);
 }
 
-uint32_t playedCollectionCount(Song& song) {
-	uint32_t count = 0;
-	forEachPlayedCollection(song, [&](ParamCollection&, ParamManagerForTimeline&) { count++; });
-	return count;
+bool publishSongLanes(Song& song) {
+	uint32_t collections = 0;
+	return LanePublication::publishSong(song, collections);
 }
 
-bool publishSongLanes(Song& song) {
-	return LanePublication::publishSong(song);
+bool publishSongLanes(Song& song, uint32_t& collections) {
+	return LanePublication::publishSong(song, collections);
 }
 
 namespace {
