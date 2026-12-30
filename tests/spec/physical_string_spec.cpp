@@ -671,6 +671,48 @@ describe physical_string(
 	        });
 
 	    it(
+	        "rings on its own just as it would with silence coming in", _ {
+		        const engine::StringCoeffs coeffs = engine::string_coeffs(100.3f, 0.7f, 0.4f);
+		        for (const int n : {8, 13, 20, 64, 101, 128}) {
+			        engine::StringState ringing_state{};
+			        engine::StringState fed_state{};
+			        std::vector<float> ringing_line(engine::kStringStorage, 0.f);
+			        const auto play = [&](engine::StringState& state, std::vector<float>& line, const float* input,
+			                              bool ringing, int32_t* out) {
+				        float* const start = line.data() + engine::kStringFront;
+				        return ringing ? engine::render_string_ringing(out, n, kFullLevel, coeffs, start, state)
+				                       : engine::render_string_wide<false>(out, n, kFullLevel, input, 1.f, coeffs,
+				                                                           coeffs, start, state);
+			        };
+			        // Something to ring
+			        alignas(16) std::array<float, engine::kMaxBlock> input{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> a{};
+			        for (int block = 0; block < 24; block++) {
+				        for (int i = 0; i < n; i++) {
+					        input[i] = std::sin(static_cast<float>((block * n) + i) * 0.37f) * 0.2f;
+				        }
+				        play(ringing_state, ringing_line, input.data(), false, a.data());
+			        }
+			        ringing_state.average.fill(0.f);
+			        fed_state = ringing_state;
+			        std::vector<float> fed_line = ringing_line;
+			        input.fill(0.f);
+			        bool heard = false;
+			        for (int block = 0; block < 24; block++) {
+				        a.fill(0);
+				        alignas(16) std::array<int32_t, engine::kMaxBlock> b{};
+				        const float loudest = play(ringing_state, ringing_line, nullptr, true, a.data());
+				        const float fed_loudest = play(fed_state, fed_line, input.data(), false, b.data());
+				        expect(alike(a.data(), b.data(), n)).to_be_true();
+				        expect(std::abs(loudest - fed_loudest)).to_be_less_than(1e-6);
+				        expect(ringing_state.write).to_equal(fed_state.write);
+				        heard = heard || loudest > 0.01f;
+			        }
+			        expect(heard).to_be_true();
+		        }
+	        });
+
+	    it(
 	        "scales its input by its gain as if it came in scaled", _ {
 		        constexpr float kGain = 0.37f;
 		        const engine::StringCoeffs coeffs = engine::string_coeffs(100.3f, 0.7f, 0.4f);
@@ -1115,9 +1157,10 @@ describe physical_string(
 	        "keeps a string's taps off its comb's history when its note drops below where the comb has room", _ {
 		        // Combed at 36 Hz (a period of 1225), then let ring at 25 Hz (1764): the comb's history is still in the
 		        // line, ahead of where the string writes, until the string writes over it. Changed in one of two
-		        // otherwise identical strings, it mustn't be heard. Blocks of 125 leave the comb's last a tail of 3;
-		        // a tone short of bright weights the taps beside the period, so a hold 2 short is heard
-		        for (const int block : {128, 125, 37}) {
+		        // otherwise identical strings, it mustn't be heard. Blocks one over a multiple of 8 leave the comb's
+		        // last the longest tail, 7; a tone short of bright weights the taps beside the period, so a hold 2
+		        // short is heard
+		        for (const int block : {128, 125, 121, 37, 33, 17, 9}) {
 			        Voice a{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.f};
 			        Voice b{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.f};
 			        for (Voice* voice : {&a, &b}) {
@@ -1125,9 +1168,9 @@ describe physical_string(
 				        voice->bowed_at(0x1p30f).render(block * 40, block);
 			        }
 			        // Every sample the comb wrote that the string hasn't yet, ring copies and all: up to its last
-			        // block's end, rounded up to 4, kCombOffset ahead
+			        // block's end, rounded up to 8, kCombOffset ahead
 			        const uint32_t write = b.state.resonator.string.write;
-			        const auto kept = static_cast<uint32_t>(engine::kCombOffset + ((block + 3) & ~3) - block);
+			        const auto kept = static_cast<uint32_t>(engine::kCombOffset + ((block + 7) & ~7) - block);
 			        for (size_t i = 0; i < engine::kStringStorage; i++) {
 				        const uint32_t slot = engine::ring_back(engine::ring_wrap(i), engine::kStringFront);
 				        if (engine::ring_back(slot, write) < kept) {

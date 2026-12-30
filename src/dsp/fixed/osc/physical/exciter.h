@@ -47,11 +47,71 @@ namespace exciter_internal {
 	return random.As<int32_t>().ConvertTo<float, 31>();
 }
 
+/// Sustained noise that's neither held nor in bursts into @p out: what held_noise() makes with a hold of 0, bit for
+/// bit. It's all there is to do from timbre 0 down till its clicks turn to bursts. As there, it works on through @p n
+/// rounded up to 8, and what's past the block's end is dropped
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void plain_noise(int32_t n, ExciterState& state, float* out,
+                                                               uint32_t threshold) {
+	if (n <= 0) {
+		return;
+	}
+	// Eight from a draw of four, as held_noise() takes them. A loop makes sixteen from two draws, each the one two
+	// before it moved two on, so neither waits on the other
+	Argon<uint32_t> first = Argon<uint32_t>::Load(&state.noise[0]) * 69069u;
+	Argon<uint32_t> second = first * 69069u;
+	const Argon<uint32_t> two_on{69069u * 69069u};
+	const Argon<int16_t> gate{static_cast<int16_t>(threshold >> 16)};
+	const auto eight_of = [](Argon<uint32_t> four)
+	                          __attribute__((always_inline)) { return (four ^ (four >> 16)).As<int16_t>(); };
+	const auto through = [&](Argon<int16_t> random) __attribute__((always_inline)) {
+		return Argon<uint16_t>{vcgeq_s16(vqabsq_s16(random), gate)};
+	};
+	const auto pass = [](Argon<int16_t> random, Argon<uint16_t> mask)
+	                      __attribute__((always_inline)) { return (random.As<uint16_t>() & mask).As<int16_t>(); };
+	Argon<uint32_t> last = first;
+	Argon<int16_t> random = eight_of(first);
+	int32_t left = n;
+	for (; left > 8; left -= 16, out += 16) {
+		const Argon<uint16_t> through1 = through(random);
+		const Argon<int16_t> random2 = eight_of(second);
+		const Argon<uint16_t> through2 = through(random2);
+		first = first * two_on;
+		const Argon<int16_t> samples1 = pass(random, through1);
+		const Argon<int16_t> samples2 = pass(random2, through2);
+		last = second;
+		const Argon<int32_t> wide1 = samples1.GetLow().Widen();
+		const Argon<int32_t> wide2 = samples1.GetHigh().Widen();
+		const Argon<int32_t> wide3 = samples2.GetLow().Widen();
+		const Argon<int32_t> wide4 = samples2.GetHigh().Widen();
+		second = second * two_on;
+		const Argon<float> out1 = wide1.ConvertTo<float, 15>();
+		const Argon<float> out2 = wide2.ConvertTo<float, 15>();
+		const Argon<float> out3 = wide3.ConvertTo<float, 15>();
+		const Argon<float> out4 = wide4.ConvertTo<float, 15>();
+		random = left > 16 ? eight_of(first) : random2; // (the last eight's, once there are no more)
+		out1.StoreTo(out);
+		out2.StoreTo(out + 4);
+		out3.StoreTo(out + 8);
+		out4.StoreTo(out + 12);
+	}
+	if (left > 0) {
+		last = first;
+		const Argon<int16_t> samples = pass(random, through(random));
+		samples.GetLow().Widen().ConvertTo<float, 15>().StoreTo(out);
+		samples.GetHigh().Widen().ConvertTo<float, 15>().StoreTo(out + 4);
+	}
+	last.StoreTo(&state.noise[0]);
+	alignas(16) std::array<int16_t, 8> numbers;
+	random.StoreTo(numbers.data());
+	state.held = numbers[static_cast<uint32_t>(n - 1) % 8u];
+}
+
 /// Sustained noise into @p out, eight samples a loop, for @p n samples rounded up to 8. It isn't through its lowpass
 /// yet: that's a loop of its own (lowpass_in_place()), so neither runs out of registers. It's all in 16 bits, plenty
 /// for noise, until it's stored as floats.
 ///
-/// Every kind of noise goes through the one loop, so it costs the same however it's set:
+/// It does every kind of noise, and costs the same however it's set (noise with no hold and no bursts has a cheaper
+/// loop, plain_noise()):
 /// - It's held: a clock steps on by @p hold a sample, and a sample takes its own random number only when the clock
 ///   wraps, keeping the last one taken until then. Within eight samples the last one taken is carried along in three
 ///   lane shifts. A hold of 0 passes every sample.
@@ -132,22 +192,37 @@ namespace exciter_internal {
 /// (lowpass_in_place()). It fades out in a straight line, by @p step a sample, from 1 at sample 0 down to 0. The
 /// block starts @p at samples in. A pluck is never held or thinned, so it has a loop of its own. As in held_noise(),
 /// what's worked out past the block's end is dropped
-[[gnu::always_inline]] inline void fading_noise(int32_t n, ExciterState& state, float* out, float at, float step) {
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void fading_noise(int32_t n, ExciterState& state, float* out, float at,
+                                                                float step) {
 	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
 	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
-	const Argon<float> fade{step};
-	Argon<float> position = Argon<float>{0.f, 1.f, 2.f, 3.f} + at;
-	const auto four = [&](Argon<uint32_t>& stream) __attribute__((always_inline)) {
-		const Argon<float> level = Argon<float>{1.f}.MultiplySubtract(position, fade).Max(Argon<float>{0.f});
-		position = position + Argon<float>{4.f};
-		return bipolar(next(stream)) * level;
-	};
-	for (int32_t i = 0; i < n; i += 8) {
-		four(first_stream).StoreTo(out + i);
-		four(second_stream).StoreTo(out + i + 4);
+	const Argon<uint32_t> multiplier{69069u};
+	const Argon<float> zero{0.f};
+	const Argon<float> down{4.f * step};
+	Argon<float> first_level = Argon<float>{1.f - (at * step)} - (Argon<float>{0.f, 1.f, 2.f, 3.f} * step);
+	Argon<float> second_level = first_level - down;
+	first_stream = first_stream * multiplier;
+	second_stream = second_stream * multiplier;
+	Argon<uint32_t> first_last = first_stream;
+	Argon<uint32_t> second_last = second_stream;
+	for (const float* const end = out + n; out < end; out += 8) {
+		first_last = first_stream;
+		second_last = second_stream;
+		const Argon<float> first = bipolar(first_stream);
+		const Argon<float> second = bipolar(second_stream);
+		const Argon<float> first_held = first_level.Max(zero);
+		const Argon<float> second_held = second_level.Max(zero);
+		first_level = second_level - down;
+		const Argon<float> first_out = first * first_held;
+		const Argon<float> second_out = second * second_held;
+		first_stream = first_stream * multiplier;
+		second_stream = second_stream * multiplier;
+		first_out.StoreTo(out);
+		second_out.StoreTo(out + 4);
+		second_level = first_level - down;
 	}
-	first_stream.StoreTo(&state.noise[0]);
-	second_stream.StoreTo(&state.noise[4]);
+	first_last.StoreTo(&state.noise[0]);
+	second_last.StoreTo(&state.noise[4]);
 }
 
 /// The soft clip of an exciter's output, so none goes past its ceiling c: y = 1.5c·(u − u³/3), u = x / 1.5c held to
@@ -160,69 +235,79 @@ struct SoftClip {
 	Argon<float> out; ///< c
 
 	[[gnu::always_inline]] explicit SoftClip(float ceiling) : over{reciprocal_lane(1.5f * ceiling)}, out{ceiling} {}
-	/// Four samples of u to four of y
-	[[gnu::always_inline]] Argon<float> operator()(Argon<float> u) const {
-		// (Held to ±1 by going to Q31 and back, which saturates and needs no register for either)
-		const Argon<float> held = u.ConvertTo<int32_t, 31>().ConvertTo<float, 31>();
-		return (held * out) * neon::reciprocal_sqrt_step(held, held);
-	}
 };
 
 /// The colour lowpass, y = g·x + p·y₋₁ with p the @p pole and g its (1 − p) times @p gain: @p out through it in place,
-/// eight samples a loop, for @p n samples rounded up to 8. It carries on from the block's own last sample.
+/// sixteen samples a loop, for @p n samples rounded up to 8. It carries on from the block's own last sample.
 ///
 /// Four samples at once can't each wait on the one before, so it's split into three steps that don't:
 /// a = g·x + p·(g·x)₋₁, then b = a + p²·a₋₂, then y = b + p⁴·y₋₄. Together they're the same filter.
 ///
-/// Each pass finishes one eight while it starts the next, as each step waits on the last: one eight on its own would
-/// leave the A9 idle
-[[gnu::always_inline]] inline void lowpass_in_place(int32_t n, float pole, float gain, ExciterState& state,
-                                                    float* out) {
+/// It starts afresh from the last output every sixteen samples, which comes in with their first. The four fours take
+/// each step together, as each waits on the last, and the last step's in two: c = b + p⁴·b₋₄, then y = c + p⁸·y₋₈.
+/// Anything but a multiply-accumulate waits behind one, so they're kept together (common.h's PHYSICAL_NO_REORDER), and
+/// ordered so each is added to where it is, with nothing copied
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void lowpass_in_place(int32_t n, float pole, float gain,
+                                                                    ExciterState& state, float* out) {
 	if (n <= 0) {
 		return;
 	}
 	const float squared = pole * pole;
+	const float fourth = squared * squared;
 	const ArgonHalf<float> p_p2{pole, squared};
-	const ArgonHalf<float> p4_input_gain{squared * squared, (1.f - pole) * gain};
-	// What's come of eight samples after the first step, and the last four of what went into it
-	struct Started {
-		Argon<float> first;
-		Argon<float> second;
-		Argon<float> input;
-	};
-	const auto start = [&](Argon<float> x1, Argon<float> x2, Argon<float> before) __attribute__((always_inline)) {
-		return Started{.first = multiply_add_lane<0>(x1, before.Extract<3>(x1), p_p2),
-		               .second = multiply_add_lane<0>(x2, x1.Extract<3>(x2), p_p2),
-		               .input = x2};
-	};
-	const auto scaled = [&](const float* from) __attribute__((always_inline)) {
-		return multiply_lane<1>(Argon<float>::Load(from), p4_input_gain);
-	};
+	const ArgonHalf<float> p4_p8{fourth, fourth * fourth};
+	const Argon<float> input_gain{(1.f - pole) * gain};
 	const Argon<float> zero{0.f};
-	Argon<float> before = zero; // the last four after the first step
-	Argon<float> y = zero;      // the last four out
-	// Nothing's kept of the steps between blocks but the last output: it comes in with the first sample, which is all
-	// it takes
-	Started eight =
-	    start(scaled(out) + (Argon<float>{1.f, 0.f, 0.f, 0.f} * (pole * state.lowpass)), scaled(out + 4), zero);
-	const auto finish = [&](float* to) __attribute__((always_inline)) {
-		const Argon<float> b1 = multiply_add_lane<1>(eight.first, before.Extract<2>(eight.first), p_p2);
-		const Argon<float> b2 = multiply_add_lane<1>(eight.second, eight.first.Extract<2>(eight.second), p_p2);
-		const Argon<float> y1 = multiply_add_lane<0>(b1, y, p4_input_gain);
-		y = multiply_add_lane<0>(b2, y1, p4_input_gain);
-		before = eight.second;
-		y1.StoreTo(to);
-		y.StoreTo(to + 4);
-	};
-	float* at = out;
-	for (int32_t left = n - 8; left > 0; left -= 8) {
-		const Started next = start(scaled(at + 8), scaled(at + 12), eight.input);
-		finish(at);
-		eight = next;
-		at += 8;
+	const Argon<float> to_first{pole, 0.f, 0.f, 0.f};
+	const float* const block = out;
+	ArgonHalf<float> last{state.lowpass}; // the last output, in its last lane
+	int32_t left = n;
+	for (; left > 8; left -= 16, out += 16) {
+		Argon<float> y1 = Argon<float>::Load(out);
+		Argon<float> y2 = Argon<float>::Load(out + 4);
+		Argon<float> y3 = Argon<float>::Load(out + 8);
+		Argon<float> y4 = Argon<float>::Load(out + 12);
+		y1 = y1 * input_gain;
+		y2 = y2 * input_gain;
+		y3 = y3 * input_gain;
+		y4 = y4 * input_gain;
+		y1 = multiply_add_lane<1>(y1, to_first, last);
+		const Argon<float> x3 = y2.Extract<3>(y3);
+		const Argon<float> x4 = y3.Extract<3>(y4);
+		const Argon<float> x2 = y1.Extract<3>(y2);
+		const Argon<float> x1 = zero.Extract<3>(y1);
+		y3 = multiply_add_lane<0>(y3, x3, p_p2);
+		y4 = multiply_add_lane<0>(y4, x4, p_p2);
+		y2 = multiply_add_lane<0>(y2, x2, p_p2);
+		y1 = multiply_add_lane<0>(y1, x1, p_p2);
+		const Argon<float> a3 = y2.Extract<2>(y3);
+		const Argon<float> a4 = y3.Extract<2>(y4);
+		const Argon<float> a2 = y1.Extract<2>(y2);
+		const Argon<float> a1 = zero.Extract<2>(y1);
+		y3 = multiply_add_lane<1>(y3, a3, p_p2);
+		y4 = multiply_add_lane<1>(y4, a4, p_p2);
+		y2 = multiply_add_lane<1>(y2, a2, p_p2);
+		y1 = multiply_add_lane<1>(y1, a1, p_p2);
+		y4 = multiply_add_lane<0>(y4, y3, p4_p8);
+		y3 = multiply_add_lane<0>(y3, y2, p4_p8);
+		y2 = multiply_add_lane<0>(y2, y1, p4_p8);
+		y1.StoreTo(out);
+		y3 = multiply_add_lane<1>(y3, y1, p4_p8);
+		y4 = multiply_add_lane<1>(y4, y2, p4_p8);
+		y2.StoreTo(out + 4);
+		y3.StoreTo(out + 8);
+		y4.StoreTo(out + 12);
+		last = y4.GetHigh();
 	}
-	finish(at);
-	state.lowpass = out[n - 1];
+	for (; left > 0; left -= 4, out += 4) {
+		Argon<float> y = Argon<float>::Load(out) * input_gain;
+		y = multiply_add_lane<1>(y, to_first, last);
+		y = multiply_add_lane<0>(y, zero.Extract<3>(y), p_p2);
+		y = multiply_add_lane<1>(y, zero.Extract<2>(y), p_p2);
+		y.StoreTo(out);
+		last = y.GetHigh();
+	}
+	state.lowpass = block[n - 1];
 }
 
 } // namespace exciter_internal
@@ -233,28 +318,48 @@ inline constexpr bool kSaturateExciters = true;
 /// waveform at that gain peaks at it
 inline constexpr float kExciterCeiling = 1.f;
 
-/// Soft-clip @p n samples of @p out (rounded up to 8, which it must have room for) in place, to @p ceiling (SoftClip)
-[[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling) {
-	const exciter_internal::SoftClip clip{ceiling};
-	const Argon<float> over{clip.over};
-	int32_t i = 0;
-	// Sixteen at a time, as four wait on themselves for longer than eight take to issue
-	for (; i + 16 <= n; i += 16) {
-		Argon<float> first = Argon<float>::Load(out + i);
-		Argon<float> second = Argon<float>::Load(out + i + 4);
-		Argon<float> third = Argon<float>::Load(out + i + 8);
-		Argon<float> fourth = Argon<float>::Load(out + i + 12);
-		first = clip(first * over);
-		second = clip(second * over);
-		third = clip(third * over);
-		fourth = clip(fourth * over);
-		first.StoreTo(out + i);
-		second.StoreTo(out + i + 4);
-		third.StoreTo(out + i + 8);
-		fourth.StoreTo(out + i + 12);
+/// Soft-clip @p n samples of @p out (rounded up to 4, which it must have room for) in place, to @p ceiling (SoftClip).
+/// They come in already times SoftClip::over
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void saturate(float* out, int32_t n, float ceiling) {
+	const Argon<float> top{ceiling};
+	// (Held to ±1 by going to Q31 and back, which saturates and needs no register for either)
+	const auto held = [](Argon<float> u) __attribute__((always_inline)) { return u.ConvertTo<int32_t, 31>(); };
+	const auto to_float = [](Argon<int32_t> q31) __attribute__((always_inline)) { return q31.ConvertTo<float, 31>(); };
+	// SoftClip's sums, sixteen at a time, as each waits on the last
+	int32_t left = n;
+	for (; left >= 16; left -= 16, out += 16) {
+		const Argon<float> in1 = Argon<float>::Load(out);
+		const Argon<float> in2 = Argon<float>::Load(out + 4);
+		const Argon<float> in3 = Argon<float>::Load(out + 8);
+		const Argon<float> in4 = Argon<float>::Load(out + 12);
+		const Argon<int32_t> held1 = held(in1);
+		const Argon<int32_t> held2 = held(in2);
+		const Argon<int32_t> held3 = held(in3);
+		const Argon<int32_t> held4 = held(in4);
+		const Argon<float> u1 = to_float(held1);
+		const Argon<float> u2 = to_float(held2);
+		const Argon<float> u3 = to_float(held3);
+		const Argon<float> u4 = to_float(held4);
+		const Argon<float> scaled1 = u1 * top;
+		const Argon<float> scaled2 = u2 * top;
+		const Argon<float> scaled3 = u3 * top;
+		const Argon<float> scaled4 = u4 * top;
+		const Argon<float> step1 = neon::reciprocal_sqrt_step(u1, u1);
+		const Argon<float> step2 = neon::reciprocal_sqrt_step(u2, u2);
+		const Argon<float> step3 = neon::reciprocal_sqrt_step(u3, u3);
+		const Argon<float> step4 = neon::reciprocal_sqrt_step(u4, u4);
+		const Argon<float> out1 = scaled1 * step1;
+		const Argon<float> out2 = scaled2 * step2;
+		const Argon<float> out3 = scaled3 * step3;
+		const Argon<float> out4 = scaled4 * step4;
+		out1.StoreTo(out);
+		out2.StoreTo(out + 4);
+		out3.StoreTo(out + 8);
+		out4.StoreTo(out + 12);
 	}
-	for (; i < n; i += 4) {
-		clip(Argon<float>::Load(out + i) * over).StoreTo(out + i);
+	for (; left > 0; left -= 4, out += 4) {
+		const Argon<float> u = to_float(held(Argon<float>::Load(out)));
+		((u * top) * neon::reciprocal_sqrt_step(u, u)).StoreTo(out);
 	}
 }
 
@@ -327,13 +432,23 @@ template <bool kMakeUp = kSaturateExciters>
 		}
 		else {
 			// Noise that goes on: its threshold may thin it, to dust or to bursts, or it may be held
-			held_noise(n, state, out, coeffs.threshold, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
+			if (coeffs.hold == 0 && !coeffs.bursts) {
+				plain_noise(n, state, out, coeffs.threshold);
+			}
+			else {
+				held_noise(n, state, out, coeffs.threshold, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
+			}
 		}
-		lowpass_in_place(n, coeffs.pole, gain, state, out);
-	}
-	if constexpr (kMakeUp) {
-		if (coeffs.type == Exciter::PLUCK) {
+		if (kMakeUp && coeffs.type == Exciter::PLUCK) {
+			// The clip's scale goes in with the lowpass's gain, and comes off what the lowpass keeps
+			const float over = SoftClip{ceiling}.over;
+			state.lowpass *= over;
+			lowpass_in_place(n, coeffs.pole, gain * over, state, out);
+			state.lowpass *= 1.5f * ceiling;
 			saturate(out, n, ceiling);
+		}
+		else {
+			lowpass_in_place(n, coeffs.pole, gain, state, out);
 		}
 	}
 	if (goes_on) {

@@ -673,6 +673,52 @@ describe physical_modal(
 	        });
 
 	    it(
+	        "plays the same modes to the bit through the loops for fewer of them or with nothing coming in", _ {
+		        engine::CoefficientCache::Modal modes{};
+		        for (size_t m = 0; m < 8; m++) {
+			        const float radius = 0.999f - (0.0005f * static_cast<float>(m));
+			        modes.a1[m] = 2.f * radius * std::cos(0.05f + (0.3f * static_cast<float>(m)));
+			        modes.minus_a2[m] = -radius * radius;
+			        modes.b[m] = 0.1f;
+		        }
+		        const auto play = [&](auto loop, engine::ModalState state, bool struck) {
+			        std::vector<float> out;
+			        for (const int32_t n : {128, 37, 3, 64}) {
+				        alignas(16) std::array<float, engine::kMaxBlock> block{};
+				        if (struck && out.empty()) {
+					        block[1] = 1.f;
+				        }
+				        loop(n, block.data(), block.data(), 0.5f, modes, state);
+				        out.insert(out.end(), block.begin(), block.begin() + n);
+			        }
+			        out.insert(out.end(), std::begin(state.modes), std::end(state.modes));
+			        out.insert(out.end(), std::begin(state.previous), std::end(state.previous));
+			        return out;
+		        };
+		        engine::ModalState ringing{};
+		        for (size_t m = 0; m < 8; m++) {
+			        ringing.modes[m] = 0.1f * static_cast<float>(m + 1);
+			        ringing.previous[m] = -0.05f * static_cast<float>(m);
+		        }
+		        const std::vector<float> all = play(engine::render_modal<true, true>, ringing, false);
+		        expect(all == play(engine::render_modal<false, true>, ringing, false)).to_be_true();
+		        // With the upper four at rest
+		        engine::stop_upper(ringing);
+		        expect(engine::upper_at_rest(ringing)).to_be_true();
+		        const std::vector<float> lower = play(engine::render_modal<true, true>, ringing, false);
+		        expect(lower == all).to_be_false();
+		        expect(lower == play(engine::render_modal<false, false>, ringing, false)).to_be_true();
+		        // And silenced, with something coming in
+		        for (size_t m = 4; m < 8; m++) {
+			        modes.a1[m] = modes.minus_a2[m] = modes.b[m] = 0.f;
+		        }
+		        expect(engine::upper_unheard(modes)).to_be_true();
+		        const std::vector<float> struck = play(engine::render_modal<true, true>, ringing, true);
+		        expect(struck == lower).to_be_false();
+		        expect(struck == play(engine::render_modal<true, false>, ringing, true)).to_be_true();
+	        });
+
+	    it(
 	        "computes a free bar's and a membrane's modes from their physics", _ {
 		        const auto& bar = engine::modal_internal::kFreeBar;
 		        const auto& drum = engine::modal_internal::kMembrane;

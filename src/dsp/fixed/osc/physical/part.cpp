@@ -394,8 +394,8 @@ template <Exciter kType>
 	        .flip = kPulsed ? flip.GetLane<0>() : 0.f};
 }
 
-/// Sustained noise's settings. It costs the same wherever timbre is: what thins it below 0 and what holds it above are
-/// both worked out every time, and do nothing on the other side.
+/// Sustained noise's settings. They cost the same to work out wherever timbre is: what thins it below 0 and what holds
+/// it above are both worked out every time, and do nothing on the other side.
 ///
 /// At timbre 0 it's all of the noise. Below that it's thinned, to 1 sample in 2^12 at the bottom, and made up to be as
 /// loud: as clicks, the samples within 2^(12·timbre) of ±1, or once those are too few, as bursts. So sparse that its
@@ -685,15 +685,6 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
 		}
 	}
 	return saved;
-}
-
-/// The exciter's block, from @p excitation, times @p scale, added into @p out (no resonator)
-[[gnu::noinline]] void write_excitation(int32_t* out, int32_t n, const float* excitation, float scale) {
-	const Argon<float> scale_vector{scale};
-	for (int32_t i = 0; i < n; i += 4) {
-		const Argon<int32_t> sample = (Argon<float>::Load(excitation + i) * scale_vector).ConvertTo<int32_t, 31>();
-		Argon<int32_t>::Load(out + i).AddSaturate(sample).StoreTo(out + i);
-	}
 }
 
 /// How far sharp @p family starts when struck or plucked at its stretch level: a string's kStringPitchDrop, or
@@ -1210,15 +1201,14 @@ struct ResonatorInput {
 };
 
 /// @p setup's resonator's input from what's feeding it, as far as the loops read, each exciter scaled by its
-/// input_gain() at @p position. One's block is used where it is, two are summed into the drive's work block, and with
-/// none that's zeroed: a resonator's loop always takes a block in
+/// input_gain() at @p position. One's block is used where it is, and two are summed into the drive's work block. With
+/// none it's that as it stands, for the caller to zero if its loop takes a block in
 template <class Makeup>
 [[gnu::always_inline]] inline ResonatorInput resonator_input(const ResonatorDrive& drive, const SourceSetup& setup,
                                                              int32_t n, float position, Makeup&& makeup) {
 	const int32_t rounded = (n + 7) & ~7;
 	float* const to = drive.work;
 	if (drive.count == 0) {
-		std::fill_n(to, rounded, 0.f);
 		return {.samples = to, .scale = 1.f};
 	}
 	const float* const a = drive.feeders[0]->samples;
@@ -1252,6 +1242,9 @@ struct StringInput {
 	const uint32_t delay = comb_delay(drive.position, coeffs);
 	const bool coming_in = drive.count > 0;
 	const bool combed = delay != 0 && (coming_in || comb.left != 0);
+	if (combed && !coming_in) {
+		std::fill_n(drive.work, (n + 7) & ~7, 0.f);
+	}
 	const float position = combed ? drive.position : 0.f;
 	const ResonatorInput input =
 	    resonator_input(drive, setup, n, position, [&](float bandwidth) { return comb_makeup(bandwidth, position); });
@@ -1300,6 +1293,28 @@ constexpr float kLongestSettled = 650.f;
 	}
 	const float most = kStiffnessStep * static_cast<float>(elapsed);
 	return clamp_lane(target, *last - most, *last + most);
+}
+
+/// How far under a string's level the average of what's gone in (StringState::average) is let go: 100 dB
+constexpr float kAverageGone = 1e-5f;
+
+/// Whether nothing's left of the average of what's gone into a string, @p level its own (ResonatorState::level). With
+/// nothing coming in it fades by e every trip round the loop, and once it's under kAverageGone of the string it's
+/// dropped
+[[gnu::always_inline]] inline bool settle_average(StringState& string, float level) {
+	const Argon<float> average = Argon<float>::Load(string.average.data());
+	const Argon<float> sizes = average.Absolute();
+	ArgonHalf<float> most = sizes.GetLow().PairwiseMax(sizes.GetHigh());
+	most = most.PairwiseMax(most);
+	const float largest = most.GetLane<0>();
+	if (is_zero_bits(largest)) {
+		return true;
+	}
+	if (is_positive_bits(largest - (level * kAverageGone))) {
+		return false;
+	}
+	string.average.fill(0.f);
+	return true;
 }
 
 /// Render a string resonator's block, driven by @p drive, added into @p out.
@@ -1362,6 +1377,12 @@ constexpr float kLongestSettled = 650.f;
 	}
 	const StringInput excitation = string_input(drive, setup, n, coeffs, string);
 	const bool input = excitation.sounds;
+	// Ringing on its own, with nothing left of the average of what went in (settle_average()), and still
+	const bool ringing =
+	    !input && settle_average(string, resonator.level) && glides == 0 && coeffs.period >= kMinWideStringPeriod;
+	if (!input && !ringing) {
+		std::fill_n(drive.work, (n + 7) & ~7, 0.f); // the other loops always take a block in
+	}
 	// A line handed on from an old note: none of its samples within the taps' reach (state.h's StringState::clean),
 	// as far as any glide's run's whole reaches
 	uint32_t reach = coeffs.period + 3;
@@ -1399,7 +1420,10 @@ constexpr float kLongestSettled = 650.f;
 		    setup.line, string);
 	};
 	float loudest = 0.f; // its peak says when it's quiet
-	if (glides == 0) {
+	if (ringing) {
+		loudest = render_string_ringing(out, n, level, *held, setup.line, string);
+	}
+	else if (glides == 0) {
 		// No glide: its taps at both ends, so they step by exactly 0
 		loudest = play(0, n, *held, *held);
 	}
@@ -1452,13 +1476,33 @@ constexpr float kLongestSettled = 650.f;
 	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
 	const CoefficientCache::Modal& coeffs =
 	    update_modal_coeffs(state, setup.resonator, increment, params.colour, params.shape, drive.position, excited);
-	const ResonatorInput input = resonator_input(drive, setup, n, drive.position, [&](float bandwidth) {
-		const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&coeffs.ratios[0]),
-		                                         Argon<float>::Load(&coeffs.ratios[4])};
-		return modal_internal::position_makeup(setup.resonator, ratios, coeffs.structure, drive.position, bandwidth);
-	});
-	float* const samples = drive.work; // the modes' own, from here
-	render_modal(n, input.samples, samples, input.scale, coeffs, resonator.modal);
+	ModalState& modes = resonator.modal;
+	const bool unheard = upper_unheard(coeffs);
+	if (unheard) {
+		// (At once, where a mode silenced by its coefficients alone would have its last two samples still to come)
+		stop_upper(modes);
+	}
+	float* const samples = drive.work; // the modes' own
+	if (excited) {
+		const ResonatorInput input = resonator_input(drive, setup, n, drive.position, [&](float bandwidth) {
+			const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&coeffs.ratios[0]),
+			                                         Argon<float>::Load(&coeffs.ratios[4])};
+			return modal_internal::position_makeup(setup.resonator, ratios, coeffs.structure, drive.position,
+			                                       bandwidth);
+		});
+		const auto play = unheard ? render_modal<true, false> : render_modal<true, true>;
+		play(n, input.samples, samples, input.scale, coeffs, modes);
+	}
+	else {
+		// Ringing on its own. Its upper modes die away first, and are left out from then on
+		const bool lower_only = unheard || upper_at_rest(modes);
+		const auto play = lower_only ? render_modal<false, false> : render_modal<false, true>;
+		play(n, samples, samples, 1.f, coeffs, modes);
+		if (!lower_only
+		    && upper_faded(modes, coeffs, increment, std::max(resonator.level * kQuietBelowStruck, kQuietFloor))) {
+			stop_upper(modes);
+		}
+	}
 	pad_block(samples, n);
 	const float loudest = add_output(out, n, level, samples);
 	if (drive.feed != nullptr) {
@@ -1499,8 +1543,8 @@ bool render_resonator(int32_t* out, int32_t n, const SourceSetup& setup, const R
 	switch (setup.resonator) {
 	case Resonator::OFF:
 		// (It takes in only one)
-		write_excitation(out, n, drive.feeders[0]->samples,
-		                 input_gain(*drive.feeders[0], setup, 0.f, [](float) { return 1.f; }));
+		add_output(out, n, {.start = input_gain(*drive.feeders[0], setup, 0.f, [](float) { return 1.f; }), .step = 0.f},
+		           drive.feeders[0]->samples);
 		return true;
 	case Resonator::STRING:
 		render_string_source(out, n, setup, drive);

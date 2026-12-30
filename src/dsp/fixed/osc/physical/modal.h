@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
+#include <bit>
 #include <cstdint>
 
 /// @file
@@ -30,8 +31,8 @@
 ///
 /// Each mode is y = a1·y1 − a2·y2 + b·x, with b = sin ω times the mode's weight, so struck it rings at its weight
 /// whatever its pitch. Across the modes it's two vectors, each a chain of its own, so the A9's NEON unit has one to
-/// work on while the other's multiply finishes: eight modes cost about what four would. A sample's output is the
-/// modes' sum, four samples' sums at once from their vectors.
+/// work on while the other's multiply finishes, and eight modes cost well under twice what four do. A sample's output
+/// is the modes' sum, four samples' sums at once from their vectors.
 ///
 /// Each family (Resonator's BAR, BELL, DRUM) has one set of base modes, and the structure param bends all of them at
 /// once through the mode transforms, bend_power() and the rest: a bar undercut, a bell retuned from minor to major, a
@@ -789,15 +790,22 @@ struct Recurrence {
 /// The modes, @p n samples, struck by @p from (floats, gain applied) times @p strike, into @p to: the modes' own
 /// samples, before their level. @p to may be @p from.
 ///
-/// Every block plays through the one loop, so the modes cost the same struck or ringing. It always takes its input in:
-/// with no excitation the caller passes zeros, and then @p coeffs' b can be anything finite. The coefficients are read
-/// straight from the cache they're kept in, as copying them out costs the A9 as much as four samples do.
+/// A resonator rings on its own for most of a note, and its upper modes are the first to go, so there's a loop for
+/// each. They work out the same samples, bit for bit, wherever more than one would do.
+///
+/// @tparam kDriven Whether anything's coming in. If not, neither @p from, @p strike nor @p coeffs' b is read
+/// @tparam kUpper Whether modes 4 to 7 are played. If not, they must be at rest, and are left there: silenced
+///   (upper_unheard()), or with nothing coming in
+///
+/// The coefficients are read straight from the cache they're kept in, as copying them out costs the A9 as much as four
+/// samples do.
 ///
 /// Two samples a group, their instructions in the order written (common.h's PHYSICAL_NO_REORDER). Anything but a
-/// multiply-accumulate waits behind one, so everything else in a group comes first, then its eight, each sample's
-/// second pair filling the wait of the pair the next sample needs.
+/// multiply-accumulate waits behind one, so everything else in a group comes first, then its multiply-accumulates, each
+/// sample's second pair filling the wait of the pair the next sample needs.
 ///
 /// The output's left to a loop of its own (common.h's add_output()), as this one has no registers to spare
+template <bool kDriven, bool kUpper>
 [[gnu::noinline, PHYSICAL_NO_REORDER]] inline void render_modal(int32_t n, const float* from, float* to, float strike,
                                                                 const CoefficientCache::Modal& coeffs,
                                                                 ModalState& state) {
@@ -809,25 +817,43 @@ struct Recurrence {
 	const Argon<float> a1b = Argon<float>::Load(&coeffs.a1[4]);
 	const Argon<float> ma2a = Argon<float>::Load(&coeffs.minus_a2[0]);
 	const Argon<float> ma2b = Argon<float>::Load(&coeffs.minus_a2[4]);
-	const Argon<float> ba = Argon<float>::Load(&coeffs.b[0]) * strike;
-	const Argon<float> bb = Argon<float>::Load(&coeffs.b[4]) * strike;
+	const Argon<float> ba = kDriven ? Argon<float>::Load(&coeffs.b[0]) * strike : y1a;
+	const Argon<float> bb = kDriven ? Argon<float>::Load(&coeffs.b[4]) * strike : y1b;
 
 	// Two samples, @p x their inputs. Returns the sums of the modes' last two before them: they're long since ready,
 	// where the ones just worked out would hold the A9 up. So the output is two samples late
 	const auto two = [&](ArgonHalf<float> x) __attribute__((always_inline)) {
+		if constexpr (!kUpper) {
+			Argon<float> first = kDriven ? multiply_lane<0>(ba, x) : in_place(ma2a * y2a);
+			const ArgonHalf<float> half2 = y2a.GetLow().PairwiseAdd(y2a.GetHigh());
+			const ArgonHalf<float> half1 = y1a.GetLow().PairwiseAdd(y1a.GetHigh());
+			Argon<float> second = kDriven ? multiply_lane<1>(ba, x) : in_place(ma2a * y1a);
+			if constexpr (kDriven) {
+				first = first.MultiplyAdd(ma2a, y2a);
+				second = second.MultiplyAdd(ma2a, y1a);
+			}
+			first = first.MultiplyAdd(a1a, y1a);
+			const ArgonHalf<float> sums = half2.PairwiseAdd(half1); // (in the wait for the first)
+			second = second.MultiplyAdd(a1a, first);
+			y2a = first;
+			y1a = second;
+			return sums;
+		}
 		const Argon<float> sum2 = y2a + y2b;
 		const Argon<float> sum1 = y1a + y1b;
-		Argon<float> first_a = multiply_lane<0>(ba, x);
-		Argon<float> first_b = multiply_lane<0>(bb, x);
+		Argon<float> first_a = kDriven ? multiply_lane<0>(ba, x) : in_place(ma2a * y2a);
+		Argon<float> first_b = kDriven ? multiply_lane<0>(bb, x) : in_place(ma2b * y2b);
 		const ArgonHalf<float> half2 = sum2.GetLow().PairwiseAdd(sum2.GetHigh());
 		const ArgonHalf<float> half1 = sum1.GetLow().PairwiseAdd(sum1.GetHigh());
-		Argon<float> second_a = multiply_lane<1>(ba, x);
-		Argon<float> second_b = multiply_lane<1>(bb, x);
+		Argon<float> second_a = kDriven ? multiply_lane<1>(ba, x) : in_place(ma2a * y1a);
+		Argon<float> second_b = kDriven ? multiply_lane<1>(bb, x) : in_place(ma2b * y1b);
 		const ArgonHalf<float> sums = half2.PairwiseAdd(half1);
-		first_a = first_a.MultiplyAdd(ma2a, y2a);
-		first_b = first_b.MultiplyAdd(ma2b, y2b);
-		second_a = second_a.MultiplyAdd(ma2a, y1a);
-		second_b = second_b.MultiplyAdd(ma2b, y1b);
+		if constexpr (kDriven) {
+			first_a = first_a.MultiplyAdd(ma2a, y2a);
+			first_b = first_b.MultiplyAdd(ma2b, y2b);
+			second_a = second_a.MultiplyAdd(ma2a, y1a);
+			second_b = second_b.MultiplyAdd(ma2b, y1b);
+		}
 		first_a = first_a.MultiplyAdd(a1a, y1a);
 		first_b = first_b.MultiplyAdd(a1b, y1b);
 		second_a = second_a.MultiplyAdd(a1a, first_a);
@@ -838,30 +864,78 @@ struct Recurrence {
 		y1b = second_b;
 		return sums;
 	};
-
 	// (Two groups a loop: after two, every mode's back in the register it started in, with nothing copied)
-	const float* const end = from + n;
-	for (; from + 4 <= end; from += 4, to += 4) {
-		two(ArgonHalf<float>::Load(from)).StoreTo(to);
-		two(ArgonHalf<float>::Load(from + 2)).StoreTo(to + 2);
+	const float* const end = to + n;
+	if constexpr (kDriven) {
+		for (; to + 4 <= end; from += 4, to += 4) {
+			two(ArgonHalf<float>::Load(from)).StoreTo(to);
+			two(ArgonHalf<float>::Load(from + 2)).StoreTo(to + 2);
+		}
+	}
+	else {
+		const ArgonHalf<float> nothing{0.f}; // (not used)
+		for (; to + 4 <= end; to += 4) {
+			two(nothing).StoreTo(to);
+			two(nothing).StoreTo(to + 2);
+		}
 	}
 	// The last few, one at a time: the modes must move on by exactly the block
-	for (; from < end; from++, to++) {
-		const Argon<float> x{*from};
+	for (; to < end; to++) {
+		const Argon<float> x{kDriven ? *from++ : 0.f}; // (first, as @p to may be @p from)
 		const Argon<float> sum = y2a + y2b;
 		ArgonHalf<float> half = sum.GetLow().PairwiseAdd(sum.GetHigh());
 		*to = half.PairwiseAdd(half).GetLane<0>();
-		const Argon<float> next_a = (ba * x).MultiplyAdd(ma2a, y2a).MultiplyAdd(a1a, y1a);
-		const Argon<float> next_b = (bb * x).MultiplyAdd(ma2b, y2b).MultiplyAdd(a1b, y1b);
+		const Argon<float> next_a = (kDriven ? ba * x : x).MultiplyAdd(ma2a, y2a).MultiplyAdd(a1a, y1a);
+		const Argon<float> next_b = (kDriven ? bb * x : x).MultiplyAdd(ma2b, y2b).MultiplyAdd(a1b, y1b);
 		y2a = y1a;
 		y2b = y1b;
 		y1a = next_a;
 		y1b = next_b;
 	}
 	y1a.StoreTo(&state.modes[0]);
-	y1b.StoreTo(&state.modes[4]);
 	y2a.StoreTo(&state.previous[0]);
-	y2b.StoreTo(&state.previous[4]);
+	if constexpr (kUpper) {
+		y1b.StoreTo(&state.modes[4]);
+		y2b.StoreTo(&state.previous[4]);
+	}
+}
+
+/// Whether modes 4 to 7 are all too high to be heard (modal_recurrence()). The modes are in order, so they are when
+/// mode 4 is
+[[gnu::always_inline]] inline bool upper_unheard(const CoefficientCache::Modal& coeffs) {
+	return is_zero_bits(coeffs.minus_a2[4]);
+}
+
+/// Whether modes 4 to 7 are at rest: they've been stopped (stop_upper()), and nothing's struck them since
+[[gnu::always_inline]] inline bool upper_at_rest(const ModalState& state) {
+	const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
+	return ((bits(state.modes[4]) | bits(state.modes[5]) | bits(state.modes[6]) | bits(state.modes[7])
+	         | bits(state.previous[4]) | bits(state.previous[5]) | bits(state.previous[6]) | bits(state.previous[7]))
+	        << 1)
+	       == 0;
+}
+
+/// Stop modes 4 to 7
+[[gnu::always_inline]] inline void stop_upper(ModalState& state) {
+	const Argon<float> none{0.f};
+	none.StoreTo(&state.modes[4]);
+	none.StoreTo(&state.previous[4]);
+}
+
+/// Whether modes 4 to 7, ringing on their own, have all fallen so far that together they can't pass @p floor again.
+///
+/// @param increment The fundamental's, as @p coeffs were worked out for.
+///
+/// A mode's amplitude is at most (|y1| + |y2|) / sin ω. Heard modes are below 0.45 of the sample rate, where sin ω is
+/// at least 0.3 times ω or 0.3, whichever's less, and mode 4's ω is the least of the four
+[[gnu::always_inline]] inline bool upper_faded(const ModalState& state, const CoefficientCache::Modal& coeffs,
+                                               uint32_t increment, float floor) {
+	const Argon<float> sizes =
+	    Argon<float>::Load(&state.modes[4]).Absolute() + Argon<float>::Load(&state.previous[4]).Absolute();
+	ArgonHalf<float> sum = sizes.GetLow().PairwiseAdd(sizes.GetHigh());
+	sum = sum.PairwiseAdd(sum);
+	const float omega = static_cast<float>(increment) * coeffs.ratios[4] * (6.28318531f / 4294967296.f);
+	return is_negative_bits(sum.GetLane<0>() - (floor * 0.3f * min_lane(omega, 1.f)));
 }
 
 } // namespace deluge::dsp::fixed::physical
