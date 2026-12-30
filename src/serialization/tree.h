@@ -149,10 +149,11 @@ struct NamedChild {
 /// @param element   The element, a song's or a preset's root.
 /// @param otherwise The firmware of the document it is part of.
 /// @return The firmware its stamp names, or @p otherwise when it holds none.
-[[nodiscard]] inline FirmwareVersion firmware_of(const Value& element, const FirmwareVersion& otherwise) {
+[[nodiscard]] inline version::FirmwareVersion firmware_of(const Value& element,
+                                                          const version::FirmwareVersion& otherwise) {
 	if (element.is_map()) {
-		if (const std::string* version = text_of(element.find("firmwareVersion"))) {
-			return FirmwareVersion::parse(*version);
+		if (const std::string* stamp = text_of(element.find("firmwareVersion"))) {
+			return version::FirmwareVersion::parse(*stamp);
 		}
 	}
 	return otherwise;

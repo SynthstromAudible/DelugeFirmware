@@ -33,6 +33,7 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_conversions.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
@@ -429,6 +430,10 @@ const char* kindName(StructuralContainer kind) {
 		return "lanenodes";
 	case StructuralContainer::ROW_RECORD:
 		return "rowrecord";
+	case StructuralContainer::SETTINGS_RECORD:
+		return "settingsrecord";
+	case StructuralContainer::ROW_LIST:
+		return "rowlist";
 	case StructuralContainer::COUNT_:
 		break;
 	}
@@ -785,7 +790,7 @@ bool paramResident(int32_t id) {
 	ModelStackWithParamId* withId = three->addParamCollectionAndId(summary->paramCollection, summary, id);
 	ModelStackWithAutoParam* withParam = withId->paramCollection->getAutoParamFromId(withId, false);
 	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*withParam);
-	return address.has_value() && currentSong->project.resolveParam(*address) != nullptr;
+	return address.has_value() && currentSong->project.resolve_param(*address, deluge::edits::recorder()) != nullptr;
 }
 
 /// Audition @p note on g_clip's synth from the interaction tier, the shape a pad audition takes (no note row).

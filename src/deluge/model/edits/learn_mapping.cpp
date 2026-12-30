@@ -4,6 +4,7 @@
 #include "instruments/classic/cables.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_step.h"
+#include "model/edits/write_recorder.h"
 
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
@@ -30,6 +31,7 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
@@ -94,7 +96,7 @@ std::optional<deluge::project::OwnerParamTarget> knobTargetIn(const deluge::mode
 
 /// The kit whose row @p drum is.
 ::Kit* kitOf(::Song& song, const ::Drum& drum) {
-	for (::Output* list : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (::Output* list : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (::Output* output = list; output != nullptr; output = output->next) {
 			if (output->type == OutputType::KIT && static_cast<::Kit*>(output)->drumWithId(*drum.id()) == &drum) {
 				return static_cast<::Kit*>(output);
@@ -253,10 +255,11 @@ Error LearnMapping::apply(Context& ctx) {
 		}
 	}
 	if (replaces_) {
-		ctx.model.mappings.relearn(*replaces_, mapping_);
+		ctx.model.mappings.relearn(*replaces_, mapping_,
+		                           deluge::edits::sink<deluge::project::MappingRecords>(ctx.model));
 	}
 	else {
-		ctx.model.mappings.learn(mapping_);
+		ctx.model.mappings.learn(mapping_, deluge::edits::sink<deluge::project::MappingRecords>(ctx.model));
 	}
 	const Error result = project(ctx, deluge::bridge::projectMapping(ctx.song, mapping_.target), std::move(before));
 	if (result == Error::NONE) {
@@ -295,7 +298,7 @@ Error UnlearnMapping::apply(Context& ctx) {
 			}
 		}
 	}
-	ctx.model.mappings.unlearn(target_);
+	ctx.model.mappings.unlearn(target_, deluge::edits::sink<deluge::project::MappingRecords>(ctx.model));
 	const Error result = project(ctx, deluge::bridge::projectMapping(ctx.song, target_), std::move(before));
 	if (result == Error::NONE) {
 		if (&ctx.song == currentSong) {

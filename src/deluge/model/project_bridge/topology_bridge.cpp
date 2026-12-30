@@ -18,6 +18,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/clip_array.h"
+#include "model/song/settings_publication.h"
 #include "model/topology/topology_generation.h"
 #include "project/containers.h"
 #include "project/lane_write_scope.h"
@@ -35,6 +36,7 @@
 #include "model/topology/track_table.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 
@@ -115,7 +117,7 @@ Topology read_topology(::Song& song, Topology& ids) {
 			track.device.kit =
 			    held != nullptr && held->device.kit ? *held->device.kit : static_cast<const ::Kit&>(*output).own_rows();
 		}
-		(void)read.add_track(std::move(track));
+		(void)read.add_track(std::move(track), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
 	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
@@ -147,7 +149,8 @@ void refresh_topology_records(::Song& song) {
 	Topology read;
 	for (const Track& track : records.tracks()) {
 		const Track* now = listed.track(track.id);
-		(void)read.add_track(now != nullptr ? *now : track); // a track whose output is off the list keeps its record
+		(void)read.add_track(now != nullptr ? *now : track, deluge::project::kUnrecorded,
+		                     deluge::project::kUnrecorded); // a track whose output is off the list keeps its record
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
 	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
@@ -249,6 +252,7 @@ bool publish_incoming(::Song& song) noexcept {
 		if (!model::publish_incoming_topology(song, generation) || !model::publish_incoming_tracks(song)) {
 			return failed();
 		}
+		model::publish_incoming_settings(song);
 		incoming_song = &song;
 		incoming_generation = generation;
 		return true;

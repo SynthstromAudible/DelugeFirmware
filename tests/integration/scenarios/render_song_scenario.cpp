@@ -121,6 +121,7 @@
 #include "effects/delay.h"
 #include "host/memory/host_memory.h"
 #include "memory/plugin_memory.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/launch_command.h"
@@ -145,6 +146,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "harness/streaming_underrun.h"
+#include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -189,6 +191,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
+#include "project/capture_stores.h"
 #include "scenarios/slot_coherence.h"
 #include "storage/load/song_loader.h"
 #include "support/lane_values.h"
@@ -596,10 +599,17 @@ void readReverbSwitches() {
 	}
 }
 
+/// @brief The render plays @p knobs from its next block, as the take of the write's settings part makes it play them.
+void play_knobs(const deluge::project::ReverbSettings& knobs) {
+	AudioExcludedSection section;
+	AudioEngine::playReverbSettings(knobs, AudioEngine::reverbSidechainSyncType);
+}
+
 /// Apply @p switched to the current song's reverb as its menu does, at render block @p block.
 void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	// The record written as the menu's SetSetting writes it; the engine takes it below, as the menu's projection does
-	const deluge::project::RecordWriter<deluge::project::SongSettings> settings = currentSong->project.settings.write();
+	const deluge::project::RecordWriter<deluge::project::SongSettings> settings = currentSong->project.settings.write(
+	    deluge::edits::sink<deluge::project::SongSettingsRecord>(currentSong->project));
 	deluge::project::ReverbSettings& knobs = settings->reverb;
 	const std::string& s = switched.setting;
 	if (s == "model") {
@@ -610,23 +620,23 @@ void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	}
 	else if (s == "room") {
 		knobs.room_size = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "damping") {
 		knobs.damping = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "width") {
 		knobs.width = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "hpf") {
 		knobs.hpf = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else if (s == "lpf") {
 		knobs.lpf = switched.value;
-		AudioEngine::publishReverbSettings(knobs);
+		play_knobs(knobs);
 	}
 	else {
 		return;

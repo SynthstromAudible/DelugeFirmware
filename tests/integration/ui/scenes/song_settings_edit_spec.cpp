@@ -9,6 +9,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/midi_engine.h"
+#include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/drum/gate_drum.h"
@@ -40,6 +41,7 @@
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
 #include "storage/storage_manager.h"
+#include "support/row_playing.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -134,7 +136,7 @@ describe song_settings_edit("SetSetting", $ {
 		expect(static_cast<int>(deluge::edits::apply(ctx, edit))).to_equal(static_cast<int>(Error::UNSPECIFIED));
 		expect(f.song->settings().groove).to_equal(before);
 	});
-	it("projects every reverb path onto the engine and flags a parameter update", _ {
+	it("projects every reverb path onto the engine from its pass's batch and flags a parameter update", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		for (const auto& row : deluge::project::table_of(SettingGroupId::SONG)) {
 			if (!row.path.starts_with("reverb/")) {
@@ -145,10 +147,33 @@ describe song_settings_edit("SetSetting", $ {
 			deluge::edits::songSettingFor(row.path, Value::make_integer(row.max));
 			expect(std::string{row.path} + "=" + recorded(*f.song, kSong, row.path))
 			    .to_equal(std::string{row.path} + "=" + v);
+			// The knobs, the pan and the sidechain's reach the render with the pass's settings part
+			static_cast<void>(f.song->live.rows.publish(*f.song));
+			deluge::memory::noteRenderBlock(true);
+			f.song->live.rows.take(*f.song);
+			deluge::memory::noteRenderBlock(false);
 			expect(std::string{row.path} + "=" + projected(*f.song, kSong, row.path))
 			    .to_equal(std::string{row.path} + "=" + v);
-			expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+			expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 		}
+	});
+
+	it("reports the engine's reverb as the render plays it, not as its pass staged it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		static_cast<void>(f.song->live.rows.publish(*f.song));
+		{
+			const deluge::memory::RenderBlock block;
+			f.song->live.rows.take(*f.song);
+		}
+		const std::string before = projected(*f.song, kSong, "reverb/pan");
+		deluge::edits::songSettingFor("reverb/pan", Value::make_integer(before == "7" ? 8 : 7));
+		static_cast<void>(f.song->live.rows.publish(*f.song));
+		expect(projected(*f.song, kSong, "reverb/pan")).to_equal(before);
+		{
+			const deluge::memory::RenderBlock block;
+			f.song->live.rows.take(*f.song);
+		}
+		expect(projected(*f.song, kSong, "reverb/pan")).to_equal(recorded(*f.song, kSong, "reverb/pan"));
 	});
 
 	it("saves the reverb model from the record", _ {
@@ -281,9 +306,9 @@ describe song_settings_edit("SetSetting", $ {
 		NoteRow* row = f.clip->create_note_row_for_pitch(f.clip->getYNoteFromYDisplay(0, f.song));
 		expect(deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song).has_value()).to_be_true();
 		f.clip->lastProcessedPos = 10;
-		row->lastProcessedPosIfIndependent = 999; // stale: the row has been following its clip
+		deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).set_pos(999); // stale: the row has been following its clip
 		deluge::edits::noteRowSettingFor(*row, *f.clip, "sequenceDirection", Value::make_text("reverse"));
-		expect(row->lastProcessedPosIfIndependent).to_equal(f.clip->loopLength() - 10);
+		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).pos()).to_equal(f.clip->loopLength() - 10);
 	});
 	it("refuses, outside the song too, a value the setting's row refuses", _ {
 		spec::SongFixture f = spec::make_midi_song();

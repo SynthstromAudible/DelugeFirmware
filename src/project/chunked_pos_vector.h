@@ -58,10 +58,7 @@ template <typename T, auto key_member = &T::pos>
 requires std::is_member_object_pointer_v<decltype(key_member)> && std::is_copy_constructible_v<T>
 class ChunkedPosVector {
 	static consteval ModelEdit edit_kind() {
-		if constexpr (requires { T::kTopologyElement; }) {
-			return ModelEdit::Topology;
-		}
-		else if constexpr (requires { T::kLaneNode; }) {
+		if constexpr (requires { T::kLaneNode; }) {
 			return ModelEdit::LaneNodes;
 		}
 		else if constexpr (requires { T::kRowRecordElement; }) {

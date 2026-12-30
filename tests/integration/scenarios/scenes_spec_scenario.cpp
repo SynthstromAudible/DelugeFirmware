@@ -21,6 +21,8 @@
 /// fails when the file's entry returned non-zero. `SCENES_SPEC=--list` prints every id as `SCENES-SPEC-ID <id>` and
 /// exits.
 
+#include "processing/players/clip_player.h"
+#include "processing/players/row_player.h"
 #include "scenarios/support/scenario_declare.h"
 
 #include "entries.h"
@@ -29,7 +31,9 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
+#include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
@@ -109,6 +113,15 @@ void note_row_read() {
 	note_site(row_read_sites());
 }
 
+UnscopedWrites& settings_read_sites() {
+	static UnscopedWrites reads;
+	return reads;
+}
+
+void note_settings_read() {
+	note_site(settings_read_sites());
+}
+
 /// Prints each of @p writes' sites, one line each, under @p tag.
 void print_sites(const UnscopedWrites& writes, const char* tag) {
 	for (const auto& site : writes.sites) {
@@ -167,8 +180,18 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
 	// The render reads a row only as its clip published it (model/note/row_publication.h)
 	const uint32_t render_row_reads = deluge::render_row_read_faults();
+	const uint32_t render_row_list_reads = deluge::render_row_list_read_faults();
+	const uint32_t row_play_unheld = deluge::players::rowPlayWritesUnheld();
+	const uint32_t row_reads_unheld = deluge::players::rowPlayReadsUnheld();
+	const uint32_t row_room_misses = deluge::players::rowPlayerRoomMisses;
+	const uint32_t unobserved_rows = deluge::players::unobservedRowReads;
+	const deluge::RenderReads render_reads = deluge::render_reads();
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
+	// Nor the song's settings: only as the song published them (model/song/settings_publication.h)
+	const uint32_t render_settings_reads = deluge::render_settings_read_faults();
+	settings_read_sites().sites.clear();
+	deluge::set_settings_read_hook(note_settings_read);
 	std::printf("SCENES-SPEC %s start\n", id);
 	std::fflush(stdout);
 	char program[] = "scenes_spec";
@@ -253,6 +276,36 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (row_reads != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// The render's reads of clip fields, clip lists and outputs over the file (util/render_model_writes.h): reported,
+	// not judged, until the waves that move them gate them at zero
+	const deluge::RenderReads reads_after = deluge::render_reads();
+	std::printf("RENDER-READS %s clip_fields=%u clip_lists=%u outputs=%u\n", id,
+	            static_cast<unsigned>(reads_after.clip_fields - render_reads.clip_fields),
+	            static_cast<unsigned>(reads_after.clip_lists - render_reads.clip_lists),
+	            static_cast<unsigned>(reads_after.outputs - render_reads.outputs));
+	deluge::set_settings_read_hook(nullptr);
+	const uint32_t settings_reads = deluge::render_settings_read_faults() - render_settings_reads;
+	std::printf("RENDER-SETTINGS-READ %s n=%u\n", id, static_cast<unsigned>(settings_reads));
+	print_sites(settings_read_sites(), "RENDER-SETTINGS-READ-SITE");
+	if (settings_reads != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// Nor does it walk a clip's row list, but a kit's or a take's (players::render_walks_rows())
+	const uint32_t row_lists = deluge::render_row_list_read_faults() - render_row_list_reads;
+	std::printf("RENDER-ROW-LIST-READ %s n=%u\n", id, static_cast<unsigned>(row_lists));
+	if (row_lists != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// A row's play state is the render's: written off it only with the render held (processing/players/row_player.h)
+	const uint32_t play_unheld = deluge::players::rowPlayWritesUnheld() - row_play_unheld;
+	const uint32_t reads_unheld = deluge::players::rowPlayReadsUnheld() - row_reads_unheld;
+	std::printf("ROW-PLAY-AUDIT %s unheld=%u reads_unheld=%u room_misses=%u unobserved=%u\n", id,
+	            static_cast<unsigned>(play_unheld), static_cast<unsigned>(reads_unheld),
+	            static_cast<unsigned>(deluge::players::rowPlayerRoomMisses - row_room_misses),
+	            static_cast<unsigned>(deluge::players::unobservedRowReads - unobserved_rows));
+	if ((play_unheld != 0 || reads_unheld != 0) && g_exit == 0) {
+		g_exit = 1;
+	}
 	// The render plays each clip's rows as published: settled, every clip's table matches its records
 	// (model/note/row_publication.h)
 	if (currentSong != nullptr) {
@@ -273,6 +326,26 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (declined != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// What the render plays from each track and kit row, built from the records, against the engine
+	// (model/topology/track_plays.h): a value the records would play otherwise fails the scene
+	if (deluge_plays_record_audit(id) != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// Each hold of the render the file made, under its site: the inventory later plans burn down (informational)
+	static const char* hold_id;
+	hold_id = id;
+	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& site) {
+		if (site.file != nullptr) {
+			std::printf("HOLD-SITE %s site=%s at=%s:%u count=%u longest_us=%u\n", hold_id, site.name, site.file,
+			            static_cast<unsigned>(site.line), static_cast<unsigned>(site.count),
+			            static_cast<unsigned>(site.longestUs));
+		}
+		else {
+			std::printf("HOLD-SITE %s site=%s at=- count=%u longest_us=%u\n", hold_id, site.name,
+			            static_cast<unsigned>(site.count), static_cast<unsigned>(site.longestUs));
+		}
+	});
+	std::printf("HOLD-SITE-DROPPED %s n=%u\n", id, static_cast<unsigned>(deluge::playback::MaskedSpan::droppedSites()));
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

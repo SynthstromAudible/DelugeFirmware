@@ -4,6 +4,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
+#include "project/unrecorded.h"
 #include "serialization/parse_json.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
@@ -48,11 +49,11 @@ describe arrangement_codec("the arrangement", ${
 		Arrangement a;
 		MappingTable m;
 		a.sections[0].num_repetitions = 3;
-		m.learn(launch(1, 2, 60, MidiDeviceRef{deluge::project::MidiDin{}}));
-		m.learn(launch(2, 16, 61, MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 3}}));
+		m.learn(launch(1, 2, 60, MidiDeviceRef{deluge::project::MidiDin{}}), deluge::project::kUnrecorded);
+		m.learn(launch(2, 16, 61, MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 3}}), deluge::project::kUnrecorded);
 		m.learn(launch(3, 20, 62, MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "Key \"bed\" \\ 2",
-		                                        .vendor_id = 0x00A1, .product_id = 0x0B02}}));
-		m.learn(launch(4, 5, 7, std::nullopt));
+		                                        .vendor_id = 0x00A1, .product_id = 0x0B02}}), deluge::project::kUnrecorded);
+		m.learn(launch(4, 5, 7, std::nullopt), deluge::project::kUnrecorded);
 		a.session_macros[0] = {.kind = SessionMacroKind::CLIP_LAUNCH, .clip_id = 11};
 		a.session_macros[1] = {.kind = SessionMacroKind::OUTPUT_CYCLE, .output_id = 4};
 		a.session_macros[3] = {.kind = SessionMacroKind::SECTION, .section = 5};

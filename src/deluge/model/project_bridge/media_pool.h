@@ -17,14 +17,50 @@
 
 #pragma once
 
+#include "util/render_model_writes.h"
+
 class Output;
 
 namespace deluge::bridge {
 
+/// @brief The head of a song's output list. Each read of it counts when the caller is on the render tier
+///        (deluge::RenderReads::outputs): every walk of the list starts with one, so the count is the render's walks.
+///        A relink takes the head's slot (link()), which reads nothing.
+class OutputHead {
+public:
+	OutputHead() = default;
+	/// @brief Sets the head: a write, not a read.
+	OutputHead& operator=(Output* head) noexcept {
+		head_ = head;
+		return *this;
+	}
+	/// @brief The first output: a read.
+	operator Output*() const noexcept { // NOLINT(google-explicit-constructor): the head reads as the pointer it holds
+		note_output_list_read();
+		return head_;
+	}
+	/// @brief The first output, named: a read (for a braced list beside the parked list's head(), which no conversion
+	///        reaches).
+	[[nodiscard]] Output* head() const noexcept {
+		note_output_list_read();
+		return head_;
+	}
+	/// @brief The first output's members: a read.
+	Output* operator->() const noexcept {
+		note_output_list_read();
+		return head_;
+	}
+	/// @brief The head's slot, for relinking the list: not a read.
+	[[nodiscard]] Output** link() noexcept { return &head_; }
+
+private:
+	Output* head_{nullptr};
+};
+
 /// @brief A song's outputs: the head of the intrusive output list. The outputs off it are the song's pool
 ///        (SongLive::parked).
 struct MediaPool {
-	Output* first_output{nullptr};
+	OutputHead first_output;
 };
 
 } // namespace deluge::bridge

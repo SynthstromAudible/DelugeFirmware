@@ -51,6 +51,8 @@ struct Values {
 		}
 		return v;
 	}
+
+	bool operator==(const Values&) const = default;
 };
 
 } // namespace deluge::note_devices::arp::params

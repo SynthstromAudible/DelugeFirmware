@@ -42,19 +42,19 @@ namespace deluge::project {
 /// (model_out_of_memory()).
 ///
 /// Every structural edit (insert, erase, reorder, reallocate, hand-over) runs under an EditGuard: the render walks
-/// these vectors (a clip's note rows, a row's notes, automation nodes, an output's clip instances).
+/// these vectors (a clip's note rows, a row's notes, automation nodes).
 template <typename T, auto keyMember = &T::pos>
 requires std::is_member_pointer_v<decltype(keyMember)>
 class OrderedPosVector {
 	static constexpr bool keyIsWritable = std::is_member_object_pointer_v<decltype(keyMember)>;
-	/// What an edit reports: an element type that sets kTopologyElement (the clip instance) is part of the song's
-	/// topology, and one that sets kLaneNode (an automation node) is a lane's.
+	/// What an edit reports: an element type that sets kLaneNode (an automation node) is a lane's, and one that sets
+	/// kRowListElement (the note row) is a clip's row list.
 	static consteval ModelEdit editKind() {
-		if constexpr (requires { T::kTopologyElement; }) {
-			return ModelEdit::Topology;
-		}
-		else if constexpr (requires { T::kLaneNode; }) {
+		if constexpr (requires { T::kLaneNode; }) {
 			return ModelEdit::LaneNodes;
+		}
+		else if constexpr (requires { T::kRowListElement; }) {
+			return ModelEdit::RowList;
 		}
 		else {
 			return ModelEdit::Nodes;
@@ -64,9 +64,46 @@ class OrderedPosVector {
 	/// What an insert or erase at a caller's index reports: an element type that sets kIndexedEditsAreCompound (the
 	/// automation node) has its index ops checked for an enclosing compound edit.
 	static constexpr ModelEdit kAtIndex = requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NodesAtIndex : kEdit;
-	/// What a change of storage alone (a reserve) reports: the probe still hears of it, since the elements may move,
-	/// but the elements and their order stay, so it is no change of the topology.
-	static constexpr ModelEdit kStorageEdit = kEdit == ModelEdit::Topology ? ModelEdit::Nodes : kEdit;
+	/// Whether this is a clip's row list (an element type that sets kRowListElement: the note row), whose edits hold
+	/// the render only while the render walks it (render_walks()).
+	static constexpr bool kRowList = requires { T::kRowListElement; };
+	/// A row list's walk flag: every list starts walked, and a copy too, until its clip says otherwise. Written by the
+	/// interaction tier, or by the render to let go of a walk; read by either.
+	class WalkFlag {
+	public:
+		WalkFlag() = default;
+		~WalkFlag() = default;
+		WalkFlag(const WalkFlag& /*other*/) noexcept {}
+		WalkFlag(WalkFlag&& /*other*/) noexcept {}
+		WalkFlag& operator=(const WalkFlag& /*other*/) noexcept { return *this; }
+		WalkFlag& operator=(WalkFlag&& /*other*/) noexcept { return *this; }
+		[[nodiscard]] bool get() const noexcept { return walks_.load(std::memory_order_acquire); }
+		void set(bool walks) noexcept { walks_.store(walks, std::memory_order_release); }
+
+	private:
+		std::atomic<bool> walks_{true};
+	};
+	struct NoWalkFlag {};
+	/// Host builds: a reach into a row list, for the probe (deluge_model_row_list_reached()).
+	void reached() const noexcept {
+#ifdef DELUGE_HOST
+		if constexpr (kRowList) {
+			deluge_model_row_list_reached(holds());
+		}
+#endif
+	}
+
+protected:
+	/// @return Whether an edit of this vector holds the render off as its kind says: a row list's only while walked, or
+	///         while a recording may walk every list (deluge_model_row_lists_walked()).
+	[[nodiscard]] bool holds() const noexcept {
+		if constexpr (kRowList) {
+			return walk_.get() || deluge_model_row_lists_walked();
+		}
+		else {
+			return true;
+		}
+	}
 
 public:
 	OrderedPosVector() = default;
@@ -74,7 +111,7 @@ public:
 	OrderedPosVector(OrderedPosVector&&) noexcept = default;
 	/// @brief A structural edit when this vector is one the render walks (a note-row drag swaps two rows' vectors).
 	OrderedPosVector& operator=(OrderedPosVector&& other) noexcept {
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		elements_ = std::move(other.elements_);
 		return *this;
 	}
@@ -88,7 +125,7 @@ public:
 	OrderedPosVector& operator=(OrderedPosVector const& other) {
 		model_vector<T> copy = other.elements_;
 		{
-			EditGuard guard{kEdit};
+			EditGuard guard{kEdit, holds()};
 			elements_.swap(copy);
 		}
 		return *this;
@@ -98,7 +135,7 @@ public:
 	///
 	/// Only for use when this object is a byte-copy of another instance and so doesn't own what it points at.
 	void init() {
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		new (&elements_) model_vector<T>();
 	}
 
@@ -112,6 +149,7 @@ public:
 	/// @param searchFrom Index to start the search from.
 	/// @return The index of the first element with key >= @p key, or size() if none.
 	[[nodiscard]] int32_t firstAtOrAfter(int32_t key, int32_t searchFrom = 0) const {
+		reached();
 		auto it = std::ranges::lower_bound(elements_.begin() + searchFrom, elements_.end(), key, {}, keyMember);
 		return static_cast<int32_t>(it - elements_.begin());
 	}
@@ -121,14 +159,14 @@ public:
 	/// @param numToInsert Number of elements to insert.
 	/// @return Success, or AllocError::OUT_OF_MEMORY (the vector is then unchanged).
 	std::expected<void, AllocError> insertAt(int32_t i, int32_t numToInsert = 1) {
-		EditGuard guard{kAtIndex};
+		EditGuard guard{kAtIndex, holds()};
 		return insertElements(i, numToInsert);
 	}
 
 	/// @brief Raw resize; the caller maintains the sort invariant, as with insertAt.
 	/// @param newSize The new element count.
 	void resize(size_t newSize) {
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		elements_.resize(newSize);
 	}
 
@@ -140,7 +178,7 @@ public:
 	/// @return The new element's index, or AllocError::OUT_OF_MEMORY.
 	std::expected<int32_t, AllocError> insertSorted(int32_t key, bool isDefinitelyLast = false) {
 		static_assert(keyIsWritable, "insertSorted writes the key; needs a data-member key, not a getter");
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		int32_t i = isDefinitelyLast ? static_cast<int32_t>(elements_.size()) : firstAtOrAfter(key);
 		auto inserted = insertElements(i, 1);
 		if (!inserted) {
@@ -154,7 +192,7 @@ public:
 	/// @param numAdditionalElementsNeeded Number of extra elements to make room for.
 	/// @return Success, or AllocError::OUT_OF_MEMORY.
 	std::expected<void, AllocError> reserveExtra(int32_t numAdditionalElementsNeeded) {
-		EditGuard guard{kStorageEdit};
+		EditGuard guard{kEdit, holds()};
 		try {
 			elements_.reserve(elements_.size() + numAdditionalElementsNeeded);
 		} catch (...) {
@@ -164,13 +202,19 @@ public:
 	}
 
 	void swap(OrderedPosVector& other) noexcept {
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		elements_.swap(other.elements_);
 	}
 
-	iterator begin() { return elements_.begin(); }
+	iterator begin() {
+		reached();
+		return elements_.begin();
+	}
 	iterator end() { return elements_.end(); }
-	const_iterator begin() const { return elements_.begin(); }
+	const_iterator begin() const {
+		reached();
+		return elements_.begin();
+	}
 	const_iterator end() const { return elements_.end(); }
 
 	/// @brief The element at this index, or nullptr if the index is out of range (including the -1 that "none"
@@ -178,6 +222,7 @@ public:
 	/// @param index Element index.
 	/// @return The element, or nullptr.
 	[[nodiscard]] T* tryGet(int32_t index) {
+		reached();
 		if (index < 0 || index >= static_cast<int32_t>(elements_.size())) {
 			return nullptr;
 		}
@@ -208,11 +253,11 @@ public:
 	/// @param last  One past the last element to erase.
 	/// @return The iterator following the removed range, as std containers do.
 	iterator erase(iterator first, iterator last) {
-		EditGuard guard{kAtIndex};
+		EditGuard guard{kAtIndex, holds()};
 		return elements_.erase(first, last);
 	}
 	iterator erase(iterator at) {
-		EditGuard guard{kAtIndex};
+		EditGuard guard{kAtIndex, holds()};
 		return elements_.erase(at);
 	}
 
@@ -243,7 +288,7 @@ public:
 	/// @param iFrom Current index.
 	/// @param iTo   Destination index.
 	void repositionElement(int32_t iFrom, int32_t iTo) {
-		EditGuard guard{kAtIndex};
+		EditGuard guard{kAtIndex, holds()};
 		if (iFrom < iTo) {
 			std::rotate(elements_.begin() + iFrom, elements_.begin() + iFrom + 1, elements_.begin() + iTo + 1);
 		}
@@ -253,7 +298,7 @@ public:
 	}
 
 	void deleteAtKey(int32_t key) {
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		auto it = find_key(key);
 		if (it != elements_.end()) {
 			elements_.erase(it);
@@ -261,7 +306,10 @@ public:
 	}
 
 	// Standard container surface
-	[[nodiscard]] size_t size() const { return elements_.size(); }
+	[[nodiscard]] size_t size() const {
+		reached();
+		return elements_.size();
+	}
 	/// @brief How many elements fit before an insert reallocates.
 	[[nodiscard]] size_t capacity() const { return elements_.capacity(); }
 	[[nodiscard]] bool empty() const { return elements_.empty(); }
@@ -269,12 +317,18 @@ public:
 	void clear() {
 		model_vector<T> old;
 		{
-			EditGuard guard{kEdit};
+			EditGuard guard{kEdit, holds()};
 			old.swap(elements_);
 		}
 	}
-	T& operator[](size_t i) { return elements_[i]; }
-	T const& operator[](size_t i) const { return elements_[i]; }
+	T& operator[](size_t i) {
+		reached();
+		return elements_[i];
+	}
+	T const& operator[](size_t i) const {
+		reached();
+		return elements_[i];
+	}
 	T& front() { return elements_.front(); }
 	T& back() { return elements_.back(); }
 	T* data() { return elements_.data(); }
@@ -286,7 +340,7 @@ public:
 	/// @param effectiveLength Length of the span the keys wrap within.
 	void shiftHorizontal(int32_t amount, int32_t effectiveLength) {
 		static_assert(keyIsWritable, "shiftHorizontal writes keys; needs a data-member key, not a getter");
-		EditGuard guard{kEdit};
+		EditGuard guard{kEdit, holds()};
 		if (elements_.empty()) {
 			return;
 		}
@@ -361,7 +415,7 @@ public:
 		}
 
 		{
-			EditGuard guard{kEdit};
+			EditGuard guard{kEdit, holds()};
 			elements_.swap(tiled);
 		}
 		return true;
@@ -383,7 +437,22 @@ public:
 protected:
 	model_vector<T> elements_{};
 
+	/// @brief [interaction], or [render] to let go of a walk: whether the render walks this row list in the model.
+	void set_walks(bool walks) noexcept
+	requires kRowList
+	{
+		walk_.set(walks);
+	}
+	/// @return Whether the render walks this row list in the model.
+	[[nodiscard]] bool walks() const noexcept
+	requires kRowList
+	{
+		return walk_.get();
+	}
+
 private:
+	[[no_unique_address]] std::conditional_t<kRowList, WalkFlag, NoWalkFlag> walk_{};
+
 	/// @brief insertAt's body; the caller holds the section.
 	std::expected<void, AllocError> insertElements(int32_t i, int32_t numToInsert) {
 		try {

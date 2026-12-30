@@ -32,23 +32,31 @@ namespace deluge::project {
 /// instance keyed by serial id; every output gets its id via `assignMissingIds`).
 struct OutputStructure {
 	RecordStore<uint32_t, DocOutput> by_id;
+	/// @brief What notes a write of the store's records (RecordStore::Noted).
+	using Noted = RecordStore<uint32_t, DocOutput>::Noted;
 
 	/// @return The output's record, to read, or nullptr when it has none. Valid until the record's next write.
 	[[nodiscard]] const DocOutput* find(uint32_t id) const { return by_id.find(id); }
 	/// @return The output's record, to write: made empty when absent, copied while anything else holds it.
-	[[nodiscard]] RecordWriter<DocOutput> write(uint32_t id) { return by_id.write(id); }
+	/// The version it replaces is noted first by @p by.
+	[[nodiscard]] RecordWriter<DocOutput> write(uint32_t id, const Noted& by) { return by_id.write(id, by); }
 	/// @return The output's record, to write in place, or nullptr when it has none: the write is noted now (copied
 	/// while anything else holds it). The pointer is valid until the record is next held or written: take it for one
 	/// write.
-	[[nodiscard]] DocOutput* writable(uint32_t id) { return find(id) != nullptr ? &*by_id.write(id) : nullptr; }
+	/// The version it replaces is noted first by @p by.
+	[[nodiscard]] DocOutput* writable(uint32_t id, const Noted& by) {
+		return find(id) != nullptr ? &*by_id.write(id, by) : nullptr;
+	}
 	/// @return The output's version, shared, or none.
 	[[nodiscard]] Shared<DocOutput> version(uint32_t id) const { return by_id.version(id); }
 	/// @return Whether something besides the store holds @p id's version.
 	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
 	/// @brief The output's record holds @p version (none erases it).
-	void restore(uint32_t id, Shared<DocOutput> version) { by_id.restore(id, std::move(version)); }
+	/// The version it replaces is noted first by @p by.
+	void restore(uint32_t id, Shared<DocOutput> version, const Noted& by) { by_id.restore(id, std::move(version), by); }
 	/// @brief Drop the output's record (on output destruction).
-	void remove(uint32_t id) { by_id.erase(id); }
+	/// The version it replaces is noted first by @p by.
+	void remove(uint32_t id, const Noted& by) { by_id.erase(id, by); }
 };
 
 } // namespace deluge::project

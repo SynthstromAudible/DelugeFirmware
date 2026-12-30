@@ -8,6 +8,7 @@
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/owner_id_printer.h"
 #include <cstdint>
@@ -22,10 +23,10 @@ namespace {
 /// A song with outputs 2 (a synth or kit), 4 (a kit) and 6 in modes 3, 5 and 9 (past the last button).
 project::Song song_with_modes() {
 	project::Song song{};
-	(*song.output_structure.write(2)).mod_knob_mode = 3;
-	(*song.output_structure.write(4)).mod_knob_mode = 5;
-	(*song.output_structure.write(6)).mod_knob_mode = 9;
-	song.settings.write()->mod_knob_mode = 1;
+	(*song.output_structure.write(2, deluge::project::kUnrecorded)).mod_knob_mode = 3;
+	(*song.output_structure.write(4, deluge::project::kUnrecorded)).mod_knob_mode = 5;
+	(*song.output_structure.write(6, deluge::project::kUnrecorded)).mod_knob_mode = 9;
+	song.settings.write(deluge::project::kUnrecorded)->mod_knob_mode = 1;
 	return song;
 }
 const project::ClipAddress kClip{7};

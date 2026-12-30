@@ -32,7 +32,7 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/sound_player.h"
@@ -120,7 +120,7 @@ describe played_set_follow(
 		        }
 		        MIDIParamCollection& ccs = *f.clip->paramManager.getMIDIParamCollection();
 		        set_base(ccs, 119);
-		        deluge::players::ClipPlayer& player = f.instrument->clip_player();
+		        deluge::players::ActiveClipSets& player = f.instrument->active_sets();
 		        player.bind(f.clip);
 		        expect(player.played(ccs, 119)).to_equal(std::optional<int32_t>{kBase});
 		        // CC 119 gains a node after the bind; the set is not rebound and the render does not follow it

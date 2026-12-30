@@ -10,6 +10,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -19,6 +20,7 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
@@ -304,7 +306,7 @@ describe mapping_edit("LearnMapping", $ {
 		// A write beneath the edit leaves the index without it.
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.mappings.learn(Mapping{.source = note(2, 50), .target = SectionLaunchTarget{1}});
+			f.song->project.mappings.learn(Mapping{.source = note(2, 50), .target = SectionLaunchTarget{1}}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project));
 		}
 		deluge::midi::mappingIndex().clear();
 		const auto sectionHits = [&] {

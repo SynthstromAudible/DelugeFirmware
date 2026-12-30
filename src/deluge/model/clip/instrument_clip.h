@@ -26,9 +26,9 @@
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "processing/players/clip_player.h"
 #include "project/doc_note_row.h"
 #include "project/keyboard_state.h"
-#include "project/note_probability.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -62,8 +62,6 @@ class ParamManagerForTimeline;
 class ModelStackWithTimelineCounter;
 class ModelStackWithModControllable;
 class ModelStackWithNoteRow;
-
-struct PendingNoteOn;
 
 enum class VerticalNudgeType { ROW, OCTAVE };
 
@@ -189,9 +187,6 @@ public:
 	// TODO: Unscope this once namespacing is done
 	deluge::project::KeyboardState keyboardState;
 
-	int32_t ticksTilNextNoteRowEvent{};
-	int32_t noteRowsNumTicksBehindClip{};
-
 	LearnedMIDI soundMidiCommand; // This is now handled by the Instrument, but for loading old songs, we need to
 	                              // capture and store this
 
@@ -199,6 +194,25 @@ public:
 	/// The table the render plays this clip's rows from (deluge::model::RowPublishing), owned by the clip; swapped by
 	/// the render as it takes a batch.
 	std::atomic<deluge::model::ClipRows*> played_rows{nullptr};
+	/// @return The clip's play state, render-owned (processing/players/clip_player.h).
+	[[nodiscard]] deluge::players::ClipPlayer& player() noexcept { return player_; }
+	/// @brief [interaction] Tells the row list whether the render walks it in the model: a kit's rows, a take's and an
+	///        arrangement-only clip's (which an arrangement recording may walk), not a melodic session clip's, which
+	///        it plays as published once it has handed the render a table. Its edits hold the render only while it
+	///        does (NoteRowVector::render_walks()). Walked too where @p take_source: a take reads its source's rows on
+	///        the render (RowPublishing::point_heard() finds the sources).
+	void sync_row_list_walk(bool take_source = false) noexcept;
+	/// @return Whether the render walks the row list in the model however the clip publishes it: a kit's, a take's,
+	///         a linearly recording clip's and an arrangement-only clip's (a take's source's is RowPublishing's call).
+	[[nodiscard]] bool render_needs_row_list() const noexcept;
+	/// @brief [render] For a row list it does not walk: the rows' sets seek where their rows now play, through the
+	///        instrument's row blocks (ActiveClipSets::seek_rows_of()), in place of the rows' managers.
+	/// @return Whether it did (false: the caller walks the rows' managers).
+	bool seek_published_row_sets();
+	/// [interaction] The table a list the render does not walk last had its rows pointed at (model::point_rows()):
+	/// the interaction tier points them at each table the render takes.
+	const deluge::model::ClipRows* heard_rows{nullptr};
+	[[nodiscard]] const deluge::players::ClipPlayer& player() const noexcept { return player_; }
 	/// [interaction] The newest table handed over for this clip, taken or not: what the next one shares rows with.
 	/// Never read on the render.
 	deluge::model::ClipRows* newest_rows{nullptr};
@@ -402,10 +416,11 @@ private:
 	InstrumentClip* instrumentWasLoadedByReferenceFromClip{};
 	/// The song's clip mode records, which hold this clip's by its id (bound at construction).
 	deluge::project::ClipModes* clipModes_{nullptr};
+	/// The clip's play state: a clone's starts where its source's stands (ClipPlayer::copy_rows_from()).
+	deluge::players::ClipPlayer player_{*this};
 
 	void deleteEmptyNoteRowsAtEitherEnd(bool onlyIfNoDrum, ModelStackWithTimelineCounter* modelStack,
 	                                    bool mustKeepLastOne = true, bool keepOnesWithMIDIInput = true);
-	void sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack, PendingNoteOn* pendingNoteOn);
 	Error undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimelineCounter* modelStack);
 	bool possiblyDeleteEmptyNoteRow(NoteRow* noteRow, bool onlyIfNoDrum, Song* song, bool onlyIfNonNumeric = false,
 	                                bool keepIfHasMIDIInput = true);
@@ -425,10 +440,13 @@ private:
 	/// open
 	///        capture frame holds that it was made.
 	void bindNoteRowStructure(NoteRow& nr, std::optional<deluge::project::NoteRowId> given = std::nullopt);
-	/// @brief [interaction] Room in the instrument's clip player for @p rows rows of this clip, made before a row can
-	///        be bound (the render binds only into room made off it). Nothing on the render, or with no clip player.
+	/// @brief [interaction] or [storage] @p row, just bound, of a list the render walks: its player is made now, the
+	///        render held (ClipPlayer::claim()), so the render plays it with its state from its first step.
+	void claim_walked_row(const NoteRow& row);
+	/// @brief [interaction] Room for @p rows rows of this clip in its own player and in its instrument's active sets,
+	///        made before a row can be bound (the render binds only into room made off it). Nothing on the render.
 	void reserveRowRoom(int32_t rows);
-	/// @brief [interaction] A new engine row at @p index, the instrument's clip player given room for it first.
+	/// @brief [interaction] A new engine row at @p index, room made for it first (reserveRowRoom()).
 	/// @return The row, or nullptr where there was no memory for it.
 	NoteRow* insertRowWithRoom(int32_t index);
 	/// @brief Gives a new @p row (bound, so its id is minted) its colour: `project::colour_offset_for` under
@@ -443,7 +461,5 @@ private:
 	/// @return The erased record, holding no notes, or none when the row had none.
 	std::optional<deluge::project::DocNoteRow> unbindNoteRowStructure(NoteRow& nr);
 
-	bool lastProbabilities[deluge::project::kProbabilityValueCount]{};
-	int32_t lastProbabiltyPos[deluge::project::kProbabilityValueCount]{};
 	bool currentlyRecordingLinearly;
 };

@@ -15,6 +15,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
@@ -91,6 +92,7 @@
 #include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/shell_host/track_audition.h"
 #include "plugin/types/param.h"
+#include "project/capture_stores.h"
 #include "project/mapping_table.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
@@ -188,10 +190,11 @@ void learnAndSendVolume(const spec::SongFixture& f, uint8_t value) {
 /// @brief Is @p f's clip's synth volume automated?
 bool volumeAutomated(const spec::SongFixture& f) {
 	const deluge::project::DocAutoParam* param =
-	    f.song->project.resolveParam({.owner = project::OwnerId::instrument(*f.instrument->id()),
-		                              .space = project::ParamSpace::ENGINE,
-		                              .id = deluge::instruments::classic::params::kVolume,
-		                              .clip_id = f.clip->id()});
+	    f.song->project.resolve_param({.owner = project::OwnerId::instrument(*f.instrument->id()),
+		                               .space = project::ParamSpace::ENGINE,
+		                               .id = deluge::instruments::classic::params::kVolume,
+		                               .clip_id = f.clip->id()},
+		                              deluge::edits::recorder());
 	return param != nullptr && !param->nodes().empty();
 }
 
@@ -617,7 +620,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		}
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.output_structure.write(*f.instrument->id())->mod_knob_mode = 5;
+			f.song->project.output_structure.write(*f.instrument->id(), deluge::edits::sink<deluge::project::OutputRecords>(f.song->project))->mod_knob_mode = 5;
 		}
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		expect(deluge::gui::shell_host::knob_mode()).to_equal(5);
@@ -734,7 +737,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			       && got->space == want.space && got->id == want.id && got->clip_id == want.clip_id;
 		};
 		const auto automated = [&](const spec::SongFixture& f) {
-			const deluge::project::DocAutoParam* param = a.song->project.resolveParam(pan_of(f));
+			const deluge::project::DocAutoParam* param = a.song->project.resolve_param(pan_of(f), deluge::edits::recorder());
 			return param != nullptr && !param->nodes().empty();
 		};
 		deluge::edits::Context ctx{*a.song, a.song->project};
@@ -980,9 +983,9 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			deluge::midi::refreshMappingIndex();
 		}
 		deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
-		const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
+		const deluge::project::DocAutoParam* param = f.song->project.resolve_param(
 		    {.owner = project::OwnerId::drum(*drum->id()), .space = project::ParamSpace::ENGINE,
-		     .id = deluge::instruments::classic::params::kVolume, .clip_id = f.clip->id()});
+		     .id = deluge::instruments::classic::params::kVolume, .clip_id = f.clip->id()}, deluge::edits::recorder());
 		expect(param).not_().to_be_null();
 		if (param != nullptr) {
 			expect(param->nodes().empty()).to_be_false();
@@ -997,9 +1000,9 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		const auto cc_automated = [&](int32_t cc) {
-			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
+			const deluge::project::DocAutoParam* param = f.song->project.resolve_param(
 			    {.owner = project::OwnerId::clip(f.clip->id()), .space = project::ParamSpace::MIDI_CC,
-			     .id = deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
+			     .id = deluge::plugin::ParamId{static_cast<uint32_t>(cc)}}, deluge::edits::recorder());
 			return param != nullptr && !param->nodes().empty();
 		};
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

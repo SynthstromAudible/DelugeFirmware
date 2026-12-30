@@ -19,6 +19,7 @@
 #include "base/error.h"
 #include "base/notify/outcome.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 #include "storage/browse/folder_import.h"
@@ -51,7 +52,6 @@
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
-#include "project/version_capture.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
@@ -63,6 +63,7 @@
 #include <string.h>
 
 import std.compat;
+import deluge.project.transaction;
 import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
@@ -157,8 +158,9 @@ void land_audio_clip_sample(AudioClip& clip, int32_t length) {
 	// Reflect the resolved window into the record, so save (which reads the record) persists the loaded sample rather
 	// than a stale/empty record; with the pitch, direction and attack the sample starts with, it is one write of the
 	// record, which the open visit's step holds.
-	deluge::project::VersionCapture frame{currentSong->project};
+	deluge::project::Transaction transaction{currentSong->project};
 	{
+		const deluge::edits::RecordInto recording = deluge::edits::RecordInto::nested(transaction);
 		const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
 		clip.syncSampleRecordFromEngine();
 		// If there's a pre-margin, we want to set an attack-time
@@ -169,7 +171,7 @@ void land_audio_clip_sample(AudioClip& clip, int32_t length) {
 		clip.setSampleCents(0);
 		clip.setReversed(false);
 	}
-	deluge::edits::fold_into_newest(*currentSong, frame.take());
+	deluge::edits::fold_into_newest(*currentSong, transaction.take());
 	clip.sampleControls.invertReversed = false;
 }
 

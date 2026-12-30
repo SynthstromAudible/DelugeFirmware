@@ -1037,7 +1037,7 @@ int32_t orphanedParamManagers() {
 	int32_t orphans = 0;
 	// Every owner the song holds, and whether a backup is one of theirs: by address once adopted, else by itself.
 	const auto heldBySong = [](auto matches) {
-		for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+		for (Output* list : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
 				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;

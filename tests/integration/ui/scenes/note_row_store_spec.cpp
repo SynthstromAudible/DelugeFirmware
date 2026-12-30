@@ -17,6 +17,7 @@
 #include "project/note_address.h"
 #include "project/row_access.h"
 #include "project/shared.h"
+#include "project/unrecorded.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
@@ -132,7 +133,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		project::DocNoteRow changed = live->version();
 		changed.muted = true;
 		changed.notes.erase(changed.notes.begin() + 1);
-		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>::make(changed.version()));
+		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>::make(changed.version()), deluge::project::kUnrecorded);
 		const NoteRow* row = row_with_id(*f.clip, address);
 		expect(row).not_().to_be_null();
 		if (row != nullptr) {
@@ -154,7 +155,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		changed.colour_offset = 7;
 		changed.loop_length_if_independent = 96;
 		changed.sequence_direction = SequenceDirection::REVERSE;
-		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>::make(changed.version()));
+		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>::make(changed.version()), deluge::project::kUnrecorded);
 		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
 		expect(row).not_().to_be_null();
 		if (row == nullptr) {
@@ -205,7 +206,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		expect(f.clip->find_row(address.row, &place)).not_().to_be_null();
 		(void)f.clip->detachNoteRowAtIndex(place);
 		expect(row_with_id(*f.clip, address)).to_be_null();
-		NoteRowRecords::restore(f.song->project, address, live);
+		NoteRowRecords::restore(f.song->project, address, live, deluge::project::kUnrecorded);
 		const NoteRow* row = row_with_id(*f.clip, address);
 		expect(row).not_().to_be_null();
 		if (row != nullptr) {
@@ -217,7 +218,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 	it("drops a row for no version", _ {
 		spec::SongFixture f = three_notes();
 		const project::NoteRowAddress address = address_at(*f.clip);
-		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>{});
+		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>{}, deluge::project::kUnrecorded);
 		expect(row_with_id(*f.clip, address)).to_be_null();
 		expect(static_cast<bool>(NoteRowRecords::live(f.song->project, address))).to_be_false();
 	});

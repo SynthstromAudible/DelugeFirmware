@@ -71,7 +71,6 @@
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
-#include "util/functions.h" // getInstrumentFolder
 
 #include <cstdint>
 #include <cstdio>
@@ -231,7 +230,7 @@ int32_t countOutputs() {
 /// Every instrument in the song, active or hibernating, named @p name.
 int32_t instrumentsNamed(const char* name) {
 	int32_t found = 0;
-	for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+	for (Output* list : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 		for (Output* output = list; output != nullptr; output = output->next) {
 			found += (output->name == name) ? 1 : 0;
 		}
@@ -245,7 +244,7 @@ int32_t orphanedParamManagers() {
 	int32_t orphans = 0;
 	// Every owner the song holds, and whether a backup is one of theirs: by address once adopted, else by itself.
 	const auto heldBySong = [](auto matches) {
-		for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+		for (Output* list : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
 				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;

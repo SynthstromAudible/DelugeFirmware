@@ -5,6 +5,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "project/schema/mapping_schema.h"
+#include "project/unrecorded.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
@@ -53,15 +54,15 @@ Mapping knob(ControlsAddress owner, uint32_t param, uint8_t cc, bool relative) {
 describe mapping_schema("the mapping table's schema", ${
 	it("round-trips a mapping of every target, as written, in order", _ {
 		Mappings m;
-		m.table.restore(knob({ControlsAddress::Kind::OUTPUT, 3}, 17, 74, false));
-		m.table.restore(knob({ControlsAddress::Kind::SONG, 0}, 2, 74, true));
+		m.table.restore(knob({ControlsAddress::Kind::OUTPUT, 3}, 17, 74, false), deluge::project::kUnrecorded);
+		m.table.restore(knob({ControlsAddress::Kind::SONG, 0}, 2, 74, true), deluge::project::kUnrecorded);
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 16, .note_or_cc = 60,
 		                     .device = MidiDeviceRef{MidiUsbDownstream{.name = "Keys", .vendor_id = 0x1234, .product_id = 7}}},
-		                 .target = ClipMuteTarget{9}});
-		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36}, .target = DrumMuteTarget{5}});
-		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 40}, .target = SectionLaunchTarget{2}});
-		m.table.restore({.source = MidiCommand{.channel_or_zone = 4}, .target = TrackInputTarget{3}});
-		m.table.restore({.source = MidiCommand{.channel_or_zone = 5}, .target = LaneInputTarget{5}});
+		                 .target = ClipMuteTarget{9}}, deluge::project::kUnrecorded);
+		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36}, .target = DrumMuteTarget{5}}, deluge::project::kUnrecorded);
+		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 40}, .target = SectionLaunchTarget{2}}, deluge::project::kUnrecorded);
+		m.table.restore({.source = MidiCommand{.channel_or_zone = 4}, .target = TrackInputTarget{3}}, deluge::project::kUnrecorded);
+		m.table.restore({.source = MidiCommand{.channel_or_zone = 5}, .target = LaneInputTarget{5}}, deluge::project::kUnrecorded);
 		const auto back = sch::decode(kMappingsSchema, *parse_json(write_json(sch::encode(kMappingsSchema, m))));
 		expect(back).to_have_value();
 		expect(back->value).to_equal(m);
@@ -101,10 +102,10 @@ describe mapping_schema("the mapping table's schema", ${
 	it("writes a device reference as its kind, then only that kind's fields", _ {
 		Mappings m;
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36, .device = MidiDeviceRef{MidiDin{}}},
-		                 .target = ClipMuteTarget{1}});
+		                 .target = ClipMuteTarget{1}}, deluge::project::kUnrecorded);
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 37,
 		                     .device = MidiDeviceRef{MidiUsbUpstream{.port = 3}}},
-		                 .target = ClipMuteTarget{2}});
+		                 .target = ClipMuteTarget{2}}, deluge::project::kUnrecorded);
 		const auto written = sch::encode(kMappingsSchema, m);
 		const auto device = [&](std::size_t i) {
 			return write_json(*written.find("mappings")->items()[i].find("source")->find("device"));
@@ -119,7 +120,7 @@ describe mapping_schema("the mapping table's schema", ${
 		const auto round = [](const MidiDeviceRef& ref) {
 			Mappings m;
 			m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36, .device = ref},
-			                 .target = ClipMuteTarget{1}});
+			                 .target = ClipMuteTarget{1}}, deluge::project::kUnrecorded);
 			return sch::decode(kMappingsSchema, *parse_json(write_json(sch::encode(kMappingsSchema, m))))
 			    ->value.table.entries()[0].source.device;
 		};
@@ -156,7 +157,7 @@ describe mapping_schema("the mapping table's schema", ${
 		Mappings m;
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36,
 		                     .device = MidiDeviceRef{MidiUsbDownstream{.name = "SQ-1", .vendor_id = 0x1c75, .product_id = 0x288}}},
-		                 .target = ClipMuteTarget{1}});
+		                 .target = ClipMuteTarget{1}}, deluge::project::kUnrecorded);
 		const auto written = sch::encode(kMappingsSchema, m);
 		const auto* device = written.find("mappings")->items()[0].find("source")->find("device");
 		expect(write_json(*device->find("vendorId"))).to_equal(write_json(*parse_json(R"("0x1c75")")));
@@ -170,7 +171,7 @@ describe mapping_schema("the mapping table's schema", ${
 
 	it("writes a target as a record of its kind", _ {
 		Mappings m;
-		m.table.restore(knob({ControlsAddress::Kind::DRUM, 8}, 40, 1, true));
+		m.table.restore(knob({ControlsAddress::Kind::DRUM, 8}, 40, 1, true), deluge::project::kUnrecorded);
 		const auto written = sch::encode(kMappingsSchema, m);
 		const auto& target = *written.find("mappings")->items()[0].find("target");
 		expect(write_json(target)).to_equal(write_json(*parse_json(

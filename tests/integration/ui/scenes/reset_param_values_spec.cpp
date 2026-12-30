@@ -18,6 +18,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/set_song_settings.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -29,6 +30,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
@@ -233,7 +235,7 @@ describe reset_param_values("Reset Param Values", ${
 		const deluge::plugin::ParamId depth = resonance_cable(key).id;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			(*f.song->project.baselines.by_owner.write(key.owner)).routes[depth] =
+			(*f.song->project.baselines.by_owner.write(key.owner, deluge::edits::sink<deluge::project::BaselineRecords>(f.song->project))).routes[depth] =
 			    deluge::project::RouteBaseline{.amount = kRoute, .polarity = 0};
 		}
 		deluge::model::follow_baselines(*f.song, key.owner);

@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
 #include "model/edits/lane_capture.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "project/lane_write_scope.h"
@@ -350,7 +351,7 @@ void commitWorkingCopies() {
 			if (project::DocAutoParam* model = entry.payload.collection->findDocParamForKey(entry.payload.paramId)) {
 				if (capture && entry.payload.address) {
 					const project::LaneWriteScope commit_scope{project::LaneWrite::RecordingCommit};
-					currentSong->project.note_lane(*entry.payload.address, *model);
+					currentSong->project.note_lane(*entry.payload.address, *model, deluge::edits::recorder());
 				}
 				*model = *entry.payload.copy;
 				// The model and the copy share the committed version: the copy takes one of its own, with room, so

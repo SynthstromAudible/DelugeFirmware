@@ -16,6 +16,7 @@
  */
 #include "model/topology/track_table.h"
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -34,6 +35,7 @@
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
 #include "modulation/params/lane_publication.h"
+#include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/render_domain.h"
 #include "project/song.h"
@@ -380,11 +382,28 @@ const TrackTable* tracks_table_of(const ::Song& song) noexcept {
 	return table != nullptr && table->song == &song ? table : nullptr;
 }
 
-RecordOperation::RecordOperation(::Song& song) : RecordOperation{&song} {
+#ifdef DELUGE_HOST
+RecordOperation::RecordOperation(::Song* song, const char* file, uint32_t line)
+    : song_{song}, file_{file}, line_{line} {
+	begin();
 }
-
+#else
 RecordOperation::RecordOperation(::Song* song) : song_{song} {
-	g_depth.fetch_add(1, std::memory_order_relaxed);
+	begin();
+}
+#endif
+
+void RecordOperation::begin() {
+	const bool outermost = g_depth.fetch_add(1, std::memory_order_relaxed) == 0;
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	// Timed inside the hold, so the span counts no render block run as it lifts
+	if (outermost && !memory::onRenderTier()) {
+		timed_ = true;
+		startUs_ = playback::MaskedSpan::nowUs();
+	}
+#else
+	(void)outermost;
+#endif
 }
 
 RecordOperation::~RecordOperation() {
@@ -395,7 +414,8 @@ RecordOperation::~RecordOperation() {
 	// What the render reads is the current song's: a write to a song not yet current (a load) publishes nothing. A
 	// change to the lists is refreshed into the records and published with the table before the render resumes, unless
 	// a whole operation (an Edit, an undo, a take) is open: its end publishes them, its model whole again.
-	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
+	const bool outermost = g_depth.fetch_sub(1, std::memory_order_relaxed) == 1;
+	if (outermost && song_ != nullptr && song_ == currentSong) {
 		if (memory::onRenderTier()) {
 			// The render builds nothing: the next pass's refresh rebuilds the snapshot and table
 			note_topology_change();
@@ -414,6 +434,16 @@ RecordOperation::~RecordOperation() {
 		}
 		stage_tracks(*song_);
 	}
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	if (timed_) {
+		const auto us = static_cast<uint32_t>(playback::MaskedSpan::nowUs() - startUs_);
+#ifdef DELUGE_HOST
+		playback::MaskedSpan::record("record-op", us, file_, line_);
+#else
+		playback::MaskedSpan::record("record-op", us);
+#endif
+	}
+#endif
 }
 
 #ifdef DELUGE_HOST

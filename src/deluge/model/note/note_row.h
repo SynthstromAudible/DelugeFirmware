@@ -81,22 +81,6 @@ struct SquareInfo {
 	bool isValid{false};
 };
 
-struct PendingNoteOn {
-	NoteRow* noteRow{};
-	int32_t noteRowId{};
-	uint32_t sampleSyncLength{};
-	int32_t ticksLate{};
-	uint8_t probability{};
-	uint8_t velocity{};
-	deluge::project::Iterance iterance;
-	uint8_t fill{};
-};
-
-struct PendingNoteOnList {
-	PendingNoteOn pendingNoteOns[kMaxNumNoteOnsPending];
-	uint8_t count{};
-};
-
 constexpr int32_t kQuantizationPrecision = 10;
 
 /// An ordered list of notes which all share the same nominal y value.
@@ -192,6 +176,9 @@ class NoteRow {
 	friend class NoteRowVector;
 
 public:
+	/// A clip's rows are its row list: their edits hold the render only while it walks the list (NoteRowVector).
+	static constexpr bool kRowListElement = true;
+
 	NoteRow(int16_t newY = -32768);
 	~NoteRow();
 
@@ -213,15 +200,11 @@ public:
 	///         scale change's undo knows a row by, across the row leaving its clip and coming back.
 	[[nodiscard]] uint32_t serial() const { return serial_; }
 	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
-	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
-	                              const Note* note = nullptr);
 	/// @param repeatLanes Whether the row's lanes repeat too (false where the caller repeats them, recording).
 	bool generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     int32_t numRepeatsRounded, bool repeatLanes = true);
 	void toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAndPlaybackIsOn);
-	void maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos);
 	bool hasNoNotes() const;
-	void resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound);
 	/// @brief Writes the row; a kit row names its drum by @p drum_id (none for a row with no drum).
 	void writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, InstrumentClip* clip);
 	/// @brief [load] The drum id the file names this kit row's drum by, handed over once: the clip's load resolves it.
@@ -340,12 +323,6 @@ public:
 	/// @brief [interaction] Writes the length a take row grew to on the render into its record; the render plays on to
 	///        it until it takes the batch carrying the record.
 	void land_take_length();
-	int32_t lastProcessedPosIfIndependent{};
-	int32_t repeatCountIfIndependent{};
-
-	// Valid only if not obeying parent, or if obeyed parent is pingponging and we have independent length
-	bool currentlyPlayingReversedIfIndependent{};
-
 	// The public setSequenceDirectionMode(ModelStack*, ...) below routes its field write through
 	// setSequenceDirectionModeRaw.
 	SequenceDirection sequenceDirectionMode() const {
@@ -361,9 +338,6 @@ public:
 			docNoteRow_->sequence_direction = v;
 		}
 	}
-	uint32_t getLivePos(ModelStackWithNoteRow const* modelStack);
-	/// @brief Starts @p note late, the play position already inside it (CatchNotes; a runtime follow-up of a place).
-	void attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, const Note* note);
 	bool hasIndependentPlayPos();
 
 	ParamManagerForTimeline paramManager;
@@ -516,6 +490,9 @@ public:
 		if (record == nullptr || !deluge::memory::onRenderTier()) {
 			return record;
 		}
+		if (deluge::row_list_off_limits()) [[unlikely]] {
+			deluge::render_row_list_read();
+		}
 		return played();
 	}
 	/// @return The record a plain accessor reads: on the render (a fault, counted where faults are) the published one,
@@ -532,8 +509,10 @@ public:
 	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:
 	///        letting go hands the record's notes to the row; binding hands the row's own to @p d when it holds any (a
 	///        record bound with notes and a row holding none keeps the record's).
-	///        @p model is the song holding @p d, whose capture frames note it before each write.
-	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr);
+	///        @p model is the song holding @p d, whose capture frames note it before each write. @p walked: whether the
+	///        render may walk the row's list (NoteRowVector::edits_hold()), so the handover holds it off.
+	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr,
+	                    bool walked = true);
 	/// @return What a note placed on the row takes (its probability, iterance and fill): the record's when bound.
 	[[nodiscard]] const deluge::project::NoteDefaults& note_defaults() const {
 		const deluge::project::DocNoteRow* record = read_record();
@@ -567,17 +546,6 @@ public:
 		}
 	}
 
-	// External classes aren't really supposed to set this to OFF. Call something like cancelAutitioning() instead -
-	// which calls Clip::expectEvent(), which is needed
-	bool sequenced;
-
-	/// Time before which all note events should be ignored during live playback. 0 means all notes should play (i.e. a
-	/// note event at the time stored here should be allowed to sound). When doing quantized recording, we might have
-	/// quantized the note to a later point in time so this is used to inhibit re-sounding of the quantized note.
-	///
-	/// This is always stored in "forward time", so even when playback is reversed this can only be meaningfully be
-	/// compared with the time since this NoteRow started (i.e., time from the end during reversed playback).
-	uint32_t ignoreNoteOnsBefore_;
 	/// Both tiers read and write it: only through mark_lengthen_at_finish() and take_lengthen_at_finish().
 	bool lengthen_at_finish_ = false;
 	/// @brief [audio] [interaction] Notes whether its take finished while it was still auditioned: the finish's notes
@@ -600,8 +568,6 @@ public:
 	                               bool allowingNoteTails);
 	Error addCorrespondingNotes(int32_t pos, int32_t length, uint8_t velocity, ModelStackWithNoteRow* modelStack,
 	                            bool allowNoteTails);
-	int32_t processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ticksSinceLast,
-	                          PendingNoteOnList* pendingNoteOnList);
 	/// @brief A window's column edges: the tick at each pad column's left edge, then the last column's right edge, as
 	///        the viewing scene's timeline answers them. A triplet column that represents no time has its edges equal.
 	using SquareEdges = std::span<const int32_t, kDisplayWidth + 1>;
@@ -669,9 +635,6 @@ public:
 	/// @param modelStack The model stack for this row.
 	/// @return Error::NONE on success, otherwise the failure.
 	Error flattenReverse(ModelStackWithNoteRow* modelStack);
-	void resumeOriginalNoteRowFromThisClone(ModelStackWithNoteRow* modelStackOriginal,
-	                                        ModelStackWithNoteRow* modelStackClone);
-	void silentlyResumePlayback(ModelStackWithNoteRow* modelStack);
 	void trimParamManager(ModelStackWithNoteRow* modelStack);
 	void deleteNoteByIndex(int32_t index);
 	/// Nudge the note at editPos by either +1 (if nudgeOffset > 0) or -1 (if nudgeOffset < 0)
@@ -702,7 +665,6 @@ public:
 	                                     int32_t expressionDimension, bool forDrum,
 	                                     deluge::project::WhileRecording whileRecording);
 	void setSequenceDirectionMode(ModelStackWithNoteRow* modelStack, SequenceDirection newMode);
-	bool isAuditioning(ModelStackWithNoteRow* modelStack);
 
 	bool isDroning(int32_t effectiveLength);
 
@@ -722,15 +684,7 @@ private:
 	// the sound params. Returns any error from the clone/read.
 	Error readSoundParams(Deserializer& reader, InstrumentClip* parentClip, Song* song, int32_t readAutomationUpToPos);
 
-	void playNote(bool, ModelStackWithNoteRow* modelStack, const Note*, int32_t ticksLate = 0, uint32_t samplesLate = 0,
-	              bool noteMightBeConstant = false, PendingNoteOnList* pendingNoteOnList = nullptr);
-	void playNextNote(InstrumentClip*, bool, bool noteMightBeConstant = false,
-	                  PendingNoteOnList* pendingNoteOnList = nullptr);
 	void findNextNoteToPlay(uint32_t);
-	bool check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, SoundInstrument* output);
-	bool noteRowMayMakeSound(bool);
 	void drawTail(int32_t startTail, int32_t endTail, uint8_t squareColour[], bool overwriteExisting,
 	              uint8_t image[][3], uint8_t occupancyMask[]);
-	int32_t ignoreUntil{0};
-	int32_t ignoredTicks{0};
 };

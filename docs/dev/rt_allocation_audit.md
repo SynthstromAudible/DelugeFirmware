@@ -59,6 +59,26 @@ Two effects take heap work on the audio tier on purpose; neither belongs to the 
   `reset_model` (`reverb.cpp:41`): Freeverb's 28,522 words or the plate's 32,768 floats, the 128 KB union
   (`reverb.h:145`). A zero, not an allocation, but 128 KB of stores inside one render.
 
+## Family 5 — a song swap's settings write (resolved)
+
+A song swap at a launch runs on the render. When it kept the tempo playing it wrote the incoming song's settings
+record there, and the record's write copied its shared version first: a heap allocation on the render. Since P5-5
+plan W5 the swap writes no record: it reads the settings part the arm published (`model/song/settings_publication.h`)
+and hands the tempo to its interaction side, which writes the record. A settings part the render takes or promotes
+displaces the one before it, which the interaction tier retires (`AudioEngine::RenderRetire`, room reserved before the
+batch is staged): the render frees nothing either.
+
+## Room for row players (P5-5 plan B-iii-b-ii-b-ii)
+
+The render's take of a row batch rebinds each clip's row players (`players::ClipPlayer::take_rows`) and allocates
+nothing: the publish pass that builds a clip's table makes room for a player per row first
+(`ClipPlayer::reserve_rows`), and for the instrument's row blocks likewise (`ActiveClipSets::reserve_rows`), with the
+render held off. A row the interaction tier makes between tables gets a pending player only where room is left
+(`ClipPlayer::claim`); a miss is counted in host builds (`ROW-PLAY-AUDIT room_misses=`) and the row plays from the next
+table. A deleted row's expression set is not freed on the render: it waits, linked through itself, in its song's
+publishing until the render's current batch is past it (`RowPublishing::reclaim_sets`), and is freed on the
+interaction tier.
+
 ## Consequences for the Phase 2 plan
 
 - The "slab pool of uniform 32 KB slots" covers **Family 1 only**. Families 2 and 3 need their own

@@ -193,7 +193,7 @@ describe notify_target("a param notify through a lane target", ${
 			deluge::players::postPlayed(*stack->paramCollection, params::GLOBAL_REVERB_AMOUNT,
 			                            deluge::players::PlayerCommand::Kind::TEMPORARY,
 			                            deluge::players::shownValue(*stack) ^ 0x10000);
-			expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+			expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			spec::make_current(nullptr);
 		});
@@ -212,11 +212,11 @@ describe notify_target("a param notify through a lane target", ${
 				// A set a player plays: its manager's notify makes no Sound reaction (the player does)
 				const int32_t shown = deluge::players::shownValue(*lane->collection, lane->param_id);
 				lane->collection->notifyParamModifiedInSomeWay(*lane, {.before = shown, .after = shown});
-				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_false();
+				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_false();
 				deluge::players::postPlayed(*lane->collection, params::GLOBAL_REVERB_AMOUNT,
 				                            deluge::players::PlayerCommand::Kind::TEMPORARY,
 				                            shown ^ 0x10000);
-				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			}
 			spec::make_current(nullptr);

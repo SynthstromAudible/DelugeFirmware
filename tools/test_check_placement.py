@@ -187,6 +187,13 @@ class VtableTests(unittest.TestCase):
             cp.vtable_hits(words, 0x0C200000, 0x0C300000), {"Foo": [0x0C200101]}
         )
 
+    def test_an_entry_whose_function_is_excused_is_no_hit(self):
+        names = {0x0C200100: "Foo::read(Reader&)", 0x0C200200: "Foo::render()"}
+        entries = [re.compile(r"^Foo::read\(")]
+        self.assertEqual(
+            cp.unexcused_hits([0x0C200101, 0x0C200201], names, entries), [0x0C200201]
+        )
+
 
 class RootTests(unittest.TestCase):
     def test_the_boot_prefix_is_cut_once_sdram_has_been_restarted(self):

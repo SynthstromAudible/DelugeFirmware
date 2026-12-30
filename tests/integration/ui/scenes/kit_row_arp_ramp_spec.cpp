@@ -27,7 +27,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/player_block.h"
 
 #include "support/song_fixture.h"
@@ -74,7 +74,7 @@ constexpr int32_t kRampStart = 0x20000000;
 
 /// The arp rate @p kit's clip player plays for @p row.
 int32_t rate_of(Kit& kit, const NoteRow& row) {
-	const std::optional<deluge::note_devices::arp::params::Values> values = kit.clip_player().row_arp_values(row);
+	const std::optional<deluge::note_devices::arp::params::Values> values = kit.active_sets().row_arp_values(row);
 	return values ? (*values)[deluge::note_devices::arp::params::kRate] : 0;
 }
 
@@ -110,7 +110,7 @@ describe kit_row_arp_ramp(
 		        }
 
 		        deluge::modulation::publishDirtyLanes(true);
-		        deluge::players::ClipPlayer& player = kit->clip_player();
+		        deluge::players::ActiveClipSets& player = kit->active_sets();
 		        player.reserve_rows(2);
 		        player.bind(clip);
 

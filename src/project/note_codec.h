@@ -21,7 +21,8 @@ namespace deluge::project {
 /// @param row_element The note row's element.
 /// @param firmware    The firmware that wrote the file: one older than community 1.3 wrote the lift form.
 /// @return The notes; none when the element holds none it can read.
-[[nodiscard]] std::vector<Note> decode_notes(const serialization::Value& row_element, const FirmwareVersion& firmware);
+[[nodiscard]] std::vector<Note> decode_notes(const serialization::Value& row_element,
+                                             const serialization::version::FirmwareVersion& firmware);
 
 /// @brief Make @p notes a row the firmware can play, as its reader makes one: each note's lift and velocity of 0 or
 /// above 127 take their defaults, a length below 1 is 1, a probability past its range (or 20 with the follow-previous

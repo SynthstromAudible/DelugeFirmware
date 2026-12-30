@@ -18,12 +18,14 @@
 #include "model/edits/set_baseline.h"
 #include "base/error.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "plugin/types/param.h"
 #include "project/baseline_address.h"
 
 #include "model/baselines.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/song/song.h"
 #include "modulation/params/structure_follow.h"
@@ -32,7 +34,6 @@
 #include "project/param_address.h"
 #include "project/param_layers.h"
 #include "project/song.h"
-#include "project/version_capture.h"
 
 import std.compat;
 
@@ -87,7 +88,7 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 	project::Song& model = ctx.model;
 	// The step holds the baselines' versions; what it writes of the sets is the inverse's to undo (a clear's cables) or
 	// stays after the undo (a CC given a clip lacking it, #5425's)
-	const project::ParamStoresShield sets{model};
+	const ParamStoresShield sets{model};
 	const int32_t before = project::baseline_of(model.baselines, at_.owner, at_.space, at_.id);
 	std::vector<project::ClearedCable> cleared;
 	switch (at_.space) {
@@ -98,14 +99,16 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 			}
 			const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
 			project::set_route_baseline(model, at_.owner, at_.id,
-			                            {.amount = value_, .polarity = polarity_.value_or(route.polarity)});
+			                            {.amount = value_, .polarity = polarity_.value_or(route.polarity)},
+			                            deluge::edits::recorder());
 			if (value_ == 0 && route.amount != 0) {
-				cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord);
+				cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord,
+				                                      deluge::edits::recorder());
 				follow_cables(ctx.song, cleared);
 			}
 		}
 		else {
-			project::set_baseline(model, at_.owner, at_.id, value_);
+			project::set_baseline(model, at_.owner, at_.id, value_, deluge::edits::recorder());
 		}
 		break;
 	case project::ParamSpace::MIDI_CC:
@@ -140,16 +143,17 @@ std::expected<Inverse, Error> BaselineLanes::apply(Context& ctx) {
 			if (const Error refused = refusal(ctx); refused != Error::NONE) {
 				return std::unexpected(refused);
 			}
-			project::restore_route_cables(model, restore_);
+			project::restore_route_cables(model, restore_, deluge::edits::recorder());
 			follow_cables(ctx.song, restore_);
 		}
 		else if (clears_) {
-			cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord);
+			cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord,
+			                                      deluge::edits::recorder());
 			follow_cables(ctx.song, cleared);
 		}
 	}
 	if (offset_shift_ != 0) {
-		project::shift_offsets(model, at_.owner, at_.space, at_.id, offset_shift_);
+		project::shift_offsets(model, at_.owner, at_.space, at_.id, offset_shift_, deluge::edits::recorder());
 	}
 	follow(ctx, at_);
 	// The way back takes again the cables this gave back, and gives back the ones this took

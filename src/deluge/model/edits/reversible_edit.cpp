@@ -5,6 +5,7 @@
 #include "project/doc_note_row.h"
 
 import std.compat;
+import deluge.project.transaction;
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -15,14 +16,15 @@ import std.compat;
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
+#include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "project/version_capture.h"
 #include "util/exceptions.h"
 
 namespace deluge::edits {
@@ -391,22 +393,23 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 }
 
 void settle_kept_drums(::Song& song) {
-	if (!project::capture_open() && !actionLogger.reverting() && !actionLogger.preview_open()) {
+	if (!recording_open() && !actionLogger.reverting() && !actionLogger.preview_open()) {
 		song.live.drum_hibernation.settle(song);
 	}
 }
 
 bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile) {
-	if (project::capture_open() || project::current_lane_write()) {
+	if (recording_open() || project::current_lane_write()) {
 		return bridge::applyPendingMappingOps(song, reconcile);
 	}
-	project::VersionCapture frame{song.project};
+	project::Transaction transaction{song.project};
 	bool owed = false;
 	{
+		const RecordInto recording{transaction};
 		const project::LaneWriteScope scope{project::LaneWrite::Edit};
 		owed = bridge::applyPendingMappingOps(song, reconcile);
 	}
-	fold_into_newest(song, frame.take());
+	fold_into_newest(song, transaction.take());
 	return owed;
 }
 
@@ -457,27 +460,32 @@ private:
 	Edit& edit_;
 };
 
-/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
+/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch's transaction.
 Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
-	// With a step, the owner records the edit replaces are noted; a versioned edit's step holds them as its undo, and
-	// any other edit's frame keeps its writes from an outer versioned edit's, its own inverse undoing them (a lane the
-	// step's lane record holds follows it there: follow_held_lanes)
-	std::optional<project::VersionCapture> frame;
-	if (step != nullptr) {
-		frame.emplace(ctx.model, edit.versioned() || follows_held_lanes(*step, edit)
-		                             ? project::VersionCapture::Keeps::Versions
-									 : project::VersionCapture::Keeps::Nothing);
-	}
-	std::expected<Inverse, Error> inverse = [&] {
-		const project::LaneWriteScope scope{step != nullptr ? project::LaneWrite::Edit
-		                                                    : project::LaneWrite::Unrecorded};
+	// With a step, the owner records the edit replaces are noted into a transaction of its own; a versioned edit's step
+	// holds them as its undo, and any other edit records nothing, keeping its writes from an outer versioned edit's,
+	// its own inverse undoing them (a lane the step's lane record holds follows it there: follow_held_lanes)
+	std::optional<project::Transaction> kept;
+	std::expected<Inverse, Error> inverse = [&]() -> std::expected<Inverse, Error> {
+		if (step == nullptr) {
+			const project::LaneWriteScope scope{project::LaneWrite::Unrecorded};
+			return edit.apply(ctx);
+		}
+		const project::LaneWriteScope scope{project::LaneWrite::Edit};
+		if (edit.versioned() || follows_held_lanes(*step, edit)) {
+			kept.emplace(ctx.model);
+			const RecordInto recording = RecordInto::nested(*kept);
+			const InTransaction in{ctx, &*kept};
+			return edit.apply(ctx);
+		}
+		const RecordNothing recording{ctx.model};
+		const InTransaction in{ctx, nullptr};
 		return edit.apply(ctx);
 	}();
-	project::CapturedVersions captured = frame ? frame->take() : project::CapturedVersions{};
-	frame.reset();
+	project::CapturedVersions captured = kept ? kept->take() : project::CapturedVersions{};
 	ctx.step = outer_step;
 	if (!inverse) {
 		return inverse.error();
@@ -621,8 +629,9 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 		EditInStep in_step{edit};
 		return apply_opening(ctx, in_step, opening, step, opening.run);
 	}
-	if (project::capture_open()) {
-		// Inside another edit's step (its frame is open): this edit is part of that one, which holds what it replaces
+	if (recording_open()) {
+		// Inside another edit's step (its transaction is open): this edit is part of that one, which holds what it
+		// replaces
 		if (step != nullptr) {
 			*step = nullptr;
 		}
@@ -630,7 +639,8 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	}
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
-	// The table writes the render queued are no gesture's: they land before the step's frame, folding into the newest
+	// The table writes the render queued are no gesture's: they land before the step's transaction, folding into the
+	// newest
 	(void)land_render_mapping_writes(ctx.song);
 	if (opening.require_step && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
 		if (step != nullptr) {
@@ -643,12 +653,14 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	project::CapturedVersions captured;
 	Error error = Error::NONE;
 	{
-		project::VersionCapture frame{ctx.model};
+		project::Transaction transaction{ctx.model};
 		{
+			const RecordInto recording{transaction};
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			const InTransaction in{ctx, &transaction};
 			error = edit.apply(ctx);
 		}
-		captured = frame.take();
+		captured = transaction.take();
 	}
 	Action* opened = nullptr;
 	if (!captured.empty()) {

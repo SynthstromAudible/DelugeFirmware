@@ -3,6 +3,7 @@
 
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
+#include "project/unrecorded.h"
 
 #include <vector>
 
@@ -21,9 +22,9 @@ describe clip_params_spec_body("a song's clip params", ${
 	it("shares each manager with a copy, and a write unshares it", _ {
 		const LaneWriteScope scope{LaneWrite::Load};
 		ClipParams params;
-		(void)params.write(1);
+		(void)params.write(1, deluge::project::kUnrecorded);
 		ClipParams copy = params;
-		copy.write(1).cables.push_back(DocCable{.depth = {7}, .polarity = 0});
+		copy.write(1, deluge::project::kUnrecorded).cables.push_back(DocCable{.depth = {7}, .polarity = 0});
 		expect(params.find(1)->cables.size()).to_equal(std::size_t{0});
 		expect(copy.find(1)->cables).to_equal(std::vector{DocCable{.depth = {7}, .polarity = 0}});
 	});
@@ -37,8 +38,8 @@ describe clip_params_spec_body("a song's clip params", ${
 		const LaneWriteScope scope{LaneWrite::Load};
 		ClipParams a;
 		ClipParams b;
-		a.write(1).cables.push_back(DocCable{.depth = {7}, .polarity = 0});
-		b.write(1).cables.push_back(DocCable{.depth = {7}, .polarity = 0});
+		a.write(1, deluge::project::kUnrecorded).cables.push_back(DocCable{.depth = {7}, .polarity = 0});
+		b.write(1, deluge::project::kUnrecorded).cables.push_back(DocCable{.depth = {7}, .polarity = 0});
 		expect(a).to_equal(b);
 	});
 });

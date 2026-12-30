@@ -21,6 +21,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/baselines.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -35,6 +36,7 @@
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/codec.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
@@ -121,7 +123,7 @@ void resolveMacros(Arrangement& arrangement, const LegacyMacroTargets& legacy, :
 
 /// Makes the device list know every hosted device a section's launch command names, and records the reference as the
 /// list then holds it, as reading a device reference does.
-void registerSectionDevices(MappingTable& mappings) {
+void registerSectionDevices(MappingTable& mappings, const MappingTable::Noted& by) {
 	std::vector<Mapping> registered;
 	for (const Mapping& entry : mappings.entries()) {
 		const std::optional<MidiDeviceRef>& device = entry.source.device;
@@ -142,7 +144,7 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 	// A section holds one command, so learning one in place of another keeps its place in the table.
 	for (Mapping& entry : registered) {
-		mappings.learn(std::move(entry));
+		mappings.learn(std::move(entry), by);
 	}
 }
 
@@ -154,7 +156,8 @@ bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value&
 		return false;
 	}
 	const std::string* earliest = deluge::serialization::text_of(songNode.find("earliestCompatibleFirmware"));
-	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
+	return earliest != nullptr
+	       && serialization::version::FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
 }
 
 } // namespace
@@ -194,7 +197,8 @@ Error loadSong(::Song& song, Deserializer& in) {
 	if (const deluge::serialization::Value* reverb = songNode->find("reverb")) {
 		(void)decode(*reverb, settings.reverb, context);
 	}
-	*song.project.settings.write() = std::move(settings);
+	*song.project.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(song.project)) =
+	    std::move(settings);
 	for (Section& section : song.project.arrangement.sections) {
 		section = Section{};
 	}
@@ -204,7 +208,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	song.project.mappings = MappingTable{};
 	LegacyMacroTargets legacy;
 	(void)decode(*songNode, song.project.arrangement, song.project.mappings, &legacy);
-	registerSectionDevices(song.project.mappings);
+	registerSectionDevices(song.project.mappings, deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 
 	// A song saving param layers holds each track's baselines and each lane as its offset from them
 	std::optional<LayeredRead> layers;
@@ -244,20 +248,20 @@ Error loadSong(::Song& song, Deserializer& in) {
 		if (absolute) {
 			// A baseline #5425's tables leave out is the first bound set's value (a route or CC a table it holds
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
-			project::take_baselines(song.project, named, depthOfCableWord, ownerNamesParam);
+			project::take_baselines(song.project, named, depthOfCableWord, ownerNamesParam, deluge::edits::recorder());
 		}
 		song.takeSongBaselines();
 		if (!lackingRoutesFollow) {
-			project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
+			project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf, deluge::edits::recorder());
 		}
 		deluge::model::follow_all_baselines(song);
 		return Error::NONE;
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
-	project::take_baselines(song.project, {}, depthOfCableWord, ownerNamesParam);
+	project::take_baselines(song.project, {}, depthOfCableWord, ownerNamesParam, deluge::edits::recorder());
 	song.takeSongBaselines();
-	project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
+	project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf, deluge::edits::recorder());
 	deluge::model::follow_all_baselines(song);
 	return Error::NONE;
 }

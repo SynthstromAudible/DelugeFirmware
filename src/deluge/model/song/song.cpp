@@ -55,6 +55,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/chain_params.h"
@@ -87,6 +88,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
+#include "model/song/settings_publication.h"
 #include "model/song/track_reconciler.h"
 #include "model/song/track_state.h"
 #include "model/timeline_counter.h"
@@ -162,6 +164,7 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
+#include "util/render_model_writes.h"
 
 #include <cstring>
 #include <etl/string.h>
@@ -264,7 +267,7 @@ namespace {
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
 	auto& song = *static_cast<Song*>(context);
-	for (Output* const first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (Output* const first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;
@@ -293,7 +296,8 @@ Song::Song() {
 	arrangementClipsMayLackInstances = false;
 	colourSeed_ = deluge::initial_colour_seed();
 	{
-		const deluge::project::RecordWriter<deluge::project::SongSettings> settings = project.settings.write();
+		const deluge::project::RecordWriter<deluge::project::SongSettings> settings =
+		    project.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(project));
 		settings->clock_scale = FlashStorage::defaultMagnitude;
 		settings->sync_scaling = {};
 		settings->disabled_scales = FlashStorage::defaultDisabledScales;
@@ -432,7 +436,7 @@ Song::~Song() {
 	// Free all ParamManagers which are backed up
 	deleteAllBackedUpParamManagers();
 
-	deleteAllOutputs(&live.media.first_output);
+	deleteAllOutputs(live.media.first_output.link());
 	live.parked.let_go_all(*this);
 }
 
@@ -451,6 +455,7 @@ Song::~Song() {
 #include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/param_layers.h"
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
@@ -504,7 +509,7 @@ void Song::bindSongParamStore() {
 
 void Song::takeSongBaselines() {
 	bindSongParamStore();
-	deluge::project::take_song_baselines(project);
+	deluge::project::take_song_baselines(project, deluge::edits::recorder());
 	UnpatchedParamSet& set = *paramManager.getUnpatchedParamSet();
 	set.setBaselineOwner(&project, deluge::project::OwnerId::song());
 	deluge::modulation::markLanesChanged(set);
@@ -957,7 +962,23 @@ bool Song::areAllClipsInSectionPlaying(int32_t section) {
 	return true;
 }
 
+const deluge::project::SongSettings& Song::settings() const {
+	if (deluge::note_settings_record_read()) [[unlikely]] {
+		return deluge::model::played_settings_record(*this);
+	}
+	return *project.settings.get();
+}
+
+const deluge::project::SongSettings& Song::settings_as_played() const {
+	return deluge::memory::onRenderTier() ? deluge::model::played_settings_record(*this) : *project.settings.get();
+}
+
 uint32_t Song::getInputTickScale() {
+	if (deluge::memory::onRenderTier()) {
+		if (const deluge::model::SettingsPart* part = deluge::model::played_settings(*this); part != nullptr) {
+			return part->input_tick_scale;
+		}
+	}
 	if (!live.sync_scaling_clip) {
 		return 3;
 	}
@@ -966,6 +987,15 @@ uint32_t Song::getInputTickScale() {
 		inputTickScale >>= 1;
 	}
 	return inputTickScale;
+}
+
+std::optional<uint32_t> Song::sync_scaling_clip_id() const {
+	if (deluge::memory::onRenderTier()) {
+		if (const deluge::model::SettingsPart* part = deluge::model::played_settings(*this); part != nullptr) {
+			return part->sync_clip_id;
+		}
+	}
+	return live.sync_scaling_clip != nullptr ? std::optional<uint32_t>{live.sync_scaling_clip->id()} : std::nullopt;
 }
 
 Clip* Song::getSyncScalingClip() {
@@ -1070,8 +1100,9 @@ void Song::writeSettings(const deluge::project::SongSettings& after) {
 	if (after == settings()) {
 		return;
 	}
+	deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::SongSettingsRecord);
 	const deluge::project::Shared<deluge::project::SongSettings> before = project.settings.version();
-	*project.settings.write() = after;
+	*project.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(project)) = after;
 	deluge::bridge::project_song_settings(*this, *before);
 }
 
@@ -1576,7 +1607,7 @@ void Song::removeDocDrum(Drum* drum) {
 		if (drum->type == DrumType::SOUND) {
 			static_cast<SoundDrum*>(drum)->unbindSlot(); // it plays its record's state, which this removes
 		}
-		project.drum_structure.remove(*drum->id());
+		project.drum_structure.remove(*drum->id(), deluge::edits::sink<deluge::project::DrumRecords>(project));
 		deluge::bridge::forgetDrumMappings(*this, *drum->id());
 	}
 }
@@ -1684,7 +1715,7 @@ void Song::removeDocOutput(Output* output) {
 		else if (const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainOwnerOf(*output)) {
 			deluge::model::unbindChain(*owner); // a kit or an audio track plays its chain record, which goes now
 		}
-		project.output_structure.remove(*output->id());
+		project.output_structure.remove(*output->id(), deluge::edits::sink<deluge::project::OutputRecords>(project));
 		deluge::bridge::forgetOutputMappings(*this, *output->id());
 		if (output->type == OutputType::KIT) { // a kit's rows go with it, their records too
 			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
@@ -1951,7 +1982,8 @@ unknownTag:
 
 			else if (!strcmp(tagName, "activeModFunction")) {
 				// The record keeps what the song says; the knobs use it capped at the board's last section.
-				project.settings.write()->mod_knob_mode = static_cast<uint8_t>(reader.readTagOrAttributeValueInt());
+				project.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(project))
+				    ->mod_knob_mode = static_cast<uint8_t>(reader.readTagOrAttributeValueInt());
 				reader.exitTag("activeModFunction");
 			}
 
@@ -2032,7 +2064,7 @@ unknownTag:
 
 			else if (!strcmp(tagName, "instruments")) {
 				reader.match('[');
-				Output** lastPointer = &live.media.first_output;
+				Output** lastPointer = live.media.first_output.link();
 				while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) {
 
 					void* memory;
@@ -2269,7 +2301,8 @@ loadOutput:
 				// docForParam/save read the same nodes). The tree store is seeded from what the file read into the
 				// engine set. Clips always have a durable id (ctor-minted), so relocate keyed by it.
 				if (std::optional<uint32_t> id = thisClip->id()) {
-					deluge::project::DocParamManager& mgr = project.clip_params.write(*id);
+					deluge::project::DocParamManager& mgr =
+					    project.clip_params.write(*id, deluge::edits::sink<deluge::project::ClipParamRecords>(project));
 					relocateParamStoreToTree(unpatched, mgr,
 					                         {.model = &project, .owner = deluge::project::ClipId{*id}});
 				}
@@ -2296,7 +2329,8 @@ loadOutput:
 					relocate = true;
 				}
 				if (relocate) {
-					deluge::project::DocParamManager& mgr = project.backed_params.write(instrOwner, clipKey);
+					deluge::project::DocParamManager& mgr = project.backed_params.write(
+					    instrOwner, clipKey, deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 					const deluge::bridge::ParamStoreHandle handle{
 					    .model = &project,
 					    .owner = deluge::project::BackedParamKey{.owner = instrOwner, .clip_id = clipKey}};
@@ -2336,7 +2370,8 @@ loadOutput:
 								continue;
 							}
 							deluge::project::OwnerId drumOwner = deluge::project::OwnerId::drum(*drumId);
-							deluge::project::DocParamManager& dmgr = project.backed_params.write(drumOwner, clipKey);
+							deluge::project::DocParamManager& dmgr = project.backed_params.write(
+							    drumOwner, clipKey, deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 							const deluge::bridge::ParamStoreHandle drumHandle{
 							    .model = &project,
 							    .owner = deluge::project::BackedParamKey{.owner = drumOwner, .clip_id = clipKey}};
@@ -2531,7 +2566,8 @@ loadOutput:
 						MIDIParamCollection* midi = thisClip->paramManager.getMIDIParamCollection();
 						// Clips always have a durable id (ctor-minted), so relocate keyed by it.
 						if (std::optional<uint32_t> id = thisClip->id()) {
-							deluge::project::DocParamManager& mgr = project.clip_params.write(*id);
+							deluge::project::DocParamManager& mgr = project.clip_params.write(
+							    *id, deluge::edits::sink<deluge::project::ClipParamRecords>(project));
 							mgr.midi_params = deluge::bridge::toDocMidiParams(*midi);
 							// A pre-V2.0 file's CCs interpolated: made good in the model, before the collection reads
 							// it
@@ -2869,7 +2905,7 @@ void Song::setSwingAmount(int8_t amount) {
 }
 
 bool Song::hasAnySwing() {
-	return settings().groove.hasSwing();
+	return settings_as_played().groove.hasSwing(); // the render's tick asks
 }
 
 void Song::resyncLFOs(bool reset_state) {
@@ -3511,7 +3547,7 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	delugeDealloc(toDealloc);
 
 	if (treeParamId.has_value()) {
-		project.clip_params.remove(*treeParamId);
+		project.clip_params.remove(*treeParamId, deluge::edits::sink<deluge::project::ClipParamRecords>(project));
 	}
 }
 
@@ -3622,7 +3658,7 @@ void Song::addOutput(Output* output, bool atStart) {
 
 	if (readingFromFile_) {
 		// The read lists its outputs as its file names them: its records' tracks are seeded from the list at its end
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		if (!atStart) {
 			while (*prevPointer) {
 				prevPointer = &(*prevPointer)->next;
@@ -3648,10 +3684,14 @@ void Song::addOutput(Output* output, bool atStart) {
 			const deluge::project::TrackId id{*output->id()};
 			const std::size_t place = atStart ? 0 : topology.track_count();
 			if (topology.track(id) != nullptr) {
-				topology.move_track(id, place); // a track an edit made ahead of its output (writes::swap)
+				topology.move_track(id, place,
+				                    deluge::edits::sink<deluge::project::TrackOrderRecord>(
+				                        project)); // a track an edit made ahead of its output (writes::swap)
 			}
 			else {
-				(void)topology.add_track(deluge::bridge::track_of(*output), place);
+				(void)topology.add_track(deluge::bridge::track_of(*output), place,
+				                         deluge::edits::sink<deluge::project::TrackRecords>(project),
+				                         deluge::edits::sink<deluge::project::TrackOrderRecord>(project));
 			}
 		}
 		deluge::model::reconcile_tracks(*this);
@@ -3700,7 +3740,7 @@ int32_t Song::removeOutputFromMainList(
 	// Remove the Output from the main list
 	Output** prevPointer;
 	int32_t outputIndex = 0;
-	for (prevPointer = &live.media.first_output; *prevPointer != output; prevPointer = &(*prevPointer)->next) {
+	for (prevPointer = live.media.first_output.link(); *prevPointer != output; prevPointer = &(*prevPointer)->next) {
 		if (*prevPointer == nullptr) {
 			return -1; // Shouldn't be necessary, but better to safeguard
 		}
@@ -3732,12 +3772,13 @@ int32_t Song::removeOutputFromMainList(
 		{
 			const deluge::project::DefaultWriteScope record_scope{
 			    deluge::project::LaneWrite::Load}; // the track the list follows; the step that removes it holds it
-			project.topology.remove_track(*track);
+			project.topology.remove_track(*track, deluge::edits::sink<deluge::project::TrackRecords>(project),
+			                              deluge::edits::sink<deluge::project::TrackOrderRecord>(project));
 		}
 		deluge::model::reconcile_tracks(*this);
 		(void)live.parked.unpark(*this, *output);
 		// The walk below goes on from the place the output left
-		prevPointer = &live.media.first_output;
+		prevPointer = live.media.first_output.link();
 		for (int32_t i = 0; i < outputIndex && *prevPointer != nullptr; ++i) {
 			prevPointer = &(*prevPointer)->next;
 		}
@@ -3790,14 +3831,15 @@ void Song::moveOutput(Output* output, int32_t direction) {
 			{
 				const deluge::project::DefaultWriteScope record_scope{
 				    deluge::project::LaneWrite::Load}; // the order the list follows; the step that moves it holds it
-				topology.move_track(id, static_cast<std::size_t>(std::max<std::ptrdiff_t>(place, 0)));
+				topology.move_track(id, static_cast<std::size_t>(std::max<std::ptrdiff_t>(place, 0)),
+				                    deluge::edits::sink<deluge::project::TrackOrderRecord>(project));
 			}
 			deluge::model::reconcile_tracks(*this);
 			return;
 		}
 	}
 	if (direction >= 0) {
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		while (*prevPointer != output) {
 			prevPointer = &((*prevPointer)->next);
 		}
@@ -3809,7 +3851,7 @@ void Song::moveOutput(Output* output, int32_t direction) {
 		higher->next = output;
 	}
 	else {
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		while ((*prevPointer)->next != output) {
 			prevPointer = &((*prevPointer)->next);
 		}
@@ -3859,19 +3901,24 @@ void Song::followReplacement(Output& old, Output& replacement, int32_t place) {
 	deluge::project::Topology& topology = project.topology;
 	const deluge::project::TrackId id{*replacement.id()};
 	if (old.id() && old.id() != replacement.id()) {
-		topology.remove_track(deluge::project::TrackId{*old.id()});
+		topology.remove_track(deluge::project::TrackId{*old.id()},
+		                      deluge::edits::sink<deluge::project::TrackRecords>(project),
+		                      deluge::edits::sink<deluge::project::TrackOrderRecord>(project));
 	}
 	if (const deluge::project::Track* made = topology.track(id); made != nullptr) {
 		// Made by the instances' swap, with no device yet: it takes the replacement's, in the step that replaces
 		if (deluge::project::Device device = deluge::bridge::track_of(replacement).device; made->device != device) {
-			if (auto written = topology.write_track(id)) {
+			if (auto written = topology.write_track(id, deluge::edits::sink<deluge::project::TrackRecords>(project))) {
 				(*written)->device = std::move(device);
 			}
 		}
-		topology.move_track(id, static_cast<std::size_t>(place));
+		topology.move_track(id, static_cast<std::size_t>(place),
+		                    deluge::edits::sink<deluge::project::TrackOrderRecord>(project));
 	}
 	else {
-		(void)topology.add_track(deluge::bridge::track_of(replacement), static_cast<std::size_t>(place));
+		(void)topology.add_track(deluge::bridge::track_of(replacement), static_cast<std::size_t>(place),
+		                         deluge::edits::sink<deluge::project::TrackRecords>(project),
+		                         deluge::edits::sink<deluge::project::TrackOrderRecord>(project));
 	}
 }
 
@@ -6210,8 +6257,10 @@ AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copy
 	auto* newClip = new (clipMemory) AudioClip(*this);
 	newClip->cloneFrom(&oldClip);
 	if (copyMute) {
-		deluge::bridge::applyPendingMappingOps(*this);                // the render's writes land first
-		project.mappings.copy_clip_mute(oldClip.id(), newClip->id()); // the mute command it took
+		deluge::bridge::applyPendingMappingOps(*this); // the render's writes land first
+		project.mappings.copy_clip_mute(
+		    oldClip.id(), newClip->id(),
+		    deluge::edits::sink<deluge::project::MappingRecords>(project)); // the mute command it took
 		deluge::markMappingIndexStale();
 	}
 	newClip->setColourOffset(new_clip_colour(*this, *newClip));

@@ -7,6 +7,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/instrument/instrument.h"
@@ -19,7 +20,6 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "project/param_address.h"
-#include "project/version_capture.h"
 #include "util/container/ordered_pos_vector.h"
 import std.compat;
 
@@ -30,7 +30,7 @@ uint64_t SetEuclideanEvents::merge_scope() const noexcept {
 }
 
 std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
 	if (!target) {
 		return std::unexpected(Error::BUG);

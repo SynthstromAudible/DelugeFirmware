@@ -91,6 +91,7 @@
 #include "model/edits/square.h"
 #include "model/edits/take_facts.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/song_stutter.h"
@@ -146,6 +147,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/param_reads.h"
+#include "processing/players/played_row.h"
 #include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
@@ -232,6 +234,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "plugin/types/param_mapping.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
 #include "project/fx_chain.h"
@@ -575,7 +578,7 @@ void laneAgreementTarget(Song* song) {
 		if (!address) {
 			return;
 		}
-		deluge::project::DocAutoParam* resolved = song->project.resolveParam(*address);
+		deluge::project::DocAutoParam* resolved = song->project.resolve_param(*address, deluge::edits::recorder());
 		if (resolved == nullptr) {
 			return;
 		}
@@ -1435,7 +1438,8 @@ void scriptEditUndoRedo(const char* label, Song* song, ModelStackWithAutoParam* 
 	if (!addr) {
 		return;
 	}
-	check(song->project.resolveParam(*addr) == msap->doc(), "resolveParam(addr) == doc() (addressed path is live)");
+	check(song->project.resolve_param(*addr, deluge::edits::recorder()) == msap->doc(),
+	      "resolve_param(addr, deluge::edits::recorder()) == doc() (addressed path is live)");
 
 	Snapshot pre = snapshotOf(msap);
 	int32_t newValue = deluge::players::shownValue(*msap) + 12345678; // guaranteed != current
@@ -8193,9 +8197,9 @@ void expressionReactsOnceTarget(Song* song) {
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
 			continue; // an unautomated lane: one edit is one value change
 		}
-		synth.clip_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
-		synth.clip_player().bind(clip); // a set created by the stack above joins the clip's player
-		check(lane->paramCollection->binding() == &synth.clip_player(),
+		synth.active_sets().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.active_sets().bind(clip); // a set created by the stack above joins the clip's player
+		check(lane->paramCollection->binding() == &synth.active_sets(),
 		      "expression-reacts-once: the clip's expression plays from its instrument");
 		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
 		if (!address) {
@@ -8238,9 +8242,9 @@ void releaseCancelsOnceTarget(Song* song) {
 			continue;
 		}
 		ExpressionParamSet& set = *row.paramManager.getExpressionParamSet();
-		synth.clip_player().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
-		synth.clip_player().bind(clip);
-		check(set.binding() == &synth.clip_player(), "release-cancels-once: the row plays from its instrument");
+		synth.active_sets().reserve_rows(static_cast<int32_t>(std::ssize(clip->noteRows)));
+		synth.active_sets().bind(clip);
+		check(set.binding() == &synth.active_sets(), "release-cancels-once: the row plays from its instrument");
 		players::postPlayed(set, 1, players::PlayerCommand::Kind::OVERRIDE, 0x10000000, 0x1000);
 		check(set.binding()->overriding(set, 1), "release-cancels-once: the note-on overrides the row's lane");
 		set.cancelAllOverriding(); // the release
@@ -8269,7 +8273,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 		if (std::ssize(clip->noteRows) < 2) {
 			continue;
 		}
-		players::ClipPlayer& player = synth.clip_player();
+		players::ActiveClipSets& player = synth.active_sets();
 		const auto owner_of_set = [&](const ParamCollection* set) -> const NoteRow* {
 			for (const NoteRow& row : clip->noteRows) {
 				if (const_cast<NoteRow&>(row).paramManager.getExpressionParamSet() == set) {
@@ -8366,7 +8370,7 @@ void expressionRoomTarget(Song* song) {
 		if (clip->noteRows.empty()) {
 			continue;
 		}
-		players::ClipPlayer& player = synth.clip_player();
+		players::ActiveClipSets& player = synth.active_sets();
 		const auto block = [&] {
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -8436,7 +8440,7 @@ void midiClipCCsTarget(Song* song) {
 			continue;
 		}
 		block();
-		check(ccs->binding() == &midi.clip_player() && midi.clip_player().played(*ccs, 74).has_value(),
+		check(ccs->binding() == &midi.active_sets() && midi.active_sets().played(*ccs, 74).has_value(),
 		      "midi-clip-ccs: a CC lane made while playing plays from its instrument");
 		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
 		if (!address || !lane->laneView().empty()) {
@@ -8457,7 +8461,7 @@ void midiClipCCsTarget(Song* song) {
 		block();
 		{
 			AudioExcludedSection section;
-			midi.clip_player().unbind();
+			midi.active_sets().unbind();
 		}
 		ccs->noteSetChanged();
 		block();
@@ -8539,7 +8543,7 @@ void unplayedReactionsTarget(Song* song) {
 		block();
 		{
 			AudioExcludedSection section;
-			midi.clip_player().unbind();
+			midi.active_sets().unbind();
 		}
 		const int32_t before = players::shownValue(*lane);
 		const bool muted = output->mutedInArrangementMode;
@@ -9278,7 +9282,7 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		}
 		{
 			AudioExcludedSection section;
-			midi.clip_player().unbind();
+			midi.active_sets().unbind();
 		}
 		const int32_t original = players::shownValue(*lane);
 		const int32_t value = original ^ 0x20000000;
@@ -9294,12 +9298,12 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		check(base_of(*lane) == value, "cc-bind-takes-model-base: the edit wrote the lane's base");
 		ccs->noteSetChanged();
 		block();
-		check(midi.clip_player().played(*ccs, 74) == std::optional<int32_t>{value},
+		check(midi.active_sets().played(*ccs, 74) == std::optional<int32_t>{value},
 		      "cc-bind-takes-model-base: the bound CC lane plays the model's base");
 		// Undone with nothing playing the set (Review Focus 2): it shows the restored model value
 		{
 			AudioExcludedSection section;
-			midi.clip_player().unbind();
+			midi.active_sets().unbind();
 		}
 		const uint32_t sentBeforeUndo = players::reactionCounts().cc_send;
 		check(actionLogger.revert(BEFORE, false, false), "undo-unplayed-shows-model: the edit undoes");
@@ -9731,15 +9735,15 @@ void drumRowsTarget(Song* song) {
 			continue;
 		}
 		(void)row->paramManager.ensureExpressionParamSetExists(true);
-		kit.clip_player().reserve_rows(2 * static_cast<int32_t>(std::ssize(clip->noteRows)));
+		kit.active_sets().reserve_rows(2 * static_cast<int32_t>(std::ssize(clip->noteRows)));
 		block();
 		const auto paired = [&](NoteRow& r, const char* what) {
-			check(r.paramManager.getArpParamSet()->binding() == &kit.clip_player()
-			          && r.paramManager.getExpressionParamSet()->binding() == &kit.clip_player(),
+			check(r.paramManager.getArpParamSet()->binding() == &kit.active_sets()
+			          && r.paramManager.getExpressionParamSet()->binding() == &kit.active_sets(),
 			      what);
 		};
 		paired(*row, "drum-rows: a MIDI or gate drum row's arp and expression play from the kit");
-		check(kit.clip_player().row_arp_values(*row).has_value(), "drum-rows: the kit's arpeggiator reads the player");
+		check(kit.active_sets().row_arp_values(*row).has_value(), "drum-rows: the kit's arpeggiator reads the player");
 
 		// The row loses its drum and gets it back: each step announced, the row's sets played again
 		deluge::edits::Context ctx{*song, song->project};
@@ -10101,7 +10105,7 @@ void everyRowPlaysFromPlayerTarget(Song* song) {
 			continue;
 		}
 		auto* clip = static_cast<InstrumentClip*>(candidate);
-		players::ClipPlayer& player = static_cast<Instrument*>(clip->output)->clip_player();
+		players::ActiveClipSets& player = static_cast<Instrument*>(clip->output)->active_sets();
 		const auto block = [&] {
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -10150,7 +10154,7 @@ void everyKitRowPlaysFromPlayerTarget(Song* song) {
 			continue;
 		}
 		auto* clip = static_cast<InstrumentClip*>(candidate);
-		players::ClipPlayer& player = static_cast<Instrument*>(clip->output)->clip_player();
+		players::ActiveClipSets& player = static_cast<Instrument*>(clip->output)->active_sets();
 		const auto block = [&] {
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -10204,9 +10208,9 @@ void inactiveRowBindsNothingTarget(Song* song) {
 			alignas(ModelStackWithNoteRow) char mem[MODEL_STACK_MAX_SIZE]{};
 			ModelStackWithNoteRow* ms =
 			    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(&row, i), &row);
-			PendingNoteOnList pending{};
+			players::PendingNoteOnList pending{};
 			const uint32_t before = players::playerDemandBinds;
-			(void)row.processCurrentPos(ms, 0, &pending);
+			(void)clip->player().play_row(*ms, row, 0, pending);
 			check(players::playerDemandBinds == before,
 			      "inactive-row-binds-nothing: a row of an inactive clip binds nothing");
 			return;
@@ -11301,7 +11305,8 @@ void buildFromModelTarget(Song* song) {
 		check(same_picture(mains_picture(copied, false), mains_picture(clip->paramManager, false)),
 		      "copy-lanes: the copy's manager has the source's values");
 		copied.destructAndForgetParamCollections();
-		song->project.backed_params.remove(spare.owner, spare.clip_id);
+		song->project.backed_params.remove(spare.owner, spare.clip_id,
+		                                   deluge::edits::sink<deluge::project::BackedParamRecords>(song->project));
 		std::fprintf(io.out, "# target copy-lanes\n");
 		break;
 	}
@@ -12128,7 +12133,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 					continue;
 				}
 				std::optional<deluge::project::ParamAddress> pa = deluge::edits::addressFor(*pmsap);
-				if (pa.has_value() && song->project.resolveParam(*pa) != nullptr) {
+				if (pa.has_value() && song->project.resolve_param(*pa, deluge::edits::recorder()) != nullptr) {
 					chosenPid = pid;
 				}
 			}

@@ -65,8 +65,8 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Records of shared parts.** An output's record and a topology track are made of parts (`Part`, `PartArray`,
       `parts()`): a write copies the record and the part it changes, sharing the rest with the version a step holds.
     - **A step holds the versions either side.** An edit that says so (`ReversibleEdit::versioned()`) runs inside a
-      capture frame (`VersionCapture`), which notes each owner record (an output, an owner's baselines, a track) the
-      first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
+      transaction (`project::Transaction`), which notes each owner record (an output, an owner's baselines, a track)
+      the first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
       version before and after (`RecordPairs`), folded into the step's newest pairs. A recording's take and the
       render's instance commit synthesize their track pairs at the commit. Folding keeps the oldest before and the
       newest after, so a write no step recorded that lands between two folded edits of one step goes back with the
@@ -89,15 +89,25 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Stores by traits.** Each store the capture notes is a traits struct (`capture_store`: its key, its record, how
       to note, read and restore it), listed once in `CapturedStores`: an output's record, an owner's baselines, a
       topology track, a kit row's drum (with its instrument slot, in parts as an output's), the master effects chain
-      and the mapping table. `CapturedVersions`, `VersionCapture`, `RecordStates` and `RecordPairs` walk the list, so
+      and the mapping table. `CapturedVersions`, `Transaction`, `RecordStates` and `RecordPairs` walk the list, so
       a store joins by one traits struct and one entry. The engine's follow of a restored record is a second traits
       struct on the `src/deluge` side (`Follow<S>`): a drum re-projects its sound and slot (rebuilding its ranges only
       when they changed, with its samples loaded), the master chain its effects, the mapping table its non-knob
       targets.
+    - **A step's pairs come from its transaction (P5-5 F1).** A `project::Transaction` over one model notes the
+      version each record held before the transaction's first write of it; its pairs are what the step folds in. A
+      writer reaches it through the `project::Recorder` it is passed (`recorder.h`): every write of a captured record
+      takes the recorder or its store's sink (`Recorder::sink<S>(model)`), and `kUnrecorded` is the explicit word for a write no
+      transaction notes (a load, a fresh seed, the project specs' tables). Nothing on the render tier notes a
+      write: the render has no transaction, so it cannot record. The interaction tier's writers that have no transaction to
+      hand (the engine's projection writers, deep in `src/deluge`) take `edits::recorder()` and `edits::sink<S>(model)`
+      (`model/edits/write_recorder.h`), which read the slot an apply opens (`edits::RecordInto`, `RecordNothing`,
+      the shields, `model/edits/recording.h`): one per tier, empty on the render. The slot is the way to a
+      transaction for code not yet passed one, and goes as those writers take it as an argument.
     - **Records by address.** An effects binding finds its chain's record at each read (`EffectsBinding::Source`), so
       no engine object holds a pointer into a record a restore replaces.
     - **Recorded where an Edit is applied.** `edits::apply(ctx, edit, StepOpening)` opens or joins the step, runs any
-      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs: whether an edit
+      plain forward `Edit` in a transaction under `LaneWrite::Edit`, and records the transaction's pairs: whether an edit
       is undoable is the caller's choice of opening, and no Edit class changes for it. A plain `Edit`'s step opens
       after it is applied, and only when it changed a record a step holds: a write that changed nothing, or only what
       no step holds yet (a song, clip or note row setting), opens none and keeps what there is to redo. A run
@@ -208,6 +218,30 @@ events become writes to the note records, and an undo applies a transaction's in
       swaps a version in whole, and the render hears it with the next batch. An operation's topology snapshot and
       track table ride in the same batch (P5-5 plan B-iii-b-ii-b-i): a restore that adds or removes a track is heard
       whole, with its rows, from the block that takes the batch.
+    - **Published settings (P5-5 plan W5).** The render reads the song's settings only as the pass's batch published
+      them (`model/song/settings_publication.h`: the record's version, the input tick scale, the sync clip, the reverb
+      sidechain's sync type), so a settings write, its undo and its redo swap the record's version with the render
+      running (`ModelEdit::Settings`); the render hears it from the block that takes the batch. A render read of
+      `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
+    - **Row lists (P5-5 plan B-iii-b-ii-b-ii).** The render plays a melodic clip's rows through its row players, from
+      the published records alone, so an Edit or a restore that adds, drops or reorders a melodic clip's rows runs with
+      the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with the next batch. A kit's row
+      list, a take's and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
+      (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
+      stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
+    - **What a track plays, from its records (P5-5 plan W6a-i).** Every value the render plays from a MIDI, CV or
+      audio track and from a kit row (`model/topology/track_plays.h`: `OutputPlays`, `DrumPlays`) is built from the
+      records alone (`plays_from_records`): a MIDI track's channel and MPE settings, a CV track's modes
+      (`project::cv_play_modes`, the one rule the engine plays too), an audio track's input, mode and source, and a
+      kit row's channel, note and arp settings (`ArpSettings`, apart from what the arp generates). Every kit row's
+      record holds its arp: a decoded row's from its element (a new row's where it holds none), a row joining the song
+      seeded from the arp its type constructs (`Song::adoptDrum`). An audio track monitors its source while it records
+      it in a sampler or looper mode; the records say a source is monitored while any track does. A host audit
+      (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
+      passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
+      play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
+      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
+      moves it onto the records.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the

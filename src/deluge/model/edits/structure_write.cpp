@@ -21,15 +21,16 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
 
 import std.compat;
+import deluge.project.transaction;
 
 namespace deluge::edits {
 
@@ -44,25 +45,28 @@ Action* structure_step() {
 }
 
 Error in_structure_step(::Song& song, deluge::base::function_ref<StructureWrite()> write) {
-	if (project::kept_open<project::ParamLaneRecords>(song.project) && project::capture_detail::recorded_write()) {
+	if (const project::Transaction* open = recording_past_shields();
+	    open != nullptr && &open->model() == &song.project) {
 		StructureWrite done;
 		{
-			const project::NotedPastShields<project::ClipParamRecords, project::BackedParamRecords> managers{
-			    song.project};
+			const PastShields<project::ClipParamRecords, project::BackedParamRecords> managers;
 			done = write();
 		}
 		if (done.changed) {
-			(void)structure_step(); // the edit's frame folds into it where the edit opens no step of its own
+			(void)structure_step(); // the edit's transaction folds into it where the edit opens no step of its own
 		}
 		return done.error;
 	}
 	StructureWrite done;
 	project::CapturedVersions captured;
 	{
-		project::VersionCapture frame{song.project};
-		const project::LaneWriteScope scope{project::LaneWrite::Edit};
-		done = write();
-		captured = frame.take();
+		project::Transaction transaction{song.project};
+		{
+			const RecordInto recording = RecordInto::nested(transaction);
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			done = write();
+		}
+		captured = transaction.take();
 	}
 	if (captured.empty()) {
 		return done.error; // nothing changed: no step opens for it

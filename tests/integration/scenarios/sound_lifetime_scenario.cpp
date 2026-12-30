@@ -354,7 +354,7 @@ void deleteLeg() {
 		ModelStackWithNoteRow* modelStackWithNoteRow =
 		    (noteRow != nullptr) ? modelStack->addNoteRow(noteRowIndex, noteRow) : nullptr;
 		if (noteRow != nullptr) {
-			noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+			g_clip->player().stop_row(*modelStackWithNoteRow, *noteRow);
 		}
 		g_kit->renderingDrums.remove(g_drum);
 

@@ -9,11 +9,11 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/containers.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 
 import std.compat;
 

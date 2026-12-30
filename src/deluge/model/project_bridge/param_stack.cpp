@@ -50,7 +50,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
@@ -542,7 +542,7 @@ void bind_clip_player(::TimelineCounter* timeline) {
 		return;
 	}
 	auto* const instrument_clip = static_cast<::InstrumentClip*>(clip);
-	players::ClipPlayer& player = static_cast<::Instrument*>(clip->output)->clip_player();
+	players::ActiveClipSets& player = static_cast<::Instrument*>(clip->output)->active_sets();
 	if (player.clip() == instrument_clip) {
 		player.bind(instrument_clip);
 	}

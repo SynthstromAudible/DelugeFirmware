@@ -9,6 +9,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/song_codec.h"
+#include "project/unrecorded.h"
 #include "serialization/parse_xml.h"
 #include "serialization/write_json.h"
 #include "support/record_state.h"
@@ -99,7 +100,7 @@ describe equality_sabotage("the model-equality gate", ${
 	it("fails, naming the params, when that track's clipless set reads back moved from its starts", _ {
 		EqualityFaults faults;
 		faults.on_decoded = [](SongDocument& document) {
-			if (DocParamManager* set = document.backed_params.writable(OwnerId::instrument(3), std::nullopt)) {
+			if (DocParamManager* set = document.backed_params.writable(OwnerId::instrument(3), std::nullopt, deluge::project::kUnrecorded)) {
 				set->engine_params[0]->params[0].clip_offset += 1;
 			}
 		};

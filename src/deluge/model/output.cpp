@@ -19,6 +19,7 @@
 #include "model/channel/arrangement_take_length.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_held.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/topology_generation.h"
@@ -45,6 +46,7 @@
 #include "model/topology/track_table.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
@@ -64,7 +66,7 @@ const deluge::project::DocOutput* Output::doc() const {
 }
 
 deluge::project::RecordWriter<deluge::project::DocOutput> Output::writeDoc() {
-	return model_->output_structure.write(*id_);
+	return model_->output_structure.write(*id_, deluge::edits::sink<deluge::project::OutputRecords>(*model_));
 }
 
 Output::Output(OutputType newType) : type(newType) {

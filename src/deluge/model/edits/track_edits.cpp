@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -41,6 +42,7 @@
 #include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/capture_stores.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
@@ -57,7 +59,9 @@ std::expected<Inverse, Error> CreateTrack::apply(Context& ctx) {
 		model::RecordOperation operation{ctx.song}; // the list follows the track at its end, inside this Edit's frame
 		const auto count = static_cast<int32_t>(ctx.model.topology.track_count());
 		(void)ctx.model.topology.add_track(bridge::track_of(*output),
-		                                   static_cast<std::size_t>(std::clamp(place_, 0, count)));
+		                                   static_cast<std::size_t>(std::clamp(place_, 0, count)),
+		                                   deluge::edits::sink<deluge::project::TrackRecords>(ctx.model),
+		                                   deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 	}
 	ctx.song.adoptOutput(output); // its records, in this Edit's step
 	if (&ctx.song == currentSong) {
@@ -81,7 +85,8 @@ std::expected<Inverse, Error> DeleteTrack::apply(Context& ctx) {
 		writes::clear(ctx, *output);                // none of its instances plays a clip, so none is lost
 		ctx.song.clearRecordingFromReferencesTo(output); // their records, in this Edit's step
 		ctx.song.releaseFromList(*output, true);         // a kit's rows its own, read while its track is there
-		ctx.model.topology.remove_track(id_);
+		ctx.model.topology.remove_track(id_, deluge::edits::sink<deluge::project::TrackRecords>(ctx.model),
+		                                deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 	}
 	return Inverse{};
 }
@@ -98,7 +103,8 @@ std::expected<Inverse, Error> MoveTrack::apply(Context& ctx) {
 		return Inverse{}; // at the end of the order: nothing moves
 	}
 	model::RecordOperation operation{ctx.song}; // the list follows the order inside this Edit's frame
-	topology.move_track(track_, static_cast<std::size_t>(place));
+	topology.move_track(track_, static_cast<std::size_t>(place),
+	                    deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 	model::reconcile_tracks(ctx.song);
 	return Inverse{};
 }
@@ -247,7 +253,8 @@ std::expected<Inverse, Error> ClipLaunchHandOver::apply(Context& ctx) {
 	}
 	if (copy_mute_) {
 		(void)bridge::applyPendingMappingOps(ctx.song); // the render's writes land first
-		ctx.model.mappings.copy_clip_mute(std::to_underlying(from_), std::to_underlying(to_));
+		ctx.model.mappings.copy_clip_mute(std::to_underlying(from_), std::to_underlying(to_),
+		                                  deluge::edits::sink<deluge::project::MappingRecords>(ctx.model));
 		markMappingIndexStale();
 	}
 	(void)model::clip_writes::give_launch(ctx.song, to_, launch_);
