@@ -36,6 +36,30 @@ channel, and the interaction tier records it by id where no gesture holds a step
 **With notes as records (plan B), the history is a log of model-record transactions grouped by owner.** The channel's
 events become writes to the note records, and an undo applies a transaction's inverse writes.
 
+**The engine follows records through the song's change feed (P5-5 F2).** A transaction's record changes reach the
+engine as one `project::Change` (`change_feed.cppm`): the versions before and after of each store it wrote, and its
+`Cause`. The song's `ChangeFeed` (`SongLive::feed`) delivers a change to one follower per store, in store order, and
+skips a store the change did not write.
+- **Who delivers.**
+  - A committed write: `record_pairs()` and `follow_held_lanes()` as a step takes the transaction's pairs, and
+    `fold_into_newest` where no step opens (a preview), each with `Cause::Write`.
+  - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
+- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to
+  what a restore put back. Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy
+  itself, at the write. Each lane moves its own forward follow-ups onto the feed as it converts its writes (the
+  forward-mirror census), and `Cause` goes with the last one: then every change is followed the same way.
+- **Writes the feed does not see yet.** An apply with no step (no transaction), a recording's instance copy with no
+  RECORD step, a structure write with no structure step, and a take's made or dropped rows (erased from the pairs
+  before delivery). A lane moving a follow-up onto the feed adds the delivery there first.
+- **Two hooks stay immediate.** `drum_structure.by_id.on_written` (a drum write, restore or erase projects the drum)
+  and `on_rows_changed` (the row publication's marking) fire on every write, loads and unrecorded writes included.
+  The feed would delay them to the transaction's end and miss writes made in none. They retire when every drum write
+  and row write is transactional.
+- **What a step keeps alive.** A step's versions retain what they name in the song's `StoreRetains`
+  (`SongLive::retains`, `retains.cppm`): each drum a version names and each output of a track made or erased
+  (`project::StepRetain`, held by `RecordPairs`). A drum or an output stays while any retain is on it; the last
+  release calls the store's follower (`DrumHibernation`, `OutputPool`), which lets it go.
+
 ## Where it stands
 
 - **Done:**
