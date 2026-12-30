@@ -22,6 +22,7 @@
 #include "modulation/params/param_manager.h"
 #include "processing/engines/audio_engine.h"
 #include "util/comparison.h"
+#include "util/fixedpoint.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -197,7 +198,7 @@ void ModFXProcessor::processModFXBuffer(std::span<StereoSample> buffer, int32_t 
 		sample = stereo ? processOneModFXSample<modFXType, true>(sample, modFXDelayOffset, thisModFXDelayDepth,
 		                                                         feedback, lfo1, lfo2)
 		                : processOneModFXSample<modFXType, false>(sample, modFXDelayOffset, thisModFXDelayDepth,
-		                                                          feedback, lfo1, -lfo1);
+		                                                          feedback, lfo1, subtract_saturate(0, lfo1));
 	}
 }
 
@@ -214,7 +215,7 @@ std::pair<int32_t, int32_t> ModFXProcessor::processModLFOs(int32_t modFXRate, LF
 		lfo2 = modFXLFOStereo.render(1, modFXLFOWaveType, multiply_32x32_rshift32(modFXRate, width) << 1);
 	}
 	else {
-		lfo2 = -lfo1;
+		lfo2 = subtract_saturate(0, lfo1); // An LFO can be at the minimum, which has no opposite
 	}
 	return {lfo1, lfo2};
 }
