@@ -29,6 +29,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "storage/parameter_value_io.h"
 #include "storage/storage_manager.h"
+#include "util/db_shift.h"
 #include "util/functions.h"
 #include <algorithm>
 #include <array>
@@ -336,6 +337,20 @@ PLACE_SDRAM_TEXT void ModControllableAudio::scalePresetWarbleDepths(PatchSource 
 			knob = ClipParamValue::resolve(int64_t{knob} + rescaled.knobShift);
 		}
 	}
+	parameterBaselinesChanged();
+}
+
+PLACE_SDRAM_TEXT void ModControllableAudio::convertLegacyPresets(uint32_t /*tickInverse*/) {
+	if (presets_ == nullptr || (legacyConversions & kLegacyModFXLevel) == 0) {
+		return;
+	}
+	if (auto off = modFXOffParam(); off.has_value() && presets_->unpatched[*off] == -2147483648) {
+		return;
+	}
+	int32_t& volume = asSound() != nullptr ? presets_->patched[params::GLOBAL_VOLUME_POST_FX]
+	                                       : presets_->unpatched[params::UNPATCHED_VOLUME];
+	volume = shiftVolumeByDB(volume,
+	                         modfx::legacyLevelDB(modFXType_, presets_->unpatched[params::UNPATCHED_MOD_FX_FEEDBACK]));
 	parameterBaselinesChanged();
 }
 

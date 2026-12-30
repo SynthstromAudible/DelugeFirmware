@@ -18,6 +18,7 @@ instrument tests, by file:
 | `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
 | `warble_load_tests.cpp` | The version a warble LFO saves with, which warbles a file marks as saved before it, and the scaling of an old warble's cable depths |
+| `mod_fx_level_tests.cpp` | How loud each wet mod FX plays, the version a warble or dimension saves with, and the volume of an old one made up for on load: in the sound, its clips and presets, kits, audio tracks and the song; and of a song, a synth and a kit c1.3.0 saved itself (`old_files/`) |
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |

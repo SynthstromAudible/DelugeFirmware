@@ -489,7 +489,7 @@ PLACE_SDRAM_TEXT std::array<double, LFO_COUNT> Sound::legacyWarbleScales(std::sp
                                                                          uint32_t tickInverse) const {
 	std::array<double, LFO_COUNT> scales{};
 	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
-		if ((legacyWarbles & (1 << lfo)) == 0) {
+		if ((legacyConversions & (1 << lfo)) == 0) {
 			scales[lfo] = 1.0;
 			continue;
 		}
@@ -505,8 +505,8 @@ PLACE_SDRAM_TEXT std::array<double, LFO_COUNT> Sound::legacyWarbleScales(std::sp
 	return scales;
 }
 
-PLACE_SDRAM_TEXT void Sound::convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse,
-                                                  int32_t effectiveLength) {
+PLACE_SDRAM_TEXT void Sound::convertLegacyParams(ParamManager& paramManager, uint32_t tickInverse,
+                                                 int32_t effectiveLength) {
 	// All the scales before any scaling, which can move another LFO's rate knob. An automated rate counts at its value
 	// when loaded
 	std::array<int32_t, LFO_COUNT> rateKnobs{};
@@ -520,9 +520,10 @@ PLACE_SDRAM_TEXT void Sound::convertLegacyWarbles(ParamManager& paramManager, ui
 			                                                   effectiveLength);
 		}
 	}
+	ModControllableAudio::convertLegacyParams(paramManager, tickInverse, effectiveLength);
 }
 
-PLACE_SDRAM_TEXT void Sound::convertLegacyWarblePresets(uint32_t tickInverse) {
+PLACE_SDRAM_TEXT void Sound::convertLegacyPresets(uint32_t tickInverse) {
 	std::array<int32_t, LFO_COUNT> rateKnobs{};
 	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
 		rateKnobs[lfo] = getPresetValue(params::Kind::PATCHED, kLFOParams[lfo].rate);
@@ -533,15 +534,16 @@ PLACE_SDRAM_TEXT void Sound::convertLegacyWarblePresets(uint32_t tickInverse) {
 			scalePresetWarbleDepths(kLFOParams[lfo].source, scales[lfo]);
 		}
 	}
+	ModControllableAudio::convertLegacyPresets(tickInverse);
 }
 
 PLACE_SDRAM_TEXT void Sound::markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion) {
 	const uint8_t bit = 1 << lfoId;
 	if (lfoConfig[lfoId].waveType == LFOType::WARBLER && warbleVersion < kWarbleVersion) {
-		legacyWarbles |= bit;
+		legacyConversions |= bit;
 	}
 	else {
-		legacyWarbles &= ~bit;
+		legacyConversions &= ~bit;
 	}
 }
 
@@ -1001,8 +1003,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 	}
 
 	else if (!strcmp(tagName, "modFXType")) {
-		bool result =
-		    setModFXType(stringToFXType(reader.readTagOrAttributeValue())); // This might not work if not enough RAM
+		bool result = setModFXType(readModFXType(reader)); // This might not work if not enough RAM
 		if (!result) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 		}
@@ -1013,8 +1014,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 
 			if (!strcmp(tagName, "type")) {
-				bool result = setModFXType(
-				    stringToFXType(reader.readTagOrAttributeValue())); // This might not work if not enough RAM
+				bool result = setModFXType(readModFXType(reader)); // This might not work if not enough RAM
 				if (!result) {
 					display->displayError(Error::INSUFFICIENT_RAM);
 				}
