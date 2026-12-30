@@ -395,7 +395,8 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 			(void)decode_identity(*drum.node, drum.name, drumRecord);
 			keep_main_keys(*drum.node, MainKeyHome::Drum, drumRecord.extras.write());
 			// Every kit row has an arp, a new row's when its element holds none.
-			ArpRecord& arp_record = drumRecord.arp.write().emplace(new_arp_record(magnitude));
+			ArpRecord& arp_record =
+			    drumRecord.arp.write().emplace(new_arp_record(drumRecord.identity->drum_type, magnitude));
 			if (const Value* arp = drum.node->find("arpeggiator")) {
 				// A sound's element holds the arp's sync level relative to the song's tick magnitude.
 				decode(*arp, arp_record,

@@ -22,6 +22,7 @@
 #include "model/model_stack.h"
 #include "modulation/arpeggiator.h"
 #include "processing/engines/cv_engine.h"
+#include "project/drum_type.h"
 #include "project/lane_write_scope.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
@@ -32,7 +33,7 @@ import deluge.base.text.number_format;
 GateDrum::GateDrum() : NonAudioDrum(DrumType::GATE) {
 	// The gate channel default (2) is applied by adoptDrum when it binds the DocDrum — the ctor runs before the drum is
 	// bound, so it can't write the model here.
-	arpSettings.numOctaves = kGateRowArpOctaves;
+	arpSettings.numOctaves = deluge::project::kGateRowArpOctaves;
 }
 
 void GateDrum::noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t velocity, int16_t const* mpeValues,

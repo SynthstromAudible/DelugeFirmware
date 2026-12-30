@@ -26,4 +26,7 @@ enum class DrumType {
 	GATE,
 };
 
+/// The octaves a new gate row's arp plays: one, where every other arp starts at two.
+inline constexpr unsigned char kGateRowArpOctaves = 1;
+
 } // namespace deluge::project

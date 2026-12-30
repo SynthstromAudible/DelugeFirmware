@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "model/drum/drum.h"
-#include "model/drum/gate_drum.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
@@ -31,6 +30,7 @@
 #include "project/cv_mode.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/drum_type.h"
 
 import std.compat;
 
@@ -80,7 +80,7 @@ bool monitors(::Song& song, const ::Output& audio, const ::Output& output) {
 ArpeggiatorSettings new_row_arp(DrumType type) {
 	ArpeggiatorSettings arp{ArpeggiatorSettings::UndrawnPattern{}};
 	if (type == DrumType::GATE) {
-		arp.numOctaves = kGateRowArpOctaves;
+		arp.numOctaves = deluge::project::kGateRowArpOctaves;
 	}
 	return arp;
 }

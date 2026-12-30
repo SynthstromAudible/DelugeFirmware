@@ -10,6 +10,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/instrument/cv_instrument.h"
+#include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -28,6 +29,7 @@
 #include "project/captured_versions.h"
 #include "project/cv_mode.h"
 #include "project/doc_output.h"
+#include "project/drum_type.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
 #include "project/shared.h"
@@ -614,6 +616,54 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 				midi->writeDoc()->device.write().collapse_mpe = true; // the record alone, as an undo leaves it
 			}
 			expect(std::tuple{loaded, midi->collapsesMpe()}).to_equal(std::tuple{false, true});
+		}
+		deluge::test::make_current(before);
+	});
+
+	it("plays a decoded gate row's arp as a new one", _ {
+		Song* const before = currentSong;
+		Song* song = spec::load_song(R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion="c1.3.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" timerTickFraction="-1342177280" inputTickMagnitude="2">
+	<instruments>
+		<kit presetName="RSK" presetFolder="KITS" defaultVelocity="100" modFXType="none" lpfMode="24dB">
+			<soundSources>
+				<gateOutput name="RSG" id="1" channel="0" />
+			</soundSources>
+		</kit>
+	</instruments>
+	<sessionClips>
+		<instrumentClip instrumentPresetName="RSK" instrumentPresetFolder="KITS" isPlaying="1" length="1536" section="0">
+			<kitParams volume="0x00000000" />
+			<noteRows>
+				<noteRow drumId="1" noteDataWithSplitProb="0x0000000000000600404014000000" />
+			</noteRows>
+		</instrumentClip>
+	</sessionClips>
+</song>)");
+		Kit* kit = nullptr;
+		for (Output* output = song != nullptr ? song->live.media.first_output.head() : nullptr; output != nullptr;
+		     output = output->next) {
+			if (output->type == OutputType::KIT) {
+				kit = static_cast<Kit*>(output);
+			}
+		}
+		auto* clip = kit != nullptr ? static_cast<InstrumentClip*>(kit->getActiveClip()) : nullptr;
+		Drum* gate = clip != nullptr && std::ssize(clip->noteRows) == 1 ? clip->noteRows[0].drum : nullptr;
+		expect(gate).not_().to_be_null();
+		if (gate != nullptr) {
+			expect(gate->doc()).not_().to_be_null();
+		}
+		if (gate != nullptr && gate->doc() != nullptr) {
+			expect(gate->doc()->arp.value().has_value()).to_be_true();
+		}
+		if (gate != nullptr && gate->doc() != nullptr && gate->doc()->arp.value()) {
+			deluge::test::make_current(song);
+			pass(*song);
+			take(*song);
+			expect(std::tuple{int{gate->doc()->arp.value()->num_octaves}, int{gate->arpSettings.numOctaves},
+			                  deluge::model::audit_plays(*song).size()})
+			    .to_equal(std::tuple{int{deluge::project::kGateRowArpOctaves}, int{deluge::project::kGateRowArpOctaves},
+			                         std::size_t{0}});
 		}
 		deluge::test::make_current(before);
 	});
