@@ -575,9 +575,11 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		f.song->live.rows.settle(*f.song); // the render plays the rows as published
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		playbackHandler.recording = RecordingMode::NORMAL; // as a launch begins one: the song records
 		deluge::memory::noteRenderBlock(true);
 		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
 		deluge::memory::noteRenderBlock(false);
+		playbackHandler.recording = RecordingMode::OFF;
 		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *f.clip->getNoteRowForYNote(60)).ignore_note_ons_before()).to_equal(1U);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *f.clip->getNoteRowForYNote(64)).ignore_note_ons_before()).to_equal(1U);

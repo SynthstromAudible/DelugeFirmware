@@ -147,6 +147,11 @@ public:
 	///        original's does not carry it on.
 	void resume_row_from_clone(ModelStackWithNoteRow& original_stack, NoteRow* original_row,
 	                           ModelStackWithNoteRow& clone_stack, NoteRow& clone_row);
+	/// @brief [this the clone's player] As resume_row_from_clone(), for a melodic clone: its original's row at
+	///        @p clone_row's pitch, found from the original's published rows where the render plays it so (it reads
+	///        no row list it does not walk), else from the original's model rows.
+	void resume_row_from_clone_at_y(ModelStackWithTimelineCounter& original_stack, ModelStackWithNoteRow& clone_stack,
+	                                NoteRow& clone_row);
 	/// @brief [render] @p row, a recording's original's, resumes where it stands with no sound: a note under the play
 	///        position is taken to be sounding.
 	void silently_resume(ModelStackWithNoteRow& stack, NoteRow& row);

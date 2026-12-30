@@ -11,13 +11,16 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/row_mute.h"
+#include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/row_player.h"
+#include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "util/render_model_writes.h"
@@ -305,6 +308,76 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		static_cast<void>(end_pass(f));
 		start_window(f);
 		expect(notes_sent(64)).to_equal(NotesSent{.ons = 1, .offs = 1});
+	});
+
+	it("adds a row to a playing melodic clip without holding the render", ${
+		spec::SongFixture f = spec::make_midi_song();
+		settled(f);
+		const int32_t length = f.clip->loopLength();
+		const Playing playing{f};
+		play_until(40);
+		const uint32_t held = deluge_model_edits_held();
+		add_note(*row_of(f, *f.clip, 70), 24);
+		expect(deluge_model_edits_held() - held).to_equal(0u);
+		static_cast<void>(end_pass(f));
+		play_until(length + 30);
+		expect(note_ons_sent(70)).to_equal(1);
+	});
+
+	it("deletes a row from a playing melodic clip holding the render only for its stop", ${
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 70), 24);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		const uint32_t held = deluge_model_edits_held();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			int32_t index = 0;
+			static_cast<void>(f.clip->getNoteRowForYNote(70, &index));
+			f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), index);
+		}
+		expect(deluge_model_edits_held() - held).to_equal(0u);
+	});
+
+	it("binds no set of a row deleted before its clip's launch", ${
+		spec::SongFixture f = spec::make_synth_song();
+		for (const int32_t y : {60, 62}) {
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			static_cast<void>(row_of(f, *f.clip, y)->paramManager.getOrCreateExpressionParamSet());
+		}
+		settled(f);
+		deluge::players::ActiveClipSets& sets = static_cast<Instrument*>(f.clip->output)->active_sets();
+		const auto bound_on_render = [&] {
+			deluge::memory::noteRenderBlock(true);
+			sets.bind(f.clip);
+			const int32_t bound = sets.rows_bound();
+			deluge::memory::noteRenderBlock(false);
+			return bound;
+		};
+		const int32_t before = bound_on_render();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			int32_t index = 0;
+			static_cast<void>(f.clip->getNoteRowForYNote(62, &index));
+			f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), index);
+		}
+		expect(std::tuple{before, bound_on_render()}).to_equal(std::tuple{2, 1}); // before the batch dropping it
+	});
+
+	it("holds the render for a kit's row-list edit", ${
+		spec::SongFixture f = spec::make_kit_song();
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const uint32_t held = deluge_model_edits_held();
+		int32_t index = 0;
+		static_cast<void>(f.clip->createNewNoteRowForKit(stack, false, &index));
+		expect(deluge_model_edits_held() - held).to_equal(2u); // its insert, then its record's bind
 	});
 });
 // clang-format on

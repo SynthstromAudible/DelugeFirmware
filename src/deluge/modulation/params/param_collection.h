@@ -248,6 +248,23 @@ public:
 		binding_ = binding;
 		playedByPlayers_ = playedByPlayers_ || binding != nullptr;
 	}
+	/// @brief [render] Whether this collection's row has gone while a published row table may still name it: a bind
+	///        skips it, and its memory waits for a table that names it no longer (model::RowPublishing::retire_set).
+	[[nodiscard]] bool gone() const noexcept { return gone_.load(std::memory_order_acquire); }
+	/// @brief [interaction] A melodic row's set named by a row table its clip published: when its row goes, it is
+	///        retired, not freed at once (ParamManager).
+	void mark_row_tabled() noexcept { rowTabled_ = true; }
+	/// @return Whether a published row table may name this set.
+	[[nodiscard]] bool row_tabled() const noexcept { return rowTabled_; }
+	/// @brief [interaction], the render held off: this set's row has gone. Its player lets go of it first.
+	void mark_gone() noexcept;
+	/// @brief [interaction] Where a gone set waits in its song's publishing for the batch that lets it go
+	///        (model::RowPublishing::retire_set): linked through the set itself, so retiring one allocates nothing.
+	struct RetireLink {
+		ParamCollection* next{}; ///< the set retired before this one
+		uint32_t after{};        ///< the first batch (RowBatch::serial) whose take lets it go
+	};
+	[[nodiscard]] RetireLink& retire_link() noexcept { return retireLink_; }
 	/// @brief Cut the countdown to this collection's next event short, and its player's to the set it plays it in.
 	void scheduleNow();
 	/// @brief A player no longer plays this set, which it last played at @p pos of a loop @p length long: where a
@@ -309,6 +326,9 @@ private:
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};
 	bool playedByPlayers_{};
+	bool rowTabled_{};              ///< see row_tabled()
+	std::atomic<bool> gone_{false}; ///< see gone()
+	RetireLink retireLink_;         ///< see retire_link()
 	bool positioned_{};
 	int32_t lastPlayedPos_{};
 	int32_t lastPlayedLength_{2147483647};

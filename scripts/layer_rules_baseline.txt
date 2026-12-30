@@ -75,11 +75,13 @@ src/deluge/model/clip/clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/clip.h	interaction-model-stacks	34
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
 src/deluge/model/clip/clip_reconciler.cpp	notices-outside-ui	1
-src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	149
-src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	35
+src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	142
+src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	32
 src/deluge/model/clip/instrument_clip.cpp	notices-outside-ui	5
 src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	64
 src/deluge/model/clip/instrument_clip.h	note-row-stacks	2
+src/deluge/model/clip/instrument_clip_changes.cpp	interaction-model-stacks	7
+src/deluge/model/clip/instrument_clip_changes.cpp	note-row-stacks	2
 src/deluge/model/clip/instrument_clip_minder.cpp	interaction-model-stacks	5
 src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-ui	21
 src/deluge/model/clip/instrument_clip_minder.cpp	notices-outside-ui	3
@@ -227,7 +229,7 @@ src/deluge/playback/mode/arrangement.cpp	notices-outside-ui	1
 src/deluge/playback/playback_handler.cpp	notices-outside-ui	11
 src/deluge/playback/render_requests.cpp	notices-outside-ui	1
 src/deluge/processing/engines/audio_engine.cpp	notices-outside-ui	2
-src/deluge/processing/players/row_playing.cpp	note-row-stacks	5
+src/deluge/processing/players/row_playing.cpp	note-row-stacks	6
 src/deluge/processing/players/row_playing.cpp	notices-outside-ui	1
 src/deluge/processing/players/unplayed_reactions.cpp	lane-target-engine-manager	1
 src/deluge/processing/recording/foreground_recording.cpp	notices-outside-ui	3

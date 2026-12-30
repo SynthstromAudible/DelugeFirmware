@@ -82,6 +82,13 @@ extern "C" int32_t deluge_model_edit_depth() noexcept {
 	return counts.depth;
 }
 
+extern "C" void deluge_model_row_list_reached(bool /*walked*/) noexcept {
+}
+
+extern "C" bool deluge_model_row_lists_walked() noexcept {
+	return false;
+}
+
 extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	counts.edits++;
 	if (counts.depth == 0) {
@@ -107,6 +114,8 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 		counts.record_edits++;
 		break;
 	case deluge::project::ModelEdit::Topology:
+	case deluge::project::ModelEdit::RowList:
+	case deluge::project::ModelEdit::RowListUnwalked:
 		break;
 	}
 }

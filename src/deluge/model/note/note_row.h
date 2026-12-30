@@ -176,6 +176,9 @@ class NoteRow {
 	friend class NoteRowVector;
 
 public:
+	/// A clip's rows are its row list: their edits hold the render only while it walks the list (NoteRowVector).
+	static constexpr bool kRowListElement = true;
+
 	NoteRow(int16_t newY = -32768);
 	~NoteRow();
 
@@ -506,8 +509,10 @@ public:
 	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:
 	///        letting go hands the record's notes to the row; binding hands the row's own to @p d when it holds any (a
 	///        record bound with notes and a row holding none keeps the record's).
-	///        @p model is the song holding @p d, whose capture frames note it before each write.
-	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr);
+	///        @p model is the song holding @p d, whose capture frames note it before each write. @p walked: whether the
+	///        render may walk the row's list (NoteRowVector::edits_hold()), so the handover holds it off.
+	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr,
+	                    bool walked = true);
 	/// @return What a note placed on the row takes (its probability, iterance and fill): the record's when bound.
 	[[nodiscard]] const deluge::project::NoteDefaults& note_defaults() const {
 		const deluge::project::DocNoteRow* record = read_record();

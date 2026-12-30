@@ -93,6 +93,7 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 		player.pending = false;
 		player.made_after = nullptr;
 		player.drum = tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
+		player.expression = entry.expression;
 		++taken;
 	}
 	// The rows after are gone from the table, but a pending row made since the table was built
@@ -253,8 +254,15 @@ uint32_t rowPlayWritesUnheld() noexcept {
 }
 
 bool render_walks_rows(const InstrumentClip& clip) {
-	return (clip.output != nullptr && clip.output->type == OutputType::KIT) || clip.beingRecordedFromClip != nullptr
-	       || (clip.isArrangementOnlyClip() && playbackHandler.recording == RecordingMode::ARRANGEMENT);
+	const bool walks = (clip.output != nullptr && clip.output->type == OutputType::KIT)
+	                   || clip.beingRecordedFromClip != nullptr
+	                   || (clip.isArrangementOnlyClip() && playbackHandler.recording == RecordingMode::ARRANGEMENT);
+#ifdef DELUGE_HOST
+	if (walks && !clip.noteRows.edits_hold() && memory::onRenderTier()) {
+		render_row_list_read(); // a walk of a list whose edits no longer hold the render (sync_row_list_walk())
+	}
+#endif
+	return walks;
 }
 
 RowPlayer* row_player_of(InstrumentClip& clip, const NoteRow& row) noexcept {

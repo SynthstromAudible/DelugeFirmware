@@ -1291,4 +1291,34 @@ void ClipPlayer::resume_row_from_clone(ModelStackWithNoteRow& original_stack, No
 	stop_row(clone_stack, clone_row, shouldSoundNoteOffNow);
 }
 
+void ClipPlayer::resume_row_from_clone_at_y(ModelStackWithTimelineCounter& original_stack,
+                                            ModelStackWithNoteRow& clone_stack, NoteRow& clone_row) {
+	auto& original_clip = *static_cast<InstrumentClip*>(original_stack.getTimelineCounter());
+	ClipPlayer& original = original_clip.player();
+	const int32_t y = clone_row.y();
+	const bool published = plays_published(original);
+	// The original's model row, where the render walks it: null where it has none, which is ok
+	NoteRow* original_row = published ? nullptr : original_clip.getNoteRowForYNote(y);
+	ModelStackWithNoteRow& original_row_stack = *original_stack.addNoteRow(y, original_row);
+	if (!published) {
+		resume_row_from_clone(original_row_stack, original_row, clone_stack, clone_row);
+		return;
+	}
+	const RowPlayer* clone_player = find(clone_row);
+	const bool was_sounding = !clone_row.muted() && clone_player != nullptr && clone_player->sounding();
+	bool still_sounding = false;
+	for (RowPlayer& player : original.rows_) {
+		if (player.pending || player.record == nullptr || player.record->y != y) {
+			continue;
+		}
+		if (!player.record->muted) {
+			PlayedRow played{.player = &player, .record = player.record, .stack_id = y};
+			original.silently_resume(original_row_stack, played);
+			still_sounding = player.sounding();
+		}
+		break;
+	}
+	stop_row(clone_stack, clone_row, was_sounding && !still_sounding);
+}
+
 } // namespace deluge::players

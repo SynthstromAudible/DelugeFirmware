@@ -22,6 +22,7 @@
 import std.compat;
 
 class Drum;
+class ParamCollection;
 class InstrumentClip;
 
 namespace deluge::project {
@@ -68,6 +69,9 @@ public:
 	std::size_t index{0};
 	/// A kit row's drum, as the published track table names it by the row's kit row; null for any other row.
 	Drum* drum{nullptr};
+	/// A melodic row's expression set, as its table's entry names it (model::ClipRows::Entry::expression): what the
+	/// instrument's sets bind the row's block to without the row list. Skipped once gone().
+	ParamCollection* expression{nullptr};
 	/// Made off the render for a row no table the render took holds yet: kept at a take until a table built after it
 	/// was made leaves it out.
 	bool pending{false};

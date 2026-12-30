@@ -46,6 +46,7 @@
 #include "processing/players/unplayed_reactions.h"
 #include "project/lane_play.h"
 #include "project/param_address.h"
+#include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 import std.compat;
 import deluge.note_devices.arp.params;
@@ -89,20 +90,44 @@ bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row) {
 }
 
 namespace {
-/// Call @p visit with each row set of @p clip a clip player plays, and its kind: each row's expression set, and a kit's
-/// MIDI or gate drum row's arp set.
+/// Call @p visit with each row set of @p clip a clip player plays, the row holding it and its id, and its kind: each
+/// row's expression set, and a kit's MIDI or gate drum row's arp set. A list the render does not walk names its rows
+/// by id alone (the row null): the render reads it from the clip's row players, each naming its row's set as its clip
+/// published it; the interaction tier from the model, so a set made since plays at once.
 template <class Visit>
 void forEachRowSet(InstrumentClip& clip, Visit visit) {
+	if (!clip.noteRows.render_walks()) {
+		if (clip.output == nullptr || clip.output->type == OutputType::KIT) {
+			return;
+		}
+		if (!memory::onRenderTier()) {
+			for (NoteRow& row : clip.noteRows) {
+				const std::optional<project::NoteRowId> id = row.heard_row_id();
+				ParamCollection* set = row.paramManager.getExpressionParamSet();
+				if (id && set != nullptr) {
+					visit(nullptr, id, *set, kRowExpression);
+				}
+			}
+			return;
+		}
+		for (const RowPlayer& player : clip.player().row_players()) {
+			if (player.record != nullptr && !player.pending && player.expression != nullptr
+			    && !player.expression->gone()) {
+				visit(nullptr, std::optional{player.id}, *player.expression, kRowExpression);
+			}
+		}
+		return;
+	}
 	const bool kit = clip.output != nullptr && clip.output->type == OutputType::KIT;
 	for (NoteRow& row : clip.noteRows) {
 		if (rowExpressionPlayed(clip, row)) {
 			if (ParamCollection* set = row.paramManager.getExpressionParamSet()) {
-				visit(row, *set, kRowExpression);
+				visit(&row, row.heard_row_id(), *set, kRowExpression);
 			}
 		}
 		if (kit && row.drum != nullptr && (row.drum->type == DrumType::MIDI || row.drum->type == DrumType::GATE)) {
 			if (ParamCollection* set = row.paramManager.getArpParamSet()) {
-				visit(row, *set, kRowArp);
+				visit(&row, row.heard_row_id(), *set, kRowArp);
 			}
 		}
 	}
@@ -177,7 +202,31 @@ std::optional<int32_t> ActiveClipSets::observed_rows_ticks_behind(const Instrume
 	return view.clip == &clip ? std::optional{view.rows_ticks_behind} : std::nullopt;
 }
 
-void ActiveClipSets::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {
+bool ActiveClipSets::walks() const noexcept {
+	return clip_ == nullptr || clip_->noteRows.render_walks();
+}
+
+Position ActiveClipSets::position_of(NoteRow* row, std::optional<project::NoteRowId> id) const {
+	if (row != nullptr || !id || clip_ == nullptr) {
+		return positionOf(clip_, row);
+	}
+	// A row played from its published record: its own position, where it has one, is its player's
+	const RowPlayer* player = clip_->player().row_player(*id);
+	if (player != nullptr && player->record != nullptr) {
+		const project::DocNoteRow& record = *player->record;
+		if (record.loop_length_if_independent != 0
+		    || record.sequence_direction != project::SequenceDirection::OBEY_PARENT) {
+			const int32_t length = record.loop_length_if_independent;
+			return {.pos = player->pos(),
+			        .length = length != 0 ? length : clip_->loopLength(),
+			        .reversed = player->reversed()};
+		}
+	}
+	return positionOf(clip_, nullptr);
+}
+
+void ActiveClipSets::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row,
+                                std::optional<project::NoteRowId> id) {
 	std::array<int32_t, kCCSlots> scratch{};
 	const std::span<const int32_t> keys = kind.keys(collection, scratch);
 	if (Binding* previous = collection.binding(); previous != nullptr && previous != this) {
@@ -185,9 +234,14 @@ void ActiveClipSets::bind_block(Block& block, const BlockKind& kind, ParamCollec
 	}
 	block.owner = this;
 	block.kind = &kind;
-	block.point(row);
-	block.is_row = row != nullptr;
-	const Position at = positionOf(clip_, row);
+	if (row != nullptr || !id) {
+		block.point(row);
+	}
+	else {
+		block.point_id(*id);
+	}
+	block.is_row = row != nullptr || id.has_value();
+	const Position at = position_of(row, id);
 	block.engine.reset(at);
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
@@ -235,7 +289,7 @@ void ActiveClipSets::bind_clip_block(Block& block, const BlockKind& kind, ParamC
 	}
 	if (block.set().source().collection() != set) {
 		release();
-		bind_block(block, kind, *set, nullptr);
+		bind_block(block, kind, *set, nullptr, std::nullopt);
 		return;
 	}
 	rekey_clip_block(block, kind, *set);
@@ -290,7 +344,7 @@ void ActiveClipSets::bind(InstrumentClip* clip) {
 	mono_.set().listen(&mono_, SetKind::EXPRESSION);
 	if (ParamCollection* set = clipExpressionPlayed(*clip_) ? expression_of(clip_->paramManager) : nullptr) {
 		if (mono_.set().source().collection() != set) {
-			bind_block(mono_, kMonoExpression, *set, nullptr);
+			bind_block(mono_, kMonoExpression, *set, nullptr, std::nullopt);
 		}
 	}
 	else if (mono_.set().bound()) {
@@ -307,20 +361,28 @@ void ActiveClipSets::bind(InstrumentClip* clip) {
 	// pointed at the row where it now is; a block whose set is gone is freed; a new row takes a free block where there
 	// is room, and is otherwise left to its manager (never taking a bound row's block)
 	for (int32_t i = 0; i < rows_bound_; i++) {
-		rows_[i]->point(nullptr); // unseen until a row holds its set
+		rows_[i]->seen = false; // unseen until a row holds its set
 	}
-	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
+	forEachRowSet(*clip_, [&](NoteRow* row, std::optional<project::NoteRowId> id, ParamCollection& set,
+	                          const BlockKind& /*kind*/) {
 		if (Block* block = block_of(set)) {
-			block->point(&row);
+			block->seen = true;
+			if (row != nullptr || !id) {
+				block->point(row);
+			}
+			else {
+				block->point_id(*id);
+			}
 		}
 	});
 	// Free the unseen: swap each to the end of the bound blocks
 	for (int32_t i = 0; i < rows_bound_;) {
 		Block& block = *rows_[i];
-		if (block.row != nullptr) {
+		if (block.seen) {
 			i++;
 			continue;
 		}
+		block.point(nullptr);
 		if (block.set().bound()) {
 			ParamCollection* old = block.set().source().collection();
 			old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
@@ -333,21 +395,22 @@ void ActiveClipSets::bind(InstrumentClip* clip) {
 		rows_bound_--;
 	}
 	// New rows into free blocks, while there is room
-	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& kind) {
-		if (block_of(set) != nullptr) {
-			return;
-		}
-		// No room: the rest stay on their managers until room is made (counted: the interaction tier makes room before
-		// a row can be bound)
-		if (rows_bound_ >= row_capacity()) {
+	forEachRowSet(*clip_,
+	              [&](NoteRow* row, std::optional<project::NoteRowId> id, ParamCollection& set, const BlockKind& kind) {
+		              if (block_of(set) != nullptr) {
+			              return;
+		              }
+		              // No room: the rest stay on their managers until room is made (counted: the interaction tier
+		              // makes room before a row can be bound)
+		              if (rows_bound_ >= row_capacity()) {
 #ifdef DELUGE_HOST
-			playerRoomMisses++;
+			              playerRoomMisses++;
 #endif
-			return;
-		}
-		bind_block(*rows_[rows_bound_], kind, set, &row);
-		rows_bound_++;
-	});
+			              return;
+		              }
+		              bind_block(*rows_[rows_bound_], kind, set, row, id);
+		              rows_bound_++;
+	              });
 	pointed_ = ParamCollection::anySetChanges();
 }
 
@@ -357,6 +420,9 @@ void ActiveClipSets::repoint() {
 		return;
 	}
 	pointed_ = changes;
+	if (!walks()) {
+		return; // each row block names its row by id, which stays
+	}
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		Block& block = *rows_[i];
 		block.point(nullptr);
@@ -425,24 +491,27 @@ bool ActiveClipSets::plays(const InstrumentClip& clip) const {
 	}
 	int32_t played = 0;
 	bool pairs = true;
-	forEachRowSet(
-	    const_cast<InstrumentClip&>(clip), [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
-		    const Block* block = block_of(set);
-		    if (block == nullptr) {
-			    pairs = pairs && rows_bound_ >= row_capacity(); // a set with room for it that it does not play
-			    return;
-		    }
-		    pairs = pairs && block->row == &row;
-		    played++;
-	    });
+	forEachRowSet(const_cast<InstrumentClip&>(clip), [&](NoteRow* row, std::optional<project::NoteRowId> id,
+	                                                     ParamCollection& set, const BlockKind& /*kind*/) {
+		const Block* block = block_of(set);
+		if (block == nullptr) {
+			pairs = pairs && rows_bound_ >= row_capacity(); // a set with room for it that it does not play
+			return;
+		}
+		pairs = pairs && block->row == row && block->row_id == id;
+		played++;
+	});
 	return pairs && played == rows_bound_;
 }
 
 std::optional<int32_t> ActiveClipSets::row_value(const NoteRow& row, int32_t dimension) const {
 	const_cast<ActiveClipSets*>(this)->repoint();
+	const bool by_id = !walks();
+	const std::optional<project::NoteRowId> id = by_id ? row.heard_row_id() : std::nullopt;
 	for (int32_t i = 0; i < rows_bound_; i++) {
-		if (rows_[i]->row == &row && rows_[i]->set().bound()) {
-			return rows_[i]->set().value(dimension);
+		const Block& block = *rows_[i];
+		if ((by_id ? id && block.row_id == id : block.row == &row) && block.set().bound()) {
+			return block.set().value(dimension);
 		}
 	}
 	return std::nullopt;
@@ -493,7 +562,16 @@ std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(
 const NoteRow* ActiveClipSets::row_of(const ParamCollection& collection) const {
 	const_cast<ActiveClipSets*>(this)->repoint();
 	const Block* block = block_of(collection);
-	return block != nullptr ? block->row : nullptr;
+	if (block == nullptr || block->row != nullptr || !block->row_id || clip_ == nullptr) {
+		return block != nullptr ? block->row : nullptr;
+	}
+	// A row named by its id alone (a list the render does not walk): the model's row holding that id
+	for (const NoteRow& row : clip_->noteRows) {
+		if (row.heard_row_id() == block->row_id) {
+			return &row;
+		}
+	}
+	return nullptr;
 }
 
 bool ActiveClipSets::current(const ParamCollection& collection) const {
@@ -503,7 +581,7 @@ bool ActiveClipSets::current(const ParamCollection& collection) const {
 
 void ActiveClipSets::follow() {
 	repoint();
-	for_each_bound([&](Block& block) { block.set().follow(positionOf(clip_, block.row)); });
+	for_each_bound([&](Block& block) { block.set().follow(position_of(block.row, block.row_id)); });
 }
 
 ActiveClipSets::Block* ActiveClipSets::block_of(const ParamCollection& collection) {
@@ -522,6 +600,27 @@ ActiveClipSets::Block* ActiveClipSets::block_of(const ParamCollection& collectio
 
 const ActiveClipSets::Block* ActiveClipSets::block_of(const ParamCollection& collection) const {
 	return const_cast<ActiveClipSets*>(this)->block_of(collection);
+}
+
+void ActiveClipSets::seek_rows_of(const InstrumentClip& clip) {
+	if (clip_ != &clip) {
+		return;
+	}
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		Block& block = *rows_[i];
+		if (!block.set().bound()) {
+			continue;
+		}
+		PlayedSetCore& set = block.set();
+		const Position at = position_of(block.row, block.row_id);
+		for (int32_t slot = 0; slot < set.count(); slot++) {
+			if (set.automated(slot)) {
+				seekSlot(set, set.key(slot), play_context(at, set.float_interpolation(slot)));
+			}
+		}
+		set.schedule_now();
+		block.engine.schedule_now();
+	}
 }
 
 void ActiveClipSets::sourceGone(const ParamCollection& collection) {
@@ -571,6 +670,11 @@ void ActiveClipSets::for_each_of(const NoteRow* row, Fn fn) {
 void ActiveClipSets::Block::point(NoteRow* to) {
 	row = to;
 	row_id = to != nullptr ? to->heard_row_id() : std::nullopt;
+}
+
+void ActiveClipSets::Block::point_id(project::NoteRowId id) {
+	row = nullptr;
+	row_id = id;
 }
 
 ActiveClipSets::Block* ActiveClipSets::block_of_id(project::NoteRowId id) {
@@ -722,10 +826,22 @@ void ActiveClipSets::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_v
 #endif
 	owner->repoint(); // the row this set is now in, if rows moved since
 	InstrumentClip* clip = owner->clip_;
-	if (kind == nullptr || clip == nullptr || !clip->isActiveOnOutput() || (is_row && row == nullptr)) {
+	if (kind == nullptr || clip == nullptr || !clip->isActiveOnOutput()) {
 		return;
 	}
-	kind->react(*owner, row, key, old_value, new_value);
+	std::optional<RowTarget> target;
+	if (row != nullptr) {
+		target = RowTarget{.drum = row->drum, .y = row->heard_y()};
+	}
+	else if (is_row) {
+		// A row played from its published record reacts as its player names it; a row gone reacts to nothing
+		const RowPlayer* player = row_id && !owner->walks() ? clip->player().row_player(*row_id) : nullptr;
+		if (player == nullptr || player->record == nullptr) {
+			return;
+		}
+		target = RowTarget{.drum = player->drum, .y = player->record->y};
+	}
+	kind->react(*owner, target, key, old_value, new_value);
 }
 
 namespace {
@@ -745,11 +861,11 @@ std::span<const int32_t> cc_keys(const ParamCollection& collection, std::span<in
 
 /// The owner of @p clip's sets (@p row's, given one), as the view knows it: a kit row's drum or a melodic row in the
 /// clip, a synth's or kit's clip, a MIDI or CV clip itself. None for one with no id.
-std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const NoteRow* row) {
+std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, std::optional<RowTarget> row) {
 	const uint32_t clipId = clip.id();
-	if (row != nullptr) {
+	if (row) {
 		if (row->drum == nullptr) {
-			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->heard_y())};
+			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->y)};
 		}
 		const std::optional<uint32_t> drum = row->drum->id();
 		return drum ? std::optional{project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clipId}}
@@ -765,12 +881,13 @@ std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const No
 }
 
 /// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
-void react_cc(ActiveClipSets& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
+void react_cc(ActiveClipSets& player, std::optional<RowTarget> /*row*/, int32_t key, int32_t old_value,
+              int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	if (currentSong != nullptr) {
 		ccReaction(*currentSong, *static_cast<MIDIInstrument*>(clip.output), key, old_value, new_value);
 	}
-	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, nullptr));
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, std::nullopt));
 }
 
 constexpr std::array<int32_t, note_devices::arp::params::kParamCount> kArpKeys = [] {
@@ -788,13 +905,15 @@ std::span<const int32_t> arp_keys(const ParamCollection& collection, std::span<i
 }
 
 /// A clip's arp set is read each block by its arpeggiator: a change raises the view flag alone.
-void react_arp(ActiveClipSets& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
+void react_arp(ActiveClipSets& player, std::optional<RowTarget> row, int32_t /*key*/, int32_t /*old_value*/,
+               int32_t /*new_value*/) {
 	modulation::tellViewPlayedValueChanged(ownerKeyOf(*player.clip(), row));
 }
 
 /// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
 /// the clip's instrument (a row's per-note event, or the clip's mono event).
-void react_expression(ActiveClipSets& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
+void react_expression(ActiveClipSets& player, std::optional<RowTarget> row, int32_t key, int32_t old_value,
+                      int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	expressionReaction(clip, row, key, old_value, new_value);
 	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, row));

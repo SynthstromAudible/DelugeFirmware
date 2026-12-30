@@ -33,6 +33,7 @@ enum class StructuralContainer : uint8_t {
 	                    ///< node ops and the index arithmetic between them must all run in one section
 	LANE_NODES,         ///< an automation lane's node vector, or the version it holds swapped
 	ROW_RECORD,         ///< a note row's record or its notes, which the render reads only as published
+	ROW_LIST,           ///< a melodic clip's row list, which the render plays only as its clip published it
 	COUNT_,
 };
 
@@ -68,7 +69,8 @@ uint32_t heldStructuralEdits(StructuralContainer kind);
 /// the model.
 constexpr bool holdsRender(StructuralContainer kind) {
 	return kind != StructuralContainer::LANE_NODES && kind != StructuralContainer::PARAM_STORE
-	       && kind != StructuralContainer::NODE_KERNEL && kind != StructuralContainer::ROW_RECORD;
+	       && kind != StructuralContainer::NODE_KERNEL && kind != StructuralContainer::ROW_RECORD
+	       && kind != StructuralContainer::ROW_LIST;
 }
 
 /// @brief [task] [audio] Record an insert or erase at an index on an automation node vector (its LANE_NODES edit is

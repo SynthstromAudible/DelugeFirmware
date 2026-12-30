@@ -116,8 +116,20 @@ int32_t note_column(const NoteRow& row) {
 }
 
 /// @return How many notes the render plays for @p row.
-std::size_t played_notes_of(const NoteRow& row) {
-	const deluge::project::DocNoteRow* played = row.played_record();
+/// @return The record the table the render plays for @p clip holds for @p row, or nullptr.
+const deluge::project::DocNoteRow* played_record_of(const InstrumentClip& clip, const NoteRow& row) {
+	const ClipRows* rows = played_rows(clip);
+	const std::optional<deluge::project::NoteRowId> id = row.heard_row_id();
+	if (rows == nullptr || !id) {
+		return nullptr;
+	}
+	const auto found = std::ranges::find(rows->entries(), *id, &ClipRows::Entry::id);
+	return found != rows->entries().end() ? found->record.get() : nullptr;
+}
+
+/// @return How many notes the render plays for @p row of @p clip.
+std::size_t played_notes_of(const InstrumentClip& clip, const NoteRow& row) {
+	const deluge::project::DocNoteRow* played = played_record_of(clip, row);
 	return played != nullptr ? played->notes.size() : 0;
 }
 
@@ -180,11 +192,11 @@ describe row_publication("an instrument clip's rows, published to the render one
 		NoteRow* row = row_of(f, *f.clip, 60);
 		settled(f);
 		add_note(*row, 12);
-		const std::size_t before = played_notes_of(*row);
+		const std::size_t before = played_notes_of(*f.clip, *row);
 		expect(end_pass(f)).to_equal(true);
-		const std::size_t staged = played_notes_of(*row);
+		const std::size_t staged = played_notes_of(*f.clip, *row);
 		start_window(f);
-		expect(std::tuple{before, staged, played_notes_of(*row)}).to_equal(std::tuple{std::size_t{0}, std::size_t{0}, std::size_t{1}});
+		expect(std::tuple{before, staged, played_notes_of(*f.clip, *row)}).to_equal(std::tuple{std::size_t{0}, std::size_t{0}, std::size_t{1}});
 	});
 
 	it("shares every row the pass left alone", _ {
@@ -196,12 +208,12 @@ describe row_publication("an instrument clip's rows, published to the render one
 		NoteRow* mid = f.clip->getNoteRowForYNote(62);
 		NoteRow* high = f.clip->getNoteRowForYNote(64);
 		settled(f);
-		const deluge::project::DocNoteRow* mid_before = mid->played_record();
-		const deluge::project::DocNoteRow* high_before = high->played_record();
+		const deluge::project::DocNoteRow* mid_before = played_record_of(*f.clip, *mid);
+		const deluge::project::DocNoteRow* high_before = played_record_of(*f.clip, *high);
 		add_note(*low, 12);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{mid->played_record() == mid_before, high->played_record() == high_before, played_notes_of(*low)})
+		expect(std::tuple{played_record_of(*f.clip, *mid) == mid_before, played_record_of(*f.clip, *high) == high_before, played_notes_of(*f.clip, *low)})
 		    .to_equal(std::tuple{true, true, std::size_t{1}});
 	});
 
@@ -215,9 +227,9 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*mine, 12);
 		add_note(*theirs, 24);
 		static_cast<void>(end_pass(f));
-		const std::tuple before{played_notes_of(*mine), played_notes_of(*theirs)};
+		const std::tuple before{played_notes_of(*f.clip, *mine), played_notes_of(other, *theirs)};
 		start_window(f);
-		expect(std::tuple{before, std::tuple{played_notes_of(*mine), played_notes_of(*theirs)}})
+		expect(std::tuple{before, std::tuple{played_notes_of(*f.clip, *mine), played_notes_of(other, *theirs)}})
 		    .to_equal(std::tuple{std::tuple{std::size_t{0}, std::size_t{0}}, std::tuple{std::size_t{1}, std::size_t{1}}});
 	});
 
@@ -234,10 +246,10 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*theirs, 24);
 		const bool second = end_pass(f);
 		start_window(f);
-		const std::tuple first_take{played_notes_of(*mine), played_notes_of(*theirs)};
+		const std::tuple first_take{played_notes_of(*f.clip, *mine), played_notes_of(other, *theirs)};
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{second, f.song->live.rows.passes_held_back() - held, first_take, played_notes_of(*theirs)})
+		expect(std::tuple{second, f.song->live.rows.passes_held_back() - held, first_take, played_notes_of(other, *theirs)})
 		    .to_equal(std::tuple{false, uint32_t{1}, std::tuple{std::size_t{1}, std::size_t{0}}, std::size_t{1}});
 	});
 
@@ -254,10 +266,10 @@ describe row_publication("an instrument clip's rows, published to the render one
 		static_cast<void>(end_pass(f));
 		f.song->live.rows.gone(other);
 		start_window(f);
-		const std::size_t withdrawn = played_notes_of(*mine);
+		const std::size_t withdrawn = played_notes_of(*f.clip, *mine);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{withdrawn, played_notes_of(*mine), played_rows(other) == theirs_before, played_notes_of(*theirs)})
+		expect(std::tuple{withdrawn, played_notes_of(*f.clip, *mine), played_rows(other) == theirs_before, played_notes_of(other, *theirs)})
 		    .to_equal(std::tuple{std::size_t{0}, std::size_t{1}, true, std::size_t{0}});
 	});
 
@@ -270,7 +282,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*row, 24);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{played_rows(other) != nullptr, played_notes_of(*row)}).to_equal(std::tuple{true, std::size_t{1}});
+		expect(std::tuple{played_rows(other) != nullptr, played_notes_of(other, *row)}).to_equal(std::tuple{true, std::size_t{1}});
 	});
 
 	it("counts a render read of a row's record, and reads the published row instead", _ {

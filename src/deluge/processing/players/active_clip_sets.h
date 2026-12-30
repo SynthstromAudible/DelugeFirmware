@@ -25,6 +25,7 @@ import std.compat;
 #include "processing/players/played_set.h"
 #include "processing/players/row_player.h"
 #include "processing/players/set_kind.h"
+#include "processing/players/unplayed_reactions.h"
 #include "project/lane_play.h"
 #include "project/topology/ids.h"
 
@@ -46,7 +47,9 @@ struct BlockKind {
 	SetKind kind;
 	/// The keys of @p collection's slots, written into @p scratch where they are not fixed.
 	std::span<const int32_t> (*keys)(const ParamCollection& collection, std::span<int32_t> scratch);
-	void (*react)(ActiveClipSets& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
+	/// @param row The row the set reacts for: none for the clip's own set.
+	void (*react)(ActiveClipSets& player, std::optional<RowTarget> row, int32_t key, int32_t old_value,
+	              int32_t new_value);
 };
 
 /// The clip's own expression set (mono expression) and a row's (per-note expression).
@@ -76,6 +79,8 @@ public:
 	/// @return Whether room was made.
 	bool reserve_rows(int32_t rows);
 	[[nodiscard]] int32_t row_capacity() const { return static_cast<int32_t>(rows_.size()); }
+	/// How many row blocks are bound now.
+	[[nodiscard]] int32_t rows_bound() const { return rows_bound_; }
 	/// @brief [either tier] Play @p clip's expression (its mono set and its rows' sets that have one, within room);
 	///        @p clip null: play none.
 	void bind(InstrumentClip* clip);
@@ -89,12 +94,17 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief [render] Take what was published since: each set at its row's position.
 	void follow();
+	/// @brief [render] Where it plays @p clip: each row block seeks every automated lane to where its row now plays,
+	///        as a seek of the rows' managers does (InstrumentClip::setPos), for a list the render does not walk.
+	void seek_rows_of(const InstrumentClip& clip);
 	[[nodiscard]] InstrumentClip* clip() const { return clip_; }
 	/// The values the clip's own arp set plays (a MIDI or CV clip's), where this player plays it.
 	[[nodiscard]] std::optional<note_devices::arp::params::Values> arp_values() const;
 	/// @brief The values @p row's arp set plays (a kit's MIDI or gate drum row's), where this player plays it.
 	[[nodiscard]] std::optional<note_devices::arp::params::Values> row_arp_values(const NoteRow& row) const;
-	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
+	/// @brief [interaction] The row the set played from @p collection reacts for (null: the clip's own set, or not
+	/// played
+	///        here).
 	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
 	/// @brief [render] Whether a set of @p row's (null: the clip's own) has an automated lane to step.
 	[[nodiscard]] bool has_automation_of(const NoteRow* row);
@@ -148,8 +158,11 @@ private:
 		/// row played from its published record finds its sets by.
 		std::optional<project::NoteRowId> row_id;
 		bool is_row{}; ///< a row's set (row null then means the row is gone: it reacts to nothing)
+		bool seen{};   ///< a rebind found its set still played
 		/// The set is in @p to (null: the clip's own, or gone).
 		void point(NoteRow* to);
+		/// The set is the row @p id's, played from its published record (a list the render does not walk).
+		void point_id(project::NoteRowId id);
 		LaneEngine engine;
 		virtual PlayedSetCore& set() = 0;
 		[[nodiscard]] const PlayedSetCore& set() const { return const_cast<Block*>(this)->set(); }
@@ -169,7 +182,13 @@ private:
 	using RowBlock =
 	    SizedBlock<std::max<std::size_t>(kNumExpressionDimensions, note_devices::arp::params::kParamCount)>;
 
-	void bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row);
+	void bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row,
+	                std::optional<project::NoteRowId> id);
+	/// @return Whether the clip's row list is one the render walks (NoteRowVector::render_walks()): its row blocks name
+	///         their rows; otherwise each names its row player's id.
+	[[nodiscard]] bool walks() const noexcept;
+	/// @return Where the set of @p row (or, null, of the row player @p id) plays from now.
+	[[nodiscard]] Position position_of(NoteRow* row, std::optional<project::NoteRowId> id) const;
 	/// Point each row block at the row holding its set, if a change was announced since it last looked: a row inserted,
 	/// deleted or moved moves the rows after it, and a reaction (on either tier) must not reach a moved row's
 	/// neighbour.

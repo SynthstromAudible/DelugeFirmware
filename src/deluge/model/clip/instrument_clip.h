@@ -196,6 +196,21 @@ public:
 	std::atomic<deluge::model::ClipRows*> played_rows{nullptr};
 	/// @return The clip's play state, render-owned (processing/players/clip_player.h).
 	[[nodiscard]] deluge::players::ClipPlayer& player() noexcept { return player_; }
+	/// @brief [interaction] Tells the row list whether the render walks it in the model: a kit's rows, a take's and an
+	///        arrangement-only clip's (which an arrangement recording may walk), not a melodic session clip's, which
+	///        it plays as published once it has handed the render a table. Its edits hold the render only while it
+	///        does (NoteRowVector::render_walks()).
+	void sync_row_list_walk() noexcept;
+	/// @return Whether the render walks the row list in the model however the clip publishes it: a kit's, a take's,
+	///         a linearly recording clip's and an arrangement-only clip's (a take's source's is RowPublishing's call).
+	[[nodiscard]] bool render_needs_row_list() const noexcept;
+	/// @brief [render] For a row list it does not walk: the rows' sets seek where their rows now play, through the
+	///        instrument's row blocks (ActiveClipSets::seek_rows_of()), in place of the rows' managers.
+	/// @return Whether it did (false: the caller walks the rows' managers).
+	bool seek_published_row_sets();
+	/// [interaction] The table a list the render does not walk last had its rows pointed at (model::point_rows()):
+	/// the interaction tier points them at each table the render takes.
+	const deluge::model::ClipRows* heard_rows{nullptr};
 	[[nodiscard]] const deluge::players::ClipPlayer& player() const noexcept { return player_; }
 	/// [interaction] The newest table handed over for this clip, taken or not: what the next one shares rows with.
 	/// Never read on the render.

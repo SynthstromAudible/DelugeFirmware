@@ -207,12 +207,14 @@ void NoteRow::take_back_repeat(int32_t length) {
 	ahead.clear();
 }
 
-void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model) {
+void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model, bool walked) {
 	if (d == docNoteRow_) {
 		return;
 	}
-	// One section for the whole handover: the render reads notes() and must never find them between holders
-	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
+	// One section for the whole handover: a render walking the list reads notes() and must never find them between
+	// holders
+	const deluge::project::EditGuard guard{walked ? deluge::project::ModelEdit::Nodes
+	                                              : deluge::project::ModelEdit::RowListUnwalked};
 	if (docNoteRow_ != nullptr) {
 		own_.notes.swap(docNoteRow_->notes); // the row held none while bound
 		// The record's fields, which a restore may have written alone, the row's own from here on

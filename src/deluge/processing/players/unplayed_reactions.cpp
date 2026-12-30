@@ -24,19 +24,23 @@ void ccReaction(Song& song, MIDIInstrument& instrument, int32_t key, int32_t old
 	}
 }
 
-void expressionReaction(InstrumentClip& clip, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
-	const model::ExpressionReceiver receiver = model::expressionReceiverOf(clip, row);
+void expressionReaction(InstrumentClip& clip, std::optional<RowTarget> row, int32_t key, int32_t old_value,
+                        int32_t new_value) {
+	// As model::expressionReceiverOf(): a kit's row tells its drum, any other clip its instrument
+	const bool kit = clip.output->type == OutputType::KIT;
+	const model::ExpressionReceiver receiver =
+	    kit ? model::ExpressionReceiver{.drum = row ? row->drum : nullptr}
+		    : model::ExpressionReceiver{.melodic = static_cast<MelodicInstrument*>(clip.output)};
 	if (receiver.drum != nullptr) {
 		if (old_value != new_value) {
 			DELUGE_COUNT_REACTION(expression);
-			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->heard_y(),
-			                                                        MIDICharacteristic::Note);
+			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y, MIDICharacteristic::Note);
 		}
 	}
 	else if (receiver.melodic != nullptr && receiver.melodic->expressionChangeMatters(old_value, new_value, key)) {
-		if (row != nullptr) {
+		if (row) {
 			DELUGE_COUNT_REACTION(expression);
-			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->heard_y(),
+			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y,
 			                                                           MIDICharacteristic::Note);
 		}
 		else {
@@ -62,7 +66,11 @@ void reactUnplayed(const bridge::LaneTarget& lane, SetKind kind, int32_t key, in
 		break;
 	case SetKind::EXPRESSION:
 		if (clipActive) {
-			expressionReaction(*static_cast<InstrumentClip*>(lane.timeline), lane.note_row, key, old_value, new_value);
+			const std::optional<RowTarget> row =
+			    lane.note_row != nullptr
+			        ? std::optional{RowTarget{.drum = lane.note_row->drum, .y = lane.note_row->heard_y()}}
+			        : std::nullopt;
+			expressionReaction(*static_cast<InstrumentClip*>(lane.timeline), row, key, old_value, new_value);
 		}
 		break;
 	case SetKind::CCS:
