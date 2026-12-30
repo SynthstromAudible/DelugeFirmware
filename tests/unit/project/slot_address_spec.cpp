@@ -18,7 +18,7 @@ describe slot_address("a sound's slot named by its owner", ${
 
 	it("resolves nothing for an owner without a slot or an unknown id", _ {
 		Song song;
-		(*song.output_structure.write(5, deluge::project::kUnrecorded)); // a kit or a MIDI track: no instrument slot
+		(void)song.output_structure.write(5, deluge::project::kUnrecorded); // a kit or a MIDI track: no instrument slot
 		expect(song.resolveSlot({SlotAddress::Kind::OUTPUT, 5})).to_be_null();
 		expect(song.resolveSlot({SlotAddress::Kind::OUTPUT, 6})).to_be_null();
 		expect(song.resolveSlot({SlotAddress::Kind::DRUM, 6})).to_be_null();

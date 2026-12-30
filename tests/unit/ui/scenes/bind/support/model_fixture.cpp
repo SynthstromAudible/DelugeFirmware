@@ -22,8 +22,8 @@ namespace deluge::ui::scenes::bind::test {
 ModelFixture::ModelFixture() {
 	host.tracks.bend_main = kDeviceBendRange;
 	host.tracks.bend_mpe = kDeviceBendRangeMpe;
-	(*song.output_structure.write(kSynth.id, deluge::project::kUnrecorded));
-	(*song.drum_structure.write(kDrum.id, deluge::project::kUnrecorded));
+	(void)song.output_structure.write(kSynth.id, deluge::project::kUnrecorded);
+	(void)song.drum_structure.write(kDrum.id, deluge::project::kUnrecorded);
 	set_state(kSynth, instruments::classic::SoundState{});
 	set_state(kDrum, instruments::classic::SoundState{});
 	for (const project::ChainAddress chain : {kKitChain, kAudioChain}) {

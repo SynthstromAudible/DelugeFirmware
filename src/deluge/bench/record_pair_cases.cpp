@@ -29,6 +29,7 @@
 #include "project/lane_write_scope.h"
 #include "project/parts.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 import deluge.project.transaction;
@@ -46,7 +47,7 @@ project::Song& record_song() {
 		auto* made = new project::Song{};
 		const project::LaneWriteScope scope{project::LaneWrite::Fresh};
 		for (uint32_t id = 1; id <= kOutputs; ++id) {
-			project::RecordWriter<project::DocOutput> output = made->output_structure.write(id);
+			project::RecordWriter<project::DocOutput> output = made->output_structure.write(id, project::kUnrecorded);
 			output->identity.write().name = "SYNTH";
 			output->instrument.write() = project::InstrumentSlot{
 			    .plugin = std::string(plugin::kDelugeInstrument.name),
@@ -95,15 +96,16 @@ void OutputRecordCase::block(std::size_t /*n*/) {
 	const project::Shared<project::DocOutput> before = song.output_structure.version(kOutput);
 	{
 		const project::LaneWriteScope scope{project::LaneWrite::Fresh};
-		song.output_structure.write(kOutput)->identity.write().name.back() = name;
+		song.output_structure.write(kOutput, project::kUnrecorded)->identity.write().name.back() = name;
 	}
 	const project::Shared<project::DocOutput> after = song.output_structure.version(kOutput);
 	if (kind_ == OutputRecord::UndoParts) {
 		const project::LaneWriteScope scope{project::LaneWrite::Runtime};
-		song.output_structure.write(kOutput)->arrangement.write().muted_in_arrangement = (value_ & 1) != 0;
+		song.output_structure.write(kOutput, project::kUnrecorded)->arrangement.write().muted_in_arrangement =
+		    (value_ & 1) != 0;
 	}
 	const project::LaneWriteScope scope{project::LaneWrite::Undo};
-	song.output_structure.restore(kOutput, undone(song, before, after));
+	song.output_structure.restore(kOutput, undone(song, before, after), project::kUnrecorded);
 }
 
 } // namespace deluge::bench
