@@ -48,8 +48,6 @@ public:
 	[[nodiscard]] Drum* take(project::KitRowId id);
 	/// @brief Whether a drum is kept for @p id.
 	[[nodiscard]] bool holds(project::KitRowId id) const;
-	/// @brief Whether an undo step holds the row @p id.
-	[[nodiscard]] bool held(project::KitRowId id) const;
 	/// @brief Let go of the drum kept for @p id: its record, backed-up params, automation owner and mappings go with
 	///        it, and the drum is retired. Nothing when none is kept.
 	void let_go(::Song& song, project::KitRowId id);
@@ -57,18 +55,18 @@ public:
 	void let_go_kit(::Song& song, const ::Kit& kit);
 	/// @brief Let go of every drum kept: the song goes.
 	void let_go_all(::Song& song);
-	/// @brief An undo step names the rows @p ids in versions it holds: the drum kept for each stays until every such
-	///        hold is released. All or none: no room to hold them throws, holding none.
-	void hold(std::span<const project::KitRowId> ids);
-	/// @brief Releases one hold hold() took on @p id; with the last, the drum kept for it is let go of, or the records
-	///        a retired one left are (no step can re-add the row any more).
-	void release(::Song& song, project::KitRowId id);
-	/// @brief The history settles: every drum kept is retired, its records staying while an undo step holds its row,
-	///        else let go of with them. No step keeps a live drum, nor the samples it leases.
+	/// @brief The drums of @p song's rows go when the drum store's last retain on them does (released()).
+	void follow_retains(::Song& song);
+	/// @brief The last retain on @p id went (no version names its row any more): the drum kept for it is let go of, or
+	///        the records a retired one left are (no step can re-add the row any more).
+	void released(::Song& song, project::KitRowId id);
+	/// @brief The history settles: every drum kept is retired, its records staying while a version retains its row
+	///        (the drum store's retains), else let go of with them. No step keeps a live drum, nor the samples it
+	///        leases.
 	void settle(::Song& song);
 	/// @brief A drum was built from the records a retired drum of @p id left: they are its own again.
 	void rebuilt(project::KitRowId id);
-	/// @brief Lets go of every drum kept for a row no undo step holds (one whose removal no step recorded).
+	/// @brief Lets go of every drum kept for a row no version retains (one whose removal no step recorded).
 	void let_go_unheld(::Song& song);
 	/// @brief The memory the records of a drum kept or retired for @p id hold, for the undo budget; 0 for neither.
 	[[nodiscard]] std::size_t record_bytes(const ::Song& song, project::KitRowId id) const noexcept;
@@ -81,7 +79,13 @@ private:
 
 	std::vector<std::pair<project::KitRowId, Drum*>> drums_;
 	std::vector<project::KitRowId> retired_; ///< Rows whose drum was retired with its records kept for a step.
-	std::vector<std::pair<project::KitRowId, int32_t>> holds_; ///< Each row undo steps hold, and how many hold it.
+	/// @brief The drum store's released follower, bound to its song by follow_retains().
+	struct Released {
+		DrumHibernation* hibernation;
+		::Song* song;
+		void operator()(project::KitRowId id) const { hibernation->released(*song, id); }
+	};
+	Released released_{.hibernation = this, .song = nullptr};
 };
 
 /// @brief [interaction] The track of @p kit in @p song's records, its rows taken from the kit's own the first time the
