@@ -215,17 +215,18 @@ InstrumentClip* long_play_clip() {
 }
 
 /// @brief The play case's block: @p clip played once round from its start, as the render does on each tick that
-///        reaches a note (incrementPos(), then processCurrentPos()), inside a render block. Out of line, so the
-///        walk's block compiles alone.
+///        reaches an event, each note's start and each note's end (incrementPos(), then processCurrentPos()):
+///        4,000 row steps, inside a render block. Out of line, so the walk's block compiles alone.
 [[gnu::noinline]] void play_long_row(InstrumentClip& clip) {
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
 	deluge::memory::noteRenderBlock(true);
 	clip.setPos(stack, 0, true);
 	clip.processCurrentPos(stack, 0);
-	for (int32_t pos = kLongRowSpacing; pos < kLongRowLoop; pos += kLongRowSpacing) {
-		clip.incrementPos(stack, kLongRowSpacing);
-		clip.processCurrentPos(stack, kLongRowSpacing);
+	constexpr int32_t kStep = kLongRowSpacing / 2; // a note lasts half its spacing: an end, then the next start
+	for (int32_t pos = kStep; pos < kLongRowLoop; pos += kStep) {
+		clip.incrementPos(stack, kStep);
+		clip.processCurrentPos(stack, kStep);
 	}
 	deluge::memory::noteRenderBlock(false);
 }
