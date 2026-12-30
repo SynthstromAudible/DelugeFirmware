@@ -20,8 +20,7 @@
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.sources;
-#include "instruments/classic/audio/voice/sound_config.h"
-#include "instruments/classic/audio/voice/unison_part.h" // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 import std.compat;
@@ -95,7 +94,7 @@ bool SlotEngine::mark_active(const instruments::classic::audio::backend::EngineN
 
 void SlotEngine::calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) {
 	const NoteSetup& setup = *note.setup;
-	const SoundConfig& config = *note.config;
+	const instruments::classic::audio::voicing::SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
 
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
@@ -137,7 +136,7 @@ void SlotEngine::calculate_phase_increments(const instruments::classic::audio::b
 
 bool SlotEngine::start_sources(const instruments::classic::audio::backend::EngineNote& note) {
 	const NoteSetup& setup = *note.setup;
-	const SoundConfig& config = *note.config;
+	const instruments::classic::audio::voicing::SoundConfig& config = *note.config;
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		if (!setup.sources[s].ever_active) [[unlikely]] {
 			continue;

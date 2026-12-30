@@ -15,21 +15,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-#include "instruments/classic/audio/voice/unison.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
 
-import std.compat;
-import deluge.dsp.fixed.pitch;
-import deluge.instruments.classic.types;
-import deluge.instruments.classic.state;
-
 /// @file
 /// @brief A sound's settings as its voices play them.
+export module deluge.instruments.classic.audio.voicing:sound_config;
 
-namespace deluge::synth {
+import std.compat;
+import deluge.dsp.fixed.pitch;
+import deluge.instruments.classic.state;
+import deluge.instruments.classic.types;
+import :unison;
+
+export namespace deluge::instruments::classic::audio::voicing {
 
 /// @brief How a sound's voices are allocated and tuned.
 struct Voicing {
@@ -89,18 +90,27 @@ struct Dx7Config {
 	bool operator==(const Dx7Config&) const = default;
 };
 
-/// @brief A sound's settings as its voices play them, derived from its state in one place (DelugeSynth::derive).
-struct SoundConfig {
-	Voicing voicing;
-	EngineSettings engine;
-	std::array<instruments::classic::state::LfoState, instruments::classic::types::kLfoSlots>
-	    lfos{}; ///< each LFO's wave and sync; LFO1 and LFO3 run per sound, 2 and 4 per voice
-	std::array<SourceConfig, instruments::classic::types::kNumSources>
-	    sources{}; ///< each oscillator's playback settings
-	Dx7Config dx7; ///< the DX7 engine's pitch (DX7 mode)
-	std::array<instruments::classic::state::EnvelopeState, instruments::classic::types::kNumEnvelopes>
-	    envelopes{}; ///< each envelope's mode, curve and follow input
-	bool operator==(const SoundConfig&) const = default;
-};
+} // namespace deluge::instruments::classic::audio::voicing
 
-} // namespace deluge::synth
+// global-module attachment: backend forward-declares this type; the cycle is removed in classic's rewrites
+// NOLINTBEGIN(misc-use-internal-linkage): the block exports them; the check misses an export of a linkage block
+export extern "C++" {
+	namespace deluge::instruments::classic::audio::voicing {
+
+	/// @brief A sound's settings as its voices play them, derived from its state in one place (DelugeSynth::derive).
+	struct SoundConfig {
+		Voicing voicing;
+		EngineSettings engine;
+		std::array<instruments::classic::state::LfoState, instruments::classic::types::kLfoSlots>
+		    lfos{}; ///< each LFO's wave and sync; LFO1 and LFO3 run per sound, 2 and 4 per voice
+		std::array<SourceConfig, instruments::classic::types::kNumSources>
+		    sources{}; ///< each oscillator's playback settings
+		Dx7Config dx7; ///< the DX7 engine's pitch (DX7 mode)
+		std::array<instruments::classic::state::EnvelopeState, instruments::classic::types::kNumEnvelopes>
+		    envelopes{}; ///< each envelope's mode, curve and follow input
+		bool operator==(const SoundConfig&) const = default;
+	};
+
+	} // namespace deluge::instruments::classic::audio::voicing
+}
+// NOLINTEND(misc-use-internal-linkage)

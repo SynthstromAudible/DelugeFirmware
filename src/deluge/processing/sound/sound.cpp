@@ -68,8 +68,7 @@
 #include "instruments/classic/audio/modulation/lfo_sync.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.sources;
-#include "instruments/classic/audio/voice/sound_config.h"
-#include "instruments/classic/audio/voice/unison.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
@@ -3078,7 +3077,7 @@ VoiceKind Sound::voiceKind() const {
 		return VoiceKind::FM; // a whole-voice engine, as FM is
 	}
 	bool sample = false;
-	for (const deluge::synth::SourceConfig& source : synth_.config().sources) {
+	for (const deluge::instruments::classic::audio::voicing::SourceConfig& source : synth_.config().sources) {
 		sample |= source.osc_type == OscType::Sample || source.osc_type == OscType::InputL
 		          || source.osc_type == OscType::InputR || source.osc_type == OscType::InputStereo;
 	}

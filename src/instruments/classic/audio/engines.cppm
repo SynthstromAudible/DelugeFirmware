@@ -1,5 +1,5 @@
 /*
- * Copyright © 2014-2023 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -15,17 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.instruments.classic.audio.engines: The instrument's engines: dual-source, FM, ring modulation and
+/// subtractive, and the set a voice renders with.
+export module deluge.instruments.classic.audio.engines;
 
-import deluge.instruments.classic.audio.sources;
-import std;
-import deluge.instruments.classic.types;
-
-namespace deluge::synth {
-
-/// One unison part's source slots, the same in every synth mode: FM's per-part modulator state lives in FMEngine.
-struct UnisonPart {
-	std::array<instruments::classic::audio::sources::SourceSlot, instruments::classic::types::kNumSources> slots;
-};
-
-} // namespace deluge::synth
+export import :dual_source;
+export import :engine_set;
+export import :fm;
+export import :ring_mod;
+export import :subtractive;

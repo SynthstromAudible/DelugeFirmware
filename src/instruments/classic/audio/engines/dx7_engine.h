@@ -20,7 +20,7 @@
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
-#include "instruments/classic/audio/voice/unison_part.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
@@ -57,7 +57,8 @@ public:
 	/// @return Whether it rendered stereo pairs, and whether every part ended.
 	EngineRenderResult render(const instruments::classic::audio::backend::EngineBlock& block) override;
 	/// @brief Keys up each part's DX7, which releases on its own envelopes.
-	void release(std::span<UnisonPart> parts, const ReleaseInfo& info, int32_t priority_rating) override;
+	void release(std::span<instruments::classic::audio::voicing::UnisonPart> parts, const ReleaseInfo& info,
+	             int32_t priority_rating) override;
 
 private:
 	/// @brief One unison part's DX7.

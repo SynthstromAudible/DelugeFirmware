@@ -18,8 +18,9 @@
 #pragma once
 
 #include "effects/saturation.h"
+#include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the voice's engine set holds the DX7 engine by value
 import deluge.instruments.classic.audio.controls;
-#include "instruments/classic/audio/engines/engine_set.h"
+import deluge.instruments.classic.audio.engines;
 #include "instruments/classic/audio/matrix/evaluator.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
 #include "instruments/classic/audio/matrix/matrix_fixed.h"
@@ -30,8 +31,7 @@ import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/voice/sound_config.h"
-#include "instruments/classic/audio/voice/unison_part.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
@@ -58,8 +58,10 @@ public:
 	~Voice() = default;
 	// Each unison part's source slots. Public: the app's slicer, sample marker editor and unison-count change read
 	// the parts' samples through it.
-	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
-	std::array<UnisonPart, instruments::classic::types::kMaxNumVoicesUnison> unison_parts{};
+	// NOLINTBEGIN(cppcoreguidelines-non-private-member-variables-in-classes)
+	std::array<instruments::classic::audio::voicing::UnisonPart, instruments::classic::types::kMaxNumVoicesUnison>
+	    unison_parts{};
+	// NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
 	/// Envelope @p e: 0 the amplitude envelope, 1 the second.
 	[[nodiscard]] Envelope& envelope(int32_t e) { return envelopes_[e]; }
@@ -81,25 +83,27 @@ public:
 	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
-	bool render(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+	bool render(const matrix::MatrixBlock& control_block,
+	            const instruments::classic::audio::voicing::SoundConfig& config,
 	            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	            const VoiceRenderArgs& args);
 
 	/// Starts @p event's note. @p num_active_voices is the sound's voice count, which the cull order ranks by.
 	/// @return false if the note cannot play and the voice must be unassigned again.
-	bool note_on(const NoteSetup& setup, const SoundConfig& config, const NoteOnEvent& event, VoiceClock clock,
-	             size_t num_active_voices, dsp::fixed::Cong& noise);
+	bool note_on(const NoteSetup& setup, const instruments::classic::audio::voicing::SoundConfig& config,
+	             const NoteOnEvent& event, VoiceClock clock, size_t num_active_voices, dsp::fixed::Cong& noise);
 	/// Moves the playing note to another, gliding when @p setup says to.
-	void change_note(const NoteSetup& setup, const SoundConfig& config, int32_t note_before_arpeggiation,
-	                 int32_t note_after_arpeggiation, int32_t midi_channel,
+	void change_note(const NoteSetup& setup, const instruments::classic::audio::voicing::SoundConfig& config,
+	                 int32_t note_before_arpeggiation, int32_t note_after_arpeggiation, int32_t midi_channel,
 	                 std::span<const int16_t, instruments::classic::types::kNumExpressionDimensions> mpe);
 	/// Each source's phase increment for the playing note, in each unison part; a source too high to render is made
 	/// inactive.
-	void calculate_phase_increments(const NoteSetup& setup, const SoundConfig& config);
+	void calculate_phase_increments(const NoteSetup& setup,
+	                                const instruments::classic::audio::voicing::SoundConfig& config);
 	/// Releases the note: each envelope from its sustain where it has one, or at once when there is no release stage.
 	/// With note tails not allowed, the note-off is only remembered.
 	void note_off(const ReleaseInfo& release, bool allow_release_stage, VoiceClock clock);
-	void randomize_osc_phases(const SoundConfig& config, dsp::fixed::Cong& noise);
+	void randomize_osc_phases(const instruments::classic::audio::voicing::SoundConfig& config, dsp::fixed::Cong& noise);
 	/// @brief Plays unison part @p u's DX7 (DX7 mode) through @p port, which must outlive this voice.
 	void bind_dx7(int32_t u, instruments::classic::audio::ports::DxVoicePort* port);
 	/// @brief [audio] Unison part 0's DX7 op levels, op k + 1 at @p out[k] (DxVoicePort::op_levels): DX7 mode's
@@ -225,7 +229,7 @@ private:
 	int32_t override_amplitude_envelope_release_rate_{};
 
 	/// One of each engine; the sound's synth mode picks the one that plays.
-	EngineSet engines_;
+	instruments::classic::audio::engines::EngineSet engines_;
 	instruments::classic::audio::controls::SourceLevels
 	    source_levels_; ///< The source levels' de-zipper, which FM and the dual-source engines share
 	/// The output stage's saturation; its memory starts at 0 and is set silent when the envelopes reset.
@@ -243,11 +247,10 @@ private:
 	[[nodiscard]] int32_t next_noise() { return static_cast<int32_t>(noise_->next()); }
 
 	/// The controls a dual-source engine renders this block from, derived from the voice's params.
-	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls
-	dual_source_controls(const matrix::MatrixBlock& control_block, const SoundConfig& config,
-	                     const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
-	                     dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
-	                     bool stereo_unison) const;
+	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls dual_source_controls(
+	    const matrix::MatrixBlock& control_block, const instruments::classic::audio::voicing::SoundConfig& config,
+	    const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block, dsp::Q<28> filter_gain,
+	    dsp::Q<24> overall_pitch_adjust, bool first_render, bool stereo_unison) const;
 	/// The controls the DX7 engine renders this block from, derived from the voice's params.
 	[[nodiscard]] instruments::classic::audio::controls::Dx7Controls
 	dx7_controls(const VoiceBlock& block, dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
@@ -277,16 +280,17 @@ private:
 
 	/// The envelopes, local LFOs, MPE smoothing and patching for this block. @return whether the amplitude envelope
 	/// has ended, so the voice is done after this block.
-	bool render_modulation(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+	bool render_modulation(const matrix::MatrixBlock& control_block,
+	                       const instruments::classic::audio::voicing::SoundConfig& config,
 	                       const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	                       int32_t num_samples, uint32_t sources_changed);
 	/// Moves the MPE sources that are smoothing towards their targets for this block.
 	void smooth_expression(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples);
 	/// The sources a play-once sample's auto-release would follow: each active one, when every active one is a
 	/// play-once sample that may release itself; else none.
-	[[nodiscard]] static uint32_t play_once_sample_sources(const SoundConfig& config,
-	                                                       const instruments::classic::audio::backend::BlockValues& cfg,
-	                                                       const VoiceBlock& block);
+	[[nodiscard]] static uint32_t
+	play_once_sample_sources(const instruments::classic::audio::voicing::SoundConfig& config,
+	                         const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block);
 	/// Every unison part's sources ended. @return true to unassign at once; with filters on, it fast-releases instead.
 	[[nodiscard]] bool end_with_parts();
 	/// The voice's pitch adjust this block: the patched one, the kit's, bend and MPE, and portamento (which advances).
@@ -307,8 +311,9 @@ private:
 	}
 	void setup_porta(int32_t last_note_code);
 	/// Starts the release of a voice of play-once samples so that it ends with them.
-	void auto_release_if_due(const SoundConfig& config, const instruments::classic::audio::backend::BlockValues& cfg,
-	                         const VoiceBlock& block, dsp::Q<24> overall_pitch_adjust);
+	void auto_release_if_due(const instruments::classic::audio::voicing::SoundConfig& config,
+	                         const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+	                         dsp::Q<24> overall_pitch_adjust);
 	[[nodiscard]] int32_t combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const;
 };
 

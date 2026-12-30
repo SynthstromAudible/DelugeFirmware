@@ -18,7 +18,7 @@
 #include "processing/players/param_reads.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/audio/modulation/patch_routing.h"
-#include "instruments/classic/audio/voice/param_view.h"
+import deluge.instruments.classic.audio.voicing;
 #include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
@@ -34,7 +34,8 @@ import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 
-static_assert(synth::param_view<ParamReads>); // what the synth's voices read of their sound's params
+static_assert(instruments::classic::audio::voicing::param_view<ParamReads>); // what the synth's voices read of their
+                                                                             // sound's params
 
 std::array<uint8_t, 2> ParamReads::bend_ranges() const {
 	const ExpressionParamSet* set = expression();

@@ -15,20 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-import deluge.instruments.classic.audio.engine_table;
-#include "instruments/classic/audio/engines/fm_engine.h"
-#include "instruments/classic/audio/engines/ring_mod_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-#include "instruments/classic/audio/engines/subtractive_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-import deluge.instruments.classic.audio.backend;
+
+export module deluge.instruments.classic.audio.engines:engine_set;
+
 import std;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.engine_table;
 import deluge.instruments.classic.types;
+import :fm;
+import :ring_mod;
+import :subtractive;
 
-namespace deluge::synth {
-
-namespace detail {
+namespace deluge::instruments::classic::audio::engines::detail {
 
 template <class Rows>
 struct EnginesOf;
@@ -38,7 +39,9 @@ struct EnginesOf<std::tuple<Rows...>> {
 	using type = std::tuple<typename Rows::Engine...>;
 };
 
-} // namespace detail
+} // namespace deluge::instruments::classic::audio::engines::detail
+
+export namespace deluge::instruments::classic::audio::engines {
 
 /// @brief One of each engine in the engine table, and the factory that picks one by synth mode. Every engine keeps
 /// its state while another plays, so a voice whose sound changes mode while it sounds (an undo, a preset applied)
@@ -46,16 +49,15 @@ struct EnginesOf<std::tuple<Rows...>> {
 class EngineSet {
 public:
 	/// @brief The engine of @p mode's row; the first row's for a mode no row names.
-	[[nodiscard]] instruments::classic::audio::backend::Engine& for_mode(instruments::classic::types::SynthMode mode) {
-		instruments::classic::audio::backend::Engine* chosen = &std::get<0>(engines_);
-		(void)instruments::classic::audio::backend::find_row<instruments::classic::audio::engine_table::EngineRows>(
-		    [&]<class Row>(Row) {
-			    if (Row::kMode != mode) {
-				    return false;
-			    }
-			    chosen = &of<Row>();
-			    return true;
-		    });
+	[[nodiscard]] constexpr backend::Engine& for_mode(instruments::classic::types::SynthMode mode) {
+		backend::Engine* chosen = &std::get<0>(engines_);
+		(void)backend::find_row<engine_table::EngineRows>([&]<class Row>(Row) {
+			if (Row::kMode != mode) {
+				return false;
+			}
+			chosen = &of<Row>();
+			return true;
+		});
 		return *chosen;
 	}
 	/// @brief The engine of @p Row.
@@ -64,10 +66,10 @@ public:
 		return std::get<typename Row::Engine>(engines_);
 	}
 	/// @brief FM, whose modulator levels the voice keeps current in every mode.
-	[[nodiscard]] FMEngine& fm() { return of<instruments::classic::audio::engine_table::FmRow>(); }
+	[[nodiscard]] constexpr FMEngine& fm() { return of<engine_table::FmRow>(); }
 
 private:
-	detail::EnginesOf<instruments::classic::audio::engine_table::EngineRows>::type engines_;
+	detail::EnginesOf<engine_table::EngineRows>::type engines_;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::engines

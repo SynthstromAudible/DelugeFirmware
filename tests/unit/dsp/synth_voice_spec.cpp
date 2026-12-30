@@ -15,7 +15,7 @@
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
 
-#include "instruments/classic/audio/voice/sound_config.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "voice_rig.h"
 
@@ -35,6 +35,7 @@ import deluge.instruments.classic.state;
 import deluge.instruments.classic.patch;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::voicing;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::instruments::classic::patch;

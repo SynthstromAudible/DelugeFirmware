@@ -28,10 +28,12 @@ import deluge.instruments.classic.types;
 
 // global-module attachment: engine_table forward-declares these types; the cycle is removed in classic's rewrites
 export extern "C++" {
-	namespace deluge::synth {
+	namespace deluge::instruments::classic::audio::engines {
 	class SubtractiveEngine;
 	class RingModEngine;
 	class FMEngine;
+	} // namespace deluge::instruments::classic::audio::engines
+	namespace deluge::synth {
 	class Dx7Engine;
 	} // namespace deluge::synth
 }
@@ -40,7 +42,7 @@ export namespace deluge::instruments::classic::audio::engine_table {
 
 /// @brief Subtractive: the two slots' sources mixed into the filters.
 struct SubtractiveRow {
-	using Engine = synth::SubtractiveEngine;
+	using Engine = engines::SubtractiveEngine;
 	using State = instruments::classic::state::SubtractiveState;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Subtractive;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
@@ -48,7 +50,7 @@ struct SubtractiveRow {
 
 /// @brief Ring modulation: the two slots' waves multiplied.
 struct RingModRow {
-	using Engine = synth::RingModEngine;
+	using Engine = engines::RingModEngine;
 	using State = instruments::classic::state::RingModState;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Ringmod;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
@@ -56,7 +58,7 @@ struct RingModRow {
 
 /// @brief FM: the slots are carriers under two modulators; their sources park.
 struct FmRow {
-	using Engine = synth::FMEngine;
+	using Engine = engines::FMEngine;
 	using State = instruments::classic::state::FmState;
 	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Fm;
 	static constexpr bool kHoldsOscillators = false; ///< its carriers keep only the slots' pitch

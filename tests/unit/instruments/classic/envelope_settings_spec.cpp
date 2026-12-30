@@ -6,7 +6,7 @@
 #include "plugin/types/setting.h"
 #include "serialization/parse_xml.h"
 
-#include "instruments/classic/audio/voice/sound_config.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/state_access.h"
 #include "support/record_state.h"
 #include <cstdint>
@@ -135,7 +135,7 @@ describe envelope_settings("an envelope's mode, curve and follow input", ${
 		SoundState s;
 		deluge::test::set(s, "envelope3Settings/mode", "mpe");
 		deluge::test::set(s, "envelope3Settings/curve", "-20");
-		const deluge::synth::SoundConfig config = DelugeSynth::derive(s);
+		const deluge::instruments::classic::audio::voicing::SoundConfig config = DelugeSynth::derive(s);
 		expect(config.envelopes[2]).to_equal(EnvelopeState{.mode = EnvelopeMode::Mpe, .curve = -20});
 		expect(config.envelopes[0]).to_equal(EnvelopeState{});
 	});

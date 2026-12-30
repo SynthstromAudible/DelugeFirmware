@@ -104,7 +104,7 @@ void Sound::voiceExpressionImmediate(SoundVoice& voice, int32_t voiceLevelValue,
 }
 
 void Sound::dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-                             const deluge::synth::SoundConfig& config,
+                             const deluge::instruments::classic::audio::voicing::SoundConfig& config,
                              const deluge::instruments::classic::audio::backend::BlockValues& cfg) const {
 #if defined(DELUGE_PARAM_DUMP)
 	std::array<deluge::param_dump::SourceState, kMaxNumVoicesUnison * kNumSources> states{};
@@ -272,7 +272,7 @@ deluge::synth::NoteSetup SoundVoiceHost::prepare(SoundVoice& voice, Context mode
 	                                                sampleSyncLength, ticksLate, false);
 
 	// The samples' ports play this note's source through this voice's guides
-	const deluge::synth::SoundConfig& config = sound->config();
+	const deluge::instruments::classic::audio::voicing::SoundConfig& config = sound->config();
 	for (int32_t s = 0; s < kNumSources; s++) {
 		if (sound->playsSlots() && sound->oscType(s) == OscType::Sample && voice.part.guides[s].audioFileHolder) {
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
@@ -332,7 +332,7 @@ uint32_t SoundVoiceHost::sources_changed() const {
 }
 
 void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-                                    const deluge::synth::SoundConfig& config,
+                                    const deluge::instruments::classic::audio::voicing::SoundConfig& config,
                                     const deluge::instruments::classic::audio::backend::BlockValues& values) const {
 	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
 	sound->dumpVoiceSources(voice, controlBlock, config, values);

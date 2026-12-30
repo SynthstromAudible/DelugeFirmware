@@ -19,7 +19,7 @@
 #include "voice_rig.h"
 
 import deluge.instruments.classic.audio.ports;
-#include "instruments/classic/audio/voice/unison.h"
+import deluge.instruments.classic.audio.voicing;
 
 #include <array>
 #include <cstddef>
@@ -38,6 +38,7 @@ import deluge.dsp.core;
 import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::voicing;
 using namespace deluge::instruments::classic::audio::ports;
 
 using namespace deluge::instruments::classic::types;

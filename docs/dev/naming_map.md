@@ -23,7 +23,7 @@ for routing edges and summing buffers.
 | `GlobalEffectableForClip::renderOutput` | `TrackChannel::render` | done | |
 | `Kit::renderGlobalEffectableForClip`, `AudioOutput::renderGlobalEffectableForClip` | `renderContent` | done | the content a track's channel renders around |
 | `getThingWithMostReverb` | `Output::reverbCandidate` | done | |
-| `synth::SoundSnapshot` | `synth::SoundConfig` (`Voicing`, `EngineSettings`, `lfos`) | done | derived by `DelugeSynth::derive` |
+| `synth::SoundSnapshot` | `voicing::SoundConfig` (`Voicing`, `EngineSettings`, `lfos`) | done | derived by `DelugeSynth::derive` |
 | `synth::VoiceConfig` | the sound's `SoundConfig` plus `backend::BlockValues` | done | the block values are what changes each block: host facts, the transport's, what the params make of it |
 | a sound render's param reads | `synth::param_view` (concept) over `ParamManagerView` | done | |
 | `instruments::classic::DelugeInstrument` | `instruments::classic::DelugeSynth` | done | the plugin id `kDelugeInstrument` is a file word and stays |

@@ -256,8 +256,7 @@ may_include = [
     "effects/",
     "serialization/",
     # the synth's config, which the instrument derives from its state (the instrument is the synth's plugin)
-    "instruments/classic/audio/voice/sound_config.h",
-    "instruments/classic/audio/voice/unison.h",
+    "instruments/classic/audio/voicing.cppm",
     "dsp/fixed/pitch/",
     # the fixed-point types its state holds, and the filter slots' modes its block facts name
     # (`deluge.dsp.fixed.filter`'s `:filter_modes`)

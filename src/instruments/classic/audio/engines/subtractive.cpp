@@ -14,20 +14,27 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/classic/audio/engines/subtractive_engine.h"
 
-import deluge.instruments.classic.audio.controls;
-import deluge.instruments.classic.audio.backend;
+module;
+
+#include "instruments/classic/audio/voice/voice_inputs.h"
+
+module deluge.instruments.classic.audio.engines;
+
 import std.compat;
 import deluge.dsp.core;
-import deluge.synth.engine;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.types;
+import deluge.synth.engine;
 
-namespace deluge::synth {
+// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
+extern "C++" {
+namespace deluge::instruments::classic::audio::engines {
 
-EngineRenderResult SubtractiveEngine::render(const instruments::classic::audio::backend::EngineBlock& block) {
-	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
-	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
+synth::EngineRenderResult SubtractiveEngine::render(const backend::EngineBlock& block) {
+	const backend::BlockValues& cfg = *block.values;
+	const controls::DualSourceControls& c = block.dual();
 	const int32_t num_samples = block.num_samples;
 	dsp::Q<31>* const osc_buffer = block.osc_buffer;
 
@@ -46,7 +53,7 @@ EngineRenderResult SubtractiveEngine::render(const instruments::classic::audio::
 
 	bool anything_in_osc_buffer = render_noise(block, c.stereo_unison ? 2 : 1);
 
-	EngineRenderResult result{};
+	synth::EngineRenderResult result{};
 	bool unison_part_became_inactive = false;
 
 	// First the mono sources, noting the stereo ones. Source 0 renders, at least its phase, when it is the osc-sync
@@ -94,10 +101,10 @@ EngineRenderResult SubtractiveEngine::render(const instruments::classic::audio::
 }
 
 SubtractiveEngine::Pass
-SubtractiveEngine::begin(const instruments::classic::audio::backend::EngineBlock& block,
+SubtractiveEngine::begin(const backend::EngineBlock& block,
                          const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>& source_amplitudes) {
-	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
-	instruments::classic::audio::controls::SourceLevels& levels = *block.levels;
+	const controls::DualSourceControls& c = block.dual();
+	controls::SourceLevels& levels = *block.levels;
 
 	// A new filter gain, or an instant attack on the first block, jumps to the new levels rather than ramping to them
 	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
@@ -116,8 +123,7 @@ SubtractiveEngine::begin(const instruments::classic::audio::backend::EngineBlock
 	return pass;
 }
 
-bool SubtractiveEngine::render_one(const instruments::classic::audio::backend::EngineBlock& block, Pass& pass,
-                                   int32_t s, bool stereo) {
+bool SubtractiveEngine::render_one(const backend::EngineBlock& block, Pass& pass, int32_t s, bool stereo) {
 	const bool doing_osc_sync = block.values->doing_osc_sync;
 	std::span<dsp::UQ<32>> master_increments;
 	if (s == 0 && doing_osc_sync) {
@@ -130,4 +136,5 @@ bool SubtractiveEngine::render_one(const instruments::classic::audio::backend::E
 	                     pass.wave_index_increments[s]);
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::engines
+}

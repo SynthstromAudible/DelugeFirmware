@@ -32,6 +32,7 @@ import deluge.synth.source;
 import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::voicing;
 using namespace deluge::instruments::classic::audio::backend;
 using namespace deluge::instruments::classic::audio::sources;
 

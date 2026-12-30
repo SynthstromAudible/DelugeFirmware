@@ -60,7 +60,7 @@
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "instruments/classic/audio/voice/sound_config.h"
+import deluge.instruments.classic.audio.voicing;
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
@@ -954,7 +954,7 @@ void checkPreviewPlays() {
 	const Sound& preview = *AudioEngine::sampleForPreview;
 	const deluge::instruments::classic::SoundState& state = preview.state();
 	const bool derived = preview.config() == deluge::instruments::classic::DelugeSynth::derive(state);
-	const deluge::synth::SourceConfig& osc = preview.config().sources[0];
+	const deluge::instruments::classic::audio::voicing::SourceConfig& osc = preview.config().sources[0];
 	if (!derived
 	    || deluge::instruments::classic::source_type(state, deluge::instruments::classic::SourceId::A)
 	           != OscType::Sample

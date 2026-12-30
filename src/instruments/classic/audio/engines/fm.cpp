@@ -15,29 +15,35 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/engines/fm_engine.h"
+module;
 
-import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/engines/slot_engine.h"
-import deluge.instruments.classic.audio.backend;
-import deluge.instruments.classic.audio.sources;
 #include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
-#include "instruments/classic/audio/voice/sound_config.h"
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
+
+module deluge.instruments.classic.audio.engines;
+
 import std.compat;
 import argon;
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
-import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.osc;
-import deluge.synth.engine;
-import deluge.instruments.classic.types;
+import deluge.dsp.fixed.vca;
+import deluge.dsp.vector;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.sources;
+import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.types;
+import deluge.synth.engine;
 
 using namespace deluge;
 
-namespace deluge::synth {
+// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
+extern "C++" {
+namespace deluge::instruments::classic::audio::engines {
 
 namespace {
 using dsp::Q;
@@ -160,7 +166,7 @@ private:
 		                         right + panned_lanes(samples, pan.right.raw()));
 	}
 	for (; i < num_samples; i++) {
-		instruments::classic::audio::backend::add_panned(&stereo[i << 1], mono[i], pan.left, pan.right);
+		backend::add_panned(&stereo[i << 1], mono[i], pan.left, pan.right);
 	}
 }
 
@@ -374,13 +380,13 @@ void sine_wave(Q<31>* buffer_start, int32_t num_samples, UQ<32> phase_now, Q<31>
 }
 } // namespace
 
-bool FMEngine::note_on(const instruments::classic::audio::backend::EngineNote& note) {
-	if (!SlotEngine::note_on(note)) {
+bool FMEngine::note_on(const backend::EngineNote& note) {
+	if (!synth::SlotEngine::note_on(note)) {
 		return false;
 	}
 	const int32_t num_unison = note.config->voicing.unison.count;
 	const bool reset = note.reset;
-	const uint32_t initial_phase = va_shape::initial_phase_for_zero(instruments::classic::types::OscType::Sine);
+	const uint32_t initial_phase = synth::va_shape::initial_phase_for_zero(instruments::classic::types::OscType::Sine);
 	for (int32_t u = 0; u < num_unison; u++) {
 		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 			const uint32_t retrigger_phase = note.config->engine.modulators[m].retrigger_phase;
@@ -402,10 +408,10 @@ void FMEngine::randomize_part(int32_t u, dsp::fixed::Cong& noise) {
 	}
 }
 
-void FMEngine::calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) {
-	SlotEngine::calculate_phase_increments(note);
+void FMEngine::calculate_phase_increments(const backend::EngineNote& note) {
+	synth::SlotEngine::calculate_phase_increments(note);
 
-	const SoundConfig& config = *note.config;
+	const voicing::SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
 	const std::array<bool, instruments::classic::types::kNumModulators>& modulator_audible =
 	    note.setup->modulator_audible;
@@ -451,8 +457,8 @@ void FMEngine::set_levels(std::span<const Q<31>, instruments::classic::types::kN
 	std::ranges::copy(modulator_volume, modulator_amplitude_last_time_.begin());
 }
 
-EngineRenderResult FMEngine::render(const instruments::classic::audio::backend::EngineBlock& block) {
-	const instruments::classic::audio::controls::FmControls& c = block.fm();
+synth::EngineRenderResult FMEngine::render(const backend::EngineBlock& block) {
+	const controls::FmControls& c = block.fm();
 	const bool stereo_unison = c.stereo_unison;
 
 	// FM renders no noise
@@ -474,12 +480,12 @@ EngineRenderResult FMEngine::render(const instruments::classic::audio::backend::
 		block.levels->wave_indexes_last_time[s] = c.wave_index[s];
 	}
 	// osc_buffer is always a stereo buffer when the unison is spread
-	return EngineRenderResult{.did_stereo_buffer = stereo_unison};
+	return synth::EngineRenderResult{.did_stereo_buffer = stereo_unison};
 }
 
-FMEngine::Pass FMEngine::begin(const instruments::classic::audio::backend::EngineBlock& block) const {
-	const instruments::classic::audio::controls::FmControls& c = block.fm();
-	instruments::classic::audio::controls::SourceLevels& levels = *block.levels;
+FMEngine::Pass FMEngine::begin(const backend::EngineBlock& block) const {
+	const controls::FmControls& c = block.fm();
+	controls::SourceLevels& levels = *block.levels;
 	const int32_t num_samples = block.num_samples;
 	Pass pass;
 
@@ -514,20 +520,19 @@ FMEngine::Pass FMEngine::begin(const instruments::classic::audio::backend::Engin
 }
 
 std::array<UQ<32>, instruments::classic::types::kNumSources>
-FMEngine::carrier_increments(const instruments::classic::audio::backend::EngineBlock& block, int32_t u, Pass& pass) {
-	const instruments::classic::audio::controls::FmControls& c = block.fm();
+FMEngine::carrier_increments(const backend::EngineBlock& block, int32_t u, Pass& pass) {
+	const controls::FmControls& c = block.fm();
 	std::array<UQ<32>, instruments::classic::types::kNumSources> phase_increments{};
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		phase_increments[s] = block.parts[u].slots[s].phase_increment_stored_value;
-		const bool too_high =
-		    (c.overall_pitch_adjust != Q<24>::one()
-		     && !instruments::classic::audio::controls::adjust_pitch(phase_increments[s], c.overall_pitch_adjust));
+		const bool too_high = (c.overall_pitch_adjust != Q<24>::one()
+		                       && !controls::adjust_pitch(phase_increments[s], c.overall_pitch_adjust));
 		if (too_high) {
 			pass.source_amplitudes[s] = Q<31>{};
 		}
 	}
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-		if (!instruments::classic::audio::controls::adjust_pitch(phase_increments[s], c.carrier_pitch_adjust[s])) {
+		if (!controls::adjust_pitch(phase_increments[s], c.carrier_pitch_adjust[s])) {
 			pass.source_amplitudes[s] = Q<31>{};
 		}
 	}
@@ -535,9 +540,8 @@ FMEngine::carrier_increments(const instruments::classic::audio::backend::EngineB
 }
 
 std::array<UQ<32>, instruments::classic::types::kNumModulators>
-FMEngine::modulator_increments(const instruments::classic::audio::backend::EngineBlock& block, int32_t u,
-                               Pass& pass) const {
-	const instruments::classic::audio::controls::FmControls& c = block.fm();
+FMEngine::modulator_increments(const backend::EngineBlock& block, int32_t u, Pass& pass) const {
+	const controls::FmControls& c = block.fm();
 	std::array<UQ<32>, instruments::classic::types::kNumModulators> increments{};
 	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 		increments[m] = modulator_phase_increment_[u][m];
@@ -547,25 +551,23 @@ FMEngine::modulator_increments(const instruments::classic::audio::backend::Engin
 	}
 	if (c.overall_pitch_adjust != Q<24>::one()) {
 		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
-			if (pass.modulators_active[m]
-			    && !instruments::classic::audio::controls::adjust_pitch(increments[m], c.overall_pitch_adjust)) {
+			if (pass.modulators_active[m] && !controls::adjust_pitch(increments[m], c.overall_pitch_adjust)) {
 				pass.modulators_active[m] = false;
 			}
 		}
 	}
 	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
-		if (pass.modulators_active[m]
-		    && !instruments::classic::audio::controls::adjust_pitch(increments[m], c.modulator_pitch_adjust[m])) {
+		if (pass.modulators_active[m] && !controls::adjust_pitch(increments[m], c.modulator_pitch_adjust[m])) {
 			pass.modulators_active[m] = false;
 		}
 	}
 	return increments;
 }
 
-bool FMEngine::render_modulators(const instruments::classic::audio::backend::EngineBlock& block, int32_t u,
+bool FMEngine::render_modulators(const backend::EngineBlock& block, int32_t u,
                                  std::span<const UQ<32>, instruments::classic::types::kNumModulators> increments,
                                  const Pass& pass) {
-	const instruments::classic::audio::controls::FmControls& c = block.fm();
+	const controls::FmControls& c = block.fm();
 	const int32_t num_samples = block.num_samples;
 	Q<31>* const modulator_scratch = block.spare_buffers[2];
 	const std::array<bool, instruments::classic::types::kNumModulators>& active = pass.modulators_active;
@@ -620,10 +622,10 @@ bool FMEngine::render_modulators(const instruments::classic::audio::backend::Eng
 	return false;
 }
 
-void FMEngine::render_unison_part(const instruments::classic::audio::backend::EngineBlock& block, int32_t u,
+void FMEngine::render_unison_part(const backend::EngineBlock& block, int32_t u,
                                   std::span<const UQ<32>, instruments::classic::types::kNumSources> phase_increments,
                                   Pass& pass) {
-	const instruments::classic::audio::controls::FmControls& c = block.fm();
+	const controls::FmControls& c = block.fm();
 	const int32_t num_samples = block.num_samples;
 	Q<31>* const osc_buffer = block.osc_buffer;
 
@@ -647,7 +649,7 @@ void FMEngine::render_unison_part(const instruments::classic::audio::backend::En
 	if (carrier_pair) {
 		std::array<FeedbackOperator, 2> carriers{};
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			const instruments::classic::audio::sources::SlotPhase& carrier = block.parts[u].slots[s];
+			const sources::SlotPhase& carrier = block.parts[u].slots[s];
 			carriers[s] = {.phase = carrier.osc_pos,
 			               .increment = phase_increments[s],
 			               .amplitude = pass.source_amplitudes_now[s],
@@ -662,7 +664,7 @@ void FMEngine::render_unison_part(const instruments::classic::audio::backend::En
 			render_carrier_pair_with_feedback<false>(fm_osc_buffer, num_samples, nullptr, carriers);
 		}
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			instruments::classic::audio::sources::SlotPhase& carrier = block.parts[u].slots[s];
+			sources::SlotPhase& carrier = block.parts[u].slots[s];
 			carrier.osc_pos = carriers[s].phase;
 			carrier.carrier_feedback = carriers[s].feedback_value;
 		}
@@ -673,7 +675,7 @@ void FMEngine::render_unison_part(const instruments::classic::audio::backend::En
 		if (pass.source_amplitudes[s] == Q<31>{}) {
 			continue;
 		}
-		instruments::classic::audio::sources::SlotPhase& carrier = block.parts[u].slots[s];
+		sources::SlotPhase& carrier = block.parts[u].slots[s];
 		if (modulated) {
 			// The carriers render into their own buffer, modulated by the modulators'
 			// NOLINTNEXTLINE(readability-suspicious-call-argument)
@@ -844,4 +846,5 @@ void FMEngine::render_fm_add(Q<31>* buffer_start, int32_t num_samples, const Q<3
 	}
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::engines
+}

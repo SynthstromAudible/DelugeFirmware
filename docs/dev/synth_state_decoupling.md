@@ -197,7 +197,7 @@ Subtractive: `render_basic_source`, `guides`, `envelopes`, `filterSet`).
    from the original "all three engines own their Sources" framing** by the state-lifecycle audit: exploration found
    **only FM has mode-exclusive per-voice state.** The modulator grid (`modulatorPhase`/`modulatorPhaseIncrement`/
    `modulatorFeedback` per unison + `modulatorAmplitudeLastTime`) is written only under `synthMode==FM` gates and read
-   only in `fm_engine.cpp`; it moved into `FMEngine` (`std::array[unison][modulator]`), and `VoiceUnisonPart` became
+   only in `engines/fm.cpp`; it moved into `FMEngine` (`std::array[unison][modulator]`), and `VoiceUnisonPart` became
    a pure source container. **RingMod and Subtractive have no mode-exclusive state** — they compose the *shared*
    per-source components on `VoiceUnisonPartSource` (used by all modes), so their "Source ownership" is the
    typed-param / Source-tier concern (step 3, `synth_source_ownership.md`), **not** a state move. The carrier
@@ -221,7 +221,7 @@ Subtractive: `render_basic_source`, `guides`, `envelopes`, `filterSet`).
 ### Constraints / guardrails
 
 - **Bit-exact every slice** (the prime directive). The osc-sync "ascending-frequency / affects-all-unison-parts"
-  quirk (`voice.cpp:1204–1206`) and the `modulatorsActive` cross-unison persistence (`fm_engine.h`) are load-bearing
+  quirk (`voice.cpp:1204–1206`) and the `modulatorsActive` cross-unison persistence (`engines/fm.cppm`) are load-bearing
   — preserve verbatim when relocating.
 - **Block-granularity dispatch only** (Cortex-A9 headroom); per-unison Engine instances are cheap value types.
 - **Feature preservation:** Subtractive/RingMod must keep hosting **heterogeneous** Sources (osc A a sample/wavetable,

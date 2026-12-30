@@ -29,7 +29,7 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/voice/sound_config.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
 #include "plugin/types/sync.h"
@@ -79,7 +79,8 @@ int32_t Voice::combine_expression_values(int32_t synth_level_value, int32_t expr
 Voice::Voice() = default;
 
 // Returns false if the note cannot play and the voice must be unassigned again
-bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& config,
+bool Voice::note_on(const deluge::synth::NoteSetup& setup,
+                    const instruments::classic::audio::voicing::SoundConfig& config,
                     const deluge::synth::NoteOnEvent& event, deluge::synth::VoiceClock clock, size_t num_active_voices,
                     dsp::fixed::Cong& noise) {
 	noise_ = &noise;
@@ -217,7 +218,8 @@ void Voice::expression_event_smooth(int32_t new_value, int32_t s) {
 	expression_sources_currently_smoothing_[expression_dimension] = true;
 }
 
-void Voice::change_note(const deluge::synth::NoteSetup& setup, const SoundConfig& config,
+void Voice::change_note(const deluge::synth::NoteSetup& setup,
+                        const instruments::classic::audio::voicing::SoundConfig& config,
                         int32_t note_before_arpeggiation, int32_t note_after_arpeggiation, int32_t midi_channel,
                         std::span<const int16_t, instruments::classic::types::kNumExpressionDimensions> mpe) {
 	input_characteristics_[std::to_underlying(instruments::classic::types::MidiCharacteristic::Note)] =
@@ -291,7 +293,8 @@ float Voice::sample_play_fraction() {
 	return port != nullptr ? port->play_fraction() : std::numeric_limits<float>::quiet_NaN();
 }
 
-void Voice::randomize_osc_phases(const SoundConfig& config, dsp::fixed::Cong& noise) {
+void Voice::randomize_osc_phases(const instruments::classic::audio::voicing::SoundConfig& config,
+                                 dsp::fixed::Cong& noise) {
 	noise_ = &noise;
 	for (int32_t u = 0; u < config.voicing.unison.count; u++) {
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
@@ -302,7 +305,8 @@ void Voice::randomize_osc_phases(const SoundConfig& config, dsp::fixed::Cong& no
 	}
 }
 
-void Voice::calculate_phase_increments(const deluge::synth::NoteSetup& setup, const SoundConfig& config) {
+void Voice::calculate_phase_increments(const deluge::synth::NoteSetup& setup,
+                                       const instruments::classic::audio::voicing::SoundConfig& config) {
 	engines_.for_mode(config.engine.mode)
 	    .calculate_phase_increments({
 	        .parts = unison_parts,
@@ -357,7 +361,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 }
 
 // Returns false if became inactive and needs unassigning
-[[gnu::hot]] bool Voice::render(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+[[gnu::hot]] bool Voice::render(const matrix::MatrixBlock& control_block,
+                                const instruments::classic::audio::voicing::SoundConfig& config,
                                 const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
                                 const VoiceRenderArgs& args) {
 	spare_buffers_ = args.spare_buffers; // the render helpers read these
@@ -536,7 +541,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	return !unassign_voice_after;
 }
 
-bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
+                              const instruments::classic::audio::voicing::SoundConfig& config,
                               const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
                               int32_t num_samples, uint32_t sources_changed) {
 	// Do envelopes - if they're patched to something (always do the first one though)
@@ -809,7 +815,7 @@ void Voice::smooth_expression(const instruments::classic::audio::backend::BlockV
 	}
 }
 
-uint32_t Voice::play_once_sample_sources(const SoundConfig& config,
+uint32_t Voice::play_once_sample_sources(const instruments::classic::audio::voicing::SoundConfig& config,
                                          const instruments::classic::audio::backend::BlockValues& cfg,
                                          const VoiceBlock& block) {
 	uint32_t which_sources_need_attention = 0;
@@ -846,8 +852,9 @@ bool Voice::end_with_parts() {
 
 // A voice whose every active source is a play-once sample starts its release so that it ends with the sample: once the
 // highest-pitched unison part has less left than the release takes.
-void Voice::auto_release_if_due(const SoundConfig& config, const instruments::classic::audio::backend::BlockValues& cfg,
-                                const VoiceBlock& block, Q<24> overall_pitch_adjust) {
+void Voice::auto_release_if_due(const instruments::classic::audio::voicing::SoundConfig& config,
+                                const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+                                Q<24> overall_pitch_adjust) {
 	// Not if already releasing, or with no release set, or a noise source
 	if (config.engine.mode == instruments::classic::types::SynthMode::Fm
 	    || envelopes_[0].stage() >= Envelope::Stage::Release || !has_release_stage()
@@ -933,11 +940,10 @@ void Voice::auto_release_if_due(const SoundConfig& config, const instruments::cl
 	stamp_envelope0_stage_entry(block.clock);
 }
 
-instruments::classic::audio::controls::DualSourceControls
-Voice::dual_source_controls(const matrix::MatrixBlock& control_block, const SoundConfig& config,
-                            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
-                            Q<28> filter_gain, Q<24> overall_pitch_adjust, bool first_render,
-                            bool stereo_unison) const {
+instruments::classic::audio::controls::DualSourceControls Voice::dual_source_controls(
+    const matrix::MatrixBlock& control_block, const instruments::classic::audio::voicing::SoundConfig& config,
+    const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block, Q<28> filter_gain,
+    Q<24> overall_pitch_adjust, bool first_render, bool stereo_unison) const {
 	instruments::classic::audio::controls::DualSourceControls controls{
 	    .noise_volume = matrix::param_value<params::LOCAL_NOISE_VOLUME>(params_.param_final_values),
 	    .env0_attack = matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values),

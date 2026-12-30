@@ -15,14 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "instruments/classic/audio/modulation/patch_routing.h" // Globality
+
+export module deluge.instruments.classic.audio.voicing:param_view;
+
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::voicing {
 
 /// @brief The reads a sound's render makes of its params, as one block sees them: what is wired, what an unpatched
 /// param holds, and what a patched param's automation can reach. The render's smoothed patched values are not here:
@@ -46,4 +49,4 @@ concept param_view =
 	    { view.bend_ranges() } -> std::same_as<std::array<uint8_t, 2>>;
     };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::voicing

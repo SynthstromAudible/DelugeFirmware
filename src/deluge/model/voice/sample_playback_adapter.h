@@ -18,7 +18,7 @@
 
 #include "definitions_cxx.hpp" // MarkerType
 import deluge.instruments.classic.audio.ports;
-#include "instruments/classic/audio/voice/sound_config.h" // synth::SourceConfig
+import deluge.instruments.classic.audio.voicing;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
@@ -43,7 +43,8 @@ public:
 
 	/// The note's source settings and its playback guide, which the port's note-on and render read: set before each
 	/// note-on.
-	void bind(const deluge::synth::SourceConfig* settings, VoiceSamplePlaybackGuide* guide) {
+	void bind(const deluge::instruments::classic::audio::voicing::SourceConfig* settings,
+	          VoiceSamplePlaybackGuide* guide) {
 		settings_ = settings;
 		guide_ = guide;
 	}
@@ -101,6 +102,6 @@ private:
 	VoiceSample* voiceSample_ = nullptr;
 	/// The per-note source config + playback guide, cached at note-on (stable for the note; `sound.config().sources[s]`
 	/// / `voice.guides[s]` are fixed members). The render queries above read these. Cleared in @ref unassign.
-	const deluge::synth::SourceConfig* settings_ = nullptr;
+	const deluge::instruments::classic::audio::voicing::SourceConfig* settings_ = nullptr;
 	VoiceSamplePlaybackGuide* guide_ = nullptr;
 };

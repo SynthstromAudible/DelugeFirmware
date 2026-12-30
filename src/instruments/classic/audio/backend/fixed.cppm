@@ -35,11 +35,13 @@ export extern "C++" {
 	struct Dx7Controls;
 	struct SourceLevels;
 	} // namespace deluge::instruments::classic::audio::controls
-	namespace deluge::synth {
+	namespace deluge::instruments::classic::audio::voicing {
 	struct UnisonPart;
+	struct SoundConfig;
+	} // namespace deluge::instruments::classic::audio::voicing
+	namespace deluge::synth {
 	struct VoiceBlock;
 	struct NoteSetup;
-	struct SoundConfig;
 	struct ReleaseInfo;
 	} // namespace deluge::synth
 }
@@ -64,12 +66,12 @@ struct Fixed {
 	using Input = InputBlock;
 
 	// The voice an engine plays and the controls it derives for each engine family
-	using UnisonPart = synth::UnisonPart;
+	using UnisonPart = voicing::UnisonPart;
 	using Levels = controls::SourceLevels;
 	using BlockValues = backend::BlockValues;
 	using VoiceInputs = synth::VoiceBlock;
 	using Setup = synth::NoteSetup;
-	using SoundConfig = synth::SoundConfig;
+	using SoundConfig = voicing::SoundConfig;
 	using Release = synth::ReleaseInfo;
 	using DualSourceControls = controls::DualSourceControls;
 	using FmControls = controls::FmControls;

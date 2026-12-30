@@ -48,7 +48,7 @@ src/instruments/classic/audio/matrix/param_functions.cpp	no-legacy-param-numberi
 src/instruments/classic/audio/modulation/cable_depth.h	no-legacy-param-numbering	1
 src/instruments/classic/audio/modulation/param_plane.h	no-legacy-param-numbering	1
 src/instruments/classic/audio/modulation/patch_routing.cpp	no-legacy-param-numbering	1
-src/instruments/classic/audio/voice/unison.h	no-legacy-param-numbering	1
+src/instruments/classic/audio/voicing/unison.cppm	no-legacy-param-numbering	1
 src/instruments/classic/audio/voice/voice.cpp	no-legacy-param-numbering	1
 src/instruments/classic/audio/voice/voice.h	no-legacy-param-numbering	1
 src/instruments/modern	library-readme	0

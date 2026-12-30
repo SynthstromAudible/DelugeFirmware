@@ -12,7 +12,7 @@
 #include "fake_voice_ports.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/voice/sound_config.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
@@ -33,6 +33,7 @@ namespace deluge::synth::test {
 
 namespace params = deluge::modulation::params;
 using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::audio::voicing;
 
 constexpr int32_t kBlock = SSI_TX_BUFFER_NUM_SAMPLES;
 constexpr int32_t kMin = std::numeric_limits<int32_t>::min();

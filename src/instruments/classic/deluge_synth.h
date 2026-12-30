@@ -22,7 +22,7 @@
 /// parts of the state an edit changed.
 
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/voice/sound_config.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
@@ -83,7 +83,7 @@ struct DelugeSynth {
 		return instruments::classic::decode(value, state, context);
 	}
 	/// @brief The config @p state makes: every value a sound's voices read, derived here and only here.
-	[[nodiscard]] static synth::SoundConfig derive(const State& state) noexcept;
+	[[nodiscard]] static audio::voicing::SoundConfig derive(const State& state) noexcept;
 	/// @brief Which parts differ between @p before and @p after.
 	[[nodiscard]] static Parts changes(const State& before, const State& after) noexcept;
 
@@ -110,7 +110,7 @@ struct DelugeSynth {
 		void configure(const State& state) { config_ = derive(state); }
 		/// @brief The config the voices play.
 		/// @return The config.
-		[[nodiscard]] const synth::SoundConfig& config() const { return config_; }
+		[[nodiscard]] const audio::voicing::SoundConfig& config() const { return config_; }
 		/// @brief The sound's voices.
 		/// @return The pool.
 		[[nodiscard]] VoicePool<H>& voices() { return voices_; }
@@ -119,7 +119,7 @@ struct DelugeSynth {
 		[[nodiscard]] const VoicePool<H>& voices() const { return voices_; }
 
 	private:
-		synth::SoundConfig config_{};
+		audio::voicing::SoundConfig config_{};
 		VoicePool<H> voices_;
 	};
 };

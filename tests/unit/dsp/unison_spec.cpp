@@ -1,5 +1,5 @@
 #include "instruments/classic/audio/matrix/param_format.h"
-#include "instruments/classic/audio/voice/unison.h"
+import deluge.instruments.classic.audio.voicing;
 #include "modulation/params/param.h"
 #include "support/oracles/phase_increment_fine_tuner.h"
 
@@ -11,10 +11,11 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch;
 import deluge.instruments.classic.types;
 
-using deluge::synth::derive_unison;
-using deluge::synth::UnisonLayout;
+using deluge::instruments::classic::audio::voicing::derive_unison;
+using deluge::instruments::classic::audio::voicing::UnisonLayout;
 using deluge::test::oracle::PhaseIncrementFineTuner;
 
 namespace {

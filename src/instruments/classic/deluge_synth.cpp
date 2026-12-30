@@ -20,8 +20,7 @@
 #include "effects/filter_slots.h"
 #include "effects/words.h"
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/voice/sound_config.h"
-#include "instruments/classic/audio/voice/unison.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/state_access.h"
@@ -52,11 +51,11 @@ constexpr Part slot_part(Part a, size_t s) noexcept {
 
 } // namespace
 
-synth::SoundConfig DelugeSynth::derive(const State& state) noexcept {
+audio::voicing::SoundConfig DelugeSynth::derive(const State& state) noexcept {
 	using dsp::fixed::FineTune;
-	synth::SoundConfig config;
+	audio::voicing::SoundConfig config;
 	const state::VoicingState v = instruments::classic::voicing(state);
-	synth::Voicing& voicing = config.voicing;
+	audio::voicing::Voicing& voicing = config.voicing;
 	voicing.priority = v.priority;
 	voicing.polyphony = v.polyphony;
 	voicing.max_voices = v.max_voices;
@@ -65,8 +64,8 @@ synth::SoundConfig DelugeSynth::derive(const State& state) noexcept {
 	voicing.tune = FineTune::of_cents(v.master.cents);
 	voicing.unison_detune = v.unison.detune;
 	voicing.unison_spread = v.unison.spread;
-	voicing.unison = synth::derive_unison(v.unison.count, v.unison.detune, v.unison.spread);
-	synth::EngineSettings& engine = config.engine;
+	voicing.unison = audio::voicing::derive_unison(v.unison.count, v.unison.detune, v.unison.spread);
+	audio::voicing::EngineSettings& engine = config.engine;
 	engine.mode = synth_mode(state);
 	engine.osc_sync = oscillator_sync(state);
 	engine.modulator1_to_modulator0 = instruments::classic::modulator1_to_modulator0(state);

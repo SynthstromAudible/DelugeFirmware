@@ -20,8 +20,7 @@ import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.sources;
-#include "instruments/classic/audio/voice/sound_config.h"
-#include "instruments/classic/audio/voice/unison_part.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
@@ -44,7 +43,7 @@ void Dx7Engine::bind(int32_t u, instruments::classic::audio::ports::DxVoicePort*
 
 void Dx7Engine::calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) {
 	const Dx7Setup& dx7 = note.setup->dx7;
-	const SoundConfig& config = *note.config;
+	const instruments::classic::audio::voicing::SoundConfig& config = *note.config;
 	const int32_t count = config.voicing.unison.count;
 	const std::optional<uint32_t> base = dx7.ever_active
 	                                         ? instruments::classic::audio::controls::wave_phase_increment(
@@ -182,7 +181,8 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 	return {.did_stereo_buffer = stereo, .all_parts_ended = all_ended};
 }
 
-void Dx7Engine::release(std::span<UnisonPart> /*parts*/, const ReleaseInfo& info, int32_t /*priority_rating*/) {
+void Dx7Engine::release(std::span<instruments::classic::audio::voicing::UnisonPart> /*parts*/, const ReleaseInfo& info,
+                        int32_t /*priority_rating*/) {
 	for (int32_t u = 0; u < info.num_unison; u++) {
 		(void)parts_[u].dx7.release({});
 	}

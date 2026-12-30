@@ -1,4 +1,4 @@
-#include "instruments/classic/audio/engines/ring_mod_engine.h"
+import deluge.instruments.classic.audio.engines;
 
 #include <cstdint>
 #include <limits>
@@ -6,9 +6,10 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import deluge.dsp.core;
 import deluge.instruments.classic.types;
 
-using deluge::synth::RingModEngine;
+using deluge::instruments::classic::audio::engines::RingModEngine;
 
 namespace {
 constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
