@@ -12,7 +12,9 @@ file(GLOB_RECURSE deluge_project_SOURCES CONFIGURE_DEPENDS
 add_library(deluge_project STATIC ${deluge_project_SOURCES})
 # deluge.project.transaction: the record versions one write replaced
 target_sources(deluge_project PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR}
-               FILES ${CMAKE_CURRENT_LIST_DIR}/transaction.cppm)
+               FILES ${CMAKE_CURRENT_LIST_DIR}/transaction.cppm
+                     # deluge.project.clip_places: each clip's place in the song
+                     ${CMAKE_CURRENT_LIST_DIR}/clip_places.cppm)
 # The model's codecs and edits run on the UI tier, off the audio path.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_project)

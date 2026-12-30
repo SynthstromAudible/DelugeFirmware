@@ -1945,6 +1945,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/clip_address.h" = "all"
 "src/project/clip_mode.h" = "all"
 "src/project/clip_params.h" = "all"
+"src/project/clip_places.cppm" = "all"
 "src/project/clip_structure.h" = "all"
 "src/project/clip_values.h" = "all"
 "src/project/codec.h" = { except = ["corpus-guard"] }
