@@ -16,6 +16,7 @@
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
@@ -277,6 +278,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			second->setNote(38);
 		}
 		add_note(f.clip->noteRows[0], 24, 96);
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		settled(f);
 		const Playing playing{f};
 		play_until(40);

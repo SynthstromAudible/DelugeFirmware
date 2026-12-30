@@ -297,6 +297,9 @@ Song::Song() {
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	project.output_structure.by_id.on_written(&outputRecordWritten, this);
+	live.followers.follow_on(*this, live.feed);
+	live.drum_hibernation.follow_retains(*this);
+	live.parked.follow_retains(*this);
 	deluge::bridge::install_lane_access(*this);
 	deluge::bridge::install_row_access(*this);
 	deluge::model::install_row_publishing(*this);
