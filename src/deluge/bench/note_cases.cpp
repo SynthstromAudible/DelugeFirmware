@@ -27,6 +27,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/chain_params.h"
+#include "model/instrument/cv_instrument.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -35,6 +36,8 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "playback/mode/session.h"
+#include "processing/engines/cv_engine.h"
 #include "project/doc_note_row.h"
 #include "project/lane_write_scope.h"
 #include "project/parts.h"
@@ -179,6 +182,7 @@ InstrumentClip* long_play_clip() {
 		deluge::model::initGlobalParams(&song->paramManager);
 		song->setupDefault();
 		currentSong = song;
+		currentPlaybackMode = &session; // as the boot sets it: a clip's play asks it whether the clip goes on
 		auto* made = new (clip_memory) InstrumentClip(*song);
 		made->setLoopLength(kLongRowLoop);
 		(void)song->live.clips.session_clips.insertClipAt(made, 0); // as a song's reader lists its clips
@@ -189,6 +193,9 @@ InstrumentClip* long_play_clip() {
 			return nullptr;
 		}
 		made->setNonAudioInstrument(cv, song, &params);
+		// The bench runs before the timed outputs start, which a gate or voltage write needs: the CV's gate is held
+		// special, so its notes are sequenced but sent nowhere.
+		cvEngine.gateChannels[static_cast<CVInstrument*>(cv)->getPitchChannel()].mode = GateType::SPECIAL;
 		song->addOutput(cv);
 		song->setCurrentClip(made);
 		deluge::model::clip_writes::adopt_all(*song); // the records hold the lists and tracks, as a load leaves them
