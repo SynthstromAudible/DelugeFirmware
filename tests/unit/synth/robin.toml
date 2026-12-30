@@ -1,5 +1,6 @@
 # Specs for classic's drawing data (the glue's deluge.instruments.classic.drawing).
 [specs.synth_drawing_specs]
+use = ["app_warnings"]
 only = ["native", "mac"]
 sources = ["**/*_spec.cpp"]
 include_dirs = ["../../../src/deluge"]
