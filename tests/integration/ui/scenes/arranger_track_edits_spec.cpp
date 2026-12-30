@@ -538,6 +538,20 @@ describe arranger_track_feed("scenes/arranger a track move through the song's ch
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(changes.restores).to_equal(2);
 	});
+
+	it("delivers a move to the feed once, as a write", _ {
+		FourTracks song;
+		const OrderChanges& changes = order_changes_of(*song.f.song);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 1)).to_equal(true);
+		expect(changes.writes).to_equal(1);
+	});
+
+	it("delivers a refused move nothing", _ {
+		FourTracks song;
+		const OrderChanges& changes = order_changes_of(*song.f.song);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), -1)).to_equal(false);
+		expect(changes.writes).to_equal(0);
+	});
 });
 // clang-format on
 
