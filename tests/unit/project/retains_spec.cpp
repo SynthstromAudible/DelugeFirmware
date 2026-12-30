@@ -33,6 +33,17 @@ struct Releases {
 	void operator()(KitRowId key) { keys.push_back(std::to_underlying(key)); }
 };
 
+/// @brief A follower whose first let-go throws, as a drum's record removal can with no room left.
+struct ThrowsOnce {
+	bool* thrown;
+	void operator()(KitRowId /*key*/) const {
+		if (!*thrown) {
+			*thrown = true;
+			throw std::runtime_error{"no room"};
+		}
+	}
+};
+
 /// @return A kit track of kTrack whose rows are @p rows.
 Shared<Track> kit_track(std::initializer_list<KitRowId> rows) {
 	Track track{.id = kTrack, .device = {.kind = deluge::project::DeviceKind::KIT, .kit = deluge::project::Kit{}}};
@@ -88,6 +99,16 @@ describe retains("store retains that keep a step's drums and outputs alive", ${
 		expect(releases.keys).to_equal(std::vector<uint32_t>{});
 	});
 
+	it("calls no follower for a key retained and then cleared", _ {
+		RetainCounts<KitRowId> table;
+		Releases releases;
+		table.on_released(releases);
+		const std::array keys{kRow};
+		table.retain(keys);
+		table.clear();
+		table.release(kRow);
+		expect(std::pair{releases.keys.size(), table.retained(kRow)}).to_equal(std::pair{std::size_t{0}, false});
+	});
 
 	it("retains the kit rows a changed track names", _ {
 		StoreRetains song;
@@ -128,8 +149,23 @@ describe retains("store retains that keep a step's drums and outputs alive", ${
 		Releases releases;
 		song.drums.on_released(releases);
 		StepRetain step{song, kit_gains({kRow})};
-		step = StepRetain{song, kit_gains({kRow})};
+		step.take(StepRetain{song, kit_gains({kRow})});
 		expect(std::pair{releases.keys.size(), song.drums.retained(kRow)}).to_equal(std::pair{std::size_t{0}, true});
+	});
+
+	it("passes a follower's throw out of a fold", _ {
+		StoreRetains song;
+		bool thrown = false;
+		const ThrowsOnce throws{&thrown};
+		song.drums.on_released(throws);
+		StepRetain step{song, kit_gains({kRow})};
+		bool threw = false;
+		try {
+			step.take(StepRetain{song, kit_gains({KitRowId{8}})});
+		} catch (const std::runtime_error&) {
+			threw = true;
+		}
+		expect(std::pair{threw, song.drums.retained(KitRowId{8})}).to_equal(std::pair{true, true});
 	});
 });
 // clang-format on

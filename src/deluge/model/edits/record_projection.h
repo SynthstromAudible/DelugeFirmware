@@ -168,7 +168,7 @@ struct Follow<project::BackedParamRecords> : FollowManager<project::BackedParamR
 };
 
 /// Each lane goes back with its working copy's take ended first (no command the render makes reaches a copy of what
-/// it replaced), its played value noted for its follower, and its collection marked changed.
+/// it replaced), and its played value noted: its follower (RecordFollowers) tells its collection.
 template <>
 struct Follow<project::ParamLaneRecords> : FollowDefault<project::ParamLaneRecords> {
 	static void restore(Context& ctx, const project::PairsOf<project::ParamLaneRecords>& pairs);

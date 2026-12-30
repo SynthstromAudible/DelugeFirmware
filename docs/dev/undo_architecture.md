@@ -42,7 +42,8 @@ engine as one `project::Change` (`change_feed.cppm`): the versions before and af
 skips a store the change did not write.
 - **Who delivers.**
   - A committed write: `record_pairs()` and `follow_held_lanes()` as a step takes the transaction's pairs, and
-    `fold_into_newest` where no step opens (a preview), each with `Cause::Write`.
+    `fold_into_newest` where it opens no step (a preview, or a history with no newest step), each with
+    `Cause::Write`.
   - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
 - **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to
   what a restore put back. Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy

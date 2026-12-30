@@ -33,7 +33,9 @@ export namespace deluge::project {
 ///        - Drums: each kit row of a track version whose kit the step changed (a track whose device the step left as
 ///          it was gives back the rows it holds: no row comes back by it), and each drum whose record a pair holds.
 ///        - Outputs: the track of each pair that makes or erases a track.
-///        Move-only; destroying it, or assigning another over it, releases what it retained.
+///        Move-only; destroying it, or taking another's retains in place of its own (take()), releases what it
+///        retained. A release calls the followers of the keys it lets go of last: a throw from one passes out of
+///        take(), which has taken the other's retains by then; the keys not yet released stay retained.
 class StepRetain {
 public:
 	StepRetain() = default;
@@ -45,16 +47,16 @@ public:
 	StepRetain(StepRetain&& other) noexcept
 	    : retains_{std::exchange(other.retains_, nullptr)}, drums_{std::move(other.drums_)},
 	      tracks_{std::move(other.tracks_)} {}
-	/// @brief Releases its own retains and takes @p other's: a key both retain stays retained, @p other's retain on it
-	///        having been taken when @p other was made.
-	StepRetain& operator=(StepRetain&& other) noexcept {
-		if (this != &other) {
-			release();
-			retains_ = std::exchange(other.retains_, nullptr);
-			drums_ = std::move(other.drums_);
-			tracks_ = std::move(other.tracks_);
-		}
-		return *this;
+	StepRetain& operator=(StepRetain&&) = delete; // a release can throw: take() says so
+	/// @brief Takes @p other's retains, then releases its own: a key both retain stays retained, @p other's retain on
+	///        it having been taken when @p other was made.
+	void take(StepRetain&& other) {
+		StepRetain incoming{std::move(other)};
+		StepRetain old{std::move(*this)};
+		retains_ = std::exchange(incoming.retains_, nullptr);
+		drums_ = std::move(incoming.drums_);
+		tracks_ = std::move(incoming.tracks_);
+		old.release();
 	}
 
 	/// @return The drums it retains.
@@ -63,7 +65,8 @@ public:
 	[[nodiscard]] std::span<const TrackId> tracks() const noexcept { return tracks_; }
 
 private:
-	void release() noexcept;
+	/// @brief Lets go of its retains: it holds none from the start, so a throw from a follower leaves it empty.
+	void release();
 
 	StoreRetains* retains_{nullptr};
 	model_vector<KitRowId> drums_;

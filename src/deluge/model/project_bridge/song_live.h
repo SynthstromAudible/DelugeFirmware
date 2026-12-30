@@ -22,6 +22,10 @@ import deluge.project.retains;
 struct SongLive {
 	deluge::bridge::Clips clips;     ///< the session grid and the arrangement-only clips
 	deluge::bridge::MediaPool media; ///< the output list
+	/// The retains of the versions steps hold (project::StepRetain): on each drum they name, and on each output of a
+	/// track they make or erase. A drum or an output stays while any is on it. Declared before the parked outputs and
+	/// the hibernation, which follow them, so it outlives both.
+	deluge::project::StoreRetains retains;
 	/// Every output off the list: edited instruments the browser can wake, and outputs undo steps hold.
 	deluge::model::OutputPool parked;
 	/// What the track reconciler keeps of the list between its runs.
@@ -37,10 +41,6 @@ struct SongLive {
 	/// Snapshot of the global unpatched param values, captured while a param is held in automation mode so the live
 	/// (overridden) value can be restored afterwards.
 	std::array<int32_t, deluge::modulation::params::kMaxNumUnpatchedParams> unautomated_param_values{};
-	/// The retains of the versions steps hold (project::StepRetain): on each drum they name, and on each output of a
-	/// track they make or erase. A drum or an output stays while any is on it. Declared before the hibernation and the
-	/// parked outputs, which follow them.
-	deluge::project::StoreRetains retains;
 	/// Drums whose kit rows are gone, kept so a row re-added takes its drum back (the kit-row reconciler's).
 	deluge::model::DrumHibernation drum_hibernation;
 	/// Clips the model no longer holds, kept so a clip re-added under its id takes its object back (the clips stage's).

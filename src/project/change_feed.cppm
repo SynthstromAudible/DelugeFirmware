@@ -28,6 +28,14 @@ export module deluge.project.change_feed;
 import std.compat;
 import deluge.base.contract;
 
+namespace deluge::project::change_feed_detail {
+/// @return How many stores @p list names.
+template <class... Stores>
+consteval std::size_t store_count(StoreList<Stores...> /*list*/) {
+	return sizeof...(Stores);
+}
+} // namespace deluge::project::change_feed_detail
+
 export namespace deluge::project {
 
 /// @brief What made a change. The engine's followers act on restores alone while forward writes still make their own
@@ -86,6 +94,8 @@ public:
 
 private:
 	static constexpr std::size_t kStores = std::tuple_size_v<decltype(CapturedVersions::pairs)>;
+	// follow() finds a store's slot by its place in CapturedStores, deliver() by walking them: the two must agree
+	static_assert(kStores == change_feed_detail::store_count(CapturedStores{}));
 
 	std::array<std::optional<Follower>, kStores> followers_{};
 };

@@ -81,17 +81,21 @@ StepRetain::StepRetain(StoreRetains& retains, const CapturedVersions& pairs)
 	retains.tracks.retain(tracks_);
 }
 
-void StepRetain::release() noexcept {
-	if (retains_ == nullptr) {
+void StepRetain::release() {
+	StoreRetains* const retains = std::exchange(retains_, nullptr);
+	if (retains == nullptr) {
 		return;
 	}
-	for (const KitRowId id : drums_) {
-		retains_->drums.release(id);
+	const model_vector<KitRowId> drums = std::move(drums_);
+	const model_vector<TrackId> tracks = std::move(tracks_);
+	drums_.clear();
+	tracks_.clear();
+	for (const KitRowId id : drums) {
+		retains->drums.release(id);
 	}
-	for (const TrackId id : tracks_) {
-		retains_->tracks.release(id);
+	for (const TrackId id : tracks) {
+		retains->tracks.release(id);
 	}
-	retains_ = nullptr;
 }
 
 } // namespace deluge::project

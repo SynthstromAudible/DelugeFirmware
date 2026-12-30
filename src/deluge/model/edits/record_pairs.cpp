@@ -361,8 +361,7 @@ void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
 }
 
 void RecordPairs::retain(::Song& song) {
-	retain_ =
-	    project::StepRetain{song.live.retains, pairs_}; // retains first: a key both name stays retained throughout
+	retain_.take(project::StepRetain{song.live.retains, pairs_}); // retains first: a key both name stays retained
 	song_ = &song;
 }
 
@@ -391,7 +390,7 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 		restore_and_follow(ctx, next);
 	} catch (deluge::exception&) {
 		// Part restored, with no room for the rest: no step can walk back over it (the empty inverse breaks the
-		// history)
+		// history). The feed is given nothing: no follower hears what was restored before the throw
 		return Inverse{};
 	}
 	Inverse back = make_inverse<RecordPairs>(std::move(next), &ctx.song);
