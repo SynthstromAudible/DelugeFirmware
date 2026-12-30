@@ -1235,7 +1235,6 @@ RULES = [
         (
             "src/**",
             "src/ui/**",
-            "src/deluge/gui/**",
             "src/deluge/ports/**",
             "src/deluge/hid/**",
         ),
@@ -1522,18 +1521,16 @@ def audit_scenes_link() -> int:
 
 
 def audit_no_gui_dir() -> int:
-    """`no-gui-dir`: fail on any file under src/deluge/gui other than the l10n layer's.
+    """`no-gui-dir`: fail on any file under src/deluge/gui.
 
-    The shell is the UI's root: the legacy GUI's directory is gone, and its glue lives in `src/app` (house style) and
-    `src/deluge/ports` (legacy). `gui/l10n` stays until the l10n program removes it, and this exemption with it.
+    The shell is the UI's root: the legacy GUI's directory is gone, its glue lives in `src/app` (house style) and
+    `src/deluge/ports` (legacy), and its strings in `src/ui/l10n`.
     """
     bad = 0
     gui = REPO / "src/deluge/gui"
     for p in sorted(gui.rglob("*")) if gui.exists() else ():
-        if p.is_file() and not p.is_relative_to(gui / "l10n"):
-            print(
-                f"{p.relative_to(REPO)}: no-gui-dir: src/deluge/gui holds only gui/l10n"
-            )
+        if p.is_file():
+            print(f"{p.relative_to(REPO)}: no-gui-dir: src/deluge/gui is gone")
             bad += 1
     return 1 if bad else 0
 

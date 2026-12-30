@@ -899,6 +899,6 @@ reason = "lane (c): the engines raise outcomes; the shell decides what they look
 [[rule]]
 name = "below-ui-no-l10n"
 files = ["src/**"]
-exclude = ["src/ui/**", "src/deluge/gui/**", "src/deluge/ports/**", "src/deluge/hid/**"]
+exclude = ["src/ui/**", "src/deluge/ports/**", "src/deluge/hid/**"]
 pattern = '^ui/l10n/'
 reason = "nothing below the UI includes or imports ui/l10n: the lower layers report, the UI words it"
