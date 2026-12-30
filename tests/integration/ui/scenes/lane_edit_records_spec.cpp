@@ -2,6 +2,7 @@
 // an expression set made for a write keep no way back of their own.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
@@ -9,22 +10,29 @@
 #include "model/action/action_logger.h"
 #include "model/action/history.h"
 #include "model/baselines.h"
+#include "model/clip/clip.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
+#include "model/edits/expression_set.h"
 #include "model/edits/reset_param_values.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_value.h"
+#include "model/edits/set_param_value.h"
 #include "model/edits/set_song_settings.h"
 #include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
+#include "plugin/types/param.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/clip_address.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
@@ -33,6 +41,7 @@
 #include "project/param_node.h"
 #include "project/song.h"
 #include "project/while_recording.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
 #include "support/layered_songs.h"
 #include "support/popup_capture.h"
@@ -227,6 +236,53 @@ project::ParamAddress song_volume() {
 bool holds_cc(const Song& song, const Clip& clip, uint8_t cc) {
 	const project::DocParamManager* set = song.project.clip_params.find(clip.id());
 	return set != nullptr && std::ranges::contains(set->midi_params, cc, &project::DocMidiParam::cc);
+}
+
+/// A synth clip with no expression set, an undo step able to open, the history empty.
+spec::SongFixture mpe_fixture() {
+	spec::SongFixture f = spec::make_synth_song();
+	spec::make_current(f.song);
+	changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+	actionLogger.deleteAllLogs();
+	return f;
+}
+
+void end_mpe(const spec::SongFixture& /*f*/) {
+	actionLogger.deleteAllLogs();
+	nullifyUIs();
+	spec::make_current(nullptr);
+}
+
+/// The pitch-bend lane of @p f's clip, as the automation editor names it.
+project::ParamAddress bend_of(const spec::SongFixture& f) {
+	const deluge::ui::scenes::bind::LaneOwner owner =
+	    deluge::gui::shell_host::automation_facts().owner_of(project::ClipAddress{.clip_id = f.clip->id()}, false);
+	return project::ParamAddress::of(owner.owner, {project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}},
+	                                 owner.clip_id);
+}
+
+/// The automation editor's write of @p value to @p address, over @p length ticks from the start (0: its value), into
+/// the newest step as the editor's writes go.
+Error write_bend(Song& song, const project::ParamAddress& address, int32_t value, int32_t length = 0) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::SetParamValue edit{address, value,  project::WhileRecording::Record,
+	                                  0,       length, deluge::edits::SetParamValue::Resolve::EXACT};
+	return deluge::edits::apply(ctx, edit);
+}
+
+/// The newest step closed, so the next write opens one of its own.
+void close_newest() {
+	if (const Action* newest = actionLogger.firstAction[BEFORE]) {
+		actionLogger.closeAction(newest->type);
+	}
+}
+
+/// The bend ranges @p clip's expression set plays (main, then finger level); -1 each without a set.
+std::pair<int32_t, int32_t> ranges_of(Clip& clip) {
+	const ExpressionParamSet* set = clip.paramManager.getExpressionParamSet();
+	return set != nullptr
+	           ? std::pair<int32_t, int32_t>{set->bendRange(BEND_RANGE_MAIN), set->bendRange(BEND_RANGE_FINGER_LEVEL)}
+			   : std::pair{-1, -1};
 }
 
 } // namespace
@@ -527,6 +583,65 @@ describe lane_edit_records("Lane edits as records", ${
 			expect(undo()).to_be_true();
 			expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(int64_t{0x10000000});
 			spec::make_current(nullptr);
+		});
+	});
+
+	context("an expression set made for a write", _ {
+		it("holds a made set as pairs alone", _ {
+			spec::SongFixture f = mpe_fixture();
+			const project::ParamAddress bend = bend_of(f);
+			expect(deluge::bridge::expression_set_missing(*f.song, bend)).to_be_true();
+			expect(deluge::edits::make_expression_set(*f.song, bend)).to_be_true();
+			expect(inverses_in(actionLogger.firstAction[BEFORE])).to_equal(std::size_t{0});
+			end_mpe(f);
+		});
+
+		it("takes back with one undo the set a write made", _ {
+			spec::SongFixture f = mpe_fixture();
+			const project::ParamAddress bend = bend_of(f);
+			expect(deluge::edits::make_expression_set(*f.song, bend)).to_be_true();
+			expect(write_bend(*f.song, bend, 0x10000000)).to_equal(Error::NONE);
+			close_newest();
+			const std::optional<int64_t> written = clip_value_of(*f.song, bend);
+			expect(written.has_value()).to_be_true();
+			expect(undo()).to_be_true();
+			expect(actionLogger.firstAction[BEFORE]).to_be_null();
+			expect(deluge::bridge::expression_set_missing(*f.song, bend)).to_be_true();
+			expect(redo()).to_be_true();
+			expect(deluge::bridge::expression_set_missing(*f.song, bend)).to_be_false();
+			expect(clip_value_of(*f.song, bend)).to_equal(written);
+			end_mpe(f);
+		});
+
+		it("drops a made set only with its own step", _ {
+			spec::SongFixture f = mpe_fixture();
+			const project::ParamAddress bend = bend_of(f);
+			expect(deluge::edits::make_expression_set(*f.song, bend)).to_be_true();
+			expect(write_bend(*f.song, bend, 0x10000000)).to_equal(Error::NONE);
+			close_newest();
+			expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
+			expect(write_bend(*f.song, bend, 0x20000000, 96)).to_equal(Error::NONE);
+			close_newest();
+			expect(deluge::bridge::automated_at(*f.song, bend)).to_be_true();
+			expect(undo()).to_be_true();
+			expect(deluge::bridge::expression_set_missing(*f.song, bend)).to_be_false();
+			expect(undo()).to_be_true();
+			expect(deluge::bridge::expression_set_missing(*f.song, bend)).to_be_true();
+			end_mpe(f);
+		});
+
+		it("keeps the set's bend ranges after an undo and a redo", _ {
+			spec::SongFixture f = mpe_fixture();
+			const project::ParamAddress bend = bend_of(f);
+			const std::optional<int32_t> clip_range = f.clip->fields().values.bend_range;
+			expect(deluge::edits::make_expression_set(*f.song, bend)).to_be_true();
+			close_newest();
+			const std::pair<int32_t, int32_t> made = ranges_of(*f.clip);
+			expect(undo()).to_be_true();
+			expect(redo()).to_be_true();
+			expect(ranges_of(*f.clip)).to_equal(made);
+			expect(f.clip->fields().values.bend_range).to_equal(clip_range);
+			end_mpe(f);
 		});
 	});
 });

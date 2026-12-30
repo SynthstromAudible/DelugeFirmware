@@ -76,7 +76,7 @@ project::DocAutoParam* make_lane(project::Song& song, const project::ParamAddres
 		return write_lane(song, address, context);
 	}
 	if (address.owner.kind == project::OwnerId::Kind::NOTE_ROW && expression_set_missing(engine, address)
-	    && hold_expression_set(engine, address, /*held=*/true)) {
+	    && ensure_expression_set(engine, address)) {
 		return write_lane(song, address, context);
 	}
 	return nullptr;

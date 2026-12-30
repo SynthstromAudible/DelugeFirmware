@@ -30,6 +30,7 @@
 #include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
@@ -126,6 +127,10 @@ void follow_param_set(::Song& song, const project::OwnerKey& set, const project:
 			                                 cables::records_of(std::span{&cable, 1})[0].target.param_index());
 			cables_moved = true;
 		}
+	}
+	// The engine's expression set follows its part coming or going
+	if (bridge::holds_expression_part(before) != bridge::holds_expression_part(*now)) {
+		bridge::follow_expression_set(song, set);
 	}
 	if (before.midi_params.size() != now->midi_params.size()) {
 		modulation::markStructureChanged(song, set, modulation::StructureKind::Ccs);
