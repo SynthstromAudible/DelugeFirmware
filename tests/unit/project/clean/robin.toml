@@ -3,7 +3,8 @@ only = ["native", "mac", "arm"]
 use = ["app_warnings"]
 sources = ["clean_roundtrip.cpp", "clean_check.cpp", "../../../support/mocks/model_hooks_for_tests.cpp"]
 include_dirs = ["..", "../../..", "../../../support/mocks"]
-deps = ["instruments_classic_audio", 
+deps = [
+    "instruments_classic_audio",
     "project",
     "instruments_classic",
     "host_chains",

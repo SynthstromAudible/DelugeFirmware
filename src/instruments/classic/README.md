@@ -40,8 +40,10 @@ Rules:
   `scripts/layers.toml`, `classic-public-no-runtime` is that allowlist over what each file names directly, and
   `classic-public-reaches-no-runtime` the transitive guard: nothing they reach is the synth, the legacy runtime, the
   host, the project model or the UI.
-- Include only `plugin/`, `effects/`, `serialization/`, `base/panic.h`, `base/numeric/`, the `synth/` and `dsp/`
-  headers its `scripts/layers.toml` row names one by one, and the standard library.
+- Include only `plugin/`, `effects/`, `serialization/`, `base/numeric/`, `base/text/`, the `synth/` and `dsp/`
+  files its `scripts/layers.toml` row names one by one, and the standard library. The glue imports the render
+  tier's modules (`audio/backend.cppm`, `audio/engine_table.cppm`, `audio/voicing.cppm`) and includes the param
+  runtime's numbering (`modulation/params/param.h`), which the drawing data's param ids come from.
 - Outside `src/instruments/classic`, nothing includes or imports `audio/` (`classic-audio-private`).
 - Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down
   into `synth/` or `dsp/` (`docs/dev/code_layout_north_star.md`).

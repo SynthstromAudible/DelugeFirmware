@@ -73,7 +73,7 @@ void dx7_boxes(uint8_t algorithm, std::span<const float> extra, std::array<OpBox
 [[nodiscard]] plugin::DrawingKind drawing_for(plugin::EngineKind kind, uint32_t param_id);
 
 /// @brief How many local params a classic sound's engine view carries.
-inline constexpr std::size_t kLocalParams = modulation::params::LOCAL_LAST;
+constexpr std::size_t kLocalParams = modulation::params::LOCAL_LAST;
 /// @brief The source a turned local param @p param_id draws: 1 for oscillator B's pulse width or wave index, else 0.
 [[nodiscard]] uint8_t turned_source(uint32_t param_id);
 /// @brief Where source @p source's wave index stands across a table's frames, 0 to 1, from @p params (the bipolar

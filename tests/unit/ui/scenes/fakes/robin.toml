@@ -9,7 +9,8 @@ support = [
     "../../../../../tests/unit/ui/scenes/bind/support/model_fixture.cpp",
 ]
 include_dirs = ["../../../../../tests/unit/ui/scenes/bind"]
-deps = ["instruments_classic_audio", 
+deps = [
+    "instruments_classic_audio",
     "scenes",
     "scenes_fakes",
     "scenes_bind",

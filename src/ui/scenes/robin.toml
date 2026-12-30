@@ -3,7 +3,8 @@ use = ["app_warnings", "library_warnings"]
 optimize = "size"
 sources = ["**/*.cpp"]
 public.include_dirs = ["../..", "../../../include", "../../deluge"]
-deps = ["instruments_classic_audio", 
+deps = [
+    "instruments_classic_audio",
     "shell",
     "scenes_bind",
     "views_waveform",

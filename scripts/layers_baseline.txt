@@ -66,7 +66,6 @@ src/deluge/storage/startup_song.cpp	model-includes-ui	1
 src/dsp	library-readme	0
 src/effects	library-readme	0
 src/host/chains	library-readme	0
-src/host/memory	library-readme	0
 src/host/midi	library-readme	0
 src/host/params	library-readme	0
 src/instruments/classic	library-readme	0
@@ -86,7 +85,6 @@ src/instruments/classic/audio/voicing/unison.cppm	no-legacy-param-numbering	1
 src/instruments/classic/drawing/classic.cpp	no-legacy-param-numbering	1
 src/instruments/classic/drawing/classic.cppm	no-legacy-param-numbering	1
 src/instruments/modern	library-readme	0
-src/instruments/modern/audio	library-readme	0
 src/music/core	library-readme	0
 src/music/key_change	library-readme	0
 src/music/note_length	library-readme	0
@@ -97,7 +95,6 @@ src/plugin/resources	library-readme	0
 src/plugin/types	library-readme	0
 src/project	library-readme	0
 src/serialization	library-readme	0
-src/storage/files	library-readme	0
 src/synth	library-readme	0
 src/ui/controls	library-readme	0
 src/ui/gfx	library-readme	0
@@ -107,7 +104,6 @@ src/ui/gfx/grid/pad_grid	library-readme	0
 src/ui/gfx/grid/tween	library-readme	0
 src/ui/gfx/oled	library-readme	0
 src/ui/gfx/oled/font	library-readme	0
-src/ui/l10n	library-readme	0
 src/ui/scenes/bind	library-readme	0
 src/ui/views/grid	library-readme	0
 src/ui/views/oled	library-readme	0
