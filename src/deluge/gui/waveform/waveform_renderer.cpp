@@ -29,6 +29,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
+#include "storage/wave_table/wave_table.h"
 #include <algorithm>
 #include <iterator>
 #include <limits>
@@ -735,18 +736,110 @@ void WaveformRenderer::drawColBar(int32_t xDisplay, int32_t min24, int32_t max24
 	}
 }
 
+// Band 0 is the full-resolution one. Each of its cycles is followed by a few wrap-padding samples for the
+// interpolating audio renderer, which we skip.
+static int32_t cycleStride(WaveTableBand const& band) {
+	return band.cycleSizeNoDuplicates + WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE;
+}
+
+WaveformRenderer::WaveTableRange WaveformRenderer::getWaveTableRange(WaveTable& waveTable) {
+	int32_t minValue = 0;
+	int32_t maxValue = 1;
+	if (waveTable.bands.getNumElements() != 0) {
+		auto const& band = *(WaveTableBand const*)waveTable.bands.getElementAddress(0);
+		int16_t const* data = band.dataAccessAddress;
+		for (int32_t c = band.fromCycleNumber; c < band.toCycleNumber; c++, data += cycleStride(band)) {
+			auto [min, max] = std::minmax_element(data, data + band.cycleSizeNoDuplicates);
+			minValue = std::min<int32_t>(minValue, *min);
+			maxValue = std::max<int32_t>(maxValue, *max);
+		}
+	}
+	// Same as Sample::getFoundValueCentrePoint() and Sample::getValueSpan(), with the 16-bit data scaled up to 32
+	int32_t min32 = minValue << 16;
+	int32_t max32 = maxValue << 16;
+	return {
+	    .valueCentrePoint = (max32 >> 1) + (min32 >> 1),
+	    .valueSpan = std::max<int32_t>((max32 >> kDisplayHeightMagnitude) - (min32 >> kDisplayHeightMagnitude), 1),
+	};
+}
+
+bool WaveformRenderer::renderWaveTableSlice(WaveTable* waveTable, float slicePos, WaveTableRange range,
+                                            RGB thisImage[][kDisplayWidth + kSideBarWidth]) {
+	if (waveTable == nullptr || waveTable->bands.getNumElements() == 0 || waveTable->numCycles < 1) {
+		return false;
+	}
+
+	int32_t cycleA = std::clamp<int32_t>((int32_t)slicePos, 0, waveTable->numCycles - 1);
+	int32_t cycleB = std::min(cycleA + 1, waveTable->numCycles - 1);
+	float frac = std::clamp(slicePos - (float)cycleA, 0.0f, 1.0f);
+
+	auto* band = (WaveTableBand*)waveTable->bands.getElementAddress(0);
+	if (cycleA < band->fromCycleNumber || cycleB >= band->toCycleNumber) {
+		return false;
+	}
+	int32_t stride = cycleStride(*band);
+	int32_t cycleSize = band->cycleSizeNoDuplicates;
+	const int16_t* dataA = &band->dataAccessAddress[(cycleA - band->fromCycleNumber) * stride];
+	const int16_t* dataB = &band->dataAccessAddress[(cycleB - band->fromCycleNumber) * stride];
+	int32_t fracQ16 = (int32_t)(frac * 65536.0f);
+
+	// Clear the display area we're about to write.
+	for (int32_t y = 0; y < kDisplayHeight; y++) {
+		memset(thisImage[y], 0, kDisplayWidth * sizeof(RGB));
+	}
+
+	// Populate WaveformRenderData with per-column peaks from the blended cycle, then render through the
+	// standard normalization pipeline (getColBarPositions + drawColBar) for auto-scaling and centering.
+	WaveformRenderData data;
+
+	for (int32_t col = 0; col < kDisplayWidth; col++) {
+		int32_t startSample = (col * cycleSize) / kDisplayWidth;
+		int32_t endSample = ((col + 1) * cycleSize) / kDisplayWidth;
+		if (endSample <= startSample) {
+			endSample = startSample + 1;
+		}
+
+		int32_t minVal = INT32_MAX;
+		int32_t maxVal = INT32_MIN;
+		for (int32_t s = startSample; s < endSample; s++) {
+			int32_t a = dataA[s];
+			int32_t b = dataB[s];
+			int32_t blended = a + (((b - a) * fracQ16) >> 16);
+			if (blended < minVal) {
+				minVal = blended;
+			}
+			if (blended > maxVal) {
+				maxVal = blended;
+			}
+		}
+
+		data.minPerCol[col] = minVal << 16;
+		data.maxPerCol[col] = maxVal << 16;
+		data.colStatus[col] = ColumnStatus::INVESTIGATED;
+	}
+
+	for (int32_t col = 0; col < kDisplayWidth; col++) {
+		renderOneCol(col, thisImage, &data, range.valueCentrePoint, range.valueSpan, false, std::nullopt);
+	}
+
+	return true;
+}
+
 void WaveformRenderer::renderOneCol(Sample* sample, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth],
                                     WaveformRenderData* data, bool reversed, std::optional<RGB> rgb) {
+	renderOneCol(xDisplay, thisImage, data, sample->getFoundValueCentrePoint(), sample->getValueSpan(), reversed, rgb);
+}
+
+void WaveformRenderer::renderOneCol(int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth],
+                                    WaveformRenderData* data, int32_t valueCentrePoint, int32_t valueSpan,
+                                    bool reversed, std::optional<RGB> rgb) {
 	int32_t min24, max24;
 	int32_t brightness = rgb ? 256 : 128;
 
 	int32_t xDisplaySource = reversed ? (kDisplayWidth - 1 - xDisplay) : xDisplay;
 
 	if (data->colStatus[xDisplaySource] == ColumnStatus::INVESTIGATED) {
-
-		getColBarPositions(xDisplaySource, data, &min24, &max24, sample->getFoundValueCentrePoint(),
-		                   sample->getValueSpan());
-
+		getColBarPositions(xDisplaySource, data, &min24, &max24, valueCentrePoint, valueSpan);
 		drawColBar(xDisplay, min24, max24, thisImage, brightness, rgb);
 	}
 }

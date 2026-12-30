@@ -134,7 +134,6 @@ void dft_r2c(ne10_fft_cpx_int32_t* __restrict__ out, int32_t const* __restrict__
 
 #define WAVETABLE_ALLOW_INTERNAL_MEMORY 0
 
-#define WAVETABLE_NUM_DUPLICATE_SAMPLES_AT_END_OF_CYCLE 7 // That's in samples - it'll be twice as many bytes.
 #define SHOULD_DISCARD_WAVETABLE_DATA_WITH_INSUFFICIENT_HF_CONTENT 0
 
 PLACE_SDRAM_TEXT Error WaveTable::setup(Sample* sample, int32_t rawFileCycleSize, uint32_t audioDataStartPosBytes,
@@ -236,8 +235,17 @@ tryGettingFFTConfig:
 	// numBands is set such that the "smallest" band will have 8 samples per cycle. Not 4 - because NE10 can't do FFTs
 	// that small unless we enable its additional C code, which would take up program size for little advantage.
 	{
-		int32_t numBands =
-		    fftCFGForInitialBand ? ((initialBandCycleMagnitude - 2) >> (NUM_OCTAVES_BETWEEN_WAVETABLE_BANDS - 1)) : 1;
+		int32_t numBands;
+		if (fastPreview) {
+			// Browse-preview path: one raw band, no mipmap mip-levels, no FFT processing. The render engine
+			// picks bands by phase increment — at preview pitch (~native sample rate) band 0 always wins.
+			numBands = 1;
+		}
+		else {
+			numBands = fftCFGForInitialBand
+			               ? ((initialBandCycleMagnitude - 2) >> (NUM_OCTAVES_BETWEEN_WAVETABLE_BANDS - 1))
+			               : 1;
+		}
 
 		// Don't refer to numBands after this! (Why? Because we might end up using less after all?)
 		error = bands.insertAtIndex(0, numBands);
@@ -298,6 +306,16 @@ gotError2:
 #else
 		                          1.25;
 #endif
+	}
+
+	// Browse-preview path: no FFT harmonic scan ever runs, so the per-cycle toCycleNumber update at the bottom of
+	// the cycle loop never fires. Mark band 0 as covering the full range up front, and raise maxPhaseIncrement to
+	// the max so any preview pitch lands on it (the single-band setup has no fallback bands to pick from).
+	if (fastPreview) {
+		auto* singleBand = (WaveTableBand*)bands.getElementAddress(0);
+		singleBand->fromCycleNumber = 0;
+		singleBand->toCycleNumber = numCycles;
+		singleBand->maxPhaseIncrement = 0xFFFFFFFF;
 	}
 
 	AudioEngine::logAction("bands set up");
