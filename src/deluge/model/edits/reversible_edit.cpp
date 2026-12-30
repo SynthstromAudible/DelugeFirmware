@@ -293,10 +293,14 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
                   FoldRule rule) {
 	// The engine's followers hear the write whole, before the step keeps what it keeps of it
 	song.live.feed.deliver(project::Change{captured, project::Cause::Write});
-	// A row made or dropped in a clip that does not hold its rows' presence (a kit row, which comes and goes with its
-	// drum) is no step's to make or drop: its drum's own records bring it back
+	// A row made or dropped in a kit clip whose order the write left unnoted (the rows an instrument change makes, or
+	// a clip copy's) is no step's to make or drop: what made it brings it back (the copy kept whole). A kit row edit
+	// notes its clip's order (RowOrderRecords), and its rows then come and go by their records.
+	const auto& orders = captured.template of<project::RowOrderRecords>();
 	std::erase_if(captured.template of<project::NoteRowRecords>(), [&](const auto& pair) {
-		return (!pair.before || !pair.after) && !song.project.holds_row_presence(pair.key.clip);
+		return (!pair.before || !pair.after) && !song.project.orders_rows_by_pitch(pair.key.clip)
+		       && std::ranges::none_of(
+		           orders, [&](const auto& order) { return order.key == std::to_underlying(pair.key.clip); });
 	});
 	if (captured.empty()) {
 		return;

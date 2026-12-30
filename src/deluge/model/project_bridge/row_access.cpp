@@ -18,14 +18,23 @@
 
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/param_store_handle.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "modulation/params/param_set.h"
 #include "project/doc_clip.h"
 #include "project/doc_note_row.h"
+#include "project/edit_guard.h"
 #include "project/note_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/row_access.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
@@ -41,9 +50,39 @@ namespace {
 	return instrument_clip_at(*static_cast<::Song*>(context), id);
 }
 
-bool holds_presence(const project::Song& /*song*/, project::ClipId id, void* context) {
+/// @return Whether @p clip is a kit's: its rows are ordered as the user gave them, not by pitch.
+bool is_kit_clip(const ::InstrumentClip& clip) {
+	return clip.output != nullptr && clip.output->type == OutputType::KIT;
+}
+
+/// @brief @p row, a kit row a restore made again playing its drum, takes back the expression lanes the model kept for
+///        it under its drum and @p clip (a removed row's set goes with it, its lanes staying): a set of its own, bound
+///        to them. Nothing where the model keeps none.
+void take_kept_expression(::Song& song, ::InstrumentClip& clip, NoteRow& row) {
+	const std::optional<ParamOwnerKey> key = row.drum != nullptr ? tree_key_for(row.drum, &clip) : std::nullopt;
+	const project::DocParamManager* kept = key ? read_tree_slot(song.project, *key) : nullptr;
+	const std::optional<uint32_t> drum = row.drum != nullptr ? row.drum->id() : std::nullopt;
+	if (kept == nullptr || !kept->expression || !drum) {
+		return;
+	}
+	const project::ParamAddress address{
+	    .owner = project::OwnerId::drum(*drum), .space = project::ParamSpace::EXPRESSION, .clip_id = clip.id()};
+	if (!hold_expression_set(song, address, /*held=*/true)) {
+		return;
+	}
+	ExpressionParamSet* set = row.params().getExpressionParamSet();
+	if (set == nullptr) {
+		return;
+	}
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
+	set->bindTreeStore(ParamStoreHandle{.model = &song.project, .owner = *key});
+	const std::optional<project::OwnerId> owner = baseline_owner_of(song.project, *key);
+	set->rebaseTo(owner ? &song.project : nullptr, owner.value_or(project::OwnerId{}));
+}
+
+bool orders_by_pitch(const project::Song& /*song*/, project::ClipId id, void* context) {
 	const ::InstrumentClip* clip = clip_of(context, id);
-	return clip == nullptr || clip->output == nullptr || clip->output->type != OutputType::KIT;
+	return clip == nullptr || !is_kit_clip(*clip);
 }
 
 project::DocNoteRow* make(project::Song& /*song*/, const project::NoteRowAddress& address,
@@ -51,6 +90,17 @@ project::DocNoteRow* make(project::Song& /*song*/, const project::NoteRowAddress
 	::InstrumentClip* clip = clip_of(context, address.clip);
 	if (clip == nullptr) {
 		return nullptr;
+	}
+	if (is_kit_clip(*clip)) {
+		// At the clip's end, its order (restored after the rows) putting it in its place, playing its drum at once
+		auto& song = *static_cast<::Song*>(context);
+		NoteRow* row = edits::writes::make_kit_clip_row(song, *clip, static_cast<int32_t>(std::ssize(clip->noteRows)),
+		                                                address.row, version.kit_row);
+		if (row == nullptr) {
+			return nullptr;
+		}
+		take_kept_expression(song, *clip, *row);
+		return clip->docClip_ != nullptr ? clip->docClip_->find_row(address.row) : nullptr;
 	}
 	NoteRow* row = nullptr;
 	{
@@ -71,17 +121,16 @@ bool drop(project::Song& /*song*/, const project::NoteRowAddress& address, void*
 	if (clip == nullptr || clip->find_row(address.row, &place) == nullptr) {
 		return false;
 	}
+	if (is_kit_clip(*clip)) {
+		edits::writes::take_kit_clip_row(*static_cast<::Song*>(context), *clip, place);
+		return true;
+	}
 	{
 		model::RecordOperation operation{*static_cast<::Song*>(context)};
 		(void)clip->detachNoteRowAtIndex(place);
 	}
 	clip->expectEvent();
 	return true;
-}
-
-/// @return Whether @p clip is a kit's: its rows are ordered as the user gave them, not by pitch.
-bool is_kit_clip(const ::InstrumentClip& clip) {
-	return clip.output != nullptr && clip.output->type == OutputType::KIT;
 }
 
 std::optional<project::RowOrder> order(const project::Song& /*song*/, project::ClipId id, void* context) {
@@ -125,7 +174,7 @@ void reorder(project::Song& /*song*/, project::ClipId id, const project::RowOrde
 } // namespace
 
 void install_row_access(::Song& song) {
-	song.project.set_row_access({.holds_presence = &holds_presence,
+	song.project.set_row_access({.orders_by_pitch = &orders_by_pitch,
 	                             .make = &make,
 	                             .drop = &drop,
 	                             .order = &order,

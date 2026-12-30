@@ -314,9 +314,9 @@ void Song::reorder_rows(ClipId clip, const RowOrder& order) {
 	rows_changed(clip, std::nullopt);
 }
 
-bool Song::holds_row_presence(ClipId clip) const {
+bool Song::orders_rows_by_pitch(ClipId clip) const {
 	const RowAccess& access = row_access_.hook;
-	return access.holds_presence == nullptr || access.holds_presence(*this, clip, access.context);
+	return access.orders_by_pitch == nullptr || access.orders_by_pitch(*this, clip, access.context);
 }
 
 void Song::rows_changed(ClipId clip, std::optional<NoteRowId> row) const {

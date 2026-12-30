@@ -124,8 +124,8 @@ public:
 	/// @brief @p clip's rows take @p order (RowAccess::reorder): an undo putting a kit clip's order back. Unnoted, as
 	///        make_note_row().
 	void reorder_rows(ClipId clip, const RowOrder& order);
-	/// @return Whether @p clip makes and drops its own rows (RowAccess::holds_presence).
-	[[nodiscard]] bool holds_row_presence(ClipId clip) const;
+	/// @return Whether @p clip's rows are ordered by pitch (RowAccess::orders_by_pitch).
+	[[nodiscard]] bool orders_rows_by_pitch(ClipId clip) const;
 	/// @brief @p access reaches the rows from now on; a default-made one makes and drops none.
 	void set_row_access(RowAccess access) noexcept { row_access_.hook = access; }
 	/// @brief Runs the row hook with @p row as it stands, before it is written. With no hook, notes nothing. A record

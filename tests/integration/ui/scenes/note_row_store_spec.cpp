@@ -223,7 +223,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		expect(static_cast<bool>(NoteRowRecords::live(f.song->project, address))).to_be_false();
 	});
 
-	it("refuses a version onto an absent kit row", _ {
+	it("admits a version onto an absent kit row, which its record makes", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		spec::make_current(f.song);
 		(void)spec::add_drum<SoundDrum>(f);
@@ -236,7 +236,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
 		(void)f.clip->detachNoteRowAtIndex(0);
 		const deluge::edits::Context ctx{*f.song, f.song->project};
-		expect(deluge::edits::Follow<NoteRowRecords>::admits_among(ctx, address, live, {})).to_be_false();
+		expect(deluge::edits::Follow<NoteRowRecords>::admits_among(ctx, address, live, {})).to_be_true();
 		spec::make_current(nullptr);
 	});
 

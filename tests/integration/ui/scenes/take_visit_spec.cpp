@@ -259,12 +259,13 @@ describe take_visit("a take visit", ${
 		const std::optional<deluge::project::NoteRowId> made = r.f.clip->noteRows[0].row_id();
 		expect(made.has_value()).to_be_true();
 		if (made) {
-			// The row's delete, a step of its own: the held step's row is gone when the take is not kept
+			// The row's delete, a step of its own: the held step's row is gone when the take is not kept, as the visit
+			// found it (the held step holds the row's record as made: its put-back finds it gone already)
 			deluge::edits::Context ctx{*r.f.song, r.f.song->project};
 			deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{r.f.clip->id()}, *made};
 			expect(deluge::edits::apply(ctx, remove, deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
 		}
-		expect(deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::Partly});
+		expect(deluge::gui::ui::close_take_visit(TakeVisitEnd::NotKept)).to_equal(std::optional{deluge::edits::VisitCancel::PutBack});
 		expect(steps()).to_equal(std::size_t{2});
 		expect(r.rows_in_kit()).to_be_true();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();

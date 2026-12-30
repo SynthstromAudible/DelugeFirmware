@@ -33,11 +33,12 @@ class Song;
 struct DocNoteRow;
 
 /// @brief What the app does for a note row the song's records alone cannot: a song with none installed makes and
-///        drops no row, and every clip holds its rows' presence.
+///        drops no row, and every clip's rows are ordered by pitch.
 struct RowAccess {
-	/// @return Whether @p clip makes and drops its own rows (a melodic clip's); false where something else does (a kit
-	///         clip's rows come and go with their drums). Null: every clip does.
-	bool (*holds_presence)(const Song& song, ClipId clip, void* context){nullptr};
+	/// @return Whether @p clip's rows are ordered by pitch (a melodic clip's, or a clip that is gone); false where the
+	///         user orders them (a kit clip's, whose order is a record of its own: RowOrderRecords). Null: every clip's
+	///         are.
+	bool (*orders_by_pitch)(const Song& song, ClipId clip, void* context){nullptr};
 	/// @return The record of a row made at @p address from @p version (its y and id), nullptr where none could be
 	///         made (another row holds its y, or there is no room). Null: none is made.
 	DocNoteRow* (*make)(Song& song, const NoteRowAddress& address, const DocNoteRow& version, void* context){nullptr};
