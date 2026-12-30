@@ -135,6 +135,7 @@
 #include "gui/menu_item/mod_fx/rate_unpatched.h"
 #include "gui/menu_item/mod_fx/type.h"
 #include "gui/menu_item/modulator/destination.h"
+#include "gui/menu_item/modulator/detune.h"
 #include "gui/menu_item/modulator/pulse_width.h"
 #include "gui/menu_item/modulator/transpose.h"
 #include "gui/menu_item/modulator/warp_type.h"
@@ -2187,8 +2188,8 @@ MenuItem* paramShortcutsForSoundsSecondLayer[][kDisplayHeight] = {
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
-    {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
-    {nullptr,	        nullptr,	            nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	&stutterDirectionMenu},
+    {nullptr,	        &modulator0DetuneMenu,	nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	nullptr              },
+    {nullptr,	        &modulator1DetuneMenu,	nullptr,	        nullptr,	        nullptr,	                nullptr,	nullptr,	&stutterDirectionMenu},
     {nullptr,	        nullptr,	            nullptr,	        nullptr,	        &soundTemplateMenu,         nullptr,	nullptr,	nullptr              },
     {nullptr,	        &voice::polyphonicVoiceCountMenu, nullptr,  nullptr,	        &unison::stereoSpreadMenu,  &compRatio,	nullptr,	nullptr              },
     {&env3ReleaseMenu,	&env3SustainMenu,	    &env3DecayMenu,	    &env3AttackMenu,	nullptr,	                nullptr,	nullptr,	nullptr              },

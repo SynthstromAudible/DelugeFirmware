@@ -18,8 +18,9 @@
 #pragma once
 
 #include "dsp/filter/filter.h"
-#include "dsp/filter/ladder_components.h"
 #include "util/fixedpoint.h"
+#include <array>
+#include <cstddef>
 
 namespace deluge::dsp::filter {
 
@@ -33,6 +34,7 @@ public:
 	void resetFilter() {
 		l.reset();
 		r.reset();
+		wobble_ = 0.f;
 	}
 
 	/// For the cold ladders (12dB and 24dB) without saturation: how much louder what's well below its cutoff comes out,
@@ -46,79 +48,54 @@ public:
 
 private:
 	struct LpLadderState {
-		q31_t noiseLastValue;
-		BasicFilterComponent lpfLPF1;
-		BasicFilterComponent lpfLPF2;
-		BasicFilterComponent lpfLPF3;
-		BasicFilterComponent lpfLPF4;
-		void reset() {
-			lpfLPF1.reset();
-			lpfLPF2.reset();
-			lpfLPF3.reset();
-			lpfLPF4.reset();
-		}
-		void settle(q31_t value) { lpfLPF1.memory = lpfLPF2.memory = lpfLPF3.memory = lpfLPF4.memory = value; }
+		std::array<q31_t, 4> stages;
+		void reset() { stages.fill(0); }
+		void settle(q31_t value) { stages.fill(value); }
 	};
-	// Per-render copy of the configuration. doFilter() works on local copies of the coefficients, the filter state and
-	// the noise seed, so the compiler can keep them in registers: stores to the sample buffer (q31_t*) may otherwise
-	// alias the q31_t members and the global noise seed, forcing reloads and stores of all of them every sample.
-	struct Coeffs {
-		q31_t moveability;
-		q31_t processedResonance;
-		q31_t divideByTotalMoveabilityAndProcessedResonance;
-		q31_t morph;
-		q31_t lpf1Feedback;
-		q31_t lpf2Feedback;
-		q31_t lpf3Feedback;
-		q31_t lpf4Feedback; // divideBy1PlusTannedFrequency
-	};
-	[[gnu::always_inline]] Coeffs getCoeffs() const {
-		return Coeffs{moveability,
-		              processedResonance,
-		              divideByTotalMoveabilityAndProcessedResonance,
-		              morph,
-		              lpf1Feedback,
-		              lpf2Feedback,
-		              lpf3Feedback,
-		              divideBy1PlusTannedFrequency};
-	}
+	/// How far the cutoff moves a stage in each of the next samples, noise and all, and the noise with it
+	[[nodiscard]] float nextMoveability(size_t numSamples);
 
-	// kSaturate: morph > 0 || processedResonance > 510000000 (loop invariant, so decided once per buffer)
-	// kFeedback: false only if processedResonance == 0 and divideByTotalMoveabilityAndProcessedResonance == 1 << 30.
-	// multiply_32x32_rshift32_rounded(feedbacksSum, 0) is exactly 0 for any feedbacksSum, so skipping the feedback
-	// path is bit-exact.
-	template <bool kSaturate, bool kFeedback>
-	[[gnu::always_inline]] static inline q31_t scaleInput(q31_t input, q31_t feedbacksSum, const Coeffs& c) {
-		q31_t temp;
-		if constexpr (kFeedback) {
-			q31_t in = input - (multiply_32x32_rshift32_rounded(feedbacksSum, c.processedResonance) << 3);
-			temp = multiply_32x32_rshift32_rounded(in, c.divideByTotalMoveabilityAndProcessedResonance) << 2;
+	template <bool kStereo>
+	void render(q31_t* sample, size_t numFrames);
+	template <size_t kStages, bool kStereo>
+	void renderLinear(q31_t* sample, size_t numFrames, float m);
+	template <size_t kStages>
+	void renderSaturatedStereo(q31_t* sample, size_t numFrames, float m);
+	template <bool kSaturate, bool kOversample>
+	void renderDriveStereo(q31_t* sample, size_t numFrames, float m);
+	static void saturateOutput(q31_t* sample, const q31_t* end);
+	/// Whether there's any resonance. With the knob at the bottom setConfig() leaves nothing of it
+	[[nodiscard]] bool feedsBack() const {
+		return processedResonance != 0 || divideByTotalMoveabilityAndProcessedResonance != (1 << 30);
+	}
+	template <size_t kStages, size_t kIncrement>
+	static void renderPlain(q31_t* sample, size_t numSamples, LpLadderState& state, q31_t moves);
+	template <size_t kStages>
+	q31_t runLinear(q31_t input, LpLadderState& state, q31_t moves) const;
+	template <size_t kStages, size_t kIncrement>
+	void renderSaturated(q31_t* sample, size_t numSamples, LpLadderState& state, float m) const;
+	template <bool kSaturate, bool kOversample, size_t kIncrement>
+	void renderDrive(q31_t* sample, size_t numSamples, LpLadderState& state, float m) const;
+
+	/// The coefficients below as plain factors. What goes into the first stage is
+	/// inputGain() * (input - resonanceGain() * the sum of each stage's state times its feedback)
+	[[nodiscard]] float inputGain() const {
+		return static_cast<float>(divideByTotalMoveabilityAndProcessedResonance) * 0x1p-30f;
+	}
+	[[nodiscard]] float resonanceGain() const { return static_cast<float>(processedResonance) * 0x1p-29f; }
+	template <size_t kStages>
+	[[nodiscard]] std::array<float, kStages> feedbacks(float gain) const {
+		gain *= 0x1p-30f;
+		if constexpr (kStages == 4) {
+			return {static_cast<float>(lpf1Feedback) * gain, static_cast<float>(lpf2Feedback) * gain,
+			        static_cast<float>(lpf3Feedback) * gain, static_cast<float>(divideBy1PlusTannedFrequency) * gain};
 		}
 		else {
-			// Only used when divideByTotalMoveabilityAndProcessedResonance == 1 << 30, which is what setConfig()
-			// produces whenever processedResonance ends up 0. multiply_32x32_rshift32_rounded(input, 1 << 30) << 2
-			// is floor((input + 2) / 4) * 4, i.e. input rounded to a multiple of 4.
-			temp = (q31_t)(((uint32_t)input + 2u) & ~3u);
+			return {static_cast<float>(lpf1Feedback) * gain, static_cast<float>(lpf2Feedback) * gain,
+			        static_cast<float>(divideBy1PlusTannedFrequency) * gain};
 		}
-		if constexpr (kSaturate) {
-			q31_t extra = 2 * multiply_32x32_rshift32(input, c.morph);
-			temp = getTanHUnknown(temp + extra, 2);
-		}
-		return temp;
 	}
-	template <bool kSaturate, bool kFeedback>
-	[[gnu::always_inline]] static inline q31_t do24dBLPFOnSample(q31_t input, LpLadderState& state, const Coeffs& c,
-	                                                             uint32_t& seed);
-	template <bool kSaturate, bool kFeedback>
-	[[gnu::always_inline]] static inline q31_t do12dBLPFOnSample(q31_t input, LpLadderState& state, const Coeffs& c,
-	                                                             uint32_t& seed);
-	template <bool kSaturate, bool kFeedback>
-	[[gnu::always_inline]] static inline q31_t doDriveLPFOnSample(q31_t input, LpLadderState& state, const Coeffs& c,
-	                                                              uint32_t& seed);
-	template <bool kSaturate, bool kFeedback>
-	void doFilterT(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement);
-	template <bool kSaturate, bool kFeedback>
-	void doFilterStereoT(q31_t* startSample, q31_t* endSample);
+
 	// all ladders are in this class to share the basic components
 	// this differentiates between them
 	FilterMode lpfMode;
@@ -126,6 +103,9 @@ private:
 	// state
 	LpLadderState l;
 	LpLadderState r;
+	/// The noise on the cutoff, as a share of it. Both sides have the same. A reset has to clear it, as another filter
+	/// may have been using this memory, and what that leaves needn't be a number
+	float wobble_;
 
 	// configuration
 	q31_t processedResonance;

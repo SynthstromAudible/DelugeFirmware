@@ -5,6 +5,7 @@
 #include "drivers/usb/usb_audio.h"
 #include "firmware_host.h"
 #include "hid/encoders.h"
+#include "io/debug/print.h"
 #include "unbuilt.h"
 
 extern "C" {
@@ -199,6 +200,11 @@ bool directMonitoring = true;
 OutputSource outputSource = OutputSource::MAIN_MIX;
 bool routingToTrackBuses = false;
 } // namespace deluge::usb_audio
+
+// The debug port, which SysEx can ask to print to a MIDI cable (io/debug/print.cpp).
+namespace Debug {
+MIDICable* midiDebugCable = nullptr;
+} // namespace Debug
 
 // The encoders the firmware built here uses, whose file sets up their interrupts (hid/encoders.cpp).
 namespace deluge::hid::encoders {

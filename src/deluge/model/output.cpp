@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "drivers/usb/usb_audio.h"
 #include "gui/views/arranger_view.h"
-#include "io/midi/midi_follow.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -74,7 +74,7 @@ bool Output::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeS
 	if (!modelStack) {
 		activeClip = nullptr;
 		inValidState = false;
-		midiFollow.trackFeedbackChanged();
+		trackStateChanged();
 		return true;
 	}
 	Clip* newClip = (Clip*)modelStack->getTimelineCounter();
@@ -90,7 +90,7 @@ bool Output::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeS
 	activeClip = newClip;
 	inValidState = true;
 	if (clipChanged) {
-		midiFollow.trackFeedbackChanged(); // Tracks are numbered among those with an active clip
+		trackStateChanged(); // Tracks are numbered among those with an active clip
 	}
 	return clipChanged;
 }
@@ -98,7 +98,7 @@ bool Output::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeS
 void Output::detachActiveClip(Song* song) {
 	activeClip = nullptr;
 	inValidState = false;
-	midiFollow.trackFeedbackChanged();
+	trackStateChanged();
 
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }

@@ -551,6 +551,89 @@ describe physical_part(
 			            }
 		            });
 	        });
+
+	    it(
+	        "lets a resonator's upper modes go only once they can't be heard", _ {
+		        constexpr int kBlock = 128;
+		        const auto upper_gone = [](const Voice& v) { return engine::upper_at_rest(v.state.resonator.modal); };
+		        for (const Resonator resonator :
+		             {Resonator::BAR, Resonator::BELL}) { // (a drum's last as long as its lower)
+			        for (const float damping : {0.f, 0.6f}) {
+				        Voice voice{Exciter::STRIKE, resonator, 220., damping, 0.5f};
+				        voice.render(kBlock * 16);
+				        expect(upper_gone(voice)).to_be_false();
+				        engine::ModalState before{};
+				        for (int block = 0; block < 6000 && !upper_gone(voice); block++) {
+					        before = voice.state.resonator.modal;
+					        voice.render(kBlock, kBlock);
+				        }
+				        expect(upper_gone(voice)).to_be_true();
+				        // They'd have rung on from the block before: on their own, for a quarter second
+				        for (size_t m = 0; m < 4; m++) {
+					        before.modes[m] = before.previous[m] = 0.f;
+				        }
+				        float loudest = 0.f;
+				        for (int block = 0; block < 86; block++) {
+					        alignas(16) std::array<float, engine::kMaxBlock> samples{};
+					        engine::render_modal<true, true>(kBlock, samples.data(), samples.data(), 1.f,
+					                                         voice.state.coefficients.payload.modal, before);
+					        for (int i = 0; i < kBlock; i++) {
+						        loudest = std::max(loudest, std::abs(samples[i]));
+					        }
+				        }
+				        expect(loudest).to_be_greater_than(0.f);
+				        expect(loudest).to_be_less_than(5e-5f * voice.state.resonator.level); // 86 dB under
+			        }
+		        }
+	        });
+
+	    it(
+	        "lets the average of what went into a string go only once it can't be heard", _ {
+		        constexpr int kBlock = 128;
+		        const auto gone = [](const Voice& v) {
+			        return std::ranges::all_of(v.state.resonator.string.average, [](float x) { return x == 0.f; });
+		        };
+		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
+			        for (const float damping : {0.f, 0.6f}) {
+				        Voice voice{exciter, Resonator::STRING, 220., damping, 0.3f};
+				        voice.render(kBlock);
+				        expect(gone(voice)).to_be_false();
+				        std::array<float, 4> average{};
+				        for (int block = 0; block < 2000 && !gone(voice); block++) {
+					        average = voice.state.resonator.string.average;
+					        voice.render(kBlock, kBlock);
+				        }
+				        expect(gone(voice)).to_be_true();
+				        // The string from here with nothing coming in, its average as it was and gone
+				        const engine::StringCoeffs& coeffs = voice.state.coefficients.payload.string.coeffs;
+				        const auto ring = [&](const std::array<float, 4>& with) {
+					        Voice string{voice};
+					        string.state.resonator.string.average = with;
+					        std::vector<double> out;
+					        for (int block = 0; block < 86; block++) {
+						        alignas(16) std::array<float, engine::kMaxBlock> silence{};
+						        alignas(16) std::array<int32_t, engine::kMaxBlock> samples{};
+						        engine::render_string_wide<false>(samples.data(), kBlock, kFullLevel, silence.data(),
+						                                          1.f, coeffs, coeffs, string.setup.line,
+						                                          string.state.resonator.string);
+						        for (int i = 0; i < kBlock; i++) {
+							        out.push_back(samples[i] * 0x1p-31);
+						        }
+					        }
+					        return out;
+				        };
+				        const std::vector<double> kept = ring(average);
+				        const std::vector<double> dropped = ring({});
+				        double furthest = 0.;
+				        for (size_t i = 0; i < kept.size(); i++) {
+					        furthest = std::max(furthest, std::abs(kept[i] - dropped[i]));
+				        }
+				        expect(peak(kept)).to_be_greater_than(1e-3);
+				        expect(furthest).to_be_greater_than(0.);
+				        expect(furthest).to_be_less_than(5e-5 * peak(kept)); // 86 dB under
+			        }
+		        }
+	        });
     });
 
 CPPSPEC_SPEC(physical_part)

@@ -53,6 +53,7 @@ constexpr Resonator resonatorFor(AnalogWarpType type) {
 	case AnalogWarpType::FM:
 	case AnalogWarpType::SYNC:
 	case AnalogWarpType::RING:
+	case AnalogWarpType::PHASE_DISTORTION:
 		break;
 	}
 	return Resonator::OFF;

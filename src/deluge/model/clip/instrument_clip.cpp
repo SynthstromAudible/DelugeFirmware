@@ -1317,8 +1317,8 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
                                           ModelStackWithTimelineCounter* modelStack) {
 	// This method transposes every note row by up to an octave per call, currently
 	// used by the "hold and turn vertical encoder" and "shift + hold and turn
-	// vertical encoder" shortcuts. Returns false, changing nothing, if the clip holds no
-	// notes, or if the transpose would push one out of the playable range.
+	// vertical encoder" shortcuts. In a clip with no notes, that just scrolls the audition
+	// pads. Returns false, changing nothing, if it would go out of the playable range.
 
 	if (!direction) {
 		// It's not clear if we ever get "zero" as direction of change, but let's
@@ -1333,9 +1333,6 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 	}
 
 	int32_t numRows = noteRows.getNumElements();
-	if (!numRows) {
-		return false;
-	}
 
 	const MusicalKey& key = modelStack->song->key;
 	int32_t numModeNotes = key.modeNotes.count();
@@ -1417,10 +1414,11 @@ bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType t
 			}
 		}
 	}
-	// Nothing to transpose, and moving the rows and the scroll in step would be invisible
-	// anyway. Bail out rather than advance yScroll unbounded, as the empty-clip case above.
+	// No notes to transpose, but the scroll still moves the audition pads. Limit it by the row
+	// coming onto the screen, as vertical scrolling does.
 	if (!anyNotesFound) {
-		return false;
+		int32_t incomingYDisplay = (change > 0) ? kDisplayHeight - 1 + change : change;
+		extremeNewYNote = getYNoteFromYDisplay(incomingYDisplay, modelStack->song);
 	}
 	if (!isScrollWithinRange(change, extremeNewYNote)) {
 		return false;

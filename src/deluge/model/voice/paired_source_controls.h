@@ -26,20 +26,23 @@
 
 class Sound;
 
-/// What a warper does (the Mod 1 and Mod 2 menus' type). The virtual analog mode offers OFF to RING, the physical mode
-/// OFF and its resonators (kPhysicalWarpTypes); each takes the other's as OFF. Saved as warpTypeToString()
+/// What a warper does (the Mod 1 and Mod 2 menus' type). The virtual analog mode offers OFF to
+/// PHASE_DISTORTION, the physical mode OFF and its resonators (kPhysicalWarpTypes); each takes the other's as OFF.
+/// Saved as warpTypeToString()
 enum class AnalogWarpType : uint8_t {
 	OFF,
-	FM,     ///< Phase modulates its target, while its level is up
-	SYNC,   ///< Restarts its target's phase every cycle
-	RING,   ///< Multiplies its target's output, while its level is up
+	FM,   ///< Phase modulates its target, while its level is up
+	SYNC, ///< Restarts its target's phase every cycle
+	RING, ///< Multiplies its target's output, while its level is up
+	/// Reads its target at a smooth function of its phase, while its level is up
+	PHASE_DISTORTION,
 	STRING, ///< Physical: a string its exciter plucks or strikes or bows
 	BAR,    ///< Physical: a bar's modes, free to a marimba's
 	BELL,   ///< Physical: a bell's modes, a minor-third church bell's to a major-third one's
 	DRUM,   ///< Physical: a drum's modes, a membrane's to a timpani's
 };
-/// The virtual analog mode's warp types, in its menu's order: the enum's first four
-inline constexpr int32_t kNumAnalogWarpTypes = 4;
+/// The virtual analog mode's warp types, in its menu's order: the enum's first five
+inline constexpr int32_t kNumAnalogWarpTypes = 5;
 /// The physical mode's, in its menu's order
 inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::BAR,
                                                AnalogWarpType::BELL, AnalogWarpType::DRUM};
@@ -55,9 +58,10 @@ enum class WarperControl : uint8_t {
 
 /// Whether a warper of type @p type reads @p control, as the engines have it: FM and ring read a sine's ratio, depth
 /// and feedback (warps/fm.h, warps/ring.h), and sync only its master's ratio (warps/sync.h). Each has a wave of its own
-/// that starts where its retrigger phase says. A resonator reads its ratio, its level, its stiffness or structure and
-/// its damping (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new warp type
-/// fails the build here (-Werror=switch) until its row is filled in
+/// that starts where its retrigger phase says. Phase distortion reads them all: its bends' number, amount, sharpness,
+/// symmetry and place in the cycle (warps/phase_distortion.h). A resonator reads its ratio, its level, its stiffness or
+/// structure and its damping (physical/part.h). A resonator has no wave of its own, so it has no retrigger phase. A new
+/// warp type fails the build here (-Werror=switch) until its row is filled in
 constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 	using enum WarperControl;
 	switch (type) {
@@ -68,6 +72,8 @@ constexpr bool warpUses(AnalogWarpType type, WarperControl control) {
 		return control != TIMBRE;
 	case AnalogWarpType::SYNC:
 		return control == RATIO || control == PHASE;
+	case AnalogWarpType::PHASE_DISTORTION:
+		return true;
 	case AnalogWarpType::STRING:
 	case AnalogWarpType::BAR:
 	case AnalogWarpType::BELL:
@@ -104,6 +110,8 @@ constexpr char const* warpTypeToString(AnalogWarpType type) {
 		return "sync";
 	case AnalogWarpType::RING:
 		return "ring";
+	case AnalogWarpType::PHASE_DISTORTION:
+		return "phaseDistortion";
 	case AnalogWarpType::STRING:
 		return "string";
 	case AnalogWarpType::BAR:
@@ -125,6 +133,9 @@ inline AnalogWarpType stringToWarpType(char const* string) {
 	}
 	if (!strcmp(string, "ring")) {
 		return AnalogWarpType::RING;
+	}
+	if (!strcmp(string, "phaseDistortion")) {
+		return AnalogWarpType::PHASE_DISTORTION;
 	}
 	if (!strcmp(string, "string")) {
 		return AnalogWarpType::STRING;
@@ -184,6 +195,28 @@ inline int32_t warpRatioHundredths(int32_t stored, int32_t transpose, int32_t ce
 	const float semitones = static_cast<float>(transpose) + (static_cast<float>(cents) * 0.01f);
 	const auto ratio = static_cast<int32_t>(std::lround(100.f * std::exp2(semitones * (1.f / 12.f))));
 	return std::clamp<int32_t>(ratio, 1, kMaxWarpRatio);
+}
+
+/// Where a phase distortion warper's bends start for them to be in step with an oscillator at @p oscillatorPhase, as if
+/// both had started together: that times their ratio, and @p position, the modulator's retrigger phase, on from there.
+/// At a whole number of bends a cycle they're then in the same place whatever phase the oscillator was at. The phases
+/// are UQ32. The ratio is as they're rendered at: @p ratioHundredths times @p pitchAdjust, the modulator's patched
+/// pitch (a factor, 2^24 for none)
+constexpr uint32_t bendsInStep(uint32_t oscillatorPhase, int32_t ratioHundredths, int32_t pitchAdjust,
+                               uint32_t position) {
+	constexpr uint64_t kMostBends = static_cast<uint64_t>(kMaxWarpRatio / 100) << 24;
+	const uint64_t bends =
+	    std::min(static_cast<uint64_t>(ratioHundredths) * static_cast<uint32_t>(pitchAdjust) / 100u, kMostBends); // Q24
+	return static_cast<uint32_t>((oscillatorPhase * bends) >> 24) + position;
+}
+
+/// The most a modulator is detuned from its ratio (Sound::analogWarpDetunes), in cents either way
+inline constexpr int32_t kMaxWarpDetune = 50;
+
+/// What a modulator's ratio is multiplied by to detune it by @p cents: 2^(cents / 1200), to within 0.01 cents
+constexpr float warpDetuneFactor(int32_t cents) {
+	const float x = static_cast<float>(cents) * (0.693147f / 1200.f);
+	return 1.f + x + (0.5f * x * x);
 }
 
 /// Whether an oscillator of type @p type in a sound of mode @p mode takes its colour (its wave index param) one way

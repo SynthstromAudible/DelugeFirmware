@@ -3,19 +3,25 @@
 // cable stops or starts acting at once.
 #include "CppUTest/TestHarness.h"
 #include "gui/menu_item/modulator/destination.h"
+#include "gui/menu_item/modulator/detune.h"
 #include "gui/menu_item/modulator/pulse_width.h"
 #include "gui/menu_item/osc/source/feedback.h"
 #include "gui/menu_item/value_scaling.h"
+#include "gui/ui/menus.h"
 #include "gui/ui/sound_editor.h"
 #include "instruments.h"
 #include "model/voice/paired_source_setup.h"
 #include "model/voice/physical_pool.h"
 #include "model/voice/voice.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/engines/audio_engine.h"
 #include "render_values.h"
+#include <cmath>
 
 namespace deluge::gui {
 extern menu_item::modulator::Destination modulatorDestMenu;
+extern menu_item::modulator::Detune modulator0DetuneMenu;
+extern menu_item::modulator::Detune modulator1DetuneMenu;
 extern menu_item::modulator::PulseWidth modulator0PulseWidthMenu;
 extern menu_item::osc::source::Feedback source0FeedbackMenu;
 extern menu_item::osc::source::Feedback source1FeedbackMenu;
@@ -98,8 +104,79 @@ TEST(WarperControlTests, AnFmOrRingWarpersCablesWaitForItsLevel) {
 		CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_VOLUME));
 		CHECK_TRUE(allowed(world, LOCAL_MODULATOR_0_FEEDBACK));
 		CHECK_TRUE(allowed(world, LOCAL_MODULATOR_1_FEEDBACK));
-		CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH)); // no warp reads its timbre yet
+		CHECK_TRUE(disallowed(world, LOCAL_MODULATOR_0_PHASE_WIDTH)); // they don't read its timbre
 	}
+}
+
+// Phase distortion reads everything a modulator has. Its cables wait for its level, but not for its feedback: that's
+// how sharp its bends are, and they're there at the bottom of it
+TEST(WarperControlTests, APhaseDistortionWarpersCablesWaitForItsLevelAlone) {
+	Instruments world;
+	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kLow);
+	for (const int32_t p :
+	     {LOCAL_MODULATOR_0_PITCH_ADJUST, LOCAL_MODULATOR_0_FEEDBACK, LOCAL_MODULATOR_0_PHASE_WIDTH}) {
+		CHECK_TRUE(acceptance(world, p) == PatchCableAcceptance::EDITABLE);
+	}
+	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kUp);
+	world.synth_clip->paramManager.getPatchedParamSet()
+	    ->params[LOCAL_MODULATOR_0_FEEDBACK]
+	    .setCurrentValueBasicForSetup(kLow);
+	for (const int32_t p : {LOCAL_MODULATOR_0_PITCH_ADJUST, LOCAL_MODULATOR_0_VOLUME, LOCAL_MODULATOR_0_FEEDBACK,
+	                        LOCAL_MODULATOR_0_PHASE_WIDTH, LOCAL_MODULATOR_1_FEEDBACK}) {
+		CHECK_TRUE(allowed(world, p));
+	}
+}
+
+// A sound switched to the complex or physical mode starts with its modulators in tune
+TEST(WarperControlTests, SwitchingIntoAPairedModeStartsWithNoDetune) {
+	for (const SynthMode mode : {SynthMode::VIRTUAL_ANALOG, SynthMode::PHYSICAL}) {
+		Instruments world;
+		world.synth->analogWarpDetunes = {20, -20};
+		world.synth->setSynthMode(mode, world.song);
+		CHECK_EQUAL(0, world.synth->analogWarpDetunes[0]);
+		CHECK_EQUAL(0, world.synth->analogWarpDetunes[1]);
+	}
+}
+
+// A modulator's detune moves its own ratio by that many cents, and nothing else of either's, in both modes
+TEST(WarperControlTests, AModulatorsDetuneMovesItsOwnRatio) {
+	Instruments world;
+	for (const auto blockOf : {virtualAnalogBlock, physicalBlock}) {
+		world.synth->analogWarpRatios = {100, 300};
+		world.synth->analogWarpDetunes = {0, 0};
+		const PairedSourceBlock tuned = blockOf(*world.synth);
+		for (const int32_t cents : {-50, -1, 20, 50}) {
+			world.synth->analogWarpDetunes = {0, static_cast<int8_t>(cents)};
+			const PairedSourceBlock detuned = blockOf(*world.synth);
+			CHECK_EQUAL(tuned.warperScales[0], detuned.warperScales[0]);
+			DOUBLES_EQUAL(cents, 1200. * std::log2(detuned.warperScales[1] / tuned.warperScales[1]), 0.02);
+			CHECK_EQUAL(tuned.warperScales[2], detuned.warperScales[2]);
+			CHECK_EQUAL(tuned.warperScales[3], detuned.warperScales[3]);
+		}
+	}
+}
+
+// The detune menu shows where the ratio does in the complex and physical modes, and is behind the ratio's pad
+TEST(WarperControlTests, TheDetuneMenuIsBehindTheRatio) {
+	Instruments world;
+	auto& menu = deluge::gui::modulator0DetuneMenu;
+	for (const AnalogWarpType type :
+	     {AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::RING, AnalogWarpType::PHASE_DISTORTION}) {
+		complexSynth(world, type, kUp);
+		CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	}
+	complexSynth(world, AnalogWarpType::OFF, kUp);
+	CHECK_FALSE(menu.isRelevant(world.synth, 0));
+	physicalSynth(world, AnalogWarpType::STRING, kUp);
+	CHECK_TRUE(menu.isRelevant(world.synth, 0));
+	physicalSynth(world, AnalogWarpType::OFF, kUp);
+	CHECK_FALSE(menu.isRelevant(world.synth, 0));
+	complexSynth(world, AnalogWarpType::FM, kUp);
+	world.synth->synthMode = SynthMode::FM;
+	CHECK_FALSE(menu.isRelevant(world.synth, 0));
+
+	POINTERS_EQUAL(&menu, paramShortcutsForSoundsSecondLayer[4][1]);
+	POINTERS_EQUAL(&deluge::gui::modulator1DetuneMenu, paramShortcutsForSoundsSecondLayer[5][1]);
 }
 
 // A modulator that's off reads nothing
@@ -271,6 +348,35 @@ TEST(PhysicalRoutingTests, SwitchingIntoThePhysicalModeLeavesTheResonatorsUndamp
 		CHECK_EQUAL(static_cast<int32_t>(paired_source_setup::kFullLevel),
 		            render_values::patched(*world.synth, world.synth_clip->paramManager, p));
 	}
+}
+
+// A phase distortion warper's bends start in step with an oscillator that starts anywhere, at the ratio they're
+// rendered at: its modulator's pitch param counts
+TEST(PhysicalRoutingTests, PhaseDistortionsBendsStartInStepAtTheirPatchedRatio) {
+	Instruments world;
+	complexSynth(world, AnalogWarpType::PHASE_DISTORTION, kUp);
+	Sound& sound = *world.synth;
+	sound.oscRetriggerPhase.fill(0xFFFFFFFF);
+	sound.modulatorRetriggerPhase.fill(0);
+	sound.analogWarpRatios.fill(100);
+	ParamManagerForTimeline& params = world.synth_clip->paramManager;
+	params.getPatchedParamSet()->params[LOCAL_MODULATOR_0_PITCH_ADJUST].setCurrentValueBasicForSetup(0x20000000);
+	sound.setupPatchingForAllParamManagers(world.song);
+	sound.patcher.performInitialPatching(sound, params);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	std::array<int16_t, kNumExpressionDimensions> mpe{};
+	sound.noteOnPostArpeggiator(synthStack(world, memory)->addSoundFlags(), 57, 57, 100, mpe.data(), 0, 0, 0);
+	CHECK_EQUAL(1, sound.numActiveVoices());
+	const Voice& voice = *sound.voices()[0];
+	const int32_t pitch = voice.paramFinalValues[LOCAL_MODULATOR_0_PITCH_ADJUST];
+	const auto& units = voice.unisonParts[0].sources[0].oscAux.analog;
+	const uint32_t oscillator = units.oscillator.phase;
+	const uint32_t bends = units.warper.phase;
+	sound.killAllVoices();
+	AudioEngine::VoicePool::get().clear(); // Its storage is made with its first voice, and kept
+	CHECK(pitch > kMaxSampleValue);
+	CHECK(oscillator != 0);
+	CHECK_EQUAL(static_cast<uint32_t>((uint64_t{oscillator} * static_cast<uint32_t>(pitch)) >> 24), bends);
 }
 
 // A sound switched into the physical mode starts in Pairs, whatever routing it had when it last left it

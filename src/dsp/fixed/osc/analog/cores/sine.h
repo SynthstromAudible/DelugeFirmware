@@ -17,53 +17,46 @@
 #pragma once
 
 #include "dsp/fixed/osc/analog/core.h"
-#include <algorithm>
 #include <argon.hpp>
 #include <array>
-#include <cmath>
 #include <cstdint>
 
 /// @file
-/// @brief The sine cores: a sine with its own feedback, as a phase warp rather than a loop.
+/// @brief The sine cores: a sine with its own feedback, as a polynomial in the phase rather than a loop.
 ///
-/// A sine fed back into itself with no delay, y = sin(θ + β·y), is a sine read at a warped phase (Kepler's equation,
-/// u = θ + β sin u): the warp hurries through the zero crossing and dawdles over the far side, turning the wave toward
-/// a saw as β goes to 1. The cores read the sine at a cheap warp of that shape, on a = |t| (t the phase in [−½, ½)):
+/// A sine fed back into itself with no delay, y = sin(θ + β·y), is a wave that turns from a sine toward a saw as β goes
+/// to 1: it hurries through the zero crossing at the start of the cycle and dawdles over the one halfway. Around that
+/// second one it's smooth and odd at any β, so it's a polynomial in v, the phase from there: 0 halfway, ±1 at the
+/// cycle's two ends. With z = v²,
 ///
-///   W(a) = a (1 + m + 2m·a) / (1 + 4m·a)
+///   y = v (1 − z) (c0 + c1 z + c2 z² + c3 z⁴ + c4 z⁸)
 ///
-/// with m fitted to β (store_warp_row()) so the harmonics match the exact wave's: within 1.2 dB above −30 dB, across
-/// the knob (tests/spec/va_sine_spec.cpp). Per sample: a reciprocal, a few multiply-adds and a short cosine polynomial,
-/// the same work at any setting.
+/// whose (1 − z) pins it to 0 at the ends, so it's continuous there, where v jumps from one to the other. The high
+/// powers are for the steep crossing at high β. Being odd, it needs no absolute value and no sign put back.
+///
+/// Each c is a cubic in β (kFeedback), all fitted together to the exact wave (Kepler's equation): its first 8
+/// harmonics' levels are within 1.2 dB wherever they're above −40 dB, at any β (tests/spec/va_sine_spec.cpp). Further
+/// up it's looser: near full feedback the crossing isn't quite as steep, so the top's a little duller (at β = 1 the
+/// 16th harmonic is 4 dB down on the exact wave's, the 24th 8 dB), and at low feedback there are harmonics about −55 dB
+/// the exact wave hasn't got. The work's the same whatever the feedback.
 namespace deluge::dsp::fixed::analog {
 
 namespace sine_internal {
 
-/// cos(πw) for w in [−½, ½] (warp_offset()), an even polynomial of degree 4: (z − ¼) (c z − 4) in z = w². Its
-/// factors pin it to 1 at w = 0 and to exactly 0 at w = ±½, the zero crossings, so the wave stays continuous there
-/// and is never negative before signed_size() puts t's sign on; c = 3.584131 is then the minimax fit (least worst
-/// absolute error). Within 9.2e-4 (−61 dB), its worst harmonic −64 dB below the fundamental: it's the warpers'
-/// modulation, which the warp's own distance from the exact wave (about a dB in its harmonics) swamps, and a shorter
-/// polynomial is a shorter chain every sample. Never steeper than the cosine (its steepest is 0.992 of it), so a bound
-/// on how fast the wave moves (FmWarp::slew()) needs no allowance for it.
-///
-/// Read as its two factors side by side, then a multiply: by Horner's rule the second multiply-add would wait on the
-/// first, and a multiply-add takes 10 cycles on the A9 where a multiply takes 6. Here {¼, c, −4, 0}
-alignas(16) inline constexpr std::array<float, 4> kCosine{0.25f, 3.584131002f, -4.f, 0.f};
+/// The polynomial's coefficients as cubics in β: row j is what β^j multiplies, {c0, c1, c2, c3, c4} and padding. Row 0
+/// is the plain sine, least worst error: within 2.1e-5 (−94 dB). The others are the fit to the exact wave, least worst
+/// error in its harmonics' dB, given row 0. Printed by contrib/analysis/tables/feedback_sine.py
+alignas(16) inline constexpr std::array<std::array<float, 8>, 4> kFeedback{{
+    {3.14134622f, -2.02045321f, 0.489933372f, -0.0491181314f, 0.010349039f, 0.f, 0.f, 0.f},
+    {-2.33142281f, 9.50675297f, -1.69325197f, -11.094492f, 9.16082764f, 0.f, 0.f, 0.f},
+    {-0.636823475f, 2.54460597f, -17.2353458f, 58.1703568f, -60.3298149f, 0.f, 0.f, 0.f},
+    {1.75595963f, -12.9356756f, 30.1061821f, -58.7664757f, 70.5502853f, 0.f, 0.f, 0.f},
+}};
 
-/// cos(πw) and cos(3πw) for w in [−½, ½], each as (z − ¼) · (q0 + q1 z + q2 z²) in z = w²: an even polynomial of
-/// degree 6, exactly 0 at w = ±½, the zero crossings, with the q's the minimax fit (least worst absolute error). Here
-/// {q0, q1, q2, 0}. SineCore blends the two (colour: cos³ x = (3 cos x + cos 3x) / 4).
-///
-/// The first is within 8e-6 (−102 dB), so the plain sine is clean. The second only within 2.9e-2: a cosine through
-/// three quarters of a cycle is a lot for a cubic in z. It comes in with colour, at most about 0.3 of it, so at full
-/// colour the wave is within 9e-3 of the sine and its cube's blend, as a little more of the fifth and seventh
-/// harmonics (tests/spec/va_sine_spec.cpp). Two more terms would bring that to 6e-4, for 10 to 15 more cycles per 8
-/// samples of every sine oscillator (llvm-mca): the shape's a matter of taste, and the cycles aren't
-alignas(16) inline constexpr std::array<float, 4> kCosine1{-3.9999687671661377f, 3.735456705093384f,
-                                                           -1.2178009748458862f, 0.f};
-alignas(16) inline constexpr std::array<float, 4> kCosine3{-3.884941816329956f, 146.91464233398438f,
-                                                           -409.2262268066406f, 0.f};
+/// What brings a sine moved toward its cube by colour c back to the plain sine's loudness (RMS), k in
+/// 1 + k0 c + k1 c² + k2 c³: a fit to the exact (1 − c/2 + c²/8)^−½. Within 0.001 dB, and exact at c = 0. Printed by
+/// the same script
+inline constexpr std::array<float, 3> kColourLevel{0.248125836f, 0.0423747227f, -0.0254736915f};
 
 /// A block's middles (BlockParams::middles()) as the sines take them, each to 0 to 1: lane 2 is β, its shape's size,
 /// and lane 1 SineCore's colour, which goes one way (below 0 the plain sine), so clamped rather than its size. As a
@@ -74,98 +67,71 @@ alignas(16) inline constexpr std::array<float, 4> kCosine3{-3.884941816329956f, 
 	return colour.BitwiseSelect(middles, middles.Absolute()).Max(Argon<float>{0.f}).Min(Argon<float>{1.f});
 }
 
-/// The warp's m for feedback β is kWarpScale · β / (1 − kWarpPole · β), fitted to Kepler's solution (see the file's
-/// comment): for each β, the m whose harmonics' levels in dB come closest to the exact wave's, then this curve through
-/// them (least relative error). Near 1.3 β / (1 − β) for most of the knob, falling short of that toward 1, where the
-/// exact wave's zero crossing turns vertical and no smooth warp follows it
-inline constexpr float kWarpScale = 1.2977f;
-inline constexpr float kWarpPole = 0.9274f;
-
-/// kWarpScale, times 2 and 4, as the warp's row needs them
-alignas(16) inline constexpr std::array<float, 4> kWarpRow{2.f * kWarpScale, 4.f * kWarpScale, 0.f, 0.f};
-
-/// The warp's row (warp_offset()), {2m, 4m, 0, 0} for the warp's m at feedback @p beta, into the 4 floats at @p row.
-/// Once a block per sine unit, from its coeffs(); nothing else works m out (steepest() reads it back from the row). The
-/// division by a NEON reciprocal estimate and a Newton step (within about 1e-5), not the VFP's divide: that takes about
-/// 15 cycles, and holds up whatever comes after it, every block, for every unit
-[[gnu::always_inline]] inline void store_warp_row(float* row, float beta) {
-	const Argon<float> denominator{1.f - (kWarpPole * beta)};
-	Argon<float> inverse = reciprocal_estimate(denominator);
-	inverse = inverse * reciprocal_step(denominator, inverse);
-	(Argon<float>::Load(kWarpRow.data()) * (inverse * beta)).StoreTo(row);
+/// {c0, c1, c2, c3} and {c4, 0, 0, 0} at the feedback in @p magnitude's lane 2 (magnitudes())
+[[gnu::always_inline]] inline Vec8<float> coefficients(Argon<float> magnitude) {
+	const auto beta = magnitude.GetLane<2>();
+	const auto row = [](size_t j) { return Vec8<float>::Load(kFeedback[j].data()); };
+	return row(0).MultiplyAdd(row(1).MultiplyAdd(row(2).MultiplyAdd(row(3), beta), beta), beta);
 }
 
-/// Where a sample reads its sine, as cos πw: w = 2 W(@p a) − ½, in [−½, ½], for a = |t| (t the phase in [−½, ½)) and
-/// the warp in @p k (its row, store_warp_row(), loaded). With d = 1 + 4m·a, 2W − ½ = (2a (1 + 2m·a) − ½) / d, whose
-/// numerator is a·d + (a − ½): a multiply-add on d, done while d's reciprocal is.
-///
-/// sin 2πW is then cos πw, read where the cosine needs no folding and is never negative, so t's sign goes on with one
-/// bitwise select (signed_size()). Each step here waits on the one before (a multiply-accumulate takes 9 or 10 cycles
-/// on the A9, a multiply 6), so the chain's kept short: after the reciprocal's estimate e, its Newton step r = 2 − d·e
-/// and the numerator times e are side by side, and w is a multiply on from them
-template <class V>
-[[gnu::always_inline]] inline V warp_offset(Argon<float> k, V a) {
-	const V denominator = V{1.f}.MultiplyAdd(a, k.GetLane<1>());   // 1 + 4m·a
-	const V numerator = (a - V{0.5f}).MultiplyAdd(a, denominator); // a·d + a − ½
-	// 1 / d: NEON's estimate is good to about 1 part in 256 (and a staircase: it's a table lookup), and one Newton step
-	// squares that relative error, to about 2e-5. w is at most ½, so its error is at most about 1e-5 (5e-6 of a cycle),
-	// which moves the cosine (slope π) by about 3e-5: −90 dB, far inside the warp's own distance from the exact wave
-	const V estimate = reciprocal_estimate(denominator);
-	return (numerator * estimate) * reciprocal_step(denominator, estimate);
-}
-
-/// @p size with the sign of @p turns
-template <class V>
-[[gnu::always_inline]] inline V signed_size(V turns, V size) {
-	return UintOf<V>{0x80000000u}.BitwiseSelect(turns, size);
+/// The fed back sine at @p phase, by the coefficients in @p rows (coefficients(), and whatever else in lanes 1 to 3 of
+/// the second row, left in @p second for the caller)
+/// @tparam kFewRegisters For a loop with little room left in NEON's registers (SyncedSineCore): a longer chain that
+/// keeps fewer values at once
+template <class V, bool kFewRegisters = false>
+[[gnu::always_inline]] inline V fed_back_sine(const ConstantRows<2>& rows, UintOf<V> phase, Argon<float>& second) {
+	// Half a cycle less the phase, as a signed half cycle: 1 to 0 to −1 across the cycle
+	const V v = (UintOf<V>{0x80000000u} - phase).template As<int32_t>().template ConvertTo<float, 31>();
+	Argon<float> c = load_row_here(rows, 0);
+	second = load_row_here(rows, 1);
+	// In two halves, side by side, as each step waits on the one before (a multiply-add takes 9 or 10 cycles on the A9)
+	const V z = v * v;
+	const V z2 = z * z;
+	const V z4 = z2 * z2;
+	V low{c.GetLane<0>()};
+	if constexpr (kFewRegisters) {
+		low = low.MultiplyAdd(z, V{c.GetLane<1>()}.MultiplyAdd(z, c.GetLane<2>()));
+	}
+	else {
+		low = low.MultiplyAdd(z, c.GetLane<1>()).MultiplyAdd(z2, c.GetLane<2>());
+	}
+	const V high = V{c.GetLane<3>()}.MultiplyAdd(z4, second.GetLane<0>());
+	// v (1 − z) · (low + z⁴ · high), multiplied out: the same work, and GCC orders the ring warper's loop better
+	const V ends = v.MultiplySubtract(v, z);
+	return (ends * low).MultiplyAdd(ends * z4, high);
 }
 
 } // namespace sine_internal
 
-/// The warpers' sine (FM's and ring's base shape): the fed back sine, shape its feedback, β = |shape| (0 to 1). Timbre
-/// (the warper's own, its modulator's pulse width) and colour (the warp's depth) aren't read. A warper's ratio isn't
-/// among its params at all (WarperSetup::ratio).
+/// The fed back sine alone, shape its feedback, β = |shape| (0 to 1): the warpers' sine (FM's and ring's base shape).
+/// Timbre (the warper's own, its modulator's pulse width) and colour (the warp's depth) aren't read. A warper's ratio
+/// isn't among its params at all (WarperSetup::ratio).
 struct FeedbackSineCore {
 	static constexpr bool kSmooth = true; ///< Smooth at any feedback: nothing to band limit
+	/// The furthest it gets from 0 at any feedback, rounded up: the fit goes a little past 1, most near β = 0.8
+	static constexpr float kPeak = 1.013f;
 
 	struct Coeffs {
-		ConstantRows<1> rows; ///< What evaluate() reads: the warp (sine_internal::store_warp_row())
-		/// steepest(), for a warp that bounds how fast it moves its target. (Also what keeps a Coeffs past 16 bytes:
-		/// GCC copies one of exactly 16 through the core registers, twice over, every time one's worked out)
-		float steepest;
+		ConstantRows<2> rows; ///< sine_internal::coefficients()
 	};
 
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
 		Coeffs coeffs; // all written
-		store_warp_row(coeffs.rows.data(), scalar_lane<2>(magnitudes(params)));
-		// The warp's slope at the zero crossing, 1 + m, where it's steepest: m read back from its row ({2m, 4m, ...}),
-		// so the division isn't done again
-		coeffs.steepest = 1.f + (0.5f * coeffs.rows[0]);
+		coefficients(magnitudes(params)).StoreTo(coeffs.rows.data());
 		return coeffs;
 	}
 
-	/// The sign of t on cos πw (sine_internal::warp_offset()), the cosine as its two factors in z = w² (kCosine)
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
-		using namespace sine_internal;
-		const V turns = signed_turns(x.phase);
-		const V w = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
-		const V z = w * w;
-		Argon<float> c = load_here(kCosine.data());
-		const V near = z - V{c.GetLane<0>()};                           // z − ¼
-		const V far = V{c.GetLane<2>()}.MultiplyAdd(z, c.GetLane<1>()); // c z − 4
-		return signed_size(turns, near * far);
+		Argon<float> second{0.f};
+		return sine_internal::fed_back_sine<V>(coeffs.rows, x.phase, second);
 	}
 
 	static EdgeList edges(const Coeffs& /*coeffs*/) {
 		EdgeList none; // not `{}`, which zeroes its array: a memset every block
 		return none;
 	}
-
-	/// The steepest the wave gets with @p coeffs, as its slope over the plain sine's steepest (2π a cycle). For a warp
-	/// that bounds how fast it moves its target (FmWarp::slew())
-	static float steepest(const Coeffs& coeffs) { return coeffs.steepest; }
 };
 static_assert(OscillatorCore<FeedbackSineCore>);
 
@@ -177,18 +143,11 @@ static_assert(OscillatorCore<FeedbackSineCore>);
 /// fundamental: the peaks narrow and the wave flattens through its zero crossings. Below 0, where a patch cable can
 /// take it, it's the plain sine (not a mirror of the positive side), and above 1 full colour. Scaled back to the plain
 /// sine's loudness (RMS), so colour changes the tone, not the level: exactly at no feedback, near enough with it.
-///
-/// In one polynomial, worked out once a block: the warped sine's size is cos πw (sine_internal::warp_offset()), and
-/// keep · cos + cube · cos³ = (keep + ¾ cube) cos πw + ¼ cube cos 3πw, a blend of two polynomials in w² (kCosine1,
-/// kCosine3) that's one polynomial in w², its coefficients blended. So colour costs nothing per sample, and is the
-/// same work at any setting.
 struct SineCore {
 	static constexpr bool kSmooth = true; ///< No edges at any setting: nothing to band limit
 
 	struct Coeffs {
-		/// What evaluate() reads: the warp (sine_internal::store_warp_row()), then the blend's {q0, q1, q2} and the ¼
-		/// of its (z − ¼)
-		ConstantRows<2> rows;
+		ConstantRows<2> rows; ///< sine_internal::coefficients(), then what y and y³ are multiplied by in lanes 5 and 6
 	};
 
 	/// Once a block, for every carrier of every voice, so without a divide or a square root: the VFP's take about 15
@@ -198,34 +157,20 @@ struct SineCore {
 		const Argon<float> magnitude = magnitudes(params);
 		const float c = scalar_lane<1>(magnitude);
 		// The level, back to the plain sine's RMS: E[((1 − c) sin + c sin³)²] is ½ − c/4 + c²/16 (from the ½, ⅜ and
-		// 5/16 of sin², sin⁴ and sin⁶), so the scale is (1 − c/2 + c²/8)^−½: here as 1 + c·S(c), S fitted (within
-		// 1e-4, and exact at c = 0)
-		const float scale = 1.f + (c * (0.2481257766f + (c * (0.0423749126f + (c * -0.0254738610f)))));
-		// keep · cos + cube · cos³ = (keep + ¾ cube) cos + ¼ cube cos 3x, with keep = (1 − c) · scale, cube = c · scale
-		const float third = 0.25f * c * scale;
-		const float first = scale - third;
+		// 5/16 of sin², sin⁴ and sin⁶), so the scale is (1 − c/2 + c²/8)^−½, fitted (kColourLevel)
+		const float scale = 1.f + (c * (kColourLevel[0] + (c * (kColourLevel[1] + (c * kColourLevel[2])))));
 		Coeffs coeffs; // all written
-		store_warp_row(coeffs.rows.data(), scalar_lane<2>(magnitude));
-		(Argon<float>::Load(kCosine1.data()) * first)
-		    .MultiplyAdd(Argon<float>::Load(kCosine3.data()), third)
-		    .StoreTo(coeffs.rows.data() + 4);
-		coeffs.rows[7] = 0.25f;
+		coefficients(magnitude).StoreTo(coeffs.rows.data());
+		coeffs.rows[6] = c * scale;
+		coeffs.rows[5] = scale - coeffs.rows[6];
 		return coeffs;
 	}
 
-	/// The sign of t on the blend at w (sine_internal::warp_offset()): (z − ¼) times its other factor, in z = w². The
-	/// factor by Horner's rule, one running sum: the loops holding a carrier (which also load its phase offsets and mix
-	/// it into the output) are short of registers, and Estrin's shorter chain spills there (llvm-mca: 124 to 129 cycles
-	/// per 8 samples like this, 135 to 160 by Estrin's)
-	template <class V>
+	template <class V, bool kFewRegisters = false>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
-		using namespace sine_internal;
-		const V turns = signed_turns(x.phase);
-		const V w = warp_offset(load_row_here(coeffs.rows, 0), turns.Absolute());
-		const V z = w * w;
-		Argon<float> q = load_row_here(coeffs.rows, 1);
-		const V factor = V{q.GetLane<0>()}.MultiplyAdd(z, V{q.GetLane<1>()}.MultiplyAdd(z, q.GetLane<2>()));
-		return signed_size(turns, (z - V{q.GetLane<3>()}) * factor);
+		Argon<float> second{0.f};
+		const V y = sine_internal::fed_back_sine<V, kFewRegisters>(coeffs.rows, x.phase, second);
+		return y * V{second.GetLane<1>()}.MultiplyAdd(y * y, second.GetLane<2>());
 	}
 
 	static EdgeList edges(const Coeffs& /*coeffs*/) {
@@ -234,5 +179,16 @@ struct SineCore {
 	}
 };
 static_assert(OscillatorCore<SineCore>);
+
+/// SineCore for a synced loop, whose restarts leave it short of registers: the same wave to a rounding, worked out so
+/// that fewer values are held at once. Worked out SineCore's way there, GCC spills, and finishes one 4 of the 8 samples
+/// before the other rather than side by side. The other loops have the room, and are quicker SineCore's way
+struct SyncedSineCore : SineCore {
+	template <class V>
+	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
+		return SineCore::evaluate<V, true>(coeffs, x);
+	}
+};
+static_assert(OscillatorCore<SyncedSineCore>);
 
 } // namespace deluge::dsp::fixed::analog

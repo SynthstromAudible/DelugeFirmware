@@ -40,8 +40,8 @@
 ///  2. **Band limiting**, as corrections to what that pass wrote, a couple for every time the read phase crosses one
 ///     of the core's edges:
 ///     - on a ramp, by stepping from edge to edge: it costs per edge, so next to nothing for low notes;
-///     - under FM, where the phase moves smoothly, by jumping as far as the phase's speed says can't hold a crossing
-///       (band_limit_smooth()). A step is signed, so FM that runs the phase backwards still finds its edges;
+///     - under FM by testing every step, 8 at a time (band_limit_recorded()). A step is signed, so FM that runs the
+///       phase backwards still finds its edges;
 ///     - at a sync's restart, sized by the core where it restarted less where it had got to, and for each edge
 ///       crossed in the restart's step, before or after the restart, at its own place.
 ///
@@ -93,11 +93,28 @@ struct Corrections {
 	}
 
 	/// The polyBLEP for a jump of @p jump (after − before) between sample @p before and the next, the later of them
-	/// @p t of a sample past it
+	/// @p t of a sample past it.
+	///
+	/// The two samples it lands on are side by side in the output, so they're corrected as one half vector, from the
+	/// output and back to it in NEON: turned into integers one at a time they'd each go through the core registers,
+	/// which stalls the A9 (a value moving from the NEON registers to the core ones)
 	[[gnu::always_inline]] void blep(int32_t before, float t, float jump) {
-		const float u = 1.f - t;
-		add(before, 0.5f * jump * t * t);
-		add(before + 1, -0.5f * jump * u * u);
+		const int32_t at = before + 1; // where the sample before went out; the one after's next to it
+		if (at + 1 >= n) [[unlikely]] {
+			const float u = 1.f - t;
+			add(before, 0.5f * jump * t * t);
+			add(before + 1, -0.5f * jump * u * u);
+			return;
+		}
+		// {t, 1 − t}, squared, by half the jump, onto the first and off the second
+		const ArgonHalf<float> away = ArgonHalf<float>{0.f, 1.f}.MultiplyAdd(ArgonHalf<float>{1.f, -1.f}, t);
+		const ArgonHalf<float> values = (away * away) * (ArgonHalf<float>{0.5f, -0.5f} * jump);
+		ArgonHalf<float> levels =
+		    ArgonHalf<float>{gain.at(at)}.MultiplyAdd(ArgonHalf<float>{0.f, 1.f}, gain.per_sample);
+		if (multipliers != nullptr) {
+			levels = levels * ArgonHalf<float>::Load(multipliers + at);
+		}
+		(ArgonHalf<int32_t>::Load(out + at) + (values * levels).ConvertTo<int32_t>()).StoreTo(out + at);
 	}
 };
 
@@ -231,102 +248,172 @@ template <typename F>
 	to.blep(k - 1, t, is_forward ? edge.jump : -edge.jump);
 }
 
-/// Band limiting for a unit read at phases that move smoothly: an FM'd oscillator's, its ramp plus a sine's offsets.
-/// Sample k was read at @p phases[k], the one before the block at @p previous, and each step from sample 1 on is within
-/// @p increment ± @p slew.
+/// Crossings found in a block, corrected 4 at a time: a correction is a chain of steps each waiting on the last, so on
+/// its own a crossing mostly waits. Only for ones both of whose samples go out this block, unmultiplied.
 ///
-/// It finds every crossing that testing each step would, but doesn't test every step: from where the phase is, the
-/// edge ahead can't be reached sooner than its distance over the fastest the phase moves forward, nor the edge behind
-/// sooner than its distance over the fastest it moves back. So it jumps those steps, and looks closely only near a
-/// crossing: a few looks per crossing rather than every sample, every edge. (With a loose bound, deep FM, the jumps
-/// shrink toward a step at a time: never wrong, only slower.)
-///
-/// The steps into samples 0 and 1 are always tested: sample 0's offset is the warper's held sample, which needn't
-/// follow on from where the phase was (a note's first block, or a warper that wasn't on last block) nor lead on to
-/// sample 1's within the bound.
-[[gnu::noinline]] inline void band_limit_smooth(Corrections& to, int32_t n, uint32_t previous, const uint32_t* phases,
-                                                uint32_t increment, uint32_t slew, const EdgeList& edges) {
-	// The fastest the phase moves each way in a step. Past half a cycle a step's direction is ambiguous (the test reads
-	// it the shorter way), so then every step is tested
-	const int64_t forward = int64_t{increment} + int64_t{slew};
-	const int64_t backward = int64_t{slew} - int64_t{increment}; // above 0 if it can run backwards
-	const bool jumps = forward < (int64_t{1} << 31);
-	// Steps per unit of phase each way, UQ32 (2^32 / speed), a little under, so a jump never reaches the edge. Integer:
-	// each look works out its jump with a multiply, never a float turned into a count, which stalls the A9 (a value
-	// moving from the VFP registers to the core ones). Both worked out together, by a refined reciprocal estimate (two
-	// VFP divides cost more than the rest of the setup): its error, under 1e−6, is well inside the 0.999. The speeds
-	// converted from 32 bits (a 64-bit one is a library call): only one under 2^31 is used
-	const auto speed32 = [](int64_t speed) {
-		return static_cast<float>(static_cast<uint32_t>(std::clamp<int64_t>(speed, 1, 0xFFFFFFFF)));
-	};
-	const Argon<float> speeds{speed32(forward), speed32(backward), 1.f, 1.f};
-	Argon<uint32_t> pers = // (not const: GetLane() needs it so)
-	    (neon::reciprocal<2>(speeds) * (0.999f * 0x1p32f)).Min(Argon<float>{0x1p32f - 256.f}).ConvertTo<uint32_t>();
-	const uint32_t per_forward = pers.GetLane<0>();
-	const uint32_t per_backward = backward > 0 ? pers.GetLane<1>() : 0u;
-	auto steps_for = [](uint32_t distance, uint32_t per_step) { return multiply_u32xu32_rshift32(distance, per_step); };
+/// A crossing is kept as integers, straight from the core registers, and its corrections are added to the output there
+/// too, so nothing moves from the NEON registers to the core ones but through memory
+class CrossingBatch {
+public:
+	explicit CrossingBatch(const Corrections& to) : out_{to.out}, gain_{to.gain} {}
 
-	for (const Edge& edge : edges) {
-		uint32_t before = previous; // where sample k − 1 was read
-		int32_t k = 0;
-		while (k < n) {
-			const uint32_t now = phases[k];
-			correct_step(to, k, before, now, edge);
-			before = now;
-			k++;
-			if (!jumps || k < 2) {
-				continue;
-			}
-			// How many more steps can't cross: the edge ahead is `ahead` away (a whole cycle if the phase is on it),
-			// and crossing back past the edge behind takes moving `behind` + 1
-			const uint32_t ahead = edge.phase - before;
-			const uint32_t behind = before - edge.phase;
-			uint32_t clear = steps_for(ahead == 0 ? ~0u : ahead, per_forward);
-			if (backward > 0) {
-				clear = std::min(clear, steps_for(behind, per_backward));
-			}
-			const auto skip = static_cast<int32_t>(std::min(clear, static_cast<uint32_t>(n)));
-			if (skip > 0) {
-				k += skip;
-				if (k < n) {
-					before = phases[k - 1];
+	/// Sample @p k (below the block's last) was read @p past beyond an edge, after a step of @p step, both signed and
+	/// negative going backwards. The edge jumps by @p jump, read forwards
+	[[gnu::always_inline]] void add(int32_t k, uint32_t past, uint32_t step, float jump) {
+		samples_[count_] = k;
+		past_[count_] = static_cast<int32_t>(past);
+		steps_[count_] = static_cast<int32_t>(step);
+		jumps_[count_] = jump;
+		if (++count_ == kMost) {
+			flush();
+		}
+	}
+
+	/// Corrects the output for those added since the last time
+	[[gnu::noinline]] void flush() {
+		alignas(16) std::array<int32_t, kMost> before;
+		alignas(16) std::array<int32_t, kMost> after;
+		for (size_t i = 0; i < count_; i += 4) { // (whole vectors: past the count, whatever's there, not added below)
+			// As correct_step() and Corrections::blep(). Going backwards both signs change, so their quotient doesn't,
+			// and the sample before the crossing has the value after the edge, so the jump's sign does
+			const Argon<int32_t> step = Argon<int32_t>::Load(&steps_[i]);
+			const Argon<float> steps = step.ConvertTo<float>();
+			const Argon<float> past = Argon<int32_t>::Load(&past_[i]).ConvertTo<float>();
+			const Argon<float> half_jump =
+			    (Argon<float>::Load(&jumps_[i]) * 0.5f).As<uint32_t>().BitwiseXor(sign(step)).As<float>();
+			const Argon<float> level = Argon<float>{gain_.start}.MultiplyAdd(
+			    Argon<int32_t>::Load(&samples_[i]).ConvertTo<float>(), gain_.per_sample);
+			const Argon<float> t = (past * neon::reciprocal<1>(steps)).Min(Argon<float>{1.f});
+			const Argon<float> u = Argon<float>{1.f} - t;
+			// Sample k's level is at k + 1, where k is the place the sample before the crossing went out
+			const Argon<float> first = half_jump * (level + Argon<float>{gain_.per_sample});
+			const Argon<float> second = half_jump * (level + Argon<float>{2.f * gain_.per_sample});
+			((t * t) * first).ConvertTo<int32_t>().StoreTo(&before[i]);
+			((u * u) * second).ConvertTo<int32_t>().StoreTo(&after[i]);
+		}
+		for (size_t i = 0; i < count_; i++) {
+			int32_t* at = out_ + samples_[i];
+			at[0] += before[i];
+			at[1] -= after[i];
+		}
+		count_ = 0;
+	}
+
+private:
+	static constexpr size_t kMost = 16;
+
+	/// Each lane of @p x's sign bit
+	[[gnu::always_inline]] static Argon<uint32_t> sign(Argon<int32_t> x) {
+		return x.As<uint32_t>() & Argon<uint32_t>{0x80000000u};
+	}
+
+	int32_t* out_;
+	OutputGain gain_;
+	size_t count_ = 0;
+	alignas(16) std::array<int32_t, kMost> samples_; // (these not zeroed: only the first count_ are set)
+	alignas(16) std::array<int32_t, kMost> past_;
+	alignas(16) std::array<int32_t, kMost> steps_;
+	alignas(16) std::array<float, kMost> jumps_;
+};
+
+/// Which steps of a block cross @p first, and with @p kTwo which cross @p second, into @p crossed: a byte a sample, its
+/// top bit set if its step crosses the first, the next bit if it crosses the second (junk without). Every step is
+/// tested, 8 at a time. The phases as band_limit_recorded()'s.
+///
+/// The test: with a = the phase before − the edge, and b = the phase now − the edge, a step forward crosses the edge if
+/// b wrapped round past a (b < a, unsigned) and a step back does if it didn't: so if b < a differs from the step's sign
+template <bool kTwo>
+[[gnu::always_inline]] inline void mark_crossings(uint32_t* crossed, const uint32_t* crossed_end, uint32_t previous,
+                                                  const uint32_t* phases, uint32_t first, uint32_t second) {
+	using Phases = Vec8<uint32_t>;
+	const Argon<uint32_t> first_edge{first};
+	const Argon<uint32_t> second_edge{second};
+	Argon<uint32_t> last{previous}; // the vector before
+	for (; crossed != crossed_end; crossed += 2, phases += 8) {
+		const Phases now = Phases::Load(phases);
+		const Phases before{last.Extract<3>(now.a), now.a.Extract<3>(now.b)};
+		last = now.b;
+		const Phases step = now - before;
+		// In each lane's top bit, whether the step crosses @p edge: b − a halved keeps its borrow there, set if b < a
+		const auto crosses = [&](Argon<uint32_t> edge) __attribute__((always_inline)) -> Phases {
+			return {(now.a - edge).SubtractHalve(before.a - edge) ^ step.a,
+			        (now.b - edge).SubtractHalve(before.b - edge) ^ step.b};
+		};
+		Phases marks = crosses(first_edge);
+		if constexpr (kTwo) {
+			const Phases others = crosses(second_edge);
+			marks = {marks.a.template ShiftRightInsert<1>(others.a), marks.b.template ShiftRightInsert<1>(others.b)};
+		}
+		const Argon<uint16_t> halves{marks.a.template ShiftRightNarrow<16>(), marks.b.template ShiftRightNarrow<16>()};
+		halves.template ShiftRightNarrow<8>().template As<uint32_t>().StoreTo(crossed);
+	}
+}
+
+/// Band limiting for a unit read at any phases: an FM'd oscillator's, its ramp plus a sine's offsets. Sample k was read
+/// at @p phases[k] (room for n rounded up to 8), the one before the block at @p previous. @p to has no multipliers.
+///
+/// The steps that cross an edge are marked (mark_crossings()), two edges at a time, and then only those are corrected.
+/// So finding the crossings costs the same whatever the FM's depth or the pitch, and only the crossings themselves cost
+/// more. docs/dev/fm_edge_correction.md has the reasons, and what else was considered.
+[[gnu::noinline]] inline void band_limit_recorded(Corrections& to, int32_t n, uint32_t previous, const uint32_t* phases,
+                                                  const EdgeList& edges) {
+	alignas(8) std::array<uint32_t, kMaxBlock / 4> crossed;
+	const uint32_t* const crossed_end = crossed.data() + (2 * ((n + 7) / 8));
+	CrossingBatch batch{to};
+	for (const Edge* edge = edges.begin(); edge < edges.end(); edge += 2) {
+		uint32_t bits = 0x80808080u; // the marks to look at
+		if (edge + 1 != edges.end()) {
+			bits = 0xC0C0C0C0u;
+			mark_crossings<true>(crossed.data(), crossed_end, previous, phases, edge[0].phase, edge[1].phase);
+		}
+		else {
+			mark_crossings<false>(crossed.data(), crossed_end, previous, phases, edge->phase, 0u);
+		}
+		int32_t i = 0;
+		for (const uint32_t* mark = crossed.data(); mark != crossed_end; mark += 2, i += 8) {
+			// The 8 samples' marks as one word: a byte for samples i + j and i + 4 + j, the later one's in its top
+			// half. In each half the higher bit is the first edge's
+			for (uint32_t marks = ((mark[0] & bits) >> 4) | (mark[1] & bits); marks != 0; marks &= marks - 1) {
+				const auto bit = static_cast<int32_t>(std::countr_zero(marks));
+				const int32_t k = i + (bit >> 3) + (bit & 4);
+				const Edge& crossed_edge = edge[(bit & 1) ^ 1];
+				const uint32_t before = k > 0 ? phases[k - 1] : previous;
+				if (k < n - 1) [[likely]] {
+					batch.add(k, phases[k] - crossed_edge.phase, phases[k] - before, crossed_edge.jump);
+				}
+				else if (k == n - 1) {
+					correct_step(to, k, before, phases[k], crossed_edge); // the sample after it is held, not out yet
 				}
 			}
 		}
 	}
+	batch.flush();
 }
 
 } // namespace driver_internal
 
 /// A value ramped across a block, handed out a vector at a time as a unit streams (a warper's depth): sample k's is
-/// start + (k + 1) · (end − start) / n
+/// start + (k + 1) · (end − start) / n. In float, or in 32 bit integers for one that wraps (a phase)
+template <class T = float>
 struct StreamedRamp {
-	/// From where it starts and ends, @p ends' lanes 0 and 1 (RingWarp's: worked out in NEON, so the ramp is too)
+	/// From where it starts and ends, @p ends' lanes 0 and 1 (a warp's, worked out in NEON, so the ramp is too)
 	/// @param per_n 1 / the block's length
-	StreamedRamp(Argon<float> ends, float per_n) {
-		const Argon<float> start{ends.GetLane<0>()};
-		const Argon<float> per_sample = (Argon<float>{ends.GetLane<1>()} - start) * per_n;
-		lanes = start.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-		Argon<uint32_t> bits = (per_sample * 4.f).As<uint32_t>(); // (not const: GetLane() needs it so)
+	StreamedRamp(Argon<float> ends, float per_n)
+	requires(std::is_same_v<T, float>)
+	    : StreamedRamp{Argon<float>{ends.GetLane<0>()},
+	                   (Argon<float>{ends.GetLane<1>()} - Argon<float>{ends.GetLane<0>()}) * per_n} {}
+	/// From its value before the block and its step a sample, each in every lane
+	StreamedRamp(Argon<T> start, Argon<T> per_sample)
+	    : lanes{start.MultiplyAdd(Argon<T>{T{1}, T{2}, T{3}, T{4}}, per_sample)} {
+		Argon<uint32_t> bits = (per_sample * T{4}).template As<uint32_t>(); // (not const: GetLane() needs it so)
 		step = bits.GetLane<0>();
-	}
-	/// From where it starts and ends as floats (FmWarp's: see FmWarp::render())
-	/// @param per_n 1 / the block's length
-	StreamedRamp(float start, float end, float per_n) {
-		const float per_sample = (end - start) * per_n;
-		lanes = Argon<float>{start}.MultiplyAdd(Argon<float>{1.f, 2.f, 3.f, 4.f}, per_sample);
-		uint32_t bits = std::bit_cast<uint32_t>(per_sample * 4.f);
-#if defined(__arm__)
-		asm("" : "+r"(bits)); // bits from here on, in a core register (see `step`)
-#endif
-		step = bits;
 	}
 	/// The values for the next 4 or 8 samples (@p V), and on past them. (The step broadcast where it's used,
 	/// splat_here(), so the loop holds no register for it)
-	template <class V>
+	template <class V = Vec8<T>>
 	[[gnu::always_inline]] V next() {
-		const Argon<float> by = splat_here(step).As<float>(); // once: each splat_here() is an instruction
-		if constexpr (std::is_same_v<V, Argon<float>>) {
+		const Argon<T> by = splat_here(step).template As<T>(); // once: each splat_here() is an instruction
+		if constexpr (std::is_same_v<V, Argon<T>>) {
 			const V now = lanes;
 			lanes = lanes + by;
 			return now;
@@ -337,10 +424,10 @@ struct StreamedRamp {
 			return now;
 		}
 	}
-	Argon<float> lanes;
+	Argon<T> lanes;
 	/// The step a vector, as its bits in a core register for splat_here(), moved there once: each move from a VFP or
 	/// NEON register stalls the A9. Held as a float, GCC kept it in a VFP register as well and moved it again after the
-	/// loop. (Either constructor's way in the other's warp costs that warp's loop a register copy or more: llvm-mca)
+	/// loop
 	uint32_t step;
 };
 
@@ -444,22 +531,19 @@ struct PlainRamp {
 	}
 };
 
-/// No phase offsets, a block's worth: StoredOffsets for a unit nothing warps (part.cpp renders a smooth oscillator
-/// through StoredOffsets FM'd or not, so it has one loop)
-alignas(16) inline constexpr std::array<uint32_t, kMaxBlock> kNoOffsets{};
-
-/// A block of silence, Q31, for render_unit_into() to add onto: the zeros of kNoOffsets, as samples. The first unit
+/// A block of silence, Q31, for render_unit_into() to add onto (silence()). The first unit
 /// into a block that's to be overwritten adds onto this rather than the block, so the block needn't be cleared first,
 /// nor the unit's loop read back what was just stored (on the A9 a NEON load waits for a store to the same place to
 /// drain)
+alignas(16) inline constexpr std::array<int32_t, kMaxBlock> kSilence{};
 inline const int32_t* silence() {
-	return reinterpret_cast<const int32_t*>(kNoOffsets.data());
+	return kSilence.data();
 }
 
-/// Its own ramp plus a block of phase offsets: an FM warper's (FmWarp::render()), on a smooth core, which has nothing
-/// to band limit (RecordedOffsets for one with edges)
+/// Its own ramp plus a block of phase offsets: an FM warper's (FmWarp::render()), on a smooth core, which has
+/// nothing to band limit (RecordedOffsets for one with edges)
 struct StoredOffsets {
-	const uint32_t* offsets; ///< Room for the block rounded up to 4: an FM warper's, or kNoOffsets
+	const uint32_t* offsets; ///< Room for the block rounded up to 4
 
 	template <class Phases>
 	[[gnu::always_inline]] void read(int32_t i, Phases& phases) const {
@@ -476,11 +560,9 @@ struct StoredOffsets {
 };
 
 /// StoredOffsets for a core with edges: as it reads, it leaves where each sample was read in place of its offset (a
-/// store a vector), and band limits from that record. A sine's offsets are smooth, changing by at most `slew` a sample,
-/// so band_limit_smooth() finds the crossings without testing every step
+/// store a vector), and band limits from that record (band_limit_recorded())
 struct RecordedOffsets {
-	uint32_t* offsets; ///< An FM warper's, room for the block rounded up to 4: after the block, its read phases
-	uint32_t slew;     ///< The most the offsets change from one sample to the next, UQ32 (FmWarp::slew())
+	uint32_t* offsets; ///< An FM warper's, room for the block rounded up to 8: after the block, its read phases
 
 	template <class Phases>
 	[[gnu::always_inline]] void read(int32_t i, Phases& phases) const {
@@ -492,8 +574,8 @@ struct RecordedOffsets {
 
 	template <OscillatorCore C>
 	void band_limit(driver_internal::Corrections& to, int32_t n, uint32_t previous, uint32_t /*phase*/,
-	                uint32_t increment, const typename C::Coeffs& coeffs) const {
-		driver_internal::band_limit_smooth(to, n, previous, offsets, increment, slew, C::edges(coeffs));
+	                uint32_t /*increment*/, const typename C::Coeffs& coeffs) const {
+		driver_internal::band_limit_recorded(to, n, previous, offsets, C::edges(coeffs));
 	}
 };
 
@@ -554,8 +636,16 @@ template <OscillatorCore C, bool kAdd, class Source>
 	const uint32_t previous = state.read_phase; // for the band limiting, which needs where the block started
 	const uint32_t phase = state.phase;
 	Argon<float> scale = gain.lanes();
-	const Argon<float> scale_step{gain.per_sample * 4.f};
+	// With multipliers the loops are a register short: they broadcast the levels' step where it's used (splat_here())
+	constexpr bool kScaled = requires { source.multipliers; };
+	const float per_vector = gain.per_sample * 4.f;
+	const Argon<float> held_step{per_vector};
+	[[maybe_unused]] const uint32_t step_bits = kScaled ? std::bit_cast<uint32_t>(per_vector) : 0u;
 	auto to_out = [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
+		Argon<float> scale_step = held_step;
+		if constexpr (kScaled) {
+			scale_step = splat_here(step_bits).As<float>();
+		}
 		using Q = VecLike<V, int32_t>;
 		V level = widen<V>(scale);
 		if constexpr (!std::is_same_v<V, Argon<float>>) {

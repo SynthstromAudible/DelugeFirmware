@@ -337,7 +337,7 @@ struct StiffLoop {
 	return std::clamp<uint32_t>(delay, 1, kCombMaxDelay);
 }
 
-/// A string struck or plucked along its length: with x each of @p n samples (rounded up to 4) of @p input times
+/// A string struck or plucked along its length: with x each of @p n samples (rounded up to 8) of @p input times
 /// @p gain, @p to is x − x @p delay samples before. @p to may be @p input. Striking at p of the way
 /// along takes out the harmonics with a node there, every 1/p-th. The gain has the make-up that keeps it about as loud
 /// (part.cpp's comb_makeup()): on the way in, so what's kept comes back out at the gain it went in at.
@@ -346,8 +346,8 @@ struct StiffLoop {
 /// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
 /// hold an old note's samples there. The comb runs while an excitation comes in, and for its delay after that
 /// (part.cpp's string_input()). A string left ringing on its own costs nothing more
-inline void comb_excitation(const float* input, float gain, float* to, int32_t n, uint32_t delay, float* line,
-                            StringState& state) {
+[[gnu::noinline]] inline void comb_excitation(const float* input, float gain, float* to, int32_t n, uint32_t delay,
+                                              float* line, StringState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
@@ -355,13 +355,24 @@ inline void comb_excitation(const float* input, float gain, float* to, int32_t n
 		zero_ring(line, ring_wrap(history - kCombMaxDelay), kCombMaxDelay);
 		state.comb.primed = true;
 	}
+	// All of it kept first, so a delay under 8 reads samples just stored, then the difference. Eight at a time
 	const Argon<float> gain_vector{gain};
-	for (int32_t i = 0; i < n; i += 4) {
-		const uint32_t at = ring_wrap(history + static_cast<uint32_t>(i));
-		const Argon<float> x = Argon<float>::Load(input + i) * gain_vector;
-		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
-		const Argon<float> before = Argon<float>::Load(line + ring_back(at, delay));
-		(x - before).StoreTo(to + i);
+	for (int32_t i = 0; i < n; i += 8) {
+		const uint32_t at = history + static_cast<uint32_t>(i);
+		const Argon<float> first = Argon<float>::Load(input + i) * gain_vector;
+		const Argon<float> second = Argon<float>::Load(input + i + 4) * gain_vector;
+		store_ring(line, first, ring_wrap(at));
+		store_ring(line, second, ring_wrap(at + 4));
+	}
+	for (int32_t i = 0; i < n; i += 8) {
+		const uint32_t first_at = ring_wrap(history + static_cast<uint32_t>(i));
+		const uint32_t second_at = ring_wrap(first_at + 4);
+		const Argon<float> first = Argon<float>::Load(line + first_at);
+		const Argon<float> second = Argon<float>::Load(line + second_at);
+		const Argon<float> first_before = Argon<float>::Load(line + ring_back(first_at, delay));
+		const Argon<float> second_before = Argon<float>::Load(line + ring_back(second_at, delay));
+		(first - first_before).StoreTo(to + i);
+		(second - second_before).StoreTo(to + i + 4);
 	}
 }
 
@@ -376,19 +387,6 @@ inline void comb_excitation(const float* input, float gain, float* to, int32_t n
 [[gnu::always_inline]] inline Argon<float> string_glide(int32_t n, const StringCoeffs& to, const StringCoeffs& from) {
 	return (Argon<float>::Load(to.taps.data()) - Argon<float>::Load(from.taps.data())).Multiply(over_fours(n));
 }
-
-/// The size of the loudest of a string's samples as it plays. It goes by their bits less the sign, as an integer
-/// compare takes the A9 half as long as a float one
-struct Loudest {
-	Argon<uint32_t> most{0U};
-
-	[[gnu::always_inline]] void take(Argon<float> y) { most = most.Max(y.As<uint32_t>() << 1); }
-	[[gnu::always_inline]] float size() const {
-		ArgonHalf<uint32_t> half = most.GetLow().PairwiseMax(most.GetHigh());
-		half = half.PairwiseMax(half);
-		return std::bit_cast<float>(half.GetLane<0>() >> 1);
-	}
-};
 
 /// How long after a string's pitch leaps another leap counts in full (string_move()): 50 ms, in samples
 inline constexpr int32_t kLeapsApart = 2205;
@@ -467,8 +465,9 @@ template <size_t kHeld>
 /// in order, so one chain on its own leaves it waiting. Every tap of the second vector must be far enough back not to
 /// need the first, and kMinWideStringPeriod is where that starts.
 ///
-/// Every string plays through the one loop, so but for its input's gain, a string costs the same however it's set. The
-/// loop always does all that the fullest string needs:
+/// A string left ringing on its own, its taps still, plays through render_string_ringing() instead. Every other one
+/// plays through this, so but for its input's gain it costs the same however it's set. The loop always does all that
+/// the fullest string needs:
 /// - It adds to @p out. A caller with nothing there yet clears it first.
 /// - It adds @p input in, less its running average (StringState::average). With no excitation, the caller passes zeros.
 /// - Its taps step from @p from's to @p to's. With no glide they step by exactly 0.
@@ -483,7 +482,8 @@ template <size_t kHeld>
 /// @param from The taps as they were just before the block. Pass @p to itself for no glide.
 /// @param line The string's delay line, kStringFront floats into its kStringStorage.
 ///
-/// @p out and @p input need room for the block rounded up to 8, and @p input's samples past n must be zeros.
+/// @p out and @p input need room for the block rounded up to 8. @p input's samples past n must be finite, but aren't
+/// heard: what comes of them is written over by the next block.
 ///
 /// The allpass (stiff_loop()): the taps' sum u goes through it, and then the input is added. It's q = u − a·q₋₄, then
 /// y = a·q + q₋₄. Its last four q are kept in @p state.
@@ -598,6 +598,95 @@ render_string_wide(int32_t* out, int32_t n, const OutputLevel& level, const floa
 		state.write = ring_wrap(state.write + static_cast<uint32_t>(n)); // n is at most kMaxBlock
 		last_four<3>(n, {before, middle, q}).StoreTo(state.allpass.data());
 		last_four<3>(n, {average0, average1, average}).StoreTo(state.average.data());
+	}
+	return loudest.size();
+}
+
+/// Render a string as render_string_wide() does, but with nothing coming in, its input's running average faded to
+/// nothing, and its taps still (@p coeffs' own): a string ringing on its own, as most of a plucked or struck note is.
+/// It works out the same samples, but for the average it leaves out
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline float render_string_ringing(int32_t* out, int32_t n,
+                                                                          const OutputLevel& level,
+                                                                          const StringCoeffs& coeffs, float* line,
+                                                                          StringState& state) {
+	const Argon<float> taps = Argon<float>::Load(coeffs.taps.data());
+	const ArgonHalf<float> near_taps = taps.GetLow();
+	const ArgonHalf<float> far_taps = taps.GetHigh();
+	// The output's level for each four of an eight, in a lane each
+	ArgonHalf<float> scale = ArgonHalf<float>{level.start} + (ArgonHalf<float>{-1.f, 0.f} * level.step);
+	const ArgonHalf<float> scale_step{2.f * level.step};
+	const ArgonHalf<float> bend{coeffs.allpass, -coeffs.allpass};
+	Argon<float> q = Argon<float>::Load(state.allpass.data());
+	Loudest loudest;
+	uint32_t write = state.write;
+	const uint32_t newest = coeffs.period - 1; // how far back lane 0's newest tap is
+	// Each loop puts out the eight samples the last worked out, so the first puts silence out, to nowhere
+	alignas(16) std::array<int32_t, 8> nowhere; // intentionally not initialized, never read before first write
+	int32_t* o = nowhere.data();
+	int32_t* next = out;
+	const int32_t* const end = out + n;
+	Argon<float> first{0.f};
+	Argon<float> second{0.f};
+	while (next < end) {
+		const float* tap = line + ring_back(write, newest); // lane 0's newest, a period less one back
+		const Argon<float> t3 = Argon<float>::Load(tap - 3);
+		const Argon<float> t2 = Argon<float>::Load(tap - 2);
+		const Argon<float> t1 = Argon<float>::Load(tap - 1);
+		const Argon<float> t0 = Argon<float>::Load(tap);
+		loudest.take(first);
+		loudest.take(second);
+		const Argon<float> first_out = multiply_lane<0>(first, scale);
+		const Argon<float> second_out = multiply_lane<1>(second, scale);
+		Argon<float> far1 = multiply_lane<0>(t2, far_taps);
+		Argon<float> near1 = multiply_lane<0>(t0, near_taps);
+		scale = scale + scale_step;
+		const Argon<int32_t> first_sample = first_out.ConvertTo<int32_t, 31>(); // saturates
+		const Argon<int32_t> second_sample = second_out.ConvertTo<int32_t, 31>();
+		const Argon<float> u2 = Argon<float>::Load(tap + 2);
+		const Argon<float> u0 = Argon<float>::Load(tap + 4);
+		const Argon<int32_t> first_there = Argon<int32_t>::Load(o);
+		const Argon<int32_t> second_there = Argon<int32_t>::Load(o + 4);
+		Argon<float> far2 = multiply_lane<0>(u2, far_taps);
+		Argon<float> near2 = multiply_lane<0>(u0, near_taps);
+		const Argon<int32_t> first_sum = first_there.AddSaturate(first_sample);
+		const Argon<int32_t> second_sum = second_there.AddSaturate(second_sample);
+		far1 = multiply_add_lane<1>(far1, t3, far_taps);
+		near1 = multiply_add_lane<1>(near1, t1, near_taps);
+		const Argon<float> u3 = Argon<float>::Load(tap + 1);
+		const Argon<float> u1 = Argon<float>::Load(tap + 3);
+		far2 = multiply_add_lane<1>(far2, u3, far_taps);
+		near2 = multiply_add_lane<1>(near2, u1, near_taps);
+		far1 = multiply_add_lane<1>(far1, q, bend); // the first's allpass's feedback
+		first_sum.StoreTo(o);                       // (while that finishes)
+		second_sum.StoreTo(o + 4);
+		// Through the allpass
+		const Argon<float> q1 = near1 + far1;
+		far2 = multiply_add_lane<1>(far2, q1, bend);
+		first = multiply_add_lane<0>(q, q1, bend);
+		q = near2 + far2;
+		second = multiply_add_lane<0>(q1, q, bend);
+		store_ring(line, first, write);
+		store_ring(line, second, ring_wrap(write + 4));
+		write = ring_wrap(write + 8);
+		o = next;
+		next += 8;
+	}
+	loudest.take(first);
+	loudest.take(second);
+	const Argon<int32_t> first_sample = multiply_lane<0>(first, scale).ConvertTo<int32_t, 31>();
+	const Argon<int32_t> second_sample = multiply_lane<1>(second, scale).ConvertTo<int32_t, 31>();
+	Argon<int32_t>::Load(o).AddSaturate(first_sample).StoreTo(o);
+	Argon<int32_t>::Load(o + 4).AddSaturate(second_sample).StoreTo(o + 4);
+	if ((n & 7) == 0) {
+		state.write = write;
+		q.StoreTo(state.allpass.data());
+	}
+	else {
+		// The q before the last, worked back from the last eight, as render_string_wide() does
+		const Argon<float> middle = multiply_add_lane<1>(second, q, bend);
+		const Argon<float> before = multiply_add_lane<1>(first, middle, bend);
+		state.write = ring_wrap(state.write + static_cast<uint32_t>(n)); // n is at most kMaxBlock
+		last_four<3>(n, {before, middle, q}).StoreTo(state.allpass.data());
 	}
 	return loudest.size();
 }

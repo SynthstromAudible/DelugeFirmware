@@ -148,7 +148,8 @@ describe physical_glue(
 	        "plays the virtual analog mode's warp types as OFF, as the menus take them", _ {
 		        for (const AnalogWarpType type :
 		             {AnalogWarpType::OFF, AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::RING,
-		              AnalogWarpType::STRING, AnalogWarpType::BAR, AnalogWarpType::BELL, AnalogWarpType::DRUM}) {
+		              AnalogWarpType::PHASE_DISTORTION, AnalogWarpType::STRING, AnalogWarpType::BAR,
+		              AnalogWarpType::BELL, AnalogWarpType::DRUM}) {
 			        const bool on = glue::resonatorFor(type) != Resonator::OFF;
 			        expect(on).to_equal(static_cast<int32_t>(type) >= kNumAnalogWarpTypes);
 			        // A resonator's controls show (its level among them) for just the types that play as one

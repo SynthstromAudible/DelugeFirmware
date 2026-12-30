@@ -39,7 +39,7 @@
 ///    time. The A9's NEON unit issues in order and a float step takes 6 to 10 cycles, so a chain of steps on 4 samples
 ///    mostly waits; Pair keeps two chains side by side. That halves a polynomial's cycles: it isn't something GCC does.
 ///  - Keep the chain short where it's free: work out per block what can be (Coeffs), and broadcast constants with
-///    V{...} or from a loaded vector's lanes (load_here()) rather than holding many vector constants.
+///    V{...} or from a loaded vector's lanes (load_row_here()) rather than holding many vector constants.
 ///  - Don't name bundles of vectors (a struct of them, or a returned pair) in the hot path: GCC keeps them in memory,
 ///    a store or two every pass.
 ///  - Check with llvm-mca's Cortex-A9 model, not the emulator: delugemu counts instructions at a flat rate and can't
@@ -103,20 +103,19 @@ struct Pair {
 	[[nodiscard]] Pair MultiplyAdd(Pair x, C c) const {
 		return {a.MultiplyAdd(x.a, c), b.MultiplyAdd(x.b, c)};
 	}
+	/// this − x · y
+	[[nodiscard]] Pair MultiplySubtract(Pair x, Pair y) const {
+		return {a.MultiplySubtract(x.a, y.a), b.MultiplySubtract(x.b, y.b)};
+	}
 	/// this · c, with c a lane of another vector
 	template <class C>
 	requires(!std::is_same_v<std::remove_cvref_t<C>, Pair>)
 	[[nodiscard]] Pair Multiply(C c) const {
 		return {a.Multiply(c), b.Multiply(c)};
 	}
-	[[nodiscard]] Pair Absolute() const { return {a.Absolute(), b.Absolute()}; }
-	/// 1 / this, to about 8 bits (refine with ReciprocalStep())
-	[[nodiscard]] Pair ReciprocalEstimate() const {
-		return {neon::reciprocal_estimate(a), neon::reciprocal_estimate(b)};
-	}
-	/// 2 − this · y: a Newton step for a reciprocal estimate y of this, as estimate · ReciprocalStep(estimate)
-	[[nodiscard]] Pair ReciprocalStep(Pair y) const {
-		return {neon::reciprocal_step(a, y.a), neon::reciprocal_step(b, y.b)};
+	/// The product of two shares of a whole (Q31 for int32_t), rounded
+	[[nodiscard]] Pair MultiplyRoundFixedQMax(Pair y) const {
+		return {a.MultiplyRoundFixedQMax(y.a), b.MultiplyRoundFixedQMax(y.b)};
 	}
 	[[nodiscard]] Pair Min(Pair y) const { return {a.Min(y.a), b.Min(y.b)}; }
 	[[nodiscard]] Pair Max(Pair y) const { return {a.Max(y.a), b.Max(y.b)}; }
@@ -155,19 +154,6 @@ template <class T>
 using Vec4 = Argon<T>;
 template <class T>
 using Vec8 = Pair<Argon<T>>;
-
-/// NEON's reciprocal estimate and its Newton step (dsp/core/neon_estimates.h: the A9's in a host build too) on 4
-/// samples or 8, for a core's code written for either
-using neon::reciprocal_estimate;
-using neon::reciprocal_step;
-template <class A>
-[[gnu::always_inline]] inline Pair<A> reciprocal_estimate(const Pair<A>& x) {
-	return x.ReciprocalEstimate();
-}
-template <class A>
-[[gnu::always_inline]] inline Pair<A> reciprocal_step(const Pair<A>& x, const Pair<A>& y) {
-	return x.ReciprocalStep(y);
-}
 
 namespace core_internal {
 template <class V, class T>
@@ -338,28 +324,21 @@ template <class U>
 /// keeps @p value in a core register (a float as its bits, so it's never moved over from a VFP register, which stalls
 /// the A9) and makes it a vdup in the loop: one instruction, no vector register held
 template <class T>
-requires(sizeof(T) == 4)
+requires(sizeof(T) == 4 || sizeof(T) == 2)
 [[gnu::always_inline]] inline Argon<T> splat_here(T value) {
 #if defined(__arm__)
-	uint32x4_t lanes;
-	asm volatile("vdup.32 %q0, %1" : "=w"(lanes) : "r"(std::bit_cast<uint32_t>(value))); // volatile: stays here
-	return Argon<uint32_t>{lanes}.As<T>();
+	if constexpr (sizeof(T) == 2) {
+		uint16x8_t lanes;
+		asm volatile("vdup.16 %q0, %1" : "=w"(lanes) : "r"(value)); // volatile: stays here
+		return Argon<uint16_t>{lanes}.As<T>();
+	}
+	else {
+		uint32x4_t lanes;
+		asm volatile("vdup.32 %q0, %1" : "=w"(lanes) : "r"(std::bit_cast<uint32_t>(value)));
+		return Argon<uint32_t>{lanes}.As<T>();
+	}
 #else // (a host build: the compiler's own choice)
 	return Argon<T>{value};
-#endif
-}
-
-/// The 4 floats at @p four (16-byte aligned), loaded right here, as splat_here(): one load in the loop, rather than a
-/// vector register held all through it or a stack spill
-[[gnu::always_inline]] inline Argon<float> load_here(const float* four) {
-#if defined(__arm__)
-	float32x4_t lanes;
-	asm volatile("vld1.32 {%e0-%f0}, [%1:128]"
-	             : "=w"(lanes)
-	             : "r"(four), "m"(*reinterpret_cast<const float(*)[4]>(four)));
-	return lanes;
-#else
-	return Argon<float>::Load(four);
 #endif
 }
 
@@ -370,8 +349,9 @@ requires(sizeof(T) == 4)
 template <size_t kRows>
 using ConstantRows = std::array<float, 4 * kRows>;
 
-/// Row @p row of @p rows (ConstantRows), loaded right here, as load_here(): one load in the loop. Without
-/// load_here()'s alignment hint, as the rows are in a Coeffs, which may be copied anywhere
+/// Row @p row of @p rows (ConstantRows), loaded right here, as splat_here(): one load in the loop, rather
+/// than a vector register held all through it or a stack spill. Without an alignment hint, as the rows are in a Coeffs,
+/// which may be copied anywhere
 template <class Rows>
 [[gnu::always_inline]] inline Argon<float> load_row_here(const Rows& rows, size_t row) {
 	const float* four = rows.data() + (4 * row);

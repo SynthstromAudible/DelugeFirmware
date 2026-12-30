@@ -8,5 +8,7 @@ Can select from:
    at the modulator's ratio of it.
  - <string-for name="STRING_FOR_RINGMOD">RINGMOD</string-for>. A sine at the modulator's ratio of the oscillator's pitch
    multiplies the oscillator
+ - <string-for name="STRING_FOR_PHASE_DISTORTION">PHASE DIST</string-for>. Phase distortion: smooth bends in the
+   oscillator's phase, as many a cycle as the modulator's ratio.
 
 See the [complex synth mode documentation](https://delugecommunity.com/features/complex_synth/).

@@ -858,6 +858,24 @@ TEST(AutomationViewTests, AnOverviewPadOpensItsParameter) {
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
+// A modulator's pulse width, its timbre in the complex mode, has its pad there and its place in the parameters SELECT
+// goes through, between its pitch and its feedback.
+TEST(AutomationViewTests, AModulatorsPulseWidthHasAPadAndAPlaceInTheList) {
+	for (const auto& [x, p] :
+	     {std::pair{4, params::LOCAL_MODULATOR_0_PHASE_WIDTH}, std::pair{5, params::LOCAL_MODULATOR_1_PHASE_WIDTH}}) {
+		Instruments world;
+		ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+		press(button::AFFECT_ENTIRE);
+		release(button::AFFECT_ENTIRE);
+		tap(x, 3);
+		LONGS_EQUAL(p, world.synth_clip->lastSelectedParamID);
+		automationView.selectEncoderAction(1);
+		LONGS_EQUAL(params::LOCAL_MODULATOR_0_FEEDBACK + (x - 4), world.synth_clip->lastSelectedParamID);
+		automationView.selectEncoderAction(-1);
+		LONGS_EQUAL(p, world.synth_clip->lastSelectedParamID);
+	}
+}
+
 // Routes, kits, MIDI and the arrangement ---------------------------------------------------------------------------
 
 // A route's gold knob turn on a held pad shows -50 to 50, its indicators from the middle.

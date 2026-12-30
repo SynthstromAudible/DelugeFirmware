@@ -54,38 +54,37 @@ private:
 		BasicFilterComponent hpfLPF1;
 		BasicFilterComponent hpfHPF3;
 		BasicFilterComponent dcBlocker; // only run with FM (morph)
-		uint32_t hpfLastWorkingValue;
+		/// What last went into the antialiased tanh, at its scale (AntialiasedTanhFromLines)
+		q31_t hpfLastWorkingValue = 0;
 		void reset() {
 			hpfHPF1.reset();
 			hpfLPF1.reset();
 			hpfHPF3.reset();
 			dcBlocker.reset();
+			hpfLastWorkingValue = 0;
 		}
 	};
-	// Per-buffer copy of the coefficients. The loops work on locals so stores to the q31_t sample buffer can't force
-	// the compiler to reload the q31_t members and store the state back every sample.
-	struct Coeffs {
-		q31_t fc;
-		q31_t morph;
-		q31_t hpfHPF3Feedback;
-		q31_t hpfLPF1Feedback;
-		q31_t divideByTotalMoveability;
-		q31_t hpfDivideByProcessedResonance;
-	};
-	[[gnu::always_inline]] Coeffs getCoeffs() const {
-		return Coeffs{
-		    fc, morph_, hpfHPF3Feedback, hpfLPF1Feedback, divideByTotalMoveability, hpfDivideByProcessedResonance};
-	}
-	// kSaturation: 0 none, 1 tanh, 2 antialiased tanh (from hpfProcessedResonance, loop invariant)
-	// kMorph: false when morph_ == 0, where the cutoff modulation term is exactly 0
-	template <int kSaturation, bool kMorph>
-	[[gnu::always_inline]] static inline q31_t doHPF(q31_t input, HPLadderState& state, const Coeffs& c);
-	template <int kSaturation, bool kMorph>
-	void doFilterT(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement);
-	template <int kSaturation, bool kMorph>
-	void doFilterStereoT(q31_t* startSample, q31_t* endSample);
-	template <typename F>
-	[[gnu::always_inline]] inline void dispatch(F&& f);
+	// kSaturation: 0 none, 1 tanh, 2 antialiased tanh, going by hpfProcessedResonance
+	template <int kSaturation>
+	struct Saturation;
+	template <int kSaturation>
+	struct FMWeights;
+	template <int kSaturation>
+	struct FMChannel;
+	template <bool kStereo>
+	void render(q31_t* sample, size_t numFrames);
+	template <bool kStereo>
+	void renderLinear(q31_t* sample, size_t numFrames);
+	template <int kSaturation, bool kStereo>
+	void renderSaturated(q31_t* sample, size_t numFrames);
+	template <int kSaturation, bool kStereo>
+	void renderFM(q31_t* sample, size_t numFrames);
+	void rememberOutput(HPLadderState& state, q31_t output) const;
+
+	/// The coefficients below as plain factors: on what goes into the saturation, and on the two states fed back
+	[[nodiscard]] float driveGain() const { return static_cast<float>(divideByTotalMoveability) * 0x1p-27f; }
+	[[nodiscard]] float hpf3Gain() const { return static_cast<float>(hpfHPF3Feedback) * 0x1p-30f; }
+	[[nodiscard]] float lpf1Gain() const { return static_cast<float>(hpfLPF1Feedback) * 0x1p-30f; }
 
 	bool hpfDoingAntialiasingNow;
 	int32_t hpfDivideByTotalMoveabilityLastTime;

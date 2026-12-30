@@ -489,6 +489,167 @@ TEST(SoundRender, OpenHighPassInStereoIsTwoInMono) {
 	}
 }
 
+namespace {
+
+/// Two sides of noise through a filter, in renders of whatever lengths `frames_next()` gives
+template <typename Frames>
+std::vector<int32_t> filterNoise(dsp::filter::FilterSet& filters, bool in_stereo, size_t total, int32_t shift,
+                                 Frames frames_next) {
+	std::mt19937 random(1);
+	std::vector<int32_t> all;
+	while (all.size() < total) {
+		const size_t frames = std::min<size_t>(frames_next(), (total - all.size() + 1) / 2);
+		std::vector<q31_t> left, both;
+		for (size_t i = 0; i < frames; i++) {
+			left.push_back(static_cast<int32_t>(random()) >> shift);
+			both.push_back(left.back());
+			both.push_back(left.back());
+		}
+		if (in_stereo) {
+			filters.renderLongStereo(both.data(), both.data() + both.size());
+			all.insert(all.end(), both.begin(), both.end());
+			continue;
+		}
+		filters.renderLong(left.data(), left.data() + frames, frames);
+		for (q31_t sample : left) {
+			all.push_back(sample);
+			all.push_back(sample);
+		}
+	}
+	return all;
+}
+
+struct LadderSetting {
+	int32_t frequency;
+	int32_t resonance;
+	int32_t morph;
+};
+// Without saturation, with it, for the drive ladder with oversampling, and with the cutoff low, where what's fed back
+// weighs the most
+constexpr LadderSetting kLadderSettings[] = {{8000000, 0, 0},         {8000000, 30000000, 0},   {8000000, 250000000, 0},
+                                             {8000000, 0, 200000000}, {40000000, 400000000, 0}, {200000, 250000000, 0}};
+constexpr FilterMode kLadders[] = {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB,
+                                   FilterMode::TRANSISTOR_24DB_DRIVE};
+
+} // namespace
+
+// The filters share their memory, so a ladder can't count on anything in it from before it was switched to. The quieter
+// what was going through the last filter, the less its state looks like the ladder's. And with its morph all the way
+// up, what the SVF leaves where the ladder keeps the noise on its cutoff isn't a number
+TEST(SoundRender, SwitchingToALadderStartsItAfresh) {
+	using namespace deluge::dsp::filter;
+	auto configure = [](FilterSet& filters, FilterMode mode, const LadderSetting& s) {
+		filters.setConfig(s.frequency, s.resonance, mode, s.morph, 0, 0, FilterMode::OFF, 0, 1 << 28,
+		                  FilterRoute::HIGH_TO_LOW, false, nullptr);
+	};
+	for (FilterMode ladder : kLadders) {
+		for (const LadderSetting& setting : kLadderSettings) {
+			for (bool in_stereo : {false, true}) {
+				for (FilterMode before : {FilterMode::SVF_BAND, FilterMode::SVF_NOTCH}) {
+					for (int32_t shift : {4, 14, 20}) {
+						for (auto [moment, morph] : {std::pair{1, 0}, {333, 0}, {50, (1 << 29) - 1}}) {
+							FilterSet switched, fresh;
+							configure(switched, before, {8000000, 150000000, morph});
+							filterNoise(switched, in_stereo, moment * 2, shift, [] { return 20; });
+							configure(switched, ladder, setting);
+							configure(fresh, ladder, setting);
+							auto short_renders = [] { return 20; };
+							const std::vector<int32_t> got = filterNoise(switched, in_stereo, 6000, 5, short_renders);
+							const std::vector<int32_t> expected = filterNoise(fresh, in_stereo, 6000, 5, short_renders);
+							const double ratio =
+							    power(std::span{got}.last(2000)) / power(std::span{expected}.last(2000));
+							CHECK_TRUE(ratio > 0.8 && ratio < 1.25);
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// A ladder has a few ways of running, going by the length of the render and whether it's stereo. Each has to pick up
+// where the last left off, so a note cut up at random comes out as it does in even renders
+TEST(SoundRender, LaddersAreTheSameWhateverTheRenderLength) {
+	using namespace deluge::dsp::filter;
+	for (FilterMode mode : {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB, FilterMode::TRANSISTOR_24DB_DRIVE,
+	                        FilterMode::HPLADDER}) {
+		for (const LadderSetting& s : kLadderSettings) {
+			auto render = [&](bool in_stereo, auto frames) {
+				const bool high = mode == FilterMode::HPLADDER;
+				FilterSet filters;
+				filters.setConfig(s.frequency, s.resonance, high ? FilterMode::OFF : mode, s.morph, s.frequency,
+				                  s.resonance, high ? mode : FilterMode::OFF, s.morph, 1 << 28,
+				                  FilterRoute::HIGH_TO_LOW, false, nullptr);
+				return filterNoise(filters, in_stereo, 8000, 5, frames);
+			};
+			const std::vector<int32_t> even = render(false, [] { return 16; });
+			std::mt19937 random(2);
+			auto uneven = [&](size_t longest) { return [&random, longest] { return 1 + random() % longest; }; };
+			// Up to 3 frames at a time, most of what's heard is how each render starts
+			for (auto [in_stereo, longest] : {std::pair{false, 128}, {true, 128}, {false, 3}, {true, 3}}) {
+				const std::vector<int32_t> cut_up = render(in_stereo, uneven(longest));
+				std::vector<int32_t> difference(even.size());
+				std::ranges::transform(even, cut_up, difference.begin(), std::minus{});
+				// The noise on the lowpass ladders' cutoff makes for some, most of all with a lot of resonance
+				const double most = mode == FilterMode::HPLADDER ? 0.001 : 0.25;
+				CHECK_TRUE(power(difference) < most * most * power(even));
+			}
+		}
+	}
+}
+
+// With no resonance at all the cold ladders have a loop of their own. Turning it up a touch mustn't change the sound
+TEST(SoundRender, LaddersSoundTheSameWithoutResonanceAsWithHardlyAny) {
+	using namespace deluge::dsp::filter;
+	for (FilterMode mode : {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB}) {
+		for (int32_t frequency : {200000, 8000000, 40000000}) {
+			for (bool in_stereo : {false, true}) {
+				for (size_t frames : {1, 7, 16, 128}) {
+					auto render = [&](int32_t resonance) {
+						FilterSet filters;
+						filters.setConfig(frequency, resonance, mode, 0, 0, 0, FilterMode::OFF, 0, 1 << 28,
+						                  FilterRoute::HIGH_TO_LOW, false, nullptr);
+						return filterNoise(filters, in_stereo, 8000, 5, [frames] { return frames; });
+					};
+					const std::vector<int32_t> without = render(0);
+					const std::vector<int32_t> with = render(100000);
+					std::vector<int32_t> difference(without.size());
+					std::ranges::transform(without, with, difference.begin(), std::minus{});
+					// The noise on the cutoff makes for some
+					CHECK_TRUE(power(without) > 0);
+					CHECK_TRUE(power(difference) < 0.05 * 0.05 * power(without));
+				}
+			}
+		}
+	}
+}
+
+// With enough resonance the drive ladder sounds by itself, but only once something has gone through it
+TEST(SoundRender, DriveLadderIsSilentUntilSomethingPlays) {
+	using namespace deluge::dsp::filter;
+	for (int32_t frequency : {8000000, 14000000, 20000000, 40000000}) {
+		for (int32_t resonance : {250000000, 400000000, 536870896}) {
+			for (bool in_stereo : {false, true}) {
+				for (size_t frames : {16, 128}) {
+					FilterSet filters;
+					filters.setConfig(frequency, resonance, FilterMode::TRANSISTOR_24DB_DRIVE, 0, 0, 0, FilterMode::OFF,
+					                  0, 1 << 28, FilterRoute::HIGH_TO_LOW, false, nullptr);
+					for (size_t done = 0; done < 20000; done += frames) {
+						std::vector<q31_t> samples(frames * (in_stereo ? 2 : 1), 0);
+						if (in_stereo) {
+							filters.renderLongStereo(samples.data(), samples.data() + samples.size());
+						}
+						else {
+							filters.renderLong(samples.data(), samples.data() + samples.size(), frames);
+						}
+						CHECK_TRUE(std::ranges::all_of(samples, [](q31_t sample) { return std::abs(sample) < 1000; }));
+					}
+				}
+			}
+		}
+	}
+}
+
 // A mono voice is added to a mono sound four samples at a time, and to a stereo one singly. Something patched to the
 // pan makes the sound stereo, here without moving it
 TEST(SoundRender, MonoVoiceIsTheSameInMonoAndStereo) {

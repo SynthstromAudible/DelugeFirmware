@@ -27,7 +27,7 @@
 /// |            |                              | sine)                     |                          |
 /// | Warper m   | ratio: Mod m ratio ("Ratio") | Mod m level ("Colour")    | Mod m feedback ("Shape") |
 /// |            | times its pitch; timbre: Mod |                           |                          |
-/// |            | m PW ("Timbre", ±, unread)   |                           |                          |
+/// |            | m PW ("Timbre", ±)           |                           |                          |
 ///
 /// - Osc s's type picks its core: sine for SINE, square for SQUARE, saw for SAW (modelFor()).
 /// - Two controls each: the saw timbre and shape (its bend), the square timbre (its width) and colour (its body), the
@@ -38,12 +38,15 @@
 ///   index of 0, the default, is the plain sine, and the core takes anything below 0 as the plain sine too.
 /// - A shape knob, the feedback ones included, goes 0 to 1 across its range: for a sine (an oscillator's, or a
 ///   warper's), feedback β from none to 1, where the fed back sine's zero crossing reaches a saw's drop.
-/// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM or ring mod (while its level is up), or
-///   sync. Warper 1 warps osc 1 and warper 2 osc 2, always: the FM mode's "Mod2 dest" isn't offered in this mode.
-/// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
-///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
-/// - Under FM a warper's level gives the same phase swing as that FM mode modulator's; under ring it's the depth, the
-///   same square law, full at the top of its menu (paired_source_setup::warperLevelScale()).
+/// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM, ring mod or phase distortion (while its
+///   level is up), or sync. Warper 1 warps osc 1 and warper 2 osc 2, always: the FM mode's "Mod2 dest" isn't offered
+///   in this mode.
+/// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios), detuned by Sound::analogWarpDetunes.
+///   Sync swaps the two: the oscillator's pitch is the one heard, and the warper's ratio sets the pitch the oscillator
+///   itself runs at (analog::SyncWarp).
+/// - Under FM a warper's level gives a fraction of the phase swing of that FM mode modulator's; under ring it's the
+///   depth, and under phase distortion the amount, by the same square law, full at the top of its menu
+///   (paired_source_setup::warperLevelScale()).
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/buffer_view.h"
@@ -79,7 +82,7 @@ Model modelFor(OscType type) {
 }
 
 /// A warper's type for a voice whose modulator's level is down, then up: FM and ring only while it's up, sync whenever
-/// it's chosen
+/// it's chosen, and so phase distortion, which keeps its bends in step while it's down
 constexpr std::array<WarpType, 2> warpTypesFor(AnalogWarpType type) {
 	switch (type) {
 	case AnalogWarpType::FM:
@@ -88,6 +91,8 @@ constexpr std::array<WarpType, 2> warpTypesFor(AnalogWarpType type) {
 		return {WarpType::OFF, WarpType::RING};
 	case AnalogWarpType::SYNC:
 		return {WarpType::SYNC, WarpType::SYNC};
+	case AnalogWarpType::PHASE_DISTORTION:
+		return {WarpType::PHASE_DISTORTION, WarpType::PHASE_DISTORTION};
 	case AnalogWarpType::OFF:
 	case AnalogWarpType::STRING: // the physical mode's
 	case AnalogWarpType::BAR:
@@ -139,7 +144,8 @@ PairedSourceBlock virtualAnalogBlock(const Sound& sound) {
 		const int32_t hundredths =
 		    warpRatioHundredths(sound.analogWarpRatios[m], sound.modulatorTranspose[m], sound.modulatorCents[m]);
 		// With the 2^-24 its pitch's patching (a factor, 2^24 for none) is scaled by
-		block.warperScales[m] = static_cast<float>(hundredths) * 0.01f * 0x1p-24f;
+		block.warperScales[m] =
+		    static_cast<float>(hundredths) * 0.01f * 0x1p-24f * warpDetuneFactor(sound.analogWarpDetunes[m]);
 	}
 	return block;
 }
