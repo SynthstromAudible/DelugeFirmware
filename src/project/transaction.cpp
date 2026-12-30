@@ -79,8 +79,15 @@ CapturedVersions Transaction::pairs() const {
 }
 
 CapturedVersions Transaction::take() {
-	CapturedVersions taken = pairs();
-	noted_ = CapturedVersions{};
+	// pairs(), settled in place: what was noted moves out, so no pair is copied
+	CapturedVersions taken = std::exchange(noted_, CapturedVersions{});
+	for_each_store(CapturedStores{}, [&]<class S>(S /*store*/) {
+		PairsOf<S>& of = taken.template of<S>();
+		for (auto& pair : of) {
+			pair.after = S::live(model_, pair.key);
+		}
+		std::erase_if(of, [](const auto& pair) { return !changed<S>(pair.before, pair.after); });
+	});
 	return taken;
 }
 
