@@ -129,6 +129,22 @@ public:
 	/// @brief [interaction] @p visit is closed; nothing when it is not noted.
 	void forget_visit(deluge::edits::VersionVisit& visit) noexcept;
 
+	/// @brief [interaction] Opens a step for a commit (the history's API): no gate, which is the caller's, and no type,
+	///        which the frontend gives it after (label_step()). The redo history ends; the step it goes in front of is
+	///        closed.
+	/// @return The step, or null when there is no room for it.
+	[[nodiscard]] Action* open_step_for_commit();
+	/// @return The step named @p id in either list, or null.
+	[[nodiscard]] Action* step_of(uint32_t id) const noexcept;
+	/// @brief The frontend's name for step @p id: its type. Nothing when no list holds it.
+	void label_step(uint32_t id, ActionType type) noexcept;
+	/// @brief Closes step @p id when it is the newest and takes more, then keeps to the budget.
+	void close_step(uint32_t id);
+	/// @brief Closes the open step of @p pass, wherever it stands.
+	void close_pass(deluge::playback::RecordingPass pass) noexcept;
+	/// @return Whether an open visit refuses undo and redo (a running take's).
+	[[nodiscard]] bool visit_refuses_reversion() const noexcept;
+
 	/// @return The newest undo step's serial (Action::serial), or 0 with none: steps with a larger one opened after.
 	[[nodiscard]] uint32_t newest_serial() const noexcept;
 
