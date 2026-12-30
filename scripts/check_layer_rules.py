@@ -1359,18 +1359,56 @@ def load_baseline() -> dict[tuple[str, str], int]:
     return out
 
 
+# The `main` commit legacy names are cited at (`scripts/main_citation_ref`): the legacy UI's names were copied from
+# there, and the tree no longer declares most of them.
+MAIN_REF = (REPO / "scripts" / "main_citation_ref").read_text().strip()
+
 # Every named-identifier row, as (rule name, names, the directory whose declarations they came
-# from). `--audit-symbols` reads each directory and checks each name really appears there.
+# from, and the commit that directory is read at: None for the working tree). `--audit-symbols` reads each directory
+# and checks each name really appears there.
 AUDITED_SYMBOLS = (
-    ("scenes-no-root-ui", (*ROOT_UI_GLOBALS, *UI_STACK_CALLS), "src/deluge/gui"),
+    (
+        "scenes-no-root-ui",
+        (*ROOT_UI_GLOBALS, *UI_STACK_CALLS),
+        "src/deluge/gui",
+        MAIN_REF,
+    ),
     (
         "scenes-no-stem-export-process",
         STEM_EXPORT_PROCESS_CALLS,
         "src/deluge/processing",
+        None,
     ),
     # `uiNeedsRendering`/`renderUIsForOled` are `origin/main:src/deluge/gui/ui/ui.h`'s.
-    ("scenes-no-legacy-hid-drivers", LEGACY_HID_DRIVERS, "src/deluge"),
+    ("scenes-no-legacy-hid-drivers", LEGACY_HID_DRIVERS, "src/deluge", MAIN_REF),
 )
+
+
+def _sources_at(root: str, ref: str | None, vendored) -> str:
+    """The text of every source file under @p root, in the working tree or at commit @p ref."""
+    if ref is None:
+        return "\n".join(
+            p.read_text(encoding="utf-8", errors="replace")
+            for p in sorted((REPO / root).rglob("*"))
+            if p.suffix in SUFFIXES and p.is_file() and not vendored(p)
+        )
+    names = subprocess.run(
+        ["git", "-C", str(REPO), "ls-tree", "-r", "--name-only", ref, "--", root],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    return "\n".join(
+        subprocess.run(
+            ["git", "-C", str(REPO), "show", f"{ref}:{name}"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=True,
+        ).stdout
+        for name in names
+        if Path(name).suffix in SUFFIXES
+    )
 
 
 def audit_symbols() -> int:
@@ -1384,16 +1422,13 @@ def audit_symbols() -> int:
     bad = 0
     total = 0
     vendored = fetched_vendor(REPO)
-    for rule, names, root in AUDITED_SYMBOLS:
-        haystack = "\n".join(
-            p.read_text(encoding="utf-8", errors="replace")
-            for p in sorted((REPO / root).rglob("*"))
-            if p.suffix in SUFFIXES and p.is_file() and not vendored(p)
-        )
+    for rule, names, root, ref in AUDITED_SYMBOLS:
+        haystack = _sources_at(root, ref, vendored)
+        where = root if ref is None else f"{root} at {ref[:10]}"
         for sym in names:
             total += 1
             if not re.search(rf"\b{re.escape(sym)}\b", haystack):
-                print(f"{rule} lists '{sym}', which {root} declares nowhere")
+                print(f"{rule} lists '{sym}', which {where} declares nowhere")
                 bad += 1
     print(f"audited {total} named ratchet symbols, {bad} not found")
     return 1 if bad else 0
