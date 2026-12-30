@@ -22,6 +22,7 @@
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
+#include "model/note/row_publication.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -404,13 +405,19 @@ namespace {
 using GoingSets = std::array<ParamCollection*, PARAM_COLLECTIONS_STORAGE_NUM>;
 
 /// Destroys and frees each set of @p going. A set is freed at once, not retired, so it must be out of the render's
-/// reach (LanePublication::gone): its manager names none of them any more.
+/// reach (LanePublication::gone): its manager names none of them any more. A melodic row's set a published row table
+/// may still name is retired instead (model::retire_row_set).
 void destroy_sets(const GoingSets& going) {
 	for (ParamCollection* collection : going) {
-		if (collection != nullptr) {
-			collection->~ParamCollection();
-			delugeDealloc(collection);
+		if (collection == nullptr) {
+			continue;
 		}
+		if (collection->row_tabled()) {
+			deluge::model::retire_row_set(*collection);
+			continue;
+		}
+		collection->~ParamCollection();
+		delugeDealloc(collection);
 	}
 }
 } // namespace
@@ -470,6 +477,11 @@ void ParamManager::dropExpressionParamSet() {
 	const int32_t offset = getExpressionParamSetOffset();
 	ParamCollection* const set = summaries[offset].paramCollection;
 	if (set == nullptr) {
+		return;
+	}
+	if (set->row_tabled()) {
+		summaries[offset] = {0};
+		deluge::model::retire_row_set(*set); // a published row table may name it still
 		return;
 	}
 	// Its destructor tells the players the set is gone, as ensureExpressionParamSetExists() told them it came

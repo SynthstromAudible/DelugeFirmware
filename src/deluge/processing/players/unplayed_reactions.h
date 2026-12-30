@@ -21,9 +21,9 @@
 
 import std.compat;
 
+class Drum;
 class InstrumentClip;
 class MIDIInstrument;
-class NoteRow;
 class Song;
 
 namespace deluge::bridge {
@@ -42,8 +42,15 @@ void reactUnplayed(const bridge::LaneTarget& lane, SetKind kind, int32_t key, in
 /// @brief A CC's change sent through @p instrument while its output plays in @p song's arrangement.
 void ccReaction(Song& song, MIDIInstrument& instrument, int32_t key, int32_t old_value, int32_t new_value);
 
+/// @brief The row a row's set reacts for: a kit row's drum, else a melodic row's note.
+struct RowTarget {
+	Drum* drum;
+	int16_t y;
+};
+
 /// @brief An expression dimension's change told to its receiver: @p row's drum, or @p clip's instrument (a row's
-///        per-note event, or the clip's mono event).
-void expressionReaction(InstrumentClip& clip, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
+///        per-note event, or, none, the clip's mono event).
+void expressionReaction(InstrumentClip& clip, std::optional<RowTarget> row, int32_t key, int32_t old_value,
+                        int32_t new_value);
 
 } // namespace deluge::players

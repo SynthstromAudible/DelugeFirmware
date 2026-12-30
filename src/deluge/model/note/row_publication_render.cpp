@@ -18,22 +18,68 @@
 // interaction tier also runs it with the render held off). Publishing (row_publication.cpp) runs from SDRAM
 // (sdram_sources.txt).
 
+#include "libdeluge/system.h"
+#include "libdeluge/tier.h"
+#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/song/settings_publication.h"
+#include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
 
+import std.compat;
+import deluge.base.contract;
+
+using namespace deluge::site::literals;
+
 namespace deluge::model {
 
-namespace {
+void destroy_row_set(ParamCollection& set) noexcept {
+	set.~ParamCollection();
+	delugeDealloc(&set);
+}
 
-/// @brief Points each of @p clip's rows at its entry in @p rows (none: at nothing).
-void bind(InstrumentClip& clip, const ClipRows* rows) noexcept {
+void RowPublishing::retire_set(ParamCollection& set) noexcept {
+	set.retire_link() = {.next = retiring_, .after = published_ + 1};
+	retiring_ = &set;
+}
+
+bool RowPublishing::is_live(const RowPublishing* publishing) noexcept {
+	for (const RowPublishing* live = newest_live_; live != nullptr; live = live->older_live_) {
+		if (live == publishing) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void retire_row_set(ParamCollection& set) noexcept {
+	RowPublishing* owner = nullptr;
+	{
+		const AudioExcludedSection section;
+		set.mark_gone();
+		owner = RowPublishing::is_live(set.tabled_by()) ? set.tabled_by() : nullptr;
+	}
+	if (owner == nullptr) {
+		destroy_row_set(set); // its publishing has gone, and every table that named the set with it
+		return;
+	}
+	// A table its publishing handed over may name it still: only the interaction tier retires it
+	contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E493"_f);
+	if (deluge_tier_current() == DELUGE_TIER_INTERACTION) {
+		owner->retire_set(set);
+	}
+}
+
+void point_rows(InstrumentClip& clip, const ClipRows* rows) noexcept {
 	const int32_t count = static_cast<int32_t>(clip.noteRows.size());
 	for (int32_t i = 0; i < count; ++i) {
 		NoteRow* row = &clip.noteRows[static_cast<std::size_t>(i)];
@@ -42,8 +88,6 @@ void bind(InstrumentClip& clip, const ClipRows* rows) noexcept {
 		                                       : nullptr);
 	}
 }
-
-} // namespace
 
 const project::DocNoteRow* ClipRows::find(const project::DocNoteRow* source, project::NoteRowId id,
                                           std::size_t hint) const noexcept {
@@ -86,10 +130,16 @@ void RowPublishing::take(::Song& song) noexcept {
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));
-		bind(*entry.clip, entry.rows);
+		if (entry.clip->noteRows.render_walks()) {
+			point_rows(*entry.clip, entry.rows); // a list it does not walk is pointed by the interaction tier
+		}
+		const TrackTable* tracks = tracks_table_of(song);
+		entry.clip->player().take_rows(
+		    song, entry.rows,
+		    tracks != nullptr && entry.clip->output != nullptr ? tracks->find(*entry.clip->output) : nullptr);
 		if (entry.expect) {
 			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
-			entry.clip->ticksTilNextNoteRowEvent = 0;
+			entry.clip->player().expect_rows();
 			playbackHandler.expectEventRendered();
 		}
 	}

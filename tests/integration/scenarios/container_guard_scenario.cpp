@@ -432,6 +432,8 @@ const char* kindName(StructuralContainer kind) {
 		return "rowrecord";
 	case StructuralContainer::SETTINGS_RECORD:
 		return "settingsrecord";
+	case StructuralContainer::ROW_LIST:
+		return "rowlist";
 	case StructuralContainer::COUNT_:
 		break;
 	}

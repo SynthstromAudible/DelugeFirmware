@@ -75,26 +75,31 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 		return StructuralContainer::LANE_NODES;
 	case ModelEdit::RowRecord:
 		return StructuralContainer::ROW_RECORD;
+	case ModelEdit::RowListUnwalked:
+		return StructuralContainer::ROW_LIST;
 	case ModelEdit::Settings:
 		return StructuralContainer::SETTINGS_RECORD;
 	case ModelEdit::Nodes:
 	case ModelEdit::Records:
+	case ModelEdit::RowList:
 		break;
 	}
 	return StructuralContainer::ORDERED_POS_VECTOR;
 }
 
 /// @brief Whether an edit of @p kind holds the render off: as the probe's rule for its container says. The render reads
-/// lanes, param stores and note rows' records only through what is published to it, so their edits run with it live;
-/// it still walks the clips' row lists, records and the topology in the model.
+/// lanes, param stores, note rows' records and melodic clips' row lists only through what is published to it, so their
+/// edits run with it live; it still walks a kit's or a take's row list, the records and the topology in the model.
 constexpr bool holdsRender(project::ModelEdit kind) {
 	return deluge::holdsRender(containerOf(kind));
 }
 
-static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records));
+static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records)
+              && holdsRender(project::ModelEdit::RowList));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
-              && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings));
+              && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings)
+              && !holdsRender(project::ModelEdit::RowListUnwalked));
 
 } // namespace deluge::bridge
 
@@ -190,6 +195,16 @@ extern "C" uint32_t deluge_model_edits_held() noexcept {
 #endif
 }
 
+extern "C" void deluge_model_row_list_reached(bool walked) noexcept {
+#ifdef DELUGE_HOST
+	if (!walked && deluge::memory::onRenderTier()) {
+		deluge::render_row_list_read(); // the render reached a list whose edits no longer hold it
+	}
+#else
+	static_cast<void>(walked);
+#endif
+}
+
 extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	using deluge::project::ModelEdit;
 	const auto edit = static_cast<ModelEdit>(kind);
@@ -203,6 +218,8 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::LaneNodes:
 	case ModelEdit::Records:
 	case ModelEdit::RowRecord:
+	case ModelEdit::RowList:
+	case ModelEdit::RowListUnwalked:
 	case ModelEdit::Settings:
 		break;
 	}

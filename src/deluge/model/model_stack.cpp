@@ -29,6 +29,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -83,7 +84,8 @@ bool ModelStackWithNoteRow::isCurrentlyPlayingReversed() const {
 
 	// Otherwise, we use the NoteRow's local one.
 	else {
-		return noteRow->currentlyPlayingReversedIfIndependent;
+		return deluge::players::row_play_view(*static_cast<const InstrumentClip*>(getTimelineCounter()), *noteRow)
+		    .reversed;
 	}
 }
 
@@ -99,7 +101,7 @@ int32_t ModelStackWithNoteRow::getLoopLength() const {
 int32_t ModelStackWithNoteRow::getLastProcessedPos() const {
 
 	if (noteRow && noteRow->hasIndependentPlayPos()) {
-		return noteRow->lastProcessedPosIfIndependent;
+		return deluge::players::row_play_view(*static_cast<const InstrumentClip*>(getTimelineCounter()), *noteRow).pos;
 		// I have a feeling I should sort of be taking noteRowsNumTicksBehindClip into account here - but I know it's
 		// usually zero when this gets called, and perhaps the other times I want to ignore it? Should probably
 		// investigate further.
@@ -111,7 +113,8 @@ int32_t ModelStackWithNoteRow::getLastProcessedPos() const {
 
 int32_t ModelStackWithNoteRow::getRepeatCount() const {
 	if (noteRow && noteRow->hasIndependentPlayPos()) {
-		return noteRow->repeatCountIfIndependent;
+		return deluge::players::row_play_view(*static_cast<const InstrumentClip*>(getTimelineCounter()), *noteRow)
+		    .repeat_count;
 	}
 	else {
 		return ((Clip*)getTimelineCounter())->repeatCount;
@@ -142,7 +145,7 @@ int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 					ticksTilLaunchEvent = -ticksTilLaunchEvent;
 				}
 				cutPos =
-				    noteRow->lastProcessedPosIfIndependent
+				    getLastProcessedPos()
 				    + ticksTilLaunchEvent; // Might return a pos beyond the loop length - maybe that's what we want?
 			}
 
@@ -150,7 +153,7 @@ int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 			if (noteRow->getEffectiveSequenceDirectionMode(this) == SequenceDirection::PINGPONG) {
 				if (reversed) {
 					if (cutPos < 0) {
-						cutPos = noteRow->lastProcessedPosIfIndependent
+						cutPos = getLastProcessedPos()
 						             ? 0
 						             : -getLoopLength(); // Check we're not right at pos 0, as we briefly will be when
 						                                 // we pingpong at the right-hand end of the Clip/etc.
@@ -178,7 +181,7 @@ int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 
 int32_t ModelStackWithNoteRow::getLivePos() const {
 	if (noteRow) {
-		return noteRow->getLivePos(this);
+		return static_cast<InstrumentClip*>(getTimelineCounter())->player().live_pos(*this, *noteRow);
 	}
 	else {
 		return getTimelineCounter()->getLivePos();

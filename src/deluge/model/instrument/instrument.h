@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/output.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/player_block.h"
 #include "project/while_recording.h"
 #include "storage/flash_storage.h"
@@ -54,7 +54,7 @@ public:
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack,
 	                   PgmChangeSend maySendMIDIPGMs = PgmChangeSend::ONCE) override;
 	/// @brief What this instrument's active clip plays of its expression (its own set, its rows').
-	[[nodiscard]] deluge::players::ClipPlayer& clip_player() { return clipPlayer_; }
+	[[nodiscard]] deluge::players::ActiveClipSets& active_sets() { return activeSets_; }
 	/// @brief [render] The clip player, where it plays @p clip (its expression, arp and CCs).
 	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
 	/// @brief [render] The players @p row of @p clip plays from now: the clip player's sets of the row, where it plays
@@ -132,5 +132,5 @@ protected:
 	Clip* createNewClipForArrangementRecording(ModelStack* modelStack) final;
 
 private:
-	deluge::players::ClipPlayer clipPlayer_{*this};
+	deluge::players::ActiveClipSets activeSets_{*this};
 };
