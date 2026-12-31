@@ -292,6 +292,7 @@ Its CCs reaching the current clip, its track channels and its echo filter are wi
 | Test | Shows |
 | --- | --- |
 | `MidiFollowsDefaultMappingsAgreeEachWay` | Each CC's parameter has that CC, and each parameter's CC maps back to it, for the sound's parameters and the global ones |
+| `ASharedParametersGlobalTwinHasItsCCByDefault` | A global parameter with a sound parameter's name in the mapping file has that parameter's CC by default, as reading the file gives it: the arp's parameters, the compressor's threshold, and swap and glide probability among them, so their CCs reach a kit's and an audio clip's own parameters without `MIDIFollow.XML` |
 
 ## How it's built
 
