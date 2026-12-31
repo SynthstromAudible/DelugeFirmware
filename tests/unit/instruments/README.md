@@ -227,6 +227,9 @@ recorded.
 | `RelativeCCsRenderAsRecorded` | The same, from a relative controller's steps |
 | `OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput` | Portamento and the mod FX rate share a number: one CC learned to it on a synth, a kit and an audio output reaches each one's own parameter, renders there, and changes nothing else; each has its own name |
 | `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output and a MIDI clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+| `ANewSongsTracksAreCreatedWithTrackLinkOn` | A new song's synth, kit, audio track, MIDI track and CV track, each made as the firmware makes a new one, have Track Link on |
+| `ASongFromBeforeTrackLinkLoadsWithItOn` | A song saved before Track Link, which writes no `trackLink`, loads with every track's Track Link on |
+| `EachTracksTrackLinkLoadsBackAsSaved` | Each track's Track Link, on or off, loads back as saved |
 
 ### Recorded values
 
