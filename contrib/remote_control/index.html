@@ -22,12 +22,20 @@
     touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
   .key { font: 11px/1.15 system-ui, sans-serif; height: 38px; }
   .knob { border-radius: 19px; border-width: 2px; cursor: ns-resize; }
-  .gold { border-color: #a98b45; }
-  .held { background: var(--held) !important; color: #111; border-color: var(--held); }
+  .gold { border-color: #a98b45; padding-right: 16px; }
+  .key.held { background: var(--held); color: #111; border-color: var(--held); }
   .latched { outline: 2px solid #fff; }
   #pads { display: grid; grid-template-columns: repeat(16, 1fr) 14px repeat(2, 1fr); gap: 6px; min-width: 980px; }
   .pad { aspect-ratio: 1.25; }
-  .side { background: #24303a; }
+  .pad.held { box-shadow: 0 0 0 3px var(--held); }
+  .pad.latched { outline-offset: 3px; }
+  #panel.stale { opacity: .45; }
+  .key { position: relative; }
+  .led { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #14161a; }
+  .lit { border-color: #ff8a5c; } .lit .led { background: #ff5a36; box-shadow: 0 0 6px #ff5a36; }
+  .levels { position: absolute; right: 11px; top: 5px; bottom: 5px; width: 6px; display: flex;
+    flex-direction: column-reverse; justify-content: space-between; }
+  .levels i { height: 5px; border-radius: 2px; background: #14161a; }
   #help { color: #a5a8b0; }
   kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 </style>
@@ -39,7 +47,7 @@
     <button id="release">Release everything</button>
   </header>
   <div id="status" role="status">Connect the Deluge by USB, then press Connect.</div>
-  <div id="panel">
+  <div id="panel" class="stale">
     <div id="top"><canvas id="screen" width="128" height="43"></canvas><div id="controls"></div></div>
     <div id="pads"></div>
   </div>
@@ -112,13 +120,14 @@ function listPorts() {
 function status(text, kind = "") { $("status").textContent = text; $("status").className = kind; }
 
 // ---- The connection
-let timer = null, lastHeard = 0, helloSeen = false, connectedAt = 0;
+let timer = null, lastHeard = 0, helloSeen = false, connectedAt = 0, panelAsked = false;
 
 function lost(why) {
   clearInterval(timer);
   timer = null;
   link.output = null;
   forgetHeld();
+  $("panel").classList.add("stale");
   status(why, "bad");
 }
 
@@ -126,6 +135,7 @@ async function connect() {
   clearInterval(timer);
   timer = null;
   forgetHeld();
+  $("panel").classList.add("stale");
   status("Looking for the Deluge…");
   try {
     await link.open();
@@ -141,7 +151,8 @@ async function connect() {
     status(error.message || String(error), "bad");
     return;
   }
-  helloSeen = false;
+  helloSeen = panelAsked = false;
+  $("panel").classList.remove("stale");
   connectedAt = lastHeard = performance.now();
   status("Connected.", "good");
   link.send(P.releaseAll());
@@ -156,9 +167,11 @@ function keepAlive() {
     status("Connected, but this firmware has no remote control: you'll only see the display.", "bad");
   } else if (helloSeen && now - lastHeard > 5000) {
     status("The Deluge has stopped answering. Trying again…", "bad");
+    panelAsked = false; // Some of it may have gone missing
   }
   link.send(P.hello()); // Without these, the Deluge lets go of everything we're holding
   link.send(P.mirrorDisplay(false));
+  if (panelAsked) link.send(P.mirrorPanel(false));
 }
 
 link.onMessage = (message) => {
@@ -166,14 +179,47 @@ link.onMessage = (message) => {
   if (message.type === "hello") {
     helloSeen = true;
     if (message.enabled) status(`Connected through ${link.output.name}.`, "good");
-    else status("Turn on SETTINGS > COMMUNITY FEATURES > REMOTE CONTROL on the Deluge.", "bad");
+    if (message.enabled && !panelAsked) link.send(P.mirrorPanel(true)); // It's ignored while that's off
+    panelAsked = message.enabled;
+    if (!message.enabled) status("Turn on SETTINGS > COMMUNITY FEATURES > REMOTE CONTROL on the Deluge.", "bad");
   } else if (message.type === "oled") {
     oled.set(message.bytes.subarray(0, Math.max(0, P.OLED_BYTES - message.start)), message.start);
     drawOled();
   } else if (message.type === "sevenSegment") {
     drawSevenSegment(message.digits);
+  } else if (message.type === "colours") {
+    for (let i = 0; i < 16; i++) {
+      const pad = pads[message.column + (i >> 3)]?.[i & 7];
+      if (pad) pad.style.background = padColour(message.colours.subarray(i * 3, i * 3 + 3));
+    }
+  } else if (message.type === "leds") {
+    message.lit.forEach((lit, number) => leds[number]?.classList.toggle("lit", lit));
+    message.knobs.forEach((levels, knob) => levels.forEach((level, i) => {
+      knobLevels[knob][i].style.background = level ? mix([20, 22, 26], [255, 90, 54], (level / 127) ** (1 / 2.2)) : "";
+    }));
+  } else if (message.type === "flashes") {
+    for (const { x, y, rgb } of message.flashes) {
+      const background = padColour(rgb);
+      pads[x]?.[y]?.animate([{ background }, { background }], { duration: 90 });
+    }
   }
 };
+
+// ---- The pads and LEDs
+const pads = Array.from({ length: 18 }, () => []); // [column][row from the bottom]
+const leds = []; // By button number. The knobs have none
+const knobLevels = [[], []]; // Lower gold and upper gold, from the bottom
+
+const mix = (from, to, amount) => `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * amount)).join()})`;
+
+// The LEDs' brightness goes up evenly with the number and a screen's doesn't, so dim ones would hardly be seen. What
+// isn't lit looks like the pad itself
+function padColour(rgb) {
+  const brightest = Math.max(...rgb);
+  if (!brightest) return "";
+  const amount = (brightest / 127) ** (1 / 2.2);
+  return mix([42, 45, 51], Array.from(rgb, (c) => 255 * (c / brightest) ** (1 / 2.2)), amount);
+}
 
 // ---- The display
 const oled = new Uint8Array(P.OLED_BYTES);
@@ -323,6 +369,18 @@ LAYOUT.forEach((row, fromTop) => row.forEach((entry, x) => {
     if (encoder >= 4) element.classList.add("gold");
     knobWithPointer(control, encoder, encoder >= 4 ? 3 : 12);
   }
+  if (encoder === undefined) {
+    const led = document.createElement("span");
+    led.className = "led";
+    element.append(led);
+    leds[number] = element;
+  } else if (encoder >= 4) {
+    const levels = document.createElement("span");
+    levels.className = "levels";
+    for (let i = 0; i < 4; i++) levels.append(document.createElement("i"));
+    element.append(levels);
+    knobLevels[encoder - 4] = [...levels.children];
+  }
   buttons[label] = control;
   $("controls").append(element);
 }));
@@ -335,6 +393,7 @@ for (let y = 7; y >= 0; y--) {
     element.setAttribute("aria-label", `Pad column ${x + 1}, row ${y + 1}`);
     holdWithPointer(makeControl(element, (on) => link.send(P.pad(x, y, on))));
     $("pads").append(element);
+    pads[x][y] = element;
   }
 }
 

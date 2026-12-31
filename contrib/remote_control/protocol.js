@@ -1,5 +1,5 @@
 // The SysEx messages between the page and the Deluge. Nothing here touches the browser, so Node can test it.
-// See src/deluge/hid/remote_control/remote_input.h and src/deluge/hid/hid_sysex.cpp for the Deluge's side.
+// See src/deluge/hid/remote_control/remote_input.h and panel.h, and src/deluge/hid/hid_sysex.cpp for the Deluge's side.
 "use strict";
 
 const DelugeProtocol = (() => {
@@ -57,6 +57,21 @@ const DelugeProtocol = (() => {
         return { type: "sevenSegment", digits: unpack7to8(body.subarray(4)).subarray(0, 4) };
       case 0x43:
         return { type: "hello", enabled: body[2] === 1 };
+      case 0x44: // Red, green and blue, out of 127, for each pad: up one column, then the next
+        return body.length < 51 ? null : { type: "colours", column: body[2] * 2, colours: body.subarray(3, 51) };
+      case 0x45: {
+        if (body.length < 16) return null;
+        const lit = Array.from({ length: 36 }, (_, i) => ((body[2 + Math.floor(i / 7)] >> (i % 7)) & 1) === 1);
+        return { type: "leds", lit, knobs: [body.subarray(8, 12), body.subarray(12, 16)] }; // Lower gold, upper gold
+      }
+      case 0x46: {
+        const flashes = [];
+        for (let i = 2; i + 1 < body.length; i += 2) {
+          const colour = body[i + 1] || 7; // Red, green and blue in a bit each
+          flashes.push({ x: body[i] >> 3, y: body[i] & 7, rgb: [0, 1, 2].map((bit) => ((colour >> bit) & 1) * 127) });
+        }
+        return { type: "flashes", flashes };
+      }
       default:
         return null;
     }
@@ -74,6 +89,7 @@ const DelugeProtocol = (() => {
     button: (number, on) => input(2, number, on ? 1 : 0),
     turn: (encoder, amount) => input(3, encoder, 64 + Math.max(-64, Math.min(63, amount))),
     releaseAll: () => input(4),
+    mirrorPanel: (everything) => input(5, everything ? 1 : 0), // The pads and LEDs. Lasts two seconds
   };
 })();
 

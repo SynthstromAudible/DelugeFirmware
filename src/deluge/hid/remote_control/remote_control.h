@@ -21,7 +21,8 @@
 #include <cstdint>
 
 // Lets a computer work the Deluge's pads, buttons and encoders with SysEx, as if by hand (remote_input.h has the
-// messages). With the display mirror (hid_sysex.h), that's a Deluge in a browser: contrib/remote_control.
+// messages), and shows it the pads and LEDs (panel.h). With the display mirror (hid_sysex.h), that's a Deluge in a
+// browser: contrib/remote_control.
 // Only while the community feature setting's on: anything that can send the Deluge MIDI could otherwise work it.
 
 class MIDICable;
@@ -36,6 +37,9 @@ enum class Result : uint8_t { NOTHING, DONE, LATER };
 /// Does the next thing the computer's asked for. LATER means not until the card routine's finished. sendPadOrButton
 /// takes a control as the PIC numbers them, and returns false if that has to wait
 Result doNext(bool (*sendPadOrButton)(uint8_t picValue, bool on));
+
+/// Sends the computer what's changed on the pads and LEDs, if it's asked for that. Call regularly
+void sendPanel();
 
 /// Whether the computer's holding a pad or button. The PIC doesn't know about those
 bool isPadHeld(int32_t x, int32_t y);

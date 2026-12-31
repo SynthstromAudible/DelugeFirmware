@@ -4,8 +4,9 @@ title: Remote Control
 
 import { Aside } from "@astrojs/starlight/components"
 
-A computer can work the Deluge's pads, buttons and knobs over USB MIDI, and show its display. The page for it is in
-the firmware repository, in `contrib/remote_control`, and runs in a browser.
+A computer can work the Deluge's pads, buttons and knobs over USB MIDI, and show its display, the pads'
+colours and which buttons are lit. The page for it is in the firmware repository, in `contrib/remote_control`, and runs
+in a browser.
 
 ## Using it
 
@@ -27,7 +28,7 @@ Everything's let go of when the page is closed or isn't in front, or the Deluge 
 
 ## Limits
 
-- The page doesn't show the pads' colours or which buttons are lit yet.
+- The pads' brightness setting doesn't change how they look on the page.
 - Pads always play at the default velocity.
 - On Windows, a MIDI port can often only be used by one program at once. If the page finds no Deluge, close other music
   software and try again.
@@ -43,6 +44,16 @@ For writing other apps. Every message starts with `F0 00 21 7B 01 02 03` and end
 | `02`, number, `01` or `00`      | Presses or releases a button                                               |
 | `03`, encoder, 64 + amount      | Turns an encoder: scroll Y, scroll X, tempo, select, lower gold, upper gold |
 | `04`                            | Releases everything                                                        |
+| `05`, `01` or `00`              | Asks for the pads and LEDs for the next 2 seconds: all of them, or only what's changed |
 
 The answer to `00` is `F0 00 21 7B 01 02 43`, then `01` if it's on or `00` if not, then `F7`. A button's number is
 its column plus 9 times its row, as in the button coordinates in `src/definitions_cxx.hpp`.
+
+After `05`, the Deluge sends these as things change, up to 40 times a second. They start with `F0 00 21 7B 01 02` and
+end with `F7`. Colours and brightness go up to 127:
+
+| Next bytes                 | What it says                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `44`, pair, 48 values      | Two columns' colours, from column 2 × pair: red, green, blue for each pad, up the first column and then the second |
+| `45`, 6 bytes, 8 values    | The buttons' LEDs by number, 7 to a byte from the lowest bit. Then the brightness of the 4 LEDs by the lower gold knob, from the bottom, and by the upper one |
+| `46`, then pairs of values | Pads that flash once: column × 8 + row, then the colour (`01` red, `02` green, `04` blue, added together, or `00` for white) |

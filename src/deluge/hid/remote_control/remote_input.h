@@ -41,6 +41,7 @@ enum class Command : uint8_t {
 	BUTTON = 2,      ///< Number, 1 for pressed or 0 for released
 	ENCODER = 3,     ///< Number, how far it's turned plus 64
 	RELEASE_ALL = 4, ///< Nothing
+	MIRROR = 5,      ///< 1 for everything, or 0 for what's changed since. Asks for what's in panel.h, for two seconds
 };
 
 struct Event {
@@ -73,6 +74,7 @@ public:
 		lastHeard_ = now;
 		switch (static_cast<Command>(data[0])) {
 		case Command::HELLO:
+		case Command::MIRROR: // Not input. See remote_control.cpp
 			return true;
 		case Command::PAD:
 			if (length < 4 || data[1] >= kPadColumns || data[2] >= kPadRows) {

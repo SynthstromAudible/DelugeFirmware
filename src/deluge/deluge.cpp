@@ -502,6 +502,8 @@ bool readButtonsAndPadsUnqueued() {
 
 bool readButtonsAndPads() {
 
+	deluge::hid::remote_control::sendPanel();
+
 	if (!usbInitializationPeriodComplete && (int32_t)(AudioEngine::audioSampleTimer - timeUSBInitializationEnds) >= 0) {
 		usbInitializationPeriodComplete = 1;
 	}

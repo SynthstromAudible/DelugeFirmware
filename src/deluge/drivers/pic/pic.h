@@ -1,6 +1,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "hid/remote_control/panel.h"
 #include "util/misc.h"
 #include <array>
 #include <cstddef>
@@ -23,6 +24,9 @@ extern "C" {
  *
  */
 class PIC {
+	/// Follows what's shown on the pads and LEDs
+	static constexpr auto& panel = deluge::hid::remote_control::panel;
+
 	static constexpr uint32_t kUartFullSpeedPadsHz = 200000; // 400000 glitches sometimes, especially if you zoom lots
 
 	enum class Message : uint8_t {
@@ -109,6 +113,8 @@ public:
 		for (const RGB& colour : colours) {
 			send(colour);
 		}
+		static_assert(sizeof(colours) == kDisplayHeight * 2 * 3);
+		panel.setColumnPair(idx, &colours[0].r);
 	}
 
 	/**
@@ -129,10 +135,17 @@ public:
 	static void setGoldKnobIndicator(bool which, const std::array<uint8_t, kNumGoldKnobIndicatorLEDs>& indicator) {
 		Message knob = which ? Message::SET_GOLD_KNOB_1_INDICATORS : Message::SET_GOLD_KNOB_0_INDICATORS;
 		send(knob, indicator);
+		panel.setKnobLeds(which, indicator);
 	}
 
-	static void setLEDOff(size_t idx) { send(util::to_underlying(Message::SET_LED_OFF) + idx); }
-	static void setLEDOn(size_t idx) { send(util::to_underlying(Message::SET_LED_ON) + idx); }
+	static void setLEDOff(size_t idx) {
+		send(util::to_underlying(Message::SET_LED_OFF) + idx);
+		panel.setLed(idx, false);
+	}
+	static void setLEDOn(size_t idx) {
+		send(util::to_underlying(Message::SET_LED_ON) + idx);
+		panel.setLed(idx, true);
+	}
 
 	/**
 	 * @brief Request that the PIC resend all button states
@@ -147,7 +160,10 @@ public:
 		send(Message::SET_UART_SPEED, speed);
 	}
 
-	static void flashMainPad(size_t idx) { send(util::to_underlying(Message::SET_PAD_FLASHING) + idx); }
+	static void flashMainPad(size_t idx) {
+		send(util::to_underlying(Message::SET_PAD_FLASHING) + idx);
+		panel.flash(idx, 0);
+	}
 
 	/**
 	 * @brief Flash a pad using the PIC's built-in timer and colour system
@@ -157,7 +173,8 @@ public:
 	 */
 	static void flashMainPadWithColourIdx(size_t idx, int32_t colour_idx) {
 		send(util::to_underlying(Message::SET_FLASH_COLOR) + colour_idx);
-		flashMainPad(idx);
+		send(util::to_underlying(Message::SET_PAD_FLASHING) + idx);
+		panel.flash(idx, colour_idx);
 	}
 
 	static void update7SEG(const std::array<uint8_t, kNumericDisplayLength>& display) {
@@ -187,15 +204,19 @@ public:
 	static void sendScrollRow(size_t idx, RGB colour) {
 		send(util::to_underlying(Message::SET_SCROLL_ROW) + idx);
 		send(colour);
+		panel.scrollRow(idx, colour.r, colour.g, colour.b);
 	}
 
 	static void setupHorizontalScroll(uint8_t bitflags) {
 		send(util::to_underlying(Message::SET_SCROLL_LEFT) + bitflags);
+		panel.setupHorizontalScroll((bitflags & 1) != 0, (bitflags & 2) != 0);
 	}
 
 	static void doVerticalScroll(bool direction, const std::array<RGB, kDisplayWidth + kSideBarWidth>& colours) {
 		Message msg = direction ? Message::SET_SCROLL_UP : Message::SET_SCROLL_DOWN;
 		send(msg, colours);
+		static_assert(sizeof(colours) == (kDisplayWidth + kSideBarWidth) * 3);
+		panel.scrollVertically(direction, &colours[0].r);
 	}
 
 	static void doneSendingRows() { send(Message::DONE_SENDING_ROWS); }
