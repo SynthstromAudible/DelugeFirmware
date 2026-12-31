@@ -1,8 +1,7 @@
 # deluge_instruments_classic_audio: the Deluge instrument's render tier (ARM, the library flags): its backend, sources,
 # engines and voice, its modulation matrix, envelopes and LFOs. Private to the instrument: the host and the UI see it
 # through the instrument's public modules only. src/deluge stays on its private path for the app headers its ported
-# families still include (the param runtime's numbering, the lookup tables, the input source's allocator seam); the
-# family rewrites take them out.
+# families still include (the param runtime's numbering, the lookup tables); the family rewrites take them out.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/deluge_library.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/library_warnings.cmake)
 
