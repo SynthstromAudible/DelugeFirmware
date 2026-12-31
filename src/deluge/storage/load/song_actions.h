@@ -23,7 +23,7 @@
 namespace deluge::storage::load {
 
 /// @brief Replace the song with a new default one now, tearing every UI down: CLEAR SONG's OK, which the song actions
-///        queue for `deluge::gui::shell_host::runPendingSongActions`. Must not run inside a shell's tick.
+///        queue for `deluge::ports::runPendingSongActions`. Must not run inside a shell's tick.
 void clearSong();
 
 } // namespace deluge::storage::load

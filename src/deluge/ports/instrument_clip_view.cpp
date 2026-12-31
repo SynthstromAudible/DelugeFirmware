@@ -1,0 +1,228 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief See `instrument_clip_root.h`.
+
+#include "ports/instrument_clip_view.h"
+#include "app/hosts.h"
+#include "app/root_view.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "ports/knob_focus.h"
+#include "ports/view.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/root_kinds.h"
+
+#include "app/ui_host.h"
+#include "base/notify/dirty_set.h"
+#include "io/midi/device_specific/specific_midi_device.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "ports/audition_voices.h"
+#include "ports/automation_view.h"
+#include "ports/clip_output.h"
+#include "ports/drum_creator.h"
+#include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
+#include "ports/song_clip_timeline.h"
+#include "processing/engines/audio_engine.h"
+#include "storage/load/randomize_drums.h"
+#include "storage/preset_acquisition.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/widgets/core/input.h"
+#include "util/notify.h"
+
+#include "processing/stem_export/stem_export.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/ports.h"
+import std.compat;
+
+import deluge.ui.gfx.color;
+
+using deluge::ui::gfx::Color;
+
+namespace {
+
+using deluge::ui::scenes::instrument_clip::instrument_clip_scene;
+using deluge::ui::scenes::instrument_clip::InstrumentClipScene;
+
+/// The drum creator's browser previews nothing: SHIFT was held as its pad was pressed.
+bool g_quiet_browser = false;
+/// The clip screen's minder.
+
+using deluge::ui::scenes::timeline::TimelineState;
+
+/// @brief The song's clip navigation set to @p timeline's scroll and zoom, the clip root showing it told: it slides
+///        there.
+/// @return True.
+bool follow_navigation(const TimelineState& timeline) {
+	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = timeline.x_scroll;
+	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = timeline.x_zoom;
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
+		deluge::app::root_navigation_restored();
+	}
+	else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
+		automation_navigation_restored();
+	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
+	return true;
+}
+
+/// @brief The scene's rows and sidebar drawn again on its shell's next tick: their colours are read at the draw.
+void redraw_scene() {
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+	deluge::app::arm_tick_soon();
+}
+
+} // namespace
+
+void instrumentClipOpenNow() {
+	(void)deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+}
+
+void instrumentClipSwapInBackground() {
+	deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kInstrumentClip);
+}
+
+void instrumentClipNavigationRestored() {
+	instrument_clip_scene().navigation_restored();
+	deluge::app::arm_tick_soon();
+}
+
+InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, OutputType newOutputType, bool is_dx,
+                                                    const deluge::storage::AcquireResult& acquired) {
+	// A kit on either side swaps the clip for a copy in its place: the drum creator opens on the copy
+	InstrumentClip* const clip = deluge::ports::create_new_instrument(asked, newOutputType, is_dx, acquired);
+	if (clip == nullptr) {
+		return nullptr;
+	}
+	redraw_scene();
+	if (newOutputType == OutputType::KIT && clip->getNumNoteRows() > 0) {
+		if (const std::optional<deluge::project::NoteRowAddress> row =
+		        deluge::bridge::address_of(*clip, clip->noteRows[0])) {
+			if (const Error error = deluge::ports::enter_drum_creator(*row, false);
+			    error != Error::NONE && error != Error::NO_ERROR_BUT_GET_OUT) {
+				deluge::base::notify::notice(error);
+			}
+		}
+	}
+	return clip;
+}
+
+void instrumentClipCancelAllAuditioning() {
+	if (!deluge::ports::view::held(deluge::ports::view::Gesture::Auditioning)) {
+		return;
+	}
+	deluge::ports::note_edit::end_auditions();
+	// Every row now let go, each still sounding is silenced
+	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
+	redraw_scene();
+}
+
+void instrumentClipOnScaleChanged() {
+	redraw_scene();
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_CHANGE_SCALE, kColoursUnasked);
+}
+
+bool instrumentClipFileBrowserShouldNotPreview() {
+	return g_quiet_browser;
+}
+
+void instrumentClipSetFileBrowserShouldNotPreview(bool quiet) {
+	g_quiet_browser = quiet;
+}
+
+void instrumentClipPatternPreview() {
+	if (playbackHandler.playbackState == 0) {
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false}, 0, true, false);
+	}
+	else {
+		playbackHandler.endPlayback();
+	}
+}
+
+bool instrumentClipScrollRightToEnd(int32_t length) {
+	TimelineState timeline = deluge::ports::song_clip_timeline();
+	return timeline.scroll_right_to_end_of_length_if_necessary(length) && follow_navigation(timeline);
+}
+
+bool instrumentClipScrollLeftIfPastEnd(int32_t length) {
+	TimelineState timeline = deluge::ports::song_clip_timeline();
+	return timeline.scroll_left_if_too_far_right(length) && follow_navigation(timeline);
+}
+
+bool instrumentClipZoomToMax(bool in_only) {
+	TimelineState timeline = deluge::ports::song_clip_timeline();
+	return timeline.zoom_to_max(getCurrentClip()->getMaxZoom(), in_only) && follow_navigation(timeline);
+}
+
+void instrumentClipDisplayZoomLevel() {
+	deluge::ui::scenes::timeline::show_zoom_level(currentSong->persistentView.xZoom[NAVIGATION_CLIP],
+	                                              currentSong->getInputTickMagnitude());
+}
+
+void instrumentClipAuditionPad(int32_t y, int32_t velocity) {
+	(void)deluge::app::route_pad_to_root_scene(deluge::ui::scenes::root_kind::kInstrumentClip, kDisplayWidth + 1, y,
+	                                           velocity);
+}
+
+void instrumentClipVertical(int32_t offset) {
+	(void)deluge::app::route_turn_to_root_scene(deluge::ui::scenes::root_kind::kInstrumentClip,
+	                                            deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+}
+
+bool instrumentClipOpenNoteRowEditor(bool play_direction) {
+	InstrumentClipScene& scene = instrument_clip_scene();
+	const std::optional<deluge::project::ClipAddress> clip = scene.clip();
+	const bool opened = clip && scene.open_note_row_editor(*clip, play_direction);
+	redraw_scene();
+	return opened;
+}
+
+bool instrumentClipRenderSidebar(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
+                                 uint8_t occupancy[][kDisplayWidth + kSideBarWidth]) {
+	// The current clip's, as `main`'s view draws it: the scene may be open on another, or on none under the keyboard
+	const InstrumentClip* clip = getCurrentInstrumentClip();
+	if (clip == nullptr || image == nullptr) {
+		return false;
+	}
+	static const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
+	const InstrumentClipScene::TransitionImage drawn =
+	    instrument_clip_scene().transition_image_on(ports, currentSong->project, {.clip_id = clip->id()}, true, false);
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		if ((whichRows & (1u << y)) == 0) {
+			continue;
+		}
+		for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; ++x) {
+			image[y][x] = drawn[y + 1][x];
+			if (occupancy != nullptr) {
+				occupancy[y][x] = image[y][x] != Color{} ? 64 : 0;
+			}
+		}
+	}
+	return true;
+}

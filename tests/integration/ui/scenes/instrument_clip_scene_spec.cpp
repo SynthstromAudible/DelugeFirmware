@@ -19,6 +19,7 @@
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -103,7 +104,6 @@ struct EmptyClipRows final : bind::ClipRowFacts {
 /// @brief A clip screen that names the clip's output and does nothing else.
 struct NamingScreen final : bind::ClipScreen {
 	[[nodiscard]] bind::SaveLoadHold hold() const override { return bind::SaveLoadHold::None; }
-	void end_hold() override {}
 	bool open_preset_save() override { return false; }
 	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override { return false; }
 	bool open_midi_device_browser(bool) override { return false; }
@@ -157,10 +157,6 @@ struct HoldingScreen final : bind::ClipScreen {
 	bind::SaveLoadHold held = bind::SaveLoadHold::None;
 	std::vector<std::string> calls;
 	[[nodiscard]] bind::SaveLoadHold hold() const override { return held; }
-	void end_hold() override {
-		held = bind::SaveLoadHold::None;
-		calls.emplace_back("end_hold");
-	}
 	bool open_preset_save() override { return false; }
 	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override {
 		calls.emplace_back("open_pattern_save");
@@ -706,12 +702,13 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		f.rows.kit = true;
 		f.audition_row0(1000);
 		f.pad(ic::kMuteColumn, true, 1050);
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::DraggingKitRow)).to_be_true("dragging while the mute pad is held");
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1, 1100)).to_be_true();
 		f.pad(ic::kMuteColumn, false, 1150);
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::DraggingKitRow)).to_be_false("the drag ends with the pad's release");
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Vertical, 1, 1200)).to_be_true();
 		expect(f.clip_edits.calls).to_equal(std::vector<std::string>{"move_kit_row 0.3 +1"});
 		expect(f.row_edits.calls).to_equal(std::vector<std::string>{"scroll_rows 0 +1"});
-		expect(f.creator.calls).to_equal(std::vector<std::string>{"dragging on", "dragging off"});
 	});
 
 	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp` `InstrumentClipView::padAction`'s mute arm drags only
@@ -726,7 +723,7 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		transport.count_in = 4;
 		f.pad(ic::kMuteColumn, true, 1050);
 		f.pad(ic::kMuteColumn, false, 1150);
-		expect(f.creator.calls).to_equal(std::vector<std::string>{}, "no drag");
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::DraggingKitRow)).to_be_false("no drag");
 		expect(f.row_edits.calls).to_equal(std::vector<std::string>{}, "no mute");
 	});
 
@@ -734,13 +731,14 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		EditFixture f;
 		f.rows.kit = true;
 		f.pad(ic::kAuditionColumn, true, 1000, {}, 3);
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::AddingDrumRow)).to_be_true("adding while the pad is held");
 		expect(f.turn(deluge::ui::widgets::core::EncoderRole::Select, 1, 1050, holding(ButtonId::SelectEnc)))
 		    .to_be_true();
 		f.pad(ic::kAuditionColumn, false, 1100, {}, 3);
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::AddingDrumRow)).to_be_false("the row made on the release");
 		// One row past the kit's one row: pad row 1
 		expect(f.creator.calls)
-		    .to_equal(std::vector<std::string>{"adding on", "show_drum none", "show_drum 1", "adding off",
-		                                       "release y1 drum 1"});
+		    .to_equal(std::vector<std::string>{"show_drum none", "show_drum 1", "release y1 drum 1"});
 		expect(f.holds.calls).to_equal(std::vector<std::string>{"press_without_row 0"});
 	});
 
@@ -754,10 +752,11 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		expect(f.button(ButtonId::Back, true, 1250)).to_be_true();
 		f.pad(ic::kAuditionColumn, false, 1300, {}, 1);
 		expect(f.creator.calls)
-		    .to_equal(std::vector<std::string>{"adding on", "show_drum none",
+		    .to_equal(std::vector<std::string>{"show_drum none",
 		                                       std::format("create_drum y1 type {}",
 		                                                   std::to_underlying(deluge::project::DrumType::MIDI)),
-		                                       "adding off", "adding on", "show_drum none", "adding off"});
+		                                       "show_drum none"});
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::AddingDrumRow)).to_be_false("BACK closed the creator");
 	});
 
 	it("names the drum the creator's MIDI made, and the drum CV put on the auditioned row", _ {
@@ -845,7 +844,7 @@ describe instrument_clip_kit("scenes/instrument_clip InstrumentClipScene kit row
 		f.pad(ic::kAuditionColumn, true, 1000, {}, 1);
 		expect(f.button(ButtonId::Midi, true, 1050)).to_be_true();
 		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::ERROR_CODE)).to_have_value();
-		expect(f.creator.calls.back()).to_equal(std::string{"adding off"});
+		expect(f.scene.gestures().has(deluge::ui::shell::Gesture::AddingDrumRow)).to_be_false("the creator closed");
 	});
 
 	it("starts the Drum Randomizer from its pad with LOAD held, and leaves the press to the edit pads otherwise", _ {
@@ -864,12 +863,12 @@ describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale
 		EditFixture f;
 		expect(f.button(ButtonId::Scale, true, 1000)).to_be_true();
 		expect(f.button(ButtonId::Scale, false, 1050)).to_be_true();
-		expect(f.clip_edits.calls).to_equal(Calls{"hold_scale_button 0", "release_scale_button", "enter_scale_mode 0 -"});
+		expect(f.clip_edits.calls).to_equal(Calls{"hold_scale_button 0", "enter_scale_mode 0 -"});
 
 		EditFixture held;
 		(void)held.button(ButtonId::Scale, true, 1000);
 		(void)held.button(ButtonId::Scale, false, 1100);
-		expect(held.clip_edits.calls).to_equal(Calls{"hold_scale_button 0", "release_scale_button"});
+		expect(held.clip_edits.calls).to_equal(Calls{"hold_scale_button 0"});
 	});
 
 	it("refuses SCALE on a kit", _ {
@@ -893,7 +892,7 @@ describe instrument_clip_scale("scenes/instrument_clip InstrumentClipScene scale
 		f.pad(ic::kAuditionColumn, true, 1020);
 		(void)f.button(ButtonId::Scale, false, 1040);
 		expect(f.clip_edits.calls)
-		    .to_equal(Calls{"hold_scale_button 0", "release_scale_button", "enter_scale_mode 0 -", "release_scale_button"});
+		    .to_equal(Calls{"hold_scale_button 0", "enter_scale_mode 0 -"});
 		expect(f.session.auditioning()).to_be_false();
 	});
 
@@ -1039,13 +1038,13 @@ describe instrument_clip_navigation("scenes/instrument_clip InstrumentClipScene 
 		expect(f.clipboard.calls[1].starts_with("paste_notes")).to_be_true();
 	});
 
-	it("opens the pattern browsers on X with SAVE or LOAD held, ending the hold", _ {
+	it("opens the pattern browsers on X with SAVE or LOAD held", _ {
 		NavFixture f;
 		f.screen.held = bind::SaveLoadHold::Load;
 		(void)f.button(ButtonId::XEnc, true, 1000);
 		f.screen.held = bind::SaveLoadHold::Save;
 		(void)f.button(ButtonId::XEnc, true, 1010);
-		expect(f.screen.calls).to_equal(Calls{"end_hold", "open_pattern_load", "end_hold", "open_pattern_save"});
+		expect(f.screen.calls).to_equal(Calls{"open_pattern_load", "open_pattern_save"});
 	});
 });
 describe instrument_clip_screens("scenes/instrument_clip InstrumentClipScene screens, learn and song macros", ${
@@ -1222,7 +1221,7 @@ describe instrument_clip_modes("scenes/instrument_clip InstrumentClipScene mode 
 		ModeFixture f;
 		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
 		f.ports.audio = &audio;
-		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .kind = bind::StemExportKind::Drums};
 		for (const ButtonId b : {ButtonId::Keyboard, ButtonId::Clip, ButtonId::Session}) {
 			(void)f.button(b, true, 1000);
 			(void)f.button(b, false, 1010);

@@ -19,7 +19,7 @@
 /// @brief The menu's MIDI learn. See `learn.h`.
 ///
 /// `SoundEditor`'s learn answers and `unlearnAction`, forwarded to the focused item as legacy's
-/// `getCurrentMenuItem()->learnX(...)` does. MIDI reaches `offer` as a learn offer routed to the menu by `ShellHostUI`.
+/// `getCurrentMenuItem()->learnX(...)` does. MIDI reaches `offer` as a learn offer routed to the menu by `Guest`.
 
 #include "ui/scenes/menu/learn.h"
 
@@ -240,8 +240,9 @@ bool MenuLearn::observe(const MenuContext& ctx, const MenuState& st, const UiEve
 	const bool pad_held = std::ranges::any_of(ui.held_pads.cols, [](uint32_t col) { return col != 0; });
 	mode_ = false;
 	const bool restart_blink = !event.on && wants_blink(st);
-	// With a host, its answer alone: `main`'s test is `!currentUIMode`, and a pad fed to this shell (a shortcut or a
-	// patching source) sets no mode there. Without one, the held pads and the AFFECT ENTIRE hold stand in for it.
+	// With a host, its answer alone: `main`'s test is `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and a
+	// pad fed to this shell (a shortcut or a patching source) sets no mode there. Without one, the held pads and the
+	// AFFECT ENTIRE hold stand in for it.
 	const bool no_mode = host_allows.has_value() ? *host_allows : (!pad_held && !ctx.addresses.affect_entire);
 	if (event.on && no_mode) {
 		if (!allows_mode(ctx, st)) {

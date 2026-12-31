@@ -1,0 +1,66 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief What a grid pad the menu claims no part of still asks of the legacy root views: the shortcut gate
+///        `SoundEditor::potentialShortcutPadAction` keeps (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), the
+///        root's audition column under the sample marker editor, and the marker editor's sidebar. Where the rest of
+///        `SoundEditor::padAction` sends a pad is the menu's to say (`MenuScene::hand_on`).
+///
+/// @par Why this is its own translation unit, and why it is in `ports/`
+///
+/// The same two reasons `browser_host.h` and `shell_action_dispatch.h` give for the same
+/// shape. **In `ports/`** because deciding an arm is exactly the half that gets to name
+/// `keyboardScreen`, `instrumentClipView` and `performanceView` -- the symbols `src/ui/scenes` may not
+/// include (`scenes-includes-outside`, `scripts/layers.toml`). **Its own translation unit**
+/// for the same `deluge_ui_scenes` closure reason `shell_action_dispatch.h` gives.
+
+import std.compat;
+
+import deluge.ui.gfx.color;
+
+namespace deluge::gui::ui {
+
+/// @brief Whether the root view keeps a shift-held main-grid pad that would otherwise be a menu shortcut.
+///
+/// `SoundEditor::potentialShortcutPadAction`'s carve-out: the automation view's interpolation and pad-selection pads,
+/// x 0 at y 6 and 7, are no shortcuts while it is the root. A pad kept here is the root's.
+/// @param x,y The pad, in `MatrixDriver` coordinates.
+/// @return True when the pad is the root view's.
+bool rootKeepsShortcutPad(int32_t x, int32_t y);
+
+/// @brief What `SoundEditor::potentialShortcutPadAction` does with a main-grid press under the menu.
+enum class ShortcutPadGate : uint8_t {
+	Forward,  ///< not a shortcut: the press goes where the menu hands it (`MenuScene::hand_on`)
+	Swallow,  ///< a shortcut press with a UI mode outside the two shortcut modes up: taken, and nothing happens
+	Shift,    ///< a shortcut, by SHIFT
+	Audition, ///< a shortcut, by an audition held over the instrument clip view
+};
+
+/// @brief `potentialShortcutPadAction`'s gate for a press inside the main grid: SHIFT, or else an audition held over
+///        the instrument clip view; then what it allows held, nothing or only an audition or a held AFFECT ENTIRE
+///        (`Auditioning`, `AffectEntireHeld`), outside which the press is swallowed.
+/// @param shift Whether SHIFT is held.
+ShortcutPadGate shortcutPadGate(bool shift);
+
+/// @brief `SoundEditor::isEditingAutomationViewParam`, asked of the menu: whether the param the menu edits is
+///        the one the automation view has selected.
+bool menuShowsAutomationViewParam();
+
+} // namespace deluge::gui::ui

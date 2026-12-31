@@ -23,7 +23,6 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
@@ -250,14 +249,10 @@ bool RenameScene::on_enter(const SceneId& id) {
 	// Unarm the blink: the first render arms it against that tick's clock, so the cursor is lit on
 	// the frame the editor opens -- `setupBlink(..., shouldBlinkImmediately = true)`
 	// (`QwertyUI::drawTextForOLEDEditing` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`, and
-	// `hid/display/oled.cpp`).
+	// `origin/main:src/deluge/hid/display/oled.cpp`).
 	cursor_blink_ = deluge::ui::widgets::core::Blink{};
 	repeat_armed_ = false;
 	repeat_at_ms_ = 0;
-	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads as the keyboard comes up.
-	if (bind::Indicators* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
-	}
 	blink_restart_ = true;
 	opened_this_tick_ = std::exchange(opening_by_pad_, false);
 	return true;
@@ -327,8 +322,9 @@ void RenameScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	const uint32_t now = f.now_ms();
 	last_render_ms_ = now;
 	// And the grid's gate is what brings this pass back around while the pad is simply held down
-	// with no input arriving -- the port of legacy re-arming `TimerName::UI_SPECIFIC` after every
-	// repeat. `after_render` reads `resp_`, so the repeat can only advance on a tick this pass ran.
+	// with no input arriving -- the port of legacy re-arming
+	// `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) after every repeat. `after_render`
+	// reads `resp_`, so the repeat can only advance on a tick this pass ran.
 	if (repeat_armed_) {
 		const int32_t due = static_cast<int32_t>(repeat_at_ms_ - now);
 		f.gate().request_repaint_after(static_cast<uint32_t>(due > 0 ? due : 0), now);
@@ -366,8 +362,8 @@ Result RenameScene::after_render() {
 		if (c == deluge::ui::widgets::grid::kTextKeyboardBackspace) {
 			// `QwertyUI::padAction` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): delete one character now, then arm
 			// the hold at `deluge::ui::widgets::grid::kBackspaceRepeatDelayMs` -- legacy's `processBackspace()`
-			// followed by `setTimer(UI_SPECIFIC, 500)`, with `repeat_armed_` standing in for `currentUIMode =
-			// UI_MODE_HOLDING_BACKSPACE`.
+			// followed by `setTimer(UI_SPECIFIC, 500)`, with `repeat_armed_` standing in for
+			// `currentUIMode = (`origin/main:src/deluge/gui/ui/ui.h`) UI_MODE_HOLDING_BACKSPACE`.
 			backspace();
 			repeat_armed_ = true;
 			repeat_at_ms_ = last_render_ms_ + deluge::ui::widgets::grid::kBackspaceRepeatDelayMs;
@@ -420,8 +416,8 @@ Result RenameScene::handle(const UiEvent& event, const UiContext& ctx) {
 	case UiEvent::Kind::EncoderButton:
 		// `RenameUI::buttonAction` (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`). BACK exits without writing;
 		// the select-encoder press commits. Both arms are `on`-only and both are gated on
-		// `!currentUIMode`, which this scene has no equivalent of -- the modes legacy tests for
-		// (`UI_MODE_HOLDING_BACKSPACE`, the prediction modes) are all QwertyUI's own and none of
+		// `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), which this scene has no equivalent of -- the modes
+		// legacy tests for (`UI_MODE_HOLDING_BACKSPACE`, the prediction modes) are all QwertyUI's own and none of
 		// them survive the port.
 		if (!event.on) {
 			break;
@@ -603,9 +599,9 @@ std::optional<uint32_t> RenameScene::next_timer() const {
 		next = deluge::ui::widgets::core::blink_next_flip_in(cursor_blink_, last_render_ms_);
 	}
 
-	// The held-backspace repeat is legacy's `TimerName::UI_SPECIFIC`, and it is the reason this
-	// scene must be woken on a tick with no input at all: nothing else would run `render_grid`, and
-	// `render_grid` is what reports the pad is still down.
+	// The held-backspace repeat is legacy's `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`),
+	// and it is the reason this scene must be woken on a tick with no input at all: nothing else would run
+	// `render_grid`, and `render_grid` is what reports the pad is still down.
 	if (repeat_armed_) {
 		const int32_t due = static_cast<int32_t>(repeat_at_ms_ - last_render_ms_);
 		const auto in_ms = static_cast<uint32_t>(due > 0 ? due : 0);

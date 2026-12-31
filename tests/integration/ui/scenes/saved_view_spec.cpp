@@ -21,29 +21,24 @@
 ///        use a source of their own; the UI's examples save the song from each root view, with a UI over it and with
 ///        the save browser up, and read the same three facts back out of the file.
 
+#include "app/hosts.h"
+#include "app/ui_host.h"
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-#include "hid/led/pad_leds.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
+#include "ports/engine_host.h"
+#include "ports/session_root.h"
+#include "ports/song_browsers.h"
 #include "storage/save/view_record.h"
+#include "support/held_gestures.h"
+#include "support/menu_over_root_up.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/shell/surfaces.h"
 
 #include <array>
 #include <cstddef>
@@ -53,10 +48,13 @@
 #include <string_view>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.base.text.hex;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace {
 
@@ -146,20 +144,12 @@ std::string hex_of(const Picture& pic) {
 	return out;
 }
 
-/// @brief Puts @p pic where the pads' picture of the song is kept.
-void put_image_store(const Picture& pic) {
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::imageStore[y][x] = pic[y][x];
-		}
-	}
-}
-
-/// @brief Puts @p pic on the pads.
+/// @brief Puts @p pic on the pads, as the shell's grid.
 void put_image(const Picture& pic) {
+	deluge::ui::gfx::grid::PadGrid& grid = deluge::app::ui_host().surfaces().grid().grid();
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::image[y][x] = pic[y][x];
+			grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) = pic[y][x];
 		}
 	}
 }
@@ -172,28 +162,18 @@ save::SavedView reported() {
 
 /// @brief Takes the UIs down after each example and puts the UI's source of the saved view back.
 struct Guard {
-	Guard() { deluge::gui::shell_host::installEngineHost(); }
+	Guard() { deluge::ports::installEngineHost(); }
 	Guard(const Guard&) = delete;
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		g_reported = {};
-		deluge::gui::shell_host::installEngineHost();
+		deluge::ports::installEngineHost();
 	}
 };
-
-/// @brief A UI that is no view: what a menu or a browser is to the root under it.
-class OverUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-OverUI g_over;
 
 /// @brief The song's eight clips, `kCurrent` the current one.
 Clip* use_current_clip() {
@@ -222,21 +202,22 @@ void open_automation(deluge::ui::scenes::bind::AutomationEntry::From from) {
 const std::vector<Root>& roots() {
 	using From = deluge::ui::scenes::bind::AutomationEntry::From;
 	static const std::vector<Root> all{
-	    {"session view", [] { setRootUILowLevel(&sessionView); }, false, false},
-	    {"arranger", [] { setRootUILowLevel(&arrangerView); }, true, false},
-	    {"instrument clip view", [] { setRootUILowLevel(&instrumentClipRootView()); }, false, true},
-	    {"audio clip view", [] { setRootUILowLevel(&audioClipView); }, false, true},
-	    {"keyboard", [] { setRootUILowLevel(&keyboardScreen); }, false, true},
+	    {"session view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession); }, false, false},
+	    {"arranger", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); }, true, false},
+	    {"instrument clip view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); }, false,
+		 true},
+	    {"audio clip view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip); }, false, true},
+	    {"keyboard", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard); }, false, true},
 	    {"automation over a clip", [] { open_automation(From::CLIP); }, false, true},
 	    {"automation over the arranger", [] { open_automation(From::ARRANGEMENT); }, false, false},
-	    {"performance view", [] { setRootUILowLevel(&performanceView); }, false, false},
+	    {"performance view", [] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance); }, false, false},
 	};
 	return all;
 }
 
 void lay_over(Over over) {
 	if (over == Over::AnotherUI) {
-		(void)openUI(&g_over);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
 	}
 	else if (over == Over::SaveBrowser) {
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
@@ -289,7 +270,7 @@ describe saved_view_port("the song's saved view comes from the source the UI ins
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
 		save::set_saved_view_source(nullptr);
-		put_image_store(picture(3));
+		put_image(picture(3));
 		currentSong->runtimeView.inClipMinderViewOnLoad = true;
 		const Recorded saved = recorded();
 		expect(saved.arrangement).to_equal(false);
@@ -335,9 +316,9 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
-		setRootUILowLevel(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const Picture pic = picture(4);
-		put_image_store(pic);
+		put_image(pic);
 		expect(recorded().preview).to_equal(hex_of(pic));
 	});
 
@@ -345,7 +326,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
-		setRootUILowLevel(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const Picture shown = picture(5);
 		put_image(shown);
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
@@ -357,7 +338,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		currentSong->runtimeView.inClipMinderViewOnLoad = true;
 		const Recorded saved = recorded();
 		expect(saved.arrangement).to_equal(false);

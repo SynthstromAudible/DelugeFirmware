@@ -40,8 +40,9 @@ inline constexpr uint8_t kMaxGridRows = 16;
 ///
 /// The dirty-mask protocol matches what the existing renderMainPads(whichRows) already consumes.
 /// Storage is `cells_[kMaxGridRows][kMaxGridCols]`, row-major, sized to the largest grid this
-/// layer supports. This layout is NOT the same as legacy `PadLEDs::image[kDisplayHeight][
-/// kDisplayWidth + kSideBarWidth]` (18 columns) because kMaxGridCols is 32, not 18.
+/// layer supports. This layout is NOT the same as legacy
+/// `PadLEDs::image[kDisplayHeight][ (`origin/main:src/deluge/hid/led/pad_leds.h`) kDisplayWidth + kSideBarWidth]` (18
+/// columns) because kMaxGridCols is 32, not 18.
 /// @warning `row(y)` is the aliasing seam for copying a single row to/from that legacy buffer --
 ///          never reinterpret the whole `cells_` array as one contiguous legacy image.
 class PadGrid {

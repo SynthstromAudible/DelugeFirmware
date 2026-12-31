@@ -22,6 +22,7 @@ import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
 #ifdef __cplusplus
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 
@@ -86,6 +87,9 @@ void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const*
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory);
 void readMidiFollowDeviceReferenceFromFlash(MIDIFollowChannelType whichType, uint8_t const* memory);
 void recountSmallestMPEZones();
+/// @brief Tell the UI what the USB host stack did, once USB has finished booting: the boot's own attaches show nothing.
+/// @param event What happened on the host port.
+void raiseUsbHost(deluge::base::notify::UsbHostEvent event);
 /// @brief @p device is connected now through slot @p midiDeviceNum: its output zones are announced two routines on.
 void connectedNow(deluge::midi::Device& device, int32_t midiDeviceNum);
 /// @brief Counts down to announcing @p device's output zones, and announces them when it gets there.

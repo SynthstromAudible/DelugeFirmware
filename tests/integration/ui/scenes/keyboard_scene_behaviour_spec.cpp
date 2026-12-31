@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -203,14 +204,14 @@ describe keyboard_held_notes("keyboard scene: notes under turns and retriggers",
 		h.down(1, 0);
 		Harness::scene().exit_audition();
 		expect(h.w.held().empty()).to_be_true();
-		expect(h.w.auditioning).to_be_false();
+		expect(Harness::scene().gestures().has(deluge::ui::shell::Gesture::Auditioning)).to_be_false();
 	});
 
 	it("keeps a pad whose note does not sound from ending anything it never started", _ {
 		Harness h;
 		h.w.notes_sound = false;
 		h.down(0, 0);
-		expect(h.w.auditioning).to_be_false();
+		expect(Harness::scene().gestures().has(deluge::ui::shell::Gesture::Auditioning)).to_be_false();
 		h.up(0, 0);
 		expect(h.w.held().empty()).to_be_true();
 	});

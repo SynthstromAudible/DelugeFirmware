@@ -17,8 +17,8 @@
 /// (`browser::kBrowserSceneKind`), `FirstApp + 4` the sample marker editor
 /// (`marker::kMarkerSceneKind`), `FirstApp + 5` the audio recorder
 /// (`recorder::kRecorderSceneKind`), `FirstApp + 6` the mod-encoder value popup
-/// (`overlay::kParamPopupSceneKind`), `FirstApp + 7` is empty (it held the record
-/// count-in digit), `FirstApp + 8` the slicer (`slicing::kSlicerSceneKind`),
+/// (`overlay::kParamPopupSceneKind`), `FirstApp + 7` a running stem export's count
+/// (`overlay::kStemExportSceneKind`), `FirstApp + 8` the slicer (`slicing::kSlicerSceneKind`),
 /// `FirstApp + 9` the audio clip view (`audio_clip::kAudioClipSceneKind`) -- the first ROOT scene
 /// in this table -- `FirstApp + 10` the save browser (`save::kSaveSceneKind`), `FirstApp + 11` the song browser
 /// (`song_load::kSongLoadSceneKind`), `FirstApp + 12` the preset load browser (`preset_load::kPresetLoadSceneKind`) and
@@ -76,12 +76,12 @@ uint16_t assigned_node_ids();
 ///     `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes *
 ///     60000` -- both live in `FlashStorage`, which `shell::Screensaver` may not read at all (`check_layer_rules.py`'s
 ///     `shell-includes-outside` row), so the port takes one number and spells "off" as `idle_ms == 0`. Pushed from
-///     `Screensaver::settingsChanged()` (`hid/display/screensaver.cpp`), through `Shell::set_screensaver_idle_ms` --
-///     which is also the **port of `settingsChanged()` itself** (`shell::Screensaver::set_idle_ms`), the gap
-///     `overlay/screensaver_scene.h` records. That function is where every writer funnels: `deluge_boot`, the two
-///     legacy settings items (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`), and the device port's
-///     store for the `ui/screensaver/mode` and `ui/screensaver/timeout` rows, which the ported tree's two items write;
-///     this layer may not include `hid/`, so the host makes the call at the write.
+///     `pushShellScreensaver()` (`ports/shell_action_dispatch.cpp`), through `Shell::set_screensaver_idle_ms` --
+///     which is also the **port of main's `Screensaver::settingsChanged()`**
+///     (`origin/main:src/deluge/hid/display/screensaver.cpp`; `shell::Screensaver::set_idle_ms`). That function is
+///     where every writer funnels: `deluge_boot`, a settings reset, and the device port's store for the
+///     `ui/screensaver/mode` and `ui/screensaver/timeout` rows, which the tree's two items write; this layer may not
+///     include the host, so the host makes the call at the write.
 ///
 ///   * **The three services are installed** -- `services::ModKnobs`, `services::GlobalControls`,
 ///     `services::MidiLearn`. Each is constructed from a `SceneStack&` (the first two also from an
@@ -93,10 +93,10 @@ uint16_t assigned_node_ids();
 ///     `MidiLearn::handle` reads the same. The only `SceneStack`
 ///     and `InputLowering` in an application are the ones the **`Shell` owns**, so a real service
 ///     cannot be built before the shell it serves; `Shell::set_services` installs them after it is
-///     constructed. `gui/ui/shell_guest_services.cpp` is the application half:
-///     it owns the three, seats them over `shellHostUI`'s own shell, and re-seeds what they borrow
-///     from legacy (`currentSong`, `View`'s active mod controllable and mod region, and the two
-///     `ViewState` blocks) at boot and on every guest open.
+///     constructed. `app/app.h`'s `App` is the application half: it owns
+///     them over the shell and installs them; `ports/shell_guest_services.cpp` re-seeds the song they read
+///     at boot and on every guest open. What they ask of the root view they read from the stack's root
+///     scene (`root_scene.h`).
 ///     `tests/integration/ui/scenes/scene_scripts_spec.cpp` is the level-2 demonstration of the setter and
 ///     `tests/integration/ui/scenes/boot_wiring_spec.cpp` asserts the real installation.
 ///
@@ -126,7 +126,7 @@ menu::MenuScene& menu_scene();
 ///         `by_kind[SceneKind::FirstApp + 4]` is `&marker_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 5]` is `&recorder_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 6]` is `&overlay::param_popup_scene()`, whose
-///         `by_kind[SceneKind::FirstApp + 7]` is null, whose
+///         `by_kind[SceneKind::FirstApp + 7]` is `&overlay::stem_export_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 8]` is `&slicing::slicer_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 9]` is `&audio_clip::audio_clip_scene()`, whose
 ///         `by_kind[SceneKind::FirstApp + 10]` is `&save::save_scene()`, whose

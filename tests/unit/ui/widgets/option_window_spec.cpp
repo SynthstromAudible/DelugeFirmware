@@ -103,7 +103,7 @@ void legacy_render_oled(Canvas& c, int32_t panel_w, int32_t panel_h, std::string
 		              deluge::ui::gfx::oled::FontId::Apple7Padded, 0, panel_w - 27);
 		if (option == current) {
 			// `invertLeftEdgeForMenuHighlighting(invertStartX, OLED_MAIN_WIDTH_PIXELS - 44,
-			// textPixelY, textPixelY + 8)` (`oled_canvas/canvas.cpp`).
+			// textPixelY, textPixelY + 8)` (`origin/main:src/deluge/hid/display/oled_canvas/canvas.cpp`).
 			if (invert) {
 				c.invert_area_rounded(invertStartX, panel_w - 44, textPixelY, textPixelY + 8);
 			}

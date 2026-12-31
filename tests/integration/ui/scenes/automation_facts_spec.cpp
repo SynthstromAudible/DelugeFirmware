@@ -8,19 +8,17 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/cc_names.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/views/automation_root.h"
 #include "modulation/patch/patch_cable.h"
 #include "plugin/types/param_kind.h"
 #include "plugin/types/param_mapping.h"
+#include "ports/automation_view.h"
+#include "ports/cc_names.h"
+#include "ports/knob_focus.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "support/automation_rig.h"
 
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -39,6 +37,8 @@
 #include "modulation/params/param_set.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "ports/automation_facts.h"
+#include "ports/host_ports.h"
 #include "project/owner_plugin.h"
 #include "support/scene_steps.h"
 #include "ui/scenes/bind/param_facts.h"
@@ -85,7 +85,7 @@ import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;
 
 namespace am = deluge::ui::test::automation;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
@@ -111,31 +111,31 @@ constexpr uint8_t kCableY = 2;
 /// @brief A live run into the automation view, opened on the overview in its context.
 struct ViewRun {
 	am::Rig rig;
-	am::ShimSide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
-	diff::Frame last;
+	am::AppSide side{rig};
+	uint32_t at_ms = script::kFirstFrameMs;
+	script::Frame last;
 
 	explicit ViewRun(K kind) : rig(kind) {
 		side.enter();
 		last = side.frame(at_ms);
 	}
-	void step(const diff::Step& step) {
+	void step(const script::Step& step) {
 		at_ms += 1;
 		side.feed(step, at_ms);
 		at_ms += step.wait_ms;
 		last = side.frame(at_ms);
 	}
 	void pad(uint8_t x, uint8_t y) {
-		step(diff::Step::pad(x, y, true));
-		step(diff::Step::pad(x, y, false));
+		step(script::Step::pad(x, y, true));
+		step(script::Step::pad(x, y, false));
 	}
-	void select(int8_t detents) { step(diff::Step::turn(EncoderRole::Select, detents)); }
+	void select(int8_t detents) { step(script::Step::turn(EncoderRole::Select, detents)); }
 	/// @brief SHIFT + CLIP: back to the overview.
 	void to_overview() {
-		step(diff::Step::press(ButtonId::Shift, true));
-		step(diff::Step::press(ButtonId::Clip, true));
-		step(diff::Step::press(ButtonId::Clip, false));
-		step(diff::Step::press(ButtonId::Shift, false));
+		step(script::Step::press(ButtonId::Shift, true));
+		step(script::Step::press(ButtonId::Clip, true));
+		step(script::Step::press(ButtonId::Clip, false));
+		step(script::Step::press(ButtonId::Shift, false));
 	}
 	/// @brief Into the editor on the context's first param (the low-pass filter's pad, or a CV clip's first
 	///        expression param by the select encoder), a pad written, back to the overview.
@@ -152,7 +152,7 @@ struct ViewRun {
 };
 
 const bind::AutomationFacts& facts() {
-	return deluge::gui::shell_host::automation_facts();
+	return deluge::ports::automation_facts();
 }
 
 /// @brief The owner the view edits in the run's context, as the port names it.
@@ -918,7 +918,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		for (const uint8_t cc : {uint8_t{7}, uint8_t{20}, uint8_t{CC_NUMBER_PITCH_BEND}, uint8_t{CC_NUMBER_AFTERTOUCH},
 		                         uint8_t{CC_NUMBER_Y_AXIS}}) {
 			etl::string<30> name;
-			(void)deluge::gui::shell_host::append_cc_name(name, cc, midi->getNameFromCC(cc));
+			(void)deluge::ports::append_cc_name(name, cc, midi->getNameFromCC(cc));
 			expect(facts().cc_name(owner, cc)).to_equal(std::string{name.c_str()}, std::format("CC {}", cc));
 			// The label alone, as `RenameMidiCCUI::getCurrentName` reads it: empty where the CC has none.
 			expect(facts().cc_label(owner, cc)).to_equal(std::string{cc == 7 ? "Cutoff" : ""}, std::format("CC {} own", cc));
@@ -1033,7 +1033,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
 			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
-			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
+			deluge::ports::automation_selection().select_param(owner, pan, std::nullopt);
 			const std::optional<project::PluginParam> selected = view_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt)).to_equal(text(std::optional{pan}));
 			expect(text(facts().selected(owner))).to_equal(text(std::optional{pan}), std::string{name_of(kind)});
@@ -1050,9 +1050,9 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
 			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
-			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
+			deluge::ports::automation_selection().select_param(owner, pan, std::nullopt);
 			expect(facts().selected(owner).has_value()).to_be_true(std::string{name_of(kind)});
-			deluge::gui::shell_host::automation_selection().clear_param(owner);
+			deluge::ports::automation_selection().clear_param(owner);
 			expect(view_selected().has_value()).to_be_false(std::string{name_of(kind)});
 			expect(facts().selected(owner).has_value()).to_be_false(std::string{name_of(kind)});
 			expect(text(view_shortcut())).to_equal(text(std::optional<bind::ShortcutPad>{}), std::string{name_of(kind)});
@@ -1071,7 +1071,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			ViewRun run{K::MIDI};
 			const bind::LaneOwner owner = owner_in(K::MIDI);
 			const project::ParamTarget target = project::midi_cc_param(c.cc).target;
-			deluge::gui::shell_host::automation_selection().select_param(owner, target, std::nullopt);
+			deluge::ports::automation_selection().select_param(owner, target, std::nullopt);
 			const std::optional<project::PluginParam> selected = view_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt))
 			    .to_equal(text(std::optional{target}), std::format("CC {}", c.cc));
@@ -1095,14 +1095,14 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		deluge::edits::SetParamValue high{*address, 1 << 29, deluge::project::WhileRecording::Record, 4 * zoom, 4 * zoom, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
-		deluge::gui::shell_host::set_mod_region(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
+		deluge::ports::set_mod_region(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
 		// `getAutomationParameterKnobPos` takes the value there to its knob position through
 		// `ParamCollection::paramValueToKnobPos`, (value + 2^24) >> 25: 2^29 is 16, -2^29 is -16.
 		expect(facts().shown_knob(*address)).to_equal(std::optional<int32_t>{16});
 		expect(facts().knob_at(*address, 5 * zoom)).to_equal(std::optional<int32_t>{16});
 		// The clip's start reads the low write: a screen reading there would show -16.
 		expect(facts().knob_at(*address, 0)).to_equal(std::optional<int32_t>{-16});
-		deluge::gui::shell_host::set_mod_region();
+		deluge::ports::set_mod_region();
 	});
 
 	// `main`'s `TimelineView::getPosFromSquare` in the triplets view, with a zoom of 48 under a triplets level of 96: a
@@ -1164,10 +1164,10 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 	});
 
 	it("is the app's automation ports", _ {
-		const bind::Ports& ports = deluge::gui::shell_host::host_ports();
+		const bind::Ports& ports = deluge::ports::host_ports();
 		expect(static_cast<const void*>(ports.automation)).to_equal(static_cast<const void*>(&facts()));
 		expect(static_cast<const void*>(ports.automation_selection))
-		    .to_equal(static_cast<const void*>(&deluge::gui::shell_host::automation_selection()));
+		    .to_equal(static_cast<const void*>(&deluge::ports::automation_selection()));
 	});
 
 	// `main`'s `AutomationView::getLastSelectedParamShortcut` finds a song param's pad on the global grid whether or not

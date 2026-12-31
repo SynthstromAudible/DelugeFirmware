@@ -2,10 +2,9 @@
 // the newest, a write with no room for a step folds, is refused or breaks the history, and undo, redo, the heads, a
 // visit and the clear go through to the logger.
 
+#include "app/hosts.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/history.h"
@@ -39,6 +38,8 @@
 #include <optional>
 #include <string>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -64,7 +65,7 @@ namespace {
 
 /// A clean history with a view the root UI, the pass a fresh one and no UI gates.
 void fresh() {
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 	actionLogger.reset_budget_for_test();
 	actionLogger.set_step_gates(std::nullopt);

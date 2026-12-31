@@ -5,14 +5,17 @@
 ///        on the isomorphic layout, the patches the parameter page is drawn over and the keyboard layouts the
 ///        breakpoint pad is asked over.
 
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/keyboard_root.h"
+#include "app/hosts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/view.h"
 #include "project/keyboard_state.h"
+#include "support/root_view_is.h"
+#include "support/shell_reach.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "model/song/song.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -34,18 +37,20 @@ struct Feature {
 
 /// @brief The keyboard screen as the root UI on the isomorphic layout, over the rig's clip, put back after.
 struct IsomorphicRoot {
-	RootUI* saved = getRootUI();
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
+	/// The keyboard the ports read as the root, as legacy's is set below.
+	deluge::ui::scenes::spec::RootAs keyboard_root{deluge::ui::scenes::keyboard::kKeyboardSceneKind};
 	InstrumentClip* clip;
 	deluge::project::KeyboardState saved_state;
 	explicit IsomorphicRoot(InstrumentClip* c) : clip(c), saved_state(c->keyboardState) {
 		currentSong->setCurrentClip(clip);
-		setRootUILowLevel(&keyboardScreen);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		clip->keyboardState.layout = deluge::project::KeyboardLayout::Isomorphic;
 	}
 	~IsomorphicRoot() {
 		clip->keyboardState = saved_state;
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			deluge::app::seat_root(*saved);
 		}
 	}
 	IsomorphicRoot(const IsomorphicRoot&) = delete;

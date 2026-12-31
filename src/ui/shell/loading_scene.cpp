@@ -2,6 +2,7 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
@@ -13,6 +14,28 @@ bool LoadingScene::on_enter(const SceneId&) {
 	// rather than continuing wherever a previous loading run's clock left it.
 	blink_.period_ms = 0;
 	return true;
+}
+
+Result LoadingScene::handle(const UiEvent& event, const UiContext& /*ctx*/) {
+	switch (event.kind) {
+	case UiEvent::Kind::Pad:
+		return Result{.handled = true};
+	case UiEvent::Kind::Button:
+	case UiEvent::Kind::EncoderButton:
+		if ((event.button == ButtonId::Load || event.button == ButtonId::SelectEnc) && load_button_ != nullptr) {
+			load_button_(event.on);
+			return Result{.handled = true};
+		}
+		return Result::unhandled();
+	case UiEvent::Kind::Encoder:
+		if (event.encoder == widgets::core::EncoderRole::Select && select_turn_ != nullptr) {
+			select_turn_(event.delta);
+			return Result{.handled = true};
+		}
+		return Result::unhandled();
+	default:
+		return Result::unhandled();
+	}
 }
 
 void LoadingScene::render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) {

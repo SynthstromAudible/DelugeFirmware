@@ -84,9 +84,6 @@ bind::SaveLoadHold ClipControls::hold() const {
 }
 
 void ClipControls::end_hold() const {
-	if (bind::ClipScreen* s = screen(); s != nullptr && s->hold() != bind::SaveLoadHold::None) {
-		s->end_hold();
-	}
 	if (controls_ != nullptr) {
 		controls_->end_load_save_hold();
 	}

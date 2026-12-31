@@ -5,7 +5,7 @@
 ///        once), its blink steps while it is open, and RECORD's release ends it.
 ///
 /// One state per surface that shows it. The arranger and the automation view's arranger context share the shell's one
-/// (`gui::shell_host::shared_record_arming()`, handed over as `bind::Ports::record_arming`), so a RECORD hold begun
+/// (`deluge::ports::shared_record_arming()`, handed over as `bind::Ports::record_arming`), so a RECORD hold begun
 /// under one is the hold the other sees, and the view open under one is open under the other. The session and the
 /// performance view keep their own, inside their `ClipLaunch`. Pure: no model, and the clock is the caller's.
 
@@ -20,11 +20,6 @@ public:
 	static constexpr uint32_t kArmingViewMs = 500;
 	/// @brief The view's blink half-period (legacy's fast flash).
 	static constexpr uint32_t kArmingBlinkMs = 60;
-
-	/// @brief Told each time the view opens (`true`) or ends (`false`).
-	using ChangeHook = void (*)(bool arming);
-	/// @brief The hook told each time the view opens or ends; none (the default) for a state no host follows.
-	void set_change_hook(ChangeHook hook) { hook_ = hook; }
 
 	/// @brief RECORD pressed (@p on) or released at @p now_ms: a press starts the 500 ms, a release ends them and the
 	///        view.
@@ -52,8 +47,7 @@ public:
 	[[nodiscard]] bool blink_on() const { return blink_on_; }
 
 private:
-	void set_open(bool open);
-	ChangeHook hook_ = nullptr;
+	void set_open(bool open) { open_ = open; }
 	std::optional<uint32_t> record_since_ms_;
 	uint32_t next_blink_ms_ = 0;
 	bool record_down_ = false;

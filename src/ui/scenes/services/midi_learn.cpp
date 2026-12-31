@@ -142,7 +142,8 @@ LearnTarget LearnTarget::global_command(project::GlobalCommand command) {
 
 void MidiLearn::begin() {
 	// `View::startMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`). Its guard is
-	// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`: a press while some
+	// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`): a
+	// press while some
 	// *other* mode is running is refused outright, and re-entering while already in learn is a
 	// deliberate no-op-shaped reset (it clears the held thing). A record count-in and a stem export were such modes, on
 	// every root.
@@ -154,8 +155,8 @@ void MidiLearn::begin() {
 	active_ = true;
 	flash_step(); // `midiLearnFlash()`
 	blink_restart_ = true;
-	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` -- declarative here; see
-	// `leds()`.
+	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`) --
+	// declarative here; see `leds()`.
 }
 
 void MidiLearn::end() {
@@ -170,11 +171,12 @@ void MidiLearn::end() {
 			}
 		}
 	}
-	flash_remaining_ms_.reset(); // `unsetTimer(TimerName::MIDI_LEARN_FLASH)`
+	flash_remaining_ms_
+	    .reset(); // `unsetTimer(TimerName::MIDI_LEARN_FLASH)` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
 	flash_started_ = false;
 	flash_on_ = false;
-	// `getRootUI()->midiLearnFlash()` is the root view's grid repaint. Here that is
-	// `timer_repaints()`'s grid claim, which `Shell::tick` has already armed for the deadline this
+	// `getRootUI()->midiLearnFlash()` (`origin/main:src/deluge/gui/ui/ui.h`) is the root view's grid repaint. Here that
+	// is `timer_repaints()`'s grid claim, which `Shell::tick` has already armed for the deadline this
 	// call is cancelling -- the gate fires once more and the scenes repaint with `flash_on()`
 	// false, which is exactly what legacy's call buys.
 	active_ = false;
@@ -436,7 +438,8 @@ Result MidiLearn::handle(const UiEvent& event, const UiContext& /*ctx*/) {
 		return Result{.handled = true};
 
 	case ButtonId::Play:
-		// The PLAY-under-learn arm of `View::buttonAction`, guarded `&& currentUIMode == UI_MODE_MIDI_LEARN`.
+		// The PLAY-under-learn arm of `View::buttonAction`, guarded
+		// `&& currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`).
 		if (!active_) {
 			return Result::unhandled();
 		}
@@ -473,9 +476,9 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		return;
 	}
 
-	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn` in
-	// `origin/main:src/deluge/gui/views/view.cpp`): forever, on the fast blink every `blinkingType` 1 LED shares --
-	// legacy drives this LED from that blinker phase, NOT from `midiLearnFlashOn`.
+	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
+	// (`View::startMIDILearn` in `origin/main:src/deluge/gui/views/view.cpp`): forever, on the fast blink every
+	// `blinkingType` 1 LED shares -- legacy drives this LED from that blinker phase, NOT from `midiLearnFlashOn`.
 	if (std::exchange(blink_restart_, false)) {
 		frame.restart(deluge::ui::widgets::core::BlinkRate::Fast); // `blinkLed`'s `ledBlinkState[1] = initialState`
 	}
@@ -501,7 +504,7 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 void MidiLearn::flash_step() {
 	// `View::midiLearnFlash`'s own two lines (`origin/main:src/deluge/gui/views/view.cpp`): toggle, then re-arm at
-	// `kFastFlashTime`. The `getRootUI()->midiLearnFlash()` is the grid repaint,
+	// `kFastFlashTime`. The `getRootUI()->midiLearnFlash()` (`origin/main:src/deluge/gui/ui/ui.h`) is the grid repaint,
 	// which `timer_repaints()` declares once rather than requesting per step.
 	flash_on_ = !flash_on_;
 	flash_remaining_ms_ = kFlashMs;
@@ -518,10 +521,11 @@ void MidiLearn::tick(uint32_t /*now_ms*/, uint32_t dt_ms) {
 	}
 	// A countdown against `dt_ms`, not a deadline against a `now`: `Service::tick`'s `now_ms` is
 	// the only clock this layer has and it is not monotonic across a `Shell` that was never
-	// ticked, whereas `dt_ms` is exactly what legacy's `uiTimerManager` counts down
-	// (`gui/ui_timer_manager.cpp`). A tick longer than one half-period advances the phase once,
-	// not N times -- which is `setTimer`'s behaviour too, since it re-arms from the moment it
-	// fires and not from the moment it was due.
+	// ticked, whereas `dt_ms` is exactly what legacy's
+	// `uiTimerManager` (`origin/main:src/deluge/gui/ui_timer_manager.h`) counts down
+	// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`). A tick longer than one half-period advances the phase once,
+	// not N times -- which is `setTimer`'s behaviour too, since it re-arms from the moment it fires and not from the
+	// moment it was due.
 	if (dt_ms >= *flash_remaining_ms_) {
 		flash_step();
 		return;

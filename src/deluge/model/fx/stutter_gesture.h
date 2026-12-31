@@ -34,9 +34,9 @@ namespace deluge::model {
 void set_stutter_allowed(bool allowed);
 
 /// @brief Begins @p owner's stutter as its gold knob's press does, in the current song: only when the UI allows it
-/// (`set_stutter_allowed`) and neither a record count-in nor a stem export runs; a quantized stutter snaps its rate
-/// param's position to the nearest note length (4ths to 64ths) and keeps the param where it is. The owner's own stutter
-/// settings play, or the song master's when it uses the song's.
+/// (`set_stutter_allowed`), no stutter is running, and neither a record count-in nor a stem export runs; a quantized
+/// stutter snaps its rate param's position to the nearest note length (4ths to 64ths) and keeps the param where it is.
+/// The owner's own stutter settings play, or the song master's when it uses the song's.
 /// @param owner        The owner whose chain stutters.
 /// @param paramManager Its params, which hold the stutter-rate param.
 /// @param key          The owner as the view knows it (its automation notice's), or none.
@@ -45,7 +45,7 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
 
 /// @brief Ends the current song's stutter, putting the rate param back where the gesture expects it when
 /// @p paramManager is given (a quantized stutter's value before its snap; a free one's below-middle value to middle),
-/// and leaves UI_MODE_STUTTERING.
+/// and redraws the LEDs (`stutter_ui::ended`).
 /// @param paramManager The params of the owner that stuttered, or null to restore and redraw nothing.
 /// @param key          The owner as the view knows it (its automation notice's), or none.
 void endStutter(ParamManagerForTimeline* paramManager, const std::optional<project::OwnerKey>& key = std::nullopt);

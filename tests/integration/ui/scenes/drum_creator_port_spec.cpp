@@ -5,20 +5,21 @@
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
+#include "app/guest.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host_ui.h"
+#include "ports/clip_edits.h"
+#include "ports/drum_creator.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "storage/load/randomize_drums.h"
+#include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "hid/button.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -46,13 +47,17 @@
 
 #include "storage/multi_range/multisample_range.h"
 
+#include "ui/shell/gesture.h"
+
+#include "ui/shell/profile.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
-using diff::Step;
+using script::Step;
 
 namespace {
 
@@ -107,7 +112,7 @@ std::optional<uint32_t> selected_drum() {
 
 /// @brief The drum creator's port.
 deluge::ui::scenes::bind::DrumCreator& creator() {
-	return deluge::gui::shell_host::drum_creator();
+	return deluge::ports::drum_creator();
 }
 
 /// @return How many steps the redo log holds.
@@ -121,10 +126,10 @@ deluge::ui::scenes::bind::DrumCreator& creator() {
 
 /// @brief Backs out of the browser the creator opened: BACK, then the guest's ticks until it closes.
 void back_out() {
-	(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
-	(void)shellHostUI.buttonAction(deluge::hid::button::BACK, false);
-	for (int tick = 0; tick < 8 && isUIOpen(&shellHostUI); ++tick) {
-		(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
+	for (int tick = 0; tick < 8 && deluge::app::guest().is_open(); ++tick) {
+		deluge::ui::test::root_input::tick();
 	}
 }
 
@@ -152,7 +157,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});
 		expect(selected_name()).to_equal(std::string{"U1"});
-		expect(isUIOpen(&shellHostUI)).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		expect(actionLogger.preview_open()).to_be_true();
 		back_out();
 	});
@@ -168,7 +173,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 		back_out();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(kit().drumWithId(4)).to_be_null();
 		expect(ne::undo_steps()).to_equal(0);
@@ -186,7 +191,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(creator().open(current_clip(), 2, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 		back_out();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4"});
 		expect(ne::undo_steps()).to_equal(steps + 1);
 	});
@@ -199,7 +204,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		auto_load("SAMPLES/KICK.WAV");
 		back_out();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(ne::undo_steps()).to_equal(1);
 		(void)actionLogger.revert(BEFORE, false, false);
@@ -209,7 +214,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 	it("lets go of the creator with a drum chosen: the row with no drum there plays it, in no step", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		(void)deluge::gui::shell_host::clip_edits().flip_drum(address_at(2), 1);
+		(void)deluge::ports::clip_edits().flip_drum(address_at(2), 1);
 		const int32_t steps = ne::undo_steps();
 
 		creator().release(current_clip(), 2, project::KitRowId{3});
@@ -255,7 +260,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 	it("randomizes nothing for a drum with no sample, and starts the walk for one with a sample", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		const uint32_t mode = currentUIMode;
+		const deluge::ui::shell::Gestures before = deluge::ports::view::gestures();
 		Drum* drum = kit().selected_drum();
 		expect(drum).not_().to_be_null();
 		if (drum == nullptr) {
@@ -263,7 +268,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		}
 		expect(deluge::storage::load::drum_is_randomizable(drum)).to_be_false();
 		expect(creator().randomize(current_clip())).to_be_false();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(mode);
+		expect(deluge::ports::view::gestures().bits()).to_equal(before.bits());
 
 		MultiRange* range = static_cast<SoundDrum*>(drum)->sourceResources[0].getOrCreateFirstRange();
 		expect(range).not_().to_be_null();
@@ -273,10 +278,10 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		range->getAudioFileHolder()->filePath = "SAMPLES/NONE.WAV";
 		expect(deluge::storage::load::drum_is_randomizable(drum)).to_be_true();
 		expect(creator().randomize(current_clip())).to_be_true();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES));
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Loading)).to_be_true();
 		deluge::storage::load::randomizeDrums.cancelWalk();
 		range->getAudioFileHolder()->filePath.clear();
-		currentUIMode = mode;
+		deluge::ui::scenes::spec::set_load_gate(false);
 	});
 });
 // clang-format on

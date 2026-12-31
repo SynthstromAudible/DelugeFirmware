@@ -286,7 +286,7 @@ inline std::optional<deluge::base::notify::Dirty> dirty_by_name(std::string_view
 	    "ModTarget",     "SelectedDrum",   "MidiLearn",   "StemExportFinished", "RowColours",
 	    "FillMode",      "ClipNavigation", "ClipArming",  "ViewLeds",           "PlayedAutomation",
 	    "TickSquares",   "CountIn",        "CurrentClip", "FavouritesBank",     "ActiveClipChanged",
-	    "TransportLeds",
+	    "TransportLeds", "BatteryLed",
 	};
 	static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Dirty::Count));
 	for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); i++) {

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "app/ui_host.h"
 #include "base/notify/outcome.h"
-#include "gui/ui/shell_runtime.h"
 
 #include <algorithm>
 #include <vector>
@@ -46,7 +46,7 @@ private:
 /// @brief Hand the queued outcomes to the shell's presenters now, so the notices they raise reach a `PopupCapture`
 ///        before the spec reads it.
 inline void present_outcomes() {
-	deluge::gui::ui::shellRuntime().shell().drain_outcomes();
+	deluge::app::ui_host().shell().drain_outcomes();
 }
 
 } // namespace uitest

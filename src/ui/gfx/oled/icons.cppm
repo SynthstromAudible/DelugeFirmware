@@ -87,7 +87,7 @@ extern const Icon browser_midi_edge;
 
 /// @{
 /// @name Sample-marker editor (`ui/scenes/marker/marker_scene.h`)
-/// @note Legacy icon `OLED::lockIcon` (`hid/display/oled_icons.cpp`), 7 columns wide. **It is
+/// @note Legacy icon `OLED::lockIcon` (`origin/main:src/deluge/hid/display/oled_icons.cpp`), 7 columns wide. **It is
 ///       nine pixels tall and a byte is eight**, so legacy's own comment says "remember to draw a
 ///       rectangle under it so it looks correct" -- `SampleMarkerEditor::renderOLED` does that with
 ///       an `invertArea` one row below (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`), and so does

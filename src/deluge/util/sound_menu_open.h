@@ -26,9 +26,9 @@ class ParamManagerForTimeline;
 
 /// @file
 /// @brief "Is the sound menu open?", asked by the views, the keyboard screen and the automation display of the menu
-///        that runs on the guest, where the current UI is `ShellHostUI`. The answers are the guest's own:
-///        `gui/ui/shell_guest_services.cpp`, except the published owner and params (`gui/ui/browser_host.cpp`) and the
-///        shortcut press (`gui/ui/menu_entry.cpp`).
+///        that runs on the guest (`app/guest.h`). The answers are the guest's own:
+///        `ports/shell_guest_services.cpp`, except the published owner and params (`ports/browser_host.cpp`) and the
+///        shortcut press (`ports/menu_entry.cpp`).
 
 namespace deluge::gui::ui {
 
@@ -62,7 +62,7 @@ void readSoundMenuValueAgain();
 void mpeZonesPotentiallyUpdated();
 
 /// @brief Whether the guest is current with the sample browser, the sample marker editor or the drum rename as its
-///        input top (`drumSelectionFrozenBy`): the UIs under which a drum selection (`shell_host::select_drum`)
+///        input top (`drumSelectionFrozenBy`): the UIs under which a drum selection (`deluge::ports::select_drum`)
 ///        keeps the kit's selection.
 bool drumSelectionFrozen();
 

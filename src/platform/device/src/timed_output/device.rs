@@ -3,7 +3,7 @@
 
 use core::cell::RefCell;
 use core::mem::MaybeUninit;
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use critical_section::Mutex;
 use deluge_bsp::cv_gate;
@@ -29,6 +29,8 @@ type BoardService = Service<DinPort, ComputerPort, HostedPort>;
 static SERVICE: Mutex<RefCell<MaybeUninit<BoardService>>> =
     Mutex::new(RefCell::new(MaybeUninit::uninit()));
 static READY: AtomicBool = AtomicBool::new(false);
+/// The output timer's interrupts, wrapping.
+static TIMER_FIRES: AtomicU32 = AtomicU32::new(0);
 
 /// Writes the service in place: once, at boot, after SDRAM's `.bss` is zeroed and before interrupts are unmasked.
 pub(crate) fn init() {
@@ -85,6 +87,17 @@ pub(crate) fn service<R>(f: impl FnOnce(&mut BoardService) -> R) -> R {
         deluge_bsp::bus::reserve_rspi0(s.next_cv_write(&CONFIG, now));
         result
     })
+}
+
+/// The output timer's interrupt: sends what is due and arms the timer for the rest.
+pub(crate) fn timer_fire() {
+    TIMER_FIRES.fetch_add(1, Ordering::Relaxed);
+    service(|_| ());
+}
+
+/// The output timer's interrupts since boot, wrapping.
+pub(crate) fn timer_fires() -> u32 {
+    TIMER_FIRES.load(Ordering::Relaxed)
 }
 
 /// The display's share of the counts: frames that waited for a gap between CV writes, and those of

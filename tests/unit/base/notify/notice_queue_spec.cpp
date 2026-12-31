@@ -205,6 +205,20 @@ describe notice_queue("notify::NoticeQueue", $ {
 		expect(working_up()).to_equal(false);
 		while (notices().pop(out)) {}
 	});
+
+	it("counts each working raise, and nothing else, so a feature can tell whether another raised it since", _ {
+		Notice out{};
+		const uint32_t before = working_raises();
+		notice_text("Loading", Notice::Kind::Working);
+		expect(working_raises()).to_equal(before + 1);
+		notice_kind(Notice::Kind::ClearWorking);
+		notice_text("SAVED");
+		expect(working_raises()).to_equal(before + 1);
+		notice_text("Working", Notice::Kind::Working);
+		expect(working_raises()).to_equal(before + 2);
+		notice_kind(Notice::Kind::ClearWorking);
+		while (notices().pop(out)) {}
+	});
 });
 
 DELUGE_SPEC(notice_queue_spec, notice_queue)

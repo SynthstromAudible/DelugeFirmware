@@ -1,4 +1,5 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
 #include "project/keyboard_state.h"
@@ -9,11 +10,15 @@
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/follow_current_clip.h"
 #include "ui/scenes/keyboard/columns/sidebar.h"
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
@@ -76,6 +81,7 @@ void KeyboardScene::reset() {
 	keyboard_used_ = false;
 	x_enc_held_ = false;
 	scale_held_ = false;
+	audition_sounded_ = false;
 	scale_toggle_ = false;
 	for (Layout* l : layouts_) {
 		l->velocity = 64;
@@ -143,10 +149,7 @@ void KeyboardScene::exit_audition() {
 		// bound, which is the one they were played on.
 		release_pads();
 	}
-	// Out of audition mode whether or not a note was held, as legacy's `exitAuditionMode` leaves it.
-	if (ports_ != nullptr && ports_->clip_notes != nullptr) {
-		ports_->clip_notes->set_auditioning(false);
-	}
+	audition_sounded_ = false; // whether or not a note was held, as legacy's `exitAuditionMode` leaves it
 }
 
 void KeyboardScene::scale_changed() {
@@ -194,6 +197,12 @@ void KeyboardScene::store() {
 
 Layout& KeyboardScene::layout() {
 	return *layouts_[std::min<size_t>(static_cast<size_t>(state_.layout), layouts_.size() - 1)];
+}
+
+void KeyboardScene::on_model_changed(const base::notify::DirtySet& dirty) {
+	if (dirty.has(base::notify::Dirty::CurrentClip)) {
+		(void)follow_current_clip(*this, ports_, model_);
+	}
 }
 
 void KeyboardScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
@@ -366,7 +375,7 @@ void KeyboardScene::play_changes() {
 			    && state_.layout != project::KeyboardLayout::ChordLibrary && ctx_.facts->note_names_shown()) {
 				note_popup(n.note, ctx_.clip.spelling);
 			}
-			port->set_auditioning(true);
+			audition_sounded_ = true;
 		}
 	}
 	for (uint8_t j = 0; j < last_notes_.count; ++j) {
@@ -375,7 +384,7 @@ void KeyboardScene::play_changes() {
 		}
 	}
 	if (last_notes_.count != 0 && notes_.count == 0) {
-		port->set_auditioning(false);
+		audition_sounded_ = false;
 		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
 	}
 }
@@ -752,6 +761,20 @@ void KeyboardScene::leds(widgets::core::LedFrame& frame) {
 	}
 	if (refresh(nullptr)) {
 		controls_.leds(frame, ctx_.clip);
+	}
+}
+
+RootFacts KeyboardScene::root_facts() const {
+	// The keyboard answers for the instrument clip it plays; its AFFECT ENTIRE is the song's.
+	return {.view = RootContext::InstrumentClip,
+	        .knobs = KnobsOn::Clip,
+	        .clip_minder = true,
+	        .greyout = menu::MenuContext::RootGreyout::Nothing};
+}
+
+void KeyboardScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->keyboard_focus();
 	}
 }
 
