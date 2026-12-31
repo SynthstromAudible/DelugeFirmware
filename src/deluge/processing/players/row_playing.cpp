@@ -62,6 +62,7 @@
 
 #include "util/notify.h"
 
+import deluge.base.contract;
 import std.compat;
 
 using namespace deluge::site::literals;
@@ -264,6 +265,7 @@ OwnerPlayers ClipPlayer::players_of(const PlayedRow& row) {
 	OwnerPlayers players{.clip = sets.clip() == &clip_ ? &sets : nullptr, .row_id = row.player->id};
 	// A kit's sound drum row played as published: its drum's player, where it plays the row's params
 	if (row.kit_slot) {
+		deluge::contract::audit(clip_.output->type == OutputType::KIT); // a clip changes kind only as a copy
 		players.instance = static_cast<Kit&>(instrument).drum_player_of(*row.player);
 	}
 	return players;
@@ -1332,7 +1334,7 @@ void ClipPlayer::stop_dropped(::Song& song, RowPlayer& row) {
 	if (!row.sounding() || row.record == nullptr || clip_.output == nullptr) {
 		return;
 	}
-	const bool kit = clip_.output->type == OutputType::KIT;
+	const bool kit = kit_; // set by the take that drops the row, before it stops it
 	// A kit row's note ends on its drum, with its params box: the box is freed only through the retire queue once
 	// this take has ended (RowPublishing::reclaim_sets()), and the drum through AudioEngine::retire. A row the take
 	// names no drum or box for (its drum gone from the track table, or its sets dropped at its deletion) has no note
