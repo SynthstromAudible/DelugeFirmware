@@ -1516,7 +1516,9 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	    deluge::project::LaneWrite::Load}; // a drum joining the song: its records take what it holds
 	if (drum->doc() != nullptr) {
 		drum->projectRecord(); // its record may have been written while no kit of the song's lists held it
-		drum->seedPlayed();    // and the render may reach it before a table names it
+		if (this == currentSong) {
+			drum->seedPlayed(); // and the render may reach it before a table names it
+		}
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
@@ -1570,7 +1572,11 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 		drum->writeDoc()->controls.write() = std::move(controls); // its knobs are its record's from now on
 	}
 	drum->projectRecord();
-	drum->seedPlayed(); // the render may reach the drum before a table names it
+	// The render may reach a drum of the current song before a table names it; another song's (a load's) plays the
+	// table its incoming publish applies
+	if (this == currentSong) {
+		drum->seedPlayed();
+	}
 	if (arrive) {
 		drum_arrived(*drum);
 	}
@@ -1592,6 +1598,9 @@ bool Song::bind_drum_record(Drum& drum) {
 		    .bindSlot(project, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum.id()});
 	}
 	drum.projectRecord();
+	if (this == currentSong) {
+		drum.seedPlayed(); // a rebuilt drum the render may reach before a table names it
+	}
 	return true;
 }
 
@@ -1648,6 +1657,18 @@ void Song::claimOutputId(Output& output) {
 void Song::adoptOutput(Output* output) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // an output joining the song: its records take what it holds
+	// Every way an output joins the current song (a new track, a replaced instrument, an undone deletion): the render
+	// may reach it before a table names it, so it plays its records from the end of its adoption. Another song's (a
+	// load's) plays the table its incoming publish applies
+	struct SeedAtEnd {
+		Song& song;
+		Output& output;
+		~SeedAtEnd() {
+			if (&song == currentSong && output.doc() != nullptr) {
+				output.seedPlayed(song);
+			}
+		}
+	} seed{*this, *output};
 	if (output->doc() != nullptr) {
 		return;
 	}
@@ -3726,8 +3747,7 @@ void Song::addOutput(Output* output, bool atStart) {
 
 	// An output added to a running song joins the model now: its record and, for a synth, its sound's slot.
 	if (!readingFromFile_) {
-		adoptOutput(output);
-		output->seedPlayed(*this); // the render may reach it before the table that names it is taken
+		adoptOutput(output); // which seeds what the render plays from it
 	}
 }
 

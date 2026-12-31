@@ -35,7 +35,9 @@ uint8_t NonAudioDrum::channel() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3C"_f);
 	}
-	return deluge::memory::onRenderTier() ? played().channel : doc()->identity->channel;
+	const deluge::project::DocDrum* record = doc();
+	// Unbound (removed from its kit, or not yet adopted), it plays what it last took
+	return deluge::memory::onRenderTier() || record == nullptr ? played().channel : record->identity->channel;
 }
 
 void NonAudioDrum::setChannel(uint8_t newChannel) {
@@ -95,6 +97,9 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 		auto record = writeDoc();
 		record->identity.write().*field = static_cast<uint8_t>(newValue);
 	}
+	// The render plays the turned value at once, not from the take: the note-off it sends for the note-on below goes
+	// where that note-on went
+	seedPlayed();
 
 	if (wasOn) {
 		noteOn(modelStack, lastVelocity, zeroMPEValues);

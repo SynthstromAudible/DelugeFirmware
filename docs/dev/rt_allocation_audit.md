@@ -73,8 +73,9 @@ batch is staged): the render frees nothing either.
 The render's take of a track table, the swap's promote of one and the interaction tier's direct publish (the render
 held off) copy each track's and kit row's plays into what the render plays (`model::apply_plays`,
 `model/topology/track_plays_render.cpp`, in SRAM): a value copy that allocates nothing, takes no count and waits on
-nothing. A kit row's arp takes its settings half there, and its generated half when the record's changes. The table's
-record versions are let go of when the table is retired, on the interaction tier.
+nothing. An entry whose stamp the object last took is skipped, so a take copies only what its pass changed. A kit
+row's arp takes its settings half there, and its generated half when the record's changes. The table holds values
+only, no record versions: retiring it, on the interaction tier, frees its vectors and nothing else.
 
 ## Room for row players (P5-5 plan B-iii-b-ii-b-ii)
 

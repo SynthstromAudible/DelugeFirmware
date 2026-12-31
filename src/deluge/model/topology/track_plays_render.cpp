@@ -26,6 +26,11 @@ import std.compat;
 namespace deluge::model {
 
 namespace {
+#ifdef DELUGE_HOST
+/// The plays apply_plays() copied (plays_applied()).
+std::atomic<uint32_t> g_plays_applied{0};
+#endif
+
 /// Whether a change from @p was to @p now restarts the arp (Kate, 2026-12-29: whenever these fields change).
 bool restarts(const ArpSettings& was, const ArpSettings& now) noexcept {
 	return was.preset != now.preset || was.octaveMode != now.octaveMode || was.noteMode != now.noteMode
@@ -34,19 +39,44 @@ bool restarts(const ArpSettings& was, const ArpSettings& now) noexcept {
 } // namespace
 
 // In SRAM with the render's code (not in sdram_sources.txt): the take runs it at the top of a block
+namespace {
+/// Whether an object that last took plays of @p played already plays an entry of @p stamp: equal stamps name equal
+/// plays, and an entry no table stamped (0) is always taken.
+[[nodiscard]] bool plays(uint32_t played, uint32_t stamp) noexcept {
+	return stamp != 0 && played == stamp;
+}
+} // namespace
+
 void apply_plays(const TrackTable& table) noexcept {
 	for (const TrackEntry& track : table.tracks) {
-		track.runtime->playFrom(track.plays);
+		if (!plays(track.runtime->playedStamp(), track.plays_stamp)) {
+			track.runtime->playFrom(track.plays, track.plays_stamp);
+#ifdef DELUGE_HOST
+			g_plays_applied.fetch_add(1, std::memory_order_relaxed);
+#endif
+		}
 		for (std::size_t i = 0; i < track.rows.size(); ++i) {
-			track.rows[i]->playFrom(track.row_plays[i]);
+			const uint32_t stamp = i < track.row_stamps.size() ? track.row_stamps[i] : 0;
+			if (!plays(track.rows[i]->playedStamp(), stamp)) {
+				track.rows[i]->playFrom(track.row_plays[i], stamp);
+#ifdef DELUGE_HOST
+				g_plays_applied.fetch_add(1, std::memory_order_relaxed);
+#endif
+			}
 		}
 	}
 }
 
+#ifdef DELUGE_HOST
+uint32_t plays_applied() noexcept {
+	return g_plays_applied.load(std::memory_order_relaxed);
+}
+#endif
+
 } // namespace deluge::model
 
 // In SRAM with the render's code: apply_plays runs it
-void Drum::playFrom(const deluge::model::DrumPlays& plays) noexcept {
+void Drum::playFrom(const deluge::model::DrumPlays& plays, uint32_t stamp) noexcept {
 	ArpSettings& settings = arpSettings;
 	if (!(settings == plays.arp)) {
 		if (deluge::model::restarts(settings, plays.arp)) {
@@ -62,6 +92,7 @@ void Drum::playFrom(const deluge::model::DrumPlays& plays) noexcept {
 		playedGenerated_ = plays.generated;
 	}
 	played_ = {.channel = plays.channel, .note = plays.note};
+	playedStamp_ = stamp;
 #ifdef DELUGE_HOST
 	playsSeeded_ = true;
 #endif

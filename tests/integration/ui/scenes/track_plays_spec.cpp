@@ -17,6 +17,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/output_plays.h"
+#include "model/topology/topology_publication.h"
 #include "model/topology/track_plays.h"
 #include "model/topology/track_table.h"
 #include "modulation/arpeggiator.h"
@@ -35,6 +36,7 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
+#include "storage/value_serializer.h"
 #include "util/render_model_writes.h"
 #include "util/synth_noise.h"
 
@@ -63,6 +65,28 @@ std::vector<std::string> mismatches(Song& song) {
 		found.push_back(m.owner + ":" + m.field);
 	}
 	return found;
+}
+
+/// The first member named @p name anywhere in @p value, or null.
+const Value* find_member(const Value& value, std::string_view name) {
+	if (value.is_map()) {
+		if (const Value* found = value.find(name)) {
+			return found;
+		}
+		for (const auto& entry : value.entries()) {
+			if (const Value* found = find_member(entry.second, name)) {
+				return found;
+			}
+		}
+	}
+	if (value.is_array()) {
+		for (const Value& item : value.items()) {
+			if (const Value* found = find_member(item, name)) {
+				return found;
+			}
+		}
+	}
+	return nullptr;
 }
 
 /// The pass's end: the topology refreshed and the batch handed over.
@@ -375,6 +399,39 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		take(*f.song);
 	});
 
+	it("plays a replacing track's channel before any take", _ {
+		spec::SongFixture f = settled_midi_song();
+		ParamManagerForTimeline params;
+		params.setupMIDI();
+		auto* added = static_cast<MIDIInstrument*>(StorageManager::createNewInstrument(OutputType::MIDI_OUT, &params));
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			added->setChannel(9); // its holder: no record yet
+			f.song->replaceInstrument(f.instrument, added);
+		}
+		const uint32_t unseeded = deluge::render_plays_unseeded();
+		const int32_t channel = on_render(*added).channel;
+		expect(std::tuple{channel, deluge::render_plays_unseeded()}).to_equal(std::tuple{9, unseeded});
+		pass(*f.song);
+		take(*f.song);
+	});
+
+	it("plays an incoming song's tracks from its publish", _ {
+		spec::SongFixture current = spec::make_synth_song();
+		spec::SongFixture other = spec::make_midi_song();
+		deluge::test::make_current(current.song);
+		auto& midi = static_cast<MIDIInstrument&>(*other.instrument);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(11);
+		}
+		const bool published = deluge::bridge::publish_incoming(*other.song);
+		const int32_t channel = on_render(midi).channel;
+		deluge::model::discard_incoming();
+		deluge::test::make_current(nullptr);
+		expect(std::tuple{published, channel}).to_equal(std::tuple{true, 11});
+	});
+
 	it("applies a retire's table before the source goes", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		AudioOutput* source = f.song->createNewAudioOutput(); // a track with no clip, so its deletion stops nothing
@@ -511,8 +568,9 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		}
 		pass(*f.song);
 		play_until(60); // taken, then the note's end
-		// next sends the off on the new channel, as the engine plays it at the note's end, and leaves the first
-		// channel's note on: the take does as next does
+		// A known bug, kept as next has it: the off goes on the new channel, as the engine plays it at the note's end,
+		// and the first channel's note stays on. The fix sends it on the channel stored at the note-on (the arp note's
+		// outputMemberChannel); until then the take does as next does
 		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "81"});
 	});
 	it("plays a kit row's arp setting from the take", _ {
@@ -520,12 +578,72 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		GateDrum* gate = spec::add_drum<GateDrum>(f);
 		pass(*f.song);
 		take(*f.song);
-		const ArpMode old = gate->arpSettings.mode;
-		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/arpMode", Value::make_text("arp"));
+		const ArpOctaveMode old = gate->arpSettings.octaveMode;
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/octaveMode", Value::make_text("down"));
 		pass(*f.song);
-		const ArpMode before = gate->arpSettings.mode;
+		const ArpOctaveMode before = gate->arpSettings.octaveMode;
 		take(*f.song);
-		expect(std::tuple{before, gate->arpSettings.mode}).to_equal(std::tuple{old, ArpMode::ARP});
+		expect(std::tuple{before, gate->arpSettings.octaveMode}).to_equal(std::tuple{old, ArpOctaveMode::DOWN});
+	});
+
+	it("turns a kit row's arp on at its silence, not at the take", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* gate = spec::add_drum<GateDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		deluge::edits::laneArpSettingFor(*gate, "arpeggiator/arpMode", Value::make_text("arp"));
+		expect(gate->arpSettings.mode).to_equal(ArpMode::ARP);
+		pass(*f.song);
+		take(*f.song);
+	});
+
+	it("plays a MIDI kit row's turned note on both tiers at once", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		const uint8_t old = on_render(*drum).note;
+		const bool turned = drum->modEncoderAction(nullptr, 4, 1);
+		const uint8_t played = on_render(*drum).note;
+		expect(std::tuple{turned, played, drum->note()})
+		    .to_equal(std::tuple{true, static_cast<uint8_t>(old + 1), static_cast<uint8_t>(old + 1)});
+		pass(*f.song);
+		take(*f.song);
+	});
+
+	it("applies only the entries whose plays changed", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* first = spec::add_drum<MIDIDrum>(f);
+		static_cast<void>(spec::add_drum<MIDIDrum>(f));
+		pass(*f.song);
+		take(*f.song);
+		const uint32_t applied = deluge::model::plays_applied();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			first->setNote(70);
+		}
+		pass(*f.song);
+		take(*f.song);
+		expect(std::tuple{deluge::model::plays_applied() - applied, on_render(*first).note})
+		    .to_equal(std::tuple{uint32_t{1}, uint8_t{70}});
+	});
+
+	it("stages nothing for a record write that changes no plays", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<MIDIDrum>(f));
+		MIDIDrum* second = spec::add_drum<MIDIDrum>(f);
+		pass(*f.song);
+		take(*f.song);
+		const deluge::model::TrackTable* published = deluge::model::published_tracks();
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			static_cast<Kit*>(f.instrument)->select_drum(second);
+		}
+		pass(*f.song);
+		const bool behind = deluge::model::tracks_behind_newest();
+		take(*f.song);
+		expect(std::tuple{behind, deluge::model::published_tracks(), deluge::model::records_changed(*f.song)})
+		    .to_equal(std::tuple{false, published, false});
 	});
 
 	it("restarts a kit row's arp once when a restart field changes", _ {
@@ -600,7 +718,15 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		pass(*f.song);
 		take(*f.song);
 		gate->arpSettings.lockedNoteProbabilityValues[0] = 13; // the render's arp, as it generates
-		expect(gate->arpGeneratedAsPlayed().lockedNoteProbabilityValues[0]).to_equal(int8_t{13});
+		ValueSerializer writer;
+		{
+			ActiveWriterScope scope(writer);
+			gate->writeArpeggiatorToFile(writer);
+		}
+		const std::optional<Value> written = writer.finish();
+		const Value* locked = written ? find_member(*written, "lockedNoteProbArray") : nullptr;
+		const std::string saved = locked != nullptr && locked->is_text() ? std::string{locked->str()} : std::string{};
+		expect(saved.size() >= 2 ? std::stoi(saved.substr(0, 2), nullptr, 16) : -1).to_equal(13);
 	});
 
 	it("reads a loaded MIDI track's settings from its record", _ {

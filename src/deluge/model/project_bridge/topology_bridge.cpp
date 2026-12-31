@@ -215,7 +215,7 @@ void refresh_topology_if_dirty(::Song& song) {
 		model::stage_tracks(song); // a song with no table yet (a load, a new song)
 	}
 	else if (model::records_changed(song)) {
-		model::stage_tracks(song); // a track's or kit row's record written: what the render plays from it
+		model::stage_changed_tracks(song); // a track's or kit row's record written: what the render plays, if changed
 	}
 	if (model::newest_topology(song) == nullptr || model::newest_generation(song) != *refreshed_generation) {
 		if (!model::stage_topology(song, *refreshed_generation)) {

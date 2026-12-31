@@ -26,6 +26,7 @@
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
 #include "model/topology/output_plays.h"
+#include "model/topology/plays_unseeded.h"
 #include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
 #include "project/record_store.h"
@@ -179,8 +180,10 @@ public:
 	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocOutput> writeDoc();
 	/// @brief [audio], or [interaction] with the render held off: the render plays @p plays from here on, as the track
 	///        table it takes publishes them (model::apply_plays).
-	void playFrom(const deluge::model::OutputPlays& plays) noexcept {
+	/// @param stamp The plays' stamp in the table (TrackEntry::plays_stamp), or 0 for plays no table stamped.
+	void playFrom(const deluge::model::OutputPlays& plays, uint32_t stamp = 0) noexcept {
 		played_ = plays;
+		playedStamp_ = stamp;
 #ifdef DELUGE_HOST
 		playsSeeded_ = true;
 #endif
@@ -194,6 +197,8 @@ public:
 #endif
 		return played_;
 	}
+	/// @return [audio] The stamp of the plays it last took (playFrom()): a table entry of that stamp holds them.
+	[[nodiscard]] uint32_t playedStamp() const noexcept { return playedStamp_; }
 	/// @brief [interaction] Seeds what the render plays from this output with its records' plays in @p song, the render
 	///        held off: an output the render reaches before any table names it (Song::addOutput) plays its records.
 	void seedPlayed(::Song& song);
@@ -389,6 +394,7 @@ private:
 	std::optional<uint32_t> id_{};
 	deluge::project::Song* model_{nullptr};
 	deluge::model::OutputPlays played_{}; ///< [audio] What the render plays: see played()
+	uint32_t playedStamp_{0};             ///< [audio] played_'s stamp: see playedStamp()
 #ifdef DELUGE_HOST
 	bool playsSeeded_{false}; ///< Whether played_ was ever set: a render read before is counted
 #endif

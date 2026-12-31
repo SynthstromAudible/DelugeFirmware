@@ -69,11 +69,16 @@ void note_plays_built(const ::Song& song) noexcept;
 [[nodiscard]] bool records_changed(const ::Song& song) noexcept;
 
 /// @brief [audio], or [interaction] with the render held off: every output and kit row @p table names plays its
-///        plays from here on (Output::playFrom, Drum::playFrom). A value copy: it allocates nothing and takes no count.
+///        plays from here on (Output::playFrom, Drum::playFrom). A value copy of each entry whose stamp the object did
+///        not last take (TrackEntry::plays_stamp): it allocates nothing and takes no count.
 /// @param table The table the render now reads.
 void apply_plays(const TrackTable& table) noexcept;
 
 #ifdef DELUGE_HOST
+/// @brief How many outputs' and kit rows' plays apply_plays() has copied: an entry whose plays the object already
+///        plays is skipped.
+[[nodiscard]] uint32_t plays_applied() noexcept;
+
 /// @brief What the render plays from @p output today: its engine fields.
 [[nodiscard]] OutputPlays plays_from_engine(::Output& output);
 /// @brief What the render plays from @p drum today: its engine fields.

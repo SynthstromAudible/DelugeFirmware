@@ -21,6 +21,7 @@
 #include "io/midi/learned_midi.h"
 #include "model/instrument/audition_holds.h"
 #include "model/topology/drum_plays.h"
+#include "model/topology/plays_unseeded.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "project/record_store.h"
@@ -174,7 +175,10 @@ public:
 	///        plays' settings where they differ, and restarts when its preset, octave mode, note mode or chord type
 	///        changed; it takes what the record holds of what it generated when that changed since the last plays,
 	///        and otherwise keeps what it generates.
-	void playFrom(const deluge::model::DrumPlays& plays) noexcept;
+	/// @param stamp The plays' stamp in the table (TrackEntry::row_stamps), or 0 for plays no table stamped.
+	void playFrom(const deluge::model::DrumPlays& plays, uint32_t stamp = 0) noexcept;
+	/// @return [audio] The stamp of the plays it last took (playFrom()): a table entry of that stamp holds them.
+	[[nodiscard]] uint32_t playedStamp() const noexcept { return playedStamp_; }
 	/// @return [interaction] What the drum's arp generated as it plays (its randomizer's locked values and its note
 	///         pattern), copied with the render held off.
 	[[nodiscard]] ArpGeneratedState arpGeneratedAsPlayed() const;
@@ -205,6 +209,7 @@ public:
 
 private:
 	deluge::model::DrumPlayed played_{}; ///< [audio] What the render plays outside the arp: see played()
+	uint32_t playedStamp_{0};            ///< [audio] The stamp of the plays it last took: see playedStamp()
 	/// [audio] The generated values the plays last carried: the arp takes a table's when they differ (playFrom).
 	std::optional<ArpGeneratedState> playedGenerated_;
 #ifdef DELUGE_HOST

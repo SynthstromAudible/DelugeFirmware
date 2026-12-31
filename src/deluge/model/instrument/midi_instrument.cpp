@@ -975,7 +975,7 @@ void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack
 }
 
 void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) {
-	int32_t channel = getChannel();
+	const int32_t channel = getChannel(); // the render reads its plays once per note
 	ArpeggiatorSettings* arpSettings = nullptr;
 	if (activeClip) {
 		arpSettings = &((InstrumentClip*)activeClip)->arpSettings;
@@ -985,7 +985,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 	int32_t outputMemberChannel;
 
 	// If no MPE, nice and simple.
-	if (!sendsToMPE()) {
+	if (!sendsToMPE(channel)) {
 		outputMemberChannel = channel;
 		arpNote->outputMemberChannel[noteIndex] = outputMemberChannel;
 	}
@@ -1083,7 +1083,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 		outputAllMPEValuesOnMemberChannel(mpeValuesToUse, outputMemberChannel);
 	}
 
-	if (sendsToInternal()) {
+	if (sendsToInternal(channel)) {
 		sendNoteToInternal(true, noteCodePostArp, arpNote->velocity, outputMemberChannel);
 	}
 	else {
@@ -1092,10 +1092,10 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 }
 
 // Will store them too. Only for when we definitely want to send all three.
-// And obviously you can't call this unless you know that this Instrument sendsToMPE().
+// And obviously you can't call this unless you know that this Instrument sendsToMPE(channel).
 void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel) {
-	int32_t channel = getChannel();
-	{ // X
+	const int32_t channel = getChannel(); // the render reads its plays once per note
+	{                                     // X
 		int32_t outputValue14 = mpeValuesToUse[0] >> 2;
 		mpeOutputMemberChannels[outputMemberChannel].lastXValueSent = outputValue14;
 		int32_t outputValue14Unsigned = outputValue14 + 8192;
@@ -1117,12 +1117,12 @@ void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesT
 
 void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMemberChannel, int32_t velocity,
                                     int32_t noteIndex) {
-	int32_t channel = getChannel();
-	if (sendsToInternal()) {
+	const int32_t channel = getChannel(); // the render reads its plays once per note
+	if (sendsToInternal(channel)) {
 		sendNoteToInternal(false, noteCodePostArp, velocity, oldOutputMemberChannel);
 	}
 	// If no MPE, nice and simple
-	else if (!sendsToMPE()) {
+	else if (!sendsToMPE(channel)) {
 		midiEngine.sendNote(this, false, noteCodePostArp, velocity, channel, kMIDIOutputFilterNoMPE);
 
 		if (collapsesAftertouch()) {

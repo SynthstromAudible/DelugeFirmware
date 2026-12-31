@@ -497,7 +497,7 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	else {
 		writer.writeAttribute("mode", aoModeToString(modeUnbound_));
 		writer.writeAttribute("inputChannel", inputChannelToString(inputChannelUnbound_));
-		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, outputRecordingFrom));
+		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, playedSource()));
 	}
 	Output::writeDataToFile(writer, clipForSavingOutputOnly, song);
 

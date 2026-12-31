@@ -148,10 +148,14 @@ public:
 	bool doesAutomationExistOnMIDIParam(::Song& song, const deluge::project::OwnerKey& key, int32_t cc);
 	int32_t getOutputMasterChannel();
 
-	inline bool sendsToMPE() {
-		return (getChannel() == MIDI_CHANNEL_MPE_LOWER_ZONE || getChannel() == MIDI_CHANNEL_MPE_UPPER_ZONE);
+	inline bool sendsToMPE() { return sendsToMPE(getChannel()); }
+	inline bool sendsToInternal() { return sendsToInternal(getChannel()); }
+	/// @brief Whether a track on @p channel (getChannel()'s) sends to an MPE zone: a caller that read it once.
+	static constexpr bool sendsToMPE(int32_t channel) {
+		return channel == MIDI_CHANNEL_MPE_LOWER_ZONE || channel == MIDI_CHANNEL_MPE_UPPER_ZONE;
 	}
-	inline bool sendsToInternal() { return (getChannel() >= IS_A_DEST); }
+	/// @brief Whether a track on @p channel (getChannel()'s) sends to an internal destination.
+	static constexpr bool sendsToInternal(int32_t channel) { return channel >= IS_A_DEST; }
 	bool matchesPreset(OutputType otherType, int32_t otherChannel, int32_t otherSuffix, char const* otherName,
 	                   char const* otherPath) override {
 		bool match{false};

@@ -53,7 +53,9 @@ constexpr std::size_t kPlaysKitRows = 16;
 constexpr int32_t kPlaysNote = 60;
 
 /// @brief The take case's two tables over the same outputs and rows: the second differs from the first in one track's
-///        channel and one row's note, as a pass that wrote one setting of each stages it. The take alternates them.
+///        channel and one row's note, as a pass that wrote one setting of each stages it, and carries the first's
+///        stamps for the rest, as a build does. Every row holds generated values, as a loaded song's rows whose file
+///        locked them. The take alternates the tables.
 struct PlaysRig {
 	std::array<model::TrackTable, 2> tables;
 };
@@ -67,6 +69,7 @@ PLACE_SDRAM_TEXT PlaysRig* plays_rig() {
 			return nullptr;
 		}
 		auto* made = new (memory) PlaysRig{};
+		uint32_t stamp = 0;
 		for (std::size_t t = 0; t < kPlaysTracks; ++t) {
 			Instrument* output = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 0, 0);
 			if (output == nullptr) {
@@ -75,6 +78,7 @@ PLACE_SDRAM_TEXT PlaysRig* plays_rig() {
 			model::TrackEntry entry;
 			entry.runtime = output;
 			entry.plays.channel = static_cast<int32_t>(t % 16);
+			entry.plays_stamp = ++stamp;
 			if (t < kPlaysKits) {
 				for (std::size_t r = 0; r < kPlaysKitRows; ++r) {
 					void* drum_memory = deluge::memory::alloc_fast(sizeof(MIDIDrum), alignof(MIDIDrum));
@@ -85,14 +89,20 @@ PLACE_SDRAM_TEXT PlaysRig* plays_rig() {
 					model::DrumPlays row;
 					row.channel = static_cast<uint8_t>(t);
 					row.note = static_cast<uint8_t>(36 + r);
+					ArpGeneratedState generated;
+					generated.lockedNoteProbabilityValues.fill(static_cast<int8_t>(r));
+					row.generated = generated;
 					entry.row_plays.push_back(row);
+					entry.row_stamps.push_back(++stamp);
 				}
 			}
 			made->tables[0].tracks.push_back(entry);
 		}
 		made->tables[1] = made->tables[0];
 		made->tables[1].tracks.back().plays.channel += 1;
+		made->tables[1].tracks.back().plays_stamp = ++stamp;
 		made->tables[1].tracks.front().row_plays.back().note += 1;
+		made->tables[1].tracks.front().row_stamps.back() = ++stamp;
 		return made;
 	}();
 	return rig;

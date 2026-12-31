@@ -23,14 +23,6 @@ import std.compat;
 
 class Output;
 
-#ifdef DELUGE_HOST
-namespace deluge {
-/// @brief A read of an output's or a drum's plays before anything set them: counted when on the render
-///        (render_plays_unseeded(), util/render_model_writes.h).
-void note_plays_unseeded() noexcept;
-} // namespace deluge
-#endif
-
 namespace deluge::model {
 
 /// @brief What the render plays from one track: the values its MIDI, CV and audio paths and its monitoring read. A

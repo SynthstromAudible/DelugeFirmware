@@ -962,7 +962,14 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 			const AudioExcludedSection section; // the render's arp
 			static_cast<ArpSettings&>(played) = drum->arpSettings;
 		}
-		return applyArpSetting(played, {.drum = drum, .kit = kit}, song, path, *value);
+		const bool was_off = played.mode == ArpMode::OFF;
+		const Error error = applyArpSetting(played, {.drum = drum, .kit = kit}, song, path, *value);
+		if (error == Error::NONE && was_off != (played.mode == ArpMode::OFF)) {
+			// Silenced now, so the render's arp turns on or off now too: a note-on before the take would start it in
+			// the mode the silence ended
+			drum->seedPlayed();
+		}
+		return error;
 	}
 	case SettingGroupId::SOUND_ROUTING: {
 		// A bound sound plays its record's routing: projecting is setting the runtime's copies from it.

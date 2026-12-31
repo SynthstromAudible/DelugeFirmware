@@ -49,7 +49,9 @@ uint8_t MIDIDrum::note() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3T"_f);
 	}
-	return deluge::memory::onRenderTier() ? played().note : doc()->identity->note;
+	const deluge::project::DocDrum* record = doc();
+	// Unbound (removed from its kit, or not yet adopted), it plays what it last took
+	return deluge::memory::onRenderTier() || record == nullptr ? played().note : record->identity->note;
 }
 
 void MIDIDrum::setNote(uint8_t newNote) {
