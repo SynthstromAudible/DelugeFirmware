@@ -1276,6 +1276,8 @@ stopThat:
 }
 
 bool SoundEditor::beginScreen(MenuItem* oldMenuItem) {
+	forgetShortcutPadName(); // It named the screen we're leaving
+
 	MenuItem* currentItem = getCurrentMenuItem();
 	currentItem->beginSession(oldMenuItem);
 
@@ -1435,9 +1437,8 @@ void SoundEditor::selectEncoderAction(int8_t offset) {
 			}
 		}
 
-		// Turning the encoder shows the value, so there's nothing to go back to when the pad is released
-		namedShortcutX = kNoSelection;
-		namedShortcutY = kNoSelection;
+		// Turning the encoder edits the value, so show that even if the pad is still held
+		hideShortcutPadName();
 
 		item->selectEncoderAction(item->isSubmenu() ? offset : scaledOffset);
 		if (inNoteEditor()) {
@@ -1553,37 +1554,61 @@ std::tuple<MenuItem*, bool> SoundEditor::get_basic_shortcut_action(int32_t x, in
 
 static const uint32_t shortcutPadUIModes[] = {UI_MODE_AUDITIONING, UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
 
-void SoundEditor::showShortcutPadName(int32_t x, int32_t y) {
+void SoundEditor::shortcutPadHeld(int32_t x, int32_t y) {
 	if (!display->have7SEG() || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShortcutPadNames)
 	    || getCurrentUI() != this) {
 		return;
+	}
+	namedShortcutX = x;
+	namedShortcutY = y;
+	uiTimerManager.setTimerSamples(TimerName::SHORTCUT_PAD_NAME, kShortPressTime);
+}
+
+void SoundEditor::showShortcutPadName() {
+	// The pad may have been released, or another screen opened, since the timer was set
+	if (namedShortcutX == kNoSelection || getCurrentUI() != this) {
+		return;
+	}
+
+	// With multiple ranges, the pad opens the range selection first, so name the parameter that leads to
+	const MenuItem* item = getCurrentMenuItem();
+	if (item == &menu_item::multiRangeMenu) {
+		item = menu_item::multiRangeMenu.menuItemHeadingTo;
 	}
 
 	// The 7SEG's own names are cut down to four letters, so get the title in English, as the OLED shows it
 	const l10n::Language* language = l10n::chosenLanguage;
 	l10n::chosenLanguage = &l10n::built_in::english;
-	const std::string name{getCurrentMenuItem()->getTitle()};
+	const std::string name{item->getTitle()};
 	l10n::chosenLanguage = language;
 
 	display->setScrollingText(name.c_str(), 0, 400);
-	namedShortcutX = x;
-	namedShortcutY = y;
+	shortcutPadNameShowing = true;
 }
 
-void SoundEditor::hideShortcutPadName(int32_t x, int32_t y) {
-	if (x != namedShortcutX || y != namedShortcutY) {
-		return;
+void SoundEditor::hideShortcutPadName() {
+	const bool wasShowing = shortcutPadNameShowing;
+	forgetShortcutPadName();
+	if (wasShowing && getCurrentUI() == this) {
+		getCurrentMenuItem()->readValueAgain();
 	}
+}
+
+void SoundEditor::forgetShortcutPadName() {
 	namedShortcutX = kNoSelection;
 	namedShortcutY = kNoSelection;
-	if (getCurrentUI() == this) {
+	shortcutPadNameShowing = false;
+}
+
+void SoundEditor::displayAutomation() {
+	if (!shortcutPadNameShowing) {
 		getCurrentMenuItem()->readValueAgain();
 	}
 }
 
 ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool on) {
-	if (!on) {
-		hideShortcutPadName(x, y);
+	if (!on && x == namedShortcutX && y == namedShortcutY) {
+		hideShortcutPadName();
 	}
 
 	// Underlying views can forward pads here while the sound editor is open. Apply
@@ -1829,7 +1854,7 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			}
 
 			enterOrUpdateSoundEditor(on);
-			showShortcutPadName(x, y);
+			shortcutPadHeld(x, y);
 		}
 	}
 

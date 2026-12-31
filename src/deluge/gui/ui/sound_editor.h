@@ -117,9 +117,10 @@ public:
 	uint8_t paramShortcutBlinkFrequency;
 	uint32_t shortcutBlinkCounter;
 
-	/// The shortcut pad being held while the 7SEG scrolls its name, or kNoSelection
+	/// The held shortcut pad whose name the 7SEG scrolls once the hold time has passed, or kNoSelection
 	uint8_t namedShortcutX = kNoSelection;
 	uint8_t namedShortcutY = kNoSelection;
+	bool shortcutPadNameShowing = false;
 
 	uint32_t timeLastAttemptedAutomatedParamEdit;
 
@@ -154,10 +155,16 @@ public:
 	void enterOrUpdateSoundEditor(bool on);
 	void blinkShortcut();
 	ActionResult potentialShortcutPadAction(int32_t x, int32_t y, bool on);
-	/// With Shortcut Pad Names on, scrolls the full name of the menu item the held pad opened (7SEG only)
-	void showShortcutPadName(int32_t x, int32_t y);
-	/// Goes back to showing the value once that pad is released
-	void hideShortcutPadName(int32_t x, int32_t y);
+	/// With Shortcut Pad Names on, starts the wait before the name of the menu item this pad opened scrolls (7SEG only)
+	void shortcutPadHeld(int32_t x, int32_t y);
+	/// Scrolls that name, if the pad is still held once the wait is over
+	void showShortcutPadName();
+	/// Goes back to showing the value, if the name is showing
+	void hideShortcutPadName();
+	/// Stops waiting for or showing the name, without redrawing
+	void forgetShortcutPadName();
+	/// Shows the current item's automated value, unless a held shortcut pad's name is showing
+	void displayAutomation();
 	bool editingReverbSidechain();
 	MenuItem* getCurrentMenuItem();
 	bool inSettingsMenu();
