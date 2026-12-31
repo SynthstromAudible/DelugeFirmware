@@ -1,12 +1,14 @@
 #include "instruments/classic/audio/sources/sample/time_stretch_adjust.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <span>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fixed.tables;
+import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fixed.osc;
 import deluge.base.numeric.small_tables;
 
@@ -52,6 +54,10 @@ describe dsp_tables("the DSP library's lookup tables", ${
 		const std::span<const int32_t> table{deluge::synth::kTimeStretchAdjust};
 		expect(fingerprint(table.first<97>())).to_equal(kManualStretchFingerprint);
 		expect(std::ranges::all_of(table.subspan<97>(), [](int32_t factor) { return factor == 0; })).to_be_true();
+		std::array<int32_t, 97> factors{};
+		std::ranges::transform(deluge::dsp::fixed::timestretch::kManualStretch, factors.begin(),
+		                       [](deluge::dsp::fixed::timestretch::Ratio factor) { return static_cast<int32_t>(factor.raw()); });
+		expect(fingerprint(factors)).to_equal(kManualStretchFingerprint);
 	});
 
 	it("read sine through base's reader exactly as through kSineTable", _ {

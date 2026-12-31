@@ -297,8 +297,10 @@ uint32_t SampleSource::stretch_to_undo_pitch(int32_t pitch_adjust_neutral_value,
 	if (phase_increment != stretch_cache_increment_ || pitch_adjust_neutral_value != stretch_cache_neutral_) {
 		stretch_cache_neutral_ = pitch_adjust_neutral_value;
 		stretch_cache_increment_ = phase_increment;
-		stretch_cache_ratio_ =
-		    dsp::fixed::timestretch::ratio_undoing_pitch(pitch_adjust_neutral_value, phase_increment);
+		stretch_cache_ratio_ = dsp::fixed::timestretch::ratio_undoing_pitch(
+		                           dsp::fixed::sample_read::Increment::from_raw(pitch_adjust_neutral_value),
+		                           dsp::fixed::sample_read::Increment::from_raw(phase_increment))
+		                           .raw();
 	}
 	return stretch_cache_ratio_;
 }
