@@ -626,8 +626,9 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 	    getParamToControlFromInputMIDIChannel(cc, modelStackWithThreeMainThings);
 
 	if (modelStackWithParam->autoParam) {
-		// Received input is a live value, like incoming expression, rather than an edit of the clip value or its
-		// baseline. A region being edited still takes it.
+		// Received input is a live value, like incoming expression, which edits only this clip, never its baseline,
+		// whether Track Link is on or off: the clip value of a parameter without automation, the curve's value until
+		// its next node while it plays, or its automation while it records. A region being edited still takes it.
 		modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
 		    newValue, modelStackWithParam, modPos, modLength,
 		    false); // Don't delete nodes in linear run, cos this might need to be outputted as MIDI again

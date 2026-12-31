@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "model/output.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_value.h"
 
@@ -46,6 +47,14 @@ public:
 			param_.bindClipValue(&clip_);
 		}
 		param_.cloneFrom(&live, true);
+		if (clip != nullptr) {
+			// Against the baseline as a song's write began, which a held edit may have changed since. The curve's
+			// offsets are from the clip value, so it moves with it, as it does with the baseline.
+			int64_t value = Output::SongWrite::clipValueToSave(*clip);
+			if (value != clip_.getUnclampedValue()) {
+				clip_.setUnclampedValue(value);
+			}
+		}
 		return param_.nodeCount() == live.nodeCount();
 	}
 	[[nodiscard]] AutoParam& param() { return param_; }

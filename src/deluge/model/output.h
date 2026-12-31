@@ -48,6 +48,7 @@ class ParamManager;
 class Serializer;
 class Deserializer;
 class PresetSaveValues;
+class ClipParamValue;
 class PatchCableSet;
 class PatchingReservation;
 class ModelStackWithThreeMainThings;
@@ -179,7 +180,8 @@ public:
 	// While a song is written, MIDI input which would edit a parameter waits until it's written, and is then handled as
 	// if it had just arrived. The write services MIDI input, so an edit applied partway would be saved or not by
 	// whether what it edits was written yet, and the song wouldn't hold the state of any one moment. An edit of a
-	// shared baseline would leave the clips written before it and after it disagreeing. Gold knobs and the other
+	// shared baseline would leave the clips written before it and after it disagreeing: the one which can be made, as a
+	// clip begins recording, leaves the song written with the baseline as it was. Gold knobs and the other
 	// controls already wait for the card routine to end. Waiting as raw messages, the input goes through every check an
 	// edit makes, against the state it then meets, rather than through an imitation of them. Live expression, MIDI thru
 	// and notes don't wait.
@@ -229,6 +231,30 @@ public:
 		static void addArrangementOnlyClip(Song* song, Clip* clip);
 		// MIDI input being handled while a song is written: what acts on it then is an edit recording automation.
 		[[nodiscard]] static bool recordingInput() { return writing() && handling_input_; }
+		// A held edit made as its clip begins recording (makeHeldEditsFor()) can change the value of a baseline the
+		// output has, as it would without a save, before the automation recorded against it. This keeps the value
+		// it replaces, which the song is written with. False for any other edit while a song is written, and past
+		// the baselines it keeps: the edit is then refused.
+		[[nodiscard]] static bool keepBaselineBeforeChange(const int32_t* preset);
+		// The baseline stored at preset as the song is written: as it was when the write began.
+		[[nodiscard]] static int32_t baselineToSave(const int32_t* preset);
+		// The unclamped clip value the song is written with for clip: its offset from its baseline as the write
+		// began. The clip whose held edit changed that baseline as it began recording, or the take arrangement
+		// recording made of it, recorded its curve against the new one, so it's written with the value it plays.
+		[[nodiscard]] static int64_t clipValueToSave(const ClipParamValue& clip);
+		// Names the clip whose parameters are being written, for clipValueToSave(), while it exists.
+		class ClipBeingWritten {
+		public:
+			explicit ClipBeingWritten(Clip const* clip) : outer_(writing_clip) { writing_clip = clip; }
+			~ClipBeingWritten() { writing_clip = outer_; }
+			ClipBeingWritten(const ClipBeingWritten&) = delete;
+			ClipBeingWritten& operator=(const ClipBeingWritten&) = delete;
+			ClipBeingWritten(ClipBeingWritten&&) = delete;
+			ClipBeingWritten& operator=(ClipBeingWritten&&) = delete;
+
+		private:
+			Clip const* outer_;
+		};
 
 	private:
 		// Handles the held message at index again, for only that clip if it's given.
@@ -239,6 +265,7 @@ public:
 		inline static bool wanted_ = false;
 		inline static bool replaying_ = false;
 		inline static bool handling_input_ = false;
+		inline static Clip const* writing_clip = nullptr;
 	};
 	// Makes value the baseline stored at preset and announces it, creating no parameters and recording no undo.
 	Error applyPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,

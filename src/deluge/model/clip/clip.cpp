@@ -683,6 +683,7 @@ bool Clip::renderAsSingleRow(ModelStackWithTimelineCounter* modelStack, Timeline
 }
 
 void Clip::writeToFile(Serializer& writer, Song* song) {
+	Output::SongWrite::ClipBeingWritten being_written(this);
 
 	char const* xmlTag = getXMLTag();
 

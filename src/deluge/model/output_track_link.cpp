@@ -806,11 +806,18 @@ PLACE_SDRAM_TEXT Error Output::setPresetParameter(Song* song, ModControllable* o
 		return Error::NONE;
 	}
 	// The MIDI input a write services waits for it to finish (Output::SongWrite), and the other controls for the card
-	// routine to end, so no user's edit should get here while a song is written. One that did could leave the clips
-	// written before and after it disagreeing, so it's refused. Reverts, which pass no undo record, can't happen during
-	// a write.
-	if (recordUndo && offset_shift == 0 && SongWrite::writing()) [[unlikely]] {
-		return Error::UNSPECIFIED;
+	// routine to end. A held edit made as its clip begins recording can change a baseline the output has, creating
+	// and removing nothing: the song is written with the value it replaces (SongWrite::keepBaselineBeforeChange()).
+	// Any other edit could leave the clips written before and after it disagreeing, so it's refused. Reverts, which
+	// pass no undo record, can't happen during a write.
+	bool writing = recordUndo && offset_shift == 0 && SongWrite::writing();
+	if (writing) [[unlikely]] {
+		bool creates_or_removes =
+		    !owner->hasPresetValueStorage(kind, id) || (kind == Kind::PATCH_CABLE && value == 0)
+		    || ((kind == Kind::MIDI || kind == Kind::PATCH_CABLE) && anyLacks(this, song, owner, kind, id));
+		if (creates_or_removes || !SongWrite::keepBaselineBeforeChange(owner->getPresetValueStorage(kind, id))) {
+			return Error::UNSPECIFIED;
+		}
 	}
 	// The edit reads the baseline it replaces, which undo restores, so a clip a bind failed for, e.g. on load, binds
 	// first, capturing it. Every clip binds again once the parameter has a baseline slot, below.

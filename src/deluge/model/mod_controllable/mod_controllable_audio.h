@@ -102,6 +102,7 @@ public:
 	// Undo gives the route's baseline back the polarity it had, or none known.
 	void restorePresetPatchCablePolarity(uint32_t id, std::optional<Polarity> polarity);
 	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
+	[[nodiscard]] bool hasPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) const override;
 	[[nodiscard]] const PatchCablePresetValues& getPresetPatchCableValues() const;
 	[[nodiscard]] int32_t getPresetValue(deluge::modulation::params::Kind kind, int32_t id) const;
 
