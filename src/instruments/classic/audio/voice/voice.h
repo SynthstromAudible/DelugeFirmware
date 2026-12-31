@@ -26,9 +26,9 @@ import deluge.instruments.classic.audio.engines;
 #include "instruments/classic/audio/matrix/matrix_fixed.h"
 #include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/audio/modulation/envelope.h"
-#include "instruments/classic/audio/modulation/lfo.h"
 #include "instruments/classic/audio/modulation/param_plane.h"
 #include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.voicing;
@@ -206,8 +206,8 @@ private:
 	// stage. A voice-scheduling concern, not envelope DSP — the Envelope reports stage changes (take_stage_changed())
 	// and the Voice stamps them. Read by priority_rating().
 	uint32_t envelope0_time_entered_{};
-	LFO lfo2_;
-	LFO lfo4_;
+	instruments::classic::audio::modulation::Lfo lfo2_;
+	instruments::classic::audio::modulation::Lfo lfo4_;
 
 	dsp::fixed::FilterSet filter_set_;
 

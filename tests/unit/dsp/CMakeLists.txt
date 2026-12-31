@@ -58,6 +58,10 @@ if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   )
   target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed
                                               deluge_instruments_classic_public)
+  target_sources(synth_link_test PRIVATE FILE_SET CXX_MODULES BASE_DIRS ${DELUGE_REPO_ROOT}/src FILES
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation.cppm
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/lfo.cppm
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/lfo_sync.cppm)
   deluge_test_neon(synth_link_test)
   target_include_directories(synth_link_test PRIVATE
     ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

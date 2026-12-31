@@ -31,9 +31,9 @@
 import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/audio/matrix/evaluator.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/modulation/lfo.h"
 #include "instruments/classic/audio/modulation/param_plane.h"
 #include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.voicing;
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -448,8 +448,8 @@ public:
 	/// pass read, so a bit marked while it renders is read by the next block rather than lost.
 	std::atomic<uint32_t> sourcesChanged{};
 
-	LFO globalLFO1;
-	LFO globalLFO3;
+	deluge::instruments::classic::audio::modulation::Lfo globalLFO1;
+	deluge::instruments::classic::audio::modulation::Lfo globalLFO3;
 
 	bool invertReversed{}; // Used by the arpeggiator to invert the reverse flag just for the current voice
 
@@ -515,7 +515,8 @@ public:
 
 	PatchCableAcceptance maySourcePatchToParam(PatchSource s, uint8_t p, ParamManager* paramManager);
 
-	void resyncGlobalLFOs(bool reset_state = false);
+	void resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind =
+	                          deluge::instruments::classic::types::LfoResync::KeepState);
 
 	int8_t getKnobPos(uint8_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
 	int32_t getKnobPosBig(int32_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
@@ -774,7 +775,8 @@ private:
 	void fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices);
 
 	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
-	void resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state);
+	void resyncGlobalLFO(deluge::instruments::classic::audio::modulation::Lfo& lfo, LFO_ID lfoId,
+	                     deluge::instruments::classic::types::LfoResync kind);
 
 	/// @brief What a note-on or note-off reads of this sound beside its voices, read once.
 	/// @param modelStack The note's model stack.

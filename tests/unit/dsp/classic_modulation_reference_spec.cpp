@@ -21,7 +21,6 @@
 // envelope runs classify instead (a run may part from the reference only at such a block).
 
 #include "instruments/classic/audio/modulation/envelope.h"
-#include "instruments/classic/audio/modulation/lfo.h"
 #include "plugin/types/sync.h"
 #include "reference_classic_modulation.h"
 #include <cstdint>
@@ -49,7 +48,7 @@ using deluge::instruments::classic::types::LFOType;
 /// The live code's calls, in the reference's terms: each later change of the live API changes these bodies only.
 namespace live {
 using Env = ::Envelope;
-using Lfo = ::LFO;
+using Lfo = deluge::instruments::classic::audio::modulation::Lfo;
 inline Q<31> env_start(Env& e, bool skip, Q<31> sustain, EnvelopeState shape) {
 	return e.note_on(skip, sustain, shape);
 }
@@ -96,23 +95,20 @@ inline uint32_t env_fast_rate(const Env& e) {
 	return e.fast_release_rate();
 }
 inline Q<31> lfo_note_on(Lfo& l, LFOType shape, deluge::dsp::fixed::Cong& noise) {
-	l.set_local_initial_phase({.shape = shape});
-	return l.render(0, shape, UQ<32>{}, noise);
+	return l.note_on(shape, noise);
 }
 inline void lfo_resync(Lfo& l, LFOType shape, bool reset, uint32_t offset) {
-	l.set_global_initial_phase({.shape = shape}, reset);
-	if (offset != 0) {
-		l.advance_phase(UQ<32>::from_raw(offset));
-	}
+	using deluge::instruments::classic::types::LfoResync;
+	l.resync(shape, reset ? LfoResync::ResetState : LfoResync::KeepState, UQ<32>::from_raw(offset));
 }
 inline Q<31> lfo_render(Lfo& l, uint32_t n, LFOType shape, uint32_t inc, deluge::dsp::fixed::Cong& noise) {
-	return l.render(static_cast<int32_t>(n), shape, UQ<32>::from_raw(inc), noise);
+	return l.render({.samples = n, .shape = shape, .increment = UQ<32>::from_raw(inc)}, noise);
 }
 inline void lfo_skip(Lfo& l, uint32_t n, uint32_t inc) {
-	l.tick(static_cast<int32_t>(n), UQ<32>::from_raw(inc));
+	l.skip(n, UQ<32>::from_raw(inc));
 }
 inline uint32_t lfo_phase(const Lfo& l) {
-	return l.phase().raw();
+	return l.phase.raw();
 }
 inline uint32_t sync_increment(deluge::plugin::SyncLevel level, deluge::plugin::SyncType type, uint32_t inverse) {
 	return deluge::instruments::classic::audio::modulation::synced_increment({.sync_type = type, .sync_level = level},

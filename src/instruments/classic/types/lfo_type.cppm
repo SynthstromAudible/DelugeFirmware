@@ -32,4 +32,8 @@ enum class LFOType : uint8_t {
 	Warbler,
 };
 
+/// @brief Whether a transport resync of a synced LFO keeps its random waves' state or starts them afresh (playback
+/// start, a song swap).
+enum class LfoResync : uint8_t { KeepState, ResetState };
+
 } // namespace deluge::instruments::classic::types

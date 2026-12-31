@@ -54,6 +54,7 @@
 #include <cstddef>
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -186,7 +187,8 @@ deluge::storage::Walk SoundInstrument::walkSampleDemands(deluge::storage::Sample
 }
 
 void SoundInstrument::resyncLFOs(bool reset_state) {
-	resyncGlobalLFOs(reset_state);
+	resyncGlobalLFOs(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
+	                             : deluge::instruments::classic::types::LfoResync::KeepState);
 }
 
 void SoundInstrument::setupPatching(ModelStackWithTimelineCounter* modelStack) {

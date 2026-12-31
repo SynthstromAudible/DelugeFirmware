@@ -163,11 +163,6 @@ reason = "the LFO sync helpers, called out of line only by the app's Sound (Thum
 
 [[known]]
 rule = "isa"
-function = '^LFO::select_wave\('
-reason = "called out of line only by the app's Sound::render (Thumb)"
-
-[[known]]
-rule = "isa"
 function = '^deluge::synth::Voice::(unassign_sources\(|~Voice\(\))'
 reason = "called only by the app's voice lifecycle (Thumb: Sound's note-on and unassign, SoundVoiceHost::renew, the voice pool)"
 

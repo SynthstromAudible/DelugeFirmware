@@ -99,6 +99,7 @@ using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 import deluge.base.text.number_format;
 
 using deluge::model::model_log;
@@ -1026,7 +1027,9 @@ void Kit::choke() {
 void Kit::resyncLFOs(bool reset_state) {
 	for (Drum* thisDrum : drums()) {
 		if (thisDrum && thisDrum->type == DrumType::SOUND) {
-			((SoundDrum*)thisDrum)->resyncGlobalLFOs(reset_state);
+			((SoundDrum*)thisDrum)
+			    ->resyncGlobalLFOs(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
+				                               : deluge::instruments::classic::types::LfoResync::KeepState);
 		}
 	}
 }

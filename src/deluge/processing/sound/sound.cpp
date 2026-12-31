@@ -1770,8 +1770,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
 		params.source_values[patchSourceLFOGlobalUnderlying] =
 		    globalLFO1
-		        .render(output.size(), synth_.config().lfos[LFO1_ID],
-				        getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID), deluge::synth_noise)
+		        .render({.samples = static_cast<uint32_t>(output.size()),
+				         .shape = synth_.config().lfos[LFO1_ID].shape,
+				         .increment = getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID)},
+				        deluge::synth_noise)
 		        .raw(); // the source values are Q31 words
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
@@ -1786,8 +1788,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
 		params.source_values[patchSourceLFOGlobalUnderlying] =
 		    globalLFO3
-		        .render(output.size(), synth_.config().lfos[LFO3_ID],
-				        getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID), deluge::synth_noise)
+		        .render({.samples = static_cast<uint32_t>(output.size()),
+				         .shape = synth_.config().lfos[LFO3_ID].shape,
+				         .increment = getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID)},
+				        deluge::synth_noise)
 		        .raw(); // the source values are Q31 words
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
@@ -2091,10 +2095,9 @@ void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
 		if (modFXTimeOff) {
 
 			// Do LFO
-			globalLFO1.tick(AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO,
-			                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID));
-			globalLFO3.tick(AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO,
-			                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
+			const uint32_t lfoTimeOff = AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO;
+			globalLFO1.skip(lfoTimeOff, getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID));
+			globalLFO3.skip(lfoTimeOff, getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
 
 			// Do arp (its own state only, so before the chain's catch-up)
 			getArpBackInTimeAfterSkippingRendering(arpSettings);
@@ -2144,15 +2147,16 @@ deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments:
 	    config, deluge::dsp::UQ<32>::from_raw(playbackHandler.getTimePerInternalTickInverse()));
 }
 
-void Sound::resyncGlobalLFOs(bool reset_state) {
+void Sound::resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind) {
 	if (!playbackHandler.isEitherClockActive()) {
 		return; // no clock, no sync
 	}
-	resyncGlobalLFO(globalLFO1, LFO1_ID, reset_state);
-	resyncGlobalLFO(globalLFO3, LFO3_ID, reset_state);
+	resyncGlobalLFO(globalLFO1, LFO1_ID, kind);
+	resyncGlobalLFO(globalLFO3, LFO3_ID, kind);
 }
 
-void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
+void Sound::resyncGlobalLFO(deluge::instruments::classic::audio::modulation::Lfo& lfo, LFO_ID lfoId,
+                            deluge::instruments::classic::types::LfoResync kind) {
 	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return;
@@ -2160,21 +2164,13 @@ void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
 	// Resets the thing where the number of samples skipped is later converted into LFO phase increment
 	timeStartedSkippingRenderingLFO = AudioEngine::audioSampleTimer;
 
-	lfo.set_global_initial_phase(config, reset_state);
-
 	uint32_t timeSinceLastTick;
 	const int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
-	// At the very first tick there is nothing to move
-	if (lastInternalTickDone == 0 && timeSinceLastTick == 0) {
-		return;
-	}
-	const deluge::dsp::UQ<32> offset = deluge::instruments::classic::audio::modulation::resync_offset(
-	    config, {.last_tick = lastInternalTickDone,
-		         .frames_since_tick = timeSinceLastTick,
-		         .frames_per_tick = playbackHandler.getTimePerInternalTick()});
-	if (offset != deluge::dsp::UQ<32>{}) {
-		lfo.advance_phase(offset);
-	}
+	lfo.resync(config.shape, kind,
+	           deluge::instruments::classic::audio::modulation::resync_offset(
+	               config, {.last_tick = lastInternalTickDone,
+				            .frames_since_tick = timeSinceLastTick,
+				            .frames_per_tick = playbackHandler.getTimePerInternalTick()}));
 }
 
 // ------------------------------------

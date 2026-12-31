@@ -110,13 +110,11 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 	}
 
 	// Setup and render local LFO
-	lfo2_.set_local_initial_phase(config.lfos[instruments::classic::types::kLfo2]);
 	// The source values are Q31 words
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
-	    lfo2_.render(0, config.lfos[instruments::classic::types::kLfo2], dsp::UQ<32>{}, *noise_).raw();
-	lfo4_.set_local_initial_phase(config.lfos[instruments::classic::types::kLfo4]);
+	    lfo2_.note_on(config.lfos[instruments::classic::types::kLfo2].shape, *noise_).raw();
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
-	    lfo4_.render(0, config.lfos[instruments::classic::types::kLfo4], dsp::UQ<32>{}, *noise_).raw();
+	    lfo4_.note_on(config.lfos[instruments::classic::types::kLfo4].shape, *noise_).raw();
 
 	// Setup some sources which won't change for the duration of this note
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Velocity)] =
@@ -606,9 +604,11 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 		// The source values are Q31 words
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
 		    lfo2_
-		        .render(num_samples, config.lfos[instruments::classic::types::kLfo2],
-				        get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo2],
-				                                      params::LOCAL_LFO_LOCAL_FREQ_1, cfg.lfo2_synced_phase_increment),
+		        .render({.samples = static_cast<uint32_t>(num_samples),
+				         .shape = config.lfos[instruments::classic::types::kLfo2].shape,
+				         .increment = get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo2],
+				                                                    params::LOCAL_LFO_LOCAL_FREQ_1,
+				                                                    cfg.lfo2_synced_phase_increment)},
 				        *noise_)
 		        .raw();
 		const auto any_change = static_cast<uint32_t>(
@@ -625,9 +625,11 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 		// The source values are Q31 words
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
 		    lfo4_
-		        .render(num_samples, config.lfos[instruments::classic::types::kLfo4],
-				        get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo4],
-				                                      params::LOCAL_LFO_LOCAL_FREQ_2, cfg.lfo4_synced_phase_increment),
+		        .render({.samples = static_cast<uint32_t>(num_samples),
+				         .shape = config.lfos[instruments::classic::types::kLfo4].shape,
+				         .increment = get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo4],
+				                                                    params::LOCAL_LFO_LOCAL_FREQ_2,
+				                                                    cfg.lfo4_synced_phase_increment)},
 				        *noise_)
 		        .raw();
 		const auto any_change = static_cast<uint32_t>(
