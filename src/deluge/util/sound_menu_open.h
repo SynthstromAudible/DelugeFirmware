@@ -27,14 +27,21 @@ class ParamManagerForTimeline;
 /// @file
 /// @brief "Is the sound menu open?", asked by the views, the keyboard screen and the automation display of the menu
 ///        that runs on the guest (`app/guest.h`). The answers are the guest's own:
-///        `ports/shell_guest_services.cpp`, except the published owner and params (`ports/browser_host.cpp`) and the
-///        shortcut press (`ports/menu_entry.cpp`).
+///        `ports/shell_guest_services.cpp`, except the published owner and params (`util/sound_menu_target.cpp`, in
+///        SRAM for the audio tier's reads) and the shortcut press (`ports/menu_entry.cpp`).
 
 namespace deluge::gui::ui {
 
 /// @brief Whether the menu is the guest's frontmost scene, the guest is the current UI, and the menu's root is
 ///        not the settings.
 bool soundMenuOpen();
+
+/// @brief [interaction] Publish what the sound menu edits, for the readers below (`publishMenuTarget`'s store).
+/// @param owner  The owner it edits.
+/// @param params Its params, for building a ModelStack only.
+/// @param key    The owner, with the clip whose override it is; none when it edits no owner with an address.
+void publishSoundMenuTarget(const deluge::model::LaneOwner& owner, ParamManagerForTimeline* params,
+                            const std::optional<deluge::project::OwnerKey>& key);
 
 /// @brief The owner the sound menu edits, as the menu last published it (`publishMenuTarget`). Read only while
 ///        `soundMenuOpen()`. Safe on the audio tier.

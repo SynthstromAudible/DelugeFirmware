@@ -210,6 +210,26 @@ std::tuple<bool, uint32_t> launch_wants_recording(spec::SongFixture& f) {
 	return {wants, deluge::render_row_read_faults() - faults};
 }
 
+/// @brief Steps open for the scope, as on a view (the rig has none), and the UI's step decisions as they were after.
+class StepsAllowed {
+public:
+	StepsAllowed() : saved_{actionLogger.steps_allowed()}, gates_{actionLogger.step_gates()} {
+		actionLogger.deleteAllLogs(); // from no history, which no earlier leg's failed record broke
+		actionLogger.set_steps_allowed(true);
+	}
+	StepsAllowed(const StepsAllowed&) = delete;
+	StepsAllowed& operator=(const StepsAllowed&) = delete;
+	~StepsAllowed() {
+		actionLogger.deleteAllLogs();
+		actionLogger.set_step_gates(gates_);
+		actionLogger.set_steps_allowed(saved_);
+	}
+
+private:
+	bool saved_;
+	std::optional<ActionLogger::StepGates> gates_;
+};
+
 /// Whether @p row's player sounds a note, read held: the render may be rewriting it, and the observation it leaves
 /// for an unheld reader lags until its next block.
 bool sounding_held(InstrumentClip& clip, const NoteRow& row) {
@@ -809,6 +829,124 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		    .to_equal(std::tuple{0, 1, false, 0u});
 	});
 
+	it("ends the note a kit row sounds on its drum when the row is muted while its clip plays", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 24, 96);
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		static_cast<void>(notes_sent(36)); // its note-on
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		const NotesSent sent = notes_sent(36);
+		const bool sounding = sounding_held(*f.clip, f.clip->noteRows[0]);
+		expect(std::tuple{sent.ons, sent.offs, sounding, deluge::players::rowPlayWritesUnheld() - unheld})
+		    .to_equal(std::tuple{0, 1, false, 0u});
+	});
+
+	it("ends a sound drum row's note when the row is muted while its clip plays, its player written held", ${
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		deluge::edits::settingFor(*drum, "osc1/type", Value::make_text("saw"));
+		add_note(f.clip->noteRows[0], 24, 96);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		const bool before = sounding_held(*f.clip, f.clip->noteRows[0]);
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		const bool after = sounding_held(*f.clip, f.clip->noteRows[0]);
+		expect(std::tuple{before, after, deluge::players::rowPlayWritesUnheld() - unheld})
+		    .to_equal(std::tuple{true, false, 0u});
+	});
+
+	it("late-starts the note under the play position at a kit row's unmute, on its drum", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+			f.clip->noteRows[0].setMuted(true);
+		}
+		add_note(f.clip->noteRows[0], 38, 96); // begun two ticks before the unmute: within the lateness a note may start
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		expect(note_ons_sent(36)).to_equal(1);
+	});
+
+	it("ends the note a row sounds when the undo of its unmute mutes it again while its clip plays", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 96);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			row->setMuted(true);
+		}
+		settled(f);
+		const StepsAllowed steps;
+		const Playing playing{f};
+		play_until(20);
+		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song); // unmuted before its note, in a step
+		static_cast<void>(end_pass(f));                          // the render takes the unmute: the note plays
+		play_until(40);
+		const int32_t ons = notes_sent(60).ons;
+		actionLogger.set_step_gates(std::nullopt); // the UI's decisions, sent again since the step: none here
+		const bool reverted = actionLogger.revert(BEFORE);
+		const NotesSent sent = notes_sent(60);
+		const bool muted = f.clip->getNoteRowForYNote(60)->muted();
+		expect(std::tuple{ons, reverted, sent.ons, sent.offs, muted}).to_equal(std::tuple{1, true, 0, 1, true});
+	});
+
+	it("ends a note the render starts from a row's record from before its mute, at the take that mutes the row", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 12);
+		add_note(*row, 48, 96); // long: the take must end it, not its own end
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
+		play_until(50); // the pass not yet ended: the render plays the record from before the mute, its note at 48
+		static_cast<void>(end_pass(f));
+		play_until(50 + 24); // well before the note's own end at 144
+		const NotesSent sent = notes_sent(60);
+		expect(std::tuple{sent.ons, sent.offs}).to_equal(std::tuple{2, 2});
+	});
+
+	it("ends a note the render starts from a kit row's record from before its mute, at the take that mutes the row", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 24, 12);
+		add_note(f.clip->noteRows[0], 48, 96); // long: the take must end it, not its own end
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		play_until(50); // the pass not yet ended: the render plays the record from before the mute, its note at 48
+		static_cast<void>(end_pass(f));
+		play_until(50 + 24); // well before the note's own end at 144
+		const NotesSent sent = notes_sent(36);
+		expect(std::tuple{sent.ons, sent.offs}).to_equal(std::tuple{2, 2});
+	});
+
 	it("times one row-player hold for a held stop inside an outer hold", ${
 		spec::SongFixture f = spec::make_midi_song();
 		NoteRow* row = row_of(f, *f.clip, 60);
@@ -1115,6 +1253,32 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t ignored = deluge::players::row_ignore_note_ons_before(*f.clip, *row);
 		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
 		expect(std::tuple{ignored, writes_unheld}).to_equal(std::tuple{static_cast<uint32_t>(3 * grid + 1), 0u});
+	});
+
+	it("leaves a note recorded onto a muted row to its pad's release, the row's player never sounding it", ${
+		// The held note is the instrument's, not the render's: no take ends it, before the mute fix or after
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(384);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 300);
+		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
+		settled(f);
+		const RecordingLive recording{f, 5};
+		const int32_t grid = recording.grid();
+		const Playing playing{f};
+		const RecordingLive::Recording recorded = RecordingLive::record();
+		play_until(2 * grid);
+		live_note(f, 60, true);
+		static_cast<void>(end_pass(f));
+		play_until(4 * grid);
+		static_cast<void>(end_pass(f));
+		play_until(6 * grid); // the pad still held
+		const NotesSent sent = notes_sent(60);
+		const auto notes = static_cast<int32_t>(std::ssize(row->notes()));
+		const bool sounding = sounding_held(*f.clip, *row);
+		const bool muted = row->muted();
+		live_note(f, 60, false);
+		expect(std::tuple{sent.ons, sent.offs, notes, sounding, muted}).to_equal(std::tuple{1, 0, 2, false, true});
 	});
 
 	it("knows a publishing gone with its song from one that lives", _ {

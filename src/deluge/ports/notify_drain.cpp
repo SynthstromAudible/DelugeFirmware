@@ -7,6 +7,7 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
+#include "io/midi/midi_follow.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -36,6 +37,10 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 		        || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation))) {
 			deluge::model::row_colours_changed(deluge::gui::ui::device_colours_follow_clip());
 		}
+	}
+	// A clip became its output's active one as the song played: MIDI follow's controller takes its values.
+	if (d.has(Dirty::FollowFeedback)) {
+		deluge::midi::follow::send_feedback();
 	}
 	// The clip view peeks fill notes while fill is held.
 	if (d.has(Dirty::FillMode) && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
