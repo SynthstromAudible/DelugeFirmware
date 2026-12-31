@@ -573,6 +573,14 @@ areas = ["platform"]
 run = ["python3", "-m", "unittest", "test_compare"]
 
 [[harness]]
+name = "dsp-diff-selftest"
+template = "unittest"
+path = "tests/component/dsp-diff"
+gates = "dsp-diff's comparison: an output that differs, or that one tree lacks, is a difference, and each tree's ctests run holding its build lock shared"
+areas = ["dsp"]
+run = ["python3", "-m", "unittest", "test_compare"]
+
+[[harness]]
 name = "corpus-guard"
 path = "."
 level = "integration"
@@ -3198,6 +3206,7 @@ paths = ["CMakeLists.txt", "src/CMakeLists.txt", "src/deluge/CMakeLists.txt", "C
          "rust-toolchain.toml", "cmake/**", ".cargo/**", ".config/**", "toolchain/**", "lib/**", "third_party/**",
          "Makefile",
          "scripts/toolchain/**", "scripts/cmake/**", "scripts/tasks/task-test.py", "scripts/tasks/harness_registry.py",
-         "scripts/tasks/test_builds.py", "scripts/tasks/test_selection.py", "tests/registry.toml",
+         "scripts/tasks/test_builds.py", "scripts/tasks/configure_tree.py", "scripts/tasks/build_closure.py",
+         "scripts/tasks/test_selection.py", "tests/registry.toml",
          "tests/reach.toml",
          "tests/support/cmake/**", "src/deluge/sdram_sources.txt"]
