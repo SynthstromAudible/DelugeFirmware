@@ -353,7 +353,8 @@ def _steps(
     ]
     if junit_dir is not None:
         run += ["--output-junit", str(junit_dir / f"{h.name}.xml")]
-    steps.append(("run", tree_hold(tree, run + passthrough)))
+    # The tree is held though a fresh one does not exist yet: the configure step before the run makes it.
+    steps.append(("run", tree_hold(tree, run + passthrough, planned=True)))
     return steps
 
 
@@ -1409,10 +1410,11 @@ def cmd_update_readme(root: Path, entries: list[hr.Harness]) -> int:
 
 
 def coverage_objects(root: Path):
-    """The coverage host-app tree's objects (reach.read_objects), read from its deps log and .ddi files holding the tree
-    shared, so no build rewrites them under the read."""
+    """The coverage host-app tree's objects (reach.read_objects), read from its deps log and .ddi files holding the
+    tree's lock, so no build rewrites them under the read. Exclusively: `ninja -t deps` may recompact the deps log, a
+    write."""
     tree = root / tb.COVERAGE_TREE
-    with tb.holding(tree, fcntl.LOCK_SH):
+    with tb.holding(tree, fcntl.LOCK_EX):
         deps = subprocess.run(
             ["ninja", "-C", str(tree), "-t", "deps"],
             capture_output=True,

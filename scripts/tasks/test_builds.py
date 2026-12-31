@@ -138,10 +138,11 @@ def tree_build(tree: Path, argv: list[str]) -> list[str]:
     return ["flock", "-o", str(tree / TREE_BUILD_LOCK), *argv]
 
 
-def tree_hold(tree: Path, argv: list[str]) -> list[str]:
+def tree_hold(tree: Path, argv: list[str], planned: bool = False) -> list[str]:
     """`argv`, which reads what `tree` built, holding the tree's build lock shared: it waits for a build in progress and
-    keeps builds off while it runs, beside any other reader (none where can_lock says no)."""
-    if not can_lock(tree):
+    keeps builds off while it runs, beside any other reader (none where can_lock says no). `planned`: an earlier step
+    of the same plan makes the tree (configure_tree.py), so it is held though it does not exist yet."""
+    if shutil.which("flock") is None or not (planned or tree.is_dir()):
         return argv
     return ["flock", "-s", "-o", str(tree / TREE_BUILD_LOCK), *argv]
 

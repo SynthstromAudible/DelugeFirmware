@@ -1445,15 +1445,15 @@ class BuildsTest(unittest.TestCase):
             ("golden-vt-render-cov", tb.COVERAGE_TREE),
         ]:
             (root / tree).mkdir(parents=True)
-            (step,) = known[name].steps(root)
+            with mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"):
+                (step,) = known[name].steps(root)
             with self.subTest(name):
                 self.assertEqual(step.env["DELUGE_HOSTAPP_BUILD_DIR"], str(root / tree))
-                if tb.shutil.which("flock"):
-                    self.assertEqual(
-                        step.argv[:4],
-                        ["flock", "-s", "-o", str(root / tree / tb.TREE_BUILD_LOCK)],
-                    )
-                    self.assertEqual(step.argv[4], "cargo")
+                self.assertEqual(
+                    step.argv[:4],
+                    ["flock", "-s", "-o", str(root / tree / tb.TREE_BUILD_LOCK)],
+                )
+                self.assertEqual(step.argv[4], "cargo")
 
 
 class ScenarioGateTest(unittest.TestCase):
@@ -2290,11 +2290,12 @@ class CtestStepsTest(unittest.TestCase):
 
 
 def ctest_entry(root: Path, configured: bool = True) -> hr.Harness:
-    """A ctest entry building the tree build/x from x under `root`, configured from there when `configured`."""
+    """A ctest entry building the tree build/x from x under `root`, configured from there when `configured` (else the
+    tree does not exist yet: a fresh checkout's)."""
     h = dataclasses.replace(entry("u"), runner="ctest", source="x", tree="build/x")
     (root / "x").mkdir(exist_ok=True)
-    (root / "build/x").mkdir(parents=True, exist_ok=True)
     if configured:
+        (root / "build/x").mkdir(parents=True, exist_ok=True)
         (root / "build/x/CMakeCache.txt").write_text(
             f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'x'}\n"
             f"CMAKE_CXX_COMPILER:FILEPATH={sys.executable}\n"
@@ -2379,6 +2380,16 @@ class TreeLockTest(unittest.TestCase):
         )
         self.assertEqual(steps["run"][:5], [*self.held(tree), "ctest"])
 
+    def test_a_fresh_ctest_gate_runs_holding_the_tree_its_configure_makes(self):
+        # Every step is planned before the first runs: the tree does not exist yet, but configure_tree.py makes it.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        h = ctest_entry(root, configured=False)
+        tree = root / "build/x"
+        self.assertFalse(tree.exists())
+        with mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"):
+            steps = dict(tt._steps(root, h, [], None, {"CXX": sys.executable}))
+        self.assertEqual(steps["run"][:5], [*self.held(tree), "ctest"])
+
     def test_the_real_ctest_gates_run_holding_their_trees_shared(self):
         for h in hr.load_registry(self.ROOT):
             if h.runner == "ctest":
@@ -2429,7 +2440,8 @@ class TreeLockTest(unittest.TestCase):
             self.assertEqual(tb.tree_build(root / "absent", ["true"]), ["true"])
             self.assertEqual(tb.tree_hold(root, ["true"])[:2], ["flock", "-s"])
 
-    def test_record_reach_reads_the_coverage_tree_holding_it_shared(self):
+    def test_record_reach_reads_the_coverage_tree_holding_it(self):
+        # `ninja -t deps` may recompact the deps log, rewriting it: a build.
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         tree = root / tb.COVERAGE_TREE
         tree.mkdir(parents=True)
@@ -2439,12 +2451,10 @@ class TreeLockTest(unittest.TestCase):
         def held():
             with lock.open("a") as probe:
                 try:
-                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    return "free"
+                    fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    return "shared or free"
                 except BlockingIOError:
-                    pass
-                fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
-                return "shared"
+                    return "held"
 
         def run(argv, **_):
             seen.append((argv[-2:], held()))
@@ -2459,7 +2469,7 @@ class TreeLockTest(unittest.TestCase):
             mock.patch.object(tt.reach, "read_objects", side_effect=read_objects),
         ):
             self.assertEqual(tt.coverage_objects(root), ["objects"])
-        self.assertEqual(seen, [(["-t", "deps"], "shared"), ("read", "shared")])
+        self.assertEqual(seen, [(["-t", "deps"], "held"), ("read", "held")])
 
     def test_dbt_sim_builds_the_emulator_holding_the_host_app_tree_shared(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -2554,9 +2564,10 @@ class TreeLockTest(unittest.TestCase):
 
 
 class CorpusScriptLockTest(unittest.TestCase):
-    """The corpus gates' scripts build their driver in the host test tree and run it in one exclusive hold of its build
-    lock: giving it up to take it shared would let a build in between (flock converts by unlocking first). The build
-    gets no copy of the lock's descriptor, so nothing it leaves running holds the tree."""
+    """The corpus gates' scripts build their driver in the host test tree holding its build lock and copy it out under
+    the same hold, then let the lock go and run the copy: a corpus run takes minutes, and no build or reader of the tree
+    waits for it, while no build can relink the program it runs. The build gets no copy of the lock's descriptor, so
+    nothing it leaves running holds the tree."""
 
     ROOT = Path(__file__).resolve().parents[2]
     SCRIPTS: ClassVar[dict[str, str]] = {
@@ -2564,22 +2575,21 @@ class CorpusScriptLockTest(unittest.TestCase):
         "tests/unit/project/equality/run_corpus.sh": "unit/project/equality/Debug/model_equality",
     }
 
-    def test_each_builds_and_runs_in_one_exclusive_hold(self):
-        for script, program in self.SCRIPTS.items():
+    def test_each_checks_its_tree_and_builds_holding_the_lock(self):
+        for script in self.SCRIPTS:
             text = (self.ROOT / script).read_text()
             take = text.index("flock 9")
             self.assertIn('exec 9>>"$tree/.build.lock"', text, script)
             self.assertNotIn("flock -s", text, script)
+            # The tree's configure is read under the lock, where no clear can take it away after.
+            self.assertLess(take, text.index('"$tree/build.ninja"'), script)
             build = text.index('cmake --build "$tree"')
             self.assertLess(take, build, script)
             self.assertRegex(text[build:].splitlines()[0], r"9>&-", script)
-            run = text.index(f'exec "$tree/{program}"')
-            self.assertLess(build, run, script)
-            self.assertNotIn("9>&-", text[run:].splitlines()[0], script)
 
     @unittest.skipUnless(tb.shutil.which("flock"), "needs flock")
-    def test_the_driver_runs_with_the_lock_held_exclusively(self):
-        # Each script run against a fake tree: a cmake on PATH that builds nothing and a driver that probes the lock.
+    def test_the_driver_is_built_holding_the_lock_and_its_copy_runs_without_it(self):
+        # Each script run against a fake tree: a cmake on PATH and a driver, each probing the lock.
         for script, program in self.SCRIPTS.items():
             with self.subTest(script):
                 scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -2594,24 +2604,28 @@ class CorpusScriptLockTest(unittest.TestCase):
                 tree.mkdir(parents=True)
                 (tree / "build.ninja").touch()
                 lock = tree / tb.TREE_BUILD_LOCK
-                probe = tree / program
-                probe.parent.mkdir(parents=True)
-                marker = scratch / "held"
-                probe.write_text(
-                    f"#!{sys.executable}\n"
-                    "import fcntl\n"
-                    f"f = open({str(lock)!r})\n"
-                    "try:\n"
-                    "    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)\n"
-                    "    held = 'free'\n"
-                    "except BlockingIOError:\n"
-                    "    held = 'held'\n"
-                    f"open({str(marker)!r}, 'w').write(held)\n"
-                )
-                probe.chmod(0o755)
+
+                def probe(marker: Path, lock: Path = lock) -> str:
+                    # Writes whether the lock was held exclusively, and the path of the program that ran.
+                    return (
+                        f"#!{sys.executable}\n"
+                        "import fcntl, sys\n"
+                        f"f = open({str(lock)!r})\n"
+                        "try:\n"
+                        "    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)\n"
+                        "    held = 'free'\n"
+                        "except BlockingIOError:\n"
+                        "    held = 'held'\n"
+                        f"open({str(marker)!r}, 'w').write(held + ' ' + sys.argv[0])\n"
+                    )
+
+                program_path = tree / program
+                program_path.parent.mkdir(parents=True)
+                program_path.write_text(probe(scratch / "ran"))
+                program_path.chmod(0o755)
                 bin_dir = scratch / "bin"
                 bin_dir.mkdir()
-                (bin_dir / "cmake").write_text("#!/bin/sh\nexit 0\n")
+                (bin_dir / "cmake").write_text(probe(scratch / "built"))
                 (bin_dir / "cmake").chmod(0o755)
                 env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
                 env.pop("DELUGE_LEGACY_CORPUS", None)
@@ -2623,7 +2637,13 @@ class CorpusScriptLockTest(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(marker.read_text(), "held")
+                self.assertEqual((scratch / "built").read_text().split()[0], "held")
+                held, ran = (scratch / "ran").read_text().split()
+                self.assertEqual(held, "free")
+                self.assertNotEqual(Path(ran).parent, program_path.parent)
+                self.assertEqual(Path(ran).name, program_path.name)
+                # The copy's directory goes with the run.
+                self.assertFalse(Path(ran).exists())
 
 
 class ConfigureTreeTest(unittest.TestCase):

@@ -12,9 +12,12 @@ Gate schema-lock-selftest:
 """
 
 import copy
+import fcntl
 import pathlib
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -109,31 +112,40 @@ class Judge(unittest.TestCase):
 
 
 class DumpTest(unittest.TestCase):
-    def test_the_tool_builds_and_runs_in_one_exclusive_hold_of_the_tree_s_lock(self):
-        # Giving the lock up to take it shared would let a build in between (flock converts by unlocking first).
-        held = []
+    def test_the_tool_is_built_holding_the_tree_s_lock_and_its_copy_runs_without_it(
+        self,
+    ):
+        # Built and copied out under one hold, so no build relinks what runs; run without it, so nothing waits on it.
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        tool = tree / "unit" / "schema_lock"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("tool")
+        lock = tree / ".build.lock"
         events = []
 
-        def flock(_, operation):
-            held.append(operation)
+        def held() -> str:
+            with lock.open("a") as probe:
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    return "free"
+                except BlockingIOError:
+                    return "held"
 
         def run(argv, **_):
-            events.append((argv[0], list(held)))
+            events.append((argv[0], held()))
             return mock.Mock(stdout='{"records": []}')
 
         with (
-            mock.patch.object(csl.fcntl, "flock", side_effect=flock),
+            mock.patch.object(csl, "TREE", tree),
+            mock.patch.object(csl, "TOOL", tool),
             mock.patch.object(csl.subprocess, "run", side_effect=run),
-            mock.patch("builtins.open", mock.mock_open()),
         ):
             self.assertEqual(csl.dump(), {"records": []})
-        self.assertEqual(
-            events,
-            [
-                ("cmake", [csl.fcntl.LOCK_EX]),
-                (str(csl.TOOL), [csl.fcntl.LOCK_EX]),
-            ],
-        )
+        (build, built), (ran, during) = events
+        self.assertEqual((build, built), ("cmake", "held"))
+        self.assertEqual(during, "free")
+        self.assertNotEqual(Path(ran), tool)
+        self.assertEqual(Path(ran).name, tool.name)
 
 
 if __name__ == "__main__":

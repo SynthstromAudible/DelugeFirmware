@@ -422,16 +422,18 @@ runner.
 The gates run side by side, and several build and read one C++ tree, so each tree has a lock, `<tree>/.build.lock`
 (`test_builds.py`'s `tree_build` and `tree_hold`):
 
-- Whatever builds in a tree holds it exclusively: a configure, a build, the hooks' module builds. A link deletes an
+- Whatever builds in a tree holds it exclusively: a configure, a build, the hooks' module builds, and
+  `--record-reach`'s read of the coverage tree's deps (`ninja -t deps` may recompact the log). A link deletes an
   archive before it writes it again, and two ninja processes appending to one tree's deps log corrupt it, after which
   every build of the tree reruns everything recorded since.
 - Whatever reads what a tree built holds it shared: a ctest gate's run, a cargo test whose build scripts link the
   tree's archives (`DELUGE_CPP_TREE`), a `golden_vt_render` build and `./dbt sim`'s emulator build (their build
-  scripts archive a host-app tree's objects), `--record-reach`'s read of the coverage tree's deps, and the scripts that
-  run a tree's programs. Readers run side by side; a build waits for them, and they wait for a build. A tree that does
+  scripts archive a host-app tree's objects), and the scripts that run a tree's programs. Readers run side by side; a build waits for them, and they wait for a build. A tree that does
   not exist is not held: the command's own error says what is missing.
-- A script that builds a program and runs it (the corpus scripts, the schema lock) holds the tree exclusively through
-  both: flock gives up a lock before taking it shared, which would let a build in between.
+- A script that builds a program and runs it for minutes (the corpus scripts, the schema lock) builds it and copies
+  it out of the tree in one exclusive hold, then runs the copy without the lock: no build can relink what runs, and
+  no build or reader waits for the run. A ctest gate's run is held shared from its plan, though a fresh tree does not
+  exist until the configure step before it makes it.
 - Every product's and ctest gate's build goes through `configure_tree.py`, which configures the tree when it needs it
   and builds it in one hold, so no reader starts on a tree configured but not built. Whether the tree needs
   configuring is decided under that hold, as is the compiler it is checked against (a toolchain tree's own), since a

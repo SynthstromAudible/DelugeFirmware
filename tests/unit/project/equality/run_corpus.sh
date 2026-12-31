@@ -9,19 +9,23 @@
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 tree="$repo/build/test-host"
+# The gates run side by side and build and read the one host tree: the driver is built and copied out in one exclusive
+# hold of the tree's build lock, as dbt's builds hold it (scripts/tasks/test_builds.py; no flock: macOS, unlocked),
+# and the copy runs without the lock, so no build relinks what runs and nothing waits for the corpus. The lock's
+# descriptor is closed in the build, so nothing it leaves running (a compiler cache's server) keeps the tree locked.
+if [[ -d "$tree" ]] && command -v flock >/dev/null; then
+    exec 9>>"$tree/.build.lock"
+    flock 9
+fi
 if [[ ! -f "$tree/build.ninja" ]]; then
     echo "model-equality-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-# The gates run side by side and build and read the one host tree: the build and the run are one exclusive hold of the
-# tree's build lock, as dbt's builds hold it (scripts/tasks/test_builds.py; no flock: macOS, unlocked), so no build
-# relinks the driver under its run. The lock's descriptor is closed in the build, so nothing it leaves running (a
-# compiler cache's server) keeps the tree locked; the driver inherits it and holds the lock until it exits.
-if command -v flock >/dev/null; then
-    exec 9>>"$tree/.build.lock"
-    flock 9
-fi
 cmake --build "$tree" --target model_equality --config Debug >/dev/null 9>&-
+scratch="$(mktemp -d)"
+trap 'rm -r -- "$scratch"' EXIT
+cp "$tree/unit/project/equality/Debug/model_equality" "$scratch/"
+exec 9>&-
 # The corpus as tests/integration/corpus/driver.py chooses it: its path, then where it came from.
 { read -r corpus; read -r source; } < <(python3 "$repo/tests/integration/corpus/driver.py" corpus)
 if [[ -z "$corpus" ]]; then
@@ -29,4 +33,4 @@ if [[ -z "$corpus" ]]; then
     exit 77
 fi
 echo "CORPUS $corpus ($source)"
-exec "$tree/unit/project/equality/Debug/model_equality" "$corpus"
+"$scratch/model_equality" "$corpus"
