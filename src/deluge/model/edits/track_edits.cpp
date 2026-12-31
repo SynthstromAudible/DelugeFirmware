@@ -102,10 +102,9 @@ std::expected<Inverse, Error> MoveTrack::apply(Context& ctx) {
 	if (place < 0 || place >= std::ssize(tracks)) {
 		return Inverse{}; // at the end of the order: nothing moves
 	}
-	model::RecordOperation operation{ctx.song}; // the list follows the order inside this Edit's frame
+	model::RecordOperation operation{ctx.song}; // its end makes the list follow the order, inside this Edit's frame
 	topology.move_track(track_, static_cast<std::size_t>(place),
 	                    deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
-	model::reconcile_tracks(ctx.song);
 	return Inverse{};
 }
 

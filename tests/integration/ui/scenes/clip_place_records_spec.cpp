@@ -3,6 +3,8 @@
 // changes the runtime lists itself records the change into the step that is open.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
@@ -14,6 +16,7 @@
 #include "model/edits/record_pairs.h"
 #include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/track_edits.h"
 #include "model/edits/write_recorder.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
@@ -126,6 +129,21 @@ describe clip_place_records("clip place records", ${
 		expect(f.song->live.clip_stage.clone_sources.empty()).to_be_true();
 		expect(f.song->live.clip_stage.moved.empty()).to_be_true();
 		expect(ids_of(f.song->project.clip_places.session())).to_equal(ids_of(f.song->live.clips.session_clips));
+	});
+
+	it("follows a track move once", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SECOND");
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		const TrackId first = f.song->project.topology.tracks().front().id;
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::MoveTrack move{first, 1};
+		const uint32_t runs = f.song->live.track_list.runs;
+		expect(deluge::edits::apply(ctx, move, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(std::pair{f.song->live.track_list.runs - runs, f.song->project.topology.tracks().back().id})
+		    .to_equal(std::pair{uint32_t{1}, first});
+		actionLogger.deleteAllLogs();
 	});
 });
 // clang-format on
