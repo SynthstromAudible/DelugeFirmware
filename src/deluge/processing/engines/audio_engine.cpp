@@ -323,6 +323,25 @@ InputMonitoringMode inputMonitoringMode = InputMonitoringMode::SMART;
 bool routineBeenCalled;
 uint8_t numHopsEndedThisRoutineCall;
 
+// Writing a repitched cache costs a few times what linear interpolation does, but only once. After that the sample is
+// cheaper to play than either. So under load, just a few at a time get written.
+// Tuned on glitchy 2. 8 at once takes it very close to underrunning so backed off to 4
+constexpr uint8_t kMaxCacheWritesUnderLoad = 4;
+uint8_t numCacheWritesThisRender = 0;
+uint8_t numCacheWritesLastRender = 0;
+
+bool mayStartCacheWriteUnderLoad() {
+	return std::max(numCacheWritesThisRender, numCacheWritesLastRender) < kMaxCacheWritesUnderLoad;
+}
+
+bool claimCacheWriteUnderLoad() {
+	if (numCacheWritesThisRender >= kMaxCacheWritesUnderLoad) {
+		return false;
+	}
+	numCacheWritesThisRender++;
+	return true;
+}
+
 LiveInputBuffer* liveInputBuffers[3];
 
 // For debugging
@@ -1176,6 +1195,8 @@ void renderAudio(size_t numSamples) {
 		sizeLastSideChainHit = sideChainHitPending;
 	}
 
+	numCacheWritesLastRender = numCacheWritesThisRender;
+	numCacheWritesThisRender = 0;
 	numHopsEndedThisRoutineCall = 0;
 	usbInputsMonitoredByTrack = 0;
 	// Multitrack USB's track buses, and the reverb send's routing to them - except while exporting stems in real time,
@@ -1217,6 +1238,8 @@ void renderAudioForStemExport(size_t numSamples) {
 		sizeLastSideChainHit = sideChainHitPending;
 	}
 
+	numCacheWritesLastRender = numCacheWritesThisRender;
+	numCacheWritesThisRender = 0;
 	numHopsEndedThisRoutineCall = 0;
 	usbInputsMonitoredByTrack = 0;
 	usb_audio::startRender(false); // Every track goes in the stems, and the reverb

@@ -1099,7 +1099,7 @@ Error GlobalEffectable::readTagFromFile(Deserializer& reader, char const* tagNam
 	}
 
 	else if (!strcmp(tagName, "modFXType")) {
-		modFXType_ = stringToFXType(reader.readTagOrAttributeValue());
+		modFXType_ = readModFXType(reader);
 		reader.exitTag("modFXType");
 	}
 
@@ -1142,24 +1142,33 @@ void GlobalEffectable::compensateVolumeForResonance(ParamManagerForTimeline* par
 	}
 }
 
+std::optional<int32_t> GlobalEffectable::modFXOffParam() const {
+	// The gold knob turned right down switches the effect off - but not the trio's: each of its knobs at 0 (no
+	// movement, no spread, the broadest bands) is still the trio
+	if (modFXType_ == ModFXType::TRIO) {
+		return std::nullopt;
+	}
+	switch (currentModFXParam) {
+	case ModFXParam::DEPTH:
+		return params::UNPATCHED_MOD_FX_DEPTH;
+	case ModFXParam::FEEDBACK:
+		return params::UNPATCHED_MOD_FX_FEEDBACK;
+	case ModFXParam::OFFSET:
+		return params::UNPATCHED_MOD_FX_OFFSET;
+	default:
+		return std::nullopt;
+	}
+}
+
 ModFXType GlobalEffectable::getActiveModFXType(ParamManager* paramManager) {
 	if (modFXType_ == ModFXType::NONE) {
 		return ModFXType::NONE;
 	}
-	ModFXType modFXTypeNow = modFXType_;
-
-	// The gold knob turned right down switches the effect off - but not the trio's: each of its knobs at 0 (no
-	// movement, no spread, the broadest bands) is still the trio
-	if (modFXTypeNow != ModFXType::TRIO
-	    && ((currentModFXParam == ModFXParam::DEPTH
-	         && paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_DEPTH) == -2147483648)
-	        || (currentModFXParam == ModFXParam::FEEDBACK
-	            && paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_FEEDBACK) == -2147483648)
-	        || (currentModFXParam == ModFXParam::OFFSET
-	            && paramManager->getUnpatchedValueForRender(params::UNPATCHED_MOD_FX_OFFSET) == -2147483648))) {
-		modFXTypeNow = ModFXType::NONE;
+	const auto off = modFXOffParam();
+	if (off.has_value() && paramManager->getUnpatchedValueForRender(*off) == -2147483648) {
+		return ModFXType::NONE;
 	}
-	return modFXTypeNow;
+	return modFXType_;
 }
 
 Delay::State GlobalEffectable::createDelayWorkingState(ParamManager& paramManager, bool shouldLimitDelayFeedback,

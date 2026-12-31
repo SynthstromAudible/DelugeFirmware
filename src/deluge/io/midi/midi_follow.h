@@ -83,6 +83,9 @@ public:
 	void sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation = false);
 	/// Resolve the configured MIDI Follow feedback targets and send a learned CC value to each one.
 	void sendCCForMidiFollowFeedback(int32_t ccNumber, int32_t knobPos);
+	/// What the track on each of the Track1-16 channels is doing, for a controller which shows it. Needs a current song
+	using TrackStates = std::array<MIDIFollowTrackState, kNumMIDIFollowChannelTrackTypes>;
+	[[nodiscard]] TrackStates getTrackStates() const;
 
 	void handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounter& modelStack, Clip* clip, int32_t ccNumber,
 	                      int32_t ccValue);

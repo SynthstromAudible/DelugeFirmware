@@ -66,6 +66,7 @@ public:
 	CompParam currentCompParam;
 
 	ModFXType getModFXType() override;
+	[[nodiscard]] std::optional<int32_t> modFXOffParam() const final;
 
 protected:
 	int maxCompParam = 0;

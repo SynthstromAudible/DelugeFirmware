@@ -23,7 +23,7 @@ int32_t mul(int32_t a, int32_t b) {
 	return multiply_32x32_rshift32(a, b);
 }
 
-// Today's linear maths, as in Patcher::combineCablesLinear(): the knob step, then one cable multiplied in
+// Today's linear maths, as in combineCablesLinear() in patcher.cpp: the knob step, then one cable multiplied in
 int32_t oldKnobStep(int32_t preset, int32_t range) {
 	int64_t x = (int64_t)mul(kOne, mul(preset, range) + kOne) << 3;
 	return x > kMax ? kMax : (int32_t)x;

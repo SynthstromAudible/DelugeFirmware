@@ -17,6 +17,7 @@
 
 #include "model/voice/voice_sample.h"
 #include "definitions_cxx.hpp"
+#include "dsp/sample_reading.h"
 #include "dsp/timestretch/time_stretcher.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
@@ -100,7 +101,7 @@ void VoiceSample::considerStartingLoopCrossfade(SamplePlaybackGuide* guide, Samp
 	int32_t loopLength = (loopEndByte - loopStartByte) * guide->playDirection / bytesPerSample;
 	int32_t length = std::min(wantedLength, loopLength >> 1);
 	int32_t samplesLeft = bytesLeft / bytesPerSample;
-	if (length <= 0 || samplesLeft <= 0 || samplesLeft > length) {
+	if (length <= 0 || samplesLeft <= 0 || samplesLeft > length || length < wantedLength) {
 		return;
 	}
 
@@ -660,6 +661,20 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, int32_t* __restrict__ outpu
 		timeStretcher->olderPartReader.prefetchPlayData(prefetchBytes, playDirection);
 	}
 
+	// Under load, samples are only linearly interpolated, which mustn't get written to a cache. If it's this one's turn
+	// to write anyway, that has to be done properly.
+	auto mayWriteCache = [&]() {
+		if (interpolationBufferSize == kInterpolationMaxNumSamples) {
+			return true;
+		}
+		if (desiredInterpolationMode != InterpolationMode::SMOOTH || !AudioEngine::claimCacheWriteUnderLoad()) {
+			return false;
+		}
+		interpolationBufferSize = kInterpolationMaxNumSamples;
+		return true;
+	};
+	bool mustStopWriting = cache && writingToCache && phaseIncrement != kMaxSampleValue && !mayWriteCache();
+
 	// If there's a cache, check some stuff. Do this first, cos this can cause us to return
 	// unlikely - if there is a cache this render will be fast, if not we definitely don't want to waste time looking
 	if (cache) [[unlikely]] {
@@ -668,8 +683,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, int32_t* __restrict__ outpu
 		// described
 		if (phaseIncrement != cache->phaseIncrement || timeStretchRatio != cache->timeStretchRatio
 		    || (phaseIncrement != kMaxSampleValue
-		        && (desiredInterpolationMode != InterpolationMode::SMOOTH
-		            || (interpolationBufferSize <= 2 && writingToCache)))) {
+		        && (desiredInterpolationMode != InterpolationMode::SMOOTH || mustStopWriting))) {
 
 			bool needToAvoidClick = (!writingToCache && cache->timeStretchRatio != kMaxSampleValue);
 			SampleCache* oldCache = cache;
@@ -741,9 +755,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, int32_t* __restrict__ outpu
 					// Check that all that setting up didn't steal any of our cache to the left of where we are now - in
 					// which case we can't continue to write to it, and there's nothing else we want it for, so forget
 					// about it. Also can't continue to write if doing linear interpolation now
-					if (cache->writeBytePos < cacheBytePos
-					    || (phaseIncrement != kMaxSampleValue
-					        && interpolationBufferSize != kInterpolationMaxNumSamples)) {
+					if (cache->writeBytePos < cacheBytePos || (phaseIncrement != kMaxSampleValue && !mayWriteCache())) {
 						cache = nullptr;
 					}
 
@@ -907,7 +919,7 @@ readCachedWindow:
 			}
 
 			// If linear interpolation, no cache writing (or anything) allowed
-			if (interpolationBufferSize != kInterpolationMaxNumSamples) {
+			if (!mayWriteCache()) {
 				cache = nullptr;
 			}
 
@@ -957,11 +969,7 @@ readCachedWindow:
 		    && !cacheCluster) { // If it got stolen - but we should have already detected this above
 			FREEZE_WITH_ERROR("E157");
 		}
-		int32_t* __restrict__ readPos = (int32_t*)&cacheCluster->data[bytePosWithinCluster - 4 + kCacheByteDepth];
-
-		int32_t sampleRead[2]; // Somehow works out a tiny bit faster having it as an array
-
-		sampleRead[0] = *readPos; // Do first read up here so there's time for the processor to access the memory
+		char* readPos = &cacheCluster->data[bytePosWithinCluster - 4 + kCacheByteDepth];
 
 		int32_t bytesTilCacheClusterEnd = Cluster::size - bytePosWithinCluster;
 
@@ -994,49 +1002,21 @@ readCachedWindow:
 		}
 
 		// Ok, now we know how many samples we can read from the cache right now. Do it.
-		// Note: I tried putting this loop in another function, but it just wasn't quite as fast, even with it set to
-		// inline.
-		int32_t const* const oscBufferEndNow =
-		    outputBufferWritePos + numSamplesThisCacheRead * numChannelsInOutputBuffer;
-
-		while (true) {
-
-			int32_t existingValueL = *outputBufferWritePos;
-
-			readPos = (int32_t*)((char*)readPos + kCacheByteDepth);
-
-			if (sampleSourceNumChannels == 2) {
-				sampleRead[1] = *readPos;
-				readPos = (int32_t*)((char*)readPos + kCacheByteDepth);
-
-				// If condensing to mono, do that now
-				if (numChannelsInOutputBuffer == 1) {
-					sampleRead[0] = ((sampleRead[0] >> 1) + (sampleRead[1] >> 1));
-				}
-			}
-
-			amplitude += amplitudeIncrement;
-
-			// Mono / left channel (or stereo condensed to mono)
-			*outputBufferWritePos = multiply_accumulate_32x32_rshift32_rounded(existingValueL, sampleRead[0],
-			                                                                   amplitude); // Yup, accumulate is faster
-			outputBufferWritePos++;
-
-			// Right channel. Surprisingly, putting this as an "else" inside the above "numChannels == 2" was slightly
-			// slower
-			if (numChannelsInOutputBuffer == 2) {
-				int32_t existingValueR = *outputBufferWritePos;
-				*outputBufferWritePos =
-				    multiply_accumulate_32x32_rshift32_rounded(existingValueR, sampleRead[1], amplitude);
-				outputBufferWritePos++;
-			}
-
-			if (outputBufferWritePos == oscBufferEndNow) {
-				break;
-			}
-
-			sampleRead[0] = *readPos;
+		namespace sample_reading = deluge::dsp::sample_reading;
+		if (sampleSourceNumChannels == 1) {
+			sample_reading::readNative<kCacheByteDepth, 1, 1, false>(
+			    readPos, outputBufferWritePos, numSamplesThisCacheRead, amplitude, amplitudeIncrement);
 		}
+		else if (numChannelsInOutputBuffer == 1) {
+			sample_reading::readNative<kCacheByteDepth, 2, 1, false>(
+			    readPos, outputBufferWritePos, numSamplesThisCacheRead, amplitude, amplitudeIncrement);
+		}
+		else {
+			sample_reading::readNative<kCacheByteDepth, 2, 2, false>(
+			    readPos, outputBufferWritePos, numSamplesThisCacheRead, amplitude, amplitudeIncrement);
+		}
+		amplitude += amplitudeIncrement * numSamplesThisCacheRead;
+		outputBufferWritePos += numSamplesThisCacheRead * numChannelsInOutputBuffer;
 
 		cacheBytePos += numSamplesThisCacheRead * kCacheByteDepth * sampleSourceNumChannels;
 
@@ -2081,10 +2061,12 @@ bool VoiceSample::possiblySetUpCache(SampleControls* sampleControls, SamplePlayb
 		return true;
 	}
 
-	bool mayCreate = (sampleControls->getInterpolationBufferSize(phaseIncrement) == kInterpolationMaxNumSamples);
+	bool underLoad = (sampleControls->getInterpolationBufferSize(phaseIncrement) != kInterpolationMaxNumSamples);
+	bool mayCreate = !underLoad || AudioEngine::mayStartCacheWriteUnderLoad();
 	cache = ((Sample*)(guide->audioFileHolder->audioFile))
 	            ->getOrCreateCache((SampleHolder*)guide->audioFileHolder, phaseIncrement, timeStretchRatio,
-	                               guide->playDirection == -1, mayCreate, &writingToCache);
+	                               guide->playDirection == -1, mayCreate, loopingType != LoopType::NONE, underLoad,
+	                               &writingToCache);
 
 	if (cache) {
 		// D_PRINTLN("cache gotten");

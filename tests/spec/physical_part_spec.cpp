@@ -38,14 +38,12 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	const auto& br = b.state.resonator;
 	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
 	       && ar.modal.modes == br.modal.modes && ar.modal.previous == br.modal.previous
-	       && ar.string.write == br.string.write && ar.string.cancel == br.string.cancel
-	       && ar.string.cancel_left == br.string.cancel_left && ar.level == br.level && ar.struck == br.struck
-	       && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
-	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.scale == br.string.comb.scale
-	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
-	       && ar.stretch == br.stretch && ar.string.window == br.string.window
+	       && ar.string.write == br.string.write && ar.string.average == br.string.average && ar.level == br.level
+	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
+	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.since == br.string.comb.since
+	       && ar.string.clean == br.string.clean && ar.stretch == br.stretch && ar.string.window == br.string.window
 	       && ar.string.window_squares == br.string.window_squares && ar.string.resum == br.string.resum
-	       && ar.string.allpass == br.string.allpass && ar.string.allpass2 == br.string.allpass2 && a.line == b.line;
+	       && ar.string.allpass == br.string.allpass && a.line == b.line;
 }
 
 } // namespace
@@ -233,7 +231,7 @@ describe physical_part(
 	        "reuses static coefficients and skips modal input setup on tails", _ {
 		        engine::testing::reset_coefficient_cache_stats();
 		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(256, 32);
+		        string.bowed_at(0x1p30f).render(256, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(1u);
 		        expect(stats.string_hits).to_equal(7u);
@@ -261,14 +259,16 @@ describe physical_part(
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
 		        engine::testing::reset_coefficient_cache_stats();
-		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
-		        string.render(96, 32);
+		        // Struck, as noise would loosen it whatever its shape, and too quietly to bend
+		        Voice string{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
+		        string.render(96, 32, kQuietGain);
 		        string.setup.resonator_params.colour = 0.4f;
-		        string.render(32, 32);
-		        string.setup.resonator_params.shape = 0.7f;
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
+		        string.setup.resonator_params.shape = 0.7f;                                // its stiffness
+		        string.state.resonator.since_settled = engine::ResonatorState::kSettleNow; // due to move
+		        string.render(32, 32, kQuietGain);
 		        string.setup.increment = increment_of(110.);
-		        string.render(32, 32);
+		        string.render(32, 32, kQuietGain);
 		        auto stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.string_recomputes).to_equal(4u);
 		        expect(stats.string_hits).to_equal(2u);
@@ -292,7 +292,8 @@ describe physical_part(
 		        // The ratios only for the first block, the structure and the family: not the damping or the pitch
 		        expect(stats.modal_recurrence_recomputes).to_equal(5u);
 		        expect(stats.modal_recurrence_hits).to_equal(2u);
-		        expect(stats.modal_weight_recomputes).to_equal(7u);
+		        // The weights go by the position, not by what strikes them: the exciter's colour moves none
+		        expect(stats.modal_weight_recomputes).to_equal(6u);
 		        expect(stats.modal_ratio_recomputes).to_equal(3u);
 	        });
 
@@ -315,7 +316,7 @@ describe physical_part(
 		        engine::testing::reset_coefficient_cache_stats();
 		        // Structure -0.5 and -0.3 both hold to 0, so neither the ratios nor the recurrence are worked out again
 		        Voice drum{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, -0.5f};
-		        drum.render(32, 32);
+		        drum.bowed_at(0x1p30f).render(32, 32);
 		        drum.setup.resonator_params.shape = -0.3f;
 		        drum.render(32, 32);
 		        auto stats = engine::testing::coefficient_cache_stats();
@@ -328,7 +329,7 @@ describe physical_part(
 		        stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.modal_ratio_recomputes).to_equal(2u);
 		        const engine::ModalCoeffs fresh =
-		            engine::modal_coeffs(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, 0.f, false);
+		            engine::modal_coeffs(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, false);
 		        const std::array<float, 8> want = unpack(fresh.minus_a2);
 		        const auto& saved = drum.state.coefficients.payload.modal;
 		        for (size_t i = 0; i < 8; i++) {
@@ -549,6 +550,89 @@ describe physical_part(
 				            expect(within).to_be_true();
 			            }
 		            });
+	        });
+
+	    it(
+	        "lets a resonator's upper modes go only once they can't be heard", _ {
+		        constexpr int kBlock = 128;
+		        const auto upper_gone = [](const Voice& v) { return engine::upper_at_rest(v.state.resonator.modal); };
+		        for (const Resonator resonator :
+		             {Resonator::BAR, Resonator::BELL}) { // (a drum's last as long as its lower)
+			        for (const float damping : {0.f, 0.6f}) {
+				        Voice voice{Exciter::STRIKE, resonator, 220., damping, 0.5f};
+				        voice.render(kBlock * 16);
+				        expect(upper_gone(voice)).to_be_false();
+				        engine::ModalState before{};
+				        for (int block = 0; block < 6000 && !upper_gone(voice); block++) {
+					        before = voice.state.resonator.modal;
+					        voice.render(kBlock, kBlock);
+				        }
+				        expect(upper_gone(voice)).to_be_true();
+				        // They'd have rung on from the block before: on their own, for a quarter second
+				        for (size_t m = 0; m < 4; m++) {
+					        before.modes[m] = before.previous[m] = 0.f;
+				        }
+				        float loudest = 0.f;
+				        for (int block = 0; block < 86; block++) {
+					        alignas(16) std::array<float, engine::kMaxBlock> samples{};
+					        engine::render_modal<true, true>(kBlock, samples.data(), samples.data(), 1.f,
+					                                         voice.state.coefficients.payload.modal, before);
+					        for (int i = 0; i < kBlock; i++) {
+						        loudest = std::max(loudest, std::abs(samples[i]));
+					        }
+				        }
+				        expect(loudest).to_be_greater_than(0.f);
+				        expect(loudest).to_be_less_than(5e-5f * voice.state.resonator.level); // 86 dB under
+			        }
+		        }
+	        });
+
+	    it(
+	        "lets the average of what went into a string go only once it can't be heard", _ {
+		        constexpr int kBlock = 128;
+		        const auto gone = [](const Voice& v) {
+			        return std::ranges::all_of(v.state.resonator.string.average, [](float x) { return x == 0.f; });
+		        };
+		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
+			        for (const float damping : {0.f, 0.6f}) {
+				        Voice voice{exciter, Resonator::STRING, 220., damping, 0.3f};
+				        voice.render(kBlock);
+				        expect(gone(voice)).to_be_false();
+				        std::array<float, 4> average{};
+				        for (int block = 0; block < 2000 && !gone(voice); block++) {
+					        average = voice.state.resonator.string.average;
+					        voice.render(kBlock, kBlock);
+				        }
+				        expect(gone(voice)).to_be_true();
+				        // The string from here with nothing coming in, its average as it was and gone
+				        const engine::StringCoeffs& coeffs = voice.state.coefficients.payload.string.coeffs;
+				        const auto ring = [&](const std::array<float, 4>& with) {
+					        Voice string{voice};
+					        string.state.resonator.string.average = with;
+					        std::vector<double> out;
+					        for (int block = 0; block < 86; block++) {
+						        alignas(16) std::array<float, engine::kMaxBlock> silence{};
+						        alignas(16) std::array<int32_t, engine::kMaxBlock> samples{};
+						        engine::render_string_wide<false>(samples.data(), kBlock, kFullLevel, silence.data(),
+						                                          1.f, coeffs, coeffs, string.setup.line,
+						                                          string.state.resonator.string);
+						        for (int i = 0; i < kBlock; i++) {
+							        out.push_back(samples[i] * 0x1p-31);
+						        }
+					        }
+					        return out;
+				        };
+				        const std::vector<double> kept = ring(average);
+				        const std::vector<double> dropped = ring({});
+				        double furthest = 0.;
+				        for (size_t i = 0; i < kept.size(); i++) {
+					        furthest = std::max(furthest, std::abs(kept[i] - dropped[i]));
+				        }
+				        expect(peak(kept)).to_be_greater_than(1e-3);
+				        expect(furthest).to_be_greater_than(0.);
+				        expect(furthest).to_be_less_than(5e-5 * peak(kept)); // 86 dB under
+			        }
+		        }
 	        });
     });
 

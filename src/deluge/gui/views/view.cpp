@@ -629,7 +629,7 @@ void View::endMidiLearnPressSession(MidiLearn newThingPressed) {
 	thingPressedForMidiLearn = newThingPressed;
 
 	// Hook point for specificMidiDevice
-	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_MIDI_LEARN);
+	iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook::HOOK_ON_MIDI_LEARN);
 }
 
 void View::noteOnReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t note, int32_t velocity) {

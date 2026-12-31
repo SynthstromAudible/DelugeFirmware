@@ -28,8 +28,8 @@
 /// |               | (noise), how many steps         |                                |                             |
 /// |               | (pitched), how crackly (pulsed) |                                |                             |
 /// | Resonator m   | ratio: Mod m ratio, its pitch   | Mod m PW: its damping: it      | Mod m feedback: a string's  |
-/// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness (0 harmonic), the |
-/// |               |                                 | bottom, 0.5 s at its top       | modes' structure            |
+/// |               | as a ratio of the note's        | rings 8 s at the menu's        | stiffness, the modes'       |
+/// |               |                                 | bottom, 0.5 s at its top       | structure                   |
 /// |               |                                 | (decay_rate()); a string's     |                             |
 /// |               |                                 | darker as it's damped          |                             |
 ///
@@ -79,7 +79,12 @@ PairedSourceBlock physicalBlock(const Sound& sound) {
 		hundredths[m] =
 		    warpRatioHundredths(sound.analogWarpRatios[m], sound.modulatorTranspose[m], sound.modulatorCents[m]);
 	}
-	return blockFor({sound.sources[0].oscType, sound.sources[1].oscType}, sound.analogWarpTypes, hundredths);
+	PairedSourceBlock block =
+	    blockFor({sound.sources[0].oscType, sound.sources[1].oscType}, sound.analogWarpTypes, hundredths);
+	for (int32_t m = 0; m < kNumModulators; m++) {
+		block.warperScales[m] *= warpDetuneFactor(sound.analogWarpDetunes[m]);
+	}
+	return block;
 }
 
 bool physicalResonatorNeeded(const Sound& sound, int32_t s) {

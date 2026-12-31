@@ -66,9 +66,8 @@ inline bool VoiceNoteLocks::modulatorActive(Sound& sound, int32_t m, ParamManage
 	return modulatorActiveLocked(sound, m);
 }
 
-inline bool VoiceNoteLocks::noiseEverActive(ParamManager* paramManager) const {
-	if (paramManager->getPatchedParamSet()->params[deluge::modulation::params::LOCAL_NOISE_VOLUME].containsSomething(
-	        deluge::voice_note_locks_detail::kVolumeOff)) {
+inline bool VoiceNoteLocks::noiseEverActive(const Sound& sound, ParamManager* paramManager) const {
+	if (sound.valueEverAboveMinimum(deluge::modulation::params::LOCAL_NOISE_VOLUME, paramManager)) {
 		return true;
 	}
 	if (!hasAnyOf(kNoiseVolume)) [[likely]] {

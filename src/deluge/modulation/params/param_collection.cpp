@@ -83,7 +83,7 @@ Output* ParamCollection::getLinkedOutput(ModelStackWithThreeMainThings const* mo
 		return nullptr;
 	}
 	auto* output = static_cast<Clip*>(timeline)->output;
-	return (output != nullptr) && output->trackLink ? output : nullptr;
+	return (output != nullptr) && output->isTrackLinked() ? output : nullptr;
 }
 
 Output* ParamCollection::getLinkedOutput(ModelStackWithThreeMainThings const* modelStack,

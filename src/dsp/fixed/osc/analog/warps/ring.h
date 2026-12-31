@@ -72,7 +72,7 @@ struct RingWarp {
 	/// Renders the sine (@p state, at @p increment) over an @p n sample block straight into @p multipliers, what each
 	/// of its oscillator's output samples is multiplied by (room for n rounded up to 4): g · (1 − d) + g · d · sine,
 	/// the two amounts each ramped across the block from the depth's ends. The oscillator's own pass then reads them
-	/// (Multiplied). The sine itself is never stored. One sample late, as every unit.
+	/// (Multiplied). One sample late, as every unit.
 	/// @param per_n 1 / @p n
 	[[gnu::noinline]] static void render(const BlockParams& params, uint32_t increment, int32_t n, float per_n,
 	                                     UnitState& state, float* multipliers) {
@@ -85,9 +85,10 @@ struct RingWarp {
 		StreamedRamp dry{ends.dry, per_n};
 		StreamedRamp sine{ends.sine, per_n};
 		PlainRamp ramp;
-		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) {
-			dry.template next<V>().MultiplyAdd(samples, sine.template next<V>()).StoreTo(multipliers + i);
-		});
+		state.held = stream_unit<Core>(
+		    coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
+			    dry.template next<V>().MultiplyAdd(samples, sine.template next<V>()).StoreTo(multipliers + i);
+		    });
 	}
 };
 

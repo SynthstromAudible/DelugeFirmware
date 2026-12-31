@@ -62,15 +62,15 @@ static_assert(kStringLineSlack + 4 >= kStringLineAlign);
 ///
 /// Why it stops here: past it, the taps would read samples already written over.
 ///
-/// Why right at it is safe: lane 0's farthest tap is period + 2 back. At this period that is the slot 6 past where the
-/// string writes next. The eight-wide loop runs up to 7 samples past a block's end, so it can already have written over
-/// that slot. But that tap's weight, taps[3], is exactly 0 at a whole period. The period is clamped to this value, so
-/// here it is always whole, with no fraction past it.
+/// Why it's safe up to it: the allpass (string.h's stiff_loop()) takes at least 4 of the loop's samples, so the taps'
+/// whole period is at most 4 less than this, and lane 0's farthest tap, period + 2 back, at most 2 less. The eight-wide
+/// loop runs up to 7 samples past a block's end, so it can have written over the slots down to kStringLength − 7 back,
+/// all of them farther than that.
 inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 /// The shortest: 8.8 kHz. Four samples are worked out at once, each with its nearest tap period − 1 back. From this
 /// period up, even the last of the four reads only samples written before the four began
 inline constexpr size_t kMinStringPeriod = 5;
-/// From this period up, eight at once (string.h): 4.9 kHz and below
+/// From this period up, eight at once (string.h): 3.4 kHz and below, the allpass taking 4 samples more
 inline constexpr size_t kMinWideStringPeriod = 9;
 /// Where the comb keeps its history in the string's line, and the bounds that keep it apart from the string.
 ///
@@ -88,7 +88,10 @@ inline constexpr size_t kMinWideStringPeriod = 9;
 ///   is in sight here. part.cpp asserts the same sum from the constants themselves, beside kMaxGlideWholes.
 /// - kCombClearPeriod: after the comb stops, render_string_source() (part.cpp) holds the period to at most
 ///   kCombClearPeriod − 1 + CombState::since, and plan_glide() takes the same bound. That keeps the comb's
-///   old history out of the taps until the string has written past it.
+///   old history out of the taps until the string has written past it. The comb works in whole eights, so that history
+///   runs up to 7 samples past its last block's end, to kCombOffset + 6 ahead of where the string writes next. The
+///   bound is on the whole loop, and the allpass takes at least 4 of its samples, so the taps' whole period is at most
+///   kCombClearPeriod − 5 and their farthest, 2 more back, reads kCombOffset + 7 ahead: one clear of it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
 inline constexpr uint32_t kCombMaxPeriod = 1240;
@@ -96,7 +99,7 @@ inline constexpr uint32_t kCombClearPeriod = kStringLength - kCombOffset - 4;
 static_assert(kCombOffset + kCombMaxPeriod + 134 < kStringLength);
 static_assert(kCombOffset + kCombMaxPeriod + 8 + 134 >= kStringLength); // as long as that allows, to 8
 static_assert(kCombMaxPeriod < kCombClearPeriod);                       // so the comb's own periods are never held
-static_assert(kCombMaxPeriod / 2 <= kCombMaxDelay);                     // a strike in the middle fits
+static_assert(kCombMaxPeriod / 2 <= kCombMaxDelay);                     // a strike in the middle fits, or nearly
 static_assert(kCombMaxDelay % 4 == 0);                                  // cleared four at a time
 
 /// Modes in a modal resonator: two vectors of four
@@ -125,6 +128,66 @@ enum class Resonator : uint8_t {
 	DRUM,   ///< Eight modes: an ideal membrane's to a timpani's
 };
 
+/// An exciter's settings for a block, worked out from its params (exciter_coeffs())
+struct ExciterCoeffs {
+	Exciter type;
+	uint32_t length; ///< A strike's or pluck's length in samples
+	float step;      ///< 1 / length: how far through it each sample goes
+	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more. In bursts the test
+	/// is made once per hold, on the hold's first sample, and passes the length of the hold. 0 lets all through
+	uint32_t threshold;
+	float pole;  ///< The colour lowpass's pole (0 lets everything through)
+	float level; ///< The type's own level, so they come out about as loud as each other
+	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe). Two things
+	/// read it. A string's comb takes it as how much of the comb's dip near 0 Hz it meets (part.cpp's comb_makeup()).
+	/// The modes take it for their input weights, as how much of each mode's power their make-up counts (modal.h's
+	/// modal_input_coeffs(), through part.cpp's update_modal_coeffs())
+	float bandwidth = 0.f;
+	uint32_t increment = 0; ///< A pitched exciter's phase step per sample, UQ32: the note's
+	/// How many steps a periodic exciter cuts its period into, crossfaded between two counts (pitched.h's steps_for())
+	pitched::Steps steps{};
+	float flip = 0.f; ///< The chance a pulse has its sign flipped
+	/// Noise: how far its hold clock steps each sample, UQ32. A hold begins each time it wraps: a new value is taken
+	/// and kept until the next, or in bursts the hold is let through or not. 0 takes a new value every sample,
+	/// holding nothing
+	uint32_t hold = 0;
+	/// Noise: the most a hold's clock step may differ from hold, either way. Each hold draws its own step, so the
+	/// holds vary in length. Under 2^31, under hold, and no more than what's left between hold and 2^32. 0 holds each
+	/// for the same time
+	uint32_t hold_jitter = 0;
+	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
+	/// burst of noise, every sample ±1, and one that isn't is silent
+	bool bursts = false;
+};
+
+/// What an exciter's scaled by on its way into a resonator (part.cpp's input_gain()), and what that was worked out from
+struct InputGain {
+	uint32_t key; ///< Mixed, as KeptSettings::key is
+	float gain;   ///< 0 for not worked out yet
+};
+
+/// A sustained exciter's last settings (part.cpp's exciter_settings()), so they're only worked out again when something
+/// they come from moves. Only what its type uses of ExciterCoeffs, and one key in place of everything they come from,
+/// as a voice's two sources have to fit in a 1 KB block (physical_memory.cpp)
+struct KeptSettings {
+	uint32_t key; ///< What they were worked out from, mixed (part.cpp's mix()), the type with it
+	float pole;
+	float level;
+	float bandwidth;
+	union {
+		uint32_t threshold; ///< NOISE
+		float blend;        ///< PITCHED_NOISE: its steps'
+		float flip;         ///< PULSED
+	};
+	union {
+		uint32_t hold;   ///< NOISE
+		uint32_t coarse; ///< PITCHED_NOISE: its steps'. The fine ones follow from it
+	};
+	uint32_t hold_jitter; ///< NOISE
+	/// Its gains into its own source's resonator and into the other
+	std::array<InputGain, 2> gains;
+};
+
 /// What an exciter keeps between blocks
 struct ExciterState {
 	static constexpr uint32_t kOver = 0xFFFFFFFFu;
@@ -135,17 +198,18 @@ struct ExciterState {
 	uint32_t position;
 	/// The colour lowpass's last output
 	float lowpass;
-	/// Noise's hold clock (exciter.h's filtered()), UQ32 cycles: a hold begins each time it wraps
+	/// Noise's hold clock (exciter.h's held_noise()), UQ32 cycles: a hold begins each time it wraps
 	uint32_t hold_phase;
-	/// The noise value held since the clock last wrapped. In bursts, the last sample: 0 if its hold wasn't let through
-	float held;
-	/// The random number, Q31, drawn for the hold in progress: how far its clock's step is from the hold's own, as a
-	/// share of the most it may be (exciter.h's filtered())
-	int32_t hold_draw;
+	/// The random number the hold in progress took as it began (exciter.h's held_noise()): its sample, whether it's
+	/// let through and its clock's step all come from it
+	int32_t held;
 	/// A pitched exciter's phase, a pulse's carry and the sign flips' generator
 	pitched::PitchedState pitched;
+	KeptSettings kept;
 	/// Which of pitched::kWaveforms a periodic exciter repeats
 	uint8_t waveform;
+	bool kept_valid;  ///< kept's settings are what its key makes
+	bool kept_bursts; ///< And NOISE's ExciterCoeffs::bursts. (Here, where there's room)
 };
 
 /// What a modal resonator's modes keep between blocks
@@ -158,12 +222,10 @@ struct ModalState {
 struct CombState {
 	/// Samples the comb still has to run for after its excitation's over: its copy of the excitation comes in that
 	/// long after it
-	uint32_t left;
-	/// What the comb scales what it lets through by, for its run (part.cpp's comb_makeup())
-	float scale;
+	uint16_t left;
 	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
-	uint32_t since;
+	uint16_t since;
 	/// The comb has kept every sample of its excitation since it last cleared what came before. Unset whenever a block
 	/// goes by without the comb, so the next one starts from silence
 	bool primed;
@@ -172,9 +234,9 @@ struct CombState {
 /// What a string keeps between blocks, apart from its samples, which are in its delay line
 struct StringState {
 	uint32_t write; ///< Where the string writes next, below kStringLength
-	/// A string's excitation coming back out (string.h): this much from every sample (the line's full scale 1) ...
-	float cancel;
-	float cancel_left; ///< ... for this many samples more
+	/// The average of what's gone in lately (string.h's average_step()), a lane each for every fourth sample. It's
+	/// taken off what goes in next, or a pluck's or strike's area would stay in the loop as DC
+	std::array<float, 4> average;
 	/// How far back from write the string's line is known clean, up to kStringLength.
 	///
 	/// Every sample this near is the string's own or zeroed. Further back, the line can still hold an old note's
@@ -195,14 +257,24 @@ struct StringState {
 	/// Blocks left to move the window on before it is summed afresh, so rounding never builds up. Set to
 	/// kResumBlocks when summed, so a fresh sum comes at least every kResumBlocks + 1 blocks (part.cpp's
 	/// resum_energy()).
-	uint32_t resum;
-	/// A stiff string's allpass's state (string.h's render_string_wide()): its last input less a times its last output;
-	/// 0 while it has none
-	float allpass;
-	/// The same for its second allpass (stiff_loop(): a low string's), 0 while it has none
-	float allpass2;
+	uint16_t resum;
+	/// The last four q of its allpass (string.h's render_string_wide()), the oldest first
+	std::array<float, 4> allpass;
 	/// The string's strike-position comb's state
 	CombState comb;
+};
+
+/// What's been coming into a resonator, followed by its exciters' level (part.cpp's follow_input()), so what's struck
+/// or plucked can be told from what's bowed, whichever exciter it's from
+struct InputTrack {
+	/// Freshness as a note starts, being over 1 gives a short grace before fading out bend/stiffness
+	static constexpr float kFreshest = 1.25f;
+
+	float level; ///< The exciters' level (Excitation::level), smoothed over 25 ms or so
+	float most;  ///< The loudest that's been since it last started afresh, fading over a second or so
+	/// How fresh what's coming in is, from kFreshest as a note starts or its level leaps, to 0 once it's gone on evenly
+	/// for a quarter of a second. Up to 1, it's how much of its stiffness a string has, and of its stretch a resonator
+	float fresh;
 };
 
 /// What a resonator keeps between blocks: a modal resonator's modes, a string's state, and what both have
@@ -217,23 +289,22 @@ struct ResonatorState {
 	/// The resonator's loudest level while it was being excited, since it was last struck: it's quiet relative to this
 	float struck;
 	/// How far sharp a modal resonator's head is stretched (modal.h's kPitchDrop), from its energy as its last block
-	/// ended (part.cpp's modal_stretch()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
+	/// ended (part.cpp's stretch_at()), or a string pulled tight (string.h's kStringPitchDrop) by how loud it is
 	/// (part.cpp's string_stretch()). A string's is 0 once it has settled under kStretchFloor with nothing coming in,
 	/// and stays 0 until it's struck again (part.cpp's render_string_source()).
+	/// It's 0 too once what comes in is stale (InputTrack::fresh).
 	float stretch;
-	/// A bowed resonator's twang energy, in its stretch's energy units (part.cpp's bowed_twang()): which stretches it
-	/// while a bow feeds it, in place of its energy. Its energy as of the last block a strike or pluck came in, falling
-	/// from there as its energy falls, and at least as fast as the resonator's slowest natural rate. Kept as its energy
-	/// while no bow feeds it. 0 as it starts; a note on leaves it
-	float twang_energy;
-	/// The energy in the same units as the last block worked its stretch out, which the twang's fall is measured from
-	float measured_energy;
+	InputTrack input; ///< What's been coming in
 	/// The output level its last block ended at (part.h's SourceSetup::level), which the next block steps on from.
 	/// Below 0 before its first block, which starts at its own
 	float output_level;
 	/// The resonator's level fell far enough below how loud it was struck, with nothing coming in: it's skipped until
 	/// it's excited again
 	bool quiet;
+	/// Samples since its stretch, and a string's stiffness, were last moved on (part.cpp's settle()). kSettleNow moves
+	/// them on in the next block
+	uint16_t since_settled;
+	static constexpr uint16_t kSettleNow = 0x8000;
 };
 
 /// A string's settings for a block (string.h's string_coeffs()). Not over-aligned: it's returned by value, and ARM GCC
@@ -243,12 +314,11 @@ struct StringCoeffs {
 	std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
 	uint32_t period;           ///< The taps' whole samples
 	float period_samples;      ///< The taps' samples, fraction and all
-	/// The loop's samples at the fundamental: period_samples, plus the allpasses' delay there if it has them
+	/// The loop's samples at the fundamental: period_samples, plus the allpass's delay there
 	float loop_samples;
-	/// The allpass's coefficient (string.h's stiff_loop()): 0 for none, the loop the taps alone
+	float over_loop; ///< 1 / loop_samples
+	/// The allpass's coefficient (string.h's stiff_loop()): 1 for none, the loop the taps alone
 	float allpass;
-	/// A second allpass's (string.h's stiff_loop(): a low string's), after the first: 0 for none
-	float allpass2;
 };
 static_assert(alignof(StringCoeffs) <= 8);
 
@@ -271,11 +341,18 @@ struct ModeBends {
 	bool operator==(const ModeBends&) const = default;
 };
 
+/// How a string's taps' period moved over its last block (string.h's string_move()). All 0 for a still one
+struct StringMove {
+	float rate;    ///< Samples a sample, held to a quarter either way
+	float owed;    ///< Samples it grew by past that and has still to count
+	int32_t leapt; ///< Samples left in which another leap counts in full, after one that passed the quarter
+};
+
 /// One source's last resonator coefficients. Plain structs keep the voice state independent of the DSP vector headers.
 struct CoefficientCache {
 	enum class Kind : uint8_t { NONE, STRING, MODAL };
 
-	/// A string's coefficients and the inputs they were worked out from (part.cpp's cached_string_coeffs()). The four
+	/// A string's coefficients and the inputs they were worked out from (part.cpp's update_string_coeffs()). The four
 	/// key fields are those inputs: the period after legal_string_period(), the damping held to 1e-12 .. 1, the tone
 	/// and the stiffness. coeffs is what string.h's string_coeffs() made of them, worked out again whenever one of them
 	/// changes
@@ -284,6 +361,7 @@ struct CoefficientCache {
 		float damping;
 		float tone;
 		float stiffness;
+		StringMove move; ///< Not a key: how its taps' period last moved
 		StringCoeffs coeffs;
 	};
 
@@ -292,7 +370,6 @@ struct CoefficientCache {
 		float damping;
 		float structure; ///< Held to 0 to 1: the key for ratios and factors, and with the rest for the recurrence
 		float position;
-		float bandwidth;
 		uint8_t family;
 		bool recurrence_valid;
 		bool weights_valid;
@@ -335,9 +412,11 @@ struct SourceState {
 		state.exciter.pitched.reset();
 		state.exciter.waveform = waveform;
 		state.resonator.quiet = true;
+		state.resonator.input.fresh = InputTrack::kFreshest;
 		state.resonator.output_level = -1.f;               // its first block starts at its own level
 		state.resonator.string.comb.since = kStringLength; // a new line's silent: nothing kept to keep off
 		state.resonator.string.clean = 0;
+		state.resonator.since_settled = ResonatorState::kSettleNow;
 		return state;
 	}
 
@@ -348,8 +427,10 @@ struct SourceState {
 		exciter.pitched.reset();
 		resonator.quiet = false;
 		resonator.struck = 0.f;
+		resonator.input.fresh = InputTrack::kFreshest;
 		resonator.string.comb.primed = false;
 		resonator.string.comb.left = 0;
+		resonator.since_settled = ResonatorState::kSettleNow;
 	}
 };
 

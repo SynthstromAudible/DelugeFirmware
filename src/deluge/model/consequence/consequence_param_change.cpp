@@ -172,7 +172,7 @@ PLACE_SDRAM_TEXT Error ConsequenceClipValueChange::revert(TimeType /*time*/, Mod
 		cable = routeCable(collection, stack->paramId);
 	}
 	if (recreated && cable != nullptr && PatchCable::hasPolarity(cable->from)) {
-		// Rendering reads the polarity directly, so no patching setup is needed.
+		// Setting the polarity updates what rendering reads, so no patching setup is needed.
 		cable->polarity = polarity_;
 	}
 	polarity_ = polarity;

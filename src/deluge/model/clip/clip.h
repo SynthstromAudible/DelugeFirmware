@@ -205,7 +205,7 @@ public:
 
 	int32_t repeatCount;
 
-	uint32_t indexForSaving; // For use only while saving song
+	uint32_t indexForSaving{0}; // For use only while saving song
 
 	// indexForSaving of an arrangement-only Clip with no ClipInstance, which isn't written, so takes no index
 	static constexpr uint32_t kNotSaved = 0x7FFFFFFF;

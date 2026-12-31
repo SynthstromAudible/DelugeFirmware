@@ -131,6 +131,7 @@ add_executable(UnitTests
         iterance_migration_tests.cpp
         waveform_peak_math_tests.cpp
         midi_queue_tests.cpp
+        launch_control_xl_tests.cpp
         fast_pythag_tests.cpp
         fast_divide_tests.cpp
         tick_interpolation_tests.cpp
@@ -144,7 +145,9 @@ add_executable(UnitTests
         time_signature_tests.cpp
         bar_page_layout_tests.cpp
         unipolar_cable_tests.cpp
+        warble_compat_tests.cpp
         arrangement_meter_tests.cpp
+        arranger_loop_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

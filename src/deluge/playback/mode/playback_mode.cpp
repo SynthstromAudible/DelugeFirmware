@@ -36,8 +36,12 @@ bool PlaybackMode::hasPlaybackActive() {
 	return (currentPlaybackMode == this && playbackHandler.playbackState);
 }
 
+bool loopingAllowed() {
+	return playbackHandler.recording == RecordingMode::OFF && !audioRecorder.isCurrentlyResampling()
+	       && !stemExport.processStarted && !playbackHandler.stopOutputRecordingAtLoopEnd;
+}
+
 bool loopSongPlaybackAllowed() {
 	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableLoopSong) && currentSong->loopSong
-	       && playbackHandler.recording == RecordingMode::OFF && !audioRecorder.isCurrentlyResampling()
-	       && !stemExport.processStarted && !playbackHandler.stopOutputRecordingAtLoopEnd;
+	       && loopingAllowed();
 }

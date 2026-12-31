@@ -283,12 +283,14 @@ std::array<MenuItem*, 16> child17 = {
 submenu::ActualSource source1Menu{STRING_FOR_OSCILLATOR_2, child17, 1};
 modulator::WarpType modulator0WarpTypeMenu{STRING_FOR_TYPE, STRING_FOR_MOD_TYPE_MENU_TITLE, 0};
 modulator::Transpose modulator0TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 0};
+modulator::Detune modulator0DetuneMenu{STRING_FOR_UNISON_DETUNE, STRING_FOR_MOD_DETUNE_MENU_TITLE, 0};
 source::patched_param::ModulatorFeedback modulator0FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 0};
 modulator::PulseWidth modulator0PulseWidthMenu{STRING_FOR_TIMBRE, STRING_FOR_MOD_TIMBRE_MENU_TITLE, params::LOCAL_MODULATOR_0_PHASE_WIDTH, 0};
 osc::RetriggerPhase modulator0PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_FM_MOD_RETRIG_MENU_TITLE, 0, true};
-std::array<MenuItem*, 5> child18 = {
+std::array<MenuItem*, 6> child18 = {
     &modulator0WarpTypeMenu,
     &modulator0TransposeMenu,
+    &modulator0DetuneMenu,
     &modulator0FeedbackMenu,
     &modulator0PulseWidthMenu,
     &modulator0PhaseMenu,
@@ -296,13 +298,15 @@ std::array<MenuItem*, 5> child18 = {
 submenu::Modulator modulator0Menu{STRING_FOR_FM_MODULATOR_1, child18};
 modulator::WarpType modulator1WarpTypeMenu{STRING_FOR_TYPE, STRING_FOR_MOD_TYPE_MENU_TITLE, 1};
 modulator::Transpose modulator1TransposeMenu{STRING_FOR_TRANSPOSE, STRING_FOR_FM_MOD_TRAN_MENU_TITLE, params::LOCAL_MODULATOR_0_PITCH_ADJUST, 1};
+modulator::Detune modulator1DetuneMenu{STRING_FOR_UNISON_DETUNE, STRING_FOR_MOD_DETUNE_MENU_TITLE, 1};
 source::patched_param::ModulatorFeedback modulator1FeedbackMenu{STRING_FOR_FEEDBACK, STRING_FOR_FM_MOD_FBACK_MENU_TITLE, params::LOCAL_MODULATOR_0_FEEDBACK, 1};
 modulator::PulseWidth modulator1PulseWidthMenu{STRING_FOR_TIMBRE, STRING_FOR_MOD_TIMBRE_MENU_TITLE, params::LOCAL_MODULATOR_0_PHASE_WIDTH, 1};
 osc::RetriggerPhase modulator1PhaseMenu{STRING_FOR_RETRIGGER_PHASE, STRING_FOR_FM_MOD_RETRIG_MENU_TITLE, 1, true};
 modulator::Destination modulatorDestMenu{STRING_FOR_DESTINATION, STRING_FOR_FM_MOD2_DEST_MENU_TITLE};
-std::array<MenuItem*, 6> child19 = {
+std::array<MenuItem*, 7> child19 = {
     &modulator1WarpTypeMenu,
     &modulator1TransposeMenu,
+    &modulator1DetuneMenu,
     &modulator1FeedbackMenu,
     &modulator1PulseWidthMenu,
     &modulator1PhaseMenu,

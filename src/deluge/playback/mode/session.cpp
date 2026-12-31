@@ -25,6 +25,7 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_instance.h"
@@ -747,6 +748,7 @@ doNormalLaunch:
 	}
 
 	AudioEngine::bypassCulling = true;
+	trackStateChanged();
 }
 
 void Session::justAbortedSomeLinearRecording() {
@@ -1169,6 +1171,7 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 	}
 
 	armingChanged();
+	trackStateChanged();
 }
 
 // Beware - calling this might insert a Clip!
@@ -1225,6 +1228,7 @@ void Session::soloClipAction(Clip* clip, bool doInstant, int32_t buttonPressLate
 	armingChanged();
 
 renderAndGetOut:
+	trackStateChanged();
 	if (anyClipsDeleted) {
 		sessionView.requestRendering(getRootUI());
 	}
@@ -1310,6 +1314,7 @@ void Session::armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t s
 			clip->activeIfNoSolo = false;
 		}
 	}
+	trackStateChanged();
 }
 
 // Updates LEDs after arming changed
@@ -2573,6 +2578,7 @@ void Session::unsoloClip(Clip* clip) {
 	currentSong->reassessWhetherAnyClipsSoloing();
 
 	if (!hasPlaybackActive()) {
+		trackStateChanged();
 		return;
 	}
 
@@ -2617,6 +2623,7 @@ void Session::unsoloClip(Clip* clip) {
 			}
 		}
 	}
+	trackStateChanged();
 }
 
 void Session::soloClipRightNow(ModelStackWithTimelineCounter* modelStack) {
@@ -2674,6 +2681,7 @@ doAssertThisClip:
 		modelStack->song->assertActiveness(modelStack);
 		// pos will get set by the caller if necessary
 	}
+	trackStateChanged();
 }
 
 bool Session::isOutputAvailable(Output* output) {

@@ -24,6 +24,7 @@
 #include "hid/hid_sysex.h"
 #include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
@@ -811,6 +812,9 @@ bool developerSysexCodeReceived = false;
 
 void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 	if (len < 4) {
+		return;
+	}
+	if (upstreamIdentityReplyReceived({data, static_cast<size_t>(len)})) {
 		return;
 	}
 	unsigned payloadOffset = 2;

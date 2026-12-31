@@ -55,7 +55,7 @@ struct WarperSetup {
 	/// at the block's start
 	BlockParams::Ramp ratio;
 	/// What its warp's core takes, as an oscillator's core does: timbre, colour and shape, each meaning what its warp
-	/// says (warps/). No warp reads the timbre yet
+	/// says (warps/). Only phase distortion reads the timbre
 	BlockParams params;
 	UnitState* state; ///< Null to leave it out
 };

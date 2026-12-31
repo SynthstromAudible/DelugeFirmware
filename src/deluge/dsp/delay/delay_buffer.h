@@ -90,6 +90,20 @@ public:
 	/// rather than storing it after every sample. Returns whether it wrapped
 	bool clearAndReadNative(std::span<StereoSample> output);
 
+	/// The resampling counterpart of clearAndReadNative(): for each sample of output, advance() with clearAndMoveOn(),
+	/// then interpolate between current() and the sample after it. Returns whether it wrapped
+	bool clearAndReadResampled(std::span<StereoSample> output);
+
+	struct BlockWriteResult {
+		int32_t samplesMovedOn; // In samples of this buffer
+		bool wrapped;
+	};
+
+	/// For each sample of input, advance() then writeResampled(), a block at a time. If clearing, whatever is moved
+	/// past is zeroed, as clearAndMoveOn() does; otherwise it's left alone, as moveOn() does. The weights the input is
+	/// spread with are the ones writeResampled() uses, but the products keep a few more bits.
+	BlockWriteResult writeResampledBlock(std::span<const StereoSample> input, bool clearing);
+
 	inline bool moveOn() {
 		++current_;
 		bool wrapped = (current_ == end_);
@@ -300,6 +314,9 @@ private:
 	};
 
 	void setupResample();
+
+	/// How many of the next numSamples samples can be advanced over without moving on by more than maxMove. Errs low
+	[[nodiscard]] size_t samplesWithinMove(size_t numSamples, ptrdiff_t maxMove) const;
 
 	uint32_t native_rate_ = 0;
 

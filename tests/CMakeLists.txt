@@ -26,9 +26,10 @@ FetchContent_MakeAvailable(argon)
 
 # Argon falls back to SIMDe's <arm/neon.h> shim when the host isn't ARM, which is
 # what lets the DSP headers build (and be specced) on a normal x86 dev machine.
+# This is v0.8.4 pinned by hash for safety
 FetchContent_Declare(simde
   GIT_REPOSITORY https://github.com/simd-everywhere/simde
-  GIT_TAG v0.8.2
+  GIT_TAG 2a00b791016f71a2f49e2a51553e53987ad28a58
 )
 FetchContent_MakeAvailable(simde)
 

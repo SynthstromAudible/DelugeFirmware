@@ -54,14 +54,15 @@ describe physical_modal(
 
 	    it(
 	        "tunes a drum from a membrane's modes to a timpani's", _ {
-		        // Driven by noise, which leaves it at its pitch: a strike or pluck stretches it sharp (kPitchDrop)
+		        // Driven by noise that's gone on a while, which leaves it at its pitch: a new note stretches it sharp
+		        // (kPitchDrop)
 		        Voice membrane{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 0.f, 0.f};
 		        // The membrane's (2,1) mode at 1.3403 the note, where the timpani's is at 1.51, the 3 : 2 above it. The
 		        // membrane's is struck lightly (weight 0.1), so it stands only about 4.7 times over where the other is
-		        const std::vector<double> d = membrane.render(16384);
+		        const std::vector<double> d = membrane.bowed_at(0x1p30f).render(16384);
 		        expect(level_at(d, 220. * 1.3403) / level_at(d, 220. * 1.510)).to_be_greater_than(3.);
 		        Voice timpani{Exciter::NOISE, Resonator::DRUM, 220., 0.1f, 1.f, 0.f};
-		        const std::vector<double> t = timpani.render(16384);
+		        const std::vector<double> t = timpani.bowed_at(0x1p30f).render(16384);
 		        expect(level_at(t, 220. * 1.510) / level_at(t, 220. * 1.3403)).to_be_greater_than(5.);
 	        });
 
@@ -105,7 +106,7 @@ describe physical_modal(
 		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
 		        const auto slope = [&](float structure, size_t fundamental, size_t upper, double ratio) {
 			        const engine::ModalCoeffs coeffs =
-			            engine::modal_coeffs(Resonator::BELL, increment, 0.5f, structure, 0.f, 0.f, false);
+			            engine::modal_coeffs(Resonator::BELL, increment, 0.5f, structure, 0.f, false);
 			        const std::array<float, 8> minus_r2 = unpack(coeffs.minus_a2);
 			        const double base = -std::log(-static_cast<double>(minus_r2[fundamental]));
 			        const double top = -std::log(-static_cast<double>(minus_r2[upper]));
@@ -171,7 +172,7 @@ describe physical_modal(
 			        for (const float damping : {1e-12f, 0.5f, 1.f}) {
 				        for (int32_t step = 0; step <= 20; step++) {
 					        const engine::ModalCoeffs coeffs = engine::modal_coeffs(
-					            family, increment, damping, static_cast<float>(step) / 20.f, 0.f, 0.f, false);
+					            family, increment, damping, static_cast<float>(step) / 20.f, 0.f, false);
 					        const std::array<float, 8> minus_r2 = unpack(coeffs.minus_a2);
 					        for (const float m : minus_r2) {
 						        decays = decays && m > -1.f && m <= 0.f;
@@ -225,8 +226,8 @@ describe physical_modal(
 
 	    it(
 	        "lets a struck drum's pitch fall smoothly once it's struck, not hold and then drop", _ {
-		        // Every block after the strike or pluck is over, while it's more than a cent sharp: lower than the one
-		        // before
+		        // After the strike or pluck is over, while it's more than a cent sharp: never higher than the block
+		        // before, and lower than it was 256 samples ago, as often as it's moved on (part.cpp's kSettleEvery)
 		        const std::array<std::pair<Exciter, float>, 3> hits{
 		            {{Exciter::STRIKE, 0.f}, {Exciter::STRIKE, 1.f}, {Exciter::PLUCK, 0.f}}};
 		        for (const auto [exciter, hardness] : hits) {
@@ -238,9 +239,9 @@ describe physical_modal(
 				        }
 			        });
 			        bool falling = true;
-			        for (size_t b = 1; b < stretches.size(); b++) {
+			        for (size_t b = 2; b < stretches.size(); b++) {
 				        if (stretches[b - 1] >= 0.000578f) {
-					        falling = falling && stretches[b] < stretches[b - 1];
+					        falling = falling && stretches[b] <= stretches[b - 1] && stretches[b] < stretches[b - 2];
 				        }
 			        }
 			        expect(falling).to_be_true();
@@ -315,9 +316,9 @@ describe physical_modal(
 			            engine::modal_internal::modal_decays(family, bends, ratios);
 			        for (const float position : {0.f, 0.2f, 0.5f}) {
 				        const engine::ModalCoeffs all =
-				            engine::modal_coeffs(family, ratios, factors, increment, 0.5f, 0.5f, position, 4.f, true);
+				            engine::modal_coeffs(family, ratios, factors, increment, 0.5f, 0.5f, position, true);
 				        const std::array<Argon<float>, 2> weights =
-				            engine::modal_internal::modal_input_coeffs(family, ratios, increment, 0.5f, position, 4.f);
+				            engine::modal_internal::modal_input_coeffs(family, ratios, increment, 0.5f, position);
 				        for (size_t h = 0; h < 2; h++) {
 					        std::array<float, 4> expected{};
 					        std::array<float, 4> got{};
@@ -455,7 +456,7 @@ describe physical_modal(
 		        namespace mi = engine::modal_internal;
 		        for (const float structure : {0.f, 1.f}) {
 			        const engine::ModalCoeffs coeffs =
-			            engine::modal_coeffs(Resonator::DRUM, increment, 0.5f, structure, 0.f, 0.f, false);
+			            engine::modal_coeffs(Resonator::DRUM, increment, 0.5f, structure, 0.f, false);
 			        const std::array<float, 8> minus_a2 = unpack(coeffs.minus_a2);
 			        std::array<double, 8> decay{};
 			        for (size_t m = 0; m < 8; m++) {
@@ -510,7 +511,7 @@ describe physical_modal(
 						        sloped.slope = slope;
 						        const engine::ModalCoeffs coeffs =
 						            engine::modal_coeffs(family, r, mi::modal_decays(family, sloped, r), increment,
-						                                 damping, 0.5f, 0.f, 0.f, false);
+						                                 damping, 0.5f, 0.f, false);
 						        const std::array<float, 8> minus_a2 = unpack(coeffs.minus_a2);
 						        for (const float m : minus_a2) {
 							        decays = decays && m > -1.f && m <= 0.f;
@@ -582,7 +583,7 @@ describe physical_modal(
 		        // The timpani's thud is an octave under the note: on a 30 Hz note, at 15 Hz
 		        namespace mi = engine::modal_internal;
 		        const engine::ModalCoeffs coeffs =
-		            engine::modal_coeffs(Resonator::DRUM, increment_of(30.), 0.5f, 1.f, 0.f, 0.f, false);
+		            engine::modal_coeffs(Resonator::DRUM, increment_of(30.), 0.5f, 1.f, 0.f, false);
 		        const std::array<float, 8> ratio =
 		            unpack(mi::modal_ratios(Resonator::DRUM, mi::family_bends(Resonator::DRUM, 1.f)));
 		        expect(ratio[0]).to_be_greater_than(mi::kMinRatio);
@@ -597,9 +598,8 @@ describe physical_modal(
 		        constexpr auto increment = static_cast<uint32_t>(4000. / 44100. * 4294967296.);
 		        const engine::ModeBends bends{.power = 2.f, .stiffness = 4.f};
 		        const std::array<Argon<float>, 2> r = mi::modal_ratios(Resonator::BAR, bends);
-		        const engine::ModalCoeffs coeffs =
-		            engine::modal_coeffs(Resonator::BAR, r, mi::modal_decays(Resonator::BAR, bends, r), increment, 0.5f,
-		                                 0.5f, 0.f, 0.f, false);
+		        const engine::ModalCoeffs coeffs = engine::modal_coeffs(
+		            Resonator::BAR, r, mi::modal_decays(Resonator::BAR, bends, r), increment, 0.5f, 0.5f, 0.f, false);
 		        const std::array<float, 8> ratio = unpack(r);
 		        const std::array<float, 8> a1 = unpack(coeffs.a1);
 		        const std::array<float, 8> minus_a2 = unpack(coeffs.minus_a2);
@@ -670,6 +670,52 @@ describe physical_modal(
 		        const std::array<float, 8> hum =
 		            unpack(mi::modal_decays(Resonator::BELL, bell, mi::modal_ratios(Resonator::BELL, bell)));
 		        expect(static_cast<double>(hum[0])).to_be_between(0.435275 - 1e-4, 0.435275 + 1e-4);
+	        });
+
+	    it(
+	        "plays the same modes to the bit through the loops for fewer of them or with nothing coming in", _ {
+		        engine::CoefficientCache::Modal modes{};
+		        for (size_t m = 0; m < 8; m++) {
+			        const float radius = 0.999f - (0.0005f * static_cast<float>(m));
+			        modes.a1[m] = 2.f * radius * std::cos(0.05f + (0.3f * static_cast<float>(m)));
+			        modes.minus_a2[m] = -radius * radius;
+			        modes.b[m] = 0.1f;
+		        }
+		        const auto play = [&](auto loop, engine::ModalState state, bool struck) {
+			        std::vector<float> out;
+			        for (const int32_t n : {128, 37, 3, 64}) {
+				        alignas(16) std::array<float, engine::kMaxBlock> block{};
+				        if (struck && out.empty()) {
+					        block[1] = 1.f;
+				        }
+				        loop(n, block.data(), block.data(), 0.5f, modes, state);
+				        out.insert(out.end(), block.begin(), block.begin() + n);
+			        }
+			        out.insert(out.end(), std::begin(state.modes), std::end(state.modes));
+			        out.insert(out.end(), std::begin(state.previous), std::end(state.previous));
+			        return out;
+		        };
+		        engine::ModalState ringing{};
+		        for (size_t m = 0; m < 8; m++) {
+			        ringing.modes[m] = 0.1f * static_cast<float>(m + 1);
+			        ringing.previous[m] = -0.05f * static_cast<float>(m);
+		        }
+		        const std::vector<float> all = play(engine::render_modal<true, true>, ringing, false);
+		        expect(all == play(engine::render_modal<false, true>, ringing, false)).to_be_true();
+		        // With the upper four at rest
+		        engine::stop_upper(ringing);
+		        expect(engine::upper_at_rest(ringing)).to_be_true();
+		        const std::vector<float> lower = play(engine::render_modal<true, true>, ringing, false);
+		        expect(lower == all).to_be_false();
+		        expect(lower == play(engine::render_modal<false, false>, ringing, false)).to_be_true();
+		        // And silenced, with something coming in
+		        for (size_t m = 4; m < 8; m++) {
+			        modes.a1[m] = modes.minus_a2[m] = modes.b[m] = 0.f;
+		        }
+		        expect(engine::upper_unheard(modes)).to_be_true();
+		        const std::vector<float> struck = play(engine::render_modal<true, true>, ringing, true);
+		        expect(struck == lower).to_be_false();
+		        expect(struck == play(engine::render_modal<true, false>, ringing, true)).to_be_true();
 	        });
 
 	    it(

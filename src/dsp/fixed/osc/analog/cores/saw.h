@@ -66,8 +66,8 @@ struct SawCore {
 		uint32_t shift; ///< How far ahead the copy is read, UQ32: its drop lands at 2^32 − shift
 		float linear;   ///< The bend's s term, its RMS scale folded in: (1 + a) · scale
 		float cubic;    ///< And its s³ term: −a · scale
-		/// What evaluate() reads, as a row (ConstantRows): the bend in t = s / 2, {2 · linear, 8 · cubic}, then
-		/// {copy, scale}
+		/// What evaluate() reads, as a row (ConstantRows): the bend in t = s / 2, scaled, {2 · linear, 8 · cubic} ·
+		/// scale, then the copy's level
 		ConstantRows<1> rows;
 	};
 
@@ -114,25 +114,24 @@ struct SawCore {
 		        .shift = shift,
 		        .linear = linear,
 		        .cubic = cubic,
-		        .rows = {2.f * linear, 8.f * cubic, copy, scale}};
+		        .rows = {2.f * linear * scale, 8.f * cubic * scale, copy, 0.f}};
 	}
 
 	template <class V>
 	[[gnu::always_inline]] static V evaluate(const Coeffs& coeffs, const Lanes<V>& x) {
-		// The bent ramp read at @p offset past the phase: t = φ − ½ as signed turns (the phase moved half a cycle, so
-		// it wraps where the saw drops), bent as t · (2b + 8c · t²). The constants loaded and broadcast where they're
-		// used (rows, splat_here()), so the loop holds none
-		auto ramp = [&](uint32_t offset) __attribute__((always_inline)) {
-			const V t = signed_turns(x.phase + widen<UintOf<V>>(splat_here(offset)));
-			Argon<float> k = load_row_here(coeffs.rows, 0);
-			const V linear{k.GetLane<0>()};
-			return t * linear.MultiplyAdd(t * t, k.GetLane<1>());
-		};
-		// The copy, read `shift` ahead (the phase wraps by itself), at its level (0 with timbre at 0)
-		const V saw = ramp(0x80000000u);
-		const V copy = ramp(coeffs.shift + 0x80000000u);
+		// Each bent ramp is t · (2b + 8c · t²), t = φ − ½ as signed turns (the phase moved half a cycle, so it wraps
+		// where the saw drops); the copy's is read `shift` ahead (the phase wraps by itself). Step by step side by
+		// side, so neither waits on its own chain. The constants loaded and broadcast where they're used (rows,
+		// splat_here()), so the loop holds none
 		Argon<float> k = load_row_here(coeffs.rows, 0);
-		return saw.MultiplyAdd(copy, k.GetLane<2>()).Multiply(k.GetLane<3>());
+		const V t = signed_turns(x.phase + widen<UintOf<V>>(splat_here(uint32_t{0x80000000u})));
+		const V u = signed_turns(x.phase + widen<UintOf<V>>(splat_here(uint32_t{coeffs.shift + 0x80000000u})));
+		const V t_squared = t * t;
+		const V u_squared = u * u;
+		const V linear{k.GetLane<0>()};
+		const V saw = t * linear.MultiplyAdd(t_squared, k.GetLane<1>());
+		const V copy = u * linear.MultiplyAdd(u_squared, k.GetLane<1>());
+		return saw.MultiplyAdd(copy, k.GetLane<2>()); // the copy at its level (0 with timbre at 0)
 	}
 
 	/// A ramp drops from s = 1 to −1, so its bent value from b + c to −(b + c), scaled; the copy's drop at its level.

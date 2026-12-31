@@ -28,7 +28,7 @@ public:
 		this->setValue(computeCurrentValueForStandardMenuItem(getCurrentAudioClip()->attack));
 	}
 	void writeCurrentValue() override {
-		getCurrentAudioClip()->attack = computeCurrentValueForStandardMenuItem(this->getValue());
+		getCurrentAudioClip()->attack = computeFinalValueForStandardMenuItem(this->getValue());
 	}
 	[[nodiscard]] int32_t getMaxValue() const override { return kMaxMenuValue; }
 };

@@ -85,7 +85,7 @@ PLACE_SDRAM_TEXT Error materializePresetParameter(Output* output, Song* song, Mo
 			    if (polarity.has_value()) {
 				    auto* cables = static_cast<PatchCableSet*>(stack->paramCollection);
 				    uint8_t c = cables->getPatchCableIndex(source, destination);
-				    // Rendering reads the polarity directly, so no patching setup is needed.
+				    // Setting the polarity updates what rendering reads, so no patching setup is needed.
 				    cables->patchCables[c].polarity = *polarity;
 			    }
 		    }

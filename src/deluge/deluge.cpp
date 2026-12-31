@@ -49,6 +49,7 @@
 #include "hid/matrix/matrix_driver.h"
 #include "hid/mic_velocity/mic_velocity.h"
 #include "io/debug/log.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -595,6 +596,7 @@ PLACE_SDRAM_TEXT void setupBlankSong() {
 
 	currentSong = preLoadedSong;
 	preLoadedSong = nullptr;
+	trackStateChanged();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 

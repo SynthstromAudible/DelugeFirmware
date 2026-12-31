@@ -1,6 +1,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "deluge/dsp/stereo_sample.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -31,6 +32,25 @@ struct [[gnu::hot]] Interpolator {
 	/// setL(num_samples - 1) for the oldest of the new ones down to setL(0) for the newest.
 	[[gnu::always_inline]] constexpr void jumpForward(size_t num_samples) {
 		head_ = (head_ - num_samples) & (kInterpolationMaxNumSamples - 1);
+	}
+
+	/// Copies out the latest kInterpolationMaxNumSamples, newest first. No right means mono
+	void copyLatestTo(int16_t* left, int16_t* right) const {
+		std::copy_n(&history_l_[head_], kInterpolationMaxNumSamples, left);
+		if (right != nullptr) {
+			std::copy_n(&history_r_[head_], kInterpolationMaxNumSamples, right);
+		}
+	}
+
+	/// Replaces all of the history, given newest first. No right means mono
+	void setLatest(int16_t const* left, int16_t const* right) {
+		head_ = 0;
+		std::copy_n(left, kInterpolationMaxNumSamples, &history_l_[0]);
+		std::copy_n(left, kInterpolationMaxNumSamples, &history_l_[kInterpolationMaxNumSamples]);
+		if (right != nullptr) {
+			std::copy_n(right, kInterpolationMaxNumSamples, &history_r_[0]);
+			std::copy_n(right, kInterpolationMaxNumSamples, &history_r_[kInterpolationMaxNumSamples]);
+		}
 	}
 
 private:

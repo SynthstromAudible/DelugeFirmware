@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -432,8 +433,8 @@ private:
 			    }
 			    uint8_t c = cables->getPatchCableIndex(source, destination);
 			    if (c != 255 && cables->patchCables[c].polarity != state->polarity) {
-				    // Rendering reads the polarity directly, so no patching setup is needed, but an active clip's
-				    // sound recalculates its patching to the route.
+				    // Setting the polarity updates what rendering reads, so no patching setup is needed, but an active
+				    // clip's sound recalculates its patching to the route.
 				    cables->patchCables[c].polarity = state->polarity;
 				    patching_changed = true;
 			    }
@@ -594,7 +595,7 @@ PLACE_SDRAM_TEXT bool bindUnboundPresetValues(Output* output, Song* song, ModCon
 	    true);
 	return error == Error::NONE;
 }
-// Gives a route its polarity, if the set has it and its source has one. Rendering reads the polarity directly, so no
+// Gives a route its polarity, if the set has it and its source has one. Setting it updates what rendering reads, so no
 // patching setup is needed.
 PLACE_SDRAM_TEXT void setRoutePolarity(PatchCableSet* cables, int32_t id, Polarity polarity) {
 	PatchSource source = PatchSource::NOT_AVAILABLE;
@@ -686,6 +687,22 @@ PLACE_SDRAM_TEXT std::optional<Polarity> Output::CreatedRoutePolarity::current()
 		}
 	}
 	return std::nullopt;
+}
+
+PLACE_SDRAM_TEXT void Output::setTrackLink(bool on) {
+	if (trackLink_ == on) {
+		return;
+	}
+	actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+	trackLink_ = on;
+	view.setKnobIndicatorLevels();
+	// Controllers receive the value their next CC will edit.
+	view.sendMidiFollowFeedback();
+}
+
+PLACE_SDRAM_TEXT void Output::takeTrackLinkFrom(Output& replaced) {
+	trackLink_ = replaced.trackLink_;
+	replaced.trackLink_ = kTrackLinkByDefault;
 }
 
 PLACE_SDRAM_TEXT bool Output::linkedEditCreatesRoute(ModelStackWithParamId const* modelStack, bool region) {
@@ -792,11 +809,18 @@ PLACE_SDRAM_TEXT Error Output::setPresetParameter(Song* song, ModControllable* o
 		return Error::NONE;
 	}
 	// The MIDI input a write services waits for it to finish (Output::SongWrite), and the other controls for the card
-	// routine to end, so no user's edit should get here while a song is written. One that did could leave the clips
-	// written before and after it disagreeing, so it's refused. Reverts, which pass no undo record, can't happen during
-	// a write.
-	if (recordUndo && offset_shift == 0 && SongWrite::writing()) [[unlikely]] {
-		return Error::UNSPECIFIED;
+	// routine to end. A held edit made as its clip begins recording can change a baseline the output has, creating
+	// and removing nothing: the song is written with the value it replaces (SongWrite::keepBaselineBeforeChange()).
+	// Any other edit could leave the clips written before and after it disagreeing, so it's refused. Reverts, which
+	// pass no undo record, can't happen during a write.
+	bool writing = recordUndo && offset_shift == 0 && SongWrite::writing();
+	if (writing) [[unlikely]] {
+		bool creates_or_removes =
+		    !owner->hasPresetValueStorage(kind, id) || (kind == Kind::PATCH_CABLE && value == 0)
+		    || ((kind == Kind::MIDI || kind == Kind::PATCH_CABLE) && anyLacks(this, song, owner, kind, id));
+		if (creates_or_removes || !SongWrite::keepBaselineBeforeChange(owner->getPresetValueStorage(kind, id))) {
+			return Error::UNSPECIFIED;
+		}
 	}
 	// The edit reads the baseline it replaces, which undo restores, so a clip a bind failed for, e.g. on load, binds
 	// first, capturing it. Every clip binds again once the parameter has a baseline slot, below.

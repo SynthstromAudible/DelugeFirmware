@@ -26,8 +26,9 @@ its wave. Each control does the same kind of thing on every wave:
 A wave only has the controls that make sense for it: a sine has no jumps, so no `TIMBRE`, and a square is flat between
 its jumps, so no `SHAPE`. Controls that aren't used for a particular wave are hidden.
 
-Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC` or `RINGMOD`, and three controls: `RATIO`, level, and
-`SHAPE`. What they do depends on the type.
+Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC`, `RINGMOD` or `PHASE DIST`, and five controls: `RATIO`,
+`DETUNE`, level, `SHAPE` and `TIMBRE`. What they do depends on the type (only the ones used by the current type are
+shown).
 
 ### Where to find it
 
@@ -40,20 +41,28 @@ Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC` or `RINGMOD`, an
 | `OSCILLATOR 1 / 2 > TIMBRE`      | the oscillator's timbre (`PULSE WIDTH` before) | -25 to +25               | `OSC1 PULSE WIDTH`   |
 | `OSCILLATOR 1 / 2 > COLOUR`      | the oscillator's colour (`WAVE INDEX` before)  | -25 to +25, sine 0 to 50 | `OSC1 WAVE POSITION` |
 | `OSCILLATOR 1 / 2 > SHAPE`       | the oscillator's shape (`FEEDBACK` before)     | 0 to 50                  | `OSC1 FEEDBACK`      |
-| `MODULATOR 1 / 2 > TYPE`         | `OFF`, `FM`, `SYNC` or `RINGMOD`               |                          |                      |
+| `MODULATOR 1 / 2 > TYPE`         | `OFF`, `FM`, `SYNC`, `RINGMOD` or `PHASE DIST` |                          |                      |
 | `MODULATOR 1 / 2 > RATIO`        | the modulator's ratio (`TRANSPOSE` before)     | 0.01 to 32.00            | `FM MOD1 PITCH`      |
+| `MODULATOR 1 / 2 > DETUNE`       | how far the modulator is off its ratio         | -50 to +50 cents         | `FM MOD1 PITCH` x2   |
 | `MODULATOR 1 / 2 > SHAPE`        | the modulator's shape (`FEEDBACK` before)      | 0 to 50                  | `FM MOD1 FEEDBACK`   |
+| `MODULATOR 1 / 2 > TIMBRE`       | the modulator's timbre (`PHASE DIST` only)     | -25 to +25               | `MOD1 PULSE WIDTH`   |
 | `OSC MIXER > MOD1 / MOD2 COLOUR` | the modulator's level (`FM MOD LEVEL` before)  | 0 to 50                  | `FM MOD1 LEVEL`      |
 
 (The patch cable destinations keep their names from the other modes for now)
 
 - `TIMBRE` and `COLOUR` are bipolar for saw/square. 0 is the plain wave and the two sides do different things.
 - `RATIO` is the modulator's pitch as a multiple of its oscillator's: 1.00 is the same pitch, 2.00 an octave up, 1.50 a
-  fifth up. Turning it steps by 0.50: use :key[Turn Horizontal] to pick a finer or coarser digit. A patch cable to the
-  modulator's pitch (`FM MOD1 PITCH`) multiplies the ratio, so an envelope or LFO can sweep it. Patch cables to a
-  modulator's pitch or `SHAPE` only take effect while its level is above 0.
+  fifth up. Turning it steps by 0.50, and below that by subharmonics: 1/2, 1/3, 1/4 and so on down to 1/12. Use
+  :key[Turn Horizontal] to pick a finer or coarser digit. The subharmonics are exact: 0.33 plays as 1/3 (7SEG shows
+  0.33, OLED the fraction). A patch cable to the modulator's pitch (`FM MOD1 PITCH`) multiplies the ratio, so an
+  envelope or LFO can sweep it. Patch cables to a modulator's pitch or `SHAPE` only take effect while its level is
+  above 0.
 - `RETRIGGER PHASE` works for the oscillators and the modulators as in the FM mode. With whole-number ratios it
   decides where the modulator's cycle lines up with the oscillators which changes the sound of `FM` and `RINGMOD`.
+  For `PHASE DIST` the modulator's moves the bends along the oscillator's cycle.
+- `DETUNE` moves a modulator off its ratio by up to 50 cents either way. Press the `RATIO` shortcut pad again to get to
+  it. `FM`, `RINGMOD` and `PHASE DIST` then drift slowly against their oscillator, which keeps a held note moving. The
+  drift is faster on higher notes. With `SYNC` it only changes the tone slightly.
 - `OSCILLATOR SYNC` isn't used in this mode. Use a modulator set to `SYNC` instead.
 
 ### Filter
@@ -133,14 +142,15 @@ The oscillator plays on its own.
 The modulator is a sine at `RATIO` times the oscillator's pitch, and it phase modulates the oscillator: it pushes the
 point the oscillator reads its wave from back and forth, which bends the wave and adds harmonics.
 
-- `COLOUR` (0 to 50, the level) sets how far the modulator pushes.
+- `COLOUR` (0 to 50, the level) sets how far the modulator pushes. At 50 it pushes about as far as a modulator in the
+  `FM` synth mode does at 20.
 - `RATIO` (0.01 to 32.00) is the modulator's pitch. Whole-number ratios keep the wave repeating once a cycle.
   Others make it repeat less often (0.50 and 1.50 every two cycles), or never, for inharmonic, bell-like sounds.
 - `SHAPE` (0 to 50) is the modulator's own feedback
 
-![A saw under an FM modulator in a grid, COLOUR 10, 20 and 30 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. More level bends the wave further, and a higher ratio bends it more times a cycle, so at 30 and 2.00 it folds into dense, jagged peaks. At 10 the saw keeps its drop and only its ramp bends: one way then the other over two cycles at 0.50, into an S at 1.00, and twice a cycle at 2.00. At 0.50 every level repeats every two cycles.](./assets/complex_synth/fm.svg)
+![A saw under an FM modulator in a grid, COLOUR 20, 35 and 50 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. More level bends the wave further, and a higher ratio bends it more times a cycle, so at 50 and 2.00 it folds into dense, jagged peaks. At 20 the saw keeps its drop and only its ramp bends: one way then the other over two cycles at 0.50, into an S at 1.00, and twice a cycle at 2.00. At 0.50 every level repeats every two cycles.](./assets/complex_synth/fm.svg)
 
-![A saw under an FM modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 20: as SHAPE rises the bending turns lopsided, like a saw.](./assets/complex_synth/fm-shape.svg)
+![A saw under an FM modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 40: as SHAPE rises the bending turns lopsided, like a saw.](./assets/complex_synth/fm-shape.svg)
 
 ### Sync
 
@@ -173,5 +183,33 @@ which gives metallic, clangorous tones.
 ![A saw under a RINGMOD modulator in a grid, COLOUR 0, 25 and 50 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. At 0 it's the plain saw whatever the ratio. At 25 (a quarter depth) the saw carries a ripple from a sine that runs half, one and two cycles in each of the saw's. At 50 only the ring modulated wave is left, rounder, with a kink where the saw drops and more bumps a cycle as the ratio rises. At 0.50 it repeats every two cycles.](./assets/complex_synth/ring.svg)
 
 ![A saw under a RINGMOD modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 25 (a quarter depth): the ripple on the saw changes shape a little as the modulator's sine turns toward a saw.](./assets/complex_synth/ring-shape.svg)
+
+### Phase dist
+
+Phase distortion: the oscillator's phase hurries through some parts of its cycle and lingers over the rest, which bends
+the wave's shape. The phase always moves smoothly and always forwards so the sound grows brighter without the wave
+folding back on itself as deep `FM` does.
+
+- `RATIO` (0.01 to 32.00) is the number of bends in each of the oscillator's cycles. More bends put the new harmonics
+  higher up, a little like raising a resonant filter. Whole numbers keep the wave repeating once a cycle. Between them the
+  bends drift through the cycle, for beating (close to a whole number) or inharmonic sounds.
+- `COLOUR` (0 to 50, the level) is the amount. At 0 it's the plain oscillator. At 50 the phase nearly stops between bends.
+- `SHAPE` (0 to 50) is how sharp the bends are. At 0 they're as long and gentle as they can be. At 50 each is over in an
+  eighth of its time, for the brightest sound.
+- `TIMBRE` (-25 to +25) is the symmetry. At 0 the bends are evenly spaced. Above 0 the ones around the start of the cycle
+  are quicker and the ones around its middle slower, and below 0 the other way round. That changes the balance of the
+  harmonics, and on a square it is a pulse width. It's scaled by the level, like the bends.
+
+A square only has its two edges to move, so with `TIMBRE` at 0 and a whole number for `RATIO` it's left as it is. Use
+`TIMBRE`, a `RATIO` between whole numbers, or some of the square's own `COLOUR` to make the phase distortion do
+something. A saw keeps its drop, which is most of its sound, and so isn't as dramatically affected as sines without timbre/colour/shape.
+With `TIMBRE` at 0 a whole number for `RATIO` thins only the harmonics that are multiples of it: the lowest few at 1,
+the even ones at 2, and little that you'd notice at 3 or more. Non integer ratios will be more obvious.
+
+![A sine under a PHASE DIST modulator in a grid, COLOUR 20, 35 and 50 across and RATIO 1.00, 2.00 and 3.00 down, with SHAPE 20 and TIMBRE 0. More level bends the wave further, from close to a sine at 20 to a wave that climbs and falls in steps at 50. The ratio is how many bends there are in each cycle.](./assets/complex_synth/phase-distortion.svg)
+
+![A saw under a PHASE DIST modulator at SHAPE 0, 25 and 50, with RATIO 3.00 and COLOUR 50: the ramp becomes three steps, rounded at SHAPE 0 and steep at 50, with no corners.](./assets/complex_synth/phase-distortion-shape.svg)
+
+![A sine under a PHASE DIST modulator at TIMBRE -25, 0 and +25, with RATIO 2.00, COLOUR 50 and SHAPE 0: at 0 the wave rises and falls at the same speed; at +25 it rises quickly and falls slowly; at -25 the other way round.](./assets/complex_synth/phase-distortion-timbre.svg)
 
 {/* The pictures are made by tests/spec/va_waveform_svg.py from the engine itself: see that script to re-run it. */}

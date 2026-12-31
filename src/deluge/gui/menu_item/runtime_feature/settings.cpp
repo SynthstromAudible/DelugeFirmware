@@ -20,6 +20,7 @@
 #include "emulated_display.h"
 #include "hid/display/display.h"
 #include "hid/display/oled_canvas/canvas.h"
+#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "setting.h"
 #include "shift_is_sticky.h"
 #include <array>
@@ -55,6 +56,20 @@ public:
 	}
 };
 
+// Turning the Launch Control XL feedback on or off lights or clears its buttons straight away
+class LaunchControlXLFeedbackSettingToggle final : public SettingToggle {
+public:
+	using SettingToggle::SettingToggle;
+	void writeCurrentValue() override {
+		SettingToggle::writeCurrentValue();
+		trackStateChanged();
+		if (!MIDIDeviceLaunchControlXL::isEnabled()) {
+			// That does nothing now it's off, so have the buttons cleared from here
+			iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook::HOOK_ON_CHANGE_TRACK_STATE);
+		}
+	}
+};
+
 // Generic menu item instances
 SettingToggle menuDrumRandomizer(RuntimeFeatureSettingType::DrumRandomizer);
 SettingToggle menuFineTempo(RuntimeFeatureSettingType::FineTempoKnob);
@@ -76,12 +91,14 @@ SettingToggle menuDisplayChordLayout(RuntimeFeatureSettingType::DisplayChordKeyb
 SettingToggle menuAlternativePlaybackStartBehaviour(RuntimeFeatureSettingType::AlternativePlaybackStartBehaviour);
 SettingToggle menuEnableGridViewLoopPads(RuntimeFeatureSettingType::EnableGridViewLoopPads);
 SettingToggle menuEnableLoopSong(RuntimeFeatureSettingType::EnableLoopSong);
+SettingToggle menuEnableArrangerLoop(RuntimeFeatureSettingType::EnableArrangerLoop);
 SettingToggle menuAlternativeTapTempoBehaviour(RuntimeFeatureSettingType::AlternativeTapTempoBehaviour);
 OledOnlySettingToggle menuHorizontalMenus(RuntimeFeatureSettingType::HorizontalMenus);
 SettingToggle menuTrimFromStartOfAudioClip(RuntimeFeatureSettingType::TrimFromStartOfAudioClip);
 SettingToggle menuShowBatteryLevel(RuntimeFeatureSettingType::ShowBatteryLevel);
 RoundedCornersSettingToggle menuRoundedCorners(RuntimeFeatureSettingType::RoundedCorners);
 Setting menuShortcutOverlay(RuntimeFeatureSettingType::ShortcutOverlay);
+LaunchControlXLFeedbackSettingToggle menuLaunchControlXLFeedback(RuntimeFeatureSettingType::LaunchControlXLFeedback);
 SettingToggle menu_arp_freeze(RuntimeFeatureSettingType::ArpFreeze);
 SettingToggle menu_enable_physical_engine(RuntimeFeatureSettingType::EnablePhysicalEngine);
 SettingToggle menuMasterGlue(RuntimeFeatureSettingType::MasterGlue);
@@ -109,12 +126,14 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menuAlternativePlaybackStartBehaviour,
     &menuEnableGridViewLoopPads,
     &menuEnableLoopSong,
+    &menuEnableArrangerLoop,
     &menuAlternativeTapTempoBehaviour,
     &menuHorizontalMenus,
     &menuRoundedCorners,
     &menuTrimFromStartOfAudioClip,
     &menuShowBatteryLevel,
     &menuShortcutOverlay,
+    &menuLaunchControlXLFeedback,
     &menu_arp_freeze,
     &menu_enable_physical_engine,
     &menuMasterGlue,

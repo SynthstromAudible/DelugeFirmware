@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
+#include <bit>
 #include <cstdint>
 
 /// @file
@@ -30,8 +31,8 @@
 ///
 /// Each mode is y = a1·y1 − a2·y2 + b·x, with b = sin ω times the mode's weight, so struck it rings at its weight
 /// whatever its pitch. Across the modes it's two vectors, each a chain of its own, so the A9's NEON unit has one to
-/// work on while the other's multiply finishes: eight modes cost about what four would. A sample's output is the
-/// modes' sum, four samples' sums at once from their vectors.
+/// work on while the other's multiply finishes, and eight modes cost well under twice what four do. A sample's output
+/// is the modes' sum, four samples' sums at once from their vectors.
 ///
 /// Each family (Resonator's BAR, BELL, DRUM) has one set of base modes, and the structure param bends all of them at
 /// once through the mode transforms, bend_power() and the rest: a bar undercut, a bell retuned from minor to major, a
@@ -383,7 +384,7 @@ static_assert(modes_stay_in_order(), "a family's base modes out of order");
 /// and continuous across them.
 [[gnu::always_inline]] inline Argon<float> bend_warp(Argon<float> r, float a) {
 	const Argon<float> x = fast_log2(r);
-	// floor(x) as fast_exp2() does it: the truncation steps down when it came out above x
+	// floor(x): the truncation steps down when it came out above x
 	const Argon<float> truncated = x.ConvertTo<int32_t>().ConvertTo<float>();
 	const Argon<float> floored = (truncated > x).Select(truncated - Argon<float>{1.f}, truncated);
 	const Argon<float> t = x - floored;
@@ -442,9 +443,23 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 	};
 }
 
+/// How much faster than decay_rate() @p resonator's mode at the note's pitch dies away at @p structure, in every lane:
+/// a family's decay, as family_bends() and clamp_bends() have it, and 1 for a string, or with no resonator
+[[gnu::always_inline]] inline Argon<float> relative_decay(Resonator resonator, float structure) {
+	const Family& family = family_of(resonator);
+	const Argon<float> from{family.at_zero.decay};
+	const Argon<float> blend = Argon<float>{structure}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f});
+	const Argon<float> decay = (from + ((Argon<float>{family.at_one.decay} - from) * blend))
+	                               .Max(Argon<float>{kDecayRange.low})
+	                               .Min(Argon<float>{kDecayRange.high});
+	// (By masks, not branches: GCC can't overlap what's either side of a branch)
+	const Argon<uint32_t> modal{0u - static_cast<uint32_t>(resonator > Resonator::STRING)};
+	return modal.BitwiseSelect(decay, Argon<float>{1.f});
+}
+
 /// @p family's mode ratios under @p bends: its base ratios through each transform in turn, power, stiffness, stretch,
 /// loading and warp, each skipped at its identity amount, so no bends leaves the base ratios exactly as they are.
-/// part.cpp's cached_modal_coeffs() works them out only on its first block, after its cache held a string's
+/// part.cpp's update_modal_coeffs() works them out only on its first block, after its cache held a string's
 /// coefficients, and when the family or the structure changes, as the pitch moves on every block
 [[gnu::noinline]] inline std::array<Argon<float>, 2> modal_ratios(Resonator family, const ModeBends& bends) {
 	const Family& modes = family_of(family);
@@ -477,7 +492,7 @@ inline constexpr BendRange kDecayRange{0.25f, 4.f};
 /// (part.cpp's stretched_increment()). Starting values, to be tuned by ear
 inline constexpr std::array<float, 3> kPitchDrop{0.f, 0.f, 0.2f};
 
-/// The head's energy at which it's stretched kPitchDrop. part.cpp's modal_stretch() takes the energy as the modes'
+/// The head's energy at which it's stretched kPitchDrop. part.cpp's stretch_at() takes the energy as the modes'
 /// amplitude² times their ratio² to the note, full scale 1, and stretches the head 2E / (E + this) of kPitchDrop. The
 /// default drum strike, at timbre 0, the default osc volume and undamped, was measured leaving a little under this as
 /// the strike ends: 4.2e-5 at structure 0 to 4.8e-5 at 1, which no spec checks. So it starts 0.87 to 0.93 of
@@ -612,40 +627,28 @@ struct Recurrence {
 	};
 }
 
-/// Weight four modes by where they're struck, and add their power before and after to the make-up's sums.
-///
-/// Struck at @p position, a mode at ratio r takes in |sin(π·r·p)| of its weight: nothing where it has a node. Returns
-/// @p weights times that.
-///
-/// @param ratios The four modes' ratios to the fundamental.
-/// @param weights Their weights as struck at an end.
-/// @param position Where they're struck, 0 to 0.5 of the way along.
-/// @param over_bandwidth 1 / the excitation's bandwidth in harmonics, or 0 for none.
-/// @param power Adds each mode's reached · weight²: its power as struck at an end.
-/// @param struck_power Adds each mode's reached · (weight · |sin(π·r·p)|)²: its power as struck at @p position.
-///
-/// reached is 1 / (1 + (r · over_bandwidth)²): how much of the mode the excitation reaches, a lowpass at the bandwidth.
-[[gnu::always_inline]] inline Argon<float> modal_input_weights(Argon<float> ratios, Argon<float> weights,
-                                                               float position, float over_bandwidth,
-                                                               Argon<float>& power, Argon<float>& struck_power) {
+/// How much of its weight each of four modes takes in, struck @p position, 0 to 0.5, of the way along: |sin(π·r·p)| for
+/// a mode at ratio r, nothing where it has a node. That's exact for harmonic modes and near enough for a bar's, a
+/// bell's or a drum's
+[[gnu::always_inline]] inline Argon<float> struck_share(Argon<float> ratios, float position) {
 	// |sin(πx)|, x = r·p ≥ 0: x's fraction t, and sin(π·min(t, 1 − t)), its angle within sin_cos()'s 0 to π/2
 	const Argon<float> x = ratios * position;
 	const Argon<float> t = x - x.ConvertTo<int32_t>().ConvertTo<float>();
 	Argon<float> node_sine;
 	Argon<float> node_cosine;
 	sin_cos(t.Min(Argon<float>{1.f} - t) * 3.14159265f, node_sine, node_cosine);
-	// 1 / (1 + (ratio / bandwidth)²): how much of each mode the excitation reaches
-	const Argon<float> over = ratios * over_bandwidth;
-	const Argon<float> reached = neon::reciprocal<2>(Argon<float>{1.f}.MultiplyAdd(over, over));
-	const Argon<float> counted = weights * reached;
-	power = power.MultiplyAdd(counted, weights);
-	weights = weights * node_sine;
-	struck_power = struck_power.MultiplyAdd(counted * node_sine, weights);
-	return weights;
+	return node_sine;
+}
+
+/// Four of @p family's modes' weights, the @p h th four, as struck at an end, blended @p blend of the way from
+/// structure 0's to 1's
+[[gnu::always_inline]] inline Argon<float> end_weights(const Family& modes, size_t h, float blend) {
+	const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
+	return w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
 }
 
 /// √(@p power / @p struck_power), each summed over its four lanes, at most 8: the make-up that brings modes struck at a
-/// position back to the power they'd have struck at an end (modal_input_weights())
+/// position back to the power they'd have struck at an end (position_makeup())
 [[gnu::always_inline]] inline float struck_makeup(Argon<float> power, Argon<float> struck_power) {
 	// power·(1/√power)·(1/√struck power), with no divide
 	ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
@@ -667,75 +670,59 @@ struct Recurrence {
 }
 
 /// Work out the modes' input coefficients, b in modal_coeffs(): each mode's sin ω times its weight, struck at a
-/// position and made up.
+/// position. What's struck them is made up for the position on its way in (position_makeup()).
 ///
 /// @param family The modes' family: BAR, BELL or DRUM.
 /// @param ratios The modes' ratios to the fundamental, modal_ratios() under the bends at @p structure.
 /// @param sine The modes' sin ω, modal_recurrence()'s or modal_sine()'s.
 /// @param structure How far the weights are blended from structure 0's to 1's, 0 to 1.
 /// @param position Where the modes are struck, 0 to 0.5 of the way along. 0 leaves the weights as they are.
-/// @param bandwidth How many of the note's harmonics the excitation reaches, or 0 for none.
-///
-/// Struck at p, a mode at ratio r takes in |sin(π·r·p)| of its weight: nothing where it has a node
-/// (modal_input_weights()). That's exact for harmonic modes and near enough for a bar's, a bell's or a drum's.
-///
-/// The weights are then made up to the power they had, by as much as 8 times. So moving the position changes the tone
-/// and not much the level. The power counted is that of the modes the excitation reaches, each mode's through a lowpass
-/// at the bandwidth. A soft strike's level is all in its lowest modes, and a position near the end takes those out.
-[[gnu::always_inline]] inline std::array<Argon<float>, 2>
-modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, const std::array<Argon<float>, 2>& sine,
-                   float structure, float position, float bandwidth) {
+[[gnu::always_inline]] inline std::array<Argon<float>, 2> modal_input_coeffs(Resonator family,
+                                                                             const std::array<Argon<float>, 2>& ratios,
+                                                                             const std::array<Argon<float>, 2>& sine,
+                                                                             float structure, float position) {
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
-	// Struck away from the end, and reached by a bandwidth: each tested by is_positive_bits(), which decides as > 0
-	// does for every number. A NaN position or bandwidth with its sign bit clear counts as above 0, where > 0 says not
-	const bool struck = is_positive_bits(position);
-	const bool lowpassed = struck && is_positive_bits(bandwidth);
-	const float over_bandwidth = lowpassed ? reciprocal_lane(bandwidth) : 0.f;
-	Argon<float> power{0.f};        // Σ reached · weight², as they'd be struck at an end ...
-	Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	std::array<Argon<float>, 2> b;
 	for (size_t h = 0; h < 2; h++) {
-		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
-		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
-		if (struck) {
-			weights = modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
+		b[h] = sine[h] * end_weights(modes, h, blend);
+		// (is_positive_bits() decides as > 0 does for every number)
+		if (is_positive_bits(position)) {
+			b[h] = b[h] * struck_share(ratios[h], position);
 		}
-		b[h] = sine[h] * weights;
-	}
-	if (struck) {
-		const float makeup = struck_makeup(power, struck_power);
-		b[0] = b[0] * makeup;
-		b[1] = b[1] * makeup;
 	}
 	return b;
 }
 
-/// The make-up modal_input_coeffs() folds into the modes' input coefficients, for an excitation reaching @p bandwidth
-/// of the note's harmonics struck at @p position: √(power / struck power), at most 8, 1 at position 0. The resonator's
-/// position shapes its weights, and each exciter feeding it has its own make-up there, by its own bandwidth.
+/// What an excitation reaching @p bandwidth of the note's harmonics is made up by on its way into modes struck at
+/// @p position, so moving the position changes the tone and not much the level: √(power / struck power), at most 8, 1
+/// at position 0. The power counted is that of the modes the excitation reaches, each mode's through a lowpass at the
+/// bandwidth, 1 / (1 + (ratio / bandwidth)²): a soft strike's level is all in its lowest modes, and a position near the
+/// end takes those out.
 ///
 /// @param family The modes' family: BAR, BELL or DRUM.
 /// @param ratios The modes' ratios to the fundamental, modal_ratios() under the bends at @p structure.
 /// @param structure How far the weights are blended from structure 0's to 1's, 0 to 1.
 /// @param position Where the modes are struck, 0 to 0.5 of the way along.
-/// @param bandwidth How many of the note's harmonics the excitation reaches, or 0 for none.
+/// @param bandwidth How many of the note's harmonics the excitation reaches, or 0 for all of them.
 [[gnu::always_inline]] inline float position_makeup(Resonator family, const std::array<Argon<float>, 2>& ratios,
                                                     float structure, float position, float bandwidth) {
-	// Struck away from the end and reached by a bandwidth, each tested as modal_input_coeffs() tests it
 	if (!is_positive_bits(position)) {
 		return 1.f;
 	}
 	const Family& modes = family_of(family);
 	const float blend = structure_blend(structure);
 	const float over_bandwidth = is_positive_bits(bandwidth) ? reciprocal_lane(bandwidth) : 0.f;
-	Argon<float> power{0.f};
-	Argon<float> struck_power{0.f};
+	Argon<float> power{0.f};        // Σ reached · weight², as they'd be struck at an end ...
+	Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	for (size_t h = 0; h < 2; h++) {
-		const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
-		const Argon<float> weights =
-		    w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend) * kInputLevel;
-		modal_input_weights(ratios[h], weights, position, over_bandwidth, power, struck_power);
+		const Argon<float> weights = end_weights(modes, h, blend);
+		const Argon<float> share = struck_share(ratios[h], position);
+		const Argon<float> over = ratios[h] * over_bandwidth;
+		const Argon<float> reached = neon::reciprocal<2>(Argon<float>{1.f}.MultiplyAdd(over, over));
+		const Argon<float> counted = weights * reached;
+		power = power.MultiplyAdd(counted, weights);
+		struck_power = struck_power.MultiplyAdd(counted * share, weights * share);
 	}
 	return struck_makeup(power, struck_power);
 }
@@ -746,10 +733,10 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 [[gnu::always_inline]] inline std::array<Argon<float>, 2> modal_input_coeffs(Resonator family,
                                                                              const std::array<Argon<float>, 2>& ratios,
                                                                              uint32_t increment, float structure,
-                                                                             float position, float bandwidth) {
+                                                                             float position) {
 	const float half_angle = modal_half_angle(increment);
 	return modal_input_coeffs(family, ratios, {modal_sine(ratios[0], half_angle), modal_sine(ratios[1], half_angle)},
-	                          structure, position, bandwidth);
+	                          structure, position);
 }
 } // namespace modal_internal
 
@@ -762,20 +749,17 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 /// @param damping 0 to 1, as decay_rate() takes it.
 /// @param structure 0 to 1. Here it only blends the weights: the bends arrive in @p ratios and @p factors.
 /// @param position Where it's struck, 0 to 0.5 of the way along it. 0 leaves the weights as they are.
-/// @param bandwidth How many of the note's harmonics the excitation reaches. 0 if there's no excitation this block,
-///   and then the weights go unused.
 ///
 /// @param excited Whether the modes are struck this block. If not, the input coefficients b are left at 0, and
-///   @p position and @p bandwidth aren't read.
+///   @p position isn't read.
 ///
 /// It works out each half's recurrence by modal_recurrence(). If excited it then works out the input coefficients from
-/// the recurrence's sin ω by modal_input_coeffs(), which weights the modes by the position and makes up their level.
+/// the recurrence's sin ω by modal_input_coeffs(), which weights the modes by the position.
 ///
 /// Works out the coefficients once per block, each block just continues with the decaying sine wave filters
 [[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios,
                                                        const std::array<Argon<float>, 2>& factors, uint32_t increment,
-                                                       float damping, float structure, float position, float bandwidth,
-                                                       bool excited) {
+                                                       float damping, float structure, float position, bool excited) {
 	using namespace modal_internal;
 	// A mode's half angle ω/2 per unit ratio, and its decay exponent per sample
 	const float half_angle = modal_half_angle(increment);
@@ -789,129 +773,169 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 		sine[h] = recurrence.sine; // for b
 	}
 	if (excited) {
-		coeffs.b = modal_input_coeffs(family, ratios, sine, structure, position, bandwidth);
+		coeffs.b = modal_input_coeffs(family, ratios, sine, structure, position);
 	}
 	return coeffs;
 }
 
 /// The same, working out the ratios and their decay factors from the structure first
 [[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, uint32_t increment, float damping,
-                                                       float structure, float position, float bandwidth, bool excited) {
+                                                       float structure, float position, bool excited) {
 	const ModeBends bends = modal_internal::family_bends(family, structure);
 	const std::array<Argon<float>, 2> ratios = modal_internal::modal_ratios(family, bends);
 	return modal_coeffs(family, ratios, modal_internal::modal_decays(family, bends, ratios), increment, damping,
-	                    structure, position, bandwidth, excited);
+	                    structure, position, excited);
 }
 
-/// The modes, @p n samples added into @p out (Q31), scaled by @p level (common.h's OutputLevel), with @p input (floats,
-/// gain applied) striking them. Returns the loudest sample of the modes' own, before they're scaled, full scale 1.
-/// Unless @p feed is null, the modes' own samples, times @p feed_scale, also go to @p feed (floats), for another
-/// resonator to take in.
+/// The modes, @p n samples, struck by @p from (floats, gain applied) times @p strike, into @p to: the modes' own
+/// samples, before their level. @p to may be @p from.
 ///
-/// Every block plays through the one loop, so the modes cost the same struck or ringing. It always adds to @p out,
-/// which a caller with nothing there yet clears first. It always takes @p input in: with no excitation the caller
-/// passes zeros, and then @p coeffs' b can be anything finite.
+/// A resonator rings on its own for most of a note, and its upper modes are the first to go, so there's a loop for
+/// each. They work out the same samples, bit for bit, wherever more than one would do.
 ///
-/// A sample at a time: each half's chain waits on its multiply-accumulate every sample, so the two halves interleave.
-/// (Two samples at a time from the two before, which halves the waits, measured slower: its extra coefficients don't
-/// fit in NEON's registers alongside the state, and come back from memory every loop)
+/// @tparam kDriven Whether anything's coming in. If not, neither @p from, @p strike nor @p coeffs' b is read
+/// @tparam kUpper Whether modes 4 to 7 are played. If not, they must be at rest, and are left there: silenced
+///   (upper_unheard()), or with nothing coming in
 ///
-/// GCC allocates its registers over the whole function at once (MODAL_REGISTERS). Allocated loop by loop, as it is by
-/// default, the level and the feed leave it short of registers in the loop, and it copies each sample's new modes
-/// into another register while the next sample waits on them: 115 cycles every four samples in llvm-mca's
-/// Cortex-A9 model, against 85 allocated at once.
-#if defined(__GNUC__) && !defined(__clang__)
-#define MODAL_REGISTERS gnu::optimize("ira-region=one")
-#else
-#define MODAL_REGISTERS
-#endif
-[[gnu::noinline, MODAL_REGISTERS]] inline float render_modal(int32_t* out, int32_t n, const OutputLevel& level,
-                                                             const float* input, const ModalCoeffs& coeffs,
-                                                             ModalState& state, float* feed = nullptr,
-                                                             float feed_scale = 0.f) {
+/// The coefficients are read straight from the cache they're kept in, as copying them out costs the A9 as much as four
+/// samples do.
+///
+/// Two samples a group, their instructions in the order written (common.h's PHYSICAL_NO_REORDER). Anything but a
+/// multiply-accumulate waits behind one, so everything else in a group comes first, then its multiply-accumulates, each
+/// sample's second pair filling the wait of the pair the next sample needs.
+///
+/// The output's left to a loop of its own (common.h's add_output()), as this one has no registers to spare
+template <bool kDriven, bool kUpper>
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void render_modal(int32_t n, const float* from, float* to, float strike,
+                                                                const CoefficientCache::Modal& coeffs,
+                                                                ModalState& state) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);
 	Argon<float> y2b = Argon<float>::Load(&state.previous[4]);
-	const Argon<float> a1a = coeffs.a1[0];
-	const Argon<float> a1b = coeffs.a1[1];
-	const Argon<float> ma2a = coeffs.minus_a2[0];
-	const Argon<float> ma2b = coeffs.minus_a2[1];
-	const Argon<float> ba = coeffs.b[0];
-	const Argon<float> bb = coeffs.b[1];
+	const Argon<float> a1a = Argon<float>::Load(&coeffs.a1[0]);
+	const Argon<float> a1b = Argon<float>::Load(&coeffs.a1[4]);
+	const Argon<float> ma2a = Argon<float>::Load(&coeffs.minus_a2[0]);
+	const Argon<float> ma2b = Argon<float>::Load(&coeffs.minus_a2[4]);
+	const Argon<float> ba = kDriven ? Argon<float>::Load(&coeffs.b[0]) * strike : y1a;
+	const Argon<float> bb = kDriven ? Argon<float>::Load(&coeffs.b[4]) * strike : y1b;
 
-	// One sample, @p x its input: the modes moved on, and the sample before's sum in a vector still to be added
-	// across. (The sample before's: added as the modes start their next sample, it's long since ready, where the one
-	// just worked out would hold the A9 up. So the output is a sample late, as the virtual analog engine's is)
-	const auto step = [&](auto x) __attribute__((always_inline)) {
-		Argon<float> ya = ma2a * y2a;
-		Argon<float> yb = ma2b * y2b;
-		const Argon<float> before = y1a + y1b;
-		// (Into a sum of their own, kept off the chain from the last sample; Multiply() by lane, where operator*
-		// would duplicate the lane into a vector first)
-		ya = ya + ba.Multiply(x);
-		yb = yb + bb.Multiply(x);
-		ya = ya.MultiplyAdd(a1a, y1a);
-		yb = yb.MultiplyAdd(a1b, y1b);
+	// Two samples, @p x their inputs. Returns the sums of the modes' last two before them: they're long since ready,
+	// where the ones just worked out would hold the A9 up. So the output is two samples late
+	const auto two = [&](ArgonHalf<float> x) __attribute__((always_inline)) {
+		if constexpr (!kUpper) {
+			Argon<float> first = kDriven ? multiply_lane<0>(ba, x) : in_place(ma2a * y2a);
+			const ArgonHalf<float> half2 = y2a.GetLow().PairwiseAdd(y2a.GetHigh());
+			const ArgonHalf<float> half1 = y1a.GetLow().PairwiseAdd(y1a.GetHigh());
+			Argon<float> second = kDriven ? multiply_lane<1>(ba, x) : in_place(ma2a * y1a);
+			if constexpr (kDriven) {
+				first = first.MultiplyAdd(ma2a, y2a);
+				second = second.MultiplyAdd(ma2a, y1a);
+			}
+			first = first.MultiplyAdd(a1a, y1a);
+			const ArgonHalf<float> sums = half2.PairwiseAdd(half1); // (in the wait for the first)
+			second = second.MultiplyAdd(a1a, first);
+			y2a = first;
+			y1a = second;
+			return sums;
+		}
+		const Argon<float> sum2 = y2a + y2b;
+		const Argon<float> sum1 = y1a + y1b;
+		Argon<float> first_a = kDriven ? multiply_lane<0>(ba, x) : in_place(ma2a * y2a);
+		Argon<float> first_b = kDriven ? multiply_lane<0>(bb, x) : in_place(ma2b * y2b);
+		const ArgonHalf<float> half2 = sum2.GetLow().PairwiseAdd(sum2.GetHigh());
+		const ArgonHalf<float> half1 = sum1.GetLow().PairwiseAdd(sum1.GetHigh());
+		Argon<float> second_a = kDriven ? multiply_lane<1>(ba, x) : in_place(ma2a * y1a);
+		Argon<float> second_b = kDriven ? multiply_lane<1>(bb, x) : in_place(ma2b * y1b);
+		const ArgonHalf<float> sums = half2.PairwiseAdd(half1);
+		if constexpr (kDriven) {
+			first_a = first_a.MultiplyAdd(ma2a, y2a);
+			first_b = first_b.MultiplyAdd(ma2b, y2b);
+			second_a = second_a.MultiplyAdd(ma2a, y1a);
+			second_b = second_b.MultiplyAdd(ma2b, y1b);
+		}
+		first_a = first_a.MultiplyAdd(a1a, y1a);
+		first_b = first_b.MultiplyAdd(a1b, y1b);
+		second_a = second_a.MultiplyAdd(a1a, first_a);
+		second_b = second_b.MultiplyAdd(a1b, first_b);
+		y2a = first_a;
+		y2b = first_b;
+		y1a = second_a;
+		y1b = second_b;
+		return sums;
+	};
+	// (Two groups a loop: after two, every mode's back in the register it started in, with nothing copied)
+	const float* const end = to + n;
+	if constexpr (kDriven) {
+		for (; to + 4 <= end; from += 4, to += 4) {
+			two(ArgonHalf<float>::Load(from)).StoreTo(to);
+			two(ArgonHalf<float>::Load(from + 2)).StoreTo(to + 2);
+		}
+	}
+	else {
+		const ArgonHalf<float> nothing{0.f}; // (not used)
+		for (; to + 4 <= end; to += 4) {
+			two(nothing).StoreTo(to);
+			two(nothing).StoreTo(to + 2);
+		}
+	}
+	// The last few, one at a time: the modes must move on by exactly the block
+	for (; to < end; to++) {
+		const Argon<float> x{kDriven ? *from++ : 0.f}; // (first, as @p to may be @p from)
+		const Argon<float> sum = y2a + y2b;
+		ArgonHalf<float> half = sum.GetLow().PairwiseAdd(sum.GetHigh());
+		*to = half.PairwiseAdd(half).GetLane<0>();
+		const Argon<float> next_a = (kDriven ? ba * x : x).MultiplyAdd(ma2a, y2a).MultiplyAdd(a1a, y1a);
+		const Argon<float> next_b = (kDriven ? bb * x : x).MultiplyAdd(ma2b, y2b).MultiplyAdd(a1b, y1b);
 		y2a = y1a;
 		y2b = y1b;
-		y1a = ya;
-		y1b = yb;
-		return before;
-	};
-	// Each of four vectors' sums across its lanes, four at once
-	const auto across = [](Argon<float> s0, Argon<float> s1, Argon<float> s2, Argon<float> s3)
-	                        __attribute__((always_inline)) {
-		                        const ArgonHalf<float> p0 = s0.GetLow().PairwiseAdd(s0.GetHigh());
-		                        const ArgonHalf<float> p1 = s1.GetLow().PairwiseAdd(s1.GetHigh());
-		                        const ArgonHalf<float> p2 = s2.GetLow().PairwiseAdd(s2.GetHigh());
-		                        const ArgonHalf<float> p3 = s3.GetLow().PairwiseAdd(s3.GetHigh());
-		                        return Argon<float>{p0.PairwiseAdd(p1), p2.PairwiseAdd(p3)};
-	                        };
-
-	// The output's level, stepped before each four it scales
-	Argon<float> scale{level.start};
-	const Argon<float> scale_step{level.step};
-	const Argon<float> feed_vector{feed_scale};
-	Argon<float> loudest{0.f};
-	const int32_t vectors = n >> 2;
-	for (int32_t v = 0; v < vectors; v++) {
-		Argon<float> x = Argon<float>::Load(input + (4 * v)); // (not const: GetLane() needs it so)
-		const Argon<float> s0 = step(x.GetLane<0>());
-		const Argon<float> s1 = step(x.GetLane<1>());
-		const Argon<float> s2 = step(x.GetLane<2>());
-		const Argon<float> s3 = step(x.GetLane<3>());
-		const Argon<float> sums = across(s0, s1, s2, s3);
-		scale = scale + scale_step;
-		const Argon<int32_t> sample = (sums * scale).ConvertTo<int32_t, 31>(); // saturates
-		Argon<int32_t>::Load(out + (4 * v)).AddSaturate(sample).StoreTo(out + (4 * v));
-		if (feed != nullptr) {
-			(sums * feed_vector).StoreTo(feed + (4 * v));
-		}
-		loudest = loudest.Max(sums.Absolute());
-	}
-	// The last few, one at a time: the modes must move on by exactly the block. They're the block's last four, at the
-	// level's last step
-	scale = scale + scale_step;
-	for (int32_t i = 4 * vectors; i < n; i++) {
-		Argon<float> x{input[i]};
-		const Argon<float> s = step(x.GetLane<0>());
-		const Argon<float> total = across(s, s, s, s); // the sum in every lane
-		const Argon<int32_t> sample = (total * scale).ConvertTo<int32_t, 31>();
-		out[i] = Argon<int32_t>{out[i]}.AddSaturate(sample).GetLane<0>();
-		if (feed != nullptr) {
-			feed[i] = (total * feed_vector).GetLane<0>();
-		}
-		loudest = loudest.Max(total.Absolute());
+		y1a = next_a;
+		y1b = next_b;
 	}
 	y1a.StoreTo(&state.modes[0]);
-	y1b.StoreTo(&state.modes[4]);
 	y2a.StoreTo(&state.previous[0]);
-	y2b.StoreTo(&state.previous[4]);
-	ArgonHalf<float> l2 = loudest.GetLow().PairwiseMax(loudest.GetHigh());
-	l2 = l2.PairwiseMax(l2);
-	return l2.GetLane<0>();
+	if constexpr (kUpper) {
+		y1b.StoreTo(&state.modes[4]);
+		y2b.StoreTo(&state.previous[4]);
+	}
 }
-#undef MODAL_REGISTERS
+
+/// Whether modes 4 to 7 are all too high to be heard (modal_recurrence()). The modes are in order, so they are when
+/// mode 4 is
+[[gnu::always_inline]] inline bool upper_unheard(const CoefficientCache::Modal& coeffs) {
+	return is_zero_bits(coeffs.minus_a2[4]);
+}
+
+/// Whether modes 4 to 7 are at rest: they've been stopped (stop_upper()), and nothing's struck them since
+[[gnu::always_inline]] inline bool upper_at_rest(const ModalState& state) {
+	const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
+	return ((bits(state.modes[4]) | bits(state.modes[5]) | bits(state.modes[6]) | bits(state.modes[7])
+	         | bits(state.previous[4]) | bits(state.previous[5]) | bits(state.previous[6]) | bits(state.previous[7]))
+	        << 1)
+	       == 0;
+}
+
+/// Stop modes 4 to 7
+[[gnu::always_inline]] inline void stop_upper(ModalState& state) {
+	const Argon<float> none{0.f};
+	none.StoreTo(&state.modes[4]);
+	none.StoreTo(&state.previous[4]);
+}
+
+/// Whether modes 4 to 7, ringing on their own, have all fallen so far that together they can't pass @p floor again.
+///
+/// @param increment The fundamental's, as @p coeffs were worked out for.
+///
+/// A mode's amplitude is at most (|y1| + |y2|) / sin ω. Heard modes are below 0.45 of the sample rate, where sin ω is
+/// at least 0.3 times ω or 0.3, whichever's less, and mode 4's ω is the least of the four
+[[gnu::always_inline]] inline bool upper_faded(const ModalState& state, const CoefficientCache::Modal& coeffs,
+                                               uint32_t increment, float floor) {
+	const Argon<float> sizes =
+	    Argon<float>::Load(&state.modes[4]).Absolute() + Argon<float>::Load(&state.previous[4]).Absolute();
+	ArgonHalf<float> sum = sizes.GetLow().PairwiseAdd(sizes.GetHigh());
+	sum = sum.PairwiseAdd(sum);
+	const float omega = static_cast<float>(increment) * coeffs.ratios[4] * (6.28318531f / 4294967296.f);
+	return is_negative_bits(sum.GetLane<0>() - (floor * 0.3f * min_lane(omega, 1.f)));
+}
 
 } // namespace deluge::dsp::fixed::physical
