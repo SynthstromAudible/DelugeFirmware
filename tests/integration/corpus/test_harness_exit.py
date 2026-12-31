@@ -40,25 +40,57 @@ class HarnessExit(unittest.TestCase):
         out = "DRV-EXIT code=0\nRENDER-NOTE-WRITE n=1\n"
         self.assertEqual(driver.harness_exit(out, 0, 3), 3)
 
+    def test_a_negative_harness_exit_fails_a_passing_run(self):
+        self.assertEqual(driver.harness_exit("DRV-EXIT code=0\n", 0, -11), 3)
+
     def test_a_failing_run_keeps_its_code(self):
         out = "DRV-EXIT code=1\nPLAYS-RECORD-AUDIT songs mismatch=2 first=output 1:channel\n"
         self.assertEqual(driver.harness_exit(out, 1, 3), 1)
 
 
 class RunReadsTheHarnessExit(unittest.TestCase):
-    """driver.run over a stand-in harness that passes the driver's verdict and exits 3, as a failed check leaves it."""
+    """driver.run over stand-in harnesses that pass the driver's verdict and exit as the harness may."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.binary = os.path.join(self.tmp.name, "harness")
-        with open(self.binary, "w", encoding="utf-8") as fh:
-            fh.write(
-                "#!/bin/sh\necho 'DRV-EXIT code=0'\necho 'TRACK-TABLE-MISMATCH n=1'\nexit 3\n"
-            )
-        os.chmod(self.binary, os.stat(self.binary).st_mode | stat.S_IXUSR)
+        self.binary = self.harness("echo 'TRACK-TABLE-MISMATCH n=1'\nexit 3")
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def harness(self, tail: str, name: str = "harness") -> str:
+        """A stand-in that prints `DRV-EXIT code=0`, then runs @p tail."""
+        path = os.path.join(self.tmp.name, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"#!/bin/sh\necho 'DRV-EXIT code=0'\n{tail}\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        return path
+
+    def test_a_clean_run_passes_and_names_no_harness_exit(self):
+        r = driver.run(self.harness("exit 0", "clean"), "any", [])
+        self.assertEqual(
+            (r.returncode, r.harness_code, "HARNESS-EXIT" in r.stderr), (0, 0, False)
+        )
+
+    def test_a_direct_run_that_crashes_after_its_load_is_a_clone_regression(self):
+        # The clone runner runs direct: what the driver printed before a crash is the run's stdout (captured, it
+        # delivers its output only at its end, and a crash leaves none)
+        path = os.path.join(self.tmp.name, "crashed")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\necho LOADED\nkill -SEGV $$\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        r = driver.run(path, "any", [], direct=True)
+        self.assertEqual(
+            (r.returncode, r.harness_code, clip_clone_run.outcome(r)),
+            (-2, -11, "regress"),
+        )
+
+    def test_a_run_killed_after_its_verdict_fails(self):
+        r = driver.run(self.harness("kill -SEGV $$", "killed"), "any", [])
+        self.assertEqual(
+            (r.returncode, r.harness_code, "HARNESS-EXIT code=-11" in r.stderr),
+            (3, -11, True),
+        )
 
     def test_a_captured_run_fails_and_names_the_harness_exit(self):
         r = driver.run(self.binary, "any", [])
@@ -84,6 +116,10 @@ class CloneOutcome(unittest.TestCase):
             3, "LOADED\nclip_clone: OK\nROW-PLAY-UNHELD writes=1 reads=0\n", ""
         )
         self.assertEqual(clip_clone_run.outcome(r), "regress")
+
+    def test_a_crash_before_the_load_is_a_load_skip(self):
+        r = driver.Result(-2, "", "no DRV-EXIT (harness exit -11)\n", -11)
+        self.assertEqual(clip_clone_run.outcome(r), "skip_load")
 
     def test_a_skip_whose_harness_checks_failed_is_a_regression(self):
         r = driver.Result(
