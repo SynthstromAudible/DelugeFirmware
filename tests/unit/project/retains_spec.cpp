@@ -152,7 +152,7 @@ describe retains("store retains that keep a step's drums, outputs and clips aliv
 	it("retains the clip of a place pair made or erased, and no clip a pair moves", _ {
 		StoreRetains song;
 		const auto place = [](uint64_t rank) {
-			return Shared<ClipPlace>::make(ClipPlace{.list = ClipList::Session, .rank = rank, .track = kTrack, .launch_macros = 0});
+			return Shared<ClipPlace>::make(ClipPlace{.list = ClipList::Session, .rank = rank, .track = kTrack});
 		};
 		CapturedVersions pairs;
 		pairs.of<ClipPlaceRecords>().push_back({.key = ClipId{3}, .before = place(1), .after = {}});

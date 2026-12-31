@@ -24,8 +24,8 @@ module;
 #include "project/unrecorded.h"
 
 /// @file
-/// @brief Each clip's place in the song: its list, its order in that list, its track and the session macro slots that
-/// launch it, one record per clip. A clip is in the model exactly while it has a place.
+/// @brief Each clip's place in the song: its list, its order in that list and its track, one record per clip. A clip is
+/// in the model exactly while it has a place.
 export module deluge.project.clip_places;
 
 import std.compat;
@@ -46,12 +46,12 @@ using ClipRank = std::uint64_t;
 /// @brief The distance between ranks a load or a respace leaves.
 inline constexpr ClipRank kRankSpacing = ClipRank{1} << 32U;
 
-/// @brief Where a clip is: its list, its order there, its track, and the session macro slots that launch it.
+/// @brief Where a clip is: its list, its order there and its track. The session macros that launch it are the macro
+///        table's (SessionMacros).
 struct ClipPlace {
 	ClipList list{ClipList::Session};
 	ClipRank rank{0};
 	TrackId track{};
-	std::uint8_t launch_macros{0}; ///< the session macro slots that launch it, a bit each
 	bool operator==(const ClipPlace&) const = default;
 };
 
@@ -95,11 +95,10 @@ public:
 	/// @return How many clips the model holds.
 	[[nodiscard]] std::size_t size() const { return places_.size(); }
 
-	/// @brief Places @p clip at @p index (clamped) of @p list, on @p track, launched by @p launch_macros: made where
-	///        the model lacks it, moved where it has it. Where no rank is free at @p index the list is respaced first.
+	/// @brief Places @p clip at @p index (clamped) of @p list, on @p track: made where the model lacks it, moved where
+	/// it has it. Where no rank is free at @p index the list is respaced first.
 	///        Noted by @p by: the clip, and each clip a respace moves.
-	void place(ClipId clip, ClipList list, std::int32_t index, TrackId track, std::uint8_t launch_macros,
-	           const Noted& by) {
+	void place(ClipId clip, ClipList list, std::int32_t index, TrackId track, const Noted& by) {
 		std::optional<ClipRank> at = free_rank(list, clip, index);
 		if (!at) {
 			respace(list, clip, by);
@@ -107,8 +106,7 @@ public:
 		}
 		// a respaced list leaves kRankSpacing between every two clips, so a rank is always free there
 		contract::ensures(at.has_value());
-		*places_.write(clip, by) =
-		    ClipPlace{.list = list, .rank = at.value_or(0), .track = track, .launch_macros = launch_macros};
+		*places_.write(clip, by) = ClipPlace{.list = list, .rank = at.value_or(0), .track = track};
 		changed(clip);
 	}
 
@@ -116,15 +114,6 @@ public:
 	void set_track(ClipId clip, TrackId track, const Noted& by) {
 		if (ClipPlace* place = places_.writable(clip, by); place != nullptr) {
 			place->track = track;
-			note_written(clip);
-		}
-	}
-
-	/// @brief The session macro slots that launch @p clip are @p macros; nothing for a clip the model does not hold.
-	///        Noted by @p by.
-	void set_launch_macros(ClipId clip, std::uint8_t macros, const Noted& by) {
-		if (ClipPlace* place = places_.writable(clip, by); place != nullptr) {
-			place->launch_macros = macros;
 			note_written(clip);
 		}
 	}
@@ -145,12 +134,11 @@ public:
 	}
 
 	/// @brief A load's lists, whole: every place replaced, the lists' clips ranked kRankSpacing apart in order, each
-	///        clip's track and launch slots as @p track and @p macros give them. Unnoted: no step holds a load.
-	template <std::invocable<ClipId> Track, std::invocable<ClipId> Macros>
+	///        clip's track as @p track gives it. Unnoted: no step holds a load.
+	template <std::invocable<ClipId> Track>
 	requires std::convertible_to<std::invoke_result_t<Track&, ClipId>, TrackId>
-	         && std::convertible_to<std::invoke_result_t<Macros&, ClipId>, std::uint8_t>
 	void adopt_loaded(std::span<const ClipId> session, std::span<const ClipId> arrangement_only, Track track,
-	                  Macros macros, Unrecorded /*unrecorded*/) {
+	                  Unrecorded /*unrecorded*/) {
 		for (const auto& [clip, place] : places_) {
 			note_written(clip);
 		}
@@ -159,8 +147,7 @@ public:
 			ClipRank rank = 0;
 			for (const ClipId clip : clips) {
 				rank += kRankSpacing;
-				*places_.write(clip, kUnrecorded) =
-				    ClipPlace{.list = list, .rank = rank, .track = track(clip), .launch_macros = macros(clip)};
+				*places_.write(clip, kUnrecorded) = ClipPlace{.list = list, .rank = rank, .track = track(clip)};
 				note_written(clip);
 			}
 		};

@@ -46,11 +46,11 @@ struct ClipLaunch {
 
 } // namespace deluge::model
 
-/// @brief Writes to the song's clip places (project::ClipPlaces): each clip's list, its place there, its track and its
-///        launch slots. Two kinds: an Edit's writes, which the clips stage then makes the runtime follow; and the
-///        record-only writes of code that still changes the runtime lists itself (a load, a pending overdub), which
-///        record the change it made. Each notes into the open recorder (edits::recorder()) and runs inside a
-///        RecordOperation, so the outermost one reconciles.
+/// @brief Writes to the song's clip places (project::ClipPlaces): each clip's list, its place there and its track, and
+///        the session macros that launch a clip leaving the session. Two kinds: an Edit's writes, which the clips stage
+///        then makes the runtime follow; and the record-only writes of code that still changes the runtime lists itself
+///        (a load, a pending overdub), which record the change it made. Each notes into the open recorder
+///        (edits::recorder()) and runs inside a RecordOperation, so the outermost one reconciles.
 namespace deluge::model::clip_writes {
 
 /// @brief [interaction] Records where the runtime holds @p clip now: its place in the session or arrangement-only list
@@ -71,18 +71,17 @@ void forget(::Song& song, project::ClipId clip);
 /// @param song The song.
 void adopt_all(::Song& song);
 
-/// @brief [interaction] An Edit's write: @p clip, on @p track and launched by @p launch_macros, joins @p list at
-///        @p index (clamped to the list). The clips stage makes the runtime follow.
+/// @brief [interaction] An Edit's write: @p clip, on @p track, joins @p list at @p index (clamped to the list). The
+///        clips stage makes the runtime follow.
 /// @param song The song.
 /// @param clip The clip's id.
 /// @param list The list it joins.
 /// @param track Its track.
 /// @param index Its place in the list.
-/// @param launch_macros The session macro slots that launch it, a bit each.
-void insert(::Song& song, project::ClipId clip, ClipList list, project::TrackId track, int32_t index,
-            uint8_t launch_macros = 0);
+void insert(::Song& song, project::ClipId clip, ClipList list, project::TrackId track, int32_t index);
 
-/// @brief [interaction] An Edit's write: @p clip leaves whichever list holds it, and the model.
+/// @brief [interaction] An Edit's write: @p clip leaves whichever list holds it, and the model; the session macros that
+///        launched it are cleared.
 /// @param song The song.
 /// @param clip The clip's id.
 void remove(::Song& song, project::ClipId clip);
@@ -102,7 +101,8 @@ void move_session(::Song& song, project::ClipId clip, int32_t index);
 void set_track(::Song& song, project::ClipId clip, project::TrackId track, bool keep_rows_with_midi_input = true);
 
 /// @brief [interaction] An Edit's write: session clip @p clip moves to @p index (clamped) in the arrangement-only list
-///        (a deleted session clip that arrangement instances still play).
+///        (a deleted session clip that arrangement instances still play); the session macros that launched it are
+///        cleared.
 /// @param song The song.
 /// @param clip A session clip's id.
 /// @param index Its place in the arrangement-only list.

@@ -26,13 +26,16 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief A clip an Edit moved to another track, and how it goes.
+/// @brief A clip to move to the track its place names, and how it goes.
 struct ClipMove {
 	project::ClipId clip;
 	/// An instrument clip's rows with a learned MIDI input stay rows of its clip (InstrumentClip::changeInstrument).
 	bool keep_rows_with_midi_input{true};
 	/// A copy this stage just made, which may move to or from a kit: its original keeps its rows.
 	bool copy{false};
+	/// A restore put its place back on another track: the clip keeps the arp its fields' record holds, which the
+	/// restore put back too, rather than take the synth's it moves to.
+	bool keeps_arp{false};
 	bool operator==(const ClipMove&) const = default;
 };
 
@@ -44,6 +47,9 @@ struct ClipStagePending {
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
 	/// The clips Edits moved to another track: the stage moves each runtime clip its records' track no longer matches.
 	std::vector<ClipMove> moved;
+	/// Clips placed whose kept clip's output is not listed yet: one revert's pairs put a clip back before the next puts
+	/// its track back (a kit swap's copy, redone). The stage lists them once the output is.
+	std::vector<project::ClipId> waiting;
 };
 
 /// @brief [interaction] The clips stage is to make @p clip, which the model holds and the runtime lacks, as a clone of
@@ -58,7 +64,8 @@ void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
 ///        match them. A clip placed that the runtime lacks is taken from the unlisted clips (a removed one back on its
 ///        output, stopped; a made one as its maker left it), or cloned from its noted source; a clip whose place went
 ///        is stopped, detached from its output with its links kept among the unlisted clips; both lists take the
-///        places' order. A clip an Edit moved to another track is moved onto that track's output.
+///        places' order. A clip whose place names another track than its output's (an Edit's move, or a restore's) is
+///        moved onto that track's output.
 /// @param song The song.
 void reconcile_clips(::Song& song);
 

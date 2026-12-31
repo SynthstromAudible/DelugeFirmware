@@ -98,7 +98,7 @@ deluge::project::Song song_as_read() {
 	deluge::project::Song song;
 	fill_as_read(song);
 	song.clip_places.place(deluge::project::ClipId{kAudioClip}, deluge::project::ClipList::Session, 0,
-	                       deluge::project::TrackId{kAudioTrack}, 0, deluge::project::kUnrecorded);
+	                       deluge::project::TrackId{kAudioTrack}, deluge::project::kUnrecorded);
 	return song;
 }
 

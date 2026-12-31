@@ -94,7 +94,7 @@ public:
 			return std::nullopt;
 		}
 		return std::string_view{
-		    sessionMacroKindName(currentSong->project.arrangement.session_macros[sessionSelectedMacro()].kind)};
+		    sessionMacroKindName(currentSong->project.session_macros.get()->slots[sessionSelectedMacro()].kind)};
 	}
 };
 

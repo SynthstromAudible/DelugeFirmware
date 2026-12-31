@@ -20,6 +20,7 @@
 /// its record, the sink a write of it notes into); a transaction (transaction.cppm) and the step's pairs walk the
 /// list.
 
+#include "project/arrangement.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clip_mode.h"
@@ -211,6 +212,15 @@ struct ParamLaneRecords {
 	}
 };
 
+/// @brief The song's session macro table, one part per slot (arrangement.h).
+struct SessionMacrosRecord {
+	using Key = std::monostate;
+	using Record = SessionMacros;
+	using Noted = NotedRecord<Record>::Noted;
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
+};
+
 /// @brief The song master's effects. It has no parts: a change behind the step to any of it is a clash.
 struct MasterChainRecord {
 	using Key = std::monostate;
@@ -239,14 +249,15 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// clips' places after the tracks they name and before every record of a clip, the
+/// clips' places after the tracks they name and before every record of a clip, the session macros after the clips'
+/// places and tracks their slots name, the
 /// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
 /// lanes, so a row a step brings back is there when its lanes are, the lanes after the managers that hold them, a
 /// clip's mode before its records, a clip's fields before its rows (a length put back after them would trim what they
 /// put back), and the song's settings after the clips their sync scaling names.
 using CapturedStores =
-    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, ClipPlaceRecords, DrumRecords,
-	          ClipModeRecords, AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords,
-	          ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
+    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, ClipPlaceRecords, SessionMacrosRecord,
+	          DrumRecords, ClipModeRecords, AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords,
+	          BackedParamRecords, ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

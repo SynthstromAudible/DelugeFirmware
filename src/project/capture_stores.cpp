@@ -16,6 +16,7 @@
  */
 #include "project/capture_stores.h"
 
+#include "project/arrangement.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clip_address.h"
@@ -174,6 +175,13 @@ Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {
 }
 void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
 	song.master_effects.restore(std::move(version), by);
+}
+
+Shared<SessionMacros> SessionMacrosRecord::live(const Song& song, const Key& /*key*/) {
+	return song.session_macros.version();
+}
+void SessionMacrosRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
+	song.session_macros.restore(std::move(version), by);
 }
 
 Shared<SongSettings> SongSettingsRecord::live(const Song& song, const Key& /*key*/) {

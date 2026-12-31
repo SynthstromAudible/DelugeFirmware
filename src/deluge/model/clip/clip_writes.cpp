@@ -19,7 +19,7 @@
 #include "base/notify/dirty_set.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
-#include "model/edits/recording.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
@@ -29,7 +29,6 @@
 #include "model/song/song.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/track_table.h"
-#include "project/arrangement.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
@@ -51,28 +50,13 @@ using project::TrackId;
 	return TrackId{output.value_or(0)};
 }
 
-/// The session macro slots that launch @p clip in @p song, a bit each.
-[[nodiscard]] uint8_t launch_macros_of(const ::Song& song, ClipId clip) {
-	uint8_t macros = 0;
-	const auto& slots = song.project.arrangement.session_macros;
-	for (std::size_t i = 0; i < slots.size(); ++i) {
-		if (slots[i].kind == project::SessionMacroKind::CLIP_LAUNCH && slots[i].clip_id == std::to_underlying(clip)) {
-			macros |= static_cast<uint8_t>(1U << i);
-		}
-	}
-	return macros;
-}
-
-/// The places' writes note nowhere: the clip edits' inverses and a take's facts undo them, so no step holds a place
-/// pair.
-using PlacesShield = deluge::edits::Shield<ClipPlaceRecords>;
-
-/// What a write of the places notes into: the open recorder's sink, quiet where none is open.
+/// What a write of the places notes into: the open recorder's sink (the step open holds the place's pair), quiet where
+/// none is open.
 [[nodiscard]] ClipPlaces::Noted noted(const ::Song& song) {
 	return deluge::edits::sink<ClipPlaceRecords>(song.project);
 }
 
-/// Places @p clip at @p index of @p list, keeping the track and launch slots its place holds.
+/// Places @p clip at @p index of @p list, keeping the track its place holds.
 void replace(::Song& song, ClipId clip, ClipList list, int32_t index) {
 	ClipPlaces& places = song.project.clip_places;
 	const project::ClipPlace* held = places.find(clip);
@@ -80,8 +64,7 @@ void replace(::Song& song, ClipId clip, ClipList list, int32_t index) {
 		return;
 	}
 	const TrackId track = held->track;
-	const uint8_t macros = held->launch_macros;
-	places.place(clip, list, index, track, macros, noted(song));
+	places.place(clip, list, index, track, noted(song));
 }
 
 } // namespace
@@ -90,14 +73,13 @@ void adopt(::Song& song, ::Clip& clip) {
 	// The runtime changed first: where no scope says otherwise, no step holds the record following it
 	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
 	ClipPlaces& places = song.project.clip_places;
 	const ClipId id{clip.id()};
 	if (const int32_t at = song.live.clips.session_clips.getIndexForClip(&clip); at >= 0) {
-		places.place(id, ClipList::Session, at, track_of(clip), launch_macros_of(song, id), noted(song));
+		places.place(id, ClipList::Session, at, track_of(clip), noted(song));
 	}
 	else if (const int32_t at = song.live.clips.arrangement_only_clips.getIndexForClip(&clip); at >= 0) {
-		places.place(id, ClipList::ArrangementOnly, at, track_of(clip), launch_macros_of(song, id), noted(song));
+		places.place(id, ClipList::ArrangementOnly, at, track_of(clip), noted(song));
 	}
 	else {
 		places.erase(id, noted(song));
@@ -112,7 +94,6 @@ void adopt(::Song& song, ::Clip& clip) {
 void forget(::Song& song, ClipId clip) {
 	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime}; // as adopt
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
 	song.project.clip_places.erase(clip, noted(song));
 	note_topology_change();
 }
@@ -126,7 +107,6 @@ void adopt_all(::Song& song) {
 	bridge::bind_all_clipless(song); // and every owner's clipless set, now every id is final
 	const project::DefaultWriteScope record_scope{project::LaneWrite::Load}; // a read's lists: no history holds them
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
 	std::vector<ClipId> session;
 	std::vector<ClipId> arrangement_only;
 	std::vector<std::pair<ClipId, TrackId>> tracks;
@@ -145,20 +125,19 @@ void adopt_all(::Song& song) {
 		    const auto at = std::ranges::find(tracks, id, &std::pair<ClipId, TrackId>::first);
 		    return at != tracks.end() ? at->second : TrackId{0};
 	    },
-	    [&](ClipId id) { return launch_macros_of(song, id); }, project::kUnrecorded);
+	    project::kUnrecorded);
 	note_topology_change();
 }
 
-void insert(::Song& song, ClipId clip, ClipList list, TrackId track, int32_t index, uint8_t launch_macros) {
+void insert(::Song& song, ClipId clip, ClipList list, TrackId track, int32_t index) {
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
-	song.project.clip_places.place(clip, list, index, track, launch_macros, noted(song));
+	song.project.clip_places.place(clip, list, index, track, noted(song));
 	note_topology_change();
 }
 
 void remove(::Song& song, ClipId clip) {
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
+	deluge::edits::clear_launch_macros(song, clip); // nothing launches it any more
 	song.project.clip_places.erase(clip, noted(song));
 	// kept unlisted where it stands: a move not yet made is dropped
 	std::erase_if(song.live.clip_stage.moved, [&](const ClipMove& move) { return move.clip == clip; });
@@ -167,14 +146,12 @@ void remove(::Song& song, ClipId clip) {
 
 void move_session(::Song& song, ClipId clip, int32_t index) {
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
 	replace(song, clip, ClipList::Session, index);
 	note_topology_change();
 }
 
 void set_track(::Song& song, ClipId clip, TrackId track, bool keep_rows_with_midi_input) {
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
 	ClipPlaces& places = song.project.clip_places;
 	if (!places.holds(clip)) {
 		return;
@@ -192,14 +169,13 @@ void set_track(::Song& song, ClipId clip, TrackId track, bool keep_rows_with_mid
 
 void to_arrangement_only(::Song& song, ClipId clip, int32_t index) {
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
+	deluge::edits::clear_launch_macros(song, clip); // out of the session, nothing launches it
 	replace(song, clip, ClipList::ArrangementOnly, index);
 	note_topology_change();
 }
 
 void to_session(::Song& song, ClipId clip, int32_t index) {
 	RecordOperation operation{song};
-	const PlacesShield shield{song.project};
 	replace(song, clip, ClipList::Session, index);
 	note_topology_change();
 }
@@ -209,7 +185,7 @@ std::optional<ClipLaunch> launch_of(::Song& song, project::ClipId id) {
 	if (clip == nullptr) {
 		return std::nullopt;
 	}
-	const uint8_t macros = launch_macros_of(song, id);
+	const uint8_t macros = deluge::edits::launch_macros_of(song, id);
 	return ClipLaunch{.active_if_no_solo = clip->activeIfNoSolo,
 	                  .soloing = clip->soloingInSessionMode,
 	                  .arm = clip->armState,
@@ -224,13 +200,7 @@ bool give_launch(::Song& song, project::ClipId id, const ClipLaunch& launch) {
 	if (clip == nullptr) {
 		return false;
 	}
-	auto& slots = song.project.arrangement.session_macros;
-	for (std::size_t i = 0; i < slots.size(); ++i) {
-		if ((launch.launch_macros & (1U << i)) != 0) {
-			slots[i].kind = project::SessionMacroKind::CLIP_LAUNCH;
-			slots[i].clip_id = std::to_underlying(id);
-		}
-	}
+	deluge::edits::point_launch_macros(song, id, launch.launch_macros);
 	clip->activeIfNoSolo = launch.active_if_no_solo;
 	clip->lastProcessedPos = launch.last_processed_pos;
 	clip->setArmState(launch.arm);

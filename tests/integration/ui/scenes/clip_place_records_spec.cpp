@@ -6,24 +6,32 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
+#include "model/action/step_label.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/edits/track_edits.h"
 #include "model/edits/write_recorder.h"
+#include "model/model_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "project/arrangement.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 
 #include "support/song_fixture.h"
 
@@ -44,8 +52,10 @@ import deluge.project.transaction;
 using namespace deluge::ui::scenes;
 using deluge::edits::AddClip;
 using deluge::edits::Context;
+using deluge::model::StepLabel;
 using deluge::project::ClipId;
 using deluge::project::ClipPlaceRecords;
+using deluge::project::SessionMacroKind;
 using deluge::project::TrackId;
 
 namespace {
@@ -64,6 +74,11 @@ std::vector<uint32_t> ids_of(std::span<const ClipId> list) {
 		ids.push_back(std::to_underlying(id));
 	}
 	return ids;
+}
+
+/// The kind of session macro @p slot in @p song.
+SessionMacroKind macro_kind(const Song& song, std::size_t slot) {
+	return song.project.session_macros.get()->slots[slot].kind;
 }
 
 TrackId track_of(const spec::SongFixture& f) {
@@ -95,9 +110,8 @@ describe clip_place_records("clip place records", ${
 		Clip* clone = add_clone(f, 1);
 		const ClipId id{clone->id()};
 		clone->activeIfNoSolo = true;
-		auto& slot = f.song->project.arrangement.session_macros[3];
-		slot.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
-		slot.clip_id = clone->id();
+		spec::seed_session_macro(*f.song, 3,
+		                         {.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH, .clip_id = clone->id()});
 		deluge::project::CapturedVersions pairs;
 		pairs.of<ClipPlaceRecords>().push_back(
 		    {.key = id, .before = {}, .after = f.song->project.clip_places.version(id)});
@@ -143,6 +157,128 @@ describe clip_place_records("clip place records", ${
 		expect(deluge::edits::apply(ctx, move, deluge::edits::kTrackStep)).to_equal(Error::NONE);
 		expect(std::pair{f.song->live.track_list.runs - runs, f.song->project.topology.tracks().back().id})
 		    .to_equal(std::pair{uint32_t{1}, first});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("records removeSessionClipLowLevel's change into the open step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clone = add_clone(f, 1);
+		const ClipId id{clone->id()};
+		deluge::project::CapturedVersions captured;
+		{
+			deluge::project::Transaction transaction{f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
+			f.song->removeSessionClipLowLevel(clone, 1);
+			captured = transaction.take();
+		}
+		f.song->deleteClipObject(clone, false, InstrumentRemoval::NONE);
+		const auto& places = captured.of<ClipPlaceRecords>();
+		expect(places.size()).to_equal(1UZ);
+		expect(places.empty() ? 0U : std::to_underlying(places.front().key)).to_equal(std::to_underlying(id));
+		if (!places.empty()) {
+			expect(static_cast<bool>(places.front().after)).to_be_false(); // the place erased
+		}
+		expect(f.song->project.clip_places.holds(id)).to_be_false();
+	});
+
+	it("undoes a deleted session clip with instances back to its place, section and slots", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clone = add_clone(f, 1);
+		const ClipId id{clone->id()};
+		changeRootUI(&sessionView);
+		Context ctx{*f.song, f.song->project};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::edits::AddInstance instance{track_of(f), {.clip = id, .pos = 0, .length = clone->loopLength()}};
+			(void)instance.apply(ctx);
+		}
+		spec::seed_session_macro(*f.song, 4, {.kind = SessionMacroKind::CLIP_LAUNCH, .clip_id = clone->id()});
+		actionLogger.deleteAllLogs();
+		const uint8_t section = clone->section();
+		deluge::edits::RemoveClip remove{id, 0, static_cast<uint8_t>(section + 1)};
+		expect(deluge::edits::apply(ctx, remove, StepLabel{.type = ActionType::CLIP_EDIT})).to_equal(Error::NONE);
+		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{clone->id()});
+		expect(macro_kind(*f.song, 4)).to_equal(SessionMacroKind::NO_MACRO);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id(), clone->id()});
+		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(0UZ);
+		expect(static_cast<int32_t>(clone->section())).to_equal(static_cast<int32_t>(section));
+		expect(macro_kind(*f.song, 4)).to_equal(SessionMacroKind::CLIP_LAUNCH);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("undoes a move after a pass handed a clip in behind it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clone = add_clone(f, 1);
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::MoveClip move{ClipId{clone->id()}, 0};
+		expect(deluge::edits::apply(ctx, move, StepLabel{.type = ActionType::CLIP_EDIT})).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::CLIP_EDIT);
+		// A pass's overdub clip, made with its own recipe and handed in at the front: its creation records nothing
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		{
+			const deluge::project::LaneWriteScope fresh{deluge::project::LaneWrite::Fresh}; // the render's make
+			expect(f.clip->clone(stack, false)).to_equal(Error::NONE);
+		}
+		auto* made = static_cast<Clip*>(stack->getTimelineCounter());
+		expect(deluge::channel::note_made_clip(*made, deluge::model::ClipList::Session, 0,
+		                                       deluge::channel::MadeKind::OVERDUB))
+		    .to_equal(true);
+		deluge::channel::hand_in_made_clips(*f.song);
+		expect(ids_of(f.song->live.clips.session_clips))
+		    .to_equal(std::vector<uint32_t>{made->id(), clone->id(), f.clip->id()});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(ids_of(f.song->live.clips.session_clips))
+		    .to_equal(std::vector<uint32_t>{made->id(), f.clip->id(), clone->id()});
+		actionLogger.deleteAllLogs();
+	});
+
+	it("keeps a removed clip while a step names it, and lets go of it once the last such step is freed", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clone = add_clone(f, 1);
+		const ClipId id{clone->id()};
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::RemoveClip remove{id};
+		expect(deluge::edits::apply(ctx, remove, StepLabel{.type = ActionType::CLIP_EDIT})).to_equal(Error::NONE);
+		expect(f.song->live.unlisted_clips.holds(id)).to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(f.song->live.clips.session_clips[1]).to_equal(clone); // the same clip back
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(f.song->live.unlisted_clips.holds(id)).to_be_true(); // the redone step names it
+		actionLogger.deleteAllLogs();
+		expect(f.song->live.unlisted_clips.holds(id)).to_be_false();
+	});
+
+	it("makes a macro assignment its own undoable step, and two steps on different slots undo apart", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		Context ctx{*f.song, f.song->project};
+		deluge::edits::SetSessionMacro first{1, {.kind = SessionMacroKind::CLIP_LAUNCH, .clip_id = f.clip->id()}};
+		deluge::edits::SetSessionMacro second{2, {.kind = SessionMacroKind::SECTION, .section = 3}};
+		expect(deluge::edits::apply(ctx, first, StepLabel{.type = ActionType::MISC})).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::MISC);
+		expect(deluge::edits::apply(ctx, second, StepLabel{.type = ActionType::MISC})).to_equal(Error::NONE);
+		actionLogger.closeAction(ActionType::MISC);
+		expect(std::pair{macro_kind(*f.song, 1), macro_kind(*f.song, 2)})
+		    .to_equal(std::pair{SessionMacroKind::CLIP_LAUNCH, SessionMacroKind::SECTION});
+		// Slot 1 changed behind both steps: the second's undo, of slot 2 alone, goes ahead; the first's is refused
+		{
+			const deluge::project::LaneWriteScope behind{deluge::project::LaneWrite::Runtime}; // a write no step holds
+			f.song->project.session_macros.write(deluge::project::kUnrecorded)->slots[1].kind =
+			    SessionMacroKind::OUTPUT_CYCLE;
+		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(std::pair{macro_kind(*f.song, 1), macro_kind(*f.song, 2)})
+		    .to_equal(std::pair{SessionMacroKind::OUTPUT_CYCLE, SessionMacroKind::NO_MACRO});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_false();
+		expect(macro_kind(*f.song, 1)).to_equal(SessionMacroKind::OUTPUT_CYCLE);
 		actionLogger.deleteAllLogs();
 	});
 });

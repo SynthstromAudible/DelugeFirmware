@@ -51,6 +51,9 @@
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/arrangement.h"
+#include "project/lane_write_scope.h"
+#include "project/unrecorded.h"
 #include "storage/storage_manager.h"
 #include "support/current_song.h"
 
@@ -247,6 +250,12 @@ inline SoundInstrument* add_session_synth(SongFixture& f, std::string_view name)
 	detail::attach(f.song, clip, synth, params);
 	f.song->setCurrentClip(f.clip);
 	return synth;
+}
+
+/// @brief Seeds session macro @p slot of @p song as @p macro: the song as given, recorded nowhere.
+inline void seed_session_macro(Song& song, std::size_t slot, const deluge::project::SessionMacro& macro) {
+	const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+	song.project.session_macros.write(deluge::project::kUnrecorded)->slots[slot] = macro;
 }
 
 /// @brief Give a kit fixture one drum with a note row, and select it -- the model half of

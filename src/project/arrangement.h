@@ -57,12 +57,30 @@ struct SessionMacro {
 	bool operator==(const SessionMacro&) const = default;
 };
 
-/// @brief Song arrangement structure: the launch sections and the eight assignable session macros.
+/// @brief How many assignable session macros a song has.
+inline constexpr std::size_t kSessionMacroSlots = 8;
+
+/// @brief A song's session macro table, as one record with a part per slot: an undo puts back each slot its step
+///        changed, and two steps that change different slots never clash.
+struct SessionMacros {
+	std::array<SessionMacro, kSessionMacroSlots> slots{};
+	bool operator==(const SessionMacros&) const = default;
+
+	auto parts() {
+		return std::apply([](auto&... slot) { return std::tie(slot...); }, slots);
+	}
+	[[nodiscard]] auto parts() const {
+		return std::apply([](const auto&... slot) { return std::tie(slot...); }, slots);
+	}
+};
+
+/// @brief Song arrangement structure, as a document holds it: the launch sections and the assignable session macros.
 ///
-/// A component of deluge::project::Song.
+/// A component of deluge::project::Song, whose session macros are its own record (Song::session_macros): a read
+/// decodes them here, then hands them over, leaving these empty.
 struct Arrangement {
 	std::array<Section, kMaxNumSections> sections{};
-	std::array<SessionMacro, 8> session_macros{};
+	std::array<SessionMacro, kSessionMacroSlots> session_macros{};
 
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;

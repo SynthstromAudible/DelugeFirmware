@@ -35,7 +35,6 @@
 #include "model/song/track_reconciler.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
-#include "project/arrangement.h"
 #include "project/capture_stores.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -84,18 +83,6 @@ uint32_t incoming_generation = 0;
 
 [[nodiscard]] Device device_of(Output& output) {
 	return Device{.kind = device_kind(output.type)};
-}
-
-/// The session macro slots that launch @p clip in @p song, a bit each.
-[[nodiscard]] uint8_t launch_macros_of(const ::Song& song, ClipId clip) {
-	uint8_t macros = 0;
-	const auto& slots = song.project.arrangement.session_macros;
-	for (std::size_t i = 0; i < slots.size(); ++i) {
-		if (slots[i].kind == project::SessionMacroKind::CLIP_LAUNCH && slots[i].clip_id == std::to_underlying(clip)) {
-			macros |= static_cast<uint8_t>(1U << i);
-		}
-	}
-	return macros;
 }
 
 [[nodiscard]] TrackId track_of_clip(const Clip& clip) {
@@ -149,7 +136,7 @@ project::ClipPlaces read_clip_places(::Song& song) {
 		    const Clip* clip = song.clipForId(std::to_underlying(id));
 		    return clip != nullptr ? track_of_clip(*clip) : TrackId{0};
 	    },
-	    [&](ClipId id) { return launch_macros_of(song, id); }, deluge::project::kUnrecorded);
+	    deluge::project::kUnrecorded);
 	return places;
 }
 

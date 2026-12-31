@@ -37,8 +37,8 @@ struct UnlistedClip {
 ///        clips an Edit removed (their notes, params and automation kept, detached from their output with their links
 ///        kept), waiting for an undo; and clips made with their own recipe (a unique clone, a new clip, a take's),
 ///        still on their output, waiting to be handed in. One per song; a clip is let go of when nothing can add it
-///        any more (an AddClip dropped unapplied, or the last step whose places name it: follow_retains()), or with
-///        the song.
+///        any more (the last step whose places name it goes: follow_retains(); or its removal went into no step:
+///        let_go_unheld()), or with the song.
 class UnlistedClips {
 public:
 	UnlistedClips() = default;
@@ -57,6 +57,8 @@ public:
 	[[nodiscard]] UnlistedClip take(project::ClipId id);
 	/// @brief Whether a clip is kept for @p id.
 	[[nodiscard]] bool holds(project::ClipId id) const;
+	/// @return The clip kept for @p id and whether its removal detached it, left kept; null when none is.
+	[[nodiscard]] const UnlistedClip* find(project::ClipId id) const;
 	/// @return How the clip kept for @p id played in the session as it was removed; nullopt for a made clip, or when
 	///         none is kept.
 	[[nodiscard]] std::optional<ClipLaunch> launch_at_removal(project::ClipId id) const;
@@ -64,6 +66,9 @@ public:
 	///        record goes when it is freed). Nothing when none is kept. Runs outside any record write: the retire may
 	///        wait on the render.
 	void let_go(::Song& song, project::ClipId id);
+	/// @brief Let go of every removed clip no step's places name (none retains it): its removal went into no step, so
+	///        nothing can add it back. A made clip waiting to be handed in stays.
+	void let_go_unheld(::Song& song);
 	/// @brief Let go of every clip kept: the song goes, and nothing can reach them, so they are freed at once.
 	void let_go_all(::Song& song);
 	/// @brief The memory the clip kept for @p id holds, for the undo budget; 0 when none is kept.

@@ -23,6 +23,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_owner.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
@@ -179,6 +180,7 @@ std::expected<commands::StepId, Error> LoggerSteps::commit(project::Song& model,
 		actionLogger.note_record_failed();              // done with no undo: older steps must not replay onto it
 		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
 		song.live.parked.let_go_unheld_unparkable(song);
+		song.live.unlisted_clips.let_go_unheld(song); // nor a clip it removed
 		return commands::kNoStep;
 	case commands::NoStep::Refuse: {
 		// What the write changed goes back, as an undo of a step holding only it would put it back

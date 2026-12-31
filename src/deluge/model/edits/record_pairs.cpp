@@ -427,6 +427,58 @@ void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
 	count();
 }
 
+void RecordPairs::take_clips_of(RecordPairs& newer) {
+	std::vector<project::ClipId> clips;
+	for (const auto& pair : pairs_.of<project::ClipPlaceRecords>()) {
+		clips.push_back(pair.key);
+	}
+	if (clips.empty()) {
+		return;
+	}
+	const auto clip_of = []<class Key>(const Key& key) {
+		if constexpr (std::is_same_v<Key, project::NoteRowAddress>) {
+			return key.clip;
+		}
+		else {
+			return project::ClipId{key};
+		}
+	};
+	bool taken = false;
+	const auto take = [&]<class S>(S /*store*/) {
+		auto& theirs = newer.pairs_.of<S>();
+		project::PairsOf<S> moving;
+		for (auto& pair : theirs) {
+			if (std::ranges::contains(clips, clip_of(pair.key))) {
+				moving.push_back(std::move(pair));
+			}
+		}
+		if (moving.empty()) {
+			return;
+		}
+		std::erase_if(theirs, [&](const auto& pair) { return std::ranges::contains(clips, clip_of(pair.key)); });
+		project::PairsOf<S> rest;
+		fold_into<S>(pairs_.of<S>(), moving, FoldRule::Always, rest);
+		taken = true;
+	};
+	take(project::ClipPlaceRecords{});
+	take(project::ClipModeRecords{});
+	take(project::AudioClipRecords{});
+	take(project::ClipFieldRecords{});
+	take(project::NoteRowRecords{});
+	take(project::ClipParamRecords{});
+	if (!taken) {
+		return;
+	}
+	count();
+	newer.count();
+	if (song_ != nullptr) {
+		retain(*song_);
+	}
+	if (newer.song_ != nullptr) {
+		newer.retain(*newer.song_);
+	}
+}
+
 void RecordPairs::retain(::Song& song) {
 	retain_.take(project::StepRetain{song.live.retains, pairs_}); // retains first: a key both name stays retained
 	song_ = &song;

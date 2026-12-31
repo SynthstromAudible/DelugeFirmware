@@ -59,6 +59,11 @@ bool UnlistedClips::holds(project::ClipId id) const {
 	return std::ranges::contains(clips_, id, &Entry::id);
 }
 
+const UnlistedClip* UnlistedClips::find(project::ClipId id) const {
+	const auto at = std::ranges::find(clips_, id, &Entry::id);
+	return at != clips_.end() ? &at->kept : nullptr;
+}
+
 std::optional<ClipLaunch> UnlistedClips::launch_at_removal(project::ClipId id) const {
 	const auto at = std::ranges::find(clips_, id, &Entry::id);
 	return at != clips_.end() ? at->launch_at_removal : std::nullopt;
@@ -89,6 +94,18 @@ void UnlistedClips::let_go(::Song& song, project::ClipId id) {
 	song.deleteBackedUpParamManagersForClip(clip);
 	bridge::forgetClipMappings(song, clip->id());
 	AudioEngine::retire(clip);
+}
+
+void UnlistedClips::let_go_unheld(::Song& song) {
+	std::vector<project::ClipId> unheld;
+	for (const Entry& entry : clips_) {
+		if (entry.kept.detached && !song.live.retains.clips.retained(entry.id)) {
+			unheld.push_back(entry.id);
+		}
+	}
+	for (const project::ClipId id : unheld) {
+		let_go(song, id);
+	}
 }
 
 void UnlistedClips::let_go_all(::Song& song) {

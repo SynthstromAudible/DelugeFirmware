@@ -52,6 +52,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/runtime_follow_ups.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
@@ -1465,7 +1466,7 @@ weAreInArrangementEditorOrInClipInstance:
 	}
 
 	{
-		deluge::serialization::Value macros = deluge::project::encode_macros(project.arrangement);
+		deluge::serialization::Value macros = deluge::project::encode_macros(project.session_macros.get()->slots);
 		if (!macros.items().empty()) {
 			auto members = deluge::serialization::Value::make_map();
 			members.set("sessionMacros", std::move(macros));
@@ -4177,11 +4178,8 @@ void Song::deleteOutput(Output* output) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
 		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));  // it outlives its song's records
 	}
-	for (int y = 0; y < 8; y++) {
-		auto& m = project.arrangement.session_macros[y];
-		if (m.kind == SessionMacroKind::OUTPUT_CYCLE && m.output_id.has_value() && m.output_id == output->id()) {
-			m.kind = SessionMacroKind::NO_MACRO;
-		}
+	if (output->id()) {
+		deluge::edits::clear_output_cycles(*this, *output->id()); // nothing cycles it any more
 	}
 
 	output->deleteBackedUpParamManagers(this);
@@ -5828,13 +5826,20 @@ mergedAll:
 		clip->setSection(255);
 	}
 
-	// A pending overdub leaves by id, its inverse dropped: kept unlisted by the clips stage, then let go of as the
-	// inverse goes (callers run outside any record write, so the stage has run by then). One the model does not hold
-	// leaves as any other clip does
+	// A pending overdub leaves by id into no step: kept unlisted by the clips stage as its record operation ends, then
+	// let go of, as no step names it. One the model does not hold leaves as any other clip does
 	else if (clip->isPendingOverdub && [&] {
-		         // No step holds its leaving, where no scope says otherwise: the history stays
-		         const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
-		         return deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value();
+		         bool removed = false;
+		         {
+			         // No step holds its leaving, where no scope says otherwise: the history stays
+			         const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+			         const deluge::model::RecordOperation operation{*this};
+			         removed = deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value();
+		         }
+		         if (removed) { // callers run outside any record write: the operation above was the outermost
+			         live.unlisted_clips.let_go_unheld(*this);
+		         }
+		         return removed;
 	         }()) {}
 
 	// Otherwise, delete as usual
@@ -5859,12 +5864,7 @@ void Song::removeSessionClipLowLevel(Clip* clip, int32_t clipIndex) {
 		clip->activeIfNoSolo = false;
 	}
 
-	for (int y = 0; y < 8; y++) {
-		auto& m = project.arrangement.session_macros[y];
-		if (m.kind == SessionMacroKind::CLIP_LAUNCH && m.clip_id == clip->id()) {
-			m.kind = SessionMacroKind::NO_MACRO;
-		}
-	}
+	deluge::edits::clear_launch_macros(*this, deluge::project::ClipId{clip->id()}); // into the step open, as adopt
 
 	live.clips.session_clips.erase(live.clips.session_clips.begin() + clipIndex);
 	deluge::model::clip_writes::adopt(*this, *clip);

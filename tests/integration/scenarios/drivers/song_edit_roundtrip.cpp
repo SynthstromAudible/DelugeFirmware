@@ -56,11 +56,13 @@
 #include "project/arrangement.h"
 #include "project/codec.h"
 #include "project/groove.h"
+#include "project/lane_write_scope.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/unrecorded.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
@@ -947,19 +949,19 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 
 	// Session macros name their clip and output by id: aim two at the last session clip and the first output, and
 	// require that they name the same clip and output after the reload.
+	const auto seed_macro = [&](std::size_t slot, const deluge::project::SessionMacro& macro) {
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the song as given
+		song->project.session_macros.write(deluge::project::kUnrecorded)->slots[slot] = macro;
+	};
 	std::optional<uint32_t> macroClipId;
 	std::optional<uint32_t> macroOutputId;
 	if (!song->live.clips.session_clips.empty()) {
 		Clip* target = song->live.clips.session_clips[song->live.clips.session_clips.size() - 1];
-		auto& m = song->project.arrangement.session_macros[6];
-		m.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
-		m.clip_id = target->id();
+		seed_macro(6, {.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH, .clip_id = target->id()});
 		macroClipId = target->id();
 	}
 	if (Output* target = song->live.media.first_output; target != nullptr && target->id().has_value()) {
-		auto& m = song->project.arrangement.session_macros[7];
-		m.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE;
-		m.output_id = target->id();
+		seed_macro(7, {.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE, .output_id = target->id()});
 		macroOutputId = target->id();
 	}
 
@@ -968,9 +970,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	std::string freshOutputName;
 	if (AudioOutput* fresh = song->createNewAudioOutput()) {
 		freshOutputName = fresh->name.c_str();
-		auto& m = song->project.arrangement.session_macros[5];
-		m.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE;
-		m.output_id = song->outputIdFor(*fresh);
+		seed_macro(5,
+		           {.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE, .output_id = song->outputIdFor(*fresh)});
 	}
 
 	// A section's launch command is data naming its device; it must survive the save and reload, and match incoming
@@ -1063,7 +1064,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	}
 
 	if (macroClipId) {
-		const auto& m = reloaded->project.arrangement.session_macros[6];
+		const auto& m = reloaded->project.session_macros.get()->slots[6];
 		if (m.kind != deluge::project::SessionMacroKind::CLIP_LAUNCH || m.clip_id != macroClipId
 		    || reloaded->clipForId(*macroClipId) == nullptr) {
 			std::fprintf(io.err, "MACRO FAIL: the clip-launch macro lost its clip %u\n", *macroClipId);
@@ -1071,7 +1072,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		}
 	}
 	if (macroOutputId) {
-		const auto& m = reloaded->project.arrangement.session_macros[7];
+		const auto& m = reloaded->project.session_macros.get()->slots[7];
 		if (m.kind != deluge::project::SessionMacroKind::OUTPUT_CYCLE || m.output_id != macroOutputId
 		    || reloaded->outputForId(*macroOutputId) == nullptr) {
 			std::fprintf(io.err, "MACRO FAIL: the output-cycle macro lost its output %u\n", *macroOutputId);
@@ -1080,7 +1081,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	}
 
 	if (!freshOutputName.empty()) {
-		const auto& m = reloaded->project.arrangement.session_macros[5];
+		const auto& m = reloaded->project.session_macros.get()->slots[5];
 		Output* target = m.output_id ? reloaded->outputForId(*m.output_id) : nullptr;
 		if (m.kind != deluge::project::SessionMacroKind::OUTPUT_CYCLE || target == nullptr
 		    || freshOutputName != target->name.c_str()) {
@@ -1108,7 +1109,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			std::fprintf(io.err, "MACRO FAIL: the legacy file did not load (Error %d)\n", (int)legacyError);
 			return 3;
 		}
-		const auto& m = legacySong->project.arrangement.session_macros[7];
+		const auto& m = legacySong->project.session_macros.get()->slots[7];
 		Output* first = legacySong->live.media.first_output;
 		if (m.kind != deluge::project::SessionMacroKind::OUTPUT_CYCLE || first == nullptr || !m.output_id
 		    || m.output_id != first->id()) {

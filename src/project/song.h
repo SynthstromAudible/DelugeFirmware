@@ -239,6 +239,10 @@ public:
 	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
 	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
 	NotedRecord<SongSettings, ModelEdit::Settings> settings{Shared<SongSettings>::make()};
+	/// The session macro table: what each assignable slot does. Every write is noted (a step holds it). Public, as
+	/// every other part of the song.
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	NotedRecord<SessionMacros> session_macros{Shared<SessionMacros>::make()};
 	/// What matching an external clock adds to the clock scale while the song plays: the clock's, published for what
 	/// shows; never saved, never undone.
 	int32_t clock_match = 0; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)

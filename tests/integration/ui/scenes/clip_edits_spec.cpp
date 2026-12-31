@@ -1,24 +1,35 @@
-// The clip Edits: each applied and then undone by its inverse leaves the lists, each clip's track and the clips
-// themselves as they were; their inverses hold ids and places only, and a removed clip comes back as the same object.
+// The clip Edits: each applied and then undone by the pairs it wrote leaves the lists, each clip's track and the clips
+// themselves as they were; a removed clip comes back as the same object.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "model/action/action_logger.h"
+#include "model/action/step_label.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "project/arp_record.h"
 #include "project/arrangement.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 
@@ -30,12 +41,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 using deluge::edits::AddClip;
@@ -71,11 +85,41 @@ TrackId track_of(const spec::SongFixture& f) {
 	return TrackId{f.instrument->id().value_or(0)};
 }
 
-/// Applies @p edit, expecting success, and hands back its inverse.
+/// The history's undo (or redo) of its newest step, as an inverse: its own inverse is the other way.
+class HistoryRevert final : public deluge::edits::ReversibleEdit {
+public:
+	explicit HistoryRevert(TimeType time) : time_{time} {}
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& /*ctx*/) override {
+		if (!actionLogger.revert(time_, false, false)) {
+			return std::unexpected(Error::UNSPECIFIED);
+		}
+		return deluge::edits::make_inverse<HistoryRevert>(time_ == BEFORE ? AFTER : BEFORE);
+	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	TimeType time_;
+};
+
+/// Applies @p edit, expecting success, and hands back what undoes it: a versioned edit as a step of its own, undone by
+/// the history (its pairs); any other by its inverse.
 Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
-	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-	auto inverse = edit.apply(ctx);
-	return inverse ? std::move(*inverse) : Inverse{};
+	if (dynamic_cast<HistoryRevert*>(&edit) != nullptr) {
+		auto back = edit.apply(ctx);
+		return back ? std::move(*back) : Inverse{};
+	}
+	if (!edit.versioned()) {
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		auto inverse = edit.apply(ctx);
+		return inverse ? std::move(*inverse) : Inverse{};
+	}
+	changeRootUI(&sessionView);                      // a root a step opens under
+	actionLogger.closeAction(ActionType::CLIP_EDIT); // a step of its own
+	if (deluge::edits::apply(ctx, edit, deluge::model::StepLabel{.type = ActionType::CLIP_EDIT}) != Error::NONE) {
+		return Inverse{};
+	}
+	actionLogger.closeAction(ActionType::CLIP_EDIT);
+	return deluge::edits::make_inverse<HistoryRevert>(BEFORE);
 }
 
 /// Adds a clone of @p f's clip, which holds three notes, at the end of the session list; its inverse is dropped.
@@ -134,7 +178,10 @@ Clip* session_clip_on(Song& song, const Output& output) {
 } // namespace
 
 // clang-format off
-describe clip_edits("the clip Edits and their inverses", ${
+describe clip_edits("the clip Edits and their undo", ${
+	before_each([] { actionLogger.deleteAllLogs(); }); // each example's song starts with no steps
+	after_each([] { actionLogger.deleteAllLogs(); });
+
 	it("adds a clone of a clip, and its inverse removes it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->setLoopLength(f.clip->loopLength() * 2);
@@ -197,18 +244,17 @@ describe clip_edits("the clip Edits and their inverses", ${
 	it("points the session macros that launched a removed clip at it again when the removal is undone", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
-		auto& macros = f.song->project.arrangement.session_macros;
-		macros[2].kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
-		macros[2].clip_id = clip->id();
 		Context ctx{*f.song, f.song->project};
+		deluge::edits::SetSessionMacro assign{
+		    2, {.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH, .clip_id = clip->id()}};
+		(void)applied(ctx, assign);
+		const auto macro = [&] { return f.song->project.session_macros.get()->slots[2]; };
 		RemoveClip remove{ClipId{clip->id()}};
 		Inverse undo = applied(ctx, remove);
-		expect(static_cast<int32_t>(macros[2].kind))
-		    .to_equal(static_cast<int32_t>(deluge::project::SessionMacroKind::NO_MACRO));
+		expect(macro().kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
 		(void)applied(ctx, *undo);
-		expect(static_cast<int32_t>(macros[2].kind))
-		    .to_equal(static_cast<int32_t>(deluge::project::SessionMacroKind::CLIP_LAUNCH));
-		expect(macros[2].clip_id.value_or(0)).to_equal(clip->id());
+		expect(macro().kind).to_equal(deluge::project::SessionMacroKind::CLIP_LAUNCH);
+		expect(macro().clip_id.value_or(0)).to_equal(clip->id());
 	});
 
 	it("moves a clip within the session list, and its inverse moves it back", _ {
@@ -303,20 +349,23 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.song->live.unlisted_clips.holds(ClipId{made->id()})).to_equal(false);
 	});
 
-	it("removes a clip with no undo when its inverse is dropped: neither listed nor kept, handed to the render to free", _ {
+	it("removes a clip into no step: once no step names it, neither listed nor kept, handed to the render to free", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
 		const ClipId id{clip->id()};
 		Context ctx{*f.song, f.song->project};
+		actionLogger.deleteAllLogs(); // the clone's step goes: no step names the clip
 		AudioEngine::reclaimRetired();
 		const std::size_t before = AudioEngine::retiredPending();
 		{
 			RemoveClip remove{id};
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				(void)remove.apply(ctx); // its inverse dropped here
+				(void)remove.apply(ctx); // into no step
 			}
 		}
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(true); // until the no-step sweep
+		f.song->live.unlisted_clips.let_go_unheld(*f.song);
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 		expect(AudioEngine::retiredPending()).to_be_greater_than(before);
@@ -331,17 +380,17 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 	});
 
-	it("lets go of the unlisted clip when the undo of its removal is dropped unapplied", _ {
+	it("lets go of the unlisted clip when the step that removed it goes unapplied", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
 		const ClipId id{clip->id()};
 		Context ctx{*f.song, f.song->project};
 		RemoveClip remove{id};
-		{
-			Inverse undo = applied(ctx, remove);
-			expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
-			expect(undo->memory_bytes()).to_be_greater_than(sizeof(InstrumentClip));
-		}
+		const std::size_t held = actionLogger.undo_memory_bytes();
+		(void)applied(ctx, remove);
+		expect(f.song->live.unlisted_clips.holds(id)).to_equal(true);
+		expect(actionLogger.undo_memory_bytes() - held).to_be_greater_than(sizeof(InstrumentClip)); // the step counts it
+		actionLogger.deleteAllLogs(); // the step goes unapplied
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 	});
 	it("moves an audio clip to another audio track, its params with it, and its inverse moves it back", _ {
@@ -436,17 +485,59 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));
 	});
 
-	it("answers a move to the track a clip is on with the same move, so the step it records undoes nothing", _ {
+	it("writes nothing for a move to the track a clip is on, so the step it records undoes nothing", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		Context ctx{*f.song, f.song->project};
 		SetClipTrack stay{ClipId{f.clip->id()}, track_of(*f.output)};
-		const deluge::project::LaneWriteScope seed5{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		auto inverse = stay.apply(ctx);
-		expect(inverse.has_value()).to_equal(true);
-		if (inverse.has_value()) {
-			expect(inverse->get()).not_().to_be_null();
+		deluge::project::Transaction transaction{f.song->project};
+		std::expected<Inverse, Error> inverse = std::unexpected(Error::BUG);
+		{
+			const deluge::edits::RecordInto recording{transaction};
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			inverse = stay.apply(ctx);
 		}
+		expect(inverse.has_value()).to_equal(true);
+		expect(transaction.take().of<deluge::project::ClipPlaceRecords>().size()).to_equal(0UZ);
 		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));
+	});
+
+	it("undoes SetClipTrack's arp with the clip fields' pairs", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		SoundInstrument* other = spec::add_session_synth(f, "OTHER");
+		Context ctx{*f.song, f.song->project};
+		std::optional<deluge::project::ArpRecord> own = f.clip->fields().values.arp;
+		if (own) {
+			own->num_octaves = 5; // the clip's own, not the synth's
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::put_clip_arp(*f.song, *f.clip, own);
+		}
+		expect(own.has_value()).to_be_true();
+		SetClipTrack move{ClipId{f.clip->id()}, TrackId{other->id().value_or(0)}};
+		Inverse undo = applied(ctx, move);
+		expect(f.clip->output).to_equal(static_cast<Output*>(other));
+		expect(f.clip->fields().values.arp).not_().to_equal(own);
+		(void)applied(ctx, *undo);
+		expect(f.clip->output).to_equal(static_cast<Output*>(f.instrument));
+		expect(f.clip->fields().values.arp).to_equal(own);
+	});
+
+	it("holds no inverse in a clip edit's step: each is undone by its pairs", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Clip* clip = add_clone(f);
+		const ClipId id{clip->id()};
+		Context ctx{*f.song, f.song->project};
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		MoveClip move{id, 0};
+		RemoveClip remove{id};
+		AddClip add{track_of(f), deluge::model::ClipList::Session, 0, ClipId{f.clip->id()}};
+		std::vector<bool> empty;
+		for (deluge::edits::ReversibleEdit* edit : {static_cast<deluge::edits::ReversibleEdit*>(&move),
+		                                            static_cast<deluge::edits::ReversibleEdit*>(&remove),
+		                                            static_cast<deluge::edits::ReversibleEdit*>(&add)}) {
+			auto inverse = edit->apply(ctx);
+			empty.push_back(inverse.has_value() && *inverse == nullptr && edit->versioned());
+		}
+		expect(empty).to_equal(std::vector<bool>{true, true, true});
 	});
 });
 // clang-format on

@@ -5,6 +5,7 @@
 #include "gui/ui/shell_host/keyboard_columns.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/session_macros.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/source_constants.h"
@@ -119,7 +120,7 @@ public:
 	}
 
 	void cycle_macro(uint8_t y, int32_t offset) override {
-		SessionMacro& m = currentSong->project.arrangement.session_macros[y];
+		SessionMacro m = currentSong->project.session_macros.get()->slots[y];
 		int kind = std::to_underlying(m.kind) + offset;
 		if (kind >= std::to_underlying(SessionMacroKind::NUM_KINDS)) {
 			kind = 0;
@@ -148,6 +149,7 @@ public:
 		default:
 			break;
 		}
+		set_session_macro(y, m);
 	}
 
 	bool exit_overlay() override { return getCurrentUI()->exitUI() == ActionResult::ACTIONED_AND_CAUSED_CHANGE; }

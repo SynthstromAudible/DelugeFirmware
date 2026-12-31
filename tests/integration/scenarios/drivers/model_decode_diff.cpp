@@ -1141,7 +1141,7 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	if (!(d.arrangement.sections == m.arrangement.sections)) {
 		return differs("sections");
 	}
-	if (!(d.arrangement.session_macros == m.arrangement.session_macros)) {
+	if (!(d.arrangement.session_macros == m.session_macros.get()->slots)) {
 		return differs("session macros");
 	}
 	// A melodic clip's note-row colour is not saved (the engine picks one when it makes the row), so it is compared

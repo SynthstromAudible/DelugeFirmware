@@ -38,6 +38,7 @@
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/song_fixture.h"
 #include "support/song_load.h"
 
 #include <cstddef>
@@ -589,12 +590,8 @@ describe track_undo("a new track, an undo step", $ {
 			return;
 		}
 		Output* output = clip->output;
-		{
-			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
-			auto& macro = currentSong->project.arrangement.session_macros[0];
-			macro.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE;
-			macro.output_id = output->id();
-		}
+		deluge::ui::scenes::spec::seed_session_macro(
+		    *currentSong, 0, {.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE, .output_id = output->id()});
 		const auto deleted =
 		    deluge::gui::shell_host::session_edits().delete_clip(deluge::project::ClipAddress{.clip_id = clip->id()});
 		expect(deleted.has_value()).to_equal(true);
@@ -610,10 +607,10 @@ describe track_undo("a new track, an undo step", $ {
 		expect(names(*again)).to_equal(kept);
 		expect(ids(*again)).to_equal(kept_ids);
 		// The macro named a track the file has not: it is no macro, as a dead pad no step could clear would be
-		expect(again->project.arrangement.session_macros[0].kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
+		expect(again->project.session_macros.get()->slots[0].kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
 	});
 
-	it("clears the session macros naming a deleted unedited track only when no step holds it", _ {
+	it("clears the session macros naming a deleted track in its step, and its undo puts them back", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
 		Output* made = made_track();
 		expect(made).not_().to_be_null();
@@ -621,16 +618,16 @@ describe track_undo("a new track, an undo step", $ {
 			return;
 		}
 		static_cast<Instrument*>(made)->editedByUser = false;
-		auto& macro = currentSong->project.arrangement.session_macros[0];
-		{
-			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load}; // the song as given
-			macro.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE;
-			macro.output_id = made->id();
-		}
+		deluge::ui::scenes::spec::seed_session_macro(
+		    *currentSong, 0, {.kind = deluge::project::SessionMacroKind::OUTPUT_CYCLE, .output_id = made->id()});
+		const auto macro = [] { return currentSong->project.session_macros.get()->slots[0]; };
 		expect(delete_track(*made)).to_equal(true);
-		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::OUTPUT_CYCLE);
-		actionLogger.deleteAllLogs(); // the step goes, and the output with it
-		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
+		expect(macro().kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
+		expect(undo()).to_equal(true);
+		expect(macro().kind).to_equal(deluge::project::SessionMacroKind::OUTPUT_CYCLE);
+		expect(macro().output_id).to_equal(made->id());
+		expect(redo()).to_equal(true);
+		expect(macro().kind).to_equal(deluge::project::SessionMacroKind::NO_MACRO);
 	});
 
 	it("undoes deleting a clip whose track keeps another: its param manager and lanes come back, and go with the redo", _ {

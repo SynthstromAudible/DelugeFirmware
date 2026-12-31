@@ -27,17 +27,20 @@
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/unlisted_clips.h"
 #include "model/edits/recording.h"
 #include "model/edits/write_recorder.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
-#include "project/arrangement.h"
+#include "project/arp_record.h"
 #include "project/capture_stores.h"
 #include "project/containers.h"
 #include "project/lane_write_scope.h"
@@ -91,25 +94,23 @@ using project::ClipPlaces;
 	return clip;
 }
 
-/// A clone of @p source under @p id, on the source's output; nullptr when there is no memory for it.
+/// A clone of @p source under @p id, on the source's output; nullptr when there is no memory for it. The clone's own
+/// records are fresh: no step holds them, as undoing its place keeps the clip whole and a redo takes it back so.
 ::Clip* clone_of(::Song& song, ::Clip& source, ClipId id) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &song, &source);
+	const edits::RecordNothing fresh{song.project};
 	if (source.clone(stack, false, std::to_underlying(id)) != Error::NONE) {
 		return nullptr;
 	}
 	return static_cast<::Clip*>(stack->getTimelineCounter());
 }
 
-/// Takes @p clip out of the session's play: unsoloed, its launch macros cleared, stopped.
+/// Takes @p clip out of the session's play: unsoloed and stopped (the write that took it out cleared the session macros
+/// that launched it, or the restore put them back as they were).
 void leave_session(::Song& song, ::Clip& clip) {
 	if (clip.soloingInSessionMode) {
 		session.unsoloClip(&clip);
-	}
-	for (auto& macro : song.project.arrangement.session_macros) {
-		if (macro.kind == project::SessionMacroKind::CLIP_LAUNCH && macro.clip_id == clip.id()) {
-			macro.kind = project::SessionMacroKind::NO_MACRO;
-		}
 	}
 	if (clip.isActiveOnOutput() && playbackHandler.isEitherClockActive()) {
 		clip.expectNoFurtherTicks(&song);
@@ -194,6 +195,16 @@ void match_lists(::Song& song, ClipStagePending& pending, std::span<const ClipId
 	std::vector<::Clip*> brought;
 
 	const auto make = [&](ClipId id) -> ::Clip* {
+		// Detached from an output not listed yet, or with no params there to take yet: the pairs that list it, or hold
+		// its lanes there, come next in the same revert (a kit swap's copy, redone), and then this. A made clip holds
+		// its own params and goes back as its maker left it.
+		if (const UnlistedClip* kept = song.live.unlisted_clips.find(id);
+		    kept != nullptr && kept->detached && kept->clip->output != nullptr
+		    && (song.getOutputIndex(kept->clip->output) < 0 || kept->clip->output->doc() == nullptr
+		        || !bridge::can_take_parked(song, bridge::ParamOwner{kept->clip->output}, *kept->clip))) {
+			pending.waiting.push_back(id);
+			return nullptr;
+		}
 		if (::Clip* clip = take_back(song, id); clip != nullptr) {
 			brought.push_back(clip);
 			return clip;
@@ -224,7 +235,9 @@ void match_lists(::Song& song, ClipStagePending& pending, std::span<const ClipId
 			::Clip* clip = find(before, id);
 			clip = clip != nullptr ? clip : make(id);
 			if (clip == nullptr) {
-				unmade.push_back(id);
+				if (!std::ranges::contains(pending.waiting, id)) {
+					unmade.push_back(id);
+				}
 				continue;
 			}
 			clips.push_back(clip);
@@ -292,6 +305,7 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 		deluge::contract::check(!(clip->type != ClipType::AUDIO && !move.copy
 		                          && (left->type == OutputType::KIT || target->type == OutputType::KIT)),
 		                        "E490"_f);
+		const std::optional<project::ArpRecord> arp = clip->fields().values.arp;
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, &song);
 		auto* const on_clip = stack->addTimelineCounter(clip);
@@ -317,6 +331,9 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error); // on its new track with no params of its own, as the move left it
 		}
+		if (move.keeps_arp && clip->type == ClipType::INSTRUMENT) {
+			bridge::put_clip_arp(song, *clip, arp); // the restore's, which the move to a synth replaced
+		}
 		if (song.live.parked.has(*left)) {
 			continue; // a pooled output plays no clip (an undone run's later track, its clips moved back)
 		}
@@ -332,13 +349,38 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 	}
 }
 
+/// Adds to @p moves each clip of @p written that no Edit moved and whose place names another track than its output's:
+/// a restore put its place back there. A kit on either side is left: a clip reaches or leaves a kit only as a copy
+/// (edits::replace_track's swap), so a kit swap's copy a restore names on the old track is one a later pair of the same
+/// undo erases, and the original it stands for comes back on its own track.
+void follow_restored_tracks(::Song& song, std::span<const ClipId> written, std::vector<ClipMove>& moves) {
+	for (const ClipId id : written) {
+		if (std::ranges::contains(moves, id, &ClipMove::clip)) {
+			continue;
+		}
+		const ::Clip* clip = song.clipForId(std::to_underlying(id));
+		const std::optional<project::TrackId> track = song.project.clip_places.track_of(id);
+		if (clip == nullptr || !track || clip->output == nullptr
+		    || clip->output->id() == std::optional{std::to_underlying(*track)}) {
+			continue;
+		}
+		const Output* target = song.outputForId(std::to_underlying(*track));
+		if (target != nullptr && clip->output->type != OutputType::KIT && target->type != OutputType::KIT) {
+			moves.push_back({.clip = id, .keeps_arp = true});
+		}
+	}
+}
+
 } // namespace
 
 void reconcile_clips(::Song& song) {
 	ClipStagePending& pending = song.live.clip_stage;
 	std::vector<ClipMove> moved = std::exchange(pending.moved, {});
-	if (const project::model_vector<ClipId> written = song.project.clip_places.take_written(); !written.empty()) {
+	const bool waited = !std::exchange(pending.waiting, {}).empty(); // listed now, or waiting again
+	if (const project::model_vector<ClipId> written = song.project.clip_places.take_written();
+	    !written.empty() || waited) {
 		match_lists(song, pending, written, moved);
+		follow_restored_tracks(song, written, moved);
 	}
 	move_clips(song, moved);
 }

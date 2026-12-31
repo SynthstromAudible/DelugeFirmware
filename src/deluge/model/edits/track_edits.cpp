@@ -31,6 +31,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -83,8 +84,9 @@ std::expected<Inverse, Error> DeleteTrack::apply(Context& ctx) {
 	{
 		model::RecordOperation operation{ctx.song}; // the list follows the track at its end, inside this Edit's frame
 		writes::clear(ctx, *output);                // none of its instances plays a clip, so none is lost
-		ctx.song.clearRecordingFromReferencesTo(output); // their records, in this Edit's step
-		ctx.song.releaseFromList(*output, true);         // a kit's rows its own, read while its track is there
+		clear_output_cycles(ctx.song, std::to_underlying(id_)); // the session macros that cycle it, in this step
+		ctx.song.clearRecordingFromReferencesTo(output);        // their records, in this Edit's step
+		ctx.song.releaseFromList(*output, true);                // a kit's rows its own, read while its track is there
 		ctx.model.topology.remove_track(id_, deluge::edits::sink<deluge::project::TrackRecords>(ctx.model),
 		                                deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 	}
@@ -114,17 +116,11 @@ std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
 	if (old == nullptr || now == nullptr || old->type == OutputType::AUDIO) {
 		return std::unexpected(Error::BUG);
 	}
-	std::vector<project::ClipId> clips;
-	for (const ClipArray* list : {&ctx.song.live.clips.session_clips, &ctx.song.live.clips.arrangement_only_clips}) {
-		for (const ::Clip* clip : *list) {
-			if (clip->output == old) {
-				clips.push_back(project::ClipId{clip->id()});
-			}
-		}
-	}
 	// A convert to audio: the track has no clips left to move (convert_to_audio removed its one)
 	if (now->type == OutputType::AUDIO) {
-		if (!clips.empty()) {
+		const auto on_old = [&](const ::Clip* clip) { return clip->output == old; };
+		if (std::ranges::any_of(ctx.song.live.clips.session_clips, on_old)
+		    || std::ranges::any_of(ctx.song.live.clips.arrangement_only_clips, on_old)) {
 			return std::unexpected(Error::BUG);
 		}
 		model::replace_track_with_audio(ctx.song, *old, static_cast<::AudioOutput&>(*now));
@@ -133,37 +129,7 @@ std::expected<Inverse, Error> ReplaceTrack::apply(Context& ctx) {
 	auto& replacing = static_cast<::Instrument&>(*now);
 	model::replace_track_records(ctx.song, static_cast<::Instrument&>(*old), replacing, keep_rows_with_midi_input_);
 	ctx.song.instrumentSwapped(&replacing);
-	// A kit's clips were swapped for copies (replace_track): its undo lists the originals again, with nothing to move
-	if (!moves_clips_back_ || clips.empty() || old->type == OutputType::KIT || now->type == OutputType::KIT) {
-		return Inverse{};
-	}
-	return make_inverse<SetClipsTrack>(std::move(clips), old_track_, keep_rows_with_midi_input_);
-}
-
-std::expected<Inverse, Error> SetClipsTrack::apply(Context& ctx) {
-	std::vector<project::ClipId> moving;
-	std::optional<project::TrackId> from;
-	for (const project::ClipId clip : clips_) {
-		if (const std::optional<project::TrackId> track = ctx.model.track_of(clip)) {
-			from = from.value_or(*track);
-			moving.push_back(clip);
-		}
-	}
-	if (!from) {
-		// Nothing of its left to move (a later undo took the clips away): its way back moves nothing either
-		return make_inverse<SetClipsTrack>(std::vector<project::ClipId>{}, track_, keep_rows_with_midi_input_);
-	}
-	{
-		model::RecordOperation operation{ctx.song}; // the clips stage moves them at its end
-		for (const project::ClipId clip : moving) {
-			model::clip_writes::set_track(ctx.song, clip, track_, keep_rows_with_midi_input_);
-		}
-	}
-	if (::Output* target = ctx.song.outputForId(std::to_underlying(track_));
-	    target != nullptr && target->type != OutputType::AUDIO) {
-		ctx.song.instrumentSwapped(static_cast<::Instrument*>(target));
-	}
-	return make_inverse<SetClipsTrack>(std::move(moving), *from, keep_rows_with_midi_input_);
+	return Inverse{}; // the clips' place pairs move them back once the tracks are listed again
 }
 
 namespace {
@@ -331,7 +297,7 @@ Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpen
 	const bool in_run = newest_holds(opening);
 	// In a run, a kit's clips are the run's copies already; any other instrument's are originals, which a kit swaps
 	if (!kit || (in_run && old.type == OutputType::KIT)) {
-		ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input, !in_run};
+		ReplaceTrack edit{leaving, park_new_output(ctx.song, now), keep_rows_with_midi_input};
 		Action* opened = nullptr;
 		const Error error = apply(ctx, edit, opening, &opened);
 		if (opened != nullptr) {
@@ -343,9 +309,9 @@ Error replace_track(Context& ctx, ::Instrument& old, ::Instrument& now, StepOpen
 		return error;
 	}
 	if (in_run) {
-		// A non-kit's clips in a run are the run's originals, which its first step moves back on undo (SetClipsTrack,
-		// their track records not versioned): the step goes back to where the run started, and the replace records
-		// afresh from there, its swap copying the clips on their own track. The run stays one step.
+		// A non-kit's clips in a run are the run's originals, which the step's place pairs move back on undo: the step
+		// goes back to where the run started, and the replace records afresh from there, its swap copying the clips on
+		// their own track. The run stays one step.
 		const int32_t place = ctx.song.getOutputIndex(&old);
 		if (!actionLogger.revert(BEFORE, false, false)) {
 			return Error::UNSPECIFIED; // refused (and noticed): the track stays as it is
@@ -477,7 +443,9 @@ std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& ol
 	if (audio == nullptr) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
-	const project::TrackId to = park_new_output(ctx.song, *audio);
+	// Handed in once the clip has left (see replace_track): the RemoveClip ends in a reconcile and, with no step to
+	// record into, lets go of every parked output no step holds, a handed-in one too
+	std::optional<project::TrackId> to;
 	Action* in = nullptr;
 	bool opened = false;
 	const auto in_step = [&](ReversibleEdit& edit) {
@@ -490,11 +458,15 @@ std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& ol
 	// comes over in the step (the hand-over's)
 	::AudioClip* const made = clip != nullptr ? ctx.song.makeAudioClipFrom(*clip, *audio, false) : nullptr;
 	if (clip != nullptr && made == nullptr) {
-		return std::unexpected(Error::INSUFFICIENT_RAM); // nothing done: the audio output waits unheld in the pool
+		static_cast<void>(park_new_output(ctx.song, *audio)); // nothing done: the audio output waits unheld in the pool
+		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	// A failure leaves what it did undoable in the step; an edit with no step to record into broke the history
 	// (kTrackStep's break_history_without_step). The audio clip, made but not handed in, goes
 	const auto failed = [&](Error error) -> std::expected<::AudioOutput*, Error> {
+		if (!to) {
+			to = park_new_output(ctx.song, *audio); // the pool lets go of it, unheld
+		}
 		if (made != nullptr) {
 			ctx.song.deleteClipObject(made, false, InstrumentRemoval::NONE);
 		}
@@ -518,7 +490,8 @@ std::expected<::AudioOutput*, Error> convert_to_audio(Context& ctx, ::Output& ol
 			return failed(error);
 		}
 	}
-	ReplaceTrack replace{project::TrackId{*old.id()}, to};
+	to = park_new_output(ctx.song, *audio);
+	ReplaceTrack replace{project::TrackId{*old.id()}, *to};
 	if (const Error error = in_step(replace); error != Error::NONE) {
 		return failed(error);
 	}

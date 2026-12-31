@@ -373,14 +373,14 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 
 	it("points a clip-launch macro at the audio clip that replaces its clip", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		auto& macro = f.song->project.arrangement.session_macros[2];
-		macro.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
-		macro.clip_id = f.clip->id();
+		spec::seed_session_macro(*f.song, 2,
+		                         {.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH, .clip_id = f.clip->id()});
 		Clip* audio = converted_to_audio(f);
 		expect(audio).not_().to_be_null();
 		if (audio == nullptr) {
 			return;
 		}
+		const deluge::project::SessionMacro& macro = f.song->project.session_macros.get()->slots[2];
 		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::CLIP_LAUNCH);
 		expect(macro.clip_id).to_equal(std::optional<uint32_t>{audio->id()});
 	});

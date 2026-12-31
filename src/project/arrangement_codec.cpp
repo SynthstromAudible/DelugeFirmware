@@ -69,16 +69,16 @@ Value encode_sections(const Arrangement& arrangement, const MappingTable& mappin
 	return list;
 }
 
-Value encode_macros(const Arrangement& arrangement) {
+Value encode_macros(std::span<const SessionMacro, kSessionMacroSlots> macros) {
 	size_t count = 0;
-	for (size_t y = 0; y < arrangement.session_macros.size(); y++) {
-		if (arrangement.session_macros[y].kind != SessionMacroKind::NO_MACRO) {
+	for (size_t y = 0; y < macros.size(); y++) {
+		if (macros[y].kind != SessionMacroKind::NO_MACRO) {
 			count = y + 1;
 		}
 	}
 	auto list = Value::make_array();
 	for (size_t y = 0; y < count; y++) {
-		const SessionMacro& m = arrangement.session_macros[y];
+		const SessionMacro& m = macros[y];
 		auto map = Value::make_map();
 		switch (m.kind) {
 		case SessionMacroKind::CLIP_LAUNCH:
