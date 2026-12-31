@@ -443,7 +443,7 @@ Error applyAudioInputSetting(::AudioOutput& output, ::Song& song, std::string_vi
 			return Error::UNSPECIFIED;
 		}
 		// Leaving a specific track lets go of it and of its monitoring.
-		if (output.inputChannel == AudioInputChannel::SPECIFIC_OUTPUT
+		if (output.playedInputChannel() == AudioInputChannel::SPECIFIC_OUTPUT
 		    && *channel != project::kInputChannelSpecificTrack) {
 			output.clearRecordingFrom();
 		}
@@ -717,7 +717,7 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 	    lane != nullptr && address.group == project::SettingGroupId::LANE_ARP) {
 		::Drum* drum = drumWithId(song, lane->drum_id);
 		if (drum != nullptr && drum->doc() != nullptr) {
-			seedArpRecord(drum->writeDoc()->arp.write(), drum->arpSettings, drum->type != DrumType::SOUND);
+			seedArpRecord(drum->writeDoc()->arp.write(), drum->recordedArp(), drum->type != DrumType::SOUND);
 		}
 		return;
 	}
@@ -955,7 +955,21 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 			return Error::UNSPECIFIED;
 		}
 		auto* kit = static_cast<::Kit*>(findOutput(song, lane.kit_id));
-		return applyArpSetting(drum->arpSettings, {.drum = drum, .kit = kit}, song, path, *value);
+		// The row's arp is the render's, which takes the record at the take: the engine follows here only in the
+		// silence of a mode turned on or off, which the setting applied to a copy of the arp as played gives.
+		ArpeggiatorSettings played{ArpeggiatorSettings::UndrawnPattern{}};
+		{
+			const AudioExcludedSection section; // the render's arp
+			static_cast<ArpSettings&>(played) = drum->arpSettings;
+		}
+		const bool was_off = played.mode == ArpMode::OFF;
+		const Error error = applyArpSetting(played, {.drum = drum, .kit = kit}, song, path, *value);
+		if (error == Error::NONE && was_off != (played.mode == ArpMode::OFF)) {
+			// Silenced now, so the render's arp turns on or off now too: a note-on before the take would start it in
+			// the mode the silence ended
+			drum->seedPlayed();
+		}
+		return error;
 	}
 	case SettingGroupId::SOUND_ROUTING: {
 		// A bound sound plays its record's routing: projecting is setting the runtime's copies from it.
@@ -1030,13 +1044,13 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 		return Value::make_text(midi.deviceDefinitionFileName);
 	}
 	if (path == "outputMpeY") {
-		return Value::make_integer(static_cast<int32_t>(midi.outputMPEY));
+		return Value::make_integer(static_cast<int32_t>(midi.mpeYCc()));
 	}
 	if (path == "collapseAftertouch") {
-		return Value::make_integer(midi.collapseAftertouch ? 1 : 0);
+		return Value::make_integer(midi.collapsesAftertouch() ? 1 : 0);
 	}
 	if (path == "collapseMpe") {
-		return Value::make_integer(midi.collapseMPE ? 1 : 0);
+		return Value::make_integer(midi.collapsesMpe() ? 1 : 0);
 	}
 	if (path == "hideUnlabeledCC") {
 		return Value::make_integer(midi.hideUnlabeledCC ? 1 : 0);
@@ -1089,6 +1103,7 @@ std::optional<Value> engineAudioClipValue(::AudioClip& clip, std::string_view pa
 std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddress& address, std::string_view path) {
 	if (address.group == SettingGroupId::CLIP_ARP || address.group == SettingGroupId::LANE_ARP) {
 		::ArpeggiatorSettings* arp = nullptr;
+		std::optional<::ArpeggiatorSettings> recorded;
 		ArpOwner owner;
 		if (address.group == SettingGroupId::CLIP_ARP) {
 			owner.clip = static_cast<::InstrumentClip*>(
@@ -1098,7 +1113,10 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		else {
 			const auto& lane = std::get<project::LaneAddress>(address.owner);
 			owner.drum = findDrum(song, lane.kit_id, lane.drum_id);
-			arp = owner.drum != nullptr ? &owner.drum->arpSettings : nullptr;
+			if (owner.drum != nullptr) {
+				recorded = owner.drum->recordedArp(); // the row's arp as the render plays it from the take
+				arp = &*recorded;
+			}
 		}
 		const bool host = plugin::find_setting(plugin::kArpHostRows, path) != nullptr;
 		if (arp == nullptr || (host && !arpHostValuesAreSettings(owner))) {
@@ -1133,10 +1151,10 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		}
 		auto& audio = static_cast<::AudioOutput&>(*output);
 		if (path == "mode") {
-			return Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(audio.mode)]});
+			return Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(audio.playedMode())]});
 		}
 		if (path == "inputChannel") {
-			const int32_t channel = std::max(0, util::to_underlying(audio.inputChannel));
+			const int32_t channel = std::max(0, util::to_underlying(audio.playedInputChannel()));
 			return channel < std::ssize(project::kInputChannelWords)
 			           ? std::optional<Value>{Value::make_text(std::string{project::kInputChannelWords[channel]})}
 					   : std::nullopt;

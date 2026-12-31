@@ -237,7 +237,6 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 	deluge::model::SoundTarget resolved{.sound = nullptr,
 	                                    .mod = {},
 	                                    .params = nullptr,
-	                                    .arp = nullptr,
 	                                    .range = nullptr,
 	                                    .rangeIndex = menuCtx.range_index,
 	                                    .sourceIndex = menuCtx.source_index,
@@ -255,7 +254,6 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 	    clip != nullptr && clip->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(clip) : nullptr;
 	if (clip != nullptr) {
 		resolved.params = &clip->paramManager;
-		resolved.arp = instrumentClip != nullptr ? &instrumentClip->arpSettings : nullptr;
 	}
 	if (menuCtx.addresses.slot) {
 		::Sound* sound = deluge::bridge::soundAt(*currentSong, *menuCtx.addresses.slot);
@@ -270,7 +268,6 @@ deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuConte
 				auto* drum = static_cast<SoundDrum*>(sound);
 				NoteRow* row = instrumentClip->getNoteRowForDrum(drum);
 				resolved.params = row != nullptr ? &row->params() : nullptr;
-				resolved.arp = &drum->arpSettings;
 			}
 		}
 	}

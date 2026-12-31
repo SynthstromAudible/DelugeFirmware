@@ -9,6 +9,7 @@
 
 #include "project/arp_record.h"
 #include "project/boxed.h"
+#include "project/drum_type.h"
 
 import std.compat;
 import deluge.serialization.value;
@@ -51,6 +52,13 @@ void decode_generated(const serialization::Value& arpElement, Boxed<ArpGenerated
 /// @param tick_magnitude The song's input tick magnitude.
 /// @return The record.
 [[nodiscard]] ArpRecord new_arp_record(int32_t tick_magnitude);
+
+/// @brief The arp a new kit row of @p type starts with, in a song of @p tick_magnitude: new_arp_record's, and a gate
+///        row's kGateRowArpOctaves octaves, as the firmware's gate row constructs its arp.
+/// @param type           The row's kind.
+/// @param tick_magnitude The song's input tick magnitude.
+/// @return The record.
+[[nodiscard]] ArpRecord new_arp_record(DrumType type, int32_t tick_magnitude);
 
 /// @brief Read an arp element's settings and host values into @p record. Attributes the element lacks keep
 ///        @p record's values; an older file's single `mode` word sets the mode, octave mode and note mode when the

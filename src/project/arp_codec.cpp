@@ -5,6 +5,7 @@
 #include "project/boxed.h"
 
 #include "plugin/types/sync.h"
+#include "project/drum_type.h"
 #include "serialization/tree.h"
 
 import std.compat;
@@ -195,6 +196,14 @@ void decode_generated(const Value& arpElement, Boxed<ArpGenerated>& generated) {
 ArpRecord new_arp_record(int32_t tick_magnitude) {
 	// The level itself, unclamped, as the firmware's new arpeggiator casts it.
 	return ArpRecord{.sync_level = static_cast<uint8_t>(8 - tick_magnitude)};
+}
+
+ArpRecord new_arp_record(DrumType type, int32_t tick_magnitude) {
+	ArpRecord record = new_arp_record(tick_magnitude);
+	if (type == DrumType::GATE) {
+		record.num_octaves = kGateRowArpOctaves;
+	}
+	return record;
 }
 
 } // namespace deluge::project

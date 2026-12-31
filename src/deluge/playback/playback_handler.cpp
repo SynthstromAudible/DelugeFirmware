@@ -3124,7 +3124,8 @@ doCreateNextOverdub:
 
 				// So long as it's got an input source...
 				if (clipToCreateOverdubFrom->type != ClipType::AUDIO
-				    || ((AudioOutput*)clipToCreateOverdubFrom->output)->inputChannel > AudioInputChannel::NONE) {
+				    || static_cast<AudioOutput*>(clipToCreateOverdubFrom->output)->playedInputChannel()
+				           > AudioInputChannel::NONE) {
 
 					// If that Clip wasn't armed to record linearly...
 					if (!clipToCreateOverdubFrom->armedForRecording) {

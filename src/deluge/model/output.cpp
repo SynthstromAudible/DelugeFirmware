@@ -776,3 +776,7 @@ void Output::setId(uint32_t id) {
 	}
 	id_ = id;
 }
+
+bool Output::shouldRenderInSong() const {
+	return deluge::memory::onRenderTier() ? !played().monitored : !recorderIsEchoing;
+}

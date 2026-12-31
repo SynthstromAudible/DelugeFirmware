@@ -24,6 +24,8 @@
 #include "definitions_cxx.hpp"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
+#include "model/topology/output_plays.h"
+#include "model/topology/plays_unseeded.h"
 #include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
 #include "project/record_store.h"
@@ -158,6 +160,30 @@ public:
 	[[nodiscard]] const deluge::project::DocOutput* doc() const;
 	/// @return The output's record, to write. Precondition: bound, with an id.
 	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocOutput> writeDoc();
+	/// @brief [audio], or [interaction] with the render held off: the render plays @p plays from here on, as the track
+	///        table it takes publishes them (model::apply_plays).
+	/// @param stamp The plays' stamp in the table (TrackEntry::plays_stamp), or 0 for plays no table stamped.
+	void playFrom(const deluge::model::OutputPlays& plays, uint32_t stamp = 0) noexcept {
+		played_ = plays;
+		playedStamp_ = stamp;
+#ifdef DELUGE_HOST
+		playsSeeded_ = true;
+#endif
+	}
+	/// @return [audio] What the render plays from this output: the plays the last table it took carried, or its seed.
+	[[nodiscard]] const deluge::model::OutputPlays& played() const noexcept {
+#ifdef DELUGE_HOST
+		if (!playsSeeded_) {
+			deluge::note_plays_unseeded();
+		}
+#endif
+		return played_;
+	}
+	/// @return [audio] The stamp of the plays it last took (playFrom()): a table entry of that stamp holds them.
+	[[nodiscard]] uint32_t playedStamp() const noexcept { return playedStamp_; }
+	/// @brief [interaction] Seeds what the render plays from this output with its records' plays in @p song, the render
+	///        held off: an output the render reaches before any table names it (Song::addOutput) plays its records.
+	void seedPlayed(::Song& song);
 	/// The Track Link flag a song file or a replaced instrument gave this output before it had a record, until
 	/// Song::adoptOutput puts it there: the record alone holds the flag after that.
 	bool trackLinkPending{false};
@@ -182,6 +208,11 @@ public:
 	/// families in song.cpp that bulk-copy fields between Outputs. Virtual so Instrument can also reseed its own tier
 	/// (dir_path/default_velocity), and every polymorphic call site covers those fields too.
 	virtual void seedDocOutputIdentity();
+
+	/// @brief [interaction] At the bind: the record takes the settings the output held while it had none (its device
+	///        and audio settings, which once bound live in the record alone). adoptOutput() calls it once, before
+	///        seedDocOutputIdentity(); a reseed of a bound output leaves those settings to the record.
+	virtual void recordUnboundSettings() {}
 
 	/// @brief Re-reads each copy the output keeps of its record (the reverse of seedDocOutputIdentity()), once an undo
 	/// or redo has put another version of the record in place. Writes nothing to the record.
@@ -310,7 +341,9 @@ public:
 
 	virtual bool needsEarlyPlayback() const { return false; }
 	bool hasRecorder() { return recorder; }
-	bool shouldRenderInSong() { return !(recorderIsEchoing); }
+	/// @return [audio] [interaction] Whether the song renders this output itself: no audio track monitors it. On the
+	///         render as the take published it (the records' rule, OutputPlays::monitored), else the engine's claim.
+	bool shouldRenderInSong() const;
 
 	/// disable rendering to the song buffer if this clip is the input to an audio output that's monitoring
 	void setRenderingToAudioOutput(bool monitoring, Output* output) {
@@ -359,6 +392,11 @@ private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
 	deluge::project::Song* model_{nullptr};
+	deluge::model::OutputPlays played_{}; ///< [audio] What the render plays: see played()
+	uint32_t playedStamp_{0};             ///< [audio] played_'s stamp: see playedStamp()
+#ifdef DELUGE_HOST
+	bool playsSeeded_{false}; ///< Whether played_ was ever set: a render read before is counted
+#endif
 	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 
 public:
