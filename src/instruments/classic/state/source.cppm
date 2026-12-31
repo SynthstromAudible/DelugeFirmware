@@ -85,10 +85,22 @@ struct WavetableState {
 	bool operator==(const WavetableState&) const = default;
 };
 
+/// @brief The furthest a manual time-stretch amount moves a sample's speed either way, in semitones: the render's
+/// speed table covers −48..48 and nothing past it.
+constexpr int32_t kTimeStretchAmountLimit = 48;
+static_assert(kTimeStretchAmountLimit <= std::numeric_limits<int8_t>::max());
+
+/// @brief A manual time-stretch amount, held to ±kTimeStretchAmountLimit.
+/// @param amount The amount as given, any integer.
+/// @return The amount within the range the render plays.
+constexpr int8_t time_stretch_amount_within(int32_t amount) {
+	return static_cast<int8_t>(std::clamp(amount, -kTimeStretchAmountLimit, kTimeStretchAmountLimit));
+}
+
 /// @brief How a sample oscillator plays its ranges.
 struct SamplePlayback {
 	types::SampleRepeatMode repeat_mode{types::SampleRepeatMode::Cut};
-	int8_t time_stretch_amount{0};
+	int8_t time_stretch_amount{0}; ///< semitones, ±kTimeStretchAmountLimit
 	plugin::InterpolationMode interpolation{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};
 	bool reversed{false};

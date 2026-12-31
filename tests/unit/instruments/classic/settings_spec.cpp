@@ -241,6 +241,15 @@ describe settings("the Deluge instrument's settings schema", ${
 		expect(check_setting("unison/num", Value::make_text("three"))).to_be_false();
 	});
 
+	it("holds a written time-stretch amount to the range its speed table covers", _ {
+		SoundState s = sampleState();
+		(void)write_setting(s, "osc1/timeStretchAmount", Value::make_integer(60));
+		(void)write_setting(s, "osc2/timeStretchAmount", Value::make_integer(-60));
+		constexpr int32_t limit = deluge::instruments::classic::state::kTimeStretchAmountLimit;
+		expect(static_cast<int32_t>(sample_playback(s, SourceId::A).time_stretch_amount)).to_equal(limit);
+		expect(static_cast<int32_t>(sample_playback(s, SourceId::B).time_stretch_amount)).to_equal(-limit);
+	});
+
 	it("offers every oscillator type as an oscillator's type", _ {
 		for (auto t = 0; t <= static_cast<int>(OscType::InputStereo); ++t) {
 			const std::string name(to_string(static_cast<OscType>(t)));
