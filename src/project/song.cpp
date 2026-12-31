@@ -293,7 +293,7 @@ void Song::note_row_order_by(ClipId clip, const RowOrderNoted& noted) const {
 			noted.note(key, order, noted.context);
 		}
 	}
-	else if (!row_order_version(clip)) {
+	else if (orders_rows_by_pitch(clip)) {
 		return; // a clip ordered by pitch: its rows' records hold their order
 	}
 	else if (current_lane_write() == LaneWrite::Unrecorded) {

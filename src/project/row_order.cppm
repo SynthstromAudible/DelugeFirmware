@@ -23,7 +23,7 @@ module;
 /// @brief A kit clip's rows in order, by id: the record an undo puts a kit clip's row order back from.
 export module deluge.project.row_order;
 
-import std.compat;
+import std;
 
 export namespace deluge::project {
 
@@ -35,5 +35,40 @@ struct RowOrder {
 	/// @return The heap the order holds beyond its own bytes.
 	[[nodiscard]] std::size_t heap_bytes() const noexcept { return rows.capacity() * sizeof(NoteRowId); }
 };
+
+/// @return @p order's rows that @p named holds, in @p order's order: @p order as a step that left @p named judges it,
+///         a row made since by no step taken as not there.
+[[nodiscard]] RowOrder named_in(const RowOrder& order, const RowOrder& named) {
+	RowOrder kept;
+	kept.rows.reserve(order.rows.size());
+	for (const NoteRowId row : order.rows) {
+		if (std::ranges::contains(named.rows, row)) {
+			kept.rows.push_back(row);
+		}
+	}
+	return kept;
+}
+
+/// @return @p back with each row of @p live that neither it nor @p left names put before the row it precedes in @p live
+///         (last where it precedes none): the order an undo puts back where its step left @p left, a row made since by
+///         no step keeping its place. A row @p left names and @p back does not is the step's own, which the undo drops.
+[[nodiscard]] RowOrder merged_into(const RowOrder& back, const RowOrder& live, const RowOrder& left) {
+	RowOrder merged = back;
+	merged.rows.reserve(back.rows.size() + live.rows.size());
+	for (auto row = live.rows.rbegin(); row != live.rows.rend(); ++row) {
+		if (std::ranges::contains(back.rows, *row) || std::ranges::contains(left.rows, *row)) {
+			continue;
+		}
+		auto at = merged.rows.end();
+		for (auto after = row.base(); after != live.rows.end(); ++after) {
+			if (const auto found = std::ranges::find(merged.rows, *after); found != merged.rows.end()) {
+				at = found;
+				break;
+			}
+		}
+		merged.rows.insert(at, *row);
+	}
+	return merged;
+}
 
 } // namespace deluge::project

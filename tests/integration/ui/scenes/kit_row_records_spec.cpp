@@ -19,6 +19,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "modulation/params/param_collection_summary.h"
 #include "playback/playback_handler.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
@@ -360,6 +361,43 @@ describe kit_row_records("a kit clip's rows as records", ${
 		expect(row_ids(*f.clip)).to_equal(std::vector<NoteRowId>{ids[1], ids[2], ids[0]});
 	});
 
+	it("undoes a row move past a row made since by no step, which keeps its place", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const std::vector<NoteRowId> ids = row_ids(*f.clip);
+		deluge::edits::MoveNoteRow move{deluge::project::ClipId{f.clip->id()}, ids[0], 2};
+		expect(in_a_step(f, move)).to_equal(Error::NONE);
+		const NoteRow* made = nullptr;
+		deluge::bridge::with_clip_stack(*f.song, *f.clip,
+		                                [&](auto* clip_stack) { made = f.clip->createNewNoteRowForKit(clip_stack, true); });
+		expect(made).not_().to_be_null();
+		const std::vector<NoteRowId> moved = row_ids(*f.clip);
+		if (made == nullptr || moved.size() != 4) {
+			return;
+		}
+		expect(undo()).to_be_true();
+		expect(row_ids(*f.clip)).to_equal(std::vector<NoteRowId>{ids[0], moved[0], ids[1], ids[2]});
+	});
+
+	it("undoes a row's removal past a row made since by no step", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const std::vector<NoteRowId> ids = row_ids(*f.clip);
+		deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{f.clip->id()}, ids[1]};
+		expect(in_a_step(f, remove)).to_equal(Error::NONE);
+		const NoteRow* made = nullptr;
+		deluge::bridge::with_clip_stack(*f.song, *f.clip, [&](auto* clip_stack) {
+			made = f.clip->createNewNoteRowForKit(clip_stack, false);
+		});
+		expect(made).not_().to_be_null();
+		const std::vector<NoteRowId> left = row_ids(*f.clip);
+		if (made == nullptr || left.size() != 3) {
+			return;
+		}
+		expect(undo()).to_be_true();
+		expect(row_ids(*f.clip)).to_equal(std::vector<NoteRowId>{ids[0], ids[1], ids[2], left[2]});
+	});
+
 	it("brings a removed row back playing none when its drum has gone", _ {
 		spec::SongFixture f = kit_of_three();
 		const History history;
@@ -395,6 +433,25 @@ describe kit_row_records("a kit clip's rows as records", ${
 		expect(redo()).to_be_true();
 		expect(undo()).to_be_true();
 		expect(ne::expression_at(row, ne::kPressure, 12)).to_equal(ne::stored(100));
+	});
+
+	it("marks a removed row's expression lanes automated when an undo brings them back", _ {
+		namespace ne = deluge::ui::test::note_expression;
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const deluge::project::NoteRowAddress row = address_of_row(f, 1);
+		ne::set_expression(row, ne::kPressure, 0, 24, ne::stored(100));
+		ne::set_expression(row, ne::kPressure, 24, 24, ne::stored(40));
+		deluge::edits::RemoveNoteRow remove{row.clip, row.row};
+		expect(in_a_step(f, remove)).to_equal(Error::NONE);
+		expect(undo()).to_be_true();
+		expect(std::ssize(f.clip->noteRows)).to_equal(std::ptrdiff_t{3});
+		if (std::ssize(f.clip->noteRows) != 3) {
+			return;
+		}
+		ParamCollectionSummary* summary = f.clip->noteRows[1].params().getExpressionParamSetSummary();
+		expect(summary->paramCollection).not_().to_be_null();
+		expect(summary->containsAutomation()).to_be_true();
 	});
 
 	it("makes no expression set for a row that had none", _ {
@@ -513,6 +570,27 @@ describe kit_row_records("a kit clip's rows as records", ${
 		played_on(f, 1);
 		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_false();
 		expect(sent(60)).to_equal(std::pair{1, 0});
+	});
+
+	it("resumes a kit row when an undo unmutes it", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 38, 96);
+		settled(f);
+		const History history;
+		const Playing playing{f};
+		play_until(30);
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		played_on(f, 10); // the note's start passes while the row is muted
+		expect(sent(36)).to_equal(std::pair{0, 0});
+		expect(undo()).to_be_true();
+		played_on(f, 1);
+		expect(f.clip->noteRows[0].muted()).to_be_false();
+		expect(sent(36)).to_equal(std::pair{1, 0});
 	});
 
 	it("stops nothing for a muted row an undo brings back", _ {

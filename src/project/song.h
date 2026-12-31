@@ -114,7 +114,7 @@ public:
 	/// @brief Takes the row @p address names away: a restore to a version with no row. Unnoted, as make_note_row().
 	/// @return Whether the row was held.
 	bool drop_note_row(const NoteRowAddress& address);
-	/// @brief @p clip's row order as a version (RowAccess::order); none for a clip ordered by pitch, or gone.
+	/// @return @p clip's row order as a version (RowAccess::order); none for a clip ordered by pitch, or gone.
 	[[nodiscard]] Shared<RowOrder> row_order_version(ClipId clip) const;
 	/// @brief Runs the row-order hook with @p clip's order as it stands, before a write makes, drops or moves one of
 	///        its rows. With no hook, a write under LaneWrite::Unrecorded clears the history and any other recorded

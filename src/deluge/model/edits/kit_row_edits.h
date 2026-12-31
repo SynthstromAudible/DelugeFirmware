@@ -187,8 +187,8 @@ private:
 
 /// @brief Removes a row from a kit clip: its record goes into the step, its params to the song's backup and its
 ///        expression lanes stay in the model, under its drum and clip (as a row's deletion does), where an undo's row
-///        finds them again. An
-///        undo dropped unapplied leaves that backup, as a row's deletion does, until its drum goes.
+///        finds them again. An undo dropped unapplied leaves that backup, as a row's deletion does, until its drum
+///        goes.
 class RemoveNoteRow final : public ReversibleEdit {
 public:
 	/// @param clip The clip.

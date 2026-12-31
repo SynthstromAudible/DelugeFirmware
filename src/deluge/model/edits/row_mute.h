@@ -33,6 +33,8 @@ private:
 /// @brief [interaction] A gesture's mute toggle of @p row in @p clip: SetRowMute committed as a MISC step of its own
 ///        when the row is addressable (folded into the newest step when none may open), the row's toggle alone (no
 ///        undo) otherwise.
+/// Called with no edit's recording open: the row's note follows its mute from the record's pair, which a recording
+/// open around it would hold until its own commit, or (an edit that records nothing) drop.
 void toggle_row_mute(::InstrumentClip& clip, ::NoteRow& row, Song& song);
 
 } // namespace deluge::edits

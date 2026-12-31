@@ -36,6 +36,8 @@ import deluge.project.transaction;
 using deluge::project::ClipId;
 using deluge::project::LaneWrite;
 using deluge::project::LaneWriteScope;
+using deluge::project::merged_into;
+using deluge::project::named_in;
 using deluge::project::NoteRowId;
 using deluge::project::RowOrder;
 using deluge::project::RowOrderRecords;
@@ -143,6 +145,39 @@ describe row_order("a kit clip's row order as a captured record", ${
 			RowOrderRecords::restore(song, kKitClip, Shared<RowOrder>{}, {});
 		}
 		expect(fake.reordered.has_value()).to_be_false();
+	});
+
+	it("judges an order by the rows a step named alone", _ {
+		const RowOrder live{{NoteRowId{1}, NoteRowId{9}, NoteRowId{2}, NoteRowId{3}}};
+		const RowOrder named{{NoteRowId{3}, NoteRowId{2}, NoteRowId{1}}};
+		expect(named_in(live, named)).to_equal(RowOrder{{NoteRowId{1}, NoteRowId{2}, NoteRowId{3}}});
+	});
+
+	it("puts an order back keeping a row it does not name before the row it precedes", _ {
+		const RowOrder back{{NoteRowId{3}, NoteRowId{1}, NoteRowId{2}}};
+		const RowOrder live{{NoteRowId{1}, NoteRowId{9}, NoteRowId{2}, NoteRowId{3}}};
+		expect(merged_into(back, live, RowOrder{{NoteRowId{1}, NoteRowId{2}, NoteRowId{3}}}))
+		    .to_equal(RowOrder{{NoteRowId{3}, NoteRowId{1}, NoteRowId{9}, NoteRowId{2}}});
+	});
+
+	it("puts last the rows it does not name that precede none, in their order", _ {
+		const RowOrder back{{NoteRowId{2}, NoteRowId{1}}};
+		const RowOrder live{{NoteRowId{1}, NoteRowId{2}, NoteRowId{8}, NoteRowId{9}}};
+		expect(merged_into(back, live, RowOrder{{NoteRowId{1}, NoteRowId{2}}}))
+		    .to_equal(RowOrder{{NoteRowId{2}, NoteRowId{1}, NoteRowId{8}, NoteRowId{9}}});
+	});
+
+	it("puts an order back as it is where it names every row", _ {
+		const RowOrder back{{NoteRowId{2}, NoteRowId{1}, NoteRowId{3}}};
+		const RowOrder live{{NoteRowId{1}, NoteRowId{2}}};
+		expect(merged_into(back, live, live)).to_equal(back);
+	});
+
+	it("drops from the order put back a row its step made", _ {
+		const RowOrder back{{NoteRowId{1}, NoteRowId{2}}};
+		const RowOrder live{{NoteRowId{4}, NoteRowId{1}, NoteRowId{9}, NoteRowId{2}}};
+		const RowOrder left{{NoteRowId{4}, NoteRowId{1}, NoteRowId{2}}};
+		expect(merged_into(back, live, left)).to_equal(RowOrder{{NoteRowId{1}, NoteRowId{9}, NoteRowId{2}}});
 	});
 });
 // clang-format on

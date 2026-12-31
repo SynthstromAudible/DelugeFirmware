@@ -23,16 +23,14 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/param_stack.h"
-#include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
-#include "modulation/params/param_set.h"
 #include "project/doc_clip.h"
 #include "project/doc_note_row.h"
-#include "project/edit_guard.h"
 #include "project/note_address.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/row_access.h"
@@ -65,19 +63,8 @@ void take_kept_expression(::Song& song, ::InstrumentClip& clip, NoteRow& row) {
 	if (kept == nullptr || !kept->expression || !drum) {
 		return;
 	}
-	const project::ParamAddress address{
-	    .owner = project::OwnerId::drum(*drum), .space = project::ParamSpace::EXPRESSION, .clip_id = clip.id()};
-	if (!ensure_expression_set(song, address)) {
-		return;
-	}
-	ExpressionParamSet* set = row.params().getExpressionParamSet();
-	if (set == nullptr) {
-		return;
-	}
-	const project::EditGuard guard{project::ModelEdit::ParamStore};
-	set->bindTreeStore(ParamStoreHandle{.model = &song.project, .owner = *key});
-	const std::optional<project::OwnerId> owner = baseline_owner_of(song.project, *key);
-	set->rebaseTo(owner ? &song.project : nullptr, owner.value_or(project::OwnerId{}));
+	// The set made again plays the kept lanes, its automation flags read from them, as a load binds it
+	follow_expression_set(song, project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clip.id()});
 }
 
 bool orders_by_pitch(const project::Song& /*song*/, project::ClipId id, void* context) {

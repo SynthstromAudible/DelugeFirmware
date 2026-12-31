@@ -146,6 +146,20 @@ template <class S>
 	return admitted<S>(ctx, key, back, pairs) ? Error::NONE : Error::UNSPECIFIED;
 }
 
+/// @return What @p pair's record holds once it goes back to @p back from @p now: by Follow<S>::settled_after where a
+///         store's put-back reads the version the pair's step left, else by Follow<S>::settled.
+template <class S>
+[[nodiscard]] project::Shared<typename S::Record>
+settled_by(const Context& ctx, const typename project::PairsOf<S>::value_type& pair,
+           project::Shared<typename S::Record> back, const project::Shared<typename S::Record>& now) {
+	if constexpr (requires { Follow<S>::settled_after(ctx, pair.key, std::move(back), now, pair.after); }) {
+		return Follow<S>::settled_after(ctx, pair.key, std::move(back), now, pair.after);
+	}
+	else {
+		return Follow<S>::settled(ctx, pair.key, std::move(back), now);
+	}
+}
+
 /// @brief Each pair of @p pairs, its outcome in @p ctx: the version the record goes back to, and the one it holds
 ///        now. False for a clash.
 template <class S>
@@ -164,7 +178,7 @@ template <class S>
 		if (!back || admission<S>(ctx, pair.key, *back, pairs) != Error::NONE) {
 			return false;
 		}
-		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
+		project::Shared<typename S::Record> settled = settled_by<S>(ctx, pair, std::move(*back), now);
 		// A record the revert leaves as it found it (a step's other record already put it there) holds nothing for
 		// the way back
 		if (now == settled || (now && settled && project::same_record<S>(*now, *settled))) {

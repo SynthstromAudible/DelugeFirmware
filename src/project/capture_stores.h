@@ -245,9 +245,9 @@ struct MappingRecords {
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
 /// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
 /// lanes, so a row a step brings back is there when its lanes are, a kit clip's row order after its rows (the rows it
-/// orders are made and dropped first), the lanes after the managers that hold them, a
-/// clip's mode before its records, a clip's fields before its rows (a length put back after them would trim what they
-/// put back), and the song's settings after the clips their sync scaling names.
+/// orders are made and dropped first), the lanes after the managers that hold them, a clip's mode before its records,
+/// a clip's fields before its rows (a length put back after them would trim what they put back), and the song's
+/// settings after the clips their sync scaling names.
 using CapturedStores =
     StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
 	          AudioClipRecords, ClipFieldRecords, NoteRowRecords, RowOrderRecords, ClipParamRecords, BackedParamRecords,
