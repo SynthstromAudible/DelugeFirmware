@@ -420,7 +420,7 @@ class IsaTests(unittest.TestCase):
             "std::__2::vector<int>::push_back(deluge::instruments::classic::audio::voicing::UnisonPart const&)",
             "deluge::modulation::CompiledRouting::make(deluge::synth::RoutingBuild const&, unsigned char)",
             "deluge::synth::VoiceClock::tick()",
-            "deluge::synth::va_shapes_drawn()",
+            "deluge::instruments::classic::audiofoo()",
             "EnvelopeEditor::draw()",
         ]
         self.assertEqual([n for n in arm if not hit(n)], [])

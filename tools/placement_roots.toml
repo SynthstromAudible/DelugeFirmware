@@ -43,8 +43,8 @@ app_roots = [
 # - the render tiers' namespaces;
 # - the synth contracts instantiated over classic's backend;
 # - the families classic's tier defines that still carry deluge::synth or global names (the voice, its engines and
-#   sources, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of
-#   deluge::synth (the voice seam's host-side types) is the app's and may be Thumb;
+#   sources, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of deluge::synth (the voice seam's
+#   host-side types) is the app's and may be Thumb;
 # - the standard library instantiated over the tier's types (the variant dispatch of a source's shapes).
 # src/dsp is ARM too, but legacy code defines deluge::dsp names and the app instantiates its templates with its own
 # types, so its namespace cannot be named here.

@@ -50,7 +50,8 @@ using Wave = va::Wave;
 constexpr std::size_t kBlock = 16;
 constexpr int kBlocks = 3;
 constexpr std::array kWaves{Wave::Sine, Wave::Triangle, Wave::Square, Wave::Saw, Wave::AnalogSaw, Wave::AnalogSquare};
-// Low (crude for most), middle and high (band-limited; the analog saw's downgrade band) increments, UQ0.32 words
+// Low (crude for most), middle (band-limited at direness 0; the analog saw's downgrade at 7) and high
+// (band-limited) increments, UQ0.32 words
 constexpr std::array<uint32_t, 3> kIncrements{1u << 22, 1u << 26, 1u << 29};
 constexpr std::array<int32_t, 2> kDireness{0, 7};
 // No pulse, a positive and a negative width (two's complement Q0.31 words)
@@ -221,6 +222,22 @@ std::array<int32_t, kBlock> standalone_synced(Wave wave, uint32_t width, int32_t
 	return words;
 }
 
+/// The first sample of an unsynced standalone AnalogSquare at phase 1/16 with a quarter-cycle pulse width, whose
+/// divide rewrite reads the phase through the wrap window at @p increment (UQ0.32 word).
+int32_t analog_square_first_sample(uint32_t increment) {
+	VirtualAnalogSource source{Wave::AnalogSquare, Phasor{UQ<32>::from_raw(0x10000000u), UQ<32>::from_raw(increment)}};
+	std::array<Q<31>, 1> out{};
+	std::array<Q<31>, 1> scratch{};
+	const BlockControls controls{.amplitude = Ramp{Q<31>{}, Q<31>{}},
+	                             .apply_amplitude = false,
+	                             .pulse_width = 0x20000000u,
+	                             .retrigger_phase = 0,
+	                             .sync = std::nullopt,
+	                             .cpu_direness = 0};
+	source.render_block(controls, out, scratch);
+	return out[0].raw();
+}
+
 uint64_t case_digest(Wave wave, uint32_t increment, uint32_t width) {
 	Fnv fnv;
 	render_case(fnv, wave, increment, 0, width, false, false, 0);
@@ -252,6 +269,9 @@ describe va_shapes_bugs("the virtual-analog shapes at their edges", ${
 		const Phasor slow{UQ<32>::from_raw(0x10000000u), UQ<32>::from_raw(2)};
 		expect(va::multiply_pulse_rewrite(width, stalled).phase().raw())
 		    .to_equal(va::multiply_pulse_rewrite(width, slow).phase().raw());
+	});
+	it("shifts no phase into the next cycle when a divided pulse's oscillator is stalled", _ {
+		expect(analog_square_first_sample(0)).to_equal(analog_square_first_sample(2));
 	});
 	// The standalone wave is the wave alone: a synced render reads nothing from the scratch
 	it("reads nothing from the scratch for a synced standalone wave", _ {

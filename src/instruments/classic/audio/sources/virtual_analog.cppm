@@ -30,9 +30,7 @@ export namespace deluge::instruments::classic::audio::sources {
 /// and dispatches per block with `std::visit`. The crude or band-limited choice, pulse-width-as-sync, the retrigger
 /// and analog-saw tweaks, hard sync, scale, VCA and the phase's advance all live inside each shape.
 ///
-/// @note Per the L1 reframe this is a **source component**, not a swappable engine — see
-/// `docs/dev/synth_l1_engine_architecture.md`. The `*Engine` name predates that doc; the rename rides the
-/// engine-forming slices.
+/// @note This is a **source component**, not a swappable engine: see `docs/dev/synth_l1_engine_architecture.md`.
 class VirtualAnalogSource : public OscillatorSource {
 public:
 	/// @param wave the VA wave to render — selects the variant alternative.
@@ -86,7 +84,7 @@ private:
 	    std::variant<va::Shape<va::Wave::Sine>, va::Shape<va::Wave::Triangle>, va::Shape<va::Wave::Square>,
 		             va::Shape<va::Wave::Saw>, va::Shape<va::Wave::AnalogSaw>, va::Shape<va::Wave::AnalogSquare>>;
 
-	/// Build the variant alternative for @p wave (the one note-on dispatch; replaces the per-block megaswitch).
+	/// Builds the variant alternative for @p wave, once per note.
 	static Shape make_shape(va::Wave wave, deluge::dsp::Phasor seed);
 
 	Shape shape_;

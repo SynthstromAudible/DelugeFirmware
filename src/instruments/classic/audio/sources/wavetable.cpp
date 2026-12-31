@@ -39,7 +39,7 @@ void WavetableSource::render_block(const backend::BlockControls& controls, std::
 	dsp::Phasor resetter = real_sync ? *controls.sync : dsp::Phasor{dsp::UQ<32>{}, dsp::UQ<32>{}};
 	if (do_pulse_wave) {
 		resetter = phasor_;
-		// The controls' width is a two's complement Q0.31 word
+		// The controls' width is a two's complement Q0.31 word, read as the virtual-analog shapes read it
 		const dsp::Phasor rewrite =
 		    va::multiply_pulse_rewrite(dsp::Q<31>::from_raw(std::bit_cast<int32_t>(controls.pulse_width)), resetter);
 		render = dsp::Phasor{add_wrap(rewrite.phase(), retrigger), rewrite.increment()};
