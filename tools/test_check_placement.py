@@ -4,7 +4,8 @@ Gate placement-selftest:
     the placement gate reads llvm-objdump's functions with their direct branches and constants in order, follows
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
     instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
-    bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
+    bit, keeps each vtable's words and range by its symbol (two classes of one name keep their own), reports and
+    allows a vtable by its class's demangled name, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
     its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
     the frame limit
 """
@@ -193,6 +194,104 @@ class VtableTests(unittest.TestCase):
         self.assertEqual(
             cp.unexcused_hits([0x0C200101, 0x0C200201], names, entries), [0x0C200201]
         )
+
+
+ANON = "_ZTVN12_GLOBAL__N_13FooE"
+ANON_TOO = "_ZTVN12_GLOBAL__N_13FooE.llvm.7"
+
+
+def _blob(base: int, words: list[int]) -> tuple[int, bytes]:
+    return base, b"".join(w.to_bytes(4, "little") for w in words)
+
+
+VT_SYMS = {
+    ANON: (0x20300000, 8),
+    ANON_TOO: (0x20300010, 8),
+    "_ZTV5Empty": (0x20300020, 0),
+    "_ZTV5InDram": (0x0C400000, 8),
+    "not_a_vtable": (0x20300000, 8),
+}
+VT_BLOBS = [_blob(0x20300000, [0x20090001, 0x20090041, 0, 0, 0x20090101, 0x20090141])]
+VT_DEMANGLED = {
+    ANON: "vtable for (anonymous namespace)::Foo",
+    ANON_TOO: "vtable for (anonymous namespace)::Foo",
+    "_ZTV3Bar": "vtable for Bar",
+}
+VT_SDRAM_WORDS = {ANON: [0x0C200101], ANON_TOO: [0x0C200201], "_ZTV3Bar": [0x0C200301]}
+
+
+class VtableWordsTests(unittest.TestCase):
+    """The words of each SRAM vtable, by its symbol: two classes of one name (an anonymous namespace's in two
+    translation units) keep their own."""
+
+    def test_each_vtable_symbol_keeps_its_own_words(self):
+        words = cp.vtable_words(VT_BLOBS, VT_SYMS)
+        self.assertEqual(
+            words, {ANON: [0x20090001, 0x20090041], ANON_TOO: [0x20090101, 0x20090141]}
+        )
+
+    def test_a_vtable_of_size_zero_or_outside_sram_has_no_words(self):
+        words = cp.vtable_words(VT_BLOBS, VT_SYMS)
+        self.assertNotIn("_ZTV5Empty", words)
+        self.assertNotIn("_ZTV5InDram", words)
+
+
+RANGES_OBJDUMP = """
+20090000 <Foo::a()>:
+20090000:      \tbx\tlr
+
+20090040 <Foo::b()>:
+20090040:      \tbx\tlr
+
+20090100 <Foo::c()>:
+20090100:      \tbx\tlr
+"""
+
+
+class VtableRangesTests(unittest.TestCase):
+    def test_each_vtable_symbol_gives_its_range_with_its_own_entries(self):
+        fns = cp.parse_functions(RANGES_OBJDUMP)
+        syms = {ANON: (0x20300000, 8), ANON_TOO: (0x20300010, 8)}
+        # Thumb bit set on the first two; the last word names no function
+        words = {ANON: [0x20090001, 0x20090041], ANON_TOO: [0x20090101, 0x20097000]}
+        self.assertEqual(
+            sorted(cp.vtable_ranges(syms, words, fns)),
+            [
+                (0x20300000, 0x20300008, {"Foo::a()", "Foo::b()"}),
+                (0x20300010, 0x20300018, {"Foo::c()"}),
+            ],
+        )
+
+    def test_a_vtable_naming_no_function_or_of_size_zero_has_no_range(self):
+        fns = cp.parse_functions(RANGES_OBJDUMP)
+        syms = {ANON: (0x20300000, 8), ANON_TOO: (0x20300010, 0)}
+        words = {ANON: [0x20097000, 0], ANON_TOO: [0x20090001]}
+        self.assertEqual(cp.vtable_ranges(syms, words, fns), [])
+
+
+class VtableFindingTests(unittest.TestCase):
+    """The vtable rule reads symbols but reports and allows by the class's demangled name."""
+
+    def test_each_vtable_with_an_sdram_entry_is_a_finding_by_its_class(self):
+        found = cp.vtable_findings(
+            VT_SDRAM_WORDS, VT_DEMANGLED, 0x0C200000, 0x0C300000, [], [], {}
+        )
+        self.assertEqual(
+            [v.function for v in found],
+            ["(anonymous namespace)::Foo", "(anonymous namespace)::Foo", "Bar"],
+        )
+
+    def test_a_class_is_allowed_by_its_demangled_name(self):
+        found = cp.vtable_findings(
+            VT_SDRAM_WORDS,
+            VT_DEMANGLED,
+            0x0C200000,
+            0x0C300000,
+            [re.compile(r"^\(anonymous namespace\)::Foo$")],
+            [],
+            {},
+        )
+        self.assertEqual([v.function for v in found], ["Bar"])
 
 
 VT_OBJDUMP = """

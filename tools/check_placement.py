@@ -362,10 +362,8 @@ def _symbols(nm_text: str) -> dict[str, tuple[int, int]]:
     return out
 
 
-def _vtable_words(
-    objcopy: str, readelf: str, elf: str, syms, demangled
-) -> dict[str, list[int]]:
-    """The words of every vtable linked in SRAM, by class name."""
+def _data_blobs(objcopy: str, readelf: str, elf: str) -> list[tuple[int, bytes]]:
+    """The bytes of the image's `.rodata` and `.data`, each with its address."""
     sections = []
     for line in _run([readelf, "-SW", elf]).splitlines():
         f = line.replace("[ ", "[").split()
@@ -377,34 +375,70 @@ def _vtable_words(
             out = Path(tmp) / name.strip(".")
             _run([objcopy, "-O", "binary", f"--only-section={name}", elf, str(out)])
             blobs.append((addr, out.read_bytes()))
+    return blobs
+
+
+SRAM_START = 0x20000000
+
+
+def vtable_words(
+    blobs: list[tuple[int, bytes]], syms: dict[str, tuple[int, int]]
+) -> dict[str, list[int]]:
+    """The words of every vtable linked in SRAM, by its `_ZTV` symbol: two classes of one demangled name (an anonymous
+    namespace's in two translation units) keep their own. A vtable of size 0 has none."""
     words = {}
     for sym, (addr, size) in syms.items():
-        if not sym.startswith("_ZTV") or addr < 0x20000000:
+        if not sym.startswith("_ZTV") or addr < SRAM_START or not size:
             continue
         for base, data in blobs:
             if base <= addr < base + len(data):
                 raw = data[addr - base : addr - base + size]
-                words[demangled.get(sym, sym).removeprefix("vtable for ")] = [
+                words[sym] = [
                     int.from_bytes(raw[i : i + 4], "little")
                     for i in range(0, len(raw) - 3, 4)
                 ]
     return words
 
 
-def _vtable_ranges(
-    syms, words: dict[str, list[int]], fns: dict[str, Function], demangled
+def vtable_ranges(
+    syms: dict[str, tuple[int, int]],
+    words: dict[str, list[int]],
+    fns: dict[str, Function],
 ) -> list[tuple[int, int, set[str]]]:
-    """Each SRAM vtable's address range, with the functions its words name (the Thumb bit cleared)."""
+    """Each vtable's address range, with the functions its words name (the Thumb bit cleared); none for a vtable
+    naming no function."""
     at = {f.address: name for name, f in fns.items()}
     ranges = []
-    for sym, (addr, size) in syms.items():
-        cls = demangled.get(sym, sym).removeprefix("vtable for ")
-        if not sym.startswith("_ZTV") or cls not in words or not size:
-            continue
-        entries = {at[w & ~1] for w in words[cls] if w & ~1 in at}
-        if entries:
+    for sym, vtable in words.items():
+        addr, size = syms[sym]
+        entries = {at[w & ~1] for w in vtable if w & ~1 in at}
+        if entries and size:
             ranges.append((addr, addr + size, entries))
     return ranges
+
+
+def vtable_findings(
+    words: dict[str, list[int]],
+    demangled: dict[str, str],
+    lo: int,
+    hi: int,
+    allow: list[re.Pattern],
+    entries: list[re.Pattern],
+    names_by_address: dict[int, str],
+) -> list[Violation]:
+    """The vtable rule: each SRAM vtable with an entry in SDRAM code `[lo, hi)` that neither its class (by demangled
+    name) nor that entry's function is allowed, reported by its class."""
+    findings = []
+    hits = vtable_hits(words, lo, hi)
+    for sym in sorted(hits, key=lambda s: (demangled.get(s, s), s)):
+        cls = demangled.get(sym, sym).removeprefix("vtable for ")
+        if any(a.search(cls) for a in allow):
+            continue
+        if left := unexcused_hits(hits[sym], names_by_address, entries):
+            findings.append(
+                Violation("vtable", cls, [f"{len(left)} entries in SDRAM code"])
+            )
+    return findings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -477,8 +511,8 @@ def main(argv: list[str] | None = None) -> int:
         if SDRAM[0] <= fns[n].address < SDRAM[1]
     ]
     # Only the hot walk follows virtual calls: nothing before SDRAM restarts builds an object with a vtable.
-    words = _vtable_words(args.objcopy, args.readelf, args.elf, syms, demangled)
-    vtables = _vtable_ranges(syms, words, fns, demangled)
+    words = vtable_words(_data_blobs(args.objcopy, args.readelf, args.elf), syms)
+    vtables = vtable_ranges(syms, words, fns)
     hot_graph = {n: set(c) for n, c in graph.items()}
     for name, extra in vtable_edges(fns, vtables).items():
         hot_graph[name] |= extra
@@ -490,13 +524,9 @@ def main(argv: list[str] | None = None) -> int:
     allow = [re.compile(a) for a in config.get("vtables", {}).get("allow", [])]
     entries = [re.compile(e) for e in config.get("vtables", {}).get("entries", [])]
     names_by_address = {fn.address: fn_names[n] for n, fn in fns.items()}
-    for cls, hits in sorted(vtable_hits(words, lo, hi).items()):
-        if any(a.search(cls) for a in allow):
-            continue
-        if left := unexcused_hits(hits, names_by_address, entries):
-            findings.append(
-                Violation("vtable", cls, [f"{len(left)} entries in SDRAM code"])
-            )
+    findings += vtable_findings(
+        words, demangled, lo, hi, allow, entries, names_by_address
+    )
 
     findings += oversized_frames(fns, frame_limit)
 
