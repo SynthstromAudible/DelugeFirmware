@@ -54,11 +54,14 @@ export namespace deluge::dsp::fixed::timestretch {
 	return Ratio::from_raw(detail::saturate((uint64_t{neutral.raw()} << 24) / increment.raw()));
 }
 
-/// @brief The factors a manual time-stretch amount scales a ratio by, 2^(amount / 12) in UQ8.24 for the amounts -48 to
-/// +48, indexed by the amount + 48.
-inline constexpr std::array<Ratio, 97> kManualStretch = [] {
+/// @brief The furthest a manual time-stretch amount reaches either way, in semitones: the amounts the factors cover.
+inline constexpr int32_t kManualStretchLimit = 48;
+
+/// @brief The factors a manual time-stretch amount scales a ratio by, 2^(amount / 12) in UQ8.24 for the amounts
+/// -kManualStretchLimit to +kManualStretchLimit, indexed by the amount + kManualStretchLimit.
+inline constexpr std::array<Ratio, (2 * kManualStretchLimit) + 1> kManualStretch = [] {
 	// Raw: the factors as recorded, UQ8.24 words
-	constexpr std::array<uint32_t, 97> kWords{
+	constexpr std::array<uint32_t, (2 * kManualStretchLimit) + 1> kWords{
 	    1048576u,   1110928u,   1176987u,   1246974u,   1321123u,   1399681u,   1482910u,   1571089u,   1664511u,
 	    1763488u,   1868350u,   1979448u,   2097152u,   2221855u,   2353974u,   2493948u,   2642246u,   2799362u,
 	    2965821u,   3142178u,   3329021u,   3526975u,   3736700u,   3958896u,   4194304u,   4443710u,   4707947u,
@@ -71,17 +74,20 @@ inline constexpr std::array<Ratio, 97> kManualStretch = [] {
 	    112863206u, 119574402u, 126684666u, 134217728u, 142198729u, 150654306u, 159612677u, 169103741u, 179159172u,
 	    189812531u, 201099372u, 213057363u, 225726413u, 239148804u, 253369332u, 268435456u,
 	};
-	std::array<Ratio, 97> factors{};
+	std::array<Ratio, (2 * kManualStretchLimit) + 1> factors{};
 	std::ranges::transform(kWords, factors.begin(), [](uint32_t word) { return Ratio::from_raw(word); });
 	return factors;
 }();
+// A factor of 0 stops the sample, and a loop's length check then divides by it: every amount in range has a factor
+static_assert(std::ranges::none_of(kManualStretch, [](Ratio factor) { return factor == Ratio{}; }));
 
 /// @brief @p ratio scaled by the manual time-stretch @p amount, saturated.
 /// @param ratio The ratio, UQ8.24.
-/// @param amount Semitones of stretch; clamped to -48..48, the amounts the factors cover.
+/// @param amount Semitones of stretch; held to ±kManualStretchLimit, the amounts the factors cover.
 /// @return The scaled ratio, UQ8.24.
 [[nodiscard]] constexpr Ratio manual_stretch(Ratio ratio, int32_t amount) noexcept {
-	const Ratio factor = kManualStretch[static_cast<size_t>(std::clamp(amount, -48, 48) + 48)];
+	const int32_t within = std::clamp(amount, -kManualStretchLimit, kManualStretchLimit);
+	const Ratio factor = kManualStretch[static_cast<size_t>(within + kManualStretchLimit)];
 	return Ratio::from_raw(detail::saturate((uint64_t{ratio.raw()} * factor.raw()) >> 24));
 }
 

@@ -25,6 +25,7 @@ import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.timestretch;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.ports;
+import deluge.instruments.classic.state;
 import deluge.synth.source;
 
 namespace deluge::instruments::classic::audio::sources {
@@ -38,6 +39,9 @@ using dsp::fixed::timestretch::Ratio;
 /// The increment that plays a sample at its natural pitch, and the ratio that leaves it unstretched: 1.0 in UQ8.24.
 constexpr Increment kNaturalPitch = Increment::one();
 constexpr Ratio kUnstretched = Ratio::one();
+
+// The amounts a sound holds are the amounts the manual stretch's factors cover
+static_assert(state::kTimeStretchAmountLimit == dsp::fixed::timestretch::kManualStretchLimit);
 
 /// A synced stretch this close to 1.0 (a tenth of an octave either way) plays unstretched while the sample keeps time.
 // Raw: the bounds as recorded, UQ8.24 words
@@ -139,7 +143,8 @@ Ratio SampleSource::free_stretch(Increment increment, Increment neutral) {
 	const Ratio undone = port_->pitch_and_speed_independent() && increment != neutral
 	                         ? pitch_undo_.ratio(neutral, increment)
 	                         : kUnstretched;
-	return dsp::fixed::timestretch::manual_stretch(undone, port_->time_stretch_amount());
+	return dsp::fixed::timestretch::manual_stretch(undone,
+	                                               state::time_stretch_amount_within(port_->time_stretch_amount()));
 }
 
 std::optional<detail::Rate> SampleSource::rate(Increment increment) {
