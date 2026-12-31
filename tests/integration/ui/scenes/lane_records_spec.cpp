@@ -764,7 +764,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		deluge::edits::SetClipLength first{{f.clip->id()}, static_cast<uint32_t>(automated.nodes[2].pos)};
 		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
-		expect(deluge::edits::apply(ctx, volume, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, volume)).to_equal(Error::NONE);
 		// Short enough that one node would remain: the trim clears the lane, keeping what plays as its base
 		deluge::edits::SetClipLength second{{f.clip->id()}, static_cast<uint32_t>(automated.nodes[1].pos)};
 		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
@@ -798,15 +798,15 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			return;
 		}
 		deluge::edits::SetClipValue first{lanes[0], 0x10000000};
-		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, first)).to_equal(Error::NONE);
 		deluge::edits::SetClipLength shorten{{f.clip->id()}, 36};
 		expect(deluge::edits::apply(ctx, shorten, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
-		expect(deluge::edits::apply(ctx, volume, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, volume)).to_equal(Error::NONE);
 		deluge::edits::ShiftLane shift{lanes[1], 12, 36};
 		expect(deluge::edits::apply(ctx, shift, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue second{lanes[0], 0x20000000};
-		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, second)).to_equal(Error::NONE);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
 		expect(undo()).to_equal(true);

@@ -2,6 +2,7 @@
 
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/unlisted_clips.h"
+#include "model/edits/record_followers.h"
 #include "model/fx/master_channel.h"
 #include "model/fx/song_stutter.h"
 #include "model/instrument/kit_reconciler.h"
@@ -13,12 +14,18 @@
 #include "modulation/params/param.h"
 
 import std.compat;
+import deluge.project.change_feed;
+import deluge.project.retains;
 
 /// @brief The parts of a song the engine holds as live objects, beside its model (`::Song::project`), until later
 /// work turns them into model data.
 struct SongLive {
 	deluge::bridge::Clips clips;     ///< the session grid and the arrangement-only clips
 	deluge::bridge::MediaPool media; ///< the output list
+	/// The retains of the versions steps hold (project::StepRetain): on each drum they name, and on each output of a
+	/// track they make or erase. A drum or an output stays while any is on it. Declared before the parked outputs and
+	/// the hibernation, which follow them, so it outlives both.
+	deluge::project::StoreRetains retains;
 	/// Every output off the list: edited instruments the browser can wake, and outputs undo steps hold.
 	deluge::model::OutputPool parked;
 	/// What the track reconciler keeps of the list between its runs.
@@ -42,4 +49,8 @@ struct SongLive {
 	deluge::model::ClipStagePending clip_stage;
 	/// The instrument clips' rows as published to the render, and the clips whose rows changed since.
 	deluge::model::RowPublishing rows;
+	/// The song's record changes, delivered to the engine's followers (each committed write, undo and redo).
+	deluge::project::ChangeFeed feed;
+	/// What of the engine follows the records the feed delivers. Declared after the feed it is set on.
+	deluge::edits::RecordFollowers followers;
 };

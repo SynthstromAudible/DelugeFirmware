@@ -1923,6 +1923,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/capture_stores.h" = "all"
 "src/project/captured_versions.h" = "all"
 "src/project/chain_writer.h" = "all"
+"src/project/change_feed.cppm" = { except = ["corpus-guard"] }
 "src/project/chunked_pos_vector.h" = "all"
 "src/project/clean_header.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/project/clean_header.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
@@ -2036,6 +2037,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/preset_document.h" = ["model-decode-diff"]
 "src/project/record_store.h" = "all"
 "src/project/recorder.h" = "all"
+"src/project/retains.cppm" = { except = ["corpus-guard"] }
 "src/project/reverb_settings.h" = "all"
 "src/project/row_access.h" = "all"
 "src/project/sample_marker.h" = "all"
@@ -2061,6 +2063,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/song_settings.h" = "all"
 "src/project/sound_routing_codec.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clock-input", "corpus-guard", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "recorder-roundtrip", "recorder-take", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "settings-channel", "sound-lifetime", "staging-release", "stale-ui", "ui-menu-dump", "ui-scripts", "xml-replay-diff"] }
 "src/project/sound_routing_codec.h" = { except = ["corpus-guard"] }
+"src/project/step_retain.cpp" = { except = ["corpus-guard"] }
+"src/project/step_retain.cppm" = { except = ["corpus-guard"] }
 "src/project/structure_codec.cpp" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/structure_codec.h" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/timeline_limits.h" = "all"
@@ -3134,6 +3138,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/knob_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/knob_writes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/l10n_bridge_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/lane_edit_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_owner_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_pairs_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_records_spec.cpp" = ["ui-scenes-spec"]
@@ -3438,6 +3443,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/support/spec_device.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/spec_root.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/stem_export_run.h" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/support/step_records.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/tables_1_fixtures.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/tables_2_fixtures.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/tables_3_fixtures.h" = ["ui-scenes-spec"]

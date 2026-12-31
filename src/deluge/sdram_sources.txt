@@ -60,6 +60,7 @@ model/edits/paste_param_automation.cpp
 model/edits/preview_scope.cpp
 model/edits/quantize_row.cpp
 model/edits/record_expression_value.cpp
+model/edits/record_followers.cpp
 model/edits/record_note.cpp
 model/edits/record_pairs.cpp
 model/edits/record_projection.cpp

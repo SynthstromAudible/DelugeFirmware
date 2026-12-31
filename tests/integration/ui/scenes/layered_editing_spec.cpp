@@ -67,6 +67,7 @@
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "support/step_records.h"
 #include "support/value_records.h"
 
 #include "definitions_cxx.hpp"
@@ -108,6 +109,7 @@ import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
+using deluge::ui::scenes::spec::inverses_in;
 namespace project = deluge::project;
 namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
@@ -239,6 +241,12 @@ std::pair<std::size_t, std::size_t> records_of_newest_step() {
 		}
 	}
 	return {all, snapshots};
+}
+
+/// The newest step's records that hold an edit's own way back (none where its pairs alone undo it), and the lanes its
+/// pairs hold.
+std::pair<std::size_t, std::size_t> pairs_of_newest_step() {
+	return {inverses_in(actionLogger.firstAction[BEFORE]), records_of_newest_step().second};
 }
 
 /// The polarity @p clip's set gives the route, or none without the cable.
@@ -824,7 +832,7 @@ describe layered_editing("Layered editing", ${
 			const int32_t at_16 = value_at(song, route, 16);
 			expect(set(song, route, 2 * k)).to_equal(Error::NONE);
 			end_step();
-			expect(records_of_newest_step()).to_equal(std::pair{std::size_t{1}, std::size_t{0}});
+			expect(pairs_of_newest_step()).to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 			expect(clip_value_of(song, route)).to_equal(std::optional<int64_t>{2 * k});
 			expect(undo()).to_be_true();
 			expect(std::pair{clip_value_of(song, route), value_at(song, route, 16)})
@@ -898,7 +906,7 @@ describe layered_editing("Layered editing", ${
 			expect(set(song, lpf, 150)).to_equal(Error::NONE);
 			expect(set(song, lpf, 175)).to_equal(Error::NONE);
 			end_step();
-			expect(records_of_newest_step().first).to_equal(std::size_t{1});
+			expect(pairs_of_newest_step()).to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 			expect(undo()).to_be_true();
 			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
 			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
@@ -987,7 +995,7 @@ describe layered_editing("Layered editing", ${
 			    .to_equal(std::pair{std::optional<int64_t>{150}, std::vector<int64_t>{10, 30}});
 			expect(overridden(song, lpf)).to_equal(false);
 			end_step();
-			expect(records_of_newest_step()).to_equal(std::pair{std::size_t{1}, std::size_t{0}});
+			expect(pairs_of_newest_step()).to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 			spec::make_current(nullptr);
 		});
 
@@ -1040,7 +1048,7 @@ describe layered_editing("Layered editing", ${
 				expect(turn(lpf, value)).to_equal(true);
 			}
 			end_step();
-			expect(records_of_newest_step()).to_equal(std::pair{std::size_t{1}, std::size_t{0}});
+			expect(pairs_of_newest_step()).to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 			expect(undo()).to_equal(true);
 			expect(std::pair{clip_value_of(song, lpf), value_at(song, lpf, 8)})
 			    .to_equal(std::pair{std::optional<int64_t>{125}, 145});
@@ -1107,8 +1115,8 @@ describe layered_editing("Layered editing", ${
 			end_step();
 			expect(turn(lpf, 0x30000000)).to_equal(true);
 			end_step();
-			expect(std::pair{records_of_newest_step(), edit_records_of_newest_step()})
-			    .to_equal(std::pair{std::pair{std::size_t{1}, std::size_t{0}}, std::size_t{1}});
+			expect(pairs_of_newest_step())
+			    .to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 			expect(undo()).to_equal(true);
 			expect(clip_value_of(song, lpf)).to_equal(std::optional<int64_t>{0x20000000});
 			spec::make_current(nullptr);
@@ -1206,8 +1214,8 @@ describe layered_editing("Layered editing", ${
 			const Transport saved;
 			expect(turn(lpf, 0x30000000)).to_equal(true);
 			expect(turn(lpf, 0x31000000)).to_equal(true);
-			expect(std::pair{clip_value_of(song, lpf), edit_records_of_newest_step()})
-			    .to_equal(std::pair{std::optional<int64_t>{0x31000000}, std::size_t{1}});
+			expect(std::pair{clip_value_of(song, lpf), pairs_of_newest_step()})
+			    .to_equal(std::pair{std::optional<int64_t>{0x31000000}, std::pair{std::size_t{0}, std::size_t{1}}});
 			// The count-in runs: a turn still edits the clip value, no take begun
 			Transport::record(clip);
 			const int32_t count_in = playbackHandler.ticksLeftInCountIn;

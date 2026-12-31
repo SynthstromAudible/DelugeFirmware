@@ -434,6 +434,8 @@ may_include = [
     "base/numeric/",
     # caseless names
     "base/text/",
+    # the change feed's followers (header-only: the device's libc++ has no std::function_ref)
+    "base/function_ref.h",
 ]
 
 # The undo history's API (deluge::commands): writes' transactions become steps, which undo and redo restore. It names
