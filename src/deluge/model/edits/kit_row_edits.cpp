@@ -277,6 +277,12 @@ std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 	return Inverse{};
 }
 
+// Out of line: a caller in a unit tree that links no edits (the slice core) names the constructor, not the vtable
+AddNoteRow::AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
+                       std::optional<project::NoteRowId> id, std::optional<int16_t> colour_offset)
+    : clip_(clip), at_(at), kit_row_(kit_row), id_(id), colour_offset_(colour_offset) {
+}
+
 std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	::InstrumentClip* clip = kit_clip_of(ctx, clip_);
 	if (clip == nullptr) {

@@ -159,8 +159,7 @@ public:
 	/// @param colour_offset The clip's colour offset once it is added (a new lowest row keeps the others' colours);
 	///                      none leaves it.
 	AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
-	           std::optional<project::NoteRowId> id = {}, std::optional<int16_t> colour_offset = {})
-	    : clip_(clip), at_(at), kit_row_(kit_row), id_(id), colour_offset_(colour_offset) {}
+	           std::optional<project::NoteRowId> id = {}, std::optional<int16_t> colour_offset = {});
 
 	/// @return No inverse: its step holds the row's record, the clip's order and its fields either side
 	///         (versioned()).
