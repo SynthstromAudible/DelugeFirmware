@@ -158,7 +158,7 @@ reason = "the ports' empty virtual destructors, folded by identical-code folding
 
 [[known]]
 rule = "isa"
-function = '^deluge::synth::(synced_phase_increment|synced_period_ticks)\('
+function = '^deluge::instruments::classic::audio::modulation::(synced_increment|synced_period_ticks|resync_offset|detail::)'
 reason = "the LFO sync helpers, called out of line only by the app's Sound (Thumb: its LFO phase increment and resync)"
 
 [[known]]

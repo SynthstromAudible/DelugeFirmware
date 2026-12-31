@@ -22,7 +22,6 @@
 
 #include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/lfo.h"
-#include "instruments/classic/audio/modulation/lfo_sync.h"
 #include "plugin/types/sync.h"
 #include "reference_classic_modulation.h"
 #include <cstdint>
@@ -36,6 +35,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.audio.modulation;
 
 namespace {
 namespace ref = deluge::dsp::test::ref_modulation;
@@ -115,15 +115,20 @@ inline uint32_t lfo_phase(const Lfo& l) {
 	return l.phase().raw();
 }
 inline uint32_t sync_increment(deluge::plugin::SyncLevel level, deluge::plugin::SyncType type, uint32_t inverse) {
-	return deluge::synth::synced_phase_increment(inverse, level, type);
+	return deluge::instruments::classic::audio::modulation::synced_increment({.sync_type = type, .sync_level = level},
+	                                                                         UQ<32>::from_raw(inverse))
+	    .raw();
 }
 inline uint32_t sync_period(deluge::plugin::SyncLevel level, deluge::plugin::SyncType type) {
-	return deluge::synth::synced_period_ticks(level, type);
+	return deluge::instruments::classic::audio::modulation::synced_period_ticks(
+	    {.sync_type = type, .sync_level = level});
 }
 inline uint32_t sync_offset(deluge::plugin::SyncLevel level, deluge::plugin::SyncType type, int64_t last,
                             uint32_t since, uint32_t per_tick) {
-	const auto phase = deluge::synth::resync_phase(level, type, last, since, per_tick);
-	return phase ? phase->raw() : 0;
+	return deluge::instruments::classic::audio::modulation::resync_offset(
+	           {.sync_type = type, .sync_level = level},
+	           {.last_tick = last, .frames_since_tick = since, .frames_per_tick = per_tick})
+	    .raw();
 }
 } // namespace live
 

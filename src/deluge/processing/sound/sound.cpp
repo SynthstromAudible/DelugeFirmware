@@ -66,8 +66,8 @@ import deluge.instruments.classic.drawing;
 #include "instruments/classic/audio/matrix/program.h"
 #include "instruments/classic/audio/modulation/cable_depth.h"
 #include "instruments/classic/audio/modulation/envelope.h"
-#include "instruments/classic/audio/modulation/lfo_sync.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/codec.h"
@@ -2140,8 +2140,8 @@ deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
 
 deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config) {
 	// The synced increment comes from the transport's integer tick maths
-	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
-	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
+	return deluge::instruments::classic::audio::modulation::synced_increment(
+	    config, deluge::dsp::UQ<32>::from_raw(playbackHandler.getTimePerInternalTickInverse()));
 }
 
 void Sound::resyncGlobalLFOs(bool reset_state) {
@@ -2168,9 +2168,12 @@ void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
 	if (lastInternalTickDone == 0 && timeSinceLastTick == 0) {
 		return;
 	}
-	if (const auto phase = deluge::synth::resync_phase(config.sync_level, config.sync_type, lastInternalTickDone,
-	                                                   timeSinceLastTick, playbackHandler.getTimePerInternalTick())) {
-		lfo.advance_phase(*phase);
+	const deluge::dsp::UQ<32> offset = deluge::instruments::classic::audio::modulation::resync_offset(
+	    config, {.last_tick = lastInternalTickDone,
+		         .frames_since_tick = timeSinceLastTick,
+		         .frames_per_tick = playbackHandler.getTimePerInternalTick()});
+	if (offset != deluge::dsp::UQ<32>{}) {
+		lfo.advance_phase(offset);
 	}
 }
 

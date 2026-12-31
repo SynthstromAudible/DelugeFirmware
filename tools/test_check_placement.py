@@ -401,7 +401,7 @@ class IsaTests(unittest.TestCase):
             "deluge::synth::Dx7Engine::render(int)",
             "deluge::synth::SampleSource::render(int)",
             "deluge::synth::InputSource::render_input(int)",
-            "deluge::synth::synced_period_ticks(int, int)",
+            "deluge::instruments::classic::audio::modulation::synced_period_ticks(int const&)",
             "Envelope::render()",
             "LFO::select_wave(int)",
             (
