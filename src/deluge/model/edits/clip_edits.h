@@ -167,4 +167,10 @@ private:
 [[nodiscard]] std::expected<project::ClipId, Error> hand_in(Context& ctx, ::Clip& made, model::ClipList list,
                                                             int32_t index, StepOpening opening, Action** step);
 
+/// @brief [interaction] The way back over @p clip's listing, for a take's step that lists a clip no record wrote into
+///        it (a take's made clip, a recording's overdub): its place pair, with no place before. Undone, the clip leaves
+///        its list, kept while the record names it; redone, it is listed where it was.
+/// @return The record, or null with no room for it (the caller breaks the history).
+[[nodiscard]] Inverse listing_of(::Song& song, project::ClipId clip);
+
 } // namespace deluge::edits

@@ -38,6 +38,8 @@
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
+#include "model/topology/render_instances.h"
+#include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -150,8 +152,29 @@ void detach(::Song& song, ::Clip& clip) {
 	Output* output = clip.output;
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	clip.detachFromOutput(setupModelStackWithTimelineCounter(memory, &song, &clip), false, false, true);
-	if (output != nullptr && !song.live.parked.has(*output)) { // a pooled output plays no clip
-		output->pickAnActiveClipIfPossible(setupModelStackWithSong(memory, &song));
+	if (output == nullptr || song.live.parked.has(*output) || output->getActiveClip() != nullptr) {
+		return; // a pooled output plays no clip
+	}
+	// Another of its instances' clips, as its records hold them, else a session clip: the published table follows the
+	// records once the reconcile is done, and may still name this clip (a redo taking out an instance and its clip)
+	Clip* next = nullptr;
+	for (const InstanceView instance : records_of(song, *output)) {
+		if (instance.clip != nullptr && instance.clip != &clip) {
+			next = instance.clip;
+			break;
+		}
+	}
+	if (next == nullptr) {
+		if (Clip* session = song.getSessionClipWithOutput(output); session != &clip) {
+			next = session;
+		}
+	}
+	ModelStack* stack = setupModelStackWithSong(memory, &song);
+	if (next != nullptr) {
+		output->setActiveClip(stack->addTimelineCounter(next));
+	}
+	else {
+		output->setupWithoutActiveClip(stack);
 	}
 }
 

@@ -59,6 +59,12 @@ namespace deluge::channel {
 
 namespace {
 
+/// @return A step's record of @p clip's listing (edits::listing_of), or null with no room for it.
+[[nodiscard]] ConsequenceRecord listing_record(::Song& song, project::ClipId clip) {
+	edits::Inverse listing = edits::listing_of(song, clip);
+	return listing ? make_consequence<ConsequenceEdit>(std::move(listing)) : ConsequenceRecord{};
+}
+
 /// One instance a take made, as its copy holds it until the store has it whole.
 struct TakeEntry {
 	Clip* clip = nullptr;
@@ -486,8 +492,7 @@ void finish_take(::Song& song) {
 				Clip* clip = at ? instances[*at].clip : nullptr;
 				if (clip != nullptr && clip->isArrangementOnlyClip()
 				    && std::ranges::find(recorded, clip) == recorded.end()) {
-					ConsequenceRecord made = make_consequence<ConsequenceEdit>(
-					    edits::make_inverse<edits::RemoveClip>(project::ClipId{clip->id()}));
+					ConsequenceRecord made = listing_record(song, project::ClipId{clip->id()});
 					if (made) {
 						step->add_consequence(std::move(made));
 					}
@@ -641,7 +646,7 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 		if (!step->add_fact_oldest(edits::OverdubBegan{start.clip})) {
 			actionLogger.note_record_failed();
 		}
-		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
+		oldest(listing_record(song, start.clip));
 		actionLogger.note_clip_scroll_home(*step); // for undoing looping, as a clip's existence was recorded
 	}
 	if (step != nullptr && step == actionLogger.firstAction[BEFORE]) {
@@ -803,12 +808,12 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		song.live.rows.mark(id, std::nullopt); // its rows, made where the song was not told of them
 		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
 		                   made[i].index, std::nullopt, id};
-		std::expected<edits::Inverse, Error> inverse = [&] {
-			// Its take's facts undo it (Action::add_fact): no step holds the place it writes
+		const std::expected<edits::Inverse, Error> added = [&] {
+			// Its take's facts undo it (Action::add_fact): no step holds the place it writes, but its listing below
 			const edits::RecordNothing recording{song.project};
 			return add.apply(ctx);
 		}();
-		if (!inverse) {
+		if (!added) {
 			(void)song.live.unlisted_clips.take(id); // still the render's: the next commit tries again
 			continue;
 		}
@@ -821,8 +826,7 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		if (made[i].kind == MadeKind::LINEAR_TAKE) {
 			// Its take's step: undo, walking back, takes the instance out before the clip goes
 			Action* step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
-			ConsequenceRecord record =
-			    step != nullptr && *inverse ? make_consequence<ConsequenceEdit>(std::move(*inverse)) : nullptr;
+			ConsequenceRecord record = step != nullptr ? listing_record(song, id) : nullptr;
 			if (record) {
 				step->add_consequence(std::move(record));
 			}
