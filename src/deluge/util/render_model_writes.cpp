@@ -27,6 +27,9 @@ std::atomic<uint32_t> output_list_reads_{0};
 std::atomic<uint32_t> settings_reads_{0};
 std::atomic<uint32_t> settings_read_faults_{0};
 std::atomic<void (*)()> settings_read_hook_{nullptr};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> plays_unseeded_{0};
+#endif
 
 /// @brief A render read counted in @p reads, and in @p faults outside a probe, running @p hook there (@p fail on a
 ///        device image).
@@ -104,6 +107,18 @@ uint32_t render_settings_reads() {
 void set_settings_read_hook(void (*hook)()) noexcept {
 	settings_read_hook_.store(hook, std::memory_order_relaxed);
 }
+
+#ifdef DELUGE_HOST
+void note_plays_unseeded() noexcept {
+	if (memory::onRenderTier()) {
+		plays_unseeded_.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+uint32_t render_plays_unseeded() noexcept {
+	return plays_unseeded_.load(std::memory_order_relaxed);
+}
+#endif
 
 uint32_t render_row_read_faults() {
 	return row_read_faults_.load(std::memory_order_relaxed);
@@ -227,6 +242,12 @@ extern "C" uint32_t deluge_render_row_list_read_faults(void) {
 extern "C" uint32_t deluge_render_settings_read_faults(void) {
 	return deluge::render_settings_read_faults();
 }
+
+#ifdef DELUGE_HOST
+extern "C" uint32_t deluge_render_plays_unseeded(void) {
+	return deluge::render_plays_unseeded();
+}
+#endif
 
 extern "C" uint32_t deluge_render_note_row_faults(void) {
 	return deluge::render_note_row_faults();

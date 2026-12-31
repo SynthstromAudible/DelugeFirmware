@@ -41,13 +41,25 @@ RENDER_MODEL_READ = re.compile(r"^RENDER-MODEL-READ n=(\d+)$", re.MULTILINE)
 PLAYS_MISMATCH = re.compile(
     r"^PLAYS-RECORD-AUDIT \S+ mismatch=([1-9]\d*)", re.MULTILINE
 )
+# A render read of a track's or kit row's plays before anything set them (model/topology/track_plays.h)
+PLAYS_UNSEEDED = re.compile(r"^RENDER-PLAYS-UNSEEDED n=([1-9]\d*)$", re.MULTILINE)
+# A row's player written or read off the render with the render live (processing/players/row_player.h): printed only
+# when there was one
+ROW_PLAY_UNHELD = re.compile(r"^ROW-PLAY-UNHELD writes=\d+ reads=\d+$", re.MULTILINE)
 
 
-def harness_exit(stdout: str, code: int) -> int:
-    """@p code, a run's DRV-EXIT, as the harness's own exit checks leave it: 3 where an otherwise passing run reported
-    a render read of the model or a value its records would play otherwise than the engine."""
+def harness_exit(stdout: str, code: int, process_code: int = 0) -> int:
+    """@p code, a run's DRV-EXIT, as the harness's own exit checks leave it: 3 where an otherwise passing run's process
+    exited non-zero (golden_vt_render exits 3 on any of its checks: `hard_exit` in its main.rs), or where its stdout
+    reports a render read of the model, a value its records would play otherwise than the engine, a render read of
+    plays nothing set, or a row's player written or read with the render live."""
     model_reads = any(int(n) > 0 for n in RENDER_MODEL_READ.findall(stdout))
-    if code == 0 and (model_reads or PLAYS_MISMATCH.search(stdout)):
+    audit_failed = (
+        PLAYS_MISMATCH.search(stdout)
+        or PLAYS_UNSEEDED.search(stdout)
+        or ROW_PLAY_UNHELD.search(stdout)
+    )
+    if code == 0 and (process_code != 0 or model_reads or audit_failed):
         return 3
     return code
 
@@ -57,6 +69,9 @@ class Result:
     returncode: int
     stdout: str
     stderr: str
+    # The process's own exit code: non-zero where the harness's checks failed the run (or it ended abnormally), what
+    # ever the driver's verdict, which a runner skipping a song by its DRV-EXIT reads to tell a clean skip
+    harness_code: int = 0
 
 
 def default_binary() -> Path:
@@ -169,15 +184,19 @@ def run(
         except subprocess.TimeoutExpired:
             return Result(-1, "", "TIMEOUT")
         found = EXIT.findall(proc.stdout)
-        # The harness's own exit checks (the render reached a lane or store in the model; the records would play a
-        # value otherwise than the engine): the driver's code does not carry them, so the run fails on them here.
+        # The harness's own exit checks (the process's exit code; its lines for the render reaching a lane or store in
+        # the model, the records playing a value otherwise than the engine, a row's player reached unheld): the
+        # driver's code does not carry them, so the run fails on them here.
         model_reads = RENDER_MODEL_READ.findall(proc.stdout)
         plays_mismatches = PLAYS_MISMATCH.findall(proc.stdout)
+        row_play_unheld = ROW_PLAY_UNHELD.findall(proc.stdout)
         if found:
-            found.append(str(harness_exit(proc.stdout, int(found[-1]))))
+            found.append(
+                str(harness_exit(proc.stdout, int(found[-1]), proc.returncode))
+            )
         if direct:
             code = int(found[-1]) if found else -2
-            return Result(code, proc.stdout, proc.stderr)
+            return Result(code, proc.stdout, proc.stderr, proc.returncode)
         if not found:
             return Result(
                 -2, "", f"no DRV-EXIT (harness exit {proc.returncode})\n{proc.stderr}"
@@ -197,7 +216,10 @@ def run(
             err += "".join(
                 f"\nPLAYS-RECORD-AUDIT mismatch={n}" for n in plays_mismatches
             )
-        return Result(int(found[-1]), read(out_path), err)
+        err += "".join(f"\n{line}" for line in row_play_unheld)
+        if proc.returncode != 0:
+            err += f"\nHARNESS-EXIT code={proc.returncode}"
+        return Result(int(found[-1]), read(out_path), err, proc.returncode)
 
 
 def default_jobs() -> int:

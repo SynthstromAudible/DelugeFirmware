@@ -1,9 +1,9 @@
 # Phase 4 L-vi — the `SourceComponent` interface + source ports
 
 > **Superseded naming (2026-06-17):** the per-source contract this doc calls `SourceComponent` is now the
-> **`synth::Source`** tier — the Phase-3 `synth::SourceEngine` renamed and *folding in* the `SourceRenderResult`
+> **`backend::Source`** tier — the Phase-3 `synth::SourceEngine` renamed and *folding in* the `SourceRenderResult`
 > outcome (the Source tier of `Phasor → Osc → Source → Engine → Voice → Instrument`). The dispatch boundary is
-> built *in* the lift (VA-first), with ports reached from inside each `synth::Source` impl; only *param ownership*
+> built *in* the lift (VA-first), with ports reached from inside each `backend::Source` impl; only *param ownership*
 > is deferred. See `synth_untangling_plan.md` (the stack) and `synth_l1_engine_architecture.md` (the rename
 > decision). The contract/port sketches below remain useful inputs.
 >

@@ -272,6 +272,9 @@ unsafe extern "C" {
     fn deluge_render_clip_list_reads() -> u32;
     fn deluge_render_output_list_reads() -> u32;
     fn deluge_render_settings_read_faults() -> u32;
+    fn deluge_render_plays_unseeded() -> u32;
+    fn deluge_row_play_writes_unheld() -> u32;
+    fn deluge_row_play_reads_unheld() -> u32;
     fn deluge_plays_record_audit(scene: *const std::ffi::c_char) -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
@@ -940,12 +943,38 @@ fn hard_exit(mut code: i32) -> ! {
             code = 3;
         }
     }
+    // Reads the render made of a track's or kit row's plays before anything set them (`model/topology/track_plays.h`):
+    // any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let plays_unseeded = unsafe { deluge_render_plays_unseeded() };
+    if plays_unseeded != 0 {
+        println!("RENDER-PLAYS-UNSEEDED n={plays_unseeded}");
+        if code == 0 {
+            code = 3;
+        }
+    }
     // Reaches the render made into a clip's row list it does not walk (`players::render_walks_rows` in
     // `processing/players/clip_player.h` names those it does): any fails an otherwise passing run (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
     let render_row_lists = unsafe { deluge_render_row_list_read_faults() };
     if render_row_lists != 0 {
         println!("RENDER-ROW-LIST-READ n={render_row_lists}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // A row's play state is the render's: written or read off it only with the render held (`players::ClipPlayer`'s
+    // claim() and find(), `processing/players/row_player.h`). An unheld write goes nowhere and an unheld read may see
+    // it half rewritten: any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: host C-ABI getters reading relaxed atomics; safe at any point.
+    let (row_play_writes, row_play_reads) = unsafe {
+        (
+            deluge_row_play_writes_unheld(),
+            deluge_row_play_reads_unheld(),
+        )
+    };
+    if row_play_writes != 0 || row_play_reads != 0 {
+        println!("ROW-PLAY-UNHELD writes={row_play_writes} reads={row_play_reads}");
         if code == 0 {
             code = 3;
         }

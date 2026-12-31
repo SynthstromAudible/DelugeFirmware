@@ -58,6 +58,18 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/codec.h"
+import deluge.instruments.classic.drawing;
+#include "instruments/classic/audio/matrix/evaluator.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/matrix/matrix_fixed.h"
+#include "instruments/classic/audio/matrix/param_format.h"
+#include "instruments/classic/audio/matrix/program.h"
+#include "instruments/classic/audio/modulation/cable_depth.h"
+#include "instruments/classic/audio/modulation/envelope.h"
+#include "instruments/classic/audio/modulation/lfo_sync.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
+import deluge.instruments.classic.audio.sources;
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
@@ -117,19 +129,6 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "storage/wave_table/wave_table.h"
-#include "synth/engines/drawing/classic_drawing.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/matrix/matrix_fixed.h"
-#include "synth/matrix/param_format.h"
-#include "synth/matrix/program.h"
-#include "synth/modulation/cable_depth.h"
-#include "synth/modulation/envelope.h"
-#include "synth/modulation/lfo_sync.h"
-#include "synth/modulation/patch_routing.h"
-#include "synth/sources/source_slot.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/unison.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
@@ -152,8 +151,8 @@ import deluge.dsp.fixed.sample_read;
 
 using namespace deluge;
 
-using deluge::synth::BlockValues;
-using deluge::synth::SourceSlot;
+using deluge::instruments::classic::audio::backend::BlockValues;
+using deluge::instruments::classic::audio::sources::SourceSlot;
 
 namespace params = deluge::modulation::params;
 
@@ -1949,7 +1948,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// The DX7 is source 0 in DX7 mode, active by its own level
 		facts.dx7_active_currently = getSynthMode() == SynthMode::Dx7 && facts.source_active_currently[0];
 		facts.dx7_patch_changed = dx7Patch.changed;
-		const deluge::synth::BlockValues blockValues =
+		const deluge::instruments::classic::audio::backend::BlockValues blockValues =
 		    deluge::instruments::classic::DelugeSynth::begin_block(hostBlock, facts);
 
 		// The matrix's per-block input. Sound-level + stable across the voice loop (the param sets are fixed and
@@ -3081,7 +3080,7 @@ VoiceKind Sound::voiceKind() const {
 		return VoiceKind::FM; // a whole-voice engine, as FM is
 	}
 	bool sample = false;
-	for (const deluge::synth::SourceConfig& source : synth_.config().sources) {
+	for (const deluge::instruments::classic::audio::voicing::SourceConfig& source : synth_.config().sources) {
 		sample |= source.osc_type == OscType::Sample || source.osc_type == OscType::InputL
 		          || source.osc_type == OscType::InputR || source.osc_type == OscType::InputStereo;
 	}
@@ -3278,7 +3277,8 @@ void Sound::fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundV
 		for (size_t v = first; v < voices.size(); ++v) {
 			oldest_first[v - first] = voices[v]->kernel.sample_play_fraction();
 		}
-		deluge::synth::drawing::newest_first(std::span<const float>{oldest_first.data(), voices.size() - first},
-		                                     std::span<float, kPositions>{record.extra.data(), kPositions});
+		deluge::instruments::classic::drawing::newest_first(
+		    std::span<const float>{oldest_first.data(), voices.size() - first},
+		    std::span<float, kPositions>{record.extra.data(), kPositions});
 	}
 }

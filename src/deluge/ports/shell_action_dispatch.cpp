@@ -30,7 +30,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h" // SceneKind
 #include "ui/widgets/core/style.h"
-#include "util/notify.h"
 
 #include "ui/scenes/menu/context.h"
 import std;
@@ -47,20 +46,20 @@ bool hostInhibitsScreensaver() {
 	return stemExport.processStarted;
 }
 
-void saveSettingsBeforeClose() {
+bool settingsMenuClosing() {
 	// main's `SoundEditor::inSettingsMenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) reads the navigation
 	// record's root; the menu's is its context's, which outlives the stack on both close paths: `exitUI` removes the
 	// input top before it closes, and `timerCallback` closes once nothing stacked takes input. Its writers are
 	// `openMenu`, Shift+Select (`GlobalControls::handle_settings_menu`, reached only over a root scene) and a song
 	// swap.
-	if (deluge::ui::scenes::menu_scene().menu_context().root != deluge::ui::scenes::menu::MenuContext::Root::Settings) {
-		return;
-	}
-	deluge::base::notify::notice_working("Saving settings");
+	return deluge::ui::scenes::menu_scene().menu_context().root
+	       == deluge::ui::scenes::menu::MenuContext::Root::Settings;
+}
+
+void saveSettings() {
 	FlashStorage::writeSettings();
 	runtimeFeatureSettings.writeSettingsToFile();
 	deluge::midi::settings::save();
-	deluge::base::notify::notice_clear_working();
 }
 
 void pushShellHighlighting() {

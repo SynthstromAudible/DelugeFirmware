@@ -33,10 +33,10 @@
 #include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/slicing/slicer_scene.h"
-#include "util/notify.h"
 
 import std.compat;
 
@@ -45,6 +45,11 @@ using deluge::model::SliceCore;
 namespace deluge::gui::ui {
 
 namespace {
+
+/// @brief @p error as the scenes say it.
+deluge::ui::scenes::bind::ErrorCode error_code(Error error) {
+	return {.code = static_cast<int16_t>(std::to_underlying(error))};
+}
 
 using deluge::ui::scenes::slicing::PreviewRequest;
 using deluge::ui::scenes::slicing::SliceCommit;
@@ -114,8 +119,7 @@ public:
 		MultisampleRange* range =
 		    static_cast<MultisampleRange*>(AudioEngine::sampleForPreview->getOrCreateFirstRange(0));
 		if (range == nullptr) {
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
-			deluge::ports::shellSliceReady(false);
+			deluge::ports::shellSliceReady(false, error_code(Error::INSUFFICIENT_RAM));
 			return;
 		}
 		range->sampleHolder.filePath.assign(path_);
@@ -146,10 +150,8 @@ public:
 					deluge::ports::view::redraw_grid();
 				}
 			}
-			else if (end->error != Error::NONE) {
-				deluge::base::notify::notice(end->error);
-			}
-			slicer_scene().commit_done(end->landed);
+			slicer_scene().commit_done(end->landed, end->error != Error::NONE ? std::optional{error_code(end->error)}
+			                                                                  : std::nullopt);
 		}
 		play_position_ = sample_ != nullptr ? core_.play_position() : std::nullopt;
 	}
@@ -213,15 +215,16 @@ private:
 			deluge::ports::shellSliceReady(true);
 			return;
 		}
+		std::optional<deluge::ui::scenes::bind::ErrorCode> error;
 		if (outcome->result == Result::Failed) {
 			if (outcome->reason == Reason::Stalled || outcome->reason == Reason::CardUnusable) {
-				deluge::base::notify::notice(Error::SD_CARD);
+				error = error_code(Error::SD_CARD);
 			}
 		}
 		else if (outcome->error != Error::NONE) {
-			deluge::base::notify::notice(outcome->error);
+			error = error_code(outcome->error);
 		}
-		deluge::ports::shellSliceReady(false);
+		deluge::ports::shellSliceReady(false, error);
 	}
 
 	SliceCore core_{deluge::ports::audition_voices(), &deluge::ports::current_audition_clip};

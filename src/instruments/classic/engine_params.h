@@ -17,11 +17,11 @@
 
 #pragma once
 
+import deluge.instruments.classic.audio.engine_table;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/cables.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
-#include "synth/engines/engine_table.h"
-#include "synth/table_rows.h"
 
 import std;
 import deluge.instruments.classic.params;
@@ -64,22 +64,22 @@ template <class Row>
 struct EngineParams;
 
 template <>
-struct EngineParams<synth::SubtractiveRow> {
+struct EngineParams<audio::engine_table::SubtractiveRow> {
 	static constexpr std::span<const plugin::ParamId> kOwned{kOscillatorEngineParams};
 };
 
 template <>
-struct EngineParams<synth::RingModRow> {
+struct EngineParams<audio::engine_table::RingModRow> {
 	static constexpr std::span<const plugin::ParamId> kOwned{kOscillatorEngineParams};
 };
 
 template <>
-struct EngineParams<synth::FmRow> {
+struct EngineParams<audio::engine_table::FmRow> {
 	static constexpr std::span<const plugin::ParamId> kOwned{kOscillatorEngineParams};
 };
 
 template <>
-struct EngineParams<synth::Dx7Row> {
+struct EngineParams<audio::engine_table::Dx7Row> {
 	static constexpr std::span<const plugin::ParamId> kOwned{kDx7EngineParams};
 };
 
@@ -91,7 +91,7 @@ struct EngineParams<synth::Dx7Row> {
 [[nodiscard]] constexpr bool param_is_live(SynthMode mode, plugin::ParamId id) {
 	bool owned = false;
 	bool live = false;
-	synth::for_each_row<synth::EngineRows>([&]<class Row>(Row) {
+	audio::backend::for_each_row<audio::engine_table::EngineRows>([&]<class Row>(Row) {
 		if (std::ranges::find(EngineParams<Row>::kOwned, id) != EngineParams<Row>::kOwned.end()) {
 			owned = true;
 			live = live || Row::kMode == mode;

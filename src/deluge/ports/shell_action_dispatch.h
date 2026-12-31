@@ -27,10 +27,13 @@ import std;
 
 namespace deluge::gui::ui {
 
-/// @brief `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): when the
-///        menu's root is the settings menu, save the settings, the MIDI devices, the community features and the
-///        MIDI-follow defaults, behind main's "Saving settings" animation. The guest's close path calls it.
-void saveSettingsBeforeClose();
+/// @return Whether the menu closing is the settings menu, which `SoundEditor::exitCompletely`'s settings arm
+///         (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) saves on: the guest's close path asks it.
+[[nodiscard]] bool settingsMenuClosing();
+
+/// @brief Save the settings, the MIDI devices, the community features and the MIDI-follow defaults. The guest's close
+///        path calls it when `settingsMenuClosing`, behind main's "Saving settings" animation.
+void saveSettings();
 
 /// @return Whether a stem export is rendering offline: the sample clock the UI timers run on then moves only as fast as
 ///         the export renders, and hardly at all while it waits on the card.

@@ -5,8 +5,8 @@ Gate placement-selftest:
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
     instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
     bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
-    its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
-    the frame limit
+    its rule, reports a known entry that covers nothing as stale, sums each function's stack reservations against
+    the frame limit and reports a function of the ARM libraries' namespaces whose linked symbol is Thumb
 """
 
 import re
@@ -306,6 +306,125 @@ class KnownTests(unittest.TestCase):
         )
         self.assertEqual(len(remaining), 1)
         self.assertEqual(len(stale), 1)
+
+
+READELF = """
+Symbol table '.symtab' contains 7 entries:
+   Num:    Value  Size Type    Bind   Vis       Ndx Name
+     0: 00000000     0 NOTYPE  LOCAL  DEFAULT   UND 
+     1: 20099540     0 NOTYPE  LOCAL  DEFAULT     8 $t
+     2: 20233fb1    88 FUNC    WEAK   DEFAULT     8 _ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv
+     3: 2009e42c   120 FUNC    WEAK   DEFAULT     8 _ZN6deluge11instruments7classic5audio7sourcesW6deluge7advanceEv
+     4: 20234049    36 FUNC    LOCAL  HIDDEN      8 _ZN4glue4drawEv
+     5: 20100001     4 OBJECT  GLOBAL DEFAULT     8 thumb_looking_data
+     6: 0c186cc1   284 FUNC    GLOBAL DEFAULT     9 _ZN6deluge11instruments7classic5audio4coldEv
+"""
+
+
+class IsaTests(unittest.TestCase):
+    def test_reads_the_thumb_bit_of_function_symbols_only(self):
+        self.assertEqual(
+            cp.thumb_functions(READELF),
+            {
+                "_ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv": 0x20233FB0,
+                "_ZN4glue4drawEv": 0x20234048,
+                "_ZN6deluge11instruments7classic5audio4coldEv": 0x0C186CC0,
+            },
+        )
+
+    def test_a_thumb_function_of_an_arm_namespace_is_a_finding(self):
+        thumb = cp.thumb_functions(READELF)
+        names = {
+            "_ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv": "deluge::instruments::classic::audio::sources::VirtualAnalogSource@deluge.instruments.classic.audio.sources::render_block()",
+            "_ZN4glue4drawEv": "glue::draw()",
+            "_ZN6deluge11instruments7classic5audio4coldEv": "deluge::instruments::classic::audio::cold()",
+        }
+        found = cp.isa_findings(
+            thumb, names, ["^deluge::instruments::classic::audio::"]
+        )
+        self.assertEqual(
+            [(v.rule, v.function) for v in found],
+            [
+                ("isa", "_ZN6deluge11instruments7classic5audio4coldEv"),
+                (
+                    "isa",
+                    "_ZN6deluge11instruments7classic5audio7sourcesW6deluge6render_blockEv",
+                ),
+            ],
+        )
+        self.assertIn("0x20233fb0", found[1].chain[0])
+
+    def test_module_owners_are_stripped_before_matching(self):
+        self.assertEqual(
+            cp.strip_owners("deluge::a::B@deluge.a::f(deluge::a::C@deluge.a const&)"),
+            "deluge::a::B::f(deluge::a::C const&)",
+        )
+
+    def test_a_qualified_name_drops_the_return_type_and_the_parameters(self):
+        q = cp.qualified_name
+        self.assertEqual(q("deluge::a::f(int) const"), "deluge::a::f")
+        self.assertEqual(
+            q("deluge::base::numeric::Fixed<int, 31> deluge::a::f<int>(int, char)"),
+            "deluge::a::f<int>",
+        )
+        self.assertEqual(
+            q(
+                "decltype(auto) std::__2::__dispatcher<0u>::__dispatch[abi:x]<V<a::f(int)::{lambda(auto:1&)#1}>>(V&&)"
+            ),
+            "std::__2::__dispatcher<0u>::__dispatch[abi:x]<V<a::f(int)::{lambda(auto:1&)#1}>>",
+        )
+        self.assertEqual(
+            q("auto bool deluge::a::g<std::pair<int, int>>()"),
+            "deluge::a::g<std::pair<int, int>>",
+        )
+        self.assertEqual(q("(anonymous namespace)::h(int)"), "(anonymous namespace)::h")
+        self.assertEqual(q("memcpy"), "memcpy")
+
+    def test_the_arm_names_are_configured(self):
+        config = tomllib.loads(
+            Path(cp.__file__).with_name("placement_roots.toml").read_text()
+        )
+        rx = [re.compile(a) for a in config["isa"]["arm"]]
+        hit = lambda name: any(r.search(cp.qualified_name(name)) for r in rx)
+        arm = [
+            "deluge::instruments::classic::audio::sources::VirtualAnalogSource::render_block()",
+            "void deluge::instruments::classic::audio::sources::VirtualAnalogKind::build<int>(int&)",
+            "deluge::base::numeric::Fixed<int, 31> deluge::instruments::classic::audio::sources::f<int>(int)",
+            "auto bool deluge::instruments::modern::audio::f()",
+            "deluge::instruments::modern::matrix::Evaluator::run()",
+            "deluge::synth::BasicSource<deluge::instruments::classic::audio::backend::Fixed>::render(int)",
+            "deluge::synth::BasicEngine<deluge::instruments::classic::audio::backend::Fixed>::~BasicEngine()",
+            "deluge::synth::Voice::render(int)",
+            "deluge::instruments::classic::audio::sources::va::Shape<(deluge::instruments::classic::audio::sources::va::Wave)3>::render_block(int)",
+            "deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run()",
+            "deluge::synth::SlotEngine::render(int)",
+            "deluge::synth::Dx7Engine::render(int)",
+            "deluge::synth::SampleSource::render(int)",
+            "deluge::synth::InputSource::render_input(int)",
+            "deluge::synth::synced_period_ticks(int, int)",
+            "Envelope::render()",
+            "LFO::select_wave(int)",
+            (
+                "decltype(auto) std::__2::__variant_detail::__visitation::__base::__dispatcher<0u>::__dispatch[abi:nqe230100]"
+                "<std::__2::__variant_detail::__visitation::__variant::__value_visitor<deluge::instruments::classic::audio::"
+                "sources::VirtualAnalogSource::render_block(int)::$_0>&&>(int)"
+            ),
+            "void std::__2::__throw_if_valueless[abi:nqe230100]<std::__2::variant<deluge::instruments::classic::audio::sources::va::Shape<(deluge::instruments::classic::audio::sources::va::Wave)0>>&>(int)",
+            "std::__2::array<deluge::instruments::classic::audio::voicing::UnisonPart, 8u>::~array()",
+        ]
+        thumb = [
+            "deluge::instruments::classic::drawing::source_cycle()",
+            "deluge::synth::HostBlock::clear()",
+            "deluge::synth::NoteOnEvent::NoteOnEvent()",
+            "Sound::performInitialPatching(deluge::synth::matrix::MatrixBlock const&)",
+            "std::__2::vector<int>::push_back(deluge::instruments::classic::audio::voicing::UnisonPart const&)",
+            "deluge::modulation::CompiledRouting::make(deluge::synth::RoutingBuild const&, unsigned char)",
+            "deluge::synth::VoiceClock::tick()",
+            "deluge::instruments::classic::audiofoo()",
+            "EnvelopeEditor::draw()",
+        ]
+        self.assertEqual([n for n in arm if not hit(n)], [])
+        self.assertEqual([n for n in thumb if hit(n)], [])
 
 
 if __name__ == "__main__":

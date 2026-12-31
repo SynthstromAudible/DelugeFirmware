@@ -152,6 +152,9 @@ void set_row_drum(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Drum* 
 /// @brief @p row of @p clip stops the note it sounds now.
 void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row);
 
+/// @brief @p row of @p clip, playing, resumes from the play position: a note under it starts late where it may.
+void resume_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row);
+
 /// @brief @p use run on a stack for @p clip in @p song, for a legacy body that takes one.
 void with_clip_stack(::Song& song, ::InstrumentClip& clip,
                      base::function_ref<void(::ModelStackWithTimelineCounter*)> use);

@@ -112,6 +112,18 @@ describe preset_decode("a legacy preset read into the model", ${
 		expect(new_arp_record(2)).to_equal(*preset->drums.at(1).arp);
 	});
 
+	it("decodes a gate row with no arp element as one octave", _ {
+		const auto preset = decode_preset(
+		    *parse_xml(R"(<kit><soundSources><gateOutput channel="1"/><midiOutput channel="1" note="60"/><sound name="K"/></soundSources></kit>)"),
+		    test::test_plugins(), 2);
+		expect(std::tuple{int{new_arp_record(DrumType::GATE, 2).num_octaves}, int{new_arp_record(DrumType::MIDI, 2).num_octaves},
+		                  int{new_arp_record(DrumType::SOUND, 2).num_octaves}})
+		    .to_equal(std::tuple{int{kGateRowArpOctaves}, 2, 2});
+		expect(std::tuple{int{preset->drums.at(1).arp->num_octaves}, int{preset->drums.at(2).arp->num_octaves},
+		                  int{preset->drums.at(3).arp->num_octaves}})
+		    .to_equal(std::tuple{int{kGateRowArpOctaves}, 2, 2});
+	});
+
 	it("refuses a document that holds no preset", _ {
 		const auto preset = preset_of_xml(R"(<song/>)");
 		expect(preset.has_value()).to_equal(false);

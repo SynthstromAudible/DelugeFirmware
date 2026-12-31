@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "scripts/tasks"))
 import deluge_events
 import llvm_root
+import test_builds as tb
 
 
 def objcopy() -> str:
@@ -157,40 +158,51 @@ def name_differences(host: list[str], section: bytes) -> list[str]:
 
 
 def run_ctests() -> None:
+    # Each tree held as every build and reader of a test tree holds it (test_builds.tree_build, tree_hold): this gate
+    # builds in the host tree beside the gates that build and read it.
     subprocess.run(
-        [
-            "cmake",
-            "--build",
-            str(HOST_TREE),
-            "--config",
-            "Debug",
-            "--target",
-            "log_round_trip_host",
-        ],
+        tb.tree_build(
+            HOST_TREE,
+            [
+                "cmake",
+                "--build",
+                str(HOST_TREE),
+                "--config",
+                "Debug",
+                "--target",
+                "log_round_trip_host",
+            ],
+        ),
         check=True,
     )
     subprocess.run(
-        [
-            "ctest",
-            "--test-dir",
-            str(HOST_TREE),
-            "-C",
-            "Debug",
-            "-R",
-            "^log_round_trip_host$",
-            "--output-on-failure",
-        ],
+        tb.tree_hold(
+            HOST_TREE,
+            [
+                "ctest",
+                "--test-dir",
+                str(HOST_TREE),
+                "-C",
+                "Debug",
+                "-R",
+                "^log_round_trip_host$",
+                "--output-on-failure",
+            ],
+        ),
         check=True,
     )
     subprocess.run(
-        [
-            "ctest",
-            "--test-dir",
-            str(ARM_TREE),
-            "-R",
-            "^log_round_trip_device$",
-            "--output-on-failure",
-        ],
+        tb.tree_hold(
+            ARM_TREE,
+            [
+                "ctest",
+                "--test-dir",
+                str(ARM_TREE),
+                "-R",
+                "^log_round_trip_device$",
+                "--output-on-failure",
+            ],
+        ),
         check=True,
     )
 

@@ -149,9 +149,6 @@ void SoundDrum::projectRecord() {
 	if (record == nullptr) {
 		return;
 	}
-	if (record->arp.value()) {
-		deluge::bridge::applyArpRecord(arpSettings, *record->arp, false);
-	}
 	if (followSlot() && kit != nullptr) {
 		// The ranges built again load their samples, found as the kit's are (in its folder first). An undo's or redo's
 		// bind what is in memory and read the rest in after it: the reversion never waits on the card
@@ -174,7 +171,8 @@ void SoundDrum::writeToFileAsInstrument(bool savingSong, ParamManager* paramMana
 	writer.writeFirmwareVersion();
 	writer.writeEarliestCompatibleFirmwareVersion("4.1.0-alpha");
 	// A row saved on its own: its knobs are the ones the song it is saved from holds for it.
-	Sound::writeToFile(writer, savingSong, paramManager, currentSong, &arpSettings,
+	ArpeggiatorSettings arp = arpAsSaved();
+	Sound::writeToFile(writer, savingSong, paramManager, currentSong, &arp,
 	                   doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr, NULL);
 
 	if (savingSong) {}
@@ -192,7 +190,8 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 		writer.writeValue(attributes);
 	}
 
-	Sound::writeToFile(writer, savingSong, paramManager, song, &arpSettings,
+	ArpeggiatorSettings arp = arpAsSaved();
+	Sound::writeToFile(writer, savingSong, paramManager, song, &arp,
 	                   doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr, path().c_str());
 
 	if (savingSong) {
@@ -211,7 +210,12 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 	    setupModelStackWithSong(modelStackMemory, song)->addTimelineCounter(clip)->addModControllableButNoNoteRow(this);
 
 	const deluge::serialization::Value* element = deluge::storage::treeReaderOf(reader).currentElement();
-	const Error error = Sound::readFromFile(reader, modelStack, readAutomationUpToPos, &arpSettings);
+	// A bound drum's arp is the render's: the read starts from the arp as saved (its record, and what it generated:
+	// a file may hold some of that alone) and goes to the record, which the take
+	// brings to the arp. An unbound drum's arp holds what is read until its adoption records it.
+	const bool bound = doc() != nullptr;
+	ArpeggiatorSettings read = bound ? arpAsSaved() : ArpeggiatorSettings{ArpeggiatorSettings::UndrawnPattern{}};
+	const Error error = Sound::readFromFile(reader, modelStack, readAutomationUpToPos, bound ? &read : &arpSettings);
 	if (error == Error::NONE && doc() != nullptr && element != nullptr) {
 		deluge::project::keep_main_keys(*element, deluge::project::MainKeyHome::Drum, writeDoc()->extras.write());
 	}
@@ -219,7 +223,7 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 		// Adopted before it was read, so its record takes what the read settled now.
 		deluge::bridge::adoptSoundState(
 		    *this, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *id()}, *song);
-		writeDoc()->arp.write() = deluge::bridge::arpRecordOf(arpSettings, false);
+		writeDoc()->arp.write() = deluge::bridge::arpRecordOf(read, false);
 	}
 	return error;
 }
@@ -269,7 +273,7 @@ std::string SoundDrum::getDrumName() {
 
 ParamManagerForTimeline* SoundDrum::playedParams() {
 	if (kit != nullptr) {
-		return kit->drumParams(*this);
+		return kit->played_params(*this);
 	}
 	return this == AudioEngine::sampleForPreview ? AudioEngine::paramManagerForSamplePreview : nullptr;
 }

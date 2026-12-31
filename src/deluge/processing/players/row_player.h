@@ -23,6 +23,10 @@ import std.compat;
 
 class Drum;
 class ParamCollection;
+
+namespace deluge::model {
+struct RowParams;
+} // namespace deluge::model
 class InstrumentClip;
 
 namespace deluge::project {
@@ -56,9 +60,10 @@ struct ClipPlayView {
 ///        kit row's drum, and where the row stands. Keyed by the row's id, so it keeps its state across a reorder of
 ///        the rows around it.
 ///
-///        Tiers: the render writes the play state, and the identity (id, record, index, drum, expression, pending,
-///        made_after) at each take; off the render either is written only with the render held, through
-///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()), and read only with the render held
+///        Tiers: the render writes the play state, and the identity (id, record, index, drum, expression, params,
+///        arp, pending, made_after) at each take; off the render either is written only with the render held, through
+///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()) or, for a kit row's drum alone,
+///        ClipPlayer::take_drums() (a track table published with the render held), and read only with the render held
 ///        (ClipPlayer::find() counts an unheld one: rowPlayReadsUnheld()). The play state's fields are relaxed
 ///        atomics, so the render's own reads never tear across a held write; a reader off the render with the render
 ///        live reads its clip's observation (row_play_view()).
@@ -68,13 +73,18 @@ public:
 	/// The record the render plays the row from (the clip's published table's), set at the take; null for a row made
 	/// since the last table the render took.
 	const project::DocNoteRow* record{nullptr};
-	/// The row's entry in the clip's published table: where ClipPlayer::model_row_of() looks first.
+	/// The row's entry in the clip's published table: its place in the table's order.
 	std::size_t index{0};
 	/// A kit row's drum, as the published track table names it by the row's kit row; null for any other row.
 	Drum* drum{nullptr};
 	/// A melodic row's expression set, as its table's entry names it (model::ClipRows::Entry::expression): what the
 	/// instrument's sets bind the row's block to without the row list. Skipped once gone().
 	ParamCollection* expression{nullptr};
+	/// The row's params box, as its table's entry names it (model::ClipRows::Entry::params): what a kit row's drum
+	/// renders and binds by without the row list.
+	model::RowParams* params{nullptr};
+	/// A MIDI or gate drum row's arp set, as its table's entry names it (model::ClipRows::Entry::arp).
+	ParamCollection* arp{nullptr};
 	/// Made off the render for a row no table the render took holds yet: kept at a take until a table built after it
 	/// was made leaves it out.
 	bool pending{false};
@@ -138,3 +148,10 @@ void note_unheld_row_play_read() noexcept;
 #endif
 
 } // namespace deluge::players
+
+/// @brief [task] players::rowPlayWritesUnheld(), for the harness: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_row_play_writes_unheld(void);
+/// @brief [task] players::rowPlayReadsUnheld(), for the harness: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_row_play_reads_unheld(void);

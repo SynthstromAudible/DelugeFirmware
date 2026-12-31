@@ -28,6 +28,7 @@ import std.compat;
 
 class Song;
 class Clip;
+class InstrumentClip;
 class NoteRow;
 class ParamManagerForTimeline;
 class ParamCollection;
@@ -50,6 +51,9 @@ void reserveExpressionRoom(::Song& song);
 
 /// @brief Where @p clip (nullptr: none) stands, or @p row in it when the row plays on its own: where a bind derives.
 [[nodiscard]] Position positionOf(Clip* clip, NoteRow* row);
+/// @return Where the row at @p slot of @p clip's row players stands (ClipPlayer::slot_play()): its own position where
+///         it has one, else the clip's (and for no row there).
+[[nodiscard]] Position positionOf(InstrumentClip& clip, int32_t slot);
 
 /// @brief Bind @p player to @p manager (nullptr or empty: unbind), a clip's or row's sets when @p of_clip, else a
 ///        clipless set, deriving every value at @p at; @p owner is the sets' owner as the view knows it (none: an

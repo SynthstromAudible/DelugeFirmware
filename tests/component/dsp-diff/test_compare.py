@@ -2,13 +2,19 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Tests for compare.py: dsp-diff's comparison of the outputs the host and ARM test trees' ctests write."""
+"""Tests for compare.py: dsp-diff's comparison of the outputs the host and ARM test trees' ctests write.
+
+Gate dsp-diff-selftest:
+    dsp-diff's comparison reports an output that differs, or that one tree lacks, and passes matching outputs; each
+    tree's dsp_diff ctests run holding its build lock shared
+"""
 
 from __future__ import annotations
 
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import compare
 
@@ -69,6 +75,24 @@ class Compare(unittest.TestCase):
         for tree in (self.host, self.arm):
             self.write(tree, "dsp_diff-O0.txt", "7\n")
         self.assertEqual(compare.main([str(self.host), str(self.arm)]), 0)
+
+
+class RunCtests(unittest.TestCase):
+    def test_a_tree_s_ctests_run_holding_its_build_lock_shared(self):
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with (
+            mock.patch.object(
+                compare.tb.shutil, "which", return_value="/usr/bin/flock"
+            ),
+            mock.patch.object(
+                compare.subprocess, "run", return_value=mock.Mock(returncode=0)
+            ) as run,
+        ):
+            self.assertEqual(compare.run_ctests(tree, ["-C", "Debug"]), 0)
+        self.assertEqual(
+            run.call_args.args[0][:5],
+            ["flock", "-s", "-o", str(tree / ".build.lock"), "ctest"],
+        )
 
 
 if __name__ == "__main__":

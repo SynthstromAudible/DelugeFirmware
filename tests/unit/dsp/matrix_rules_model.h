@@ -12,10 +12,10 @@
 
 #pragma once
 
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "patch_cases.h"
 #include "reference_patcher.h"
-#include "synth/modulation/patch_routing.h"
 
 #include <algorithm>
 #include <array>

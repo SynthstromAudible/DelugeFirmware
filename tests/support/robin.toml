@@ -52,6 +52,7 @@ sources = [
 ]
 include_dirs = [".."]
 deps = [
+    "instruments_classic_audio",
     "eyalroz_printf",
     "dsp_vector",
     "dsp_drivers",
@@ -80,6 +81,7 @@ deps = [
     "synth_voice",
     "instruments_classic_public",
     "note_devices_arp",
+    "project",
 ]
 private_deps = ["test_paths"]
 

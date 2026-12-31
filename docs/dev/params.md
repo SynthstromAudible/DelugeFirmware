@@ -862,7 +862,7 @@ arrangement records whether or not the CC follows anything; its position arithme
 
 ## Instrument-private rules
 
-The instrument's patching (`synth::matrix::kParamRules`, `src/synth/matrix/descriptors.h`) keeps each patched param's
+The instrument's patching (`synth::matrix::kParamRules`, `src/instruments/classic/audio/matrix/descriptors.h`) keeps each patched param's
 chain, curve, `patching_bipolar` rule, neutral and range. They are not published: a host never sees how cables
 combine.
 

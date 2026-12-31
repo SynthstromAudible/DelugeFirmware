@@ -705,7 +705,7 @@ std::expected<void, plugin::StateError> read_source(const Value& osc, FlatSoundS
 			src.pitch_and_speed_independent = int_or_zero(value) != 0;
 		}
 		else if (key == "timeStretchAmount") {
-			src.time_stretch_amount = static_cast<int8_t>(int_or_zero(value));
+			src.time_stretch_amount = state::time_stretch_amount_within(int_or_zero(value));
 		}
 		else if (key == "linearInterpolation") {
 			if (int_or_zero(value) != 0) {

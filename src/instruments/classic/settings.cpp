@@ -404,7 +404,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 		playback.pitch_and_speed_independent = n != 0;
 	}
 	else { // timeStretchAmount
-		playback.time_stretch_amount = static_cast<int8_t>(n);
+		playback.time_stretch_amount = state::time_stretch_amount_within(n);
 	}
 	return true;
 }
