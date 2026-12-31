@@ -2156,7 +2156,7 @@ namespace {
 class WholeClipAutomationInTheClipView {
 public:
 	WholeClipAutomationInTheClipView(Instruments& world, InstrumentClip* clip, bool linked = false) : world_(world) {
-		firmware_host::setTrackLink(*clip->output, linked);
+		clip->output->setTrackLink(linked);
 		clip->loopLength = 96;
 		clip->yScroll = 0;
 		world.song->xZoom[NAVIGATION_CLIP] = 12;

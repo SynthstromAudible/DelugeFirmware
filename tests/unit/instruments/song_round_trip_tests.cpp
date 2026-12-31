@@ -506,7 +506,7 @@ TEST(SongRoundTripTests, ASongFromBeforeTrackLinkLoadsWithItOn) {
 	Instruments world;
 	addMidiAndCv(world);
 	for (Output* output = world.song->firstOutput; output != nullptr; output = output->next) {
-		firmware_host::setTrackLink(*output, false);
+		output->setTrackLink(false);
 	}
 	std::string text = save(*world.song);
 	CHECK_EQUAL(5U, occurrences(text, "trackLink=\"0\""));
@@ -520,7 +520,7 @@ TEST(SongRoundTripTests, EachTracksTrackLinkLoadsBackAsSaved) {
 	addMidiAndCv(world);
 	bool on = false;
 	for (Output* output = world.song->firstOutput; output != nullptr; output = output->next) {
-		firmware_host::setTrackLink(*output, on);
+		output->setTrackLink(on);
 		on = !on;
 	}
 	const std::string saved = trackLinks(*world.song);

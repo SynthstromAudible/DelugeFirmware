@@ -144,9 +144,14 @@ public:
 	/// the track follows, rather than the clip value of the clip being edited
 	[[nodiscard]] bool isTrackLinked() const { return trackLink_; }
 	/// Turns Track Link on or off, as its menu does: ending the parameter edit being recorded for undo, so that one
-	/// edit isn't undone across both, and showing the knobs and MIDI Follow's controllers the layer they now edit
-	void toggleTrackLink();
-	/// Takes the Track Link of the output this one replaces, which goes back to its default
+	/// edit isn't undone across both, and showing the knobs and MIDI Follow's controllers the layer they now edit.
+	/// Does nothing if it's already on, or off.
+	void setTrackLink(bool on);
+	/// Turns Track Link on if it's off, or off if it's on, as setTrackLink() does
+	void toggleTrackLink() { setTrackLink(!trackLink_); }
+	/// Takes the Track Link of the output this one replaces, which goes back to its default. The layer the knobs edit
+	/// stays the same, so nothing is shown here: the caller shows the new output, which refreshes the knobs and MIDI
+	/// Follow's controllers (View::setActiveModControllableTimelineCounter()).
 	void takeTrackLinkFrom(Output& replaced);
 	// offset_shift also moves every value bound to the baseline, for an undo record whose baseline
 	// could not hold the whole of a rebase's difference.
@@ -231,10 +236,12 @@ public:
 		static void addArrangementOnlyClip(Song* song, Clip* clip);
 		// MIDI input being handled while a song is written: what acts on it then is an edit recording automation.
 		[[nodiscard]] static bool recordingInput() { return writing() && handling_input_; }
-		// A held edit made as its clip begins recording (makeHeldEditsFor()) can change the value of a baseline the
-		// output has, as it would without a save, before the automation recorded against it. This keeps the value
-		// it replaces, which the song is written with. False for any other edit while a song is written, and past
-		// the baselines it keeps: the edit is then refused.
+		// Stores a baseline's old value before a held edit changes it while a song is being saved.
+		// - The case: with Track Link on, a knob turned during a record count-in while a song saves waits until the
+		//   clip starts recording, then edits the track's baseline (makeHeldEditsFor()).
+		// - The song is still saved as it was when the save began: baselineToSave() and clipValueToSave() read the
+		//   value stored here.
+		// - Returns false, refusing the edit, for any other edit during a save, or once 32 baselines are stored.
 		[[nodiscard]] static bool keepBaselineBeforeChange(const int32_t* preset);
 		// The baseline stored at preset as the song is written: as it was when the write began.
 		[[nodiscard]] static int32_t baselineToSave(const int32_t* preset);

@@ -86,7 +86,7 @@ HeldInput const* replayed = nullptr;
 TimelineCounter const* replayed_only = nullptr;
 
 // Whether timelineCounter is clip, or the take arrangement recording made of clip in recording it.
-bool isOrIsTakeOf(TimelineCounter const* timelineCounter, TimelineCounter const* clip) {
+PLACE_SDRAM_TEXT bool isOrIsTakeOf(TimelineCounter const* timelineCounter, TimelineCounter const* clip) {
 	return timelineCounter == clip
 	       || (timelineCounter != nullptr && timelineCounter != held_song && clip != held_song
 	           && static_cast<Clip const*>(timelineCounter)->beingRecordedFromClip == clip);

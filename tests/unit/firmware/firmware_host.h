@@ -5,7 +5,6 @@
 #include "gui/context_menu/overwrite_file.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_view.h"
-#include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
@@ -31,13 +30,6 @@ namespace firmware_host {
 // What the card routine runs (routineForSD(), unbuilt_card.cpp), which the firmware's writer runs every 256 bytes it
 // writes and which services MIDI input then: a test's own, as there's no card. None fails the test.
 extern std::function<void()> card_routine;
-
-// Turns an output's Track Link on or off as its menu does (Output::toggleTrackLink()), unless it already is
-inline void setTrackLink(Output& output, bool on) {
-	if (output.isTrackLinked() != on) {
-		output.toggleTrackLink();
-	}
-}
 
 // No UI shown, as before a test showed one: there's no current or root UI.
 inline void showNoUI() {

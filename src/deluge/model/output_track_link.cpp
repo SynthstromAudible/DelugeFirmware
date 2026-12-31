@@ -689,9 +689,12 @@ PLACE_SDRAM_TEXT std::optional<Polarity> Output::CreatedRoutePolarity::current()
 	return std::nullopt;
 }
 
-PLACE_SDRAM_TEXT void Output::toggleTrackLink() {
+PLACE_SDRAM_TEXT void Output::setTrackLink(bool on) {
+	if (trackLink_ == on) {
+		return;
+	}
 	actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
-	trackLink_ = !trackLink_;
+	trackLink_ = on;
 	view.setKnobIndicatorLevels();
 	// Controllers receive the value their next CC will edit.
 	view.sendMidiFollowFeedback();

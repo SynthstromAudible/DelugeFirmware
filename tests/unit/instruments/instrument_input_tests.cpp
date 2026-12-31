@@ -824,7 +824,7 @@ TEST(InstrumentInputTests, AHorizontalMenuLeavesARefusedCableEditsErrorShowing) 
 	using deluge::gui::vibratoMenu;
 	for (bool linked : {false, true}) {
 		Instruments world;
-		firmware_host::setTrackLink(*world.synth, linked);
+		world.synth->setTrackLink(linked);
 		setRootUILowLevel(&instrumentClipView);
 		world.song->setCurrentClip(world.synth_clip);
 		soundEditor.currentSound = world.synth;
@@ -1550,7 +1550,7 @@ TEST(InstrumentInputTests, KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTr
 		result.midi_before = midi_param->clipValue.getValue();
 		for (Output* output :
 		     {static_cast<Output*>(world.synth), static_cast<Output*>(world.kit), static_cast<Output*>(world.audio)}) {
-			firmware_host::setTrackLink(*output, linked);
+			output->setTrackLink(linked);
 		}
 		auto owner_of = [&](const Lane& lane) -> ModControllableAudio& {
 			switch (lane.owner) {
@@ -1895,7 +1895,7 @@ TEST(InstrumentInputTests, ANewInstrumentsParametersAreBoundToItsBaselines) {
 TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		firmware_host::setTrackLink(*world.kit, linked);
+		world.kit->setTrackLink(linked);
 		world.learn(*world.drum, 21, params::LOCAL_PAN);
 		world.cc(21, 100);
 		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
@@ -1928,7 +1928,7 @@ TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
 TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		firmware_host::setTrackLink(*world.kit, linked);
+		world.kit->setTrackLink(linked);
 		world.learn(*world.drum, 21, params::LOCAL_PAN);
 		world.cc(21, 100);
 		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
@@ -1961,7 +1961,7 @@ TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
 TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		firmware_host::setTrackLink(*world.synth, linked);
+		world.synth->setTrackLink(linked);
 		constexpr int32_t p = params::LOCAL_PAN;
 		world.learn(*world.synth, 20, p);
 		world.cc(20, 100);
@@ -2002,7 +2002,7 @@ TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedCli
 TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		firmware_host::setTrackLink(*world.synth, linked);
+		world.synth->setTrackLink(linked);
 		constexpr int32_t p = params::LOCAL_PAN;
 		world.learn(*world.synth, 20, p);
 		world.cc(20, 100);

@@ -33,9 +33,6 @@ void TrackLink::readCurrentValue() {
 }
 
 void TrackLink::writeCurrentValue() {
-	Output* output = getCurrentClip()->output;
-	if (getValue() != output->isTrackLinked()) {
-		output->toggleTrackLink();
-	}
+	getCurrentClip()->output->setTrackLink(getValue());
 }
 } // namespace deluge::gui::menu_item
