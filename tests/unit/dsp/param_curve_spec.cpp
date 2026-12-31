@@ -17,8 +17,8 @@
 
 // The param curves in the DSP library against verbatim copies of the app's functions they replace.
 
+#include "instruments/classic/audio/matrix/descriptors.h"
 #include "param_curve_reference.h"
-#include "synth/matrix/descriptors.h"
 
 #include <cstdint>
 #include <vector>

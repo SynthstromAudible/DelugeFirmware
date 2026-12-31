@@ -273,7 +273,7 @@ std::string SoundDrum::getDrumName() {
 
 ParamManagerForTimeline* SoundDrum::playedParams() {
 	if (kit != nullptr) {
-		return kit->drumParams(*this);
+		return kit->played_params(*this);
 	}
 	return this == AudioEngine::sampleForPreview ? AudioEngine::paramManagerForSamplePreview : nullptr;
 }

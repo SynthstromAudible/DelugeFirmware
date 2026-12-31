@@ -56,7 +56,8 @@ using ParamType = uint8_t;
 
 /// "Local" patched params, which apply to individual voices within the sound
 enum Local : ParamType {
-	// Each param's chain, curve, neutral value and range are synth/matrix/descriptors.h's table, not its position here
+	// Each param's chain, curve, neutral value and range are instruments/classic/audio/matrix/descriptors.h's table,
+	// not its position here
 	LOCAL_OSC_A_VOLUME,
 	LOCAL_OSC_B_VOLUME,
 	LOCAL_VOLUME,

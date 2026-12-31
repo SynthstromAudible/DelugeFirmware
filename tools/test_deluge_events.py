@@ -7,7 +7,8 @@
 Gate deluge-events-link:
     an image whose ELF carries the build-id note is read through its decoder and any other as raw text; the link gives
     back the decoder's output, times out as a quiet socket does, forwards sends to the socket, and keeps its decoder
-    when a dropped connection is reattached; a JSON link runs the decoder with --json, an event is named by its
+    at a socket's end and when a dropped connection is reattached; finish() gives back all the decoder still had to
+    say, however slow it is, and a capture's end and a rig session's close take it; a JSON link runs the decoder with --json, an event is named by its
     `event` key (a panic by its kind), and events round-trip through JSONL
 """
 
@@ -30,6 +31,18 @@ UPPER = [
     (
         "import sys\nfor b in iter(lambda: sys.stdin.buffer.read1(4096), b''):\n"
         "    sys.stdout.buffer.write(b.upper()); sys.stdout.buffer.flush()"
+    ),
+]
+
+
+# A stand-in decoder slower than the link's wait for it: it upper-cases each read 0.3 s after it arrives.
+SLOW_UPPER = [
+    sys.executable,
+    "-u",
+    "-c",
+    (
+        "import sys, time\nfor b in iter(lambda: sys.stdin.buffer.read1(4096), b''):\n"
+        "    time.sleep(0.3); sys.stdout.buffer.write(b.upper()); sys.stdout.buffer.flush()"
     ),
 ]
 
@@ -113,10 +126,30 @@ class DecodingLinkTest(unittest.TestCase):
                 with contextlib.suppress(TimeoutError):
                     link.recv(65536)
 
-    def test_the_decoders_last_output_comes_before_the_end(self):
-        link = self.link([b"last\n", b""])
-        self.assertEqual(recv_within(link), b"LAST\n")
-        self.assertEqual(link.recv(4096), b"")
+    def test_finish_gives_a_slow_decoders_last_output(self):
+        link = deluge_events.DecodingLink(
+            FakeSocket([b"last\n", b""]), "x.elf", argv=SLOW_UPPER
+        )
+        self.addCleanup(link.close)
+        got = b""
+        while chunk := recv_within(link):
+            got += chunk
+        self.assertEqual(got + link.finish(), b"LAST\n")
+
+    def test_the_sockets_end_keeps_the_decoder(self):
+        link = self.link([b"one\n", b""])
+        self.assertEqual(recv_within(link), b"ONE\n")
+        self.assertEqual(recv_within(link), b"")
+        link.reattach(FakeSocket([b"two\n"]))
+        self.assertEqual(recv_within(link), b"TWO\n")
+
+    def test_after_finish_there_is_nothing_more_and_close_still_closes(self):
+        link = self.link([b"one\n"])
+        self.assertEqual(recv_within(link), b"ONE\n")
+        self.assertEqual(link.finish(), b"")
+        self.assertEqual(link.finish(), b"")
+        link.close()
+        self.assertIsNotNone(link.proc.poll())
 
     def test_save_writes_the_stream_without_the_banners(self):
         with tempfile.TemporaryFile() as save:

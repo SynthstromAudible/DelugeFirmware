@@ -52,6 +52,10 @@ public:
 	/// has retired.
 	/// @return The current reading.
 	[[nodiscard]] Sample read() override;
+
+	/// @brief Reads PMOVSR: start() zeroes every counter and clears its flags, so a flag set means a counter counted
+	/// 2^32 or more since.
+	[[nodiscard]] bool wrapped() const override;
 };
 
 } // namespace deluge::bench

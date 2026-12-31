@@ -17,6 +17,7 @@
 
 #include "modulation/arpeggiator.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/param_format.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
@@ -31,7 +32,6 @@
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "synth/matrix/param_format.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"

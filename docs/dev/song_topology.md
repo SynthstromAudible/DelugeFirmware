@@ -569,7 +569,7 @@ Since the render reads none of them in place, a row's record and notes are edite
 (`ModelEdit::RowRecord`, probe container `ROW_RECORD`). An edit of a clip's row list holds it off only while the
 render walks that list ("Row players", below).
 
-### Row players (P5-5 plan B-iii-b-ii-b-ii)
+### Row players (P5-5 plans B-iii-b-ii-b-ii and B-iii-b-ii-c)
 
 Each instrument clip owns a render-owned clip player (`players::ClipPlayer`, `InstrumentClip::player()`), which holds
 one row player per published row (`players::RowPlayer`): the row's id, its record and entry in the table the render
@@ -584,12 +584,31 @@ a take's clone handing back to its original (`ClipPlayer::resume_row_from_clone_
 nothing plays yet. The interaction tier reads a row's play state as the render last observed it, by the row's id
 (`players::row_play_view`), or, for a clip its instrument does not play or a row past those observed, from its player
 with the render held; it reads and writes the players themselves only with the render held off (`ClipPlayer::find`,
-`ClipPlayer::claim`, counted per scene as `ROW-PLAY-AUDIT reads_unheld=` and `unheld=`).
+`ClipPlayer::claim`, counted per scene as `ROW-PLAY-AUDIT reads_unheld=` and `unheld=`, and per song run as
+`ROW-PLAY-UNHELD`; the `NoteRow&` overloads of `stop_row`, `resume_row`, `late_start` and `silently_resume` hold it
+themselves).
 
-The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic
-clip's rows from their published records alone (`players::PlayedRow`): the render reads no melodic row list. A kit's
-rows (their drums), a take's rows and its source's, a linearly recording clip's and an arrangement-only clip's while
-the arrangement records are still walked in the model (`players::render_walks_rows`), until B-iii-b-ii-c and L5's W8.
+The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic or
+kit clip's rows from their published records alone (`players::PlayedRow`): the render reads no such row list. A take's
+rows and its source's, a linearly recording clip's and an arrangement-only clip's while the arrangement records are
+still walked in the model (`players::render_walks_rows`), until L5's W8.
+
+A kit row plays through its row player alone (B-iii-b-ii-c). The player names its row's drum (the published track
+table's, by the row's kit row: found again when a table is published or promoted outside a batch, `ClipPlayer::take_drums`,
+and with a table its batch carries for each kit clip whose kit's rows the table changes) and its params: a row's param manager lives in a box of its own in SDRAM
+(`model::RowParams`, `NoteRow::params()`), which the row holds through a handle no row-list edit moves, so the box keeps
+its address while rows are inserted, erased or reordered around it. The box rides the row's table entry
+(`ClipRows::Entry::params`, with a MIDI or gate drum row's arp set as `Entry::arp`), and a deleted row's box waits in its
+song's publishing until the render has taken a batch past it (`RowPublishing::retire_params`, reclaimed with the sets).
+On the render a kit row is named by its slot, its player's place in the clip's player (`ClipPlayer::slot_of`): its
+stacks carry the slot as their row id and no model row, and the model-stack getters read the slot's play state
+(`ClipPlayer::slot_play`). A sound drum renders, binds and seeks through its player (`Kit::played_params`,
+`ClipPlayer::row_player_of(const Drum&)`, `ClipPlayer::seek_kit_params`); the kit arp's codes are slots on the render
+and row-list places off it, each held note keeping its lane so either tier re-codes it at its next use
+(`Kit::arp_code_of`, `Kit::rederive_arp`). A kit row the take drops ends its sounding note on its drum, which outlives
+the take (it leaves the kit through the retire queue). A kit row's place is no record's, so a row move marks its clip
+for the next pass (`MoveNoteRow`). A render call of `InstrumentClip::getNoteRowForDrum` on a list it does not walk is a
+counted fault and finds nothing.
 Each row list carries a walk flag (`NoteRowVector::render_walks()`), which the publish pass keeps
 (`InstrumentClip::sync_row_list_walk`, `RowPublishing::point_heard`): walked for those lists and for a clip that has
 handed the render no table yet. While a list is not walked, its inserts, erases, reorders and its rows' record

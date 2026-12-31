@@ -41,6 +41,23 @@ using namespace deluge::site::literals;
 
 using namespace deluge::modulation::params;
 
+namespace {
+/// [render] Where the kit row @p stack names by its slot alone stands (ModelStackWithTimelineCounter::addKitSlot()):
+/// the render plays the kit's rows as published, so its stacks name no model row. None for any other stack.
+/// The stack's getters ask on every row's every step, so any other stack is answered by its mark alone.
+[[gnu::always_inline]] inline std::optional<deluge::players::SlotPlay>
+slot_play_of(const ModelStackWithNoteRow& stack) {
+	if (!stack.isKitSlot()) [[likely]] {
+		return std::nullopt;
+	}
+	const auto* clip = static_cast<const InstrumentClip*>(stack.getTimelineCounterAllowNull());
+	if (clip == nullptr || !clip->player().plays_published()) {
+		return std::nullopt;
+	}
+	return clip->player().slot_play(stack.noteRowId);
+}
+} // namespace
+
 // Takes the NoteRow's *index*, not id!
 // NoteRow must have a paramManager.
 ModelStackWithThreeMainThings* ModelStackWithTimelineCounter::addNoteRowAndExtraStuff(int32_t noteRowIndex,
@@ -74,6 +91,9 @@ ModelStackWithNoteRow* ModelStackWithNoteRowId::automaticallyAddNoteRowFromId() 
 }
 
 bool ModelStackWithNoteRow::isCurrentlyPlayingReversed() const {
+	if (const std::optional<deluge::players::SlotPlay> slot = slot_play_of(*this)) {
+		return slot->reversed;
+	}
 	// Under a few different conditions, we just use the Song's or the parent Clip's reversing status.
 	if (!noteRow
 	    || (noteRow->heard_direction() == SequenceDirection::OBEY_PARENT
@@ -93,12 +113,18 @@ int32_t ModelStackWithNoteRow::getLoopLength() const {
 	if (noteRow && noteRow->heard_loop_length()) {
 		return noteRow->heard_loop_length();
 	}
+	if (const std::optional<deluge::players::SlotPlay> slot = slot_play_of(*this)) {
+		return slot->length;
+	}
 	else {
 		return getTimelineCounter()->getLoopLength();
 	}
 }
 
 int32_t ModelStackWithNoteRow::getLastProcessedPos() const {
+	if (const std::optional<deluge::players::SlotPlay> slot = slot_play_of(*this); slot && slot->independent) {
+		return slot->pos;
+	}
 
 	if (noteRow && noteRow->hasIndependentPlayPos()) {
 		return deluge::players::row_play_view(*static_cast<const InstrumentClip*>(getTimelineCounter()), *noteRow).pos;
@@ -112,6 +138,9 @@ int32_t ModelStackWithNoteRow::getLastProcessedPos() const {
 }
 
 int32_t ModelStackWithNoteRow::getRepeatCount() const {
+	if (const std::optional<deluge::players::SlotPlay> slot = slot_play_of(*this); slot && slot->independent) {
+		return slot->repeat_count;
+	}
 	if (noteRow && noteRow->hasIndependentPlayPos()) {
 		return deluge::players::row_play_view(*static_cast<const InstrumentClip*>(getTimelineCounter()), *noteRow)
 		    .repeat_count;
@@ -124,7 +153,8 @@ int32_t ModelStackWithNoteRow::getRepeatCount() const {
 // That's *cut* - as in, cut out abruptly. If it's looping, and the user isn't stopping it, that's not a cut.
 // A cut could be if the Session-Clip is armed to stop, or if we're getting to the end of a instance in Arranger
 int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
-	if (noteRow && noteRow->hasIndependentPlayPos()) {
+	const std::optional<deluge::players::SlotPlay> slot = slot_play_of(*this);
+	if ((noteRow && noteRow->hasIndependentPlayPos()) || (slot && slot->independent)) {
 		if (currentPlaybackMode == &session) {
 
 			// Might need Arrangement-recording logic here, like in Session::getPosAtWhichClipWillCut()...
@@ -150,7 +180,9 @@ int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 			}
 
 			// If pingponging, that's actually going to get referred to as a cut.
-			if (noteRow->getEffectiveSequenceDirectionMode(this) == SequenceDirection::PINGPONG) {
+			const SequenceDirection direction =
+			    noteRow != nullptr ? noteRow->getEffectiveSequenceDirectionMode(this) : slot->direction;
+			if (direction == SequenceDirection::PINGPONG) {
 				if (reversed) {
 					if (cutPos < 0) {
 						cutPos = getLastProcessedPos()
@@ -180,6 +212,9 @@ int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 }
 
 int32_t ModelStackWithNoteRow::getLivePos() const {
+	if (const std::optional<deluge::players::SlotPlay> slot = slot_play_of(*this)) {
+		return slot->live_pos;
+	}
 	if (noteRow) {
 		return static_cast<InstrumentClip*>(getTimelineCounter())->player().live_pos(*this, *noteRow);
 	}

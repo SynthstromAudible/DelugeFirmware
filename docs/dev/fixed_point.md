@@ -278,7 +278,7 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   impulse-response references keep their raw arithmetic, written independently of what they check, and so does its
   legacy analog case, the arithmetic the kernel is compared against.
 - **Params:** the param arrays (`param_final_values`, the patcher's preset values) stay words, read and written through
-  `synth/matrix/param_format.h`: `param_value<P>`, `global_param_value<P>`, `param_value_at<First, N>` and
+  `instruments/classic/audio/matrix/param_format.h`: `param_value<P>`, `global_param_value<P>`, `param_value_at<First, N>` and
   `param_neutral<P>` give each param's final value in its format: Q31 by default, Q29 for resonance and morph, Q24 for
   the pitch adjusts and the delay and arp rates, `UQ<32>` for the LFO and mod FX rates, Q27 for the post-FX and
   post-reverb volumes, an integer for envelope attack, decay and release. A stored word is a knob position,
@@ -310,7 +310,7 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   kernel's value type is a `Q<F>` (the DX7 engine's `Q<24>`) stepped as itself or as `QVec<F>`, or a `StereoSample`
   stepped as itself or as `StereoVector`; the float kernels step `f32` as `Argon<float>`. The component framework has no
   raw-integer path. `fixed::SeededNoise` gives raw noise words, the specs' and benches' inputs.
-- **The synth's and the app's buffers** are typed. The synth backend (`synth/sources/backend.h`) names a sample and a
+- **The synth's and the app's buffers** are typed. The synth backend (`instruments/classic/audio/backend/fixed.cppm`) names a sample and a
   level `Q<31>` and a pan `Q<30>`, so the source and engine blocks, the voice's buffers and the render scratch
   (`render_scratch.h`'s voice rows and stereo scratch, the osc-sync buffer) are `Q<31>`; the DX7 port returns `Q<24>`. The FM operators' buffers and
   the sample reader's mix hold their Q30 products as the words of the voice's Q31 samples (`buffer_sample`, `mixed_in`).

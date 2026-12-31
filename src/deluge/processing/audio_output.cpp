@@ -19,6 +19,7 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
@@ -46,7 +47,6 @@
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
 #include "util/misc.h"

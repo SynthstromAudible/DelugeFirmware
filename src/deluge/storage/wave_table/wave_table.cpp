@@ -17,6 +17,7 @@
 
 #include "storage/wave_table/wave_table.h"
 #include "definitions_cxx.hpp"
+import deluge.instruments.classic.drawing;
 #include "memory/allocate_unique.h"
 #include "memory/fast_allocator.h"
 #include "model/sample/sample.h"
@@ -26,7 +27,6 @@
 #include "storage/audio/audio_file_format.h"
 #include "storage/audio/file_byte_source.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
-#include "synth/engines/drawing/frame_cache.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -96,7 +96,7 @@ WaveTable::WaveTable() : AudioFile(AudioFileType::WAVETABLE) {
 }
 
 WaveTable::~WaveTable() {
-	deluge::synth::drawing::drop_frames(static_cast<const AudioFile*>(this));
+	deluge::instruments::classic::drawing::drop_frames(static_cast<const AudioFile*>(this));
 	deleteAllBandsAndData();
 }
 
@@ -239,8 +239,8 @@ void WaveTable::cacheDrawingFrames() {
 	// Band 0 holds every cycle at the most samples; a cycle's samples run on into duplicates the reads interpolate into
 	const WaveTableBand& band = bands[0];
 	const uint32_t stride = band.cycleSizeNoDuplicates + kWavetableDuplicateSamplesAtCycleEnd;
-	deluge::synth::drawing::cache_frames(
+	deluge::instruments::classic::drawing::cache_frames(
 	    std::span<const int16_t>{band.dataAccessAddress, static_cast<std::size_t>(numCycles) * stride},
 	    static_cast<uint32_t>(numCycles), band.cycleSizeNoDuplicates, stride, 0x1p-15F,
-	    deluge::synth::drawing::frames_for(static_cast<const AudioFile*>(this)));
+	    deluge::instruments::classic::drawing::frames_for(static_cast<const AudioFile*>(this)));
 }

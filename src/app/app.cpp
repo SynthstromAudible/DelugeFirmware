@@ -9,6 +9,7 @@
 #include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/legacy_ui_modes.h"
+#include "ports/pad_timing.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -36,6 +37,7 @@ App::App(deluge::ui::shell::Shell& shell)
 	// What the ports read of the board is what the shell holds.
 	deluge::ports::board::install(&shell.lowering());
 	deluge::ports::view::install(&shell);
+	deluge::ports::pad_timing::install(&pad_timing_);
 	knobs_.set_publishing(true);
 	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
 	note_edits_.set_owner_observer(&deluge::gui::ui::send_engine_decisions);
@@ -44,6 +46,7 @@ App::App(deluge::ui::shell::Shell& shell)
 App::~App() {
 	deluge::ports::board::install(nullptr);
 	deluge::ports::view::install(nullptr);
+	deluge::ports::pad_timing::install(nullptr);
 }
 
 std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {

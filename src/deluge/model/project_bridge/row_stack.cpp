@@ -170,6 +170,13 @@ void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
 	}
 }
 
+void resume_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
+		clip.player().resume_row(*stack, row, true);
+	}
+}
+
 void with_clip_stack(::Song& song, ::InstrumentClip& clip,
                      base::function_ref<void(::ModelStackWithTimelineCounter*)> use) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

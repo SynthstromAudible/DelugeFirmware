@@ -111,7 +111,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
-#include "synth/voice/sound_config.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/shell/profile.h"
 #include "unit/dsp/wavetable_band_crc.h"
@@ -153,6 +152,7 @@
 #include <utility>
 #include <vector>
 
+import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.patch;
 
 import deluge.serialization.value;
@@ -956,7 +956,7 @@ void checkPreviewPlays() {
 	const Sound& preview = *AudioEngine::sampleForPreview;
 	const deluge::instruments::classic::SoundState& state = preview.state();
 	const bool derived = preview.config() == deluge::instruments::classic::DelugeSynth::derive(state);
-	const deluge::synth::SourceConfig& osc = preview.config().sources[0];
+	const deluge::instruments::classic::audio::voicing::SourceConfig& osc = preview.config().sources[0];
 	if (!derived
 	    || deluge::instruments::classic::source_type(state, deluge::instruments::classic::SourceId::A)
 	           != OscType::Sample
@@ -3418,6 +3418,12 @@ void nextLeg() {
 	// reported reaches the presenters first, as the shell's next tick would take it.
 	deluge::app::ui_host().shell().drain_outcomes();
 	printf("SC-NOTICE leg=%s seq=%s\n", legName(g_leg), g_noticeSeq.c_str());
+	// An open held past the stall bound says the card's error, which the slicer's host carries to the browser.
+	if (const std::string card_error = "E" + std::to_string(static_cast<int>(Error::SD_CARD));
+	    g_leg == Leg::ShellSliceFail && g_noticeSeq.find(card_error) == std::string::npos) {
+		g_report.fail("SC-NOTICE leg=%s gave up without saying %s (%s)", legName(g_leg), card_error.c_str(),
+		              g_noticeSeq.c_str());
+	}
 	if (const size_t working = g_noticeSeq.rfind('W');
 	    working != std::string::npos && g_noticeSeq.find('C', working) == std::string::npos) {
 		g_report.fail("SC-NOTICE leg=%s ended with \"Working\" up (%s)", legName(g_leg), g_noticeSeq.c_str());

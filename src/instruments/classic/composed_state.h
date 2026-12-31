@@ -18,8 +18,8 @@
 #pragma once
 
 #include "effects/state.h"
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 
 import std.compat;
 import deluge.instruments.classic.types;
@@ -31,7 +31,7 @@ namespace deluge::instruments::classic {
 /// with (whose oscillators hold only what their kind plays), its LFOs and its effects.
 struct ComposedState {
 	state::VoicingState voicing;
-	synth::EngineState engine{state::SubtractiveState{}};
+	audio::engine_table::EngineState engine{state::SubtractiveState{}};
 	std::array<state::LfoState, 2> instrument_lfos;                   ///< LFO1, LFO3: one per sound
 	std::array<state::LfoState, 2> voice_lfos;                        ///< LFO2, LFO4: one per voice
 	std::array<state::EnvelopeState, types::kNumEnvelopes> envelopes; ///< each envelope's mode, curve and follow input

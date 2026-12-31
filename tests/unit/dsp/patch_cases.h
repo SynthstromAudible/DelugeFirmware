@@ -14,7 +14,7 @@
 #include "param_regions.h"
 #include "reference_patcher.h"
 
-#include "synth/modulation/patch_routing.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 
 #include <algorithm>
 #include <array>

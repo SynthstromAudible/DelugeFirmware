@@ -111,7 +111,7 @@ struct BrowserAnswer {
 	std::string path{};
 	/// How a deletion ended.
 	FileDeleteOutcome deleted = FileDeleteOutcome::Failed;
-	/// The error a MIDI device definition's load ran into, or none.
+	/// The error a MIDI device definition's load or a slicer's open ran into, or none.
 	std::optional<deluge::ui::scenes::bind::ErrorCode> error{};
 	/// Where the `.syx` read stands.
 	DxCartridgeRead::Status dx = DxCartridgeRead::Status::Idle;
@@ -412,8 +412,8 @@ void shellLongPressImportDone(bool success) {
 	answerBrowser({.kind = BrowserAnswer::Kind::LongPressImportDone, .success = success});
 }
 
-void shellSliceReady(bool opened) {
-	answerBrowser({.kind = BrowserAnswer::Kind::SliceReady, .success = opened});
+void shellSliceReady(bool opened, std::optional<deluge::ui::scenes::bind::ErrorCode> error) {
+	answerBrowser({.kind = BrowserAnswer::Kind::SliceReady, .success = opened, .error = error});
 }
 
 void setFolderImportDispatch(FolderImportDispatch dispatch) {
@@ -703,7 +703,7 @@ void deliverAnswer(const BrowserAnswer& answer) {
 		deliverDxCartridgeRead(answer.dx);
 		break;
 	case BrowserAnswer::Kind::SliceReady:
-		browser_scene().slice_ready(answer.success);
+		browser_scene().slice_ready(answer.success, answer.error);
 		break;
 	case BrowserAnswer::Kind::PreviewSettled:
 		browser_scene().preview_settled(answer.success);

@@ -617,7 +617,7 @@ the owner's chain the stutter and its rate each block (see "Effect chains").
 
 ### A source over a shared history, hopped by a scheduler: the live pitch shifter
 
-The live pitch shifter (`fixed/pitch_shift/`, glued by `synth/sources/input/live/`) plays a voice's live input at
+The live pitch shifter (`fixed/pitch_shift/`, glued by `instruments/classic/audio/ports/`) plays a voice's live input at
 another pitch by reading the input's recent history back at the shifted rate, through two play heads cross-faded at
 each hop. Its pieces split by rate:
 
@@ -643,7 +643,7 @@ each hop. Its pieces split by rate:
   segment of the linear crossfade.
 - **The component.** `LivePitchShifter<Frame>` (`pitch_shift`'s `:live_shifter`) is the scheduler, the two heads and
   the render loop: given the block's `InputRing` and the history, configure the heads for the history and shift, then
-  render each segment's heads in place. `PitchShifter` (in `synth/sources/input/live/`, the instrument's) is the
+  render each segment's heads in place. `PitchShifter` (in `instruments/classic/audio/ports/`, the instrument's) is the
   voice's handle, one block of the host's shifter pool holding whichever instantiation the channel needs, owned
   explicitly by `InputSource`; with no block free the voice renders nothing that block, and the port counts it.
 - **Evidence.** `tests/unit/dsp/reference_live_pitch_shifter.h` is the old three classes verbatim but for owning their

@@ -12,9 +12,13 @@ Gate schema-lock-selftest:
 """
 
 import copy
+import fcntl
 import pathlib
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -105,6 +109,43 @@ class Judge(unittest.TestCase):
             csl.judge(lock(), lock(), update=False),
             (0, "schema-lock: OK at revision 14", False),
         )
+
+
+class DumpTest(unittest.TestCase):
+    def test_the_tool_is_built_holding_the_tree_s_lock_and_its_copy_runs_without_it(
+        self,
+    ):
+        # Built and copied out under one hold, so no build relinks what runs; run without it, so nothing waits on it.
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        tool = tree / "unit" / "schema_lock"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("tool")
+        lock = tree / ".build.lock"
+        events = []
+
+        def held() -> str:
+            with lock.open("a") as probe:
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    return "free"
+                except BlockingIOError:
+                    return "held"
+
+        def run(argv, **_):
+            events.append((argv[0], held()))
+            return mock.Mock(stdout='{"records": []}')
+
+        with (
+            mock.patch.object(csl, "TREE", tree),
+            mock.patch.object(csl, "TOOL", tool),
+            mock.patch.object(csl.subprocess, "run", side_effect=run),
+        ):
+            self.assertEqual(csl.dump(), {"records": []})
+        (build, built), (ran, during) = events
+        self.assertEqual((build, built), ("cmake", "held"))
+        self.assertEqual(during, "free")
+        self.assertNotEqual(Path(ran), tool)
+        self.assertEqual(Path(ran).name, tool.name)
 
 
 if __name__ == "__main__":

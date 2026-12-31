@@ -26,11 +26,11 @@
 #include "effects/state.h"
 #include "effects/track_chain.h"
 #include "host/chains/params.h"
+#include "instruments/classic/audio/matrix/param_format.h" // param_neutral
 #include "model/fx/chain_conversions.h"
 #include "model/fx/effect_reads.h"
 #include "model/fx/effects_binding.h"
 #include "processing/players/param_reads.h"
-#include "synth/matrix/param_format.h" // param_neutral
 #include "util/synth_noise.h"
 
 #include "effects/reverb.h"
