@@ -294,12 +294,12 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	}
 	const project::NoteRowId id = id_ ? *id_ : ctx.model.topology.mint_note_row();
 	model::RecordOperation operation{ctx.song, model::RenderHold::None}; // the render meets the row as published
-	if (kit_row_) {
-		bridge::clear_kept_expression(ctx.song, *clip, *kit_row_); // the new row takes its drum's slot clean
-	}
 	NoteRow* row = writes::make_kit_clip_row(ctx.song, *clip, at_, id, kit_row_);
 	if (row == nullptr) {
-		return std::unexpected(Error::INSUFFICIENT_RAM);
+		return std::unexpected(Error::INSUFFICIENT_RAM); // nothing written: no step
+	}
+	if (kit_row_) {
+		bridge::clear_kept_expression(ctx.song, *clip, *kit_row_, row); // the new row takes its drum's slot clean
 	}
 	clip->colour_new_row(*row, ctx.song); // keyed by the id, so a redo after a removal colours it the same
 	if (colour_offset_) {

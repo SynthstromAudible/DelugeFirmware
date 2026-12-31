@@ -287,11 +287,12 @@ skips a store the change did not write.
       reconciles and stages with the render live. What still holds is narrow and engine-side: a removed row's stop
       and the drop of its player's sets, a drum's voices ending (`stop_drum`, a gesture's
       `drumWontBeRenderedForAWhile`), a stopped kit's arpeggiator resets, the expression set's move to a relinked
-      row's new params box, and a Sound's patching. A restore (undo, redo) still holds whole through its operation,
-      and so do the kit-level writes (a kit's rows on its track record); the last render lane drops the restore's. A take's row
-      list and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
-      (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
-      stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
+      row's new params box, and a new drum's sourcing and patching. A restore (undo, redo) still holds whole through
+      its operation, and so do the kit-level writes (a kit's rows on its track record); the last render lane drops
+      the restore's. A take's row list and its source's, a linearly recording clip's and an arrangement-only clip's
+      still hold it off (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds
+      it only for the stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row
+      players".
     - **What a track plays, from its records (P5-5 plan W6a-i).** Every value the render plays from a MIDI, CV or
       audio track and from a kit row (`model/topology/track_plays.h`: `OutputPlays`, `DrumPlays`) is built from the
       records alone (`plays_from_records`): a MIDI track's channel and MPE settings, a CV track's modes

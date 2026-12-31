@@ -58,6 +58,8 @@ namespace {
 deluge::base::concurrency::Publication<TrackTable, AudioEngine::RenderRetire<TrackTable>> g_tracks;
 /// [interaction] How deep the InstanceOperations open now are; the host shadow skips a check that lands inside one.
 std::atomic<uint32_t> g_depth{0};
+/// Open RenderHold::Whole operations: the outermost one off the render is timed as the hold.
+std::atomic<uint32_t> g_whole_depth{0};
 
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_agreed{0};
@@ -519,27 +521,34 @@ RecordOperation::RecordOperation(::Song* song, RenderHold hold) : song_{song} {
 #endif
 
 void RecordOperation::begin(RenderHold hold) {
+	bool outermost_held = false;
 	if (hold == RenderHold::Whole) {
-		section_.emplace();
-	}
-	const bool outermost = g_depth.fetch_add(1, std::memory_order_relaxed) == 0;
 #ifdef DELUGE_HOST
-	if (outermost && hold == RenderHold::Whole && !memory::onRenderTier()) {
-		g_held_operations.fetch_add(1, std::memory_order_relaxed);
-	}
+		// It takes the render's hold where nothing held it before: an Edit, or one inside an unheld operation
+		if (deluge_audio_excluded_depth() == 0 && !memory::onRenderTier()) {
+			g_held_operations.fetch_add(1, std::memory_order_relaxed);
+		}
 #endif
+		section_.emplace();
+		outermost_held = g_whole_depth.fetch_add(1, std::memory_order_relaxed) == 0;
+	}
+	g_depth.fetch_add(1, std::memory_order_relaxed);
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
-	// Timed inside the hold, so the span counts no render block run as it lifts
-	if (outermost && !memory::onRenderTier()) {
+	// A hold, timed inside it, so the span counts no render block run as it lifts: an operation that holds nothing of
+	// its own is no hold, and one inside it that holds is timed as one
+	if (outermost_held && !memory::onRenderTier()) {
 		timed_ = true;
 		startUs_ = playback::MaskedSpan::nowUs();
 	}
 #else
-	(void)outermost;
+	(void)outermost_held;
 #endif
 }
 
 RecordOperation::~RecordOperation() {
+	if (section_) {
+		g_whole_depth.fetch_sub(1, std::memory_order_relaxed);
+	}
 	if (g_depth.load(std::memory_order_relaxed) == 1 && song_ != nullptr) {
 		// The runtime follows the records before anyone reads them
 		reconcile(*song_);

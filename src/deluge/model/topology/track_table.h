@@ -176,7 +176,8 @@ void retire_swapped_out_tracks();
 [[nodiscard]] uint32_t render_operation_ends() noexcept;
 /// @brief Tables swapped straight into the published slot on the interaction tier (not taken with a batch).
 [[nodiscard]] uint32_t tracks_direct_swaps() noexcept;
-/// @brief Outermost record operations that held the render off while they lived (RenderHold::Whole).
+/// @brief Record operations off the render that took the render's hold (RenderHold::Whole, with nothing holding it
+///        before them): an unheld operation's own end adds none, a held one inside it adds one.
 [[nodiscard]] uint32_t held_record_operations() noexcept;
 #endif
 
@@ -241,6 +242,14 @@ public:
 	/// @param line The line that opens it.
 	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
 	    : RecordOperation{song, RenderHold::Whole, file, line} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says; with no song it only holds
+	///        the render off, if @p hold says so.
+	/// @param song The song whose instances change, or nullptr.
+	/// @param hold Whether it holds the render off.
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	RecordOperation(::Song* song, RenderHold hold, const char* file = __builtin_FILE(),
+	                uint32_t line = __builtin_LINE());
 #else
 	/// @brief Begins a write to @p song's instances.
 	/// @param song The song whose instances change.
@@ -252,6 +261,11 @@ public:
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
 	explicit RecordOperation(::Song* song) : RecordOperation{song, RenderHold::Whole} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says; with no song it only holds
+	///        the render off, if @p hold says so.
+	/// @param song The song whose instances change, or nullptr.
+	/// @param hold Whether it holds the render off.
+	RecordOperation(::Song* song, RenderHold hold);
 #endif
 	~RecordOperation();
 	RecordOperation(const RecordOperation&) = delete;
@@ -260,12 +274,7 @@ public:
 	RecordOperation& operator=(RecordOperation&&) = delete;
 
 private:
-#ifdef DELUGE_HOST
-	RecordOperation(::Song* song, RenderHold hold, const char* file, uint32_t line);
-#else
-	RecordOperation(::Song* song, RenderHold hold);
-#endif
-	/// Enters the operation; times it when it is the outermost one off the render.
+	/// Enters the operation; times it when it is the outermost held one off the render.
 	void begin(RenderHold hold);
 
 	/// The render held off for a RenderHold::Whole operation, released after the destructor's body has published.
@@ -277,7 +286,7 @@ private:
 #endif
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 	uint64_t startUs_{0};
-	bool timed_{false}; ///< Whether this is the outermost operation off the render, timed from startUs_
+	bool timed_{false}; ///< Whether this is the outermost held operation off the render, timed from startUs_
 #endif
 };
 

@@ -70,9 +70,10 @@ void take_kept_expression(::Song& song, ::InstrumentClip& clip, NoteRow& row) {
 
 } // namespace
 
-void clear_kept_expression(::Song& song, ::InstrumentClip& clip, project::KitRowId kit_row) {
-	if (std::ranges::any_of(clip.noteRows, [&](const NoteRow& row) { return row.doc_kit_row() == kit_row; })) {
-		return; // a row plays the drum: the slot's lanes are its
+void clear_kept_expression(::Song& song, ::InstrumentClip& clip, project::KitRowId kit_row, const NoteRow* taker) {
+	if (std::ranges::any_of(clip.noteRows,
+	                        [&](const NoteRow& row) { return &row != taker && row.doc_kit_row() == kit_row; })) {
+		return; // another row plays the drum: the slot's lanes are its
 	}
 	Drum* const drum = clip.output != nullptr && clip.output->type == OutputType::KIT
 	                       ? static_cast<::Kit&>(*clip.output).drumWithId(std::to_underlying(kit_row))

@@ -351,10 +351,13 @@ public:
 	[[nodiscard]] deluge::model::RowParams& params_box() const noexcept { return *params_.get(); }
 
 private:
-	/// @brief setDrum()'s start for a box a published table names: gives the row a new box holding its expression set,
-	///        the old one's lanes parked (its collections kept for the render) and the box retired whole.
+	/// @brief setDrum()'s start for a box a published table names: gives the row a new box and retires the old one
+	///        whole. The old box's lanes are parked in the model, its collections kept for the render. Holding the
+	///        render briefly, it marks the old main sets gone (their player lets go, and no bind takes them again) and
+	///        moves the row's expression set to the new box. The row's clip is marked for the next batch, which names
+	///        the new box. A removal (a null drum) swaps too: one box's allocation, the old one retired with the row.
 	/// @return False, having changed nothing, for a box no table names, an owner whose parking hands its collections
-	///         over, or no room for a box: setDrum() rebuilds the box in place.
+	///         over, or no room for a box: setDrum() rebuilds the box in place, held.
 	bool replace_params_box(::Song& song, InstrumentClip& clip, bool backupOldParamManager);
 
 	/// The row's params, in a box of their own: a move of the row hands the box over, and the box stays put.

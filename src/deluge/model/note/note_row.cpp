@@ -2420,9 +2420,6 @@ int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
 	}
 }
 
-// If NULL or a gate drum, no need to supply a Kit
-// song not required if setting to NULL
-// Can handle NULL newParamManager.
 bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backupOldParamManager) {
 	deluge::model::RowParams& old = params_box();
 	if (old.tabled_by == nullptr) {
@@ -2435,7 +2432,10 @@ bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backup
 	if (keyed) {
 		try {
 			fresh.emplace();
-		} catch (...) {
+		} catch (const deluge::exception& error) {
+			if (error != deluge::exception::BAD_ALLOC) {
+				throw;
+			}
 			// No room for a box: below, in place
 		}
 	}
@@ -2447,11 +2447,12 @@ bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backup
 	}
 	if (parks) {
 		// Its lanes stay in the model under (old drum, clip); the collections stay in the old box for the render
-		static_cast<void>(deluge::bridge::park_lanes(song, drum, clip, old.manager));
+		deluge::contract::check(deluge::bridge::park_lanes(song, drum, clip, old.manager), "E494"_f); // keyed above
 	}
 	// The row's expression set is the row's, whatever its drum: it goes to the new box. The render plays it through
-	// its table's entry, not through the box, but reads the box's summaries: the move is held. The old drum's player
-	// lets go of the old sets now, as their destruction made it: the row plays them no more
+	// its table's entry, not through the box, but reads the box's summaries: the move is held. The old sets are gone:
+	// the old drum's player lets go of them now, as their destruction made it, and no bind takes them again
+	// (ParamCollection::gone()), though the render's table names their box until its take
 	{
 		const AudioExcludedSection section;
 		for (int32_t i = 0; i < old.manager.getExpressionParamSetOffset(); i++) {
@@ -2465,11 +2466,16 @@ bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backup
 			*expression = {};
 		}
 	}
-	// The old box retired whole: its collections go once the render has taken a table that names it no more
+	// The old box retired whole: its collections go once the render has taken a table that names it no more. The
+	// row's clip is rebuilt for the next batch, whoever relinks it, so that batch names the new box
 	params_ = std::move(*fresh);
+	song.live.rows.mark(deluge::project::ClipId{clip.id()}, row_id());
 	return true;
 }
 
+// If NULL or a gate drum, no need to supply a Kit
+// song not required if setting to NULL
+// Can handle NULL newParamManager.
 void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack,
                       InstrumentClip* favourClipForCloningParamManager, ParamManager* newParamManager,
                       bool backupOldParamManager) {
@@ -2521,6 +2527,9 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 	// Grab new ParamManager from that backed up in Drum
 	if (newDrum && newDrum->type == DrumType::SOUND) {
+		// The sets it is sourced from (another row's, which the render plays) and the patching (the Sound's values,
+		// which the render plays from) are the render's too: held, though the Edit's operation may not be
+		const AudioExcludedSection section;
 
 		SoundDrum* soundDrum = (SoundDrum*)newDrum;
 

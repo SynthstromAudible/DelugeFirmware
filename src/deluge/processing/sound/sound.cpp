@@ -80,6 +80,7 @@ import deluge.instruments.classic.audio.voicing;
 #include "io/midi/midi_engine.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
+#include "memory/heaps.h"
 #include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/clip/instrument_clip.h"
@@ -506,7 +507,22 @@ deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::Par
 	return block;
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_unheld_initial_patchings{0};
+} // namespace
+
+uint32_t sound_unheld_initial_patchings() noexcept {
+	return g_unheld_initial_patchings.load(std::memory_order_relaxed);
+}
+#endif
+
 void Sound::performInitialPatching(const deluge::synth::matrix::MatrixBlock& block) {
+#ifdef DELUGE_HOST
+	if (!deluge::memory::onRenderTier() && deluge_audio_excluded_depth() == 0) {
+		g_unheld_initial_patchings.fetch_add(1, std::memory_order_relaxed);
+	}
+#endif
 	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(matrixPass(), block);
 	deluge::param_dump::plane(GlobalityGlobal, this, nullptr, params.param_final_values);
 }

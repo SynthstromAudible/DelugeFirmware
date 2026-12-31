@@ -53,10 +53,11 @@ void retire_row_params(RowParams& box) noexcept;
 #ifdef DELUGE_HOST
 /// @return [host] How many boxes a publishing has taken to retire since boot (RowPublishing::retire_params()).
 [[nodiscard]] uint32_t retired_row_params() noexcept;
-/// @return [host] How many relinks of a tabled box rebuilt it in place, held, since boot: no new box could be made
-///         (NoteRow::setDrum()).
+/// @return [host] How many drum changes of a row whose box a table names rebuilt the box in place, held, since boot:
+///         no new box could be made, or the old drum has no key to park its lanes under, so its collections go with
+///         the parking (NoteRow::setDrum()).
 [[nodiscard]] uint32_t row_params_swap_fallbacks() noexcept;
-/// @brief [host] Counts a relink that rebuilt its tabled box in place.
+/// @brief [host] Counts a drum change that rebuilt its tabled box in place.
 void note_row_params_swap_fallback() noexcept;
 #endif
 
