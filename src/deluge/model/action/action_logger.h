@@ -46,8 +46,9 @@ class ActionLogger {
 public:
 	ActionLogger();
 
-	/// @brief Whether getNewAction() can open a step of @p type now, whatever is on screen: a song; while a browser's
-	///        preview is open, only its type (what it lands) or a recording's; and the arrangement not recording.
+	/// @brief Whether getNewAction() can open a step of @p type now, whatever is on screen: a song, and no song load
+	///        under way; while a browser's preview is open, only its type (what it lands) or a recording's; and the
+	///        arrangement not recording.
 	///        getNewAction() drops the redo history first, as an edit made without a step goes ahead; an edit refused
 	///        without one asks this first and keeps it.
 	[[nodiscard]] bool may_open_step(ActionType type) const;
@@ -148,6 +149,12 @@ public:
 	///        holds no step opened since the preview did (a cancel took its own back, a failed load dropped its own);
 	///        else it goes, as after any new step.
 	void close_preview() noexcept;
+	/// @brief [interaction] A song load releases the song (@p loading true) or ends, however it ends (false): no step
+	///        opens meanwhile, on the outgoing song or on the incoming one before its UI is up, as main's empty UI
+	///        stack refused one. The history is cleared at both ends of the swap.
+	void set_song_loading(bool loading) noexcept { song_loading_ = loading; }
+	/// @return Whether a song load is under way (set_song_loading()).
+	[[nodiscard]] bool song_loading() const noexcept { return song_loading_; }
 	/// @return The open preview's serial, or 0 with none open.
 	[[nodiscard]] uint32_t preview_serial() const noexcept { return preview_serial_; }
 	/// @return Whether a preview is open.
@@ -252,6 +259,7 @@ private:
 	uint32_t last_serial_{0};                           ///< The serial open_step() gave its latest step.
 	deluge::edits::VersionVisit* open_visits_{nullptr}; ///< The open visits, newest first.
 	uint32_t preview_serial_{0};                        ///< The open preview's serial, or 0.
+	bool song_loading_{false};                          ///< A song load is under way: no step opens.
 	uint32_t preview_anchor_{0};                        ///< newest_serial() when the open preview opened.
 	ActionType preview_type_{};                         ///< The open preview's steps' type.
 	Action* redo_aside_{nullptr};                       ///< The redo history the open preview set aside.

@@ -698,8 +698,10 @@ bool HostEditSink::write_controls(project::ControlsAddress owner, std::vector<pr
 	if (currentSong == nullptr) {
 		return false;
 	}
+	// A sound's knob page (its gold knob's press cycling the filter page) is selection, as a chain's page is
+	// (set_chain_view): it folds into the newest step, so one push is one undo
 	edits::SetControls edit{owner, std::move(controls)};
-	return counted_setting(edit, setting_run(std::pair{owner, std::string{"controls"}}));
+	return counted_apply(edit);
 }
 
 bool HostEditSink::stutter(const deluge::ui::controls::KnobFocus& focus, bool begin) {

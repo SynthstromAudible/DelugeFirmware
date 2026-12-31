@@ -244,7 +244,7 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		expect(newest()).to_equal(before);
 	});
 
-	it("records a cable's polarity flipped in a menu as a step of its own", _ {
+	it("records a cable's polarity flipped in a menu as a step of its own after a closed step", _ {
 		Rig r;
 		expect(r.cable(0x20000000)).to_be_true();
 		close_newest();
@@ -262,7 +262,28 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		expect(newest()).to_equal(before);
 	});
 
-	it("records a controller mapping changed in a menu as a step of its own", _ {
+	it("joins a cable's polarity flipped in a menu to a knob's param-change step still open, as a strength turn does", _ {
+		Rig r;
+		expect(r.cable(0x20000000)).to_be_true();
+		close_newest();
+		r.older_step(150);
+		(void)deluge::model::control_write(
+		    *r.f.song, {.address = r.lpf(), .value = 170, .source = deluge::model::ControlSource::Knob}, {},
+		    project::WhileRecording::Record); // the knob's step stays open
+		const std::optional<int64_t> turned = r.lpf_value();
+		const std::optional<uint32_t> knob = newest();
+		r.open_menu();
+		expect(r.cable(0x20000000, Polarity::Unipolar, true)).to_be_true();
+		r.leave_menu();
+		expect(newest()).to_equal(knob);
+		expect(undo()).to_be_true();
+		if (const PatchCable* cable = r.engine_cable()) {
+			expect(cable->polarity).to_equal(Polarity::Bipolar);
+		}
+		expect(r.lpf_value()).not_().to_equal(turned);
+	});
+
+	it("folds a sound's knob page into the newest step, as a chain's page: a page is selection", _ {
 		Rig r;
 		const std::optional<project::ControlsAddress> at = deluge::bridge::controlsAddressOf(*static_cast<SoundInstrument*>(r.f.instrument));
 		expect(at.has_value()).to_be_true();
@@ -278,15 +299,13 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		const std::vector<project::ControllerMapping>* held = r.f.song->project.controls(*at);
 		const std::vector<project::ControllerMapping> saved = held != nullptr ? *held : controls;
 		const std::optional<uint32_t> before = newest();
-		r.open_menu();
 		controls[0].target = controls[1].target;
 		expect(deluge::gui::shell_host::host_ports().controls_sink->write_controls(*at, controls)).to_be_true();
-		r.leave_menu();
-		expect(newest()).not_().to_equal(before);
+		expect(newest()).to_equal(before);
 		expect(undo()).to_be_true();
 		held = r.f.song->project.controls(*at);
 		expect(targets_of(held != nullptr ? *held : saved)).to_equal(targets_of(saved));
-		expect(newest()).to_equal(before);
+		expect(newest()).not_().to_equal(before);
 	});
 
 	it("records a param's automation deleted from a menu as a step of its own", _ {

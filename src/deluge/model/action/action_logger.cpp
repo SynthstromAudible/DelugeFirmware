@@ -126,8 +126,8 @@ void ActionLogger::note_clip_y_scroll_before(const Action& step, deluge::project
 }
 
 bool ActionLogger::may_open_step(ActionType type) const {
-	if (!currentSong) {
-		return false;
+	if (!currentSong || song_loading_) {
+		return false; // no song, or one being released or loaded: no step until the loaded song's UI is up
 	}
 	// While a browser's preview is open (a preset or definition browser over its view), what it lands is its step:
 	// only that kind of step opens under it, and a recording's, which records whatever is on the screen. Any other

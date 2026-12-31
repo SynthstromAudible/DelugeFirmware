@@ -333,7 +333,8 @@ describe preview_scope("a preview scope", ${
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
-		// A recording's step: the one kind besides the preview's own that opens while it is open
+		// A recording's step, standing in for a take's: the one kind besides the preview's own that opens while it is
+		// open (any other folds into the preview's step)
 		expect(actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		expect(scope.cancel()).to_equal(PreviewCancel::Stands);
 		expect(steps()).to_equal(std::size_t{3});

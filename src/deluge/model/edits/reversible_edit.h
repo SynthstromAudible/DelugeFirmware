@@ -217,15 +217,15 @@ bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcil
 struct StepOpening {
 	ActionType type;         ///< The step's type.
 	ActionAddition addition; ///< Whether the edit may join the newest step of that type.
-	/// When no step can open (a menu is up, the arrangement records), break the history rather than leave the edit
-	/// with no undo while older steps stay: for an edit after which older steps would undo onto the wrong things.
+	/// When no step can open (a preview of another kind is open, the arrangement records), break the history rather
+	/// than leave the edit with no undo while older steps stay: for an edit after which older steps would undo onto the
+	/// wrong things.
 	bool break_history_without_step = false;
 	/// Join the newest step of this type only when it already holds this edit's run (its merge key and scope); else
 	/// close it and open another: a run of turns on one row or clip is one step, another row's or clip's its own.
 	bool join_same_scope_only = false;
 	/// Refuse the edit, with nothing changed, when no step can open (a preview of another kind is open, the arrangement
-	/// records, no room): a
-	/// gesture that was never made without its undo.
+	/// records, a song loads, no room): a gesture that was never made without its undo.
 	bool require_step = false;
 	/// What the step belongs to: with it, the step is the owner's (ActionLogger::step_for()), and @ref addition and
 	/// @ref join_same_scope_only do not apply.

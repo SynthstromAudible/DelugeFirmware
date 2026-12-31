@@ -314,11 +314,14 @@ skips a store the change did not write.
       are not versioned, so their frame keeps nothing of the clip's fields.
 - **No screen gate (P5-5 L3-b).** A step opens whatever UI is up: a write made with a menu, a browser or a context
   menu over the view records a step as any other write does, and a menu's own writes (a cable's strength and
-  polarity, a controller's mappings, deleting a param's automation, velocity-to-level everywhere) are steps of their
-  own. A cable's are the param change's (`model::cable_menu_step`), so the structure write that makes or takes out
-  its route is the same step; the others are setting or automation steps. `ActionLogger::may_open_step(type)` keeps
-  three rules:
+  polarity, deleting a param's automation, velocity-to-level everywhere) are steps of their own. A cable's are the
+  param change's (`model::cable_menu_step`), so the structure write that makes or takes out its route is the same
+  step, and, as a strength turn does, they join a knob's param-change step still open; the others are setting or
+  automation steps. A sound's knob page (`write_controls`) is selection, as a chain's page is: it folds into the
+  newest step. `ActionLogger::may_open_step(type)` keeps four rules:
   - **No song:** no step opens.
+  - **A song load:** from the old song's release to the load's end (`ActionLogger::set_song_loading`), no step opens,
+    on either song, as main's empty UI stack refused one.
   - **A preview:** while a browser's preview is open, only its type opens (what it lands) and a recording's; any other
     write folds into the preview's step, so cancelling the preview puts it back too.
   - **Arrangement recording:** no step opens; the write is made all the same.

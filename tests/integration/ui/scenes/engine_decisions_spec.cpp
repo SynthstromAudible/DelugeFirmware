@@ -180,6 +180,15 @@ describe engine_decisions_steps("the undo-step decision", $ {
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT)).to_equal(false);
 	});
 
+	it("opens no step while a song loads, and opens one again when the load ends", _ {
+		World w;
+		actionLogger.set_song_loading(true);
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT)).to_equal(false);
+		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
+		actionLogger.set_song_loading(false);
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT)).to_equal(true);
+	});
+
 	it("opens a step in any menu", _ {
 		World w;
 		(void)openUI(&shellHostUI);

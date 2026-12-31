@@ -273,7 +273,8 @@ struct Visit {
 	Visit& operator=(const Visit&) = delete;
 
 	/// @brief Another gesture's step: an instance of the visit's track at @p pos, in a step of a recording's kind,
-	///        the one kind besides the visit's own that opens a step while the visit is open.
+	///        the one kind besides the visit's own that opens a step while the visit is open. The type stands in for a
+	///        take's step: an edit of any other type would fold into the visit's step.
 	Error other_step(int32_t pos) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const TrackId on{on_track()->id().value_or(0)};

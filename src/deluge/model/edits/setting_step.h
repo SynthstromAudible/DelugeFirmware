@@ -48,8 +48,7 @@ void end_setting_run();
 /// run: a menu's turn, a knob's push, a range added.
 [[nodiscard]] StepOpening setting_step(uint64_t run);
 
-/// A learn's or unlearn's undo step: its own, never part of a run, wherever it was made (a pad's learn is the root
-/// view's, a knob's the menu's).
+/// A learn's or unlearn's undo step: its own, never part of a run.
 inline constexpr StepOpening kLearnStep{.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED};
 
 /// @brief Applies @p edit in @p ctx as the step @p step opens, or, with none, as no gesture's write (apply(ctx, edit)).
