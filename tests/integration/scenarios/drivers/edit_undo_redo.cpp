@@ -10207,7 +10207,12 @@ void inactiveRowBindsNothingTarget(Song* song) {
 			    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(&row, i), &row);
 			players::PendingNoteOnList pending{};
 			const uint32_t before = players::playerDemandBinds;
-			(void)clip->player().play_row(*ms, row, 0, pending);
+			{
+				// The row steps as the render steps it: on the render, with the render's own run held off
+				AudioExcludedSection section;
+				const deluge::memory::RenderBlock render;
+				(void)clip->player().play_row(*ms, row, 0, pending);
+			}
 			check(players::playerDemandBinds == before,
 			      "inactive-row-binds-nothing: a row of an inactive clip binds nothing");
 			return;
