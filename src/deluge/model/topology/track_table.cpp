@@ -61,6 +61,7 @@ std::atomic<uint32_t> g_agreed{0};
 std::atomic<uint32_t> g_mismatches{0};
 std::atomic<uint32_t> g_publishes{0};
 std::atomic<uint32_t> g_render_operation_ends{0};
+std::atomic<uint32_t> g_held_operations{0};
 #endif
 
 } // namespace
@@ -326,6 +327,10 @@ uint32_t render_operation_ends() noexcept {
 uint32_t tracks_direct_swaps() noexcept {
 	return g_publishes.load(std::memory_order_relaxed);
 }
+
+uint32_t held_record_operations() noexcept {
+	return g_held_operations.load(std::memory_order_relaxed);
+}
 #endif
 
 void retire_swapped_out_tracks() {
@@ -408,18 +413,26 @@ const TrackTable* tracks_table_of(const ::Song& song) noexcept {
 }
 
 #ifdef DELUGE_HOST
-RecordOperation::RecordOperation(::Song* song, const char* file, uint32_t line)
+RecordOperation::RecordOperation(::Song* song, RenderHold hold, const char* file, uint32_t line)
     : song_{song}, file_{file}, line_{line} {
-	begin();
+	begin(hold);
 }
 #else
-RecordOperation::RecordOperation(::Song* song) : song_{song} {
-	begin();
+RecordOperation::RecordOperation(::Song* song, RenderHold hold) : song_{song} {
+	begin(hold);
 }
 #endif
 
-void RecordOperation::begin() {
+void RecordOperation::begin(RenderHold hold) {
+	if (hold == RenderHold::Whole) {
+		section_.emplace();
+	}
 	const bool outermost = g_depth.fetch_add(1, std::memory_order_relaxed) == 0;
+#ifdef DELUGE_HOST
+	if (outermost && hold == RenderHold::Whole && !memory::onRenderTier()) {
+		g_held_operations.fetch_add(1, std::memory_order_relaxed);
+	}
+#endif
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 	// Timed inside the hold, so the span counts no render block run as it lifts
 	if (outermost && !memory::onRenderTier()) {

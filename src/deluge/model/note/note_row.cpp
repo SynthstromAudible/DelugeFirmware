@@ -2450,9 +2450,15 @@ bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backup
 		static_cast<void>(deluge::bridge::park_lanes(song, drum, clip, old.manager));
 	}
 	// The row's expression set is the row's, whatever its drum: it goes to the new box. The render plays it through
-	// its table's entry, not through the box, but reads the box's summaries: the move is held
+	// its table's entry, not through the box, but reads the box's summaries: the move is held. The old drum's player
+	// lets go of the old sets now, as their destruction made it: the row plays them no more
 	{
 		const AudioExcludedSection section;
+		for (int32_t i = 0; i < old.manager.getExpressionParamSetOffset(); i++) {
+			if (ParamCollection* set = old.manager.summaries[i].paramCollection) {
+				set->mark_gone();
+			}
+		}
 		ParamCollectionSummary* expression = old.manager.getExpressionParamSetSummary();
 		if (expression->paramCollection != nullptr) {
 			(*fresh)->manager.summaries[0] = *expression;

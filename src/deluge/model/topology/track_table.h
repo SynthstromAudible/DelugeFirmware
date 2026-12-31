@@ -160,7 +160,16 @@ void retire_swapped_out_tracks();
 [[nodiscard]] uint32_t render_operation_ends() noexcept;
 /// @brief Tables swapped straight into the published slot on the interaction tier (not taken with a batch).
 [[nodiscard]] uint32_t tracks_direct_swaps() noexcept;
+/// @brief Outermost record operations that held the render off while they lived (RenderHold::Whole).
+[[nodiscard]] uint32_t held_record_operations() noexcept;
 #endif
+
+/// Whether a record operation holds the render off while it lives.
+enum class RenderHold : uint8_t {
+	Whole, ///< held from its start to its end's publish: a write the render could meet half made
+	None,  ///< held by nothing of its own: a write the render meets only as published (a kit clip's row list, its
+	       ///< rows' records), whose engine writes hold narrowly; inside a held operation or section it is held
+};
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier
 ///        published_rows(); on the interaction tier the published table's when it is @p song's and its rows are the
@@ -200,19 +209,32 @@ public:
 	/// @param file The file that opens it, its span's site.
 	/// @param line The line that opens it.
 	explicit RecordOperation(::Song& song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
-	    : RecordOperation{&song, file, line} {}
+	    : RecordOperation{&song, RenderHold::Whole, file, line} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says.
+	/// @param song The song whose instances change.
+	/// @param hold Whether it holds the render off.
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	RecordOperation(::Song& song, RenderHold hold, const char* file = __builtin_FILE(),
+	                uint32_t line = __builtin_LINE())
+	    : RecordOperation{&song, hold, file, line} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
 	/// @param file The file that opens it, its span's site.
 	/// @param line The line that opens it.
-	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE());
+	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
+	    : RecordOperation{song, RenderHold::Whole, file, line} {}
 #else
 	/// @brief Begins a write to @p song's instances.
 	/// @param song The song whose instances change.
-	explicit RecordOperation(::Song& song) : RecordOperation{&song} {}
+	explicit RecordOperation(::Song& song) : RecordOperation{&song, RenderHold::Whole} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says.
+	/// @param song The song whose instances change.
+	/// @param hold Whether it holds the render off.
+	RecordOperation(::Song& song, RenderHold hold) : RecordOperation{&song, hold} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
-	explicit RecordOperation(::Song* song);
+	explicit RecordOperation(::Song* song) : RecordOperation{song, RenderHold::Whole} {}
 #endif
 	~RecordOperation();
 	RecordOperation(const RecordOperation&) = delete;
@@ -221,10 +243,16 @@ public:
 	RecordOperation& operator=(RecordOperation&&) = delete;
 
 private:
+#ifdef DELUGE_HOST
+	RecordOperation(::Song* song, RenderHold hold, const char* file, uint32_t line);
+#else
+	RecordOperation(::Song* song, RenderHold hold);
+#endif
 	/// Enters the operation; times it when it is the outermost one off the render.
-	void begin();
+	void begin(RenderHold hold);
 
-	AudioExcludedSection section_; ///< Released after the destructor's body has published.
+	/// The render held off for a RenderHold::Whole operation, released after the destructor's body has published.
+	std::optional<AudioExcludedSection> section_;
 	::Song* song_;
 #ifdef DELUGE_HOST
 	const char* file_; ///< The site the operation is timed under

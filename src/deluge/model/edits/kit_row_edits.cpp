@@ -18,6 +18,7 @@
 #include "model/edits/kit_row_edits.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/clip/clip_array.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -105,7 +106,9 @@ void move_kit_row(Context& ctx, ::Kit& kit, project::KitRowId id, int32_t to) {
 
 Error set_note_row_kit_row(Context& ctx, ::InstrumentClip& clip, project::NoteRowId row,
                            std::optional<project::KitRowId> kit_row) {
-	model::RecordOperation operation{ctx.song};
+	// The render meets the link as published, the row's drum through its next take: its end's reconcile holds only
+	// for the engine state it touches
+	model::RecordOperation operation{ctx.song, model::RenderHold::None};
 	for (NoteRow& note_row : clip.noteRows) {
 		if (note_row.row_id() == row && note_row.docNoteRow_ != nullptr) {
 			note_row.note_write(); // the link is the row's record: its step's pair undoes it
@@ -289,7 +292,7 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	const project::NoteRowId id = id_ ? *id_ : ctx.model.topology.mint_note_row();
-	model::RecordOperation operation{ctx.song};
+	model::RecordOperation operation{ctx.song, model::RenderHold::None}; // the render meets the row as published
 	NoteRow* row = writes::make_kit_clip_row(ctx.song, *clip, at_, id, kit_row_);
 	if (row == nullptr) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
@@ -315,7 +318,8 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 NoteRow* AddNoteRow::make_row(::Song& song, ::InstrumentClip& clip, int32_t at, project::NoteRowId id,
                               std::optional<project::KitRowId> kit_row) {
 	song.project.note_row_order(project::ClipId{clip.id()}, recorder());
-	model::RecordOperation operation{song};
+	// A kit clip's row list is one the render plays only as published (a take's source aside, whose edits hold)
+	model::RecordOperation operation{song, model::RenderHold::None};
 	NoteRow* row = clip.insertRowWithRoom(std::clamp<int32_t>(at, 0, static_cast<int32_t>(std::ssize(clip.noteRows))));
 	if (row == nullptr) {
 		return nullptr;
@@ -331,13 +335,18 @@ NoteRow* AddNoteRow::make_row(::Song& song, ::InstrumentClip& clip, int32_t at, 
 
 void RemoveNoteRow::take_row(::Song& song, ::InstrumentClip& clip, int32_t index) {
 	song.project.note_row_order(project::ClipId{clip.id()}, recorder());
-	model::RecordOperation operation{song};
+	model::RecordOperation operation{song, model::RenderHold::None}; // the render meets the row's going as published
 	NoteRow& row = clip.noteRows[index];
 	row.note_write(); // the record as it stands, its link too: the drum's release below clears the link
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row_stack = bridge::row_stack_of(memory, song, clip, row);
-	clip.player().stop_row(*row_stack, row);
-	clip.player().drop_row_sets(row); // the render plays nothing of the sets parked now, until its take drops the row
+	{
+		// Its note ends now, on its drum, as a deletion's own stop ends it; the render plays nothing of the sets
+		// parked below, until its take drops the row. Both write the row's player: held
+		const AudioExcludedSection section;
+		clip.player().stop_row(*row_stack, row);
+		clip.player().drop_row_sets(row);
+	}
 	row.setDrum(nullptr, static_cast<::Kit*>(clip.output), row_stack); // its params to the backup, under its drum
 	(void)clip.unbindNoteRowStructure(row);                            // its record erased
 	clip.noteRows.deleteNoteRowAtIndex(index);
@@ -353,8 +362,10 @@ std::expected<Inverse, Error> MoveNoteRow::apply(Context& ctx) {
 	}
 	const int32_t to = std::clamp<int32_t>(to_, 0, static_cast<int32_t>(std::ssize(clip->noteRows)) - 1);
 	ctx.model.note_row_order(clip_, recorder());
-	model::RecordOperation operation{ctx.song};
-	project::EditGuard guard; // the render never sees a row in two places
+	// The render plays the list only as published, the swaps reaching it with the republish below; a take's source,
+	// whose list it walks, holds for the whole move: it never sees a row in two places
+	model::RecordOperation operation{ctx.song, model::RenderHold::None};
+	const project::EditGuard guard{project::ModelEdit::RowList, clip->noteRows.edits_hold()};
 	for (int32_t at = *from; at != to; at += to > at ? 1 : -1) {
 		clip->noteRows.swapRows(at, at + (to > at ? 1 : -1));
 	}

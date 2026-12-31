@@ -2,6 +2,7 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -20,6 +21,7 @@
 #include "model/note/row_params.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_collection_summary.h"
 #include "playback/playback_handler.h"
@@ -711,6 +713,63 @@ describe kit_row_records("a kit clip's rows as records", ${
 		expect(in_a_step(f, back)).to_equal(Error::NONE);
 		expect(static_cast<const Drum*>(row.drum)).to_equal(static_cast<const Drum*>(played));
 		expect(deluge::model::retired_row_params() - retired).to_equal(1u);
+	});
+	it("holds nothing for a kit row added", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const uint32_t held = deluge::model::held_record_operations();
+		deluge::edits::AddNoteRow add{deluge::project::ClipId{f.clip->id()}, 1, std::nullopt,
+		                              std::nullopt, std::nullopt};
+		expect(in_a_step(f, add)).to_equal(Error::NONE);
+		expect(deluge::model::held_record_operations() - held).to_equal(0u);
+	});
+
+	it("holds nothing for a kit row removed", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const uint32_t held = deluge::model::held_record_operations();
+		deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{f.clip->id()}, *f.clip->noteRows[1].row_id()};
+		expect(in_a_step(f, remove)).to_equal(Error::NONE);
+		expect(deluge::model::held_record_operations() - held).to_equal(0u);
+	});
+
+	it("holds nothing for a kit row moved", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const uint32_t held = deluge::model::held_record_operations();
+		deluge::edits::MoveNoteRow move{deluge::project::ClipId{f.clip->id()}, *f.clip->noteRows[0].row_id(), 2};
+		expect(in_a_step(f, move)).to_equal(Error::NONE);
+		expect(deluge::model::held_record_operations() - held).to_equal(0u);
+	});
+
+	it("holds nothing for a kit row relinked", _ {
+		SoundDrum* played = nullptr;
+		SoundDrum* spare = nullptr;
+		spec::SongFixture f = sound_kit_with_spare(played, spare);
+		const History history;
+		const uint32_t held = deluge::model::held_record_operations();
+		deluge::edits::SetNoteRowKitRow relink{deluge::project::ClipId{f.clip->id()},
+		                                       *f.clip->getNoteRowForDrum(played)->row_id(),
+		                                       deluge::project::KitRowId{*spare->id()}};
+		expect(in_a_step(f, relink)).to_equal(Error::NONE);
+		expect(deluge::model::held_record_operations() - held).to_equal(0u);
+	});
+
+	it("holds for an unheld operation inside a held one", _ {
+		spec::SongFixture f = kit_of_three();
+		const deluge::model::RecordOperation outer{*f.song};
+		const deluge::model::RecordOperation inner{*f.song, deluge::model::RenderHold::None};
+		expect(deluge_audio_excluded_depth()).to_equal(1);
+	});
+
+	it("stages the table for the batch at an unheld end", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const uint32_t swaps = deluge::model::tracks_direct_swaps();
+		deluge::edits::AddNoteRow add{deluge::project::ClipId{f.clip->id()}, 0, std::nullopt,
+		                              std::nullopt, std::nullopt};
+		expect(in_a_step(f, add)).to_equal(Error::NONE);
+		expect(deluge::model::tracks_direct_swaps() - swaps).to_equal(0u);
 	});
 });
 // clang-format on
