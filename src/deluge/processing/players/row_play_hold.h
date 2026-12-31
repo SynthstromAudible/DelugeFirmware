@@ -25,15 +25,19 @@ import std.compat;
 
 namespace deluge::players {
 
-/// @brief [task] The render held off for the scope where the caller is off it and not already holding it: a row's play
-///        state is the render's, and a claim of its player unheld goes nowhere (ClipPlayer::claim()), leaving the
-///        write to a scratch. Nothing is allocated under the hold, and its span is timed as "row-player hold". Inside
-///        a hold already open (an outer RowPlayHold or section), and on the render, it opens nothing: the outermost
-///        hold is the one timed.
+/// @brief [task] The render held off for the scope where the caller is off it: a row's play state is the render's, and
+///        a claim of its player unheld goes nowhere (ClipPlayer::claim()), leaving the write to a scratch. Nothing is
+///        allocated in the scope. Where the caller holds no section yet, it takes one and times its span as
+///        "row-player hold"; inside one already open (an outer RowPlayHold, a MoveSection, a bare section), it takes
+///        no second and times no span of its own. On the render it does nothing.
 class RowPlayHold {
 public:
 	RowPlayHold() {
-		if (!memory::onRenderTier() && deluge_audio_excluded_depth() == 0) {
+		if (memory::onRenderTier()) {
+			return;
+		}
+		no_allocation_.emplace();
+		if (deluge_audio_excluded_depth() == 0) {
 			held_.emplace();
 		}
 	}
@@ -44,9 +48,10 @@ private:
 	/// Ended in reverse: the span, then the render runs again.
 	struct Held {
 		AudioExcludedSection section;
-		memory::NoAllocationScope no_allocation;
 		playback::MaskedSpan span{"row-player hold"};
 	};
+	/// A depth, so nested scopes are safe: ends last.
+	std::optional<memory::NoAllocationScope> no_allocation_;
 	std::optional<Held> held_;
 };
 

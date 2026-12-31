@@ -435,10 +435,37 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		expect(launch_wants_recording(f)).to_equal(std::tuple{false, 0u});
 	});
 
-	it("answers a launch on the render that an empty clip begins a recording, reading no row record", _ {
+	it("answers a launch on the render that a clip whose rows hold no notes begins a recording, reading no record", _ {
 		spec::SongFixture f = spec::make_midi_song();
+		static_cast<void>(row_of(f, *f.clip, 60)); // a row, with no notes
 		settled(f);
 		expect(launch_wants_recording(f)).to_equal(std::tuple{true, 0u});
+	});
+
+	it("answers on the render that a melodic clip whose rows it has not taken plays no notes, reaching no row list", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 24); // not settled: the render has taken no table of the clip's rows
+		const bool untaken = f.clip->played_rows.load(std::memory_order_relaxed) == nullptr;
+		const uint32_t faults = deluge::render_row_list_read_faults();
+		bool any = true;
+		{
+			const AudioExcludedSection section;
+			const deluge::memory::RenderBlock render;
+			const deluge::RowListOffLimits off_limits; // the render walks no melodic clip's row list
+			any = f.clip->player().plays_any_notes();
+		}
+		expect(std::tuple{untaken, any, deluge::render_row_list_read_faults() - faults})
+		    .to_equal(std::tuple{true, false, 0u});
+	});
+
+	it("allocates nothing under a row-player hold inside an outer section", _ {
+		bool no_allocation = false;
+		{
+			const AudioExcludedSection outer;
+			const deluge::players::RowPlayHold hold;
+			no_allocation = deluge::memory::inNoAllocationScope();
+		}
+		expect(no_allocation).to_equal(true);
 	});
 
 	it("late-starts a note placed under the play position, its row sounding it, with CatchNotes on", ${

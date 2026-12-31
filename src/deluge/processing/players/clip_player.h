@@ -167,7 +167,8 @@ public:
 	/// @return @p row's play position now, between ticks.
 	[[nodiscard]] uint32_t live_pos(const ModelStackWithNoteRow& stack, NoteRow& row);
 	/// @return Whether a row the tier reading plays holds a note: on the render its published rows as it plays them
-	///         (a row made since the table it took, none), off it the model's.
+	///         (a row made since the table it took, none; none before it takes one, for a clip whose rows it does not
+	///         walk), off it the model's.
 	[[nodiscard]] bool plays_any_notes() const noexcept;
 
 private:

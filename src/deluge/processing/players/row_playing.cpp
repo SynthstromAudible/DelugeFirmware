@@ -1107,7 +1107,8 @@ uint32_t ClipPlayer::live_pos(const PlayedRow& row, bool playing_reversed) const
 }
 
 bool ClipPlayer::plays_any_notes() const noexcept {
-	if (plays_published(*this)) {
+	// The render plays a clip whose rows it does not walk from its players' records alone, none before it takes a table
+	if (memory::onRenderTier() && !render_walks_rows(clip_)) {
 		return std::ranges::any_of(rows_, [](const RowPlayer& player) {
 			return !player.pending && player.record != nullptr && !player.record->notes.empty();
 		});
