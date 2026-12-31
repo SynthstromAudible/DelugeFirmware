@@ -236,6 +236,9 @@ public:
 	///        stops here, and its length is quantized and its instance ended there by land_arrangement_end(), at once
 	///        off the render, at the drain on it (the render writes no record).
 	void endAnyArrangementRecording(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
+	/// @brief [render] endAnyArrangementRecording() as the arrangement's tick runs it: the end is noted for the drain,
+	///        which lands it; nothing of the landing is in the render's calls.
+	void endAnyArrangementRecordingRendered(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
 	/// @brief [interaction] The arrangement take of @p take, ended at @p end_pos (and @p time_remainder past its tick):
 	///        its length quantized to the arranger's zoom, held off the next instance, and its open instance ended
 	///        there, with no undo (the take's step records its instance's final length).
@@ -296,6 +299,9 @@ public:
 
 	// Arrangement stuff
 	Error possiblyBeginArrangementRecording(Song* song, int32_t newPos);
+	/// @brief [render] possiblyBeginArrangementRecording() as the render runs it (a count-in's end): the take's copy
+	///        is the one the last job armed, and its clip waits for the next commit; the render never frees the clip.
+	Error possiblyBeginArrangementRecordingRendered(Song* song, int32_t newPos);
 	void endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
 	bool recordingInArrangement;
 
@@ -339,6 +345,12 @@ protected:
 	SampleRecorder* recorder{nullptr};
 
 private:
+	/// The body of possiblyBeginArrangementRecording(): @p kRendered for the render's form.
+	template <bool kRendered>
+	Error beginArrangementRecordingOn(Song* song, int32_t newPos);
+	/// What both forms of endAnyArrangementRecording() do first: the take stops here.
+	/// @return The take's clip, to land or note; null when there is nothing of the take's to land.
+	Clip* stopArrangementTake(Song* song);
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
 	deluge::project::Song* model_{nullptr};

@@ -49,7 +49,7 @@ namespace {
 /// Work on interaction-owned state the render asks the interaction tier to do.
 struct RenderRequest {
 	/// NOTHING: host only, a filler the harness floods the queue with.
-	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, MIDI_TRANSPOSE, NOTHING };
+	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, MIDI_TRANSPOSE, SECTION_RESTART, NOTHING };
 	Kind kind = Kind::SONG_SWAPPED_OUT;
 	/// Made on the render, so applied after other interaction work may have run since: changes only what still names
 	/// the objects the request names. Made on the interaction tier, it is applied at the swap itself.
@@ -58,6 +58,7 @@ struct RenderRequest {
 	/// the swap falls among the others; the outgoing song travels in g_pendingSwap.
 	Song* song = nullptr;
 	/// MIDI_TRANSPOSE: whether it was a note-on, and the note (`song` is the song it was received for).
+	/// SECTION_RESTART: the section, in `note` (`song` is the song it was armed in).
 	bool on = false;
 	int32_t note = 0;
 };
@@ -188,6 +189,12 @@ void applyRequest(RenderRequest const& request) {
 			MIDITranspose::doTranspose(request.on, request.note);
 		}
 		break;
+	case RenderRequest::Kind::SECTION_RESTART:
+		// Armed in the song then current: a swap since leaves nothing to restart
+		if (request.song == currentSong) {
+			session.restartPlaybackOnSection(static_cast<uint8_t>(request.note));
+		}
+		break;
 	case RenderRequest::Kind::NOTHING:
 		break;
 	}
@@ -242,8 +249,22 @@ void songSwappedOut(Song* outgoing, Song* incoming, std::optional<SwapTempo> tem
 	request({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing});
 }
 
+void songSwappedOutRendered(Song* outgoing, Song* incoming, std::optional<SwapTempo> tempo) {
+	g_pendingSwap.incoming = incoming;
+	g_pendingSwap.tempo = tempo;
+	postRequest({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing});
+}
+
 void launchRepeatCounted() {
 	request({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
+}
+
+void launchRepeatCountedRendered() {
+	postRequest({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
+}
+
+void sectionRestartWantedRendered(uint8_t section) {
+	postRequest({.kind = RenderRequest::Kind::SECTION_RESTART, .song = currentSong, .note = section});
 }
 
 void postMidiTranspose(bool on, int32_t note) {

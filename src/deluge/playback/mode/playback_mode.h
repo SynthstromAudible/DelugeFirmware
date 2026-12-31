@@ -38,6 +38,11 @@ public:
 	virtual bool endPlayback() = 0;   // Returns whether to do an instant song swap
 	virtual void doTickForward(int32_t posIncrement) = 0;
 	virtual void resetPlayPos(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) = 0;
+	/// @brief [render] resetPlayPos() as the render runs it (a count-in's end, an armed launch's song swap): what only
+	///        the interaction tier may do -- hand a take's clip to the model, record its undo, free a clip -- is left
+	///        to the next commit. The render calls this, never resetPlayPos(), so the placement walk's dispatch roots
+	///        (tools/placement_roots.toml) name this one.
+	virtual void resetPlayPosRendered(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) = 0;
 	virtual void resyncToSongTicks(Song* song) = 0;
 	virtual void reversionDone() = 0; // This is only to be called if playbackHandler.isEitherClockActive()
 	virtual bool isOutputAvailable(Output* output) = 0;

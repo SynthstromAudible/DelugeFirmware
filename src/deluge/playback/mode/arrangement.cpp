@@ -151,7 +151,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 
 					// If it starts right now...
 					if (!ticksTilStart) {
-						output->endAnyArrangementRecording(currentSong, lastProcessedPos, 0);
+						output->endAnyArrangementRecordingRendered(currentSong, lastProcessedPos, 0);
 						goto notRecording;
 					}
 
@@ -322,7 +322,7 @@ justDoArp:
 			deluge::recording::endRecordingSoon();
 		}
 
-		playbackHandler.endPlayback();
+		playbackHandler.endPlaybackRendered();
 	}
 
 	// Make sure we come back at right time for any song-level param automation. Must only do these after checking above
@@ -339,7 +339,15 @@ void Arrangement::resetPlayPos(int32_t newPos, bool doingComplete, int32_t butto
 		deluge::playback::MoveSection section{"Arrangement::moveToPos"};
 		moveToPos(newPos, doingComplete);
 	}
-	afterMoveToPos(newPos, doingComplete, buttonPressLatency);
+	afterMoveToPos<false>(newPos, doingComplete, buttonPressLatency);
+}
+
+void Arrangement::resetPlayPosRendered(int32_t newPos, bool doingComplete, int32_t buttonPressLatency) {
+	{
+		deluge::playback::MoveSection section{"Arrangement::moveToPos"};
+		moveToPos(newPos, doingComplete);
+	}
+	afterMoveToPos<true>(newPos, doingComplete, buttonPressLatency);
 }
 
 /// @return The instance of @p output playing at @p pos, or nullopt.
@@ -381,6 +389,7 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 	});
 }
 
+template <bool kRendered>
 void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unused]] int32_t buttonPressLatency) {
 	if (!doingComplete || playbackHandler.recording == RecordingMode::OFF) {
 		return;
@@ -394,7 +403,13 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 			continue;
 		}
 		// The take's instance reaches the store at the next commit, which tells the arranger where it went in
-		Error error = output->possiblyBeginArrangementRecording(currentSong, newPos);
+		Error error;
+		if constexpr (kRendered) {
+			error = output->possiblyBeginArrangementRecordingRendered(currentSong, newPos);
+		}
+		else {
+			error = output->possiblyBeginArrangementRecording(currentSong, newPos);
+		}
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error);
 		}

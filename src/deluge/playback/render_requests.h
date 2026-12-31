@@ -54,10 +54,21 @@ struct SwapTempo {
 /// @param tempo the tempo the swap kept playing; none when the swap played the incoming song's own
 void songSwappedOut(Song* outgoing, Song* incoming = nullptr, std::optional<SwapTempo> tempo = std::nullopt);
 
+/// @brief [render] songSwappedOut() as the render calls it: posted, so the placement walk reaches none of the
+///        interaction tier's side (PlaybackHandler::doSongSwapRendered()).
+void songSwappedOutRendered(Song* outgoing, Song* incoming, std::optional<SwapTempo> tempo);
+
 /// @brief [render] or [interaction] A repeat of the armed launch has passed and more remain: show how many
 ///        (Session::showLaunchRepeatsRemaining()) -- at once on the interaction tier, by request on the render.
 void launchRepeatCounted();
 
+/// @brief [render] launchRepeatCounted() as the launch tick calls it: posted (Session::considerLaunchEvent()).
+void launchRepeatCountedRendered();
+
+/// @brief [render] The launch tick armed @p section next, with nothing to sync to: playback restarts on it
+///        (Session::restartPlaybackOnSection()), done by the interaction tier before its next job, so a job later than
+///        the tick that found it. Ends and sets up playback, which the render never runs.
+void sectionRestartWantedRendered(uint8_t section);
 /// @brief [render] A MIDI transpose arrived on the render: post it, to be applied (MIDITranspose::doTranspose) at the
 ///        interaction tier's next request run. A transpose moves notes and records undo, which allocates, so it never
 ///        runs on the render; its amount is worked out from the key when it is applied, after any transposes before it.

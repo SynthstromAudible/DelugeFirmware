@@ -43,6 +43,12 @@ public:
 
 	void armAllClipsToStop(int32_t afterNumRepeats);
 	void armNextSection(int32_t oldSection, int32_t numRepetitions = -1);
+	/// @brief [render] armNextSection() as a launch calls it: a section with nothing to sync to, which would restart
+	///        playback, is posted to the interaction tier (deluge::playback::sectionRestartWantedRendered()).
+	void armNextSectionRendered(int32_t oldSection, int32_t numRepetitions = -1);
+	/// @brief [interaction] Restart playback on @p section, the render's armed next section, which had nothing to sync
+	///        to: what the launch tick posted. Does nothing once the session no longer plays on its own clock.
+	void restartPlaybackOnSection(uint8_t section);
 	void doLaunch(bool isFillLaunch);
 	void scheduleLaunchTiming(int64_t atTickCount, int32_t numRepeatsUntil, int32_t armedLaunchLengthForOneRepeat);
 	int32_t getNumSixteenthNotesRemainingTilLaunch();
@@ -93,6 +99,8 @@ public:
 	void cancelAllArming();
 	void armClipLowLevel(Clip* loopableToArm, ArmState armState, bool mustUnarmOtherClipsWithSameOutput = true);
 	int32_t userWantsToArmNextSection(int32_t numRepetitions = -1);
+	/// @brief [render] userWantsToArmNextSection() as the launch tick calls it, through armNextSectionRendered().
+	int32_t userWantsToArmNextSectionRendered(int32_t numRepetitions = -1);
 	int32_t getCurrentSection();
 	bool areAnyClipsArmed();
 	void unsoloClip(Clip* clip);
@@ -104,14 +112,19 @@ public:
 	// PlaybackMode implementation
 	void setupPlayback() override;
 	bool endPlayback() override; // Returns whether to do an instant song swap
+	/// @brief [render] endPlayback() as a launch event's switch to the arrangement runs it: a pending overdub it drops
+	///        is only disarmed and noted, for the next commit to remove.
+	bool endPlaybackRendered();
 	void doTickForward(int32_t posIncrement) override;
 	void resetPlayPos(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) override;
+	void resetPlayPosRendered(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) override;
 	/// @brief [render] or [interaction] The moves of resetPlayPos(): every playing clip's and lane's position, the
 	///        clips' resumes, their outputs' active clips. Nothing that allocates or logs undo.
 	void moveToPos(int32_t newPos, bool doingComplete);
 	/// @brief [render] or [interaction] What resetPlayPos() does once the clips are positioned: a start from 0 gives
 	///        each playing clip its chance to begin linear recording (then sets its output's active clip), and launch
-	///        timing follows what armed.
+	///        timing follows what armed. @p kRendered for resetPlayPosRendered()'s.
+	template <bool kRendered>
 	void afterMoveToPos(int32_t newPos, bool doingComplete, int32_t buttonPressLatency);
 	void resyncToSongTicks(Song* song) override;
 	void reversionDone() override;
@@ -142,6 +155,27 @@ public:
 	bool switchToArrangementAtLaunchEvent{};
 
 private:
+	/// The bodies of endPlayback() and giveClipOpportunityToBeginLinearRecording(): @p kRendered for the render's
+	/// forms, which record no take (the next commit does).
+	template <bool kRendered>
+	bool endPlaybackOn();
+	template <bool kRendered>
+	bool giveClipOpportunityOn(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency);
+	/// The bodies of the section-arming chain (userWantsToArmNextSection(), armNextSection(),
+	/// userWantsToArmClipsToStartOrSolo(), armClipsToStartOrSoloWithQuantization()): @p kRendered for the render's
+	/// forms, which arm sections only (no clip, so no late start) and post a restart of playback instead of running it.
+	template <bool kRendered>
+	int32_t userWantsToArmNextSectionOn(int32_t numRepetitions);
+	template <bool kRendered>
+	void armNextSectionOn(int32_t oldSection, int32_t numRepetitions);
+	template <bool kRendered>
+	void armClipsToStartOrSoloOn(uint8_t section, Clip* clip, bool stopAllOtherClips, bool forceLateStart,
+	                             bool allowLateStart, int32_t newNumRepeatsTilLaunch, bool allowSubdividedQuantization,
+	                             ArmState armState);
+	template <bool kRendered>
+	void armWithQuantizationOn(uint32_t pos, uint32_t quantization, uint8_t section, bool stopAllOtherClips, Clip* clip,
+	                           bool forceLateStart, bool allowLateStart, int32_t newNumRepeatsTilLaunch,
+	                           ArmState armState, int64_t posReadAtTick);
 	void armClipToStopAction(Clip* clip);
 	void cancelArmingForClip(Clip* clip, int32_t* clipIndex);
 	void armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t section, bool stopAllOtherClips);

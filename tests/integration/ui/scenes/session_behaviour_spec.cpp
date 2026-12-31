@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+#include "playback/playback_handler.h"
+#include "playback/render_requests.h"
 #include "support/session_song.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -190,6 +192,38 @@ describe session_section_pads("scenes/session the section pads launch sections a
 			expect(p.armed(i)).to_be_false();
 		}
 		expect(p.ui_over_session()).to_be_false();
+	});
+});
+describe session_section_restart("scenes/session the launch tick's section restart, posted to the interaction tier", $ {
+	it("restarts playback on the posted section when the interaction tier takes the request: its clips play", _ {
+		Play p{ss::SongKind::EightClips, true};
+		deluge::playback::sectionRestartWantedRendered(2);
+		deluge::playback::applyRenderRequests();
+		std::vector<bool> sectionPlays;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			if (p.section(i) == 2) {
+				sectionPlays.push_back(p.active(i));
+			}
+		}
+		expect(sectionPlays).to_equal(std::vector<bool>(sectionPlays.size(), true));
+		expect(playbackHandler.isInternalClockActive()).to_be_true();
+	});
+
+	it("does nothing once the song stopped before the request ran", _ {
+		Play p{ss::SongKind::EightClips, true};
+		std::vector<bool> was;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			was.push_back(p.active(i));
+		}
+		playbackHandler.endPlayback();
+		deluge::playback::sectionRestartWantedRendered(2);
+		deluge::playback::applyRenderRequests();
+		std::vector<bool> now;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			now.push_back(p.active(i));
+		}
+		expect(now).to_equal(was);
+		expect(playbackHandler.isEitherClockActive()).to_be_false();
 	});
 });
 // clang-format on

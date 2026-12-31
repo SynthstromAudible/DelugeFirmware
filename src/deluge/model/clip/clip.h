@@ -209,6 +209,10 @@ public:
 		setSection(255);
 		activeIfNoSolo = false;
 	}
+	/// @brief [render] A clip the render just made, an arrangement take's: in no section and @p length long. Its record
+	///        is the clip's own until the next commit hands it to the model, so no step notes the write (write_fields()
+	///        would, on the interaction tier).
+	void make_render_take(int32_t length);
 	/// @brief Whether the clip launches or stops at the next launch point. Written through `setArmState`, which tells
 	///        the UI: the arm flash runs while any clip is armed.
 	ArmState armState;

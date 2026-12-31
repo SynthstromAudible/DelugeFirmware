@@ -36,11 +36,13 @@ app_roots = [
 # Virtuals the render calls on an object built elsewhere, which no direct branch or loaded vtable leads the walk to:
 # every vtable entry naming one is a hot root (matched by name, so an unrelated class's method of that name only adds
 # roots). The playback modes' tick: PlaybackHandler::actionSwungTick calls them through currentPlaybackMode, from the
-# audio engine's tick. Skipped in a DSP bench image (check_placement.py --bench-image), which links no playback mode.
+# audio engine's tick. The render resets a mode's play position by resetPlayPosRendered(), its render form: the
+# interaction tier's resetPlayPos() is no root. Skipped in a DSP bench image (check_placement.py --bench-image), which
+# links no playback mode.
 dispatch = [
   '::considerLaunchEvent\(',
   '::doTickForward\(',
-  '::resetPlayPos\(',
+  '::resetPlayPosRendered\(',
 ]
 
 [frame]
