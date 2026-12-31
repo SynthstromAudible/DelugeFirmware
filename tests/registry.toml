@@ -2685,7 +2685,7 @@ run = ["python3", "-m", "unittest", "test_save_digest"]
 name = "corpus-harness-exit-selftest"
 template = "unittest"
 path = "tests/integration/corpus"
-gates = "a corpus run fails on the harness's own exit checks: a render read of the model, a value the records would play otherwise than the engine"
+gates = "a corpus run fails on the harness's own exit checks, which its DRV-EXIT does not carry, and a corpus runner tells a skip from them"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_harness_exit"]
 

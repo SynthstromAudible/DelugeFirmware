@@ -11,10 +11,10 @@ runs this.
 
   DELUGE_SONG_CORPUS=/path/to/SONGS python3 tests/integration/corpus/clip_clone_run.py
 
-Per-song exit codes from the driver: 0=all clone assertions passed, 3=skip (no instrument clip with notes),
-1=song didn't load (skip — loader limitation, not a clone defect), 4=assertion failed. A run that ends the
-harness before printing LOADED is a load-path defect, not a clone one, and is counted as a load skip.
-This runner FAILS only on rc==4 or an end AFTER the load (a real clone regression).
+Per-song exit codes from the driver: 0=all clone assertions passed, 3=skip (no instrument clip with notes) where the
+run printed its SKIP line (else a harness audit failed it, also 3), 1=song didn't load (skip — loader limitation, not
+a clone defect), 4=assertion failed. A run that ends the harness before printing LOADED is a load-path defect, not a
+clone one, and is counted as a load skip. This runner FAILS on any other end AFTER the load (a real regression).
 
 Gate clip-clone-roundtrip:
     InstrumentClip::clone() of a loaded corpus song's clip must be a distinct, deep-independent copy with the source's
@@ -29,6 +29,21 @@ import os
 import sys
 
 import driver
+
+# The driver's line for a song it skips (exit 3, which a failed harness audit also leaves).
+SKIP_NOCLIP_LINE = "SKIP: no instrument clip with notes"
+
+
+def outcome(r: driver.Result) -> str:
+    """What one song's run @p r counts as: "cloned", "skip_noclip", "skip_load" or "regress"."""
+    if r.returncode == 0:
+        return "cloned"
+    if r.returncode == 3 and SKIP_NOCLIP_LINE in r.stderr:
+        return "skip_noclip"
+    # LOADED is printed after a load, before any clone
+    if r.returncode == 1 or "LOADED" not in r.stdout:
+        return "skip_load"
+    return "regress"  # failed or ended AFTER load
 
 
 def main(argv=None):
@@ -57,16 +72,14 @@ def main(argv=None):
         direct=True,
     )
     for song, r in zip(songs, results):
-        loaded = (
-            "LOADED" in r.stdout
-        )  # printed after a successful load, before any clone
-        if r.returncode == 0:
+        kind = outcome(r)
+        if kind == "cloned":
             cloned += 1
-        elif r.returncode == 3:
+        elif kind == "skip_noclip":
             skip_noclip += 1
-        elif r.returncode == 1 or not loaded:
+        elif kind == "skip_load":
             skip_load += 1
-        else:  # failed or ended AFTER load -> a real clone-path regression
+        else:
             regressions += 1
             print(f"REGRESS rc={r.returncode} {os.path.basename(song)}")
             print(r.stdout.strip())

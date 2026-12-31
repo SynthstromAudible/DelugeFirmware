@@ -41,13 +41,18 @@ RENDER_MODEL_READ = re.compile(r"^RENDER-MODEL-READ n=(\d+)$", re.MULTILINE)
 PLAYS_MISMATCH = re.compile(
     r"^PLAYS-RECORD-AUDIT \S+ mismatch=([1-9]\d*)", re.MULTILINE
 )
+# A row's player written or read off the render with the render live (processing/players/row_player.h): printed only
+# when there was one
+ROW_PLAY_UNHELD = re.compile(r"^ROW-PLAY-UNHELD writes=\d+ reads=\d+$", re.MULTILINE)
 
 
 def harness_exit(stdout: str, code: int) -> int:
     """@p code, a run's DRV-EXIT, as the harness's own exit checks leave it: 3 where an otherwise passing run reported
-    a render read of the model or a value its records would play otherwise than the engine."""
+    a render read of the model, a value its records would play otherwise than the engine, or a row's player written or
+    read with the render live."""
     model_reads = any(int(n) > 0 for n in RENDER_MODEL_READ.findall(stdout))
-    if code == 0 and (model_reads or PLAYS_MISMATCH.search(stdout)):
+    audit_failed = PLAYS_MISMATCH.search(stdout) or ROW_PLAY_UNHELD.search(stdout)
+    if code == 0 and (model_reads or audit_failed):
         return 3
     return code
 
@@ -170,9 +175,11 @@ def run(
             return Result(-1, "", "TIMEOUT")
         found = EXIT.findall(proc.stdout)
         # The harness's own exit checks (the render reached a lane or store in the model; the records would play a
-        # value otherwise than the engine): the driver's code does not carry them, so the run fails on them here.
+        # value otherwise than the engine; a row's player was reached unheld): the driver's code does not carry them,
+        # so the run fails on them here.
         model_reads = RENDER_MODEL_READ.findall(proc.stdout)
         plays_mismatches = PLAYS_MISMATCH.findall(proc.stdout)
+        row_play_unheld = ROW_PLAY_UNHELD.findall(proc.stdout)
         if found:
             found.append(str(harness_exit(proc.stdout, int(found[-1]))))
         if direct:
@@ -197,6 +204,7 @@ def run(
             err += "".join(
                 f"\nPLAYS-RECORD-AUDIT mismatch={n}" for n in plays_mismatches
             )
+        err += "".join(f"\n{line}" for line in row_play_unheld)
         return Result(int(found[-1]), read(out_path), err)
 
 
