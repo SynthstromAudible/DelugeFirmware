@@ -47,16 +47,12 @@ public:
 	/// @brief Repaint every pad of the shell's, and the root view's under the menu (which the legacy UI draws) when
 	///        it is a timeline view.
 	void note_tails_changed() override;
-	/// @brief A popup that stays until a mod button's release cancels it (`display->popupText`).
 	/// @brief Ask the popup for its next frame (`ParamPopupScene::owe_frame`), for a show no `Result` carries.
 	void owe_frame() { popup_.owe_frame(); }
+	/// @brief A popup that stays until a mod button's release cancels it (`display->popupText`).
 	void popup_text(std::string_view text) override;
-	void notice_text(std::string_view text) override;
-	/// @brief A `Notification` notice, which the shell shows as its title-and-value popup.
-	void notification(std::string_view title, std::string_view value) override;
-	/// @brief Nothing: the frame redeclares both indicators from the records.
+	/// @brief A localised popup, as an action the frame shows on the main surface.
 	void popup(deluge::ui::l10n::TextId string) override;
-	void cancel_popup() override;
 	/// @}
 
 	/// @brief The actions the gestures since the last call owe, and forget them.

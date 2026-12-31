@@ -970,13 +970,13 @@ files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**
 pattern = '^(gui/|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"
 
-# The strings the UI shows are the UI's alone: src/ui, the legacy UI's glue under ports/, and hid/. A lower layer raises an
+# The strings the UI shows are the UI's alone: src/ui and the legacy UI's glue under ports/. A lower layer raises an
 # outcome or a code, or names a domain value, and the UI picks the words. An import of deluge.ui.l10n or one of its
 # partitions counts as an include of the file that declares it; the generated id module (deluge.ui.l10n.id), which
 # no scanned root declares, is scripts/check_layer_rules.py's `below-ui-no-l10n-import`.
 [[rule]]
 name = "below-ui-no-l10n"
 files = ["src/**"]
-exclude = ["src/ui/**", "src/deluge/ports/**", "src/deluge/hid/**"]
+exclude = ["src/ui/**", "src/deluge/ports/**"]
 pattern = '^ui/l10n/'
 reason = "nothing below the UI includes or imports ui/l10n: the lower layers report, the UI words it"

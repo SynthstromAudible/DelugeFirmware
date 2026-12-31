@@ -20,8 +20,7 @@
 ///   * **7SEG.** Legacy's function has no "7SEG/OLED split".
 ///     `Display::displayNotification` (`origin/main:src/deluge/hid/display/display.h`) is pure virtual
 ///     with exactly one override, `OLED::displayNotification` (`origin/main:src/deluge/hid/display/oled.cpp`) --
-///     `hid/display/` has no 7SEG display (only a `seven_segment_tombstone.cpp`, and nothing
-///     else there answers to the name), so `displayModEncoderValuePopup` has no 7SEG arm to drop.
+///     nothing there answers to 7SEG, so `displayModEncoderValuePopup` has no 7SEG arm to drop.
 ///
 /// @par The arbitration ("juggling ball") system
 ///

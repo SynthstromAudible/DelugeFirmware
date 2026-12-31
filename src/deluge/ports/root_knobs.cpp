@@ -29,7 +29,6 @@
 
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
 #include "ports/automation_view.h"
 #include "ports/host_ports.h"
 #include "ports/performance_root.h"
@@ -41,7 +40,6 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/profile.h"
-#include "util/notify.h"
 
 import std.compat;
 
@@ -105,22 +103,6 @@ public:
 			deluge::ports::view::redraw_grid(true, false);
 		}
 	}
-
-	/// @brief A mod button's popup, or a push's with its button held (main's
-	/// `ModControllableAudio::displayFilterSettings`
-	///        and its siblings): up until the release cancels it.
-	void popup_text(std::string_view text) override { (void)deluge::base::notify::notice_popup(text, 0, true); }
-	/// @brief A push's setting change (`Sound::modEncoderButtonAction`'s `deluge::base::notify::notice`).
-	void notice_text(std::string_view text) override { deluge::base::notify::notice_text(text); }
-	/// @brief The song compressor's setting (main's `GlobalEffectable::modEncoderActionForNonExistentParam`).
-	void notification(std::string_view title, std::string_view value) override {
-		deluge::base::notify::notice_notification(title, value);
-	}
-	void popup(deluge::ui::l10n::TextId string) override {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(string));
-	}
-	/// @brief The release's cancel: whatever the one slot holds.
-	void cancel_popup() override { deluge::base::notify::notice_cancel_popup(); }
 };
 
 /// The one presentation the root views show through.
