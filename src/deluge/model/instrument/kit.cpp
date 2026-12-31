@@ -50,6 +50,7 @@
 #include "model/model_stack.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -68,9 +69,12 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/lane_write_scope.h"
@@ -622,6 +626,27 @@ void Kit::rederive_arp() {
 	if (clip == nullptr || settings == nullptr) {
 		return;
 	}
+	if (clip->player().plays_published()) {
+		// The rows as the render plays them: a code is its row's slot in the clip's player
+		deluge::players::ClipPlayer& player = clip->player();
+		const auto slot_lane = [&player](int32_t code) -> std::optional<deluge::project::KitRowId> {
+			const deluge::players::RowPlayer* row = player.slot_player(code);
+			return row != nullptr && row->drum != nullptr ? row->drum->lane() : std::nullopt;
+		};
+		// A lane no row player plays yet (a row made since the taken table, or a drum new since its track table) is
+		// unplaced, not gone: the interaction tier, which knows the clip's rows, ends a note whose row went
+		// (rederive_arp_after_rows())
+		const auto slot_of_lane = [&player](deluge::project::KitRowId lane) -> int32_t {
+			for (const deluge::players::RowPlayer& row : player.row_players()) {
+				if (!row.pending && row.record != nullptr && row.drum != nullptr && row.drum->lane() == lane) {
+					return player.slot_of(row);
+				}
+			}
+			return ArpeggiatorForKit::kUnplaced;
+		};
+		(void)arpeggiator.rederive(settings, slot_lane, slot_of_lane);
+		return;
+	}
 	const auto lane_at = [clip](int32_t code) -> std::optional<deluge::project::KitRowId> {
 		const NoteRow* row = code >= 0 && code < std::ssize(clip->noteRows) ? &clip->noteRows[code] : nullptr;
 		return row != nullptr && row->drum != nullptr ? row->drum->lane() : std::nullopt;
@@ -638,6 +663,14 @@ void Kit::rederive_arp() {
 	(void)arpeggiator.rederive(settings, lane_at, place_of);
 }
 
+void Kit::rederive_arp_after_rows(const InstrumentClip& clip) {
+	if (activeClip != &clip || getArpSettings() == nullptr) {
+		return;
+	}
+	const AudioExcludedSection held; // the render steps the arpeggiator
+	rederive_arp();
+}
+
 void Kit::removeDrum(Drum* drum) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum leaving it
@@ -650,6 +683,9 @@ void Kit::removeDrum(Drum* drum) {
 			std::erase_if(rows.rows, [&](const deluge::project::KitRow& r) { return r.id == row; });
 		}
 		deluge::model::reconcile_kit(*currentSong, *this);
+		if (activeClip != nullptr) {
+			rederive_arp_after_rows(*static_cast<InstrumentClip*>(activeClip)); // a held note of the drum's ends
+		}
 		(void)currentSong->live.drum_hibernation.take(row);
 		drumRemoved(drum);
 		return;
@@ -740,6 +776,10 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
                         bool shouldLimitDelayFeedback, bool isClipActive, int32_t amplitudeAtStart,
                         int32_t amplitudeAtEnd) {
 	bool rendered = false;
+	// The render plays the active clip's rows as published (its row players, each naming its row's params box) once
+	// it no longer walks the clip's rows
+	auto* const clip = static_cast<InstrumentClip*>(activeClip);
+	const bool published = clip != nullptr && clip->player().plays_published();
 	// Render Drums. The walk copes with a drum that stops rendering (leaves the list) as it renders, and with one whose
 	// render removes the next (see RenderingDrums::walk).
 	renderingDrums.walk([&](SoundDrum* soundDrum) {
@@ -761,7 +801,17 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 		NoteRow* thisNoteRow = nullptr;
 		int32_t noteRowIndex = 0;
 
-		if (activeClip) {
+		if (published) {
+			deluge::players::RowPlayer* player = clip->player().row_player_of(*thisDrum);
+			// A drum still sounding that the clip's taken table has no row of (a new clip launched, or the row gone)
+			if (player == nullptr || player->params == nullptr) {
+				soundDrum->killAllVoices();
+				return;
+			}
+			noteRowIndex = clip->player().slot_of(*player);
+			drumParamManager = &player->params->manager;
+		}
+		else if (activeClip) {
 			thisNoteRow = ((InstrumentClip*)activeClip)->getNoteRowForDrum(thisDrum, &noteRowIndex);
 
 			// If a new Clip had just launched on this Kit, but an old Drum was still sounding which isn't present in
@@ -778,8 +828,10 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 			drumParamManager = soundDrum->clipless_params(); // the drum's own: no backup lookup on the render
 		}
 
+		auto* const rowStack =
+		    published ? modelStack->addKitSlot(noteRowIndex) : modelStack->addNoteRow(noteRowIndex, thisNoteRow);
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addNoteRow(noteRowIndex, thisNoteRow)->addOtherTwoThings(soundDrum, drumParamManager);
+		    rowStack->addOtherTwoThings(soundDrum, drumParamManager);
 
 		// According to our volume, we tell Drums to send less reverb
 		soundDrum->render(modelStackWithThreeMainThings, buffer, reverbBuffer, sideChainHitPending,
@@ -790,10 +842,18 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 	// Tick ParamManagers
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 
-		NoteRowVector* noteRows = &((InstrumentClip*)activeClip)->noteRows;
 		// The sound-drum rows' expression: the kit's expression player ticks it
 		active_sets().tick_samples(static_cast<int32_t>(buffer.size()));
 
+		if (published) {
+			for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+				if (row.drum != nullptr && row.drum->type == DrumType::SOUND && !row.pending) {
+					static_cast<SoundDrum*>(row.drum)->player().tick_samples(static_cast<int32_t>(buffer.size()));
+				}
+			}
+			return rendered;
+		}
+		NoteRowVector* noteRows = &((InstrumentClip*)activeClip)->noteRows;
 		for (int32_t i = 0; i < std::ssize(*noteRows); i++) {
 			NoteRow* thisNoteRow = &(*noteRows)[i];
 
@@ -865,6 +925,12 @@ void playKitArpValues(ArpeggiatorBase& arp, const deluge::players::ParamReads& r
 	values.set(deluge::note_devices::arp::params::kSpreadOctave, kOff);
 	arp.play_by(values);
 }
+
+/// @return @p stack naming the kit row the arp's code @p code plays: its model row @p row where the tier walks the
+///         rows, else its slot alone, the render playing it as published.
+auto* kit_row_stack(auto& stack, int32_t code, NoteRow* row) {
+	return row != nullptr ? stack.addNoteRow(code, row) : stack.addKitSlot(code);
+}
 } // namespace
 
 void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
@@ -889,52 +955,46 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 
 		if (kitInstruction.glideNoteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 			// Glide note off
-			if (kitInstruction.glideNoteCodeOffPostArp[0] < std::ssize(((InstrumentClip*)activeClip)->noteRows)) {
-				NoteRow* thisNoteRow =
-				    &((InstrumentClip*)activeClip)->noteRows[kitInstruction.glideNoteCodeOffPostArp[0]];
-				if (thisNoteRow->drum != nullptr) {
+			if (const std::optional<ArpRow> arpRow = arp_row_at(kitInstruction.glideNoteCodeOffPostArp[0])) {
+				if (Drum* const drum = arpRow->drum; drum != nullptr) {
 					// Reset invertReverse for drum arpeggiator (done for every noteOff)
-					thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+					drum->arpeggiator.invertReversedFromKitArp = false;
 					// Do row note off
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter
-					        ->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], thisNoteRow)
-					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->params());
-					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
+					    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0],
+						              arpRow->row)
+					        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
+					drum->noteOff(modelStackWithThreeMainThings);
 				}
 			}
 		}
 		if (kitInstruction.noteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 			// Normal note off
-			if (kitInstruction.noteCodeOffPostArp[0] < std::ssize(((InstrumentClip*)activeClip)->noteRows)) {
-				NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[kitInstruction.noteCodeOffPostArp[0]];
-				if (thisNoteRow->drum != nullptr) {
+			if (const std::optional<ArpRow> arpRow = arp_row_at(kitInstruction.noteCodeOffPostArp[0])) {
+				if (Drum* const drum = arpRow->drum; drum != nullptr) {
 					// Reset invertReverse for drum arpeggiator (done for every noteOff)
-					thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+					drum->arpeggiator.invertReversedFromKitArp = false;
 					// Do row note off
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], thisNoteRow)
-					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->params());
-					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
+					    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.noteCodeOffPostArp[0], arpRow->row)
+					        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
+					drum->noteOff(modelStackWithThreeMainThings);
 				}
 			}
 		}
 		if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 			// Note on
-			if (kitInstruction.arpNoteOn->noteCodeOnPostArp[0] < std::ssize(((InstrumentClip*)activeClip)->noteRows)) {
-				NoteRow* thisNoteRow =
-				    &((InstrumentClip*)activeClip)->noteRows[kitInstruction.arpNoteOn->noteCodeOnPostArp[0]];
-				if (thisNoteRow->drum != nullptr) {
+			if (const std::optional<ArpRow> arpRow = arp_row_at(kitInstruction.arpNoteOn->noteCodeOnPostArp[0])) {
+				if (Drum* const drum = arpRow->drum; drum != nullptr) {
 					// Set the invertReverse flag for the drum arpeggiator
-					thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
+					drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
 					// Do row note on
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter
-					        ->addNoteRow(kitInstruction.arpNoteOn->noteCodeOnPostArp[0], thisNoteRow)
-					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->params());
-					thisNoteRow->drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
-					                          kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn,
-					                          0, 0);
+					    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.arpNoteOn->noteCodeOnPostArp[0],
+						              arpRow->row)
+					        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
+					drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
+					             kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn, 0, 0);
 					kitInstruction.arpNoteOn->noteStatus[0] = ArpNoteStatus::PLAYING;
 				}
 			}
@@ -958,20 +1018,12 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 	if (activeClip == nullptr) {
 		return;
 	}
-	for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
-		NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
-		// For Midi and Gate rows, we need to call the render method of the arpeggiator
-		if (thisNoteRow->drum == nullptr) {
-			continue;
-		}
-		if (thisNoteRow->drum->type != DrumType::MIDI && thisNoteRow->drum->type != DrumType::GATE) {
-			continue;
-		}
-
-		NonAudioDrum* nonAudioDrum = (NonAudioDrum*)thisNoteRow->drum;
-		// The row's arp plays its own set's values: the kit's clip player's, where it plays them
-		if (const std::optional<deluge::note_devices::arp::params::Values> played =
-		        active_sets().row_arp_values(*thisNoteRow)) {
+	auto* const clip = static_cast<InstrumentClip*>(activeClip);
+	// For MIDI and gate rows, the arpeggiator renders here; each plays its own set's values, the kit's clip player's
+	// where it plays them
+	const auto render_row = [&](NonAudioDrum* nonAudioDrum,
+	                            std::optional<deluge::note_devices::arp::params::Values> played) {
+		if (played) {
 			nonAudioDrum->arpeggiator.play_by(*played);
 		}
 
@@ -1006,6 +1058,24 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 					instruction.arpNoteOn->noteStatus[n] = ArpNoteStatus::PLAYING;
 				}
 			}
+		}
+	};
+	const auto non_audio = [](Drum* drum) {
+		return drum != nullptr && (drum->type == DrumType::MIDI || drum->type == DrumType::GATE)
+		           ? static_cast<NonAudioDrum*>(drum)
+				   : nullptr;
+	};
+	if (clip->player().plays_published()) {
+		for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+			if (NonAudioDrum* drum = non_audio(row.drum); drum != nullptr && !row.pending && row.record != nullptr) {
+				render_row(drum, active_sets().row_arp_values(row.id));
+			}
+		}
+		return;
+	}
+	for (const NoteRow& row : clip->noteRows) {
+		if (NonAudioDrum* drum = non_audio(row.drum)) {
+			render_row(drum, active_sets().row_arp_values(row));
 		}
 	}
 }
@@ -1130,7 +1200,17 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 	if (clipChanged) {
 
 		resetDrumTempValues();
-		if (modelStack) {
+		auto* const clip =
+		    modelStack != nullptr ? static_cast<InstrumentClip*>(modelStack->getTimelineCounter()) : nullptr;
+		if (clip != nullptr && clip->player().plays_published()) {
+			for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+				if (row.drum != nullptr && !row.pending) {
+					row.drum->noteRowAssignedTemp = true;
+					row.drum->earlyNoteVelocity = 0;
+				}
+			}
+		}
+		else if (modelStack) {
 			NoteRowVector* noteRows = &((InstrumentClip*)modelStack->getTimelineCounter())->noteRows;
 			for (int32_t i = 0; i < std::ssize(*noteRows); i++) {
 				NoteRow* thisNoteRow = &(*noteRows)[i];
@@ -1189,20 +1269,48 @@ deluge::players::OwnerPlayers Kit::playersFor(InstrumentClip& clip, NoteRow& row
 	return players;
 }
 
-ParamManagerForTimeline* Kit::drumParams(SoundDrum& drum) {
-	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
-	return row != nullptr ? &row->params() : activeClip != nullptr ? nullptr : drum.clipless_params();
+ParamManagerForTimeline* Kit::played_params(Drum& drum) noexcept {
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr) {
+		return drum.type == DrumType::SOUND ? static_cast<SoundDrum&>(drum).clipless_params() : nullptr;
+	}
+	if (clip->player().plays_published()) {
+		const deluge::players::RowPlayer* player = clip->player().row_player_of(drum);
+		return player != nullptr && player->params != nullptr ? &player->params->manager : nullptr;
+	}
+	NoteRow* row = clip->getNoteRowForDrum(&drum);
+	return row != nullptr ? &row->params() : nullptr;
+}
+
+deluge::players::Binding* Kit::drum_player_of(const deluge::players::RowPlayer& row) {
+	if (row.drum == nullptr || row.drum->type != DrumType::SOUND || row.params == nullptr) {
+		return nullptr;
+	}
+	deluge::players::SoundPlayer& drum = static_cast<SoundDrum*>(row.drum)->player();
+	return drum.plays(row.params->manager) ? &drum : nullptr;
 }
 
 void Kit::bindDrum(SoundDrum& drum) {
-	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	// Where the drum's row stands: its row player's, on the render where it plays the clip's rows as published
+	bool in_clip = false;
+	deluge::players::Position at{};
+	if (clip != nullptr && clip->player().plays_published()) {
+		const deluge::players::RowPlayer* player = clip->player().row_player_of(drum);
+		in_clip = player != nullptr && player->params != nullptr;
+		at = deluge::players::positionOf(*clip, in_clip ? clip->player().slot_of(*player) : -1);
+	}
+	else {
+		NoteRow* row = clip != nullptr ? clip->getNoteRowForDrum(&drum) : nullptr;
+		in_clip = row != nullptr;
+		at = deluge::players::positionOf(activeClip, row);
+	}
 	const std::optional<deluge::project::OwnerKey> owner =
 	    drum.id() ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum.id()),
-		                                                    .clip_id = row != nullptr ? std::optional{activeClip->id()}
-		                                                                              : std::nullopt}}
+		                                                    .clip_id = in_clip ? std::optional{activeClip->id()}
+		                                                                       : std::nullopt}}
 		          : std::nullopt;
-	deluge::players::bindTo(drum.player(), drumParams(drum), row != nullptr,
-	                        deluge::players::positionOf(activeClip, row), owner);
+	deluge::players::bindTo(drum.player(), played_params(drum), in_clip, at, owner);
 	if (drum.player().bound()) {
 		drum.performInitialPatching(drum.matrixBlock(drum.player(), Sound::PresetGather::ALL));
 	}
@@ -1263,51 +1371,47 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 	if (kitInstruction.glideNoteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 		// Glide note off
-		if (kitInstruction.glideNoteCodeOffPostArp[0] < std::ssize(((InstrumentClip*)activeClip)->noteRows)) {
-			NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[kitInstruction.glideNoteCodeOffPostArp[0]];
-			if (thisNoteRow->drum != nullptr) {
+		if (const std::optional<ArpRow> arpRow = arp_row_at(kitInstruction.glideNoteCodeOffPostArp[0])) {
+			if (Drum* const drum = arpRow->drum; drum != nullptr) {
 				// reset invertReverse for drum arpeggiator (done for every noteOff)
-				thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+				drum->arpeggiator.invertReversedFromKitArp = false;
 				// Do row note off
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-				    modelStackWithTimelineCounter->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], thisNoteRow)
-				        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->params());
-				thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
+				    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0],
+					              arpRow->row)
+				        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
+				drum->noteOff(modelStackWithThreeMainThings);
 			}
 		}
 	}
 	if (kitInstruction.noteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 		// Normal note off
-		if (kitInstruction.noteCodeOffPostArp[0] < std::ssize(((InstrumentClip*)activeClip)->noteRows)) {
-			NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[kitInstruction.noteCodeOffPostArp[0]];
-			if (thisNoteRow->drum != nullptr) {
+		if (const std::optional<ArpRow> arpRow = arp_row_at(kitInstruction.noteCodeOffPostArp[0])) {
+			if (Drum* const drum = arpRow->drum; drum != nullptr) {
 				// reset invertReverse for drum arpeggiator (done for every noteOff)
-				thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+				drum->arpeggiator.invertReversedFromKitArp = false;
 				// Do row note off
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-				    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], thisNoteRow)
-				        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->params());
-				thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
+				    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.noteCodeOffPostArp[0], arpRow->row)
+				        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
+				drum->noteOff(modelStackWithThreeMainThings);
 			}
 		}
 	}
 	if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteStatus[0] == ArpNoteStatus::PENDING
 	    && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 		// Note on
-		if (kitInstruction.arpNoteOn->noteCodeOnPostArp[0] < std::ssize(((InstrumentClip*)activeClip)->noteRows)) {
-			NoteRow* thisNoteRow =
-			    &((InstrumentClip*)activeClip)->noteRows[kitInstruction.arpNoteOn->noteCodeOnPostArp[0]];
-			if (thisNoteRow->drum != nullptr) {
+		if (const std::optional<ArpRow> arpRow = arp_row_at(kitInstruction.arpNoteOn->noteCodeOnPostArp[0])) {
+			if (Drum* const drum = arpRow->drum; drum != nullptr) {
 				// Set the invertReverse flag for the drum arpeggiator
-				thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
+				drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
 				// Do row note on
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-				    modelStackWithTimelineCounter
-				        ->addNoteRow(kitInstruction.arpNoteOn->noteCodeOnPostArp[0], thisNoteRow)
-				        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->params());
-				thisNoteRow->drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
-				                          kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn, 0,
-				                          0);
+				    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.arpNoteOn->noteCodeOnPostArp[0],
+					              arpRow->row)
+				        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
+				drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
+				             kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn, 0, 0);
 				// no check needed - will be held by the drum's own arp if it can't start immediately
 				kitInstruction.arpNoteOn->noteStatus[0] = ArpNoteStatus::PLAYING;
 			}
@@ -1316,94 +1420,133 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 	ticksTilNextArpEvent = std::min(ticksTilNextArpEvent, ticksTilNextKitArpEvent);
 
-	for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
-		NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
-		if (thisNoteRow->drum) {
-			Drum* drum = (Drum*)thisNoteRow->drum;
+	auto* const clip = static_cast<InstrumentClip*>(activeClip);
+	// Each row's own arp: its code is its row's place as the tier plays the rows (arp_row_at())
+	const auto tick_row = [&](int32_t code, Drum* drum, ParamManagerForTimeline& params, NoteRow* row) {
+		ArpReturnInstruction instruction;
 
-			ArpReturnInstruction instruction;
+		ModelStackWithNoteRow* modelStackWithNoteRow = kit_row_stack(*modelStackWithTimelineCounter, code, row);
 
-			ModelStackWithNoteRow* modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(i, thisNoteRow);
-
-			bool shouldUseIndependentPlayPos = (clipIsActive && thisNoteRow->hasIndependentPlayPos());
-			int32_t currentPosThisRow =
-			    shouldUseIndependentPlayPos
-			        ? deluge::players::row_play_view(*static_cast<InstrumentClip*>(activeClip), *thisNoteRow).pos
-			        : currentPos;
-
-			bool reversed = (clipIsActive && modelStackWithNoteRow->isCurrentlyPlayingReversed());
-
-			int32_t ticksTilNextArpEventThisDrum =
-			    drum->arpeggiator.doTickForward(&drum->arpSettings, &instruction, currentPosThisRow, reversed);
-
-			if (thisNoteRow->drum->type == DrumType::SOUND) {
-				SoundDrum* soundDrum = (SoundDrum*)thisNoteRow->drum;
-
-				ModelStackWithSoundFlags* modelStackWithSoundFlags =
-				    modelStackWithNoteRow->addOtherTwoThings(soundDrum, &thisNoteRow->params())->addSoundFlags();
-
-				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-					if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
-						break;
-					}
-					soundDrum->noteOffPostArpeggiator(modelStackWithSoundFlags, instruction.glideNoteCodeOffPostArp[n]);
-				}
-				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-					if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
-						break;
-					}
-					soundDrum->noteOffPostArpeggiator(modelStackWithSoundFlags, instruction.noteCodeOffPostArp[n]);
-				}
-				soundDrum->process_postarp_notes(modelStackWithSoundFlags, &drum->arpSettings, instruction);
+		int32_t currentPosThisRow = currentPos;
+		if (clipIsActive && row != nullptr && row->hasIndependentPlayPos()) {
+			currentPosThisRow = deluge::players::row_play_view(*clip, *row).pos;
+		}
+		else if (clipIsActive && row == nullptr) {
+			if (const std::optional<deluge::players::SlotPlay> at = clip->player().slot_play(code);
+			    at && at->independent) {
+				currentPosThisRow = at->pos;
 			}
-			else if (thisNoteRow->drum->type == DrumType::MIDI || thisNoteRow->drum->type == DrumType::GATE) {
-				NonAudioDrum* nonAudioDrum = (NonAudioDrum*)thisNoteRow->drum;
+		}
 
-				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-					if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
-						break;
-					}
-					nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+		bool reversed = (clipIsActive && modelStackWithNoteRow->isCurrentlyPlayingReversed());
+
+		int32_t ticksTilNextArpEventThisDrum =
+		    drum->arpeggiator.doTickForward(&drum->arpSettings, &instruction, currentPosThisRow, reversed);
+
+		if (drum->type == DrumType::SOUND) {
+			SoundDrum* soundDrum = (SoundDrum*)drum;
+
+			ModelStackWithSoundFlags* modelStackWithSoundFlags =
+			    modelStackWithNoteRow->addOtherTwoThings(soundDrum, &params)->addSoundFlags();
+
+			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
+				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
+					break;
 				}
-				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-					if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
-						break;
-					}
-					nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n]);
-				}
-				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-					if (instruction.arpNoteOn == nullptr
-					    || instruction.arpNoteOn->noteCodeOnPostArp[n] == ARP_NOTE_NONE) {
-						break;
-					}
-					nonAudioDrum->noteOnPostArp(instruction.arpNoteOn->noteCodeOnPostArp[n], instruction.arpNoteOn, n);
-					instruction.arpNoteOn->noteStatus[n] = ArpNoteStatus::PLAYING;
-				}
+				soundDrum->noteOffPostArpeggiator(modelStackWithSoundFlags, instruction.glideNoteCodeOffPostArp[n]);
 			}
+			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
+				if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
+					break;
+				}
+				soundDrum->noteOffPostArpeggiator(modelStackWithSoundFlags, instruction.noteCodeOffPostArp[n]);
+			}
+			soundDrum->process_postarp_notes(modelStackWithSoundFlags, &drum->arpSettings, instruction);
+		}
+		else if (drum->type == DrumType::MIDI || drum->type == DrumType::GATE) {
+			NonAudioDrum* nonAudioDrum = (NonAudioDrum*)drum;
 
-			ticksTilNextArpEvent = std::min(ticksTilNextArpEvent, ticksTilNextArpEventThisDrum);
+			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
+				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
+					break;
+				}
+				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+			}
+			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
+				if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
+					break;
+				}
+				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+			}
+			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
+				if (instruction.arpNoteOn == nullptr || instruction.arpNoteOn->noteCodeOnPostArp[n] == ARP_NOTE_NONE) {
+					break;
+				}
+				nonAudioDrum->noteOnPostArp(instruction.arpNoteOn->noteCodeOnPostArp[n], instruction.arpNoteOn, n);
+				instruction.arpNoteOn->noteStatus[n] = ArpNoteStatus::PLAYING;
+			}
+		}
+
+		ticksTilNextArpEvent = std::min(ticksTilNextArpEvent, ticksTilNextArpEventThisDrum);
+	};
+	if (clip->player().plays_published()) {
+		for (deluge::players::RowPlayer& row : clip->player().row_players()) {
+			if (!row.pending && row.record != nullptr && row.drum != nullptr && row.params != nullptr) {
+				tick_row(clip->player().slot_of(row), row.drum, row.params->manager, nullptr);
+			}
+		}
+	}
+	else {
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			NoteRow& row = clip->noteRows[i];
+			if (row.drum != nullptr) {
+				tick_row(i, row.drum, row.params(), &row);
+			}
 		}
 	}
 
 	return ticksTilNextArpEvent;
 }
 
-// The active Clip's NoteRow for drum, and its index. The sequencer and auditioning already pass that NoteRow in the
-// model stack, so use it when it's the right one, rather than searching every row for every note (O(rows^2) per step).
-// A drum has at most one NoteRow in a Clip, so this finds the same row as getNoteRowForDrum().
-NoteRow* Kit::getNoteRowForDrumInActiveClip(ModelStackWithThreeMainThings* modelStack, Drum* drum, int32_t* index) {
+int32_t Kit::arp_code_of(const Drum& drum, const ModelStackWithNoteRow* hint) {
 	auto* clip = static_cast<InstrumentClip*>(activeClip);
-	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
-	// The stack's row, when it is the clip's row for the drum: its place in the clip's rows, whatever id the stack
-	// carries
-	if (noteRow != nullptr && noteRow->drum == drum && modelStack->getTimelineCounterAllowNull() == clip) {
+	if (clip == nullptr) {
+		return -1;
+	}
+	if (clip->player().plays_published()) {
+		const deluge::players::RowPlayer* player = clip->player().row_player_of(drum);
+		return player != nullptr && !player->pending ? clip->player().slot_of(*player) : -1;
+	}
+	// The hint's row, when it is the clip's row for the drum: its place in the clip's rows, whatever id the stack
+	// carries. The sequencer and auditioning pass it, so no note searches every row (O(rows^2) per step).
+	const NoteRow* noteRow = hint != nullptr ? hint->getNoteRowAllowNull() : nullptr;
+	if (noteRow != nullptr && noteRow->drum == &drum && hint->getTimelineCounterAllowNull() == clip) {
 		const std::ptrdiff_t at = noteRow - clip->noteRows.data();
 		if (at >= 0 && at < std::ssize(clip->noteRows)) {
-			*index = static_cast<int32_t>(at);
-			return noteRow;
+			return static_cast<int32_t>(at);
 		}
 	}
-	return clip->getNoteRowForDrum(drum, index);
+	int32_t index = -1;
+	return clip->getNoteRowForDrum(const_cast<Drum*>(&drum), &index) != nullptr ? index : -1;
+}
+
+std::optional<Kit::ArpRow> Kit::arp_row_at(int32_t code) {
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr || code < 0) {
+		return std::nullopt;
+	}
+	if (clip->player().plays_published()) {
+		deluge::players::RowPlayer* player = clip->player().slot_player(code);
+		if (player == nullptr || player->params == nullptr) {
+			return std::nullopt;
+		}
+		return ArpRow{.drum = player->drum, .params = &player->params->manager, .row = nullptr};
+	}
+	if (code >= std::ssize(clip->noteRows)) {
+		return std::nullopt;
+	}
+	NoteRow& row = clip->noteRows[code];
+	return ArpRow{.drum = row.drum, .params = &row.params(), .row = &row};
 }
 
 void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum, uint8_t velocity,
@@ -1418,21 +1561,20 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 		return;
 	}
 	rederive_arp();
-	NoteRow* thisNoteRow = getNoteRowForDrumInActiveClip(modelStack, drum, &drumIndex);
-	if (drumIndex != -1 && thisNoteRow->drum != nullptr) {
+	drumIndex = arp_code_of(*drum, modelStack);
+	if (drumIndex != -1) {
 		// Check if kit arp is bypassed
-		if (!thisNoteRow->drum->arpSettings.includeInKitArp) {
-			thisNoteRow->drum->noteOn(modelStack, velocity, mpeValues, fromMIDIChannel, sampleSyncLength, ticksLate,
-			                          samplesLate);
+		if (!drum->arpSettings.includeInKitArp) {
+			drum->noteOn(modelStack, velocity, mpeValues, fromMIDIChannel, sampleSyncLength, ticksLate, samplesLate);
 			return;
 		}
-		else if (thisNoteRow->drum->type == DrumType::SOUND) {
+		else if (drum->type == DrumType::SOUND) {
 			ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
-			if (!((SoundDrum*)thisNoteRow->drum)->allowNoteTails(modelStackWithSoundFlags, true)) {
+			if (!((SoundDrum*)drum)->allowNoteTails(modelStackWithSoundFlags, true)) {
 				// If sound doesn't allow note tails, it cannot be included in the kit arp, as it doesn't produce note
 				// offs and will get us stuck notes
-				thisNoteRow->drum->noteOn(modelStack, velocity, mpeValues, fromMIDIChannel, sampleSyncLength, ticksLate,
-				                          samplesLate);
+				drum->noteOn(modelStack, velocity, mpeValues, fromMIDIChannel, sampleSyncLength, ticksLate,
+				             samplesLate);
 				return;
 			}
 		}
@@ -1440,15 +1582,15 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 		// If kit arp not bypassed, execute instruction
 		kitInstruction.sampleSyncLengthOn = sampleSyncLength;
 		arpeggiator.noteOn(arpSettings, drumIndex, velocity, &kitInstruction, fromMIDIChannel, mpeValues);
-		if (const std::optional<deluge::project::KitRowId> lane = thisNoteRow->drum->lane()) {
+		if (const std::optional<deluge::project::KitRowId> lane = drum->lane()) {
 			arpeggiator.hold_lane(drumIndex, *lane);
 		}
 		if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 			// Set the invertReverse flag for the drum arpeggiator
-			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
+			drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
 			// Do row note on
-			thisNoteRow->drum->noteOn(modelStack, kitInstruction.arpNoteOn->velocity,
-			                          kitInstruction.arpNoteOn->mpeValues, 0, sampleSyncLength, ticksLate, samplesLate);
+			drum->noteOn(modelStack, kitInstruction.arpNoteOn->velocity, kitInstruction.arpNoteOn->mpeValues, 0,
+			             sampleSyncLength, ticksLate, samplesLate);
 			kitInstruction.arpNoteOn->noteStatus[0] = ArpNoteStatus::PLAYING;
 		}
 	}
@@ -1464,27 +1606,27 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 		return;
 	}
 	rederive_arp();
-	NoteRow* thisNoteRow = getNoteRowForDrumInActiveClip(modelStack, drum, &drumIndex);
-	if (drumIndex != -1 && thisNoteRow->drum != nullptr) {
+	drumIndex = arp_code_of(*drum, modelStack);
+	if (drumIndex != -1) {
 		// Check if kit arp is bypassed
-		if (!thisNoteRow->drum->arpSettings.includeInKitArp) {
+		if (!drum->arpSettings.includeInKitArp) {
 			// Forced to be excluded from kit arp
 			// reset invertReverse for drum arpeggiator (done for every noteOff)
-			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+			drum->arpeggiator.invertReversedFromKitArp = false;
 			// Do row note off
-			thisNoteRow->drum->noteOff(modelStack, velocity);
+			drum->noteOff(modelStack, velocity);
 			return;
 		}
-		else if (thisNoteRow->drum->type == DrumType::SOUND) {
+		else if (drum->type == DrumType::SOUND) {
 			ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
-			if (!((SoundDrum*)thisNoteRow->drum)->allowNoteTails(modelStackWithSoundFlags, true)) {
+			if (!((SoundDrum*)drum)->allowNoteTails(modelStackWithSoundFlags, true)) {
 				// If sound doesn't allow note tails, it cannot be included in the kit arp, as it doesn't produce note
 				// offs and will get us stuck notes
 				// Just send the note directly to the drum
 				// reset invertReverse for drum arpeggiator (done for every noteOff)
-				thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+				drum->arpeggiator.invertReversedFromKitArp = false;
 				// Do row note off
-				thisNoteRow->drum->noteOff(modelStack, velocity);
+				drum->noteOff(modelStack, velocity);
 				return;
 			}
 		}
@@ -1493,9 +1635,9 @@ void Kit::noteOffPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum
 		arpeggiator.noteOff(arpSettings, drumIndex, &kitInstruction);
 		if (kitInstruction.noteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 			// reset invertReverse for drum arpeggiator (done for every noteOff)
-			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = false;
+			drum->arpeggiator.invertReversedFromKitArp = false;
 			// Do row note off
-			thisNoteRow->drum->noteOff(modelStack, velocity);
+			drum->noteOff(modelStack, velocity);
 		}
 	}
 }
@@ -1535,6 +1677,14 @@ deluge::model::ReverbCandidate Kit::reverbCandidate(deluge::model::ReverbCandida
 	const deluge::players::ManagerReads kitReads{activeClip->paramManager};
 	best = channel_.reverbCandidate(best, track_reads(kitReads));
 	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip->player().plays_published()) {
+		for (const deluge::players::RowPlayer& row : clip->player().row_players()) {
+			if (!row.pending && row.params != nullptr && row.drum != nullptr && row.drum->type == DrumType::SOUND) {
+				best = static_cast<SoundDrum*>(row.drum)->reverbCandidate(best, row.params->manager);
+			}
+		}
+		return best;
+	}
 	for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 		NoteRow* thisNoteRow = &clip->noteRows[i];
 		if (!thisNoteRow->drum || thisNoteRow->drum->type != DrumType::SOUND) {

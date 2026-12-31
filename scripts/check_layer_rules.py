@@ -1225,7 +1225,7 @@ RULES = [
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
-        # Nothing below the UI (src/ui, the legacy UI's glue under ports/, and hid/) imports the strings the UI shows: a
+        # Nothing below the UI (src/ui and the legacy UI's glue under ports/) imports the strings the UI shows: a
         # lower layer raises an outcome or a code, or names a domain value, and the UI picks the words. The include
         # half, and the imports of the modules a scanned root declares, are scripts/layers.toml's
         # `below-ui-no-l10n`; this row also sees `deluge.ui.l10n.id`, which the build generates and no scanned root
@@ -1235,7 +1235,6 @@ RULES = [
             "src/**",
             "src/ui/**",
             "src/deluge/ports/**",
-            "src/deluge/hid/**",
         ),
         "symbol",
         r"^\s*(?:export\s+)?import\s+deluge\.ui\.l10n\b",
@@ -1519,18 +1518,22 @@ def audit_scenes_link() -> int:
     return 1 if bad else 0
 
 
-def audit_no_gui_dir() -> int:
-    """`no-gui-dir`: fail on any file under src/deluge/gui.
+def audit_no_legacy_ui_dirs() -> int:
+    """`no-gui-dir` and `no-hid-dir`: fail on any file under src/deluge/gui or src/deluge/hid.
 
-    The shell is the UI's root: the legacy GUI's directory is gone, its glue lives in `src/app` (house style) and
-    `src/deluge/ports` (legacy), and its strings in `src/ui/l10n`.
+    The shell is the UI's root: the legacy GUI's and input's directories are gone. Their glue lives in `src/app` (house
+    style) and `src/deluge/ports` (legacy), their strings in `src/ui/l10n`, and the halt screen beside the fault pattern
+    in `src/deluge/io/debug`.
     """
     bad = 0
-    gui = REPO / "src/deluge/gui"
-    for p in sorted(gui.rglob("*")) if gui.exists() else ():
-        if p.is_file():
-            print(f"{p.relative_to(REPO)}: no-gui-dir: src/deluge/gui is gone")
-            bad += 1
+    for name in ("gui", "hid"):
+        root = REPO / "src/deluge" / name
+        for p in sorted(root.rglob("*")) if root.exists() else ():
+            if p.is_file():
+                print(
+                    f"{p.relative_to(REPO)}: no-{name}-dir: src/deluge/{name} is gone"
+                )
+                bad += 1
     return 1 if bad else 0
 
 
@@ -1545,7 +1548,7 @@ def main() -> int:
     if not a.list and (
         audit_service_scope() != 0
         or audit_scenes_link() != 0
-        or audit_no_gui_dir() != 0
+        or audit_no_legacy_ui_dirs() != 0
     ):
         return 1
     cur = current()

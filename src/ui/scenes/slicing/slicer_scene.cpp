@@ -3,6 +3,7 @@
 
 #include "ui/scenes/slicing/slicer_scene.h"
 
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -295,12 +296,15 @@ void SlicerScene::preview(const PreviewRequest& req) {
 // ---------------------------------------------------------------------------------------------
 // The commit's end
 
-void SlicerScene::commit_done(bool success) {
+void SlicerScene::commit_done(bool success, std::optional<bind::ErrorCode> error) {
 	if (!committing_) {
 		return; // nothing out: a stale answer
 	}
 	committing_ = false;
 	landed_ = success;
+	if (!success && error.has_value()) {
+		deluge::base::notify::notice_error_code(error->code);
+	}
 }
 
 Result SlicerScene::after_render() {
