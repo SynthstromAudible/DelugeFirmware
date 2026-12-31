@@ -458,7 +458,8 @@ Song::~Song() {
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/param_layers.h"
-#include "util/played_automation.h"
+#include "project/param_notices.h"
+#include "util/sound_menu_open.h"
 #include "util/structural_edit_probe.h"
 
 import deluge.music.key_change;
@@ -5069,7 +5070,11 @@ void Song::setParamsInAutomationMode(bool newState) {
 		}
 	}
 
-	deluge::gui::ui::notify_param_automation(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
+	// The knobs and the sound menu showing the song's params take the change: posted, as the render may run this
+	if (deluge::project::post_param_automation(deluge::project::OwnerKey{deluge::project::OwnerId::song()},
+	                                           deluge::gui::ui::soundMenuOwner(), true)) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::PlayedAutomation);
+	}
 }
 
 // returns true if the whole instrument should be replaced, and not just the instrument for the given clip
