@@ -7,7 +7,9 @@
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
+#include "libdeluge/timed_output.h"
 #include "processing/engines/audio_engine.h"
+#include "runtime/app_loop.h"
 #include "support/midi_live_group.h"
 
 #include <algorithm>
@@ -202,6 +204,43 @@ describe remote_display_frames("app remote display, the shell's frames over MIDI
 		AudioEngine::audioSampleTimer = asked_at;
 
 		expect(device.history.empty()).to_be_true("an expired stream sends nothing");
+	});
+
+	it("holds a delta while the device's send buffer is full, and sends it on the retry once the buffer drains", _ {
+		SysexLoopback& device = asking();
+		remote_display::register_job();
+		Frame frame = patterned(5);
+		show(frame);
+		ask(device, 3);
+
+		// Other traffic fills the computer's port below the room a delta waits for, the port stalled so none of it
+		// leaves meanwhile.
+		const DelugeMidiPort port = deluge_midi_usb_peripheral_port();
+		deluge_host_midi_out_stall(port, true);
+		DelugeUmpPacket note{};
+		note.words[0] = 0x20903C40;
+		while (deluge_midi_write_room(port) >= 512 && deluge_midi_write_ump(port, &note, 1, 0)) {
+		}
+		device.history.clear();
+		frame[(8 * 30) + 5] ^= 0x7F;
+		shown() = frame;
+		remote_display::show_frame(shown(), 128, 48);
+		const bool full = deluge_midi_write_room(port) < 512;
+		deluge_host_midi_out_stall(port, false);
+		deluge_host_out_flush();
+		device.collect(); // the port drains
+		expect(full).to_be_true("the port was full when the frame came");
+		expect(device.history.empty()).to_be_true("a full buffer holds the delta");
+
+		const deluge::runtime::Micros later = deluge::runtime::nowUs() + 200'000;
+		(void)deluge::runtime::appLoop.service(later, 0);
+		while (deluge::runtime::appLoop.inPass()) {
+			(void)deluge::runtime::appLoop.service(later, 0);
+		}
+		device.collect();
+		const Reply delta = read_reply(device.lastReply, 2, true);
+		expect(delta.parsed).to_be_true("the retry sends the held delta");
+		expect(delta.lead).to_equal(std::vector<uint8_t>{30, 1});
 	});
 });
 // clang-format on

@@ -374,8 +374,11 @@ void Guest::close() {
 	// The menu's note arms are its own, run as it leaves the stack (`MenuScene::on_exit`), before the root view's
 	// focus reads the note selection. A visit with no editor open (a song menu, the browser or recorder a view
 	// opened) saves nothing; the settings menu's close saves.
-	if (!visit_without_editor_) {
-		deluge::gui::ui::saveSettingsBeforeClose();
+	if (!visit_without_editor_ && deluge::gui::ui::settingsMenuClosing()) {
+		// main's "Saving settings" animation, up while the card is written.
+		deluge::base::notify::notice_text("Saving settings", deluge::base::notify::Notice::Kind::Working);
+		deluge::gui::ui::saveSettings();
+		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::ClearWorking);
 	}
 	// A drum the creator made and the browser was backed out of is deleted.
 	deluge::gui::ui::discardShellDrumCreatorBeforeClose();

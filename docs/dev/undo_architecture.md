@@ -252,10 +252,18 @@ skips a store the change did not write.
       step changed returns, a note changed since in the same place is a clash, and a clash refuses the whole step
       before anything moves (`Action::revert_refusal`). The result is built from a share of the live row and swapped
       in whole.
-    - **Presence.** A melodic row's pair holds its presence: undo drops a row the step made and makes again, under its
-      id, a row the step dropped. A kit row's presence stays with its drum (`holds_row_presence`): its row comes back
-      with the drum. A step's rows go back drops first, then the rows there, then the rows made, and a row made back is
-      judged against the pitches the step's other rows leave.
+    - **Presence.** A row's pair holds its presence: undo drops a row the step made and makes again, under its id, a
+      row the step dropped. A melodic row is made back at its pitch, judged against the pitches the step's other rows
+      leave. A kit row is made back at its clip's end, playing the drum its record names (none where its kit row has
+      gone), and takes back the expression lanes its drum kept in the clip; its place is the clip's order's. A step's
+      rows go back drops first, then the rows there, then the rows made.
+    - **A kit clip's order (P5-5 LK-a).** A kit clip's rows are in no pitch order, so their order is a record of its
+      own (`RowOrderRecords`, `deluge.project.row_order`: the clip's row ids in order, read from its rows), noted by
+      every edit that adds, removes or moves a kit row and restored after the rows. The six kit-row edits
+      (`AddNoteRow`, `RemoveNoteRow`, `MoveNoteRow`, `SetNoteRowKitRow`, `AdoptKitRowDrum`, `SetRowMute`) are record
+      writes: their steps hold the rows' records and the order either side, and no inverse. A kit row made or dropped
+      with its clip's order unnoted (the replace swap's copies, whose steps' inverses keep them whole) still has its
+      pair dropped (`orders_rows_by_pitch`).
     - **Copies share (P5-5 plan B-iii-b-i).** A copy of a row's notes holds the same chunks, and a write to a chunk
       another holder shares copies it first: a version a step holds of a live row, a restore, and a clone's rows all
       share every chunk until one writes. The render writes no note row (a counted fault, `render_note_row_faults()`),
@@ -271,10 +279,12 @@ skips a store the change did not write.
       sidechain's sync type), so a settings write, its undo and its redo swap the record's version with the render
       running (`ModelEdit::Settings`); the render hears it from the block that takes the batch. A render read of
       `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
-    - **Row lists (P5-5 plan B-iii-b-ii-b-ii).** The render plays a melodic clip's rows through its row players, from
-      the published records alone, so an Edit or a restore that adds, drops or reorders a melodic clip's rows runs with
-      the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with the next batch. A kit's row
-      list, a take's and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
+    - **Row lists (P5-5 plans B-iii-b-ii-b-ii and B-iii-b-ii-c).** The render plays a melodic or kit clip's rows
+      through its row players, from the published records alone, so an Edit or a restore that adds, drops or reorders
+      such a clip's rows runs with the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with
+      the next batch. No kit row list holds the render; a kit-row Edit (`AddNoteRow`, `RemoveNoteRow`, `MoveNoteRow`)
+      still holds it through its `RecordOperation`, which lane LK drops as it makes them record writes. A take's row
+      list and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
       (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
       stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
     - **What a track plays, from its records (P5-5 plan W6a-i).** Every value the render plays from a MIDI, CV or
@@ -288,8 +298,18 @@ skips a store the change did not write.
       (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
       passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
       play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
-      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
-      moves it onto the records.
+      the claiming one letting go, differed (the engine's claim was the last claimant's) until W6a-ii, which plays the
+      records' rule.
+    - **The render plays the records (P5-5 plan W6a-ii).** The track table carries each track's and row's plays,
+      built from the records; the render copies them at the take, the swap's promote and the direct publish
+      (`apply_plays`), and reads only those copies. The setters write the record alone (the holder field while a load
+      has not adopted the object yet); off the render, the accessors read the record. What still follows a record on
+      the interaction tier is one function per value: `AudioOutput::followSource` (the source and its claim) and the
+      kit-row arp's silence in its setting applier. A write is heard from the block that takes its pass's batch, and a
+      kit row's arp restarts there when its preset, octave mode, note mode or chord type changes, an undo's included.
+      A kit row's arp is the render's working object: what it generated is saved from it (`Drum::arpAsSaved`), and a
+      record's generated values (a file's locked pattern) are taken when they change. The audit checks the records
+      against what the engine holds off the render.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
@@ -310,8 +330,8 @@ skips a store the change did not write.
       or a run of colour nudges of one clip is a setting step. `SetClipSection`, `SetClipLaunchStyle` and
       `MultiplyClip` are versioned, a run of section or launch-style turns still one step by its merge key; a scale
       change's colours and an audio take's name are the step's clip pairs.
-    - **Kit-row exception.** `AddNoteRow` and `RemoveNoteRow` keep the clip's colour offset in their own inverse: they
-      are not versioned, so their frame keeps nothing of the clip's fields.
+    - **Kit rows.** `AddNoteRow` writes the clip's colour offset through `setColourOffset`, so its step's clip pair
+      holds it.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the

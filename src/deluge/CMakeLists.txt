@@ -61,6 +61,7 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/fft_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_matrix_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/note_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/plays_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/publish_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/record_pair_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/topology_cases.cpp
@@ -95,7 +96,7 @@ add_library(deluge_app OBJECT
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 set(_deluge_cold_sources ${deluge_SOURCES})
 list(FILTER _deluge_cold_sources INCLUDE REGEX
-  "/src/deluge/(gui|hid|storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
+  "/src/deluge/(storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
 list(FILTER _deluge_cold_sources EXCLUDE REGEX "/src/deluge/storage/(audio|cluster|multi_range)/")
 
 # The sources that run from SDRAM (sdram_sources.txt): built for size, and on the device without LTO.

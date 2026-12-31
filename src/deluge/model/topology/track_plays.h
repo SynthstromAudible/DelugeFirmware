@@ -17,8 +17,9 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "model/topology/drum_plays.h"
+#include "model/topology/output_plays.h"
 #include "modulation/arpeggiator.h"
-#include "project/cv_mode.h"
 
 import std.compat;
 
@@ -27,38 +28,6 @@ class Output;
 class Song;
 
 namespace deluge::model {
-
-/// @brief What the render plays from one track: the values its MIDI, CV and audio paths and its monitoring read. A
-///        value a track's type does not play keeps its default.
-struct OutputPlays {
-	/// An audio track renders this one, so the song does not (Output::shouldRenderInSong). The records' rule: while any
-	/// listed audio track in a sampler or looper mode records it. The engine's claim is the last claimant's, so two
-	/// such tracks on one source, the claimant letting go, differ (accepted; W6a-ii plays the records' rule).
-	bool monitored{false};
-	int32_t channel{0};                      ///< A MIDI or CV track's channel.
-	bool collapse_aftertouch{false};         ///< A MIDI track's.
-	bool collapse_mpe{true};                 ///< A MIDI track's.
-	uint8_t output_mpe_y{CC_EXTERNAL_MPE_Y}; ///< A MIDI track's MPE Y CC.
-	/// A CV track's CV outputs and gates. The engine reads only the second CV's mode (cv[1]); the rest follows the
-	/// channel by the one rule both sides use (project::cv_channel_modes).
-	project::CvPlayModes cv{};
-	AudioInputChannel input_channel{AudioInputChannel::UNSET}; ///< An audio track's input.
-	uint8_t audio_mode{0};                                     ///< An audio track's AudioOutputMode.
-	::Output* recording_from{nullptr}; ///< The track an audio track records from, where the engine may record from it.
-
-	bool operator==(const OutputPlays&) const = default;
-};
-
-/// @brief What the render plays from one kit row: its MIDI or gate channel, its MIDI note and its arp's settings.
-struct DrumPlays {
-	uint8_t channel{0}; ///< A MIDI or gate row's.
-	uint8_t note{0};    ///< A MIDI row's.
-	/// The arp's settings. A sound row's host values are not what it plays (its arp values are its ArpParamSet's):
-	/// they hold the defaults here and in the engine alike.
-	ArpSettings arp;
-
-	bool operator==(const DrumPlays&) const = default;
-};
 
 /// @brief [interaction] What the render plays from @p output, built from @p song's records alone.
 /// @param song   The song @p output is listed in: its records name the track an audio track records from, and which
@@ -71,12 +40,45 @@ struct DrumPlays {
 /// @param drum A kit row bound to its record.
 [[nodiscard]] DrumPlays plays_from_records(const ::Drum& drum);
 
+/// @brief [interaction] The arp @p drum's record holds, on the arp a row of its type starts with (new_row_arp): what
+///        the render plays from the drum's next take, and what an off-render read of its arp's settings reads.
+/// @param drum A kit row bound to its record.
+[[nodiscard]] ArpeggiatorSettings recorded_arp(const ::Drum& drum);
+
 /// @brief [interaction] The arp a new kit row of @p type plays before anything is written to it: the arp its type
 ///        constructs (a gate row's kGateRowArpOctaves), whose sync level follows the song being loaded, else the
-///        current song (the ArpeggiatorSettings constructor).
+///        current song (the ArpeggiatorSettings constructor). It draws no note pattern: building plays leaves the
+///        patterns later arps draw as they were.
 [[nodiscard]] ArpeggiatorSettings new_row_arp(DrumType type);
 
+struct TrackTable;
+
+/// @brief [interaction] An output's or a drum's record was written, restored or erased (the stores' written
+///        callbacks, Song::Song): what the render plays from it may have changed, so the next pass builds the table.
+///        A write to another song's records marks it too; the rebuild it costs changes nothing.
+void note_plays_written() noexcept;
+
+/// @brief [interaction] A table of @p song is being built: it reads every record written so far. Another song's (an
+///        incoming one's) leaves the mark for the current song's.
+void note_plays_built(const ::Song& song) noexcept;
+
+/// @brief [interaction] Whether an output's or a kit row's record was written since the last table was built: the
+///        table must be built again. Its outputs and rows are kept equal to the lists by the topology generation.
+/// @param song The current song.
+/// @return False when no table is @p song's (the generation's refresh builds one).
+[[nodiscard]] bool records_changed(const ::Song& song) noexcept;
+
+/// @brief [audio], or [interaction] with the render held off: every output and kit row @p table names plays its
+///        plays from here on (Output::playFrom, Drum::playFrom). A value copy of each entry whose stamp the object did
+///        not last take (TrackEntry::plays_stamp): it allocates nothing and takes no count.
+/// @param table The table the render now reads.
+void apply_plays(const TrackTable& table) noexcept;
+
 #ifdef DELUGE_HOST
+/// @brief How many outputs' and kit rows' plays apply_plays() has copied: an entry whose plays the object already
+///        plays is skipped.
+[[nodiscard]] uint32_t plays_applied() noexcept;
+
 /// @brief What the render plays from @p output today: its engine fields.
 [[nodiscard]] OutputPlays plays_from_engine(::Output& output);
 /// @brief What the render plays from @p drum today: its engine fields.

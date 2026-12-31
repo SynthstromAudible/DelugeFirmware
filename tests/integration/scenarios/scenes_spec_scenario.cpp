@@ -191,6 +191,8 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	// Nor the song's settings: only as the song published them (model/song/settings_publication.h)
 	const uint32_t render_settings_reads = deluge::render_settings_read_faults();
 	settings_read_sites().sites.clear();
+	// Nor a track's or kit row's plays before anything set them (model/topology/track_plays.h)
+	const uint32_t plays_unseeded = deluge::render_plays_unseeded();
 	deluge::set_settings_read_hook(note_settings_read);
 	std::printf("SCENES-SPEC %s start\n", id);
 	std::fflush(stdout);
@@ -329,6 +331,11 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	// What the render plays from each track and kit row, built from the records, against the engine
 	// (model/topology/track_plays.h): a value the records would play otherwise fails the scene
 	if (deluge_plays_record_audit(id) != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	const uint32_t unseeded = deluge::render_plays_unseeded() - plays_unseeded;
+	std::printf("RENDER-PLAYS-UNSEEDED %s unseeded=%u\n", id, static_cast<unsigned>(unseeded));
+	if (unseeded != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
 	// Each hold of the render the file made, under its site: the inventory later plans burn down (informational)

@@ -85,28 +85,38 @@ public:
 
 	int32_t overrideAmplitudeEnvelopeReleaseRate{};
 
-	/// Audio channel used for recording and monitoring.
-	AudioInputChannel inputChannel{AudioInputChannel::UNSET};
-
 	/// Only used during loading - index changes as outputs are added/removed and this won't get updated. Pointer stays
 	/// accurate through those changes.
 	///
 	/// int16 so it packs nicely with `echoing` below
 	int16_t outputRecordingFromIndex{-1}; // int16 so it fits with the bool and mode
 
-	AudioOutputMode mode{AudioOutputMode::player};
-
-	/// @brief Set the track's mode, in its record when it has one, and hand over the monitoring it implies.
+	/// @brief [interaction] Set the track's mode: in its record when it has one, else in what it holds unbound; then
+	///        the monitoring it implies follows.
 	void setMode(AudioOutputMode newMode);
-	/// @brief Set the track's input channel, in its record when it has one.
+	/// @brief [interaction] Set the track's input channel: in its record when it has one (a channel the record has
+	///        no word for is not kept), else in what it holds unbound.
 	void setInputChannel(AudioInputChannel channel);
 	/// @copydoc Output::seedDocOutputIdentity
 	void seedDocOutputIdentity() override;
+	/// @copydoc Output::recordUnboundSettings
+	void recordUnboundSettings() override;
 	/// @copydoc Output::projectRecord
-	/// The monitoring claim follows the mode and the track recorded from; the effects play the record's chain.
+	/// The source and its monitoring follow the record (followSource()); the effects play the record's chain.
 	void projectRecord(Song& song) override;
+	/// @brief [interaction] The track recorded from is the one the record names in @p song (the one it holds, while
+	///        it has no record): the old source's monitoring given back, the new one's claimed in a looper or sampler
+	///        mode.
+	void followSource(Song& song);
 
 	Output* getOutputRecordingFrom() override { return outputRecordingFrom; }
+	/// @return [audio] [interaction] The track's mode: on the render as the take published it, else its record's
+	///         (what it holds while it has none).
+	[[nodiscard]] AudioOutputMode playedMode() const;
+	/// @return [audio] [interaction] The track's input, as playedMode() reads.
+	[[nodiscard]] AudioInputChannel playedInputChannel() const;
+	/// @return [audio] [interaction] The track it records from, as playedMode() reads; nullptr for none.
+	[[nodiscard]] Output* playedSource() const;
 	void clearRecordingFrom() override { setOutputRecordingFrom(nullptr); }
 	/// The most tracks a chain of record-from links may hold behind a track: each renders the one it records from
 	/// inside its own render, so a long chain overflows the stack as a cycle does (main #5385).
@@ -127,15 +137,15 @@ public:
 		}
 		return true;
 	}
+	/// @brief [interaction] Record from @p toRecordfrom (none for a source it can't record from): in the record when
+	///        the track has one; then the source and its monitoring follow.
 	void setOutputRecordingFrom(Output* toRecordfrom) {
 		if (toRecordfrom && !canRecordFrom(toRecordfrom)) {
 			// Can happen from bad save files or stale UI state.
 			toRecordfrom = nullptr;
 		}
-		releaseMonitoringClaim();
-		outputRecordingFrom = toRecordfrom;
+		follow(toRecordfrom);
 		recordRecordingFrom();
-		updateMonitoringClaim();
 	}
 
 	/// Give up the monitoring duty on outputRecordingFrom, but only if we're the one currently holding it. Several
@@ -150,7 +160,7 @@ public:
 	/// If we are a SAMPLER or a LOOPER then we're monitoring the audio, so tell the other output that we're in charge
 	/// of rendering.
 	void updateMonitoringClaim() {
-		if (outputRecordingFrom && mode != AudioOutputMode::player) {
+		if (outputRecordingFrom && playedMode() != AudioOutputMode::player) {
 			outputRecordingFrom->setRenderingToAudioOutput(true, this);
 		}
 		else {
@@ -167,9 +177,21 @@ public:
 
 	/// @brief The mode @p offset steps from this one, wrapping.
 	[[nodiscard]] AudioOutputMode scrolledMode(int offset) const {
-		auto modeInt = (util::to_underlying(mode) + offset) % kNumAudioOutputModes;
+		auto modeInt = (util::to_underlying(playedMode()) + offset) % kNumAudioOutputModes;
 		return static_cast<AudioOutputMode>(std::clamp<int>(modeInt, 0, kNumAudioOutputModes - 1));
 	}
+
+private:
+	/// @brief Record from @p source: the old source's monitoring given back, the new one's claimed in a looper or
+	///        sampler mode.
+	void follow(Output* source) {
+		releaseMonitoringClaim();
+		outputRecordingFrom = source;
+		updateMonitoringClaim();
+	}
+
+	AudioInputChannel inputChannelUnbound_{AudioInputChannel::UNSET}; ///< the input while the track has no record
+	AudioOutputMode modeUnbound_{AudioOutputMode::player};            ///< the mode while the track has no record
 
 protected:
 	Clip* createNewClipForArrangementRecording(ModelStack* modelStack) override;

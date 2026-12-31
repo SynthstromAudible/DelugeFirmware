@@ -1167,7 +1167,7 @@ The device's own settings are a setting group, `project::SettingGroupId::DEVICE`
   does what the legacy item's write did, side effects included, and answers `STORED_FOR_RESTART` for a value that
   takes effect only after a restart.
 * **A write never saves.** The host saves the whole batch when the settings root closes
-  (`gui::ui::saveSettingsBeforeClose`). The stem export's options are DEVICE rows that nothing saves.
+  (`gui::ui::settingsMenuClosing`, `gui::ui::saveSettings`). The stem export's options are DEVICE rows that nothing saves.
 * **The specs' side** is `tests/support/ui/scenes/` (`deluge_ui_scenes_fakes`): one fake per port, the recording write ports,
   and `port_contracts.h`, whose cases run against both a fake and the host's port.
 

@@ -15,39 +15,33 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "instruments/classic/audio/sources/va/va_shapes.h"
-
 module deluge.instruments.classic.audio.sources;
 
 import deluge.dsp.core;
 
 namespace deluge::instruments::classic::audio::sources {
 
-// The one note-on dispatch: build the variant alternative for the wave (replaces the legacy per-block OscType
-// megaswitch). Rendering + the per-block crude/BL/pulse/sync choice all live inside the shape. The switch is
-// exhaustive over the closed va_shape::Wave — no default, so -Wswitch flags any future wave that isn't handled.
-VirtualAnalogSource::Shape VirtualAnalogSource::make_shape(synth::va_shape::Wave wave, deluge::dsp::Phasor seed) {
+// The wave is chosen once, at construction: the switch is exhaustive over the closed va::Wave, so -Wswitch flags a
+// wave that is not handled.
+VirtualAnalogSource::Shape VirtualAnalogSource::make_shape(va::Wave wave, deluge::dsp::Phasor seed) {
 	switch (wave) {
-	case synth::va_shape::Wave::Sine:
-		return synth::va_shape::Sine{seed};
-	case synth::va_shape::Wave::Triangle:
-		return synth::va_shape::Triangle{seed};
-	case synth::va_shape::Wave::Square:
-		return synth::va_shape::Square{seed};
-	case synth::va_shape::Wave::Saw:
-		return synth::va_shape::Saw{seed};
-	case synth::va_shape::Wave::AnalogSaw:
-		return synth::va_shape::AnalogSaw{seed};
-	case synth::va_shape::Wave::AnalogSquare:
-		return synth::va_shape::AnalogSquare{seed};
+	case va::Wave::Sine:
+		return va::Shape<va::Wave::Sine>{seed};
+	case va::Wave::Triangle:
+		return va::Shape<va::Wave::Triangle>{seed};
+	case va::Wave::Square:
+		return va::Shape<va::Wave::Square>{seed};
+	case va::Wave::Saw:
+		return va::Shape<va::Wave::Saw>{seed};
+	case va::Wave::AnalogSaw:
+		return va::Shape<va::Wave::AnalogSaw>{seed};
+	case va::Wave::AnalogSquare:
+		return va::Shape<va::Wave::AnalogSquare>{seed};
 	}
-	return synth::va_shape::Sine{seed}; // unreachable: Wave is closed (the switch above is exhaustive).
+	return va::Shape<va::Wave::Sine>{seed}; // unreachable: the switch above is exhaustive
 }
 
-VirtualAnalogSource::VirtualAnalogSource(synth::va_shape::Wave wave, deluge::dsp::Phasor seed)
-    : shape_{make_shape(wave, seed)} {
+VirtualAnalogSource::VirtualAnalogSource(va::Wave wave, deluge::dsp::Phasor seed) : shape_{make_shape(wave, seed)} {
 }
 
 std::optional<dsp::UQ<32>> VirtualAnalogSource::current_phase() const {
@@ -60,15 +54,7 @@ void VirtualAnalogSource::advance_phase(dsp::UQ<32> delta) {
 
 void VirtualAnalogSource::render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
                                        std::span<dsp::Q<31>> scratch) {
-	// The engine owns its phase across blocks. The shape advances/seeks its phasor only meaningfully on a real
-	// hard-sync block (where it lands on the synced phase); otherwise we advance the original-domain phase by
-	// the block length here — exactly the legacy "phase += increment * numSamples, real-sync overrides" rule.
-	const dsp::UQ<32> start = phase();
-	const dsp::UQ<32> inc = increment();
 	std::visit([&](auto& shape) { shape.render_block(controls, output, scratch); }, shape_);
-	if (!controls.sync) {
-		seek(dsp::advanced(start, inc, static_cast<uint32_t>(output.size())));
-	}
 }
 
 void VirtualAnalogSource::render_into(const backend::BlockControls& controls, dsp::UQ<32> phase_increment,

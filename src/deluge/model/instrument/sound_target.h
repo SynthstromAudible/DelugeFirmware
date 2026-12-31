@@ -40,7 +40,6 @@ struct SoundTarget {
 	Sound* sound = nullptr;
 	deluge::model::LaneOwner mod;
 	ParamManagerForTimeline* params = nullptr;
-	ArpeggiatorSettings* arp = nullptr;
 	::MultiRange* range = nullptr;
 	int16_t rangeIndex = -1;
 	int8_t sourceIndex = 0;

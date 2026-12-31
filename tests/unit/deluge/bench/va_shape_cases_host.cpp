@@ -1,6 +1,6 @@
 /// @file
 /// @brief The virtual-analog shape cases' host stand-in: setup and blocks that do nothing.
-/// @details The device cases (src/deluge/bench/va_shape_cases.cpp) render through synth::va_shape, which the host
+/// @details The device cases (src/deluge/bench/va_shape_cases.cpp) render through sources::va, which the host
 /// specs do not link. These cover the list's names, lanes and line count.
 
 #include "bench/cases.h"

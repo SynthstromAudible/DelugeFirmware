@@ -1274,7 +1274,6 @@ deluge::model::SoundTarget osc2Target(Clip& clip) {
 	return {.sound = g_synth,
 	        .mod = g_synth,
 	        .params = &clip.paramManager,
-	        .arp = &static_cast<InstrumentClip&>(clip).arpSettings,
 	        .range = g_synth->getOrCreateFirstRange(1),
 	        .rangeIndex = 0,
 	        .sourceIndex = 1,
@@ -3419,6 +3418,12 @@ void nextLeg() {
 	// reported reaches the presenters first, as the shell's next tick would take it.
 	deluge::app::ui_host().shell().drain_outcomes();
 	printf("SC-NOTICE leg=%s seq=%s\n", legName(g_leg), g_noticeSeq.c_str());
+	// An open held past the stall bound says the card's error, which the slicer's host carries to the browser.
+	if (const std::string card_error = "E" + std::to_string(static_cast<int>(Error::SD_CARD));
+	    g_leg == Leg::ShellSliceFail && g_noticeSeq.find(card_error) == std::string::npos) {
+		g_report.fail("SC-NOTICE leg=%s gave up without saying %s (%s)", legName(g_leg), card_error.c_str(),
+		              g_noticeSeq.c_str());
+	}
 	if (const size_t working = g_noticeSeq.rfind('W');
 	    working != std::string::npos && g_noticeSeq.find('C', working) == std::string::npos) {
 		g_report.fail("SC-NOTICE leg=%s ended with \"Working\" up (%s)", legName(g_leg), g_noticeSeq.c_str());

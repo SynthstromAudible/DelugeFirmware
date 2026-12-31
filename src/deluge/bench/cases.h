@@ -1818,7 +1818,7 @@ inline constexpr VaShapeConfig kVaSawSync{.wave = VaWave::SAW, .increment = kA3I
 /// @brief The analog saw at A3, hard-synced.
 inline constexpr VaShapeConfig kVaAnalogSawSync{.wave = VaWave::ANALOG_SAW, .increment = kA3Increment, .sync = true};
 
-/// @brief A virtual-analog shape's block as a voice renders it: `synth::va_shape`'s render, its VCA mixing into the
+/// @brief A virtual-analog shape's block as a voice renders it: `sources::va`'s render, its VCA mixing into the
 /// output at a fixed amplitude of a quarter, with the CPU not dire.
 /// @details Setup restarts the shape and its master at phase 0. A synced case's master runs at two fifths of the
 /// audible increment and advances by the block after each render, as the voice's master oscillator does; at A1 that
@@ -2177,17 +2177,44 @@ private:
 	std::size_t destroyed_{0};
 };
 
+/// @brief What the render's take of a track table costs (model::apply_plays): kPlaysTracks tracks' plays, kPlaysKits of
+///        them kits of kPlaysKitRows rows, copied into what the render plays; the take alternates two tables that
+///        differ in one track's channel and one row's note, as a pass that wrote one of each stages one.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class PlaysTakeCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t taken_{0};
+};
+
+/// @brief What a MIDI track's post-arp note-on and note-off, then a CV track's, cost on the render tier, where they
+///        read the track's settings (its channel, its MPE settings, its CV modes).
+/// @details The figure to compare is cycles per block (cycles / k): one pair of each per block.
+class MidiNotePlaysCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t played_{0};
+};
+
 /// @brief What a LongRowCase times.
 enum class LongRow : uint8_t {
 	Walk,        ///< the render's walk of the row: each note found from the play position and read, once round
 	InsertErase, ///< one note inserted in the row's middle and erased again
-	Undo, ///< an undo of a one-note insert in the row record's middle, a note at its start changed since: per note
-	Play, ///< the row played once round in a CV clip, as the render plays it: each note's start and end processed
+	Undo,    ///< an undo of a one-note insert in the row record's middle, a note at its start changed since: per note
+	Play,    ///< the row played once round in a CV clip, as the render plays it: each note's start and end processed
+	KitPlay, ///< the same notes across eight gate drum rows of a kit clip, played once round as the render plays them
 };
 
 /// @brief The long-row cases: a row of 2,000 notes, walked as the render walks it, or edited in its middle; or its
 ///        record's pair for a one-note insert put back, note by note (restore3); or played in a clip by the clip's
-///        own sequencing (InstrumentClip::processCurrentPos), at each note's start and end.
+///        own sequencing (InstrumentClip::processCurrentPos), at each note's start and end; or spread across a kit
+///        clip's eight rows and played the same way.
 /// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work. The undo
 ///          case makes its pair in the block too (the record's versions either side of the insert, and the later
 ///          write).

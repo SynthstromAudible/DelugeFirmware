@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "instruments/classic/audio/voice/voice_inputs.h"
 
 module deluge.instruments.classic.audio.sources;
@@ -94,8 +93,7 @@ bool SourceSlot::note_on(const synth::SourceSetup& source, uint32_t samples_late
 void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type, bool engine_mode,
                                   uint32_t osc_retrigger_phase, bool reset_everything, dsp::fixed::Cong& noise) {
 	// The retrigger phase's word is the phase it adds; kFreeRunningPhase marks none
-	const auto seed_phase =
-	    dsp::UQ<32>::from_raw(synth::va_shape::initial_phase_for_zero(osc_type) + osc_retrigger_phase);
+	const auto seed_phase = add_wrap(va::zero_crossing_phase(osc_type), dsp::UQ<32>::from_raw(osc_retrigger_phase));
 	const bool retrigger = osc_retrigger_phase != instruments::classic::state::kFreeRunningPhase;
 	const HeldBuild build{.type = osc_type,
 	                      .seed = seed_phase,
