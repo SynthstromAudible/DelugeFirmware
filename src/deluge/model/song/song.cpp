@@ -5881,6 +5881,22 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 	return deletePendingOverdubsOn<false>(onlyWithOutput, originalClipIndex);
 }
 
+namespace {
+/// @brief Whether a tier-split body (`template <bool kRendered>`) takes its render arm: always in the render's form;
+///        in the other form, when called on the render tier. Its interaction arm follows as
+///        `else if constexpr (!kRendered)`, so the render's form compiles none of it (the placement walk sees no
+///        call there).
+template <bool kRendered>
+[[nodiscard]] bool takesRenderArm() {
+	if constexpr (kRendered) {
+		return true;
+	}
+	else {
+		return deluge::memory::onRenderTier();
+	}
+}
+} // namespace
+
 template <bool kRendered>
 bool Song::deletePendingOverdubsOn(Output* onlyWithOutput, int32_t* originalClipIndex) {
 
@@ -5902,7 +5918,7 @@ bool Song::deletePendingOverdubsOn(Output* onlyWithOutput, int32_t* originalClip
 			if (deluge::channel::dropped(*clip)) {
 				continue; // already on its way out
 			}
-			if (kRendered || deluge::memory::onRenderTier()) {
+			if (takesRenderArm<kRendered>()) {
 				// The render may neither write the lists nor free a clip: the next commit removes it
 				clip->setArmState(ArmState::OFF);
 				(void)deluge::channel::note_dropped_clip(*clip); // with no room it stays, disarmed, for a later discard
@@ -5928,7 +5944,7 @@ bool Song::deletePendingOverdubsOn(Output* onlyWithOutput, int32_t* originalClip
 		    || deluge::channel::dropped(*clip)) {
 			continue;
 		}
-		if (kRendered || deluge::memory::onRenderTier()) {
+		if (takesRenderArm<kRendered>()) {
 			clip->setArmState(ArmState::OFF);
 			(void)deluge::channel::note_dropped_clip(*clip);
 		}
@@ -6105,7 +6121,7 @@ Clip* Song::createPendingNextOverdubOn(Clip* clip, int32_t clipIndex, OverDubTyp
 			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return nullptr;
 		}
-		if (kRendered || deluge::memory::onRenderTier()) {
+		if (takesRenderArm<kRendered>()) {
 			// The render makes no clip: it takes the one the interaction tier staged for this clip's recording
 			newClip = newOverdubNature == OverDubType::ContinuousLayering
 			              ? clip->overdubSpare.exchange(nullptr, std::memory_order_acq_rel)
@@ -6129,7 +6145,7 @@ Clip* Song::createPendingNextOverdubOn(Clip* clip, int32_t clipIndex, OverDubTyp
 			// Below its source, by id: the render notes it for the next commit; a gesture hands it in at once
 			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::SESSION, clipIndex,
 			                                     deluge::channel::MadeKind::OVERDUB)) {
-				if (kRendered || deluge::memory::onRenderTier()) {
+				if (takesRenderArm<kRendered>()) {
 					clip->overdubSpare.store(newClip, std::memory_order_release); // the render frees no clip
 					deluge::modulation::noteOverdubSpareMissed();
 					return nullptr;

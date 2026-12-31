@@ -689,7 +689,13 @@ void PlaybackHandler::endPlaybackOn() {
 	// Rohan: Must happen after currentSong->endInstancesOfActiveClips() is called (ok I can't
 	// remember why I wrote that, and now it needs to happen before so that
 	// Clip::beingRecordedFrom is still set when playback ends, so notes stop)
-	bool shouldDoInstantSongSwap = currentPlaybackMode->endPlayback();
+	bool shouldDoInstantSongSwap;
+	if constexpr (kRendered) {
+		shouldDoInstantSongSwap = currentPlaybackMode->endPlaybackRendered();
+	}
+	else {
+		shouldDoInstantSongSwap = currentPlaybackMode->endPlayback();
+	}
 
 	// Do this after calling currentPlaybackMode->endPlayback(), cos for arrangement that has to get the current
 	// tick, which needs to refer to which clock is active, which is stored in playbackState.

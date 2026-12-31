@@ -36,6 +36,10 @@ public:
 
 	virtual void setupPlayback() = 0; // Call this *before* resetPlayPos
 	virtual bool endPlayback() = 0;   // Returns whether to do an instant song swap
+	/// @brief [render] endPlayback() as the render runs it (an arrangement's end, a launch's stop, a stem export's
+	///        loop end): what only the interaction tier may do -- land a take, free a clip -- is left to the next
+	///        commit. The render calls this, never endPlayback(), so the dispatch roots name this one.
+	virtual bool endPlaybackRendered() = 0;
 	virtual void doTickForward(int32_t posIncrement) = 0;
 	virtual void resetPlayPos(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) = 0;
 	/// @brief [render] resetPlayPos() as the render runs it (a count-in's end, an armed launch's song swap): what only

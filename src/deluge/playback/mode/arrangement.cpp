@@ -87,6 +87,15 @@ void Arrangement::setupPlayback() {
 
 // Returns whether to do an instant song swap
 bool Arrangement::endPlayback() {
+	return endPlaybackOn<false>();
+}
+
+bool Arrangement::endPlaybackRendered() {
+	return endPlaybackOn<true>();
+}
+
+template <bool kRendered>
+bool Arrangement::endPlaybackOn() {
 	uint32_t timeRemainder;
 	int32_t actualPos = getLivePos(&timeRemainder);
 
@@ -96,7 +105,12 @@ bool Arrangement::endPlayback() {
 			return;
 		}
 
-		output->endArrangementPlayback(currentSong, actualPos, timeRemainder);
+		if constexpr (kRendered) {
+			output->endArrangementPlaybackRendered(currentSong, actualPos, timeRemainder);
+		}
+		else {
+			output->endArrangementPlayback(currentSong, actualPos, timeRemainder);
+		}
 	});
 
 	currentSong->restoreClipStatesBeforeArrangementPlay();

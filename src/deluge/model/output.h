@@ -303,6 +303,9 @@ public:
 	///        is the one the last job armed, and its clip waits for the next commit; the render never frees the clip.
 	Error possiblyBeginArrangementRecordingRendered(Song* song, int32_t newPos);
 	void endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
+	/// @brief [render] endArrangementPlayback() as the render's stop runs it: a take ends by
+	///        endAnyArrangementRecordingRendered().
+	void endArrangementPlaybackRendered(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
 	bool recordingInArrangement;
 
 	virtual bool needsEarlyPlayback() const { return false; }
@@ -348,6 +351,8 @@ private:
 	/// The body of possiblyBeginArrangementRecording(): @p kRendered for the render's form.
 	template <bool kRendered>
 	Error beginArrangementRecordingOn(Song* song, int32_t newPos);
+	template <bool kRendered>
+	void endArrangementPlaybackOn(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
 	/// What both forms of endAnyArrangementRecording() do first: the take stops here.
 	/// @return The take's clip, to land or note; null when there is nothing of the take's to land.
 	Clip* stopArrangementTake(Song* song);

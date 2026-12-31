@@ -42,13 +42,15 @@ public:
 	Session();
 
 	void armAllClipsToStop(int32_t afterNumRepeats);
-	void armNextSection(int32_t oldSection, int32_t numRepetitions = -1);
-	/// @brief [render] armNextSection() as a launch calls it: a section with nothing to sync to, which would restart
-	///        playback, is posted to the interaction tier (deluge::playback::sectionRestartWantedRendered()).
+	/// @brief [render] Arm the section after @p oldSection, as a launch does when a section's repeats run out: a
+	///        section with nothing to sync to, which would restart playback, is asked of the interaction tier
+	///        (deluge::playback::sectionRestartWantedRendered()).
 	void armNextSectionRendered(int32_t oldSection, int32_t numRepetitions = -1);
 	/// @brief [interaction] Restart playback on @p section, the render's armed next section, which had nothing to sync
-	///        to: what the launch tick posted. Does nothing once the session no longer plays on its own clock.
-	void restartPlaybackOnSection(uint8_t section);
+	///        to: what the launch tick asked for. The launch is investigated again, so a section that has something to
+	///        sync to by now is armed to it instead; nothing is done once the session no longer plays on its own clock.
+	/// @param repeats the repeats the section is armed for
+	void restartPlaybackOnSection(uint8_t section, int32_t repeats);
 	void doLaunch(bool isFillLaunch);
 	void scheduleLaunchTiming(int64_t atTickCount, int32_t numRepeatsUntil, int32_t armedLaunchLengthForOneRepeat);
 	int32_t getNumSixteenthNotesRemainingTilLaunch();
@@ -57,7 +59,7 @@ public:
 	void launchSchedulingMightNeedCancelling();
 	/// @brief [interaction] Show how many repeats are left until the armed launch: the load's popup while an armed song
 	///        swap waits, otherwise the session's OLED. The render asks for this through
-	///        deluge::playback::launchRepeatCounted().
+	///        deluge::playback::launchRepeatCountedRendered().
 	void showLaunchRepeatsRemaining();
 	void reSyncClipToSongTicks(Clip* clip);
 	void reSyncClip(ModelStackWithTimelineCounter* modelStack, bool mustSetPosToSomething = false,
@@ -112,9 +114,10 @@ public:
 	// PlaybackMode implementation
 	void setupPlayback() override;
 	bool endPlayback() override; // Returns whether to do an instant song swap
-	/// @brief [render] endPlayback() as a launch event's switch to the arrangement runs it: a pending overdub it drops
-	///        is only disarmed and noted, for the next commit to remove.
-	bool endPlaybackRendered();
+	/// @brief [render] endPlayback() as the render runs it (PlaybackMode::endPlaybackRendered(): a launch's stop or its
+	///        switch to the arrangement): a pending overdub it drops is only disarmed and noted, for the next commit to
+	///        remove.
+	bool endPlaybackRendered() override;
 	void doTickForward(int32_t posIncrement) override;
 	void resetPlayPos(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) override;
 	void resetPlayPosRendered(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) override;
@@ -161,7 +164,7 @@ private:
 	bool endPlaybackOn();
 	template <bool kRendered>
 	bool giveClipOpportunityOn(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency);
-	/// The bodies of the section-arming chain (userWantsToArmNextSection(), armNextSection(),
+	/// The bodies of the section-arming chain (userWantsToArmNextSection(), armNextSectionRendered(),
 	/// userWantsToArmClipsToStartOrSolo(), armClipsToStartOrSoloWithQuantization()): @p kRendered for the render's
 	/// forms, which arm sections only (no clip, so no late start) and post a restart of playback instead of running it.
 	template <bool kRendered>

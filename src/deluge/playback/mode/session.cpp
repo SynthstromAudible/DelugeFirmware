@@ -169,10 +169,6 @@ void Session::armAllClipsToStop(int32_t afterNumRepeats) {
 	}
 }
 
-void Session::armNextSection(int32_t oldSection, int32_t numRepetitions) {
-	armNextSectionOn<false>(oldSection, numRepetitions);
-}
-
 void Session::armNextSectionRendered(int32_t oldSection, int32_t numRepetitions) {
 	armNextSectionOn<true>(oldSection, numRepetitions);
 }
@@ -1474,12 +1470,14 @@ void Session::armClipsAlongWithExistingLaunching(ArmState armState, uint8_t sect
 	}
 }
 
-void Session::restartPlaybackOnSection(uint8_t section) {
-	// Posted from the launch tick a job ago: only if the session still plays on its own clock
+void Session::restartPlaybackOnSection(uint8_t section, int32_t repeats) {
+	// Asked for by the launch tick a job ago: only if the session still plays on its own clock
 	if (currentPlaybackMode != &session || !playbackHandler.isInternalClockActive()) {
 		return;
 	}
-	armClipsWithNothingToSyncTo(section, nullptr);
+	// The launch is investigated again: a clip launched since gives the section something to sync to, and then it is
+	// armed to that, not restarted
+	userWantsToArmClipsToStartOrSolo(section, nullptr, true, false, false, repeats, false);
 	armingChanged();
 }
 
@@ -1581,7 +1579,7 @@ void Session::armClipsToStartOrSoloOn(uint8_t section, Clip* clip, bool stopAllO
 	if (launchStatus == LaunchStatus::NOTHING_TO_SYNC_TO) {
 		// Restarting playback is the interaction tier's: the render posts it, to run before that tier's next job
 		if constexpr (kRendered) {
-			deluge::playback::sectionRestartWantedRendered(section);
+			deluge::playback::sectionRestartWantedRendered(section, newNumRepeatsTilLaunch);
 		}
 		else {
 			armClipsWithNothingToSyncTo(section, clip);
@@ -1770,7 +1768,7 @@ void Session::armWithQuantizationOn(uint32_t pos, uint32_t quantization, uint8_t
 
 	// If we were doing this just for one Clip (so a late-start might be allowed too)... The render's form arms only
 	// sections, so the late start (and the launch scheduling it may cancel) is compiled out of it.
-	if (!kRendered && clip) {
+	if (clip) {
 		if constexpr (!kRendered) {
 			if (clip->launchStyle() == LaunchStyle::DEFAULT || !doLateStart) {
 				if (!doLateStart && allowLateStart) { // Reminder - late start is never allowed for sections - just cos

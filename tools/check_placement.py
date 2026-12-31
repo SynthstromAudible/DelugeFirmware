@@ -16,10 +16,11 @@ Rules, with roots from tools/placement_roots.toml:
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed, or the function
   that entry names is (`[vtables] entries`: a virtual no audio-tier code calls, in a class the render does call). The
   walks follow direct branches and lld's long-branch thunks, and the hot walk the vtables hot code loads, so a virtual
-  call on an object built elsewhere and handed to a hot root (clips, outputs; the playback modes but for `[hot] dispatch`) is invisible to them;
-  this is where such a call shows, for a class whose vtable is in SRAM. It checks the entry, not what the entry calls:
-  SDRAM code behind an SRAM entry the render calls through is kept off the render by run-time tier guards alone. A placement entry with match = "defined" moves its
-  namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
+  call on an object built elsewhere and handed to a hot root (clips, outputs; the playback modes but for
+  `[hot] dispatch`) is invisible to them; this is where such a call shows, for a class whose vtable is in SRAM. It
+  checks the entry, not what the entry calls: SDRAM code behind an SRAM entry the render calls through is kept off the
+  render by run-time tier guards alone. A placement entry with match = "defined" moves its namespace's vtables to SDRAM
+  too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
 - isa: no function of a namespace only the ARM libraries define (`[isa] arm`) is linked as Thumb. A Thumb library that
   instantiates one of their inline members (an in-class body, a template) emits a weak copy of its own, and the link
   keeps whichever copy it meets first: a Thumb copy then runs on the render tier, through every vtable and call that

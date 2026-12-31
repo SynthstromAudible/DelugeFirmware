@@ -99,9 +99,9 @@ public:
 	                   int32_t buttonPressLatencyForTempolessRecord = 0);
 	void endPlayback();
 	/// @brief [render] endPlayback() as the render runs it (the arrangement reaching its end, a launch that stops the
-	///        song): the take it ends is finished at the next commit, and a song swap it makes is doSongSwapRendered().
-	///        The render calls this, not endPlayback(), so the placement walk reaches none of the interaction tier's
-	///        side of a stop.
+	///        song): the mode stops by PlaybackMode::endPlaybackRendered(), the take it ends is finished at the next
+	///        commit, and a song swap it makes is doSongSwapRendered(). The render calls this, not endPlayback(), so
+	///        the placement walk reaches none of the interaction tier's side of a stop.
 	void endPlaybackRendered();
 	void inputTick(bool fromTriggerClock = false, uint32_t time = 0);
 	void startMessageReceived();

@@ -722,6 +722,15 @@ void Output::land_arrangement_end(Song& song, Clip& take, int32_t end_pos, uint3
 }
 
 void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {
+	endArrangementPlaybackOn<false>(song, actualEndPos, timeRemainder);
+}
+
+void Output::endArrangementPlaybackRendered(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {
+	endArrangementPlaybackOn<true>(song, actualEndPos, timeRemainder);
+}
+
+template <bool kRendered>
+void Output::endArrangementPlaybackOn(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {
 
 	if (!activeClip) {
 		return;
@@ -740,7 +749,12 @@ void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t t
 		}
 	}
 
-	endAnyArrangementRecording(song, actualEndPos, timeRemainder);
+	if constexpr (kRendered) {
+		endAnyArrangementRecordingRendered(song, actualEndPos, timeRemainder);
+	}
+	else {
+		endAnyArrangementRecording(song, actualEndPos, timeRemainder);
+	}
 }
 
 Clip* Output::getActiveClip() const {

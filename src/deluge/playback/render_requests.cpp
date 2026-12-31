@@ -49,7 +49,7 @@ namespace {
 /// Work on interaction-owned state the render asks the interaction tier to do.
 struct RenderRequest {
 	/// NOTHING: host only, a filler the harness floods the queue with.
-	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, MIDI_TRANSPOSE, SECTION_RESTART, NOTHING };
+	enum class Kind : uint8_t { SONG_SWAPPED_OUT, LAUNCH_REPEAT_COUNTED, MIDI_TRANSPOSE, NOTHING };
 	Kind kind = Kind::SONG_SWAPPED_OUT;
 	/// Made on the render, so applied after other interaction work may have run since: changes only what still names
 	/// the objects the request names. Made on the interaction tier, it is applied at the swap itself.
@@ -58,7 +58,6 @@ struct RenderRequest {
 	/// the swap falls among the others; the outgoing song travels in g_pendingSwap.
 	Song* song = nullptr;
 	/// MIDI_TRANSPOSE: whether it was a note-on, and the note (`song` is the song it was received for).
-	/// SECTION_RESTART: the section, in `note` (`song` is the song it was armed in).
 	bool on = false;
 	int32_t note = 0;
 };
@@ -88,6 +87,18 @@ struct PendingSwap {
 	std::atomic<bool> pending{false};
 };
 PendingSwap g_pendingSwap;
+
+/// [render] -> [interaction] A restart of playback on the section the launch tick armed with nothing to sync to, in a
+/// slot of its own: it runs after the queue's drain, never in it, because ending and setting up playback can run the
+/// requests again (a clip's retire, a song swap), and a drain is not re-entered. A newer one replaces it.
+struct PendingSectionRestart {
+	/// Written by the render before `pending` is set, read by the interaction tier after it is taken.
+	Song* song = nullptr;
+	uint8_t section = 0;
+	int32_t repeats = 0;
+	std::atomic<bool> pending{false};
+};
+PendingSectionRestart g_pendingSectionRestart;
 
 #if defined(DELUGE_HOST)
 /// Host only: fill the queue at the render's next swap, so the swap's marker overflows it.
@@ -169,6 +180,14 @@ void applyPendingSwap() {
 	}
 }
 
+/// [interaction] Restart playback on the section the render asked for, if it asked: only in the song it was armed in.
+void applyPendingSectionRestart() {
+	if (g_pendingSectionRestart.pending.exchange(false, std::memory_order_acquire)
+	    && g_pendingSectionRestart.song == currentSong) {
+		session.restartPlaybackOnSection(g_pendingSectionRestart.section, g_pendingSectionRestart.repeats);
+	}
+}
+
 /// [interaction] Do what @p request asks for.
 void applyRequest(RenderRequest const& request) {
 	switch (request.kind) {
@@ -187,12 +206,6 @@ void applyRequest(RenderRequest const& request) {
 		// Posted for the song then current: a swap since makes it someone else's to transpose
 		if (request.song == currentSong) {
 			MIDITranspose::doTranspose(request.on, request.note);
-		}
-		break;
-	case RenderRequest::Kind::SECTION_RESTART:
-		// Armed in the song then current: a swap since leaves nothing to restart
-		if (request.song == currentSong) {
-			session.restartPlaybackOnSection(static_cast<uint8_t>(request.note));
 		}
 		break;
 	case RenderRequest::Kind::NOTHING:
@@ -255,16 +268,15 @@ void songSwappedOutRendered(Song* outgoing, Song* incoming, std::optional<SwapTe
 	postRequest({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing});
 }
 
-void launchRepeatCounted() {
-	request({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
-}
-
 void launchRepeatCountedRendered() {
 	postRequest({.kind = RenderRequest::Kind::LAUNCH_REPEAT_COUNTED});
 }
 
-void sectionRestartWantedRendered(uint8_t section) {
-	postRequest({.kind = RenderRequest::Kind::SECTION_RESTART, .song = currentSong, .note = section});
+void sectionRestartWantedRendered(uint8_t section, int32_t repeats) {
+	g_pendingSectionRestart.song = currentSong;
+	g_pendingSectionRestart.section = section;
+	g_pendingSectionRestart.repeats = repeats;
+	g_pendingSectionRestart.pending.store(true, std::memory_order_release);
 }
 
 void postMidiTranspose(bool on, int32_t note) {
@@ -283,6 +295,8 @@ void applyRenderRequests() {
 	(void)g_requests.drain([](RenderRequest&& request) { applyRequest(request); }, g_requests.capacity());
 	// A swap whose marker the full queue dropped.
 	applyPendingSwap();
+	// After the drain and the swap: a restart's end of playback may run the requests again
+	applyPendingSectionRestart();
 	if (g_requestsOverflowed.exchange(false, std::memory_order_acq_rel)) {
 		deluge::project::edit_keep_alive().forget_all();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);

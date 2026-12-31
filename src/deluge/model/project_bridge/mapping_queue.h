@@ -49,8 +49,7 @@ struct PendingOps {
 PendingOps& pendingOps();
 
 /// @brief [audio] Hold @p op for the app loop, in order; past the queue's room, note that some were lost. Called only
-/// on
-///        the render: the push is not atomic, so a second producer could overwrite a slot.
+///        on the render: the push is not atomic, so a second producer could overwrite a slot.
 void enqueue(PendingOp op);
 
 } // namespace deluge::bridge::mapping_queue

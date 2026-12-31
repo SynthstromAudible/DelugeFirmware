@@ -38,6 +38,7 @@ public:
 	// PlaybackMode implementation
 	void setupPlayback() override;
 	bool endPlayback() override; // Returns whether to do an instant song swap
+	bool endPlaybackRendered() override;
 	void doTickForward(int32_t posIncrement) override;
 	void resetPlayPos(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) override;
 	void resetPlayPosRendered(int32_t newPos, bool doingComplete = true, int32_t buttonPressLatency = 0) override;
@@ -86,6 +87,11 @@ public:
 
 	int32_t lastProcessedPos{};
 	int32_t playbackStartedAtPos{};
+
+private:
+	/// The body of endPlayback(): @p kRendered for the render's form, whose takes end by a note for the next commit.
+	template <bool kRendered>
+	bool endPlaybackOn();
 };
 
 extern Arrangement arrangement;
