@@ -837,6 +837,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			drum->setNote(36);
 		}
 		add_note(f.clip->noteRows[0], 24, 96);
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		launched(f);
 		settled(f);
 		const Playing playing{f};
@@ -876,6 +877,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			f.clip->noteRows[0].setMuted(true);
 		}
 		add_note(f.clip->noteRows[0], 38, 96); // begun two ticks before the unmute: within the lateness a note may start
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		launched(f);
 		settled(f);
 		const Playing playing{f};
@@ -932,6 +934,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		}
 		add_note(f.clip->noteRows[0], 24, 12);
 		add_note(f.clip->noteRows[0], 48, 96); // long: the take must end it, not its own end
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		launched(f);
 		settled(f);
 		const Playing playing{f};
@@ -1250,6 +1253,32 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t ignored = deluge::players::row_ignore_note_ons_before(*f.clip, *row);
 		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
 		expect(std::tuple{ignored, writes_unheld}).to_equal(std::tuple{static_cast<uint32_t>(3 * grid + 1), 0u});
+	});
+
+	it("leaves a note recorded onto a muted row to its pad's release, the row's player never sounding it", ${
+		// The held note is the instrument's, not the render's: no take ends it, before the mute fix or after
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(384);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 300);
+		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
+		settled(f);
+		const RecordingLive recording{f, 5};
+		const int32_t grid = recording.grid();
+		const Playing playing{f};
+		const RecordingLive::Recording recorded = RecordingLive::record();
+		play_until(2 * grid);
+		live_note(f, 60, true);
+		static_cast<void>(end_pass(f));
+		play_until(4 * grid);
+		static_cast<void>(end_pass(f));
+		play_until(6 * grid); // the pad still held
+		const NotesSent sent = notes_sent(60);
+		const auto notes = static_cast<int32_t>(std::ssize(row->notes()));
+		const bool sounding = sounding_held(*f.clip, *row);
+		const bool muted = row->muted();
+		live_note(f, 60, false);
+		expect(std::tuple{sent.ons, sent.offs, notes, sounding, muted}).to_equal(std::tuple{1, 0, 2, false, true});
 	});
 
 	it("knows a publishing gone with its song from one that lives", _ {
