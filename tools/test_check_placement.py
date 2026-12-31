@@ -6,7 +6,8 @@ Gate placement-selftest:
     instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
     bit, keeps each vtable's words and range by its symbol (two classes of one name keep their own), reports and
     allows a vtable by its class's demangled name, roots the hot walk at every vtable entry for a
-    `[hot] dispatch` method, in SRAM or SDRAM, but not in a bench image, and fails a dispatch method no vtable names, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
+    `[hot] dispatch` method, in SRAM or SDRAM, but not in a bench image, and fails a dispatch method no vtable names,
+    strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
     its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
     the frame limit
 """

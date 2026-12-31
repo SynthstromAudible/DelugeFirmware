@@ -354,18 +354,28 @@ and a sample pool; everything else runs or lives in SDRAM.
 - **The check.** `tools/check_placement.py` runs in the build's staging. It walks direct calls (and lld's long-branch
   thunks) from the boot's code before SDRAM is restarted, the audio and streaming tiers' tasks and every interrupt handler, and
   fails when one reaches SDRAM code. It cannot see an indirect call; for those it reports every SRAM vtable with an
-  entry in SDRAM code, against an allowlist of UI-tier classes. The hot walk also follows the entries of every SRAM
-  vtable whose address a hot function loads, so an object the hot path builds keeps its virtuals' callees in SRAM. A
-  virtual call on an object built elsewhere and handed to the render (the playback modes the tick calls through,
-  clips, outputs) is still invisible to it: the vtable rule checks that such an entry is in SRAM, not what it calls,
-  so SDRAM code behind it is kept off the render only by run-time tier guards (`onRenderTier()`, a request the render
-  posts instead of running, an `AudioExcludedSection`). Findings present when it landed are listed with their
+  entry in SDRAM code, against an allowlist of UI-tier classes. Vtables are keyed by their mangled `_ZTV` symbol, so
+  two classes with the same readable name keep their own entries, and one walk serves every rule. The hot walk also
+  follows the entries of every SRAM vtable whose address a hot function loads, so an object the hot path builds keeps
+  its virtuals' callees in SRAM. The playback modes the tick calls through are built elsewhere, so the `[hot] dispatch`
+  list names their render virtuals (`considerLaunchEvent`, `doTickForward`, `resetPlayPosRendered`): every vtable
+  entry for one of them is a hot root. A virtual call on another object handed to the render (clips, outputs) and a
+  call through a function pointer are still invisible: the vtable rule checks that such an entry is in SRAM, not what
+  it calls, so SDRAM code behind it is kept off the render only by run-time tier guards (`onRenderTier()`, a request
+  the render posts instead of running, an `AudioExcludedSection`). A host-only function pointer LTO could fold into a
+  direct call is `volatile` (`g_runner` in `playback/move_section.cpp`), so the walk sees no false edge. Findings
+  present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
   fails the build. `--report-hot` prints the size of the code the hot roots reach, by library.
 - **A file the render and the interaction tier share is split by tier.** The check walks direct calls only, so a
   function that branches on the tier at run time (`deluge::memory::onRenderTier()`) reaches both tiers' callees as
   far as it can tell; render code calls a render-tier entry point instead (`PlaybackHandler::expectEventRendered`, not
-  `expectEvent`). The render half of a shared file goes in a file of its own that stays in SRAM, the rest on
+  `expectEvent`). The playback chain the render runs has its render forms (`endPlaybackRendered`,
+  `doSongSwapRendered`, `switchToArrangementRendered`, `resetPlayPosRendered`, `Song::endInstancesOfActiveClipsRendered`,
+  `deletePendingOverdubsRendered`, `createPendingNextOverdubBelowClipRendered`,
+  `Output::endAnyArrangementRecordingRendered`, `possiblyBeginArrangementRecordingRendered`): each is one template
+  body with the interaction tier's work (finishing a take, landing an arrangement end, handing in or freeing a clip)
+  compiled out by `if constexpr`, and the render posts that work instead of running it. The render half of a shared file goes in a file of its own that stays in SRAM, the rest on
   `sdram_sources.txt`: `model/note/row_publication_render.cpp` (the render's take of a published batch) beside
   `row_publication.cpp` (publishing, run by the interaction tier), 4.9 KB of SRAM between them.
 - **What it found first.** The peak index's write side ran from SDRAM although the streaming fill and the recorder's
