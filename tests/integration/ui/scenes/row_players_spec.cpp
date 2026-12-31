@@ -805,6 +805,45 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		    .to_equal(std::tuple{0, 1, false, 0u});
 	});
 
+	it("ends the note a kit row sounds on its drum when the row is muted while its clip plays", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 24, 96);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		static_cast<void>(notes_sent(36)); // its note-on
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		const NotesSent sent = notes_sent(36);
+		const bool sounding = sounding_held(*f.clip, f.clip->noteRows[0]);
+		expect(std::tuple{sent.ons, sent.offs, sounding, deluge::players::rowPlayWritesUnheld() - unheld})
+		    .to_equal(std::tuple{0, 1, false, 0u});
+	});
+
+	it("ends a kit row's note once when its mute is taken by the render after the stop", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		add_note(f.clip->noteRows[0], 24, 96);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
+		static_cast<void>(end_pass(f));
+		play_until(24 + 96 + 10); // past the note's end: the muted row plays nothing more
+		expect(notes_sent(36)).to_equal(NotesSent{.ons = 1, .offs = 1});
+	});
+
 	it("times one row-player hold for a held stop inside an outer hold", ${
 		spec::SongFixture f = spec::make_midi_song();
 		NoteRow* row = row_of(f, *f.clip, 60);
