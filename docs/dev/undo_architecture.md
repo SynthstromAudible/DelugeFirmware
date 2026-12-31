@@ -104,13 +104,14 @@ skips a store the change did not write.
       puts the other back. Where a write no step holds has changed it since, undo merges part by part (`restore3`):
       the parts the step changed go back, the others keep what was written since. Undo is refused only where a part
       the step changed has itself changed since. A step's inverse sits beside its pairs for what no record holds: a
-      Track Link turn's lanes and cables (`BaselineLanes`), a recording's clip lists.
+      recording's clip lists.
     - **Projection.** After a restore the engine re-reads its copies of the record (`Output::projectRecord`, a
       sound's slot, an effects binding, the baselines' follow), and a track's restored kit rows reach the kit through
       the reconciler. A removed row's drum stays hibernated while a step that changed its track's kit names its row
       in a version (`DrumHibernation::hold`), and goes with the last; a step that left the kit as it was cannot bring
       a row back, and holds none.
-    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline.
+    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline, its lanes
+      and its cables.
   - one capture over every record store, and setting writes undo by it (P5-5 step 2a):
     - **Stores by traits.** Each store the capture notes is a traits struct (`capture_store`: its key, its record, how
       to note, read and restore it), listed once in `CapturedStores`: an output's record, an owner's baselines, a
@@ -200,6 +201,27 @@ skips a store the change did not write.
       stands newer; otherwise they make a newer lane record, so they go back before that inverse does. A take's extend is
       a frame's pair like any other, so the step reverts in plain pass order. A later edit's
       lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
+  - lane and param-set edits undo by their pairs alone (P5-5 L3-a):
+    - **Plain Edits.** A clip value turn (`SetClipValue`), a Track Link turn (`SetBaseline`) and a set's Reset Param
+      Values (`ResetParamValues`) keep no way back of their own. Each notes what it writes: a route a turn makes or
+      takes out notes the depth lanes of the set's cables as they stand, past the managers' shield; a route's clear
+      notes each lane of the route's baseline; a reset notes every lane of its set, the song's own included (whose
+      tempo goes back with the step's settings record). The step's lane pairs and the managers' pairs give them back.
+    - **Refused where a set would hold too many routes.** An undo or redo that would leave a set past a voice's routes
+      refuses whole with "too many patch cables" (`Follow<S>::fits`: the baselines' over the routes the step leaves,
+      a manager's over the cables it takes back; `RecordPairs::refusal` reports the store's error). A set may go back
+      to as full as it is now, and a set going back to the very list its pair holds always fits.
+    - **A preset save past the int32 rails.** A save moves each step's baseline versions with the owner's
+      (`RecordPairs::keep_baselines`, saturating); what a baseline cannot hold, the step's lanes of it take
+      (`edits::hold_baseline_overflow`: a lane the step holds has its before's offset moved by the rest, one it does not
+      is held as a pair from the lane so moved to the lane as it stands). A write since to such a lane refuses that
+      undo.
+    - **The expression set's presence is its manager's record.** An expression set made for a write
+      (`edits::make_expression_set`) is written into its manager record's part (`engine_params[Expression]`) in the
+      structure step, so the step's manager pair holds it; the managers' follower makes or drops the engine set as the
+      part comes or goes (`bridge::follow_expression_set`). A set MPE input made, never bound to its record, is left.
+    - **A write no step holds.** A control's clip value written with no step (`edits::apply_unheld`) runs in a
+      transaction under `LaneWrite::Runtime` whose pairs are dropped: the history stays.
   - a lane's presence, a cable and a CC are versions (P5-5 step 3d):
     - **Presence is part of the record.** A lane its owner does not hold reads as no version
       (`ParamLaneRecords::live`), and a lane with no nodes at offset 0 is judged the same as an absent one

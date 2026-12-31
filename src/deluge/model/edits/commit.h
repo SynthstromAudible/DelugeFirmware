@@ -45,4 +45,11 @@ class ReversibleEdit;
 [[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit, model::StepLabel label, commands::Run* run = nullptr,
                           commands::NoStep no_step = commands::NoStep::FoldIntoNewest);
 
+/// @brief [interaction] Applies @p edit, a write no step holds (a param whose unautomated change undo never holds: the
+///        tempo's), in a transaction under LaneWrite::Runtime: no step opens, none is folded into, and the history
+///        stays. The transaction's pairs are dropped. Inside another edit's transaction it is apply(ctx, edit), part of
+///        that one.
+/// @return The edit's error.
+[[nodiscard]] Error apply_unheld(Context& ctx, Edit& edit);
+
 } // namespace deluge::edits

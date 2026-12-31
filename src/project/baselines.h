@@ -174,6 +174,17 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
 [[nodiscard]] bool routes_fit(const Song& song, const Baselines& baselines, const OwnerId& owner,
                               std::span<const plugin::ParamId> new_routes, CableDepthOf depth_of = nullptr);
 
+/// @brief Whether a set of @p owner holding @p cables patches within a voice's kMaxRoutesPerSet, @p owner's routes read
+/// from @p after, or no more routes than one holding @p now does over @p before: a set loaded over full may go back to
+/// as full as it is.
+[[nodiscard]] bool set_still_fits(const Baselines& before, std::span<const DocCable> now, const Baselines& after,
+                                  std::span<const DocCable> cables, const OwnerId& owner,
+                                  CableDepthOf depth_of = nullptr);
+/// @brief set_still_fits for every set of @p owner in @p song, each holding its cables as they stand: what an undo
+/// giving @p owner back the routes of @p after needs.
+[[nodiscard]] bool routes_still_fit(const Song& song, const OwnerId& owner, const Baselines& before,
+                                    const Baselines& after, CableDepthOf depth_of = nullptr);
+
 /// @brief Take each owner's baselines from a song as read: the clipless set's values where the owner has one, else
 /// its first clip's (its lowest clip id); a route's amount and polarity from the same set. Every lane of the owner's
 /// sets then holds its value as an offset from them. Run once, on the song's lanes as read (each over baseline 0).
@@ -249,10 +260,11 @@ void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value
 /// @return The sets that gained it.
 [[nodiscard]] std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc, Recorder by);
 
-/// @brief Add @p shift to the clip offset of each lane of @p owner's sets reading the baseline of @p id in @p space:
-/// what an undo of a baseline edit, moved by a preset save past what an int32 baseline holds, keeps (#5425's offset
-/// shift). A set lacking the lane is left alone. @p by notes the writes.
-void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift, Recorder by);
+/// @brief The lanes of @p owner's sets reading the baseline of @p id in @p space: each set's that holds one. A preset
+/// save moving that baseline past what an int32 holds leaves a step's undo to move them (#5425's offset shift); a
+/// route's clear may take them out with their cables.
+[[nodiscard]] std::vector<ParamAddress> lanes_of_baseline(const Song& song, const OwnerId& owner, ParamSpace space,
+                                                          plugin::ParamId id);
 
 /// @brief A cable a linked clear took out of a set: where it was, and its depth lane where it had one.
 struct ClearedCable {
@@ -270,19 +282,6 @@ struct ClearedCable {
 /// @return The cables taken out, in the order taken.
 [[nodiscard]] std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, plugin::ParamId depth,
                                                            CableDepthOf depth_of, Recorder by);
-
-/// @brief Whether each set of @p cleared, given its cable back, patches within kMaxRoutesPerSet with route @p depth
-/// at @p route: what undoing the clear needs. A set which lacked the route is not asked (it gains no cable).
-[[nodiscard]] bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId depth,
-                                      RouteBaseline route, std::span<const ClearedCable> cleared,
-                                      CableDepthOf depth_of = nullptr);
-/// @brief cleared_cables_fit with @p owner's other routes read from @p baselines, not @p song's.
-[[nodiscard]] bool cleared_cables_fit(const Song& song, const Baselines& baselines, const OwnerId& owner,
-                                      plugin::ParamId depth, RouteBaseline route, std::span<const ClearedCable> cleared,
-                                      CableDepthOf depth_of = nullptr);
-
-/// @brief Give each set of @p cleared its cable back where it was, with its depth lane, noted by @p by.
-void restore_route_cables(Song& song, std::span<const ClearedCable> cleared, Recorder by);
 
 /// @brief Make @p table @p owner's whole table of baselines at once, moving none of its clips' offsets. Where @p owner
 /// has a table already it allocates nothing the moved-in table did not bring (a preset save's last step, which cannot
