@@ -220,7 +220,11 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		add_note(f.clip->noteRows[0], 24);
 		settled(f);
-		const deluge::players::RowPlayer* row = f.clip->player().row_player_of(*drum);
+		const deluge::players::RowPlayer* row = nullptr;
+		{
+			const AudioExcludedSection held; // the players, read off the render with it held
+			row = f.clip->player().row_player_of(*drum);
+		}
 		expect(row->params).to_equal(&f.clip->noteRows[0].params_box());
 	});
 
@@ -346,7 +350,12 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		deluge::memory::noteRenderBlock(false);
 		expect(std::ranges::count_if(f.clip->player().row_players(), &deluge::players::RowPlayer::sounding))
 		    .to_equal(0);
-		expect(f.clip->player().row_player_of(*drum)).to_be_null();
+		const deluge::players::RowPlayer* row = nullptr;
+		{
+			const AudioExcludedSection held; // the players, read off the render with it held
+			row = f.clip->player().row_player_of(*drum);
+		}
+		expect(row).to_be_null();
 		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
 	});
 
@@ -530,7 +539,12 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		f.song->live.rows.take(*f.song);
 		f.clip->output->renderOutput(setupModelStackWithSong(memory, f.song), buffer, nullptr, 0, 0, false, true);
 		deluge::memory::noteRenderBlock(false);
-		expect(f.clip->player().row_player_of(*drum)).to_be_null();
+		const deluge::players::RowPlayer* row = nullptr;
+		{
+			const AudioExcludedSection held; // the players, read off the render with it held
+			row = f.clip->player().row_player_of(*drum);
+		}
+		expect(row).to_be_null();
 		expect(drum->hasActiveVoices()).to_equal(false);
 		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
 	});
@@ -547,7 +561,12 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		f.song->live.rows.mark(deluge::project::ClipId{f.clip->id()}, std::nullopt);
 		settled(f);
 		deluge::players::ClipPlayer& player = f.clip->player();
-		expect(player.slot_of(*player.row_player_of(*first))).to_equal(1);
+		int32_t slot = -1;
+		{
+			const AudioExcludedSection held; // the players, read off the render with it held
+			slot = player.slot_of(*player.row_player_of(*first));
+		}
+		expect(slot).to_equal(1);
 	});
 
 	it("reads a row's play position from its player", ${
