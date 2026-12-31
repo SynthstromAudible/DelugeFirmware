@@ -176,6 +176,9 @@ at each step:
 | `StoppingPlaybackInTheClipViewShowsTheClipValueAgain` | Playback stopped in the clip view: the gold knobs' indicators show the clip value again, not the value last played, for a synth's delay a held note automated over the whole clip |
 | `StoppingPlaybackInAMidiClipsViewShowsTheClipValueAgain` | The same for a MIDI clip's CC |
 | `StartingPlaybackInTheClipViewShowsTheValuePlaying` | Playback started in the clip view on automation covering the whole clip: the gold knobs' indicators show the value playing, though it never changes as it plays |
+| `PlayingWithTrackLinkOnShowsTheTracksValueInTheClipView` | With Track Link on, the clip view's gold knob indicators show the track's value, which a turn edits, not the automation playing, while playing and once stopped |
+| `PlayingAMidiClipWithTrackLinkOnShowsTheTracksValueInTheClipView` | The same for a MIDI clip's CC |
+| `RecordingWithTrackLinkOnShowsTheValuePlayingInTheClipView` | Recording automation with Track Link on, the clip view's gold knob indicators show the value playing, as a turn records; stopped, the track's value again |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
