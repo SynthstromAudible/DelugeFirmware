@@ -77,6 +77,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	EnablePhysicalEngine,
 	MasterGlue,
 	MasterLimiter,
+	RemoteControl,
 	MaxElement // Keep as boundary
 };
 

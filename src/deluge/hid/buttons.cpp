@@ -24,6 +24,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
+#include "hid/remote_control/remote_control.h"
 #include "model/mod_controllable/mod_controllable.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/mode/playback_mode.h"
@@ -323,7 +324,7 @@ bool shiftHasChanged() {
 void noPressesHappening(bool inCardRoutine) {
 	for (int32_t x = 0; x < NUM_BUTTON_COLS; x++) {
 		for (int32_t y = 0; y < NUM_BUTTON_ROWS; y++) {
-			if (buttonStates[x][y]) {
+			if (buttonStates[x][y] && !deluge::hid::remote_control::isButtonHeld(deluge::hid::button::fromXY(x, y))) {
 				buttonAction(deluge::hid::button::fromXY(x, y), false, inCardRoutine);
 			}
 		}

@@ -4,6 +4,7 @@
 #include "gui/ui_timer_manager.h"
 #include "hid/display/oled.h"
 #include "hid/display/seven_segment.h"
+#include "hid/remote_control/remote_control.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
@@ -33,6 +34,10 @@ void HIDSysex::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 
 	case 2:
 		readBlock(cable);
+		break;
+
+	case 3:
+		deluge::hid::remote_control::sysexReceived(cable, data + 2, len - 3); // Without the end byte
 		break;
 
 	default:
