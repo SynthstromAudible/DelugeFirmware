@@ -40,7 +40,7 @@ class SamplePlaybackPort {
 public:
 	constexpr virtual ~SamplePlaybackPort() = default;
 
-	/// Resolved sample loop bounds (in bytes) for the cache loop-length decision: the loop point if defined, else
+	/// Resolved sample loop bounds (in frames) for the cache loop-length decision: the loop point if defined, else
 	/// the play bound. Derived App-side from the `SampleHolderForVoice`.
 	struct LoopPoints {
 		int32_t start;
@@ -59,7 +59,8 @@ public:
 	[[nodiscard]] virtual int32_t num_channels() const = 0;
 	/// The sample's native sample rate (used for the sync-drift tolerance).
 	[[nodiscard]] virtual int32_t sample_rate() const = 0;
-	/// The phase increment that plays the sample back at its natural pitch (the "neutral" pitch). UQ0.32.
+	/// The phase increment that plays the sample back at its natural pitch (the "neutral" pitch). UQ8.24: 2^24 plays
+	/// the sample at its own rate.
 	[[nodiscard]] virtual int32_t neutral_phase_increment() const = 0;
 	/// The sample length converted to the system sample rate (for time-stretch syncing).
 	[[nodiscard]] virtual int32_t sample_length_at_system_sample_rate() const = 0;
