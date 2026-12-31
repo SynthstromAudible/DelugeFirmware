@@ -21,9 +21,8 @@
 #include "base/notify/message.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/halt_hook.h"
-#include "hid/display/seven_segment_tombstone.h"
 #include "io/debug/event_drain.h"
+#include "io/debug/halt_hook.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -65,6 +64,7 @@ using namespace deluge::site::literals;
 #if DELUGE_WAVETABLE_LOAD_BENCH
 #include "bench/wavetable_load_bench.h"
 #endif
+#include "board_layout.hpp" // kNumericDisplayLength
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -103,7 +103,7 @@ using namespace deluge::site::literals;
 
 #include "app/composition.h"
 #include "app/entry.h"
-#include "hid/led/pad_timing.h"
+#include "app/pad_timing.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
@@ -502,17 +502,47 @@ void registerJobs() {
 	}
 #endif
 }
+// Show "OLED" on a 7-segment panel and halt for good. This firmware does not support 7-segment hardware: this exists
+// only so a user who flashes it onto a 7SEG unit sees why it stopped, rather than concluding they bricked the device.
+// It is not a display driver (no layers, popups, blinking, scrolling or localization).
+//
+// Segment bits, as the 7-segment driver numbers them:
+//
+//  -1-
+// |   |
+// 6   2
+// |   |
+//  -7-
+// |   |
+// 5   3
+// |   |
+//  -4-  .0
+[[noreturn]] static void show_oled_required_and_halt() {
+	constexpr std::array<uint8_t, kNumericDisplayLength> kOledRequired = {
+	    0x1D, // O
+	    0x0E, // L
+	    0x4F, // E
+	    0x3D, // D
+	};
+	deluge_display_write_seven_segment(kOledRequired.data(), kOledRequired.size());
+	// The PIC latches the segment data on flush, so keep flushing: a single flush can be dropped if the PIC is not yet
+	// ready to take it.
+	while (true) {
+		deluge_control_flush();
+	}
+}
+
 // One-time bring-up: everything up to (but not including) registering the tasks.
 static void deluge_boot(const DelugeBoard* board) {
 	(void)board;
 	// Before anything that can check: from here a violation fades, reports and shows its site.
-	deluge::hid::display::install_halt_hook();
+	deluge::debug::install_halt_hook();
 
 	if (!deluge_board_probe_oled()) {
 		// This firmware does not support 7-segment hardware. Tell the user and stop,
 		// before we bring up audio, SD, or the task manager.
 		deluge_control_init();
-		deluge::hid::display::tombstoneAndHalt();
+		show_oled_required_and_halt();
 	}
 
 	// Give the control surface its startup configuration.
@@ -520,7 +550,8 @@ static void deluge_boot(const DelugeBoard* board) {
 
 	deluge_control_init();
 
-	deluge::hid::pad_timing::set_refresh_time(deluge::hid::pad_timing::kDefaultRefreshTime);
+	// The refresh time the pads start at; the app's pad timing holds it from its construction.
+	deluge_control_set_refresh_time(deluge::app::PadTiming::kDefaultRefreshTime);
 
 	deluge_control_flush();
 
@@ -596,7 +627,6 @@ static void deluge_boot(const DelugeBoard* board) {
 	// byte channel. Boot therefore touches the card not at all, and the UI starts without waiting
 	// for it -- which is what lets the reads' blocking arms be deleted, and with them the boot
 	// window that `deluge::boot::finished()` names.
-	deluge::hid::pad_timing::set_brightness_level(FlashStorage::defaultPadBrightness);
 	// The scenes' ports before any root view opens: a root view's opening, focus and frames are its scene's, which
 	// reach the host through them.
 	deluge::ports::install_scene_ports();
@@ -652,6 +682,8 @@ static void deluge_boot(const DelugeBoard* board) {
 	// Compose the application: its services read `currentSong`, which exists only after `setupBlankSong()` above.
 	// `Guest::opened()` wires them again on every open, to read the song again.
 	deluge::app::compose();
+	// The pads take the stored brightness from the app's pad timing, which exists from here.
+	deluge::app::application().pad_timing().set_brightness_level(FlashStorage::defaultPadBrightness);
 
 	// The UI is up: the screensaver takes the card's timeout, and its idle countdown starts.
 	deluge::gui::ui::pushShellScreensaver();

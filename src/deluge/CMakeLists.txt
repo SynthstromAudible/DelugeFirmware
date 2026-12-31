@@ -95,7 +95,7 @@ add_library(deluge_app OBJECT
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 set(_deluge_cold_sources ${deluge_SOURCES})
 list(FILTER _deluge_cold_sources INCLUDE REGEX
-  "/src/deluge/(gui|hid|storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
+  "/src/deluge/(storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
 list(FILTER _deluge_cold_sources EXCLUDE REGEX "/src/deluge/storage/(audio|cluster|multi_range)/")
 
 # The sources that run from SDRAM (sdram_sources.txt): built for size, and on the device without LTO.

@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief The halt screen's text: what a contract violation or a Rust panic leaves on the OLED once the device has
+/// @brief The halt screen: what a contract violation or a Rust panic leaves on the OLED once the device has
 ///        stopped, so that a user can report the site and the build it halted in.
 
 #include "base/panic.h"
@@ -11,7 +11,7 @@ import std;
 
 import deluge.base.text.hex;
 
-namespace deluge::hid::display {
+namespace deluge::debug {
 
 /// @brief The most characters a halt line holds: the panel's width in 6-pixel cells.
 inline constexpr std::size_t kHaltLineChars = 21;
@@ -80,4 +80,13 @@ inline std::array<HaltLine, 4> halt_lines(std::uint32_t site, std::span<const st
 	return lines;
 }
 
-} // namespace deluge::hid::display
+/// @brief The bytes of one whole OLED frame, 128 columns by six pages.
+inline constexpr std::size_t kHaltFrameBytes = 768;
+
+/// @brief Draw the halt screen into @p frame: cleared, then the site, the build and the tier, a line each.
+/// @param site The halt's site id. @param build_id The image's build id, empty when it has none.
+/// @param context The tier the halt was raised on. @param frame The frame drawn, in the panel's page layout.
+void draw_halt(std::uint32_t site, std::span<const std::uint8_t> build_id, DelugeTier context,
+               std::span<std::uint8_t, kHaltFrameBytes> frame);
+
+} // namespace deluge::debug

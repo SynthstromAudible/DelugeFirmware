@@ -207,7 +207,7 @@ The legacy tree's destinations:
 | `modulation/` | `plugin/types/` and `deluge.instruments.classic.params` / `.patch` (param vocabulary), `host/params/` (the runtime's param rows), `synth/` (patcher), `host/` (automation), `note_devices/` (arpeggiator) |
 | `processing/` | `instruments/classic/` (`Sound`), `host/` (mixing, live input, metronome, stem export) |
 | `playback/`, `sequence/`, `sync/`, `runtime/` | `host/sequencer/` |
-| `hid/` | `ui/shell/` (input lowering), `ui/gfx/` |
+| `hid/` | `ui/shell/` (input lowering), `ui/gfx/`; `app/` (the pads' timing); `deluge/io/debug/` (the halt screen, beside the fault pattern). **Done**: the directory is deleted |
 | `dsp-next/` | `dsp/`, a plain move: it is new code. **Done** (`src/dsp`) |
 | `dsp/` | `dsp/` and `synth/sources/`: done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` (the playback-side stretcher included), and the legacy directory is deleted |
 | `bench/`, `harness/` | `tests/device/bench/`, `tests/harness/` |

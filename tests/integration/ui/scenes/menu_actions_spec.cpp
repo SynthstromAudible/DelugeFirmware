@@ -114,7 +114,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
 
-#include "hid/led/pad_timing.h"
+#include "app/pad_timing.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -1663,10 +1663,10 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 
 		// `PadBrightness::writeCurrentValue`: the pads' dimmer takes the stored level at once, a quarter of what the
 		// item shows.
-		deluge::hid::pad_timing::set_dimmer_interval(0);
+		deluge::app::application().pad_timing().set_dimmer_interval(0);
 		menu::bindings::write(nodes::default_pad_brightness, on_device, 40);
 		expect(static_cast<int>(FlashStorage::defaultPadBrightness)).to_equal(40 >> 2);
-		expect(deluge::hid::pad_timing::dimmer_interval()).to_equal(int32_t{kMaxLedBrightness - (40 >> 2)});
+		expect(deluge::app::application().pad_timing().dimmer_interval()).to_equal(int32_t{kMaxLedBrightness - (40 >> 2)});
 
 		// The highlighting item: the shell's panels follow the stored value.
 		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::NO_INVERSION;
@@ -1697,7 +1697,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		FlashStorage::accessibilityMenuHighlighting = saved_highlighting;
 		deluge::gui::ui::pushShellHighlighting();
 		FlashStorage::defaultPadBrightness = saved_brightness;
-		deluge::hid::pad_timing::set_brightness_level(saved_brightness);
+		deluge::app::application().pad_timing().set_brightness_level(saved_brightness);
 	});
 
 	it("closing the guest on the settings menu saves the settings, as SoundEditor::exitCompletely does", _ {

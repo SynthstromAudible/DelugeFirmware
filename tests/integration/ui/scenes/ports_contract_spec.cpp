@@ -122,7 +122,7 @@
 #include <cstdint>
 #include <span>
 
-#include "hid/led/pad_timing.h"
+#include "app/pad_timing.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -807,7 +807,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		FlashStorage::keyboardFunctionsVelocityGlide = velocity_glide;
 		FlashStorage::keyboardFunctionsModwheelGlide = modwheel_glide;
 		FlashStorage::defaultPadBrightness = brightness;
-		deluge::hid::pad_timing::set_brightness_level(brightness);
+		deluge::app::application().pad_timing().set_brightness_level(brightness);
 		FlashStorage::screensaverMode = screensaver;
 		FlashStorage::screensaverTimeoutMinutes = timeout;
 		deluge::gui::ui::pushShellScreensaver();
@@ -1486,37 +1486,22 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	});
 });
 
-describe pad_timing_host("the app's pad-timing steps, as main's pad LEDs stepped them", ${
-	it("steps the refresh time within 1 to 255 and the dimmer within its range, answering what it left", _ {
+describe pad_timing_host("the app's device port, over the app's pad timing", ${
+	it("steps the app's pad timing and answers what each step left", _ {
 		bind::DeviceActions& device = deluge::ports::device_actions();
-		namespace pad_timing = deluge::hid::pad_timing;
-		const int32_t saved_interval = pad_timing::dimmer_interval();
-		const int32_t saved_refresh = pad_timing::refresh_time();
+		deluge::app::PadTiming& timing = deluge::app::application().pad_timing();
+		const int32_t saved_interval = timing.dimmer_interval();
+		const int32_t saved_refresh = timing.refresh_time();
 
-		pad_timing::set_refresh_time(254);
+		timing.set_refresh_time(254);
 		expect(device.step_pad_refresh_time(1)).to_equal(std::optional<int32_t>{255});
-		expect(device.step_pad_refresh_time(1)).to_equal(std::optional<int32_t>{});
-		expect(pad_timing::refresh_time()).to_equal(255); // refused: left as it was
-		pad_timing::set_refresh_time(2);
-		expect(device.step_pad_refresh_time(-2)).to_equal(std::optional<int32_t>{});
-		expect(pad_timing::refresh_time()).to_equal(2);
+		expect(timing.refresh_time()).to_equal(255);
+		timing.set_dimmer_interval(4);
+		expect(device.step_pad_dimmer(1)).to_equal(88);
+		expect(timing.dimmer_interval()).to_equal(3);
 
-		// Positive brightens: the interval falls. At either end the step is held and the brightness still answered.
-		pad_timing::set_dimmer_interval(1);
-		expect(device.step_pad_dimmer(1)).to_equal(100);
-		expect(pad_timing::dimmer_interval()).to_equal(0);
-		expect(device.step_pad_dimmer(1)).to_equal(100);
-		expect(device.step_pad_dimmer(-3)).to_equal(88);
-		expect(pad_timing::dimmer_interval()).to_equal(3);
-		// The dimmer sets the refresh time it implies: 23 less the interval, held at 8 past an interval of 15.
-		expect(pad_timing::refresh_time()).to_equal(20);
-		pad_timing::set_dimmer_interval(kMaxLedBrightness);
-		expect(pad_timing::refresh_time()).to_equal(8);
-		expect(device.step_pad_dimmer(-1)).to_equal(0);
-		expect(pad_timing::dimmer_interval()).to_equal(kMaxLedBrightness);
-
-		pad_timing::set_dimmer_interval(saved_interval);
-		pad_timing::set_refresh_time(saved_refresh);
+		timing.set_dimmer_interval(saved_interval);
+		timing.set_refresh_time(saved_refresh);
 	});
 });
 

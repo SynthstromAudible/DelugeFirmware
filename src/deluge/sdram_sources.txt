@@ -139,7 +139,7 @@ model/project_bridge/song_settings_projection.cpp
 model/project_bridge/source_bridge.cpp
 model/project_bridge/topology_bridge.cpp
 playback/tap_tempo.cpp
-hid/led/pad_timing.cpp
+../app/pad_timing.cpp
 model/note/row_publication.cpp
 model/clip/instrument_clip_storage.cpp
 model/clip/instrument_clip_changes.cpp
