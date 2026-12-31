@@ -2791,6 +2791,14 @@ areas = ["ui", "tooling"]
 run = ["python3", "-m", "unittest", "test_l10n_respell"]
 
 [[harness]]
+name = "header-imports-selftest"
+template = "unittest"
+path = "scripts/codemods"
+gates = "an include of a header that became a module becomes its import after the includes, and a conditional include is refused"
+areas = ["ui", "tooling"]
+run = ["python3", "-m", "unittest", "test_header_imports"]
+
+[[harness]]
 name = "l10n-generate-selftest"
 template = "unittest"
 path = "src/ui/l10n"
