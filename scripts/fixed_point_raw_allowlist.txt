@@ -86,6 +86,7 @@ src/dsp/fixed/dynamics/hit_strength.cppm raw=0 boundary=4
 src/dsp/fixed/dynamics/rms_feedback_compressor.cppm raw=0 boundary=2
 src/dsp/fixed/envelope/curve.cppm raw=0 boundary=14
 src/dsp/fixed/envelope/expo_decay.cppm raw=0 boundary=1
+src/dsp/fixed/envelope/program.cppm raw=0 boundary=16
 src/dsp/fixed/envelope/strike.cppm raw=0 boundary=1
 src/dsp/fixed/fft/radix.cppm raw=0 boundary=15
 src/dsp/fixed/fft/real_dft.cpp raw=0 boundary=6
