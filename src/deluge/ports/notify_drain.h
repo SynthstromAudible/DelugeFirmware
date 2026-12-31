@@ -12,8 +12,9 @@ struct PortsRedraw {
 PortsRedraw ports_redraw_for(const deluge::base::notify::DirtySet& d);
 
 /// @brief What a drained DirtySet changes before anything is redrawn for it: the drum each kit's MIDI input selected,
-///        and the row colours of the root that draws an instrument clip's rows. `drain_notifications` runs it first;
-///        a test that drains the ports' consumer itself runs it too, so its pass is the device's.
+///        the row colours of the root that draws an instrument clip's rows, and MIDI follow's feedback for a clip made
+///        its output's active one as the song played. `drain_notifications` runs it first; a test that drains the
+///        ports' consumer itself runs it too, so its pass is the device's.
 /// @param d The drained dirty set.
 void apply_drained_facts(const deluge::base::notify::DirtySet& d);
 

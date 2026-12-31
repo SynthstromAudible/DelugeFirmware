@@ -544,10 +544,11 @@ bool AutomationScene::keeps_held_screen(const base::notify::DirtySet& dirty) {
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
 	// was through a write, through the redraws a write asks for, through the knobs' notice of it, and through the
 	// play cursor's start of an arrangement clip instance (which `main` answers only for the arranger's held row). The
-	// battery's level moving draws nothing either.
+	// battery's level moving draws nothing either, nor does MIDI follow's feedback going out.
 	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar,       Dirty::Oled,
 	                                Dirty::ParamAutomation, Dirty::ModTarget,         Dirty::PlayedAutomation,
-	                                Dirty::TickSquares,     Dirty::ActiveClipChanged, Dirty::BatteryLed};
+	                                Dirty::TickSquares,     Dirty::ActiveClipChanged, Dirty::BatteryLed,
+	                                Dirty::FollowFeedback};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {

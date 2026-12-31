@@ -235,6 +235,22 @@ deluge::project::DocClipFields& Clip::write_fields() {
 	return docClip_->fields;
 }
 
+void Clip::make_render_take(int32_t length) {
+	// The writes setSection() and setLoopLength() would count, without write_fields()'s interaction-tier noting
+	deluge::project::DocClipFields& fields = docClip_->fields;
+	if (fields.section != 255) {
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
+		fields.section = 255;
+	}
+	deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
+	if (length != fields.loop_length) {
+		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
+		fields.loop_length = length;
+	}
+	play_record_length();
+}
+
 void Clip::land_extend(int32_t length) {
 	if (length != fields().loop_length) {
 		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
@@ -604,11 +620,8 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 			deluge::channel::note_recording_start(*this, wasPendingOverdub ? deluge::channel::RecordingStart::OVERDUB
 			                                                               : deluge::channel::RecordingStart::CLIP);
 		}
-		if (!deluge::memory::onRenderTier()) {
-			// After what the render changed before it; no clip is handed in, as a caller may be walking the lists
-			deluge::channel::record_take(*modelStack->song);
-		}
-
+		// Its take recorded by the caller on the interaction tier (Session::giveClipOpportunityToBeginLinearRecording),
+		// by the next commit on the render
 		return true;
 	}
 	return false;

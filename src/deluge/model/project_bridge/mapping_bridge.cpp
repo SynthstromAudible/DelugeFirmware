@@ -37,6 +37,7 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/mapping_queue.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -265,41 +266,10 @@ void recordLoadedMapping(::Song& song, const Mapping& mapping) {
 
 namespace {
 
-/// A table write the render made, held for the app loop (see applyPendingMappingOps).
-struct PendingOp {
-	enum class Kind : uint8_t { CLONE_OUTPUT, FORGET_CLIP, FORGET_OUTPUT, FORGET_DRUM, ARRIVING_OUTPUT, ARRIVING_DRUM };
-	Kind kind;
-	uint32_t id;                 ///< the clip, output or drum; a clone's source
-	uint32_t to{0};              ///< a clone's output
-	const ::Song* song{nullptr}; ///< whose table: the song current when the render made the write
-};
-
-/// The table writes the render made: written only on the render (its one producer), read with it excluded.
-struct PendingOps {
-	std::array<PendingOp, kPendingMappingOps> ops{};
-	std::atomic<size_t> count{0};
-	std::atomic<bool> overflowed{false};
-};
-
-PendingOps& pendingOps() {
-	static PendingOps pending;
-	return pending;
-}
-
-/// Hold @p op for the app loop, in order; past the queue's room, note that some were lost. Called only on the render
-/// (holdForAppLoop): the push is not atomic, so a second producer could overwrite a slot.
-void enqueue(PendingOp op) {
-	PendingOps& pending = pendingOps();
-	const size_t n = pending.count.load(std::memory_order_acquire);
-	if (n < kPendingMappingOps) {
-		pending.ops[n] = op;
-		pending.count.store(n + 1, std::memory_order_release);
-	}
-	else {
-		pending.overflowed.store(true, std::memory_order_release);
-	}
-	deluge::markMappingIndexStale();
-}
+using mapping_queue::enqueue;
+using mapping_queue::PendingOp;
+using mapping_queue::PendingOps;
+using mapping_queue::pendingOps;
 
 /// Stop the render at a table write it must not make, in a build that checks.
 void requireAppLoop() {
@@ -664,13 +634,6 @@ bool applyPendingMappingOps(::Song& song, OverflowReconcile reconcile) {
 	// Which writes were lost, and in what order, is not known: the table takes what the song now holds.
 	reconcileWithSong(song);
 	return false;
-}
-
-void discardPendingMappingOps() {
-	AudioExcludedSection section; // the render writes the queue
-	PendingOps& pending = pendingOps();
-	pending.count.store(0, std::memory_order_release);
-	pending.overflowed.store(false, std::memory_order_release);
 }
 
 void handOverInstrument(::Song& song, uint32_t from, uint32_t to, bool knobs) {

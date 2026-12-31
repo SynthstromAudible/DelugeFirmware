@@ -403,8 +403,9 @@ bool StemExport::checkForLoopEnd() {
 
 		if (currentPos == loopLengthToStopStemExport) {
 			// this will stop playback and set playbackHandler.recording to RecordingMode::OFF
-			// enabling StemExport::stopOutputRecording() to check if it should end the recording
-			playbackHandler.endPlayback();
+			// enabling StemExport::stopOutputRecording() to check if it should end the recording. The session's tick
+			// asks, on the render: the render's form
+			playbackHandler.endPlaybackRendered();
 			return true;
 		}
 	}
