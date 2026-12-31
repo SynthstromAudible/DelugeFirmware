@@ -1,4 +1,4 @@
-#include "synth/engines/pitch.h"
+import deluge.instruments.classic.audio.controls;
 
 #include <cstdint>
 #include <optional>
@@ -7,8 +7,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.fixed.pitch;
 
-using deluge::synth::detuned_increment;
-using deluge::synth::wave_phase_increment;
+using deluge::instruments::classic::audio::controls::detuned_increment;
+using deluge::instruments::classic::audio::controls::wave_phase_increment;
 
 namespace {
 /// The top unison part's detuner at the widest detune: +25 cents.

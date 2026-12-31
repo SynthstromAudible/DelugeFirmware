@@ -1,5 +1,5 @@
-#include "synth/modulation/patch_routing.h"
-#include "synth/voice/param_view.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
+import deluge.instruments.classic.audio.voicing;
 #include "util/misc.h"
 
 #include <array>
@@ -10,8 +10,8 @@
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
 
+using deluge::instruments::classic::audio::voicing::param_view;
 using deluge::instruments::classic::patch::PatchSource;
-using deluge::synth::param_view;
 
 namespace {
 

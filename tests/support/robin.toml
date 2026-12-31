@@ -52,6 +52,7 @@ sources = [
 ]
 include_dirs = [".."]
 deps = [
+    "instruments_classic_audio",
     "eyalroz_printf",
     "dsp_vector",
     "dsp_drivers",

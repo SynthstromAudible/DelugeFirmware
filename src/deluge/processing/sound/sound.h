@@ -28,6 +28,13 @@
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
+import deluge.instruments.classic.audio.engine_table;
+#include "instruments/classic/audio/matrix/evaluator.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/modulation/lfo.h"
+#include "instruments/classic/audio/modulation/param_plane.h"
+#include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
+import deluge.instruments.classic.audio.voicing;
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
 #include "model/fx/channel_setup.h"
@@ -51,13 +58,6 @@
 #include "project/slot_writer.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
-#include "synth/engines/engine_table.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/modulation/lfo.h"
-#include "synth/modulation/param_plane.h"
-#include "synth/modulation/patch_routing.h" // Globality*
-#include "synth/voice/sound_config.h"
 #include "util/containers.h"
 import std.compat;
 #include <cstddef>
@@ -151,7 +151,7 @@ struct SoundVoiceHost {
 	using List = deluge::fast_vector<SoundVoice*>;
 	using Exclusion = AudioExcludedSection;
 	using Context = ModelStackWithSoundFlags*;
-	using Config = deluge::synth::SoundConfig;
+	using Config = deluge::instruments::classic::audio::voicing::SoundConfig;
 	using Event = deluge::synth::NoteOnEvent;
 	using Noise = deluge::dsp::fixed::Cong;
 
@@ -218,7 +218,8 @@ struct SoundVoiceHost {
 	/// @param config The sound's config.
 	/// @param values The block's values.
 	void voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-	                    const deluge::synth::SoundConfig& config, const deluge::synth::BlockValues& values) const;
+	                    const deluge::instruments::classic::audio::voicing::SoundConfig& config,
+	                    const deluge::instruments::classic::audio::backend::BlockValues& values) const;
 	/// @brief Runs @p fn, one voice's render answering whether the voice goes on, inside the stream bench's voice
 	/// counters; a voice that @p renders (past its first call) checks the stack first.
 	/// @param fn The voice's render.
@@ -403,7 +404,9 @@ public:
 
 	/// @brief The sound's settings as its voices play them, derived from state() at bind, on a read and after
 	/// edits; the render reads it. Always present, so the render never needs a fallback.
-	[[nodiscard]] const deluge::synth::SoundConfig& config() const { return synth_.config(); }
+	[[nodiscard]] const deluge::instruments::classic::audio::voicing::SoundConfig& config() const {
+		return synth_.config();
+	}
 	/// @brief Derives the config again from state() (after an edit of the record).
 	void deriveConfig();
 	/// @brief Oscillator @p s's first range, made when it has none and then recorded as the record's.
@@ -582,7 +585,9 @@ public:
 	[[nodiscard]] SynthMode getSynthMode() const { return synth_.config().engine.mode; }
 	/// @brief Whether the engine plays the oscillator slots and the noise: subtractive and ring mod do; FM plays only
 	/// their pitches as carriers and the DX7 plays none.
-	[[nodiscard]] bool playsSlots() const { return deluge::synth::holds_oscillators(getSynthMode()); }
+	[[nodiscard]] bool playsSlots() const {
+		return deluge::instruments::classic::audio::engine_table::holds_oscillators(getSynthMode());
+	}
 	/// @brief What this Sound's voices are made of, as far as their cost goes.
 	[[nodiscard]] VoiceKind voiceKind() const;
 
@@ -798,7 +803,8 @@ private:
 	[[nodiscard]] deluge::synth::VoiceBlock voiceBlock(const SoundVoice& voice) const;
 	/// @brief @p voice's sources as this block left them, to the parameter dump (a host render's only).
 	void dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-	                      const deluge::synth::SoundConfig& config, const deluge::synth::BlockValues& cfg) const;
+	                      const deluge::instruments::classic::audio::voicing::SoundConfig& config,
+	                      const deluge::instruments::classic::audio::backend::BlockValues& cfg) const;
 
 	/// @brief Its voices' measured cost per 128-frame block: written by the render, read by a note-on with the render
 	/// excluded.

@@ -20,7 +20,7 @@
 //     each usable cable's range link, both globalities' destinations and sourcesPatchedToAnything; from the library's
 //     compile_routing on, every case is also compiled by it and must agree field by field (self-checking)
 
-#include "synth/modulation/patch_routing.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
 #include "modulation/params/param.h"

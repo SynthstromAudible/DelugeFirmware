@@ -23,7 +23,7 @@
 // stage after advancing. So a block may lead or trail the other by one where a stage changes within a block of it, and
 // by two in a decay, where the two add.
 
-#include "synth/modulation/envelope.h"
+#include "instruments/classic/audio/modulation/envelope.h"
 
 #include "envelope_q31_oracle.h"
 #include "main_envelope_records.h"

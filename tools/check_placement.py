@@ -20,6 +20,13 @@ Rules, with roots from tools/placement_roots.toml:
   this is where such a call shows, for a class whose vtable is in SRAM. It checks the entry, not what the entry calls:
   SDRAM code behind an SRAM entry the render calls through is kept off the render by run-time tier guards alone. A placement entry with match = "defined" moves its
   namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
+- isa: no function of a namespace only the ARM libraries define (`[isa] arm`) is linked as Thumb. A Thumb library that
+  instantiates one of their inline members (an in-class body, a template) emits a weak copy of its own, and the link
+  keeps whichever copy it meets first: a Thumb copy then runs on the render tier, through every vtable and call that
+  names it. The rule reads each function symbol's Thumb bit (bit 0 of its st_value, which the ARM ELF ABI sets on
+  every Thumb function and which is the bit callers and vtables branch through), not the `$t` mapping symbols, which
+  mark ranges rather than functions and need the ranges reassembled. It checks every such function, not only those the
+  hot roots reach: the walk cannot see a virtual call, and a vtable's entry is where a taken-over copy is called from.
 - frame: no function reserves more stack than `[frame] limit` bytes, counted as the sum of its `sub sp` immediates (an
   upper bound when it adjusts sp more than once). Not a placement rule, but it reads the same disassembly: the program
   stack is 32 KB and the interrupt executors nest on it, so one large frame anywhere overruns it.
@@ -59,6 +66,8 @@ WORD = re.compile(r"^\s*[0-9a-f]+:\s+(?:[0-9a-f]{2} )*\s*\.word\s+0x([0-9a-f]+)"
 MOVW = re.compile(r"^\s*[0-9a-f]+:\s+movw\s+(\w+), #0x([0-9a-f]+)")
 MOVT = re.compile(r"^\s*[0-9a-f]+:\s+movt\s+(\w+), #0x([0-9a-f]+)")
 DISAMBIGUATOR = re.compile(r"\[[0-9a-f]+\]")
+# A C++ module's owner in a demangled name (`Foo@deluge.dsp.core`).
+OWNER = re.compile(r"@[\w.]+")
 SP_RESERVE = re.compile(r"^sub(?:\.w|w)?\s+sp, (?:sp, )?#(0x[0-9a-f]+|\d+)$")
 
 
@@ -230,6 +239,63 @@ def vtable_hits(
         if inside:
             hits[cls] = inside
     return hits
+
+
+def thumb_functions(readelf_text: str) -> dict[str, int]:
+    """Every function symbol of @p readelf_text (llvm-readelf -sW) whose Thumb bit is set, at its address (bit cleared)."""
+    out = {}
+    for line in readelf_text.splitlines():
+        f = line.split()
+        if len(f) == 8 and f[3] == "FUNC":
+            value = int(f[1], 16)
+            if value & 1:
+                out[f[7]] = value & ~1
+    return out
+
+
+def strip_owners(name: str) -> str:
+    return OWNER.sub("", name)
+
+
+def _top_level(name: str):
+    """Each character of @p name with whether it sits outside every template argument list and parenthesis."""
+    angle = paren = 0
+    for i, c in enumerate(name):
+        if c == "<":
+            angle += 1
+        elif c == ">" and angle:
+            angle -= 1
+        elif c == "(":
+            paren += 1
+            yield i, c, angle == 0 and paren == 1
+            continue
+        elif c == ")":
+            paren -= 1
+        yield i, c, angle == 0 and paren == 0
+
+
+def qualified_name(name: str) -> str:
+    """The qualified name of the function @p name demangles to: its return type and its parameter list dropped (the
+    last top-level parenthesised group, and the last top-level space before it)."""
+    opens = [i for i, c, top in _top_level(name) if c == "(" and top]
+    head = name[: opens[-1]] if opens else name
+    spaces = [i for i, c, top in _top_level(head) if c == " " and top]
+    return head[spaces[-1] + 1 :] if spaces else head
+
+
+def isa_findings(
+    thumb: dict[str, int], demangled: dict[str, str], arm: list[str]
+) -> list[Violation]:
+    """The Thumb functions of @p thumb whose qualified name (module owners stripped) matches a pattern of @p arm."""
+    rx = [re.compile(a) for a in arm]
+    return [
+        Violation("isa", name, [f"Thumb at {address:#010x}; its library is ARM"])
+        for name, address in sorted(thumb.items())
+        if any(
+            r.search(qualified_name(strip_owners(demangled.get(name, name))))
+            for r in rx
+        )
+    ]
 
 
 def vtable_edges(
@@ -572,6 +638,16 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     findings += oversized_frames(fns, frame_limit)
+
+    thumb = thumb_functions(_run([args.readelf, "-sW", args.elf]))
+    unnamed = sorted(set(thumb) - set(demangled))
+    demangled.update(
+        zip(unnamed, _run([args.cxxfilt], "\n".join(unnamed) + "\n").splitlines())
+    )
+    isa = isa_findings(thumb, demangled, config.get("isa", {}).get("arm", []))
+    for v in isa:
+        demangled[v.function] = strip_owners(demangled[v.function])
+    findings += isa
 
     known = config.get("known", [])
     for k in known:

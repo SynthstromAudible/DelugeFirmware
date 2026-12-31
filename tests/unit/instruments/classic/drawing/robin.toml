@@ -1,0 +1,7 @@
+# Specs for classic's drawing data (the glue's deluge.instruments.classic.drawing).
+[specs.instruments_classic_drawing_specs]
+use = ["app_warnings"]
+only = ["native", "mac"]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../../../src/deluge"]
+deps = ["instruments_classic_audio", "instruments_classic_public", "instruments_classic"]

@@ -21,14 +21,14 @@
 /// @brief The Deluge synth as a plugin: its state and codec, what its state makes of a sound (its config), and which
 /// parts of the state an edit changed.
 
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/voice_pool.h"
 #include "plugin/plugin.h"
 #include "plugin/types/plugin_id.h"
-#include "synth/voice/block_values.h"
-#include "synth/voice/sound_config.h"
 
 import std.compat;
 import deluge.synth.voice;
@@ -83,7 +83,7 @@ struct DelugeSynth {
 		return instruments::classic::decode(value, state, context);
 	}
 	/// @brief The config @p state makes: every value a sound's voices read, derived here and only here.
-	[[nodiscard]] static synth::SoundConfig derive(const State& state) noexcept;
+	[[nodiscard]] static audio::voicing::SoundConfig derive(const State& state) noexcept;
 	/// @brief Which parts differ between @p before and @p after.
 	[[nodiscard]] static Parts changes(const State& before, const State& after) noexcept;
 
@@ -93,8 +93,8 @@ struct DelugeSynth {
 	/// @param host The engine's facts for the block.
 	/// @param facts The sound's own facts for the block.
 	/// @return The block's values.
-	[[nodiscard]] static synth::BlockValues begin_block(const synth::HostBlock& host,
-	                                                    const SoundBlockFacts& facts) noexcept;
+	[[nodiscard]] static audio::backend::BlockValues begin_block(const synth::HostBlock& host,
+	                                                             const SoundBlockFacts& facts) noexcept;
 
 	/// @brief One sound's synth: the config its state derives and the voices it plays.
 	/// @tparam H The host its voices come from (synth::voice_host).
@@ -110,7 +110,7 @@ struct DelugeSynth {
 		void configure(const State& state) { config_ = derive(state); }
 		/// @brief The config the voices play.
 		/// @return The config.
-		[[nodiscard]] const synth::SoundConfig& config() const { return config_; }
+		[[nodiscard]] const audio::voicing::SoundConfig& config() const { return config_; }
 		/// @brief The sound's voices.
 		/// @return The pool.
 		[[nodiscard]] VoicePool<H>& voices() { return voices_; }
@@ -119,7 +119,7 @@ struct DelugeSynth {
 		[[nodiscard]] const VoicePool<H>& voices() const { return voices_; }
 
 	private:
-		synth::SoundConfig config_{};
+		audio::voicing::SoundConfig config_{};
 		VoicePool<H> voices_;
 	};
 };

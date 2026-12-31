@@ -37,7 +37,7 @@ smeared across three god files:
 | Component | Location | LOC | Responsibilities (all of them, simultaneously) |
 |---|---|---|---|
 | `Sound` | `processing/sound/sound.cpp` | ~5,000 | Preset state, XML serialization, UI mod-button/knob handling, arpeggiator hooks, global LFOs, voice lifecycle, FX chain, render orchestration |
-| `Voice` | `synth/voice/voice.cpp` | ~2,500 | Envelopes, local LFOs, MPE expression smoothing, patcher invocation, porta/pitch math, per-voice filters, unison, source dispatch, FM feedback paths, sample auto-release |
+| `Voice` | `instruments/classic/audio/voice/voice.cpp` | ~2,500 | Envelopes, local LFOs, MPE expression smoothing, patcher invocation, porta/pitch math, per-voice filters, unison, source dispatch, FM feedback paths, sample auto-release |
 | `VoiceSample` + unison parts | `model/voice/` | ~2,100 | Sample streaming, time-stretch, cluster/cache interaction, interpolation |
 
 `Sound` inherits from `ModControllableAudio` *and* `Voiced`. It is
@@ -197,8 +197,8 @@ Thumb and a low inline threshold (5).
 | Layer | Directory | Target |
 |---|---|---|
 | L0 DSP primitives | `src/dsp/` | `deluge_dsp_fixed`, `deluge_dsp_fp` |
-| L1 sources, modulation core (envelopes, LFOs, Patcher) | `src/synth/sources/`, `src/synth/modulation/` | `deluge_synth` |
-| L1 engines and their API | `src/synth/engines/` (created by the voice lift) | `deluge_synth` |
+| L1 sources, modulation core (envelopes, LFOs, Patcher) | `src/instruments/classic/audio/sources/`, `src/instruments/classic/audio/modulation/` | `deluge_synth` |
+| L1 engines and their API | `src/instruments/classic/audio/engines/` (created by the voice lift) | `deluge_synth` |
 | L2 voice kernel | `src/synth/voice/` (created by the voice lift) | `deluge_synth` |
 | L3 the Deluge instrument plugin: state, codec, params, mod matrix | `src/instruments/classic/` | `deluge_instruments_classic` |
 | Effects, for the synth's FX section and the host's chains | `src/effects/` | `deluge_effects` |
@@ -260,9 +260,9 @@ each tier is built from the one below and is independently testable:
 | Tier | Owns / does | Layer | Today |
 |---|---|---|---|
 | **Phasor** | phase accumulation (UQ0.32) | L0 | `deluge::dsp::Phasor` |
-| **Osc** | one waveform = phasor + shape; pure DSP, owns phase | L0 | the `va_shapes` variant inside `VirtualAnalogSource` (`synth/sources/va/`) |
-| **Source** | one voice source (osc / wavetable / sample / live-input / FM-op) + its per-source amplitude · sync-as-phase · pulse-width; reports a lifecycle outcome (`ACTIVE`/`UNASSIGN`/`SKIP`) | L1 | `synth::SourceSlot` (`synth/sources/source_slot.h`), each source in `synth/sources/` |
-| **Engine** | *coordinates* multiple Sources: hard-sync master/slave, ring-mod pairing, the 4-op FM matrix | L1 | the engines in `synth/engines/` (`DualSourceEngine` and its subtractive and ring-mod forms, FM, DX7) |
+| **Osc** | one waveform = phasor + shape; pure DSP, owns phase | L0 | the `va_shapes` variant inside `VirtualAnalogSource` (`instruments/classic/audio/sources/va/`) |
+| **Source** | one voice source (osc / wavetable / sample / live-input / FM-op) + its per-source amplitude · sync-as-phase · pulse-width; reports a lifecycle outcome (`ACTIVE`/`UNASSIGN`/`SKIP`) | L1 | `sources::SourceSlot` (`instruments/classic/audio/sources/slot.cppm`), each source in `instruments/classic/audio/sources/` |
+| **Engine** | *coordinates* multiple Sources: hard-sync master/slave, ring-mod pairing, the 4-op FM matrix | L1 | the engines in `instruments/classic/audio/engines/` (`DualSourceEngine` and its subtractive and ring-mod forms, FM, DX7) |
 | **Voice** | the per-voice chain *wrapping* one Engine: VCA + filter + envelopes + LFOs + unison + MPE smoothing | L2 | the rest of `Voice::render` → the `synth::Voice` lift |
 | **Instrument** | the whole synth: + mod-FX chain, arpeggiator, preset/serialization (the Vital/Serum/Massive/Pigments altitude) | L3 | `DelugeSynth` (`instruments/classic/deluge_synth.h`), with `Sound` the app's adapter over it |
 
@@ -270,7 +270,7 @@ Key boundary: **an Engine _coordinates_ Sources; a Voice _wraps_ an Engine with
 the VCA/filter/envelope chain.** That Source↔Engine↔Voice split is precisely the
 L1/L2 cut the Phase-4 lift is making. "Engine" is reserved for the *coordinator*
 tier — so the Phase-3 `synth::SourceEngine` (a single-source renderer) is
-mis-named and becomes **`synth::Source`** (folding in the `SourceRenderResult`
+mis-named and becomes **`backend::Source`** (folding in the `SourceRenderResult`
 outcome). See `synth_l1_engine_architecture.md` for the Source/Engine contracts.
 
 ### Extensibility model — two plug-in boundaries

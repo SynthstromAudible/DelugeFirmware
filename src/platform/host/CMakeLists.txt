@@ -243,7 +243,7 @@ add_subdirectory(${REPO_ROOT}/src/host/midi ${CMAKE_BINARY_DIR}/host-midi) # del
 add_subdirectory(${REPO_ROOT}/src/midi       ${CMAKE_BINARY_DIR}/midi)       # deluge_midi
 add_subdirectory(${REPO_ROOT}/src/ui         ${CMAKE_BINARY_DIR}/ui)         # deluge_ui_*: see src/ui/CMakeLists.txt
 add_subdirectory(${REPO_ROOT}/third_party/printf ${CMAKE_BINARY_DIR}/printf)     # eyalroz_printf
-add_subdirectory(${REPO_ROOT}/src/synth      ${CMAKE_BINARY_DIR}/synth)      # deluge_synth
+add_subdirectory(${REPO_ROOT}/src/synth      ${CMAKE_BINARY_DIR}/synth)      # deluge_synth_*: the contracts
 add_subdirectory(${REPO_ROOT}/src/instruments/modern ${CMAKE_BINARY_DIR}/instruments-modern) # the modern instrument: its state, its render tier and its glue
 add_subdirectory(${REPO_ROOT}/src/storage/files ${CMAKE_BINARY_DIR}/storage-files) # deluge_storage_files: the browser's name order
 add_subdirectory(${REPO_ROOT}/src/deluge     ${CMAKE_BINARY_DIR}/app)        # deluge_app + generators

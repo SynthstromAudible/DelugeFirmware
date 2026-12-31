@@ -22,10 +22,10 @@ retrofitted onto the lift over the legacy layout.
 ## Current model (what we'd be migrating from)
 
 - **Config** is the sound's record (`instruments::classic::SoundState`) and the render's copy derived from it
-  (`synth::SoundConfig`, its `sources[s]` the oscillators' playback settings); `Source` (`processing/source.h`) keeps
+  (`voicing::SoundConfig`, its `sources[s]` the oscillators' playback settings); `Source` (`processing/source.h`) keeps
   the oscillator type, the ranges' files and the DX7 patch until they become the sound's resources.
 - **Modulated per-block values**: the **Patcher** reads a `ControlBlock` (patched preset values + cables) and writes
-  a **flat** `paramFinalValues[]` (`ParamPlane`/`VoiceParams`, `synth/modulation/param_plane.h`), indexed by the global
+  a **flat** `paramFinalValues[]` (`ParamPlane`/`VoiceParams`, `instruments/classic/audio/modulation/param_plane.h`), indexed by the global
   `LOCAL_*` enum. Components read their slice by **A/B offset**: `paramFinalValues[LOCAL_OSC_A_PHASE_WIDTH + s]`,
   `LOCAL_CARRIER_0_FEEDBACK + s`, etc.
 - The flat plane is consumed by **distinct concerns** that a typed model would separate:
@@ -77,20 +77,20 @@ seam that sits above them.
 
 Separate the **dispatch boundary** from **param ownership** (the two top concerns above):
 
-- **Dispatch boundary — built in the lift.** The per-source renderer is unified into one `synth::Source` interface
+- **Dispatch boundary — built in the lift.** The per-source renderer is unified into one `backend::Source` interface
   (the Source tier of `Phasor → Osc → Source → Engine → Voice → Instrument`): the Phase-3 `synth::SourceEngine`
-  is renamed `synth::Source` and *folds in* the `SourceRenderResult` outcome, so the heterogeneous sources
+  is renamed `backend::Source` and *folds in* the `SourceRenderResult` outcome, so the heterogeneous sources
   (VA / wavetable / sample / input / DX7) dispatch through one polymorphic call. App-coupled sources reach their
-  **ports** (`SampleSource` + live-input + the `renderInStereo` globals) from *inside* their `synth::Source` impl.
+  **ports** (`SampleSource` + live-input + the `renderInStereo` globals) from *inside* their `backend::Source` impl.
   Ports + the polymorphic boundary are the *same* arc, not a fork. (`synth_l1_engine_architecture.md`.)
 - **Param ownership — done since** (2026-12-11): each source and engine takes typed params, and none in
-  `src/synth/sources/` or `src/synth/engines/` reads a `LOCAL_*` index; the flat plane stays the matrix's own
-  (`synth/modulation/param_plane.h`). What follows is the plan as written. **Param ownership — still deferred.** The
-  folded `synth::Source` initially still reads its modulated values from
+  `src/instruments/classic/audio/sources/` or `src/instruments/classic/audio/engines/` reads a `LOCAL_*` index; the flat plane stays the matrix's own
+  (`instruments/classic/audio/modulation/param_plane.h`). What follows is the plan as written. **Param ownership — still deferred.** The
+  folded `backend::Source` initially still reads its modulated values from
   the flat `paramFinalValues[LOCAL_* + s]` plane (bit-exact, unchanged). Giving each source **typed, owned params**
   is the later OO phase below — premature to retrofit during the lift (it reshapes when ownership lands).
 
-So the lift builds the `synth::Source` *boundary* (dispatch + ports) over the *existing* flat plane; ownership is
+So the lift builds the `backend::Source` *boundary* (dispatch + ports) over the *existing* flat plane; ownership is
 the next phase.
 
 ## Proposed phase ordering (each bit-exact, golden-gated)

@@ -477,7 +477,7 @@ reader cases (`src/deluge/bench/pitch_shift_cases.cpp`,
 ## 3. The seam to the sample
 
 **Why a port of its own.** Two kinds of voice stretch: a synth voice plays its sample through `SamplePlaybackPort`
-(`src/synth/sources/sample/sample_playback_port.h`), implemented by `SamplePlaybackAdapter`
+(`src/instruments/classic/audio/ports/sample_playback.cppm`), implemented by `SamplePlaybackAdapter`
 (`src/deluge/model/voice/sample_playback_adapter.h`); an audio clip renders its `VoiceSample` directly, with no port.
 Both reach the stretcher from `VoiceSample::render`. So the stretcher's sample access cannot live on
 `SamplePlaybackPort` alone. It gets a port of its own, `SampleStretchPort`
@@ -745,7 +745,7 @@ cases; step 7a's set is wider), except step 4, which re-records the goldens the 
   the `StretchContext` with `HopBudget` and the tail buffers, and `SampleStretcher` with its head phase (S1 to S6, X3,
   X4, P4, Q1 to Q4, E1, W1); `VoiceSample` gains its spare reader, and it, `AudioClip` and the engine switch over;
   `SampleLowLevelReader` stops taking the stretcher; `SampleSource::stretch_to_undo_pitch`
-  (`src/synth/sources/sample/sample_source.cpp`) saturates the ratio instead of wrapping it (decision 3). The legacy
+  (`src/instruments/classic/audio/sources/sample/sample_source.cpp`) saturates the ratio instead of wrapping it (decision 3). The legacy
   class is deleted in this step, with `src/deluge/dsp_legacy/`, its target and its `scripts/layers.toml` rows.
 
   7a. **The read head** (2.8; R1 to R11, and A0's play byte), here by decision 12 (a). The `ReadHead` in the DSP library

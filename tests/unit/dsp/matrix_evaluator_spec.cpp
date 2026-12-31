@@ -13,11 +13,11 @@
 #include "param_regions.h"
 #include "patch_cases.h"
 
+#include "instruments/classic/audio/matrix/evaluator.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/matrix/matrix_fixed.h"
 #include "raw_matrix.h"
 #include "reference_patcher.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/matrix/matrix_fixed.h"
 
 #include <array>
 #include <cstdint>

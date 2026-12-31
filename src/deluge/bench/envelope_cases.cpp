@@ -3,8 +3,8 @@
 /// @brief The synth envelope's bench cases.
 
 #include "bench/cases.h"
+#include "instruments/classic/audio/modulation/envelope.h"
 #include "memory/heaps.h"
-#include "synth/modulation/envelope.h"
 
 import std.compat;
 import deluge.dsp.core;

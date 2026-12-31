@@ -172,7 +172,7 @@ phase boundaries.
    `patcher.performPatching(sourcesChanged, sound.patchControlBlock(*paramManager))`.
    `getSmoothedPatchedParamValue` stays (it has non-patcher callers). (Current form, since mod-matrix M1: the block
    holds copies — the clip's `synth::PatchRouting`, the preset values a `PresetGather` asks for and each routed cable's
-   depth — and the Patcher's per-cable arithmetic is `synth/modulation/cable_depth.h`.) Lazy
+   depth — and the Patcher's per-cable arithmetic is `instruments/classic/audio/modulation/cable_depth.h`.) Lazy
    `presetValue` keeps the per-voice hot path identical (the eager preset-value span is
    deferred to step 5). Bit-exact: x86 golden 333/333, ARM oracle 10/10 patching-stress
    cases. A `patcher_spec` is deferred — `PatchedParamSet`/`PatchCableSet` are still
@@ -239,7 +239,7 @@ reach ZERO `gui/`/`model/`/`processing/`/`storage/` headers.**
 
 - **gui/colour — CUT (`0c5b26bc`).** Extracted `util/param_functions.h` (the param-math
   cluster) out of the grab-bag `util/functions.h` (which pulls `gui/colour` for one
-  inline); `synth/modulation/patcher.cpp` includes the lean header.
+  inline); `instruments/classic/audio/modulation/patcher.cpp` includes the lean header.
 - **storage — CUT (`ec536716`).** `auto_param.h` + `param_set.h` carried
   `storage/storage_manager.h` only for `Serializer`/`Deserializer` param types →
   forward-declared + moved the include to their `.cpp`s.
@@ -274,7 +274,7 @@ into gui-free TUs (all bit-exact, x86 golden 333/333 + ARM oracle):
   is now gui-free).
 - `PatchCableSet::getModifiedPatchCableAmount` (the patcher's one PatchCableSet runtime dep — self-contained:
   cable value/source + math) → new `modulation/patch/patch_cable_set_amount.cpp`; since mod-matrix M1 it is
-  `synth::modified_depth` (`synth/modulation/cable_depth.h`) and the TU is gone.
+  `synth::modified_depth` (`instruments/classic/audio/modulation/cable_depth.h`) and the TU is gone.
 
 Proven + guarded by **`synth_link_test`** (a CTest target): it links `synth/*.cpp` + ONLY those gui-free dep
 TUs + a stub main, with nothing from the app — a successful link (no undefined symbols, no

@@ -6,12 +6,12 @@
  */
 
 #include "reference_patcher.h"
+#include "instruments/classic/audio/matrix/descriptors.h" // kParamNeutral, kParamRange
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "raw_curves.h"
 #include "raw_matrix.h"
 #include "raw_words.h"
-#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
-#include "synth/modulation/patch_routing.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
