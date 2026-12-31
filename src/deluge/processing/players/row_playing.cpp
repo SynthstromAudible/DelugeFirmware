@@ -1106,6 +1106,20 @@ uint32_t ClipPlayer::live_pos(const PlayedRow& row, bool playing_reversed) const
 	return livePos;
 }
 
+bool ClipPlayer::plays_any_notes() const noexcept {
+	if (plays_published(*this)) {
+		return std::ranges::any_of(rows_, [](const RowPlayer& player) {
+			return !player.pending && player.record != nullptr && !player.record->notes.empty();
+		});
+	}
+	for (int32_t i = 0; i < std::ssize(clip_.noteRows); i++) {
+		if (!clip_.noteRows[i].heard_notes().empty()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 uint32_t ClipPlayer::live_pos(const ModelStackWithNoteRow& stack, NoteRow& row) {
 	RowPlayer scratch;
 	// The row's position comes from row_play_view(), on the render and off it: no player is claimed, and the scratch's

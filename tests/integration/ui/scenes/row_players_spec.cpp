@@ -4,6 +4,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -163,6 +164,21 @@ uint32_t row_player_holds() {
 		}
 	});
 	return count;
+}
+
+/// @brief Whether @p f's clip, armed, would begin a linear recording at a launch on the render (where the session
+///        asks it), and the render's row-record read faults the asking made.
+std::tuple<bool, uint32_t> launch_wants_recording(spec::SongFixture& f) {
+	f.clip->armedForRecording = true;
+	const uint32_t faults = deluge::render_row_read_faults();
+	bool wants = false;
+	{
+		const AudioExcludedSection section;
+		const deluge::memory::RenderBlock render;
+		wants = static_cast<Clip&>(*f.clip).wantsToBeginLinearRecording(f.song); // the launch asks it as a Clip
+	}
+	f.clip->armedForRecording = false;
+	return {wants, deluge::render_row_read_faults() - faults};
 }
 
 /// Whether @p row's player sounds a note, read held: the render may be rewriting it, and the observation it leaves
@@ -402,6 +418,27 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			f.clip->player().stop_row(*stack, *row);
 		}
 		expect(row_player_holds() - before).to_equal(1u);
+	});
+
+	it("answers a launch on the render that a melodic clip with notes begins no recording, from its published rows", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 24);
+		settled(f);
+		expect(launch_wants_recording(f)).to_equal(std::tuple{false, 0u});
+	});
+
+	it("answers a launch on the render that a kit clip holding notes begins no recording, from its published rows", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<GateDrum>(f));
+		add_note(f.clip->noteRows[0], 24);
+		settled(f);
+		expect(launch_wants_recording(f)).to_equal(std::tuple{false, 0u});
+	});
+
+	it("answers a launch on the render that an empty clip begins a recording, reading no row record", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		settled(f);
+		expect(launch_wants_recording(f)).to_equal(std::tuple{true, 0u});
 	});
 
 	it("late-starts a note placed under the play position, its row sounding it, with CatchNotes on", ${

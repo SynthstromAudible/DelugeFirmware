@@ -2636,13 +2636,8 @@ bool InstrumentClip::refusedForNotes(InstrumentClip* clip, Output* output) {
 }
 
 bool InstrumentClip::containsAnyNotes() {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		if (!thisNoteRow->hasNoNotes()) {
-			return true;
-		}
-	}
-	return false;
+	// On the render (a launch beginning a recording asks it there) the rows as it plays them, off it the model's
+	return player_.plays_any_notes();
 }
 
 int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
