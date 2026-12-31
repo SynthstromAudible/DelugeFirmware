@@ -50,6 +50,7 @@ int menu_view_forwards = 0;
 std::optional<ActionResult> menu_view_answer{};
 int menu_affect_entire_forwards = 0;
 std::optional<ActionResult> menu_affect_entire_answer{};
+bool settings_menu_closing = true;
 int settings_saves = 0;
 bool settings_save_saw_close = false;
 int drum_creator_discards = 0;
@@ -81,6 +82,7 @@ void reset() {
 	menu_view_answer = std::nullopt;
 	menu_affect_entire_forwards = 0;
 	menu_affect_entire_answer = std::nullopt;
+	settings_menu_closing = true;
 	settings_saves = 0;
 	settings_save_saw_close = false;
 	drum_creator_discards = 0;
@@ -351,7 +353,11 @@ bool stemExportRendersOffline() {
 	return false;
 }
 
-void saveSettingsBeforeClose() {
+bool settingsMenuClosing() {
+	return fake_guest_ports::settings_menu_closing;
+}
+
+void saveSettings() {
 	fake_guest_ports::settings_saves++;
 	fake_guest_ports::settings_save_saw_close = fake_guest_ports::closed != 0;
 }

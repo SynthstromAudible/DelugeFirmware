@@ -113,6 +113,7 @@
 /// @warning This scene must not raise `Action::Kind::LockInput`, and does not. See the warning on
 ///          `Action` in `ui/shell/scene.h`.
 
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/shell/profile.h"
@@ -306,10 +307,11 @@ public:
 	/// @brief The host's answer to `SliceOps::begin_commit`, once the slice has ended.
 	///
 	/// A landed slice removes the slicer on the next `after_render` (the host closes the menu and the browser beneath,
-	/// as main's `exitAndNeverDeleteDrum` closes all three); a failed one leaves it open and taking input again.
-	/// Ignored when no commit is out.
+	/// as main's `exitAndNeverDeleteDrum` closes all three); a failed one says the error that stopped it and leaves the
+	/// slicer open and taking input again. Ignored when no commit is out.
 	/// @param success Whether the drums were made.
-	void commit_done(bool success);
+	/// @param error What stopped a slice that failed; none for one that says nothing.
+	void commit_done(bool success, std::optional<bind::ErrorCode> error = std::nullopt);
 	/// @return The wired boundary, or null. See `SliceOps`.
 	SliceOps* ops() const { return ops_; }
 

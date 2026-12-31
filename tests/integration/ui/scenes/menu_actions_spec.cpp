@@ -1700,25 +1700,26 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		deluge::app::application().pad_timing().set_brightness_level(saved_brightness);
 	});
 
-	it("closing the guest on the settings menu saves the settings, as SoundEditor::exitCompletely does", _ {
+	it("saves the settings only when the menu closing is the settings menu, as SoundEditor::exitCompletely does", _ {
 		// `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`):
 		// `FlashStorage::writeSettings` and the three settings files, on leaving the settings menu and only then.
 		deluge::ui::scenes::spec::ErasedFlash flash;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
-		const MenuHighlighting was = FlashStorage::accessibilityMenuHighlighting;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 
 		expect(deluge::ui::scenes::spec::open_menu_on_global_guest_at(fx, menu::MenuContext::Root::Song)).to_be_true();
-		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::NO_INVERSION;
-		deluge::gui::ui::saveSettingsBeforeClose();
-		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::FULL_INVERSION;
-		FlashStorage::readSettings(); // erased flash: the defaults, not what was set
-		expect(FlashStorage::accessibilityMenuHighlighting).not_().to_equal(MenuHighlighting::NO_INVERSION);
+		expect(deluge::gui::ui::settingsMenuClosing()).to_be_false();
 
 		deluge::ui::scenes::spec::GlobalGuestGuard::empty_guest_stack();
 		expect(deluge::ui::scenes::spec::open_menu_on_global_guest_at(fx, menu::MenuContext::Root::Settings)).to_be_true();
+		expect(deluge::gui::ui::settingsMenuClosing()).to_be_true();
+	});
+
+	it("writes the settings to the card when it saves them", _ {
+		deluge::ui::scenes::spec::ErasedFlash flash;
+		const MenuHighlighting was = FlashStorage::accessibilityMenuHighlighting;
 		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::NO_INVERSION;
-		deluge::gui::ui::saveSettingsBeforeClose();
+		deluge::gui::ui::saveSettings();
 		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::FULL_INVERSION;
 		FlashStorage::readSettings();
 		expect(FlashStorage::accessibilityMenuHighlighting).to_equal(MenuHighlighting::NO_INVERSION);

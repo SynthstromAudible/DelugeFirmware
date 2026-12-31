@@ -279,6 +279,15 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		r.over.passive = false;
 	});
 
+	it("saves nothing when the menu closing is not the settings menu", _ {
+		Rig r;
+		expect(r.open(kBase)).to_be_true();
+		fake_guest_ports::settings_menu_closing = false;
+
+		expect(r.guest.exit()).to_be_true();
+		expect(fake_guest_ports::settings_saves).to_equal(0);
+	});
+
 	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before the "
 	   "guest closes", _ {
 		// The settings save runs before the guest closes; `Guest::close` is the body of both of the guest's close

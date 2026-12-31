@@ -213,8 +213,10 @@ describe remote_display_frames("app remote display, the shell's frames over MIDI
 		show(frame);
 		ask(device, 3);
 
-		// Other traffic fills the computer's port below the room a delta waits for.
+		// Other traffic fills the computer's port below the room a delta waits for, the port stalled so none of it
+		// leaves meanwhile.
 		const DelugeMidiPort port = deluge_midi_usb_peripheral_port();
+		deluge_host_midi_out_stall(port, true);
 		DelugeUmpPacket note{};
 		note.words[0] = 0x20903C40;
 		while (deluge_midi_write_room(port) >= 512 && deluge_midi_write_ump(port, &note, 1, 0)) {
@@ -223,7 +225,11 @@ describe remote_display_frames("app remote display, the shell's frames over MIDI
 		frame[(8 * 30) + 5] ^= 0x7F;
 		shown() = frame;
 		remote_display::show_frame(shown(), 128, 48);
+		const bool full = deluge_midi_write_room(port) < 512;
+		deluge_host_midi_out_stall(port, false);
+		deluge_host_out_flush();
 		device.collect(); // the port drains
+		expect(full).to_be_true("the port was full when the frame came");
 		expect(device.history.empty()).to_be_true("a full buffer holds the delta");
 
 		const deluge::runtime::Micros later = deluge::runtime::nowUs() + 200'000;

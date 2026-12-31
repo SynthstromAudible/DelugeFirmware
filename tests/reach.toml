@@ -999,8 +999,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/ports/take_actions.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/take_visit.cpp" = ["recorder-take", "sample-claim", "ui-scenes-spec"]
 "src/deluge/ports/take_visit.h" = { except = ["corpus-guard"] }
-"src/deluge/ports/threshold_readout.cpp" = ["ui-scenes-spec"]
-"src/deluge/ports/threshold_readout.h" = ["ui-scenes-spec"]
 "src/deluge/ports/track_audition.cpp" = { except = ["corpus-guard"] }
 "src/deluge/ports/track_audition.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/track_edits.cpp" = { except = ["corpus-guard"] }

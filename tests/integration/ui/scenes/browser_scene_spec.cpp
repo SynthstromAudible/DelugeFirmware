@@ -2799,6 +2799,25 @@ describe browser_slicer_doors("scenes::browser::BrowserScene the slicer's two do
 		expect(on_stack(r, slicing::kSlicerSceneKind)).to_be_null();
 		expect(r.browser_on_stack()).to_be_true();
 	});
+
+	it("says the error that stopped a slice's open", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		(void)fake_browser_host().take_choice();
+		select_folder(r, false);
+		(void)context_menu::descriptor(context_menu::DescriptorId::SampleBrowserKit).accept(sound_context(f), 1);
+		(void)fake_browser_host().take_choice();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		browser_scene().slice_ready(false, deluge::ui::scenes::bind::ErrorCode{static_cast<int16_t>(Error::SD_CARD)});
+		expect(popups.events().empty() ? std::string{} : popups.events().back().text)
+		    .to_equal(std::to_string(static_cast<int>(Error::SD_CARD)));
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	});
 });
 describe browser_keyboard("scenes::browser::BrowserScene the keyboard on demand, the encoders, KEYBOARD and LOAD", $ {
 	it("the first main-pad press reveals the keyboard and types, unless it is on the favourites row", _ {

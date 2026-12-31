@@ -1577,7 +1577,7 @@ void BrowserScene::request_operation(BrowserChoice::Op op, BrowserChoice::ClaimA
 	host().perform(choice);
 }
 
-void BrowserScene::slice_ready(bool opened) {
+void BrowserScene::slice_ready(bool opened, std::optional<bind::ErrorCode> error) {
 	if (!slice_out_) {
 		return;
 	}
@@ -1585,6 +1585,9 @@ void BrowserScene::slice_ready(bool opened) {
 	slice_ready_ = opened;
 	if (!opened) {
 		awaiting_load_ = false; // nothing more comes for this slice
+		if (error.has_value()) {
+			base::notify::notice_error_code(error->code);
+		}
 	}
 }
 

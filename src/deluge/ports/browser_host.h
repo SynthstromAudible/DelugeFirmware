@@ -43,6 +43,7 @@
 /// `tests/unit/app/guest/support/fake_guest_ports.cpp`. This header names no `ui/scenes/` type.
 
 #include "model/instrument/sound_target.h"
+#include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
 
@@ -192,10 +193,11 @@ void shellLongPressClaimDone(bool success);
 /// @param success Whether the import succeeded.
 void shellLongPressImportDone(bool success);
 
-/// @brief The slicer's open ended: the browser pushes `SlicerScene` on its next render when @p opened
-///        (`BrowserScene::slice_ready`). `ports/shell_slice_ops.cpp`'s open calls it.
+/// @brief The slicer's open ended: the browser pushes `SlicerScene` on its next render when @p opened, or says
+///        @p error (`BrowserScene::slice_ready`). `ports/shell_slice_ops.cpp`'s open calls it.
 /// @param opened Whether `slicing::slicer_scene()` holds the file now.
-void shellSliceReady(bool opened);
+/// @param error What stopped an open that failed; none for one that says nothing.
+void shellSliceReady(bool opened, std::optional<deluge::ui::scenes::bind::ErrorCode> error = std::nullopt);
 
 /// @brief What a folder menu's import is handed to: `FolderImport::request`'s shape.
 using FolderImportDispatch = void (*)(deluge::storage::browse::FolderImportRequest request);
