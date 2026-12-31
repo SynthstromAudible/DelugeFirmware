@@ -3,6 +3,7 @@
 /// @file
 /// @brief `deluge::app::App`: the application's one object, owning the UI's services over the shell they serve.
 
+#include "app/pad_timing.h"
 #include "ui/scenes/services/edit_presenter.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
@@ -83,6 +84,8 @@ public:
 	[[nodiscard]] deluge::ui::scenes::services::NoteEditSession& note_edits() { return note_edits_; }
 	/// @brief The arrangement's play-cursor follow, read by the arranger's frames and the playback side.
 	[[nodiscard]] deluge::ui::scenes::services::Follow& follow() { return follow_; }
+	/// @brief The pads' live refresh time and dimmer, which the device ports step and set.
+	[[nodiscard]] PadTiming& pad_timing() { return pad_timing_; }
 	/// @}
 
 private:
@@ -99,6 +102,7 @@ private:
 	deluge::ui::scenes::services::EditPresenter edits_;
 	deluge::ui::scenes::services::NoteEditSession note_edits_;
 	deluge::ui::scenes::services::Follow follow_;
+	PadTiming pad_timing_;
 };
 
 } // namespace deluge::app

@@ -448,10 +448,18 @@ public:
 	/// @param settings The kit's arpeggiator settings, whose pattern order is rebuilt from the new codes.
 	/// @param lane_at The lane the row at a place plays (a callable `std::optional<KitRowId>(int32_t)`); none past the
 	///                last row, or for a row with no drum.
-	/// @param place_of The place of a lane's row (a callable `int32_t(KitRowId)`); -1 when the clip has none.
+	/// @param place_of The place of a lane's row (a callable `int32_t(KitRowId)`); -1 when the clip has none, or
+	///                 kUnplaced when the caller does not know it yet (the render, for a row its taken table lacks):
+	///                 such a note keeps sounding under a code past every row's (kUnplacedCodes on), and is placed
+	///                 again at the next derive that knows its row.
 	/// @return Whether anything was derived again.
 	template <class LaneAt, class PlaceOf>
 	bool rederive(ArpeggiatorSettings* settings, LaneAt lane_at, PlaceOf place_of);
+
+	/// A place_of() answer: the lane's row is not known to the caller yet.
+	static constexpr int32_t kUnplaced = -2;
+	/// The first code of a held note whose row is unplaced: past every row's place.
+	static constexpr int16_t kUnplacedCodes = 16384;
 
 private:
 	static int16_t& code_of(ArpNote& note) {
@@ -480,13 +488,15 @@ bool ArpeggiatorForKit::rederive(ArpeggiatorSettings* settings, LaneAt lane_at, 
 	        ? notes[whichNoteCurrentlyOnPostArp].lane
 	        : std::nullopt;
 	// Each held note's code goes to its new place, encoded below -1 so no code is moved twice; -1 for a lane with no
-	// row, whose note ends.
+	// row, whose note ends; a code past every row's for one whose row is not known yet, which keeps sounding.
+	int16_t unplaced = kUnplacedCodes;
 	for (ArpNote& note : notes) {
 		if (!note.lane) {
 			continue;
 		}
 		const int32_t place = place_of(*note.lane);
-		recode(code_of(note), static_cast<int16_t>(place >= 0 ? -(place + 2) : -1));
+		const int32_t to = place >= 0 ? place : place == kUnplaced ? unplaced++ : -1;
+		recode(code_of(note), static_cast<int16_t>(to >= 0 ? -(to + 2) : -1));
 	}
 	std::erase_if(notes, [](const ArpNote& note) { return code_of(note) == -1; });
 	std::erase_if(notesAsPlayed, [](const ArpJustNoteCode& played) { return played.noteCode == -1; });

@@ -26,9 +26,11 @@
 #include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/gate_drum.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -166,26 +168,37 @@ void fill_long(V& notes) {
 	return undone(before, after, live);
 }
 
-/// @brief The play case's clip: the one CV clip of a blank song, as the boot sets one up, its one row the long row's
-///        notes, published and taken. The DSP bench runs before the app, so the song is its own, made current: the
-///        clip's play reads it.
+/// @brief A blank song, as the boot sets one up, made current, with one empty clip of kLongRowLoop listed in it. The
+///        DSP bench runs before the app, so the song is its own: the clip's play reads it.
+/// @return The clip, or null for no memory.
+InstrumentClip* blank_song_clip() {
+	void* song_memory = deluge::memory::alloc_fast(sizeof(Song), alignof(Song));
+	void* clip_memory = deluge::memory::alloc_fast(sizeof(InstrumentClip), alignof(InstrumentClip));
+	if (song_memory == nullptr || clip_memory == nullptr) {
+		return nullptr;
+	}
+	auto* song = new (song_memory) Song();
+	song->paramManager.setupUnpatched();
+	deluge::model::initGlobalParams(&song->paramManager);
+	song->setupDefault();
+	currentSong = song;
+	currentPlaybackMode = &session; // as the boot sets it: a clip's play asks it whether the clip goes on
+	auto* made = new (clip_memory) InstrumentClip(*song);
+	made->setLoopLength(kLongRowLoop);
+	(void)song->live.clips.session_clips.insertClipAt(made, 0); // as a song's reader lists its clips
+	return made;
+}
+
+/// @brief The play case's clip: the one CV clip of a blank song, its one row the long row's notes, published and
+///        taken.
 /// @return The clip, or null for no memory.
 InstrumentClip* long_play_clip() {
 	static InstrumentClip* clip = []() -> InstrumentClip* {
-		void* song_memory = deluge::memory::alloc_fast(sizeof(Song), alignof(Song));
-		void* clip_memory = deluge::memory::alloc_fast(sizeof(InstrumentClip), alignof(InstrumentClip));
-		if (song_memory == nullptr || clip_memory == nullptr) {
+		InstrumentClip* made = blank_song_clip();
+		if (made == nullptr) {
 			return nullptr;
 		}
-		auto* song = new (song_memory) Song();
-		song->paramManager.setupUnpatched();
-		deluge::model::initGlobalParams(&song->paramManager);
-		song->setupDefault();
-		currentSong = song;
-		currentPlaybackMode = &session; // as the boot sets it: a clip's play asks it whether the clip goes on
-		auto* made = new (clip_memory) InstrumentClip(*song);
-		made->setLoopLength(kLongRowLoop);
-		(void)song->live.clips.session_clips.insertClipAt(made, 0); // as a song's reader lists its clips
+		Song* song = currentSong;
 		ParamManagerForTimeline params;
 		params.setupArpOnly(deluge::note_devices::arp::params::Owner::Clip); // a CV clip holds its arp's set alone
 		Instrument* cv = StorageManager::createNewNonAudioInstrument(OutputType::CV, 0, 0);
@@ -231,6 +244,64 @@ InstrumentClip* long_play_clip() {
 	deluge::memory::noteRenderBlock(false);
 }
 
+/// The kit play case's rows: gate drums, a note each kLongRowSpacing across them, so the clip as a whole steps as the
+/// long row does.
+constexpr int32_t kKitPlayRows = 8;
+
+/// @brief The kit play case's clip: the one kit clip of a blank song, eight gate drum rows of
+///        kLongRowNotes / kKitPlayRows notes each, row r's at r * kLongRowSpacing then each kKitPlayRows spacings,
+///        published and taken. The gate channels are held special, as the CV case's, so the notes are sequenced but
+///        sent nowhere.
+/// @return The clip, or null for no memory.
+InstrumentClip* kit_play_clip() {
+	static InstrumentClip* clip = []() -> InstrumentClip* {
+		InstrumentClip* made = blank_song_clip();
+		if (made == nullptr) {
+			return nullptr;
+		}
+		Song* song = currentSong;
+		ParamManagerForTimeline params;
+		params.setupUnpatched();
+		deluge::model::initGlobalParams(&params);
+		auto* kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &params));
+		if (kit == nullptr) {
+			return nullptr;
+		}
+		for (int32_t r = 0; r < kKitPlayRows; ++r) {
+			void* drum_memory = deluge::memory::alloc_fast(sizeof(GateDrum), alignof(GateDrum));
+			if (drum_memory == nullptr) {
+				return nullptr;
+			}
+			kit->addDrum(new (drum_memory) GateDrum());
+		}
+		made->setAudioInstrument(kit, song, true, &params);
+		song->addOutput(kit);
+		song->setCurrentClip(made);
+		for (auto& gate : cvEngine.gateChannels) {
+			gate.mode = GateType::SPECIAL;
+		}
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		made->setupAsNewKitClipIfNecessary(setupModelStackWithTimelineCounter(memory, song, made)); // a row per drum
+		if (std::ssize(made->noteRows) != kKitPlayRows) {
+			return nullptr;
+		}
+		deluge::model::clip_writes::adopt_all(*song); // the records hold the lists and tracks, as a load leaves them
+		deluge::bridge::refresh_topology(*song);
+		for (int32_t r = 0; r < kKitPlayRows; ++r) {
+			const project::LaneWriteScope scope{project::LaneWrite::Load};
+			NoteVector& notes = made->noteRows[r].write_notes();
+			for (int32_t n = r; n < kLongRowNotes; n += kKitPlayRows) {
+				if (const std::optional<int32_t> i = insert_sorted(notes, n * kLongRowSpacing)) {
+					notes[static_cast<std::size_t>(*i)].length = kLongRowSpacing / 2;
+				}
+			}
+		}
+		song->live.rows.settle(*song); // its rows published and taken, as the render plays them
+		return made;
+	}();
+	return clip;
+}
+
 } // namespace
 
 void LongRowCase::setup(std::size_t /*n*/) {
@@ -240,6 +311,10 @@ void LongRowCase::setup(std::size_t /*n*/) {
 	}
 	if (kind_ == LongRow::Play) {
 		(void)long_play_clip();
+		return;
+	}
+	if (kind_ == LongRow::KitPlay) {
+		(void)kit_play_clip();
 		return;
 	}
 	fill_long(long_row());
@@ -273,6 +348,12 @@ void LongRowCase::block(std::size_t /*n*/) {
 		break;
 	case LongRow::Play:
 		if (InstrumentClip* clip = long_play_clip()) {
+			play_long_row(*clip);
+			sink_ += clip->lastProcessedPos;
+		}
+		break;
+	case LongRow::KitPlay:
+		if (InstrumentClip* clip = kit_play_clip()) {
 			play_long_row(*clip);
 			sink_ += clip->lastProcessedPos;
 		}

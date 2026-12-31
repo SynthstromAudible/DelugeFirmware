@@ -1577,7 +1577,12 @@ void BrowserScene::request_operation(BrowserChoice::Op op, BrowserChoice::ClaimA
 	host().perform(choice);
 }
 
-void BrowserScene::slice_ready(bool opened) {
+void BrowserScene::slice_ready(bool opened, std::optional<bind::ErrorCode> error) {
+	// The error is said whether or not this browser still has the slice out: a reopen or another choice since must not
+	// swallow it.
+	if (!opened && error.has_value()) {
+		base::notify::notice_error_code(error->code);
+	}
 	if (!slice_out_) {
 		return;
 	}
