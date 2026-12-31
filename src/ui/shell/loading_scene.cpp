@@ -2,9 +2,9 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
 
 namespace deluge::ui::shell {
 

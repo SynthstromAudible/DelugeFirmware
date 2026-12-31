@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/page_drawing.h"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +15,9 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.page_drawing;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

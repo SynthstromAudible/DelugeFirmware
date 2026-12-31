@@ -1,14 +1,14 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.cycles;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief The cycles family: one period of a wave drawn across a body — a single cycle, a labelled pair of
 ///        oscillators each over its unwarped reference, and a string between its bridges with where it is struck,
 ///        heard and bowed. Pure layout: the samples come from an engine's drawing function, never from `dsp/`.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief How `cycle` draws.
 struct CycleStyle {

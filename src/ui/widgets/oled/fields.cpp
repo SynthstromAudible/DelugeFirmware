@@ -1,8 +1,6 @@
-#include "ui/widgets/oled/fields.h"
-
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.fields;
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

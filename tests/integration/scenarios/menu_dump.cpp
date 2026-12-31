@@ -63,7 +63,7 @@
 ///     chain), the bounds its setting row or param mapping gives. The same node -> `"format"`, how its value is
 ///     spelled and drawn (`emit_format`): `"text"`, its least and greatest values as the menu spells them (the
 ///     notification's spelling, or a two-ended range's end spelling, in the booted song's clip), then only where it
-///     is not the default: `"continuous"`, `"decimal_places"`, `"hint"` (the meter, `ui/widgets/oled/meters.h`),
+///     is not the default: `"continuous"`, `"decimal_places"`, `"hint"` (the meter, `ui/widgets/oled/meters.cppm`),
 ///     `"label_in_digits"`, `"off_at_zero"`, `"scaling"` (`"half"` or `"pan"`), `"unit"`.
 ///   * a root the menu opens as (`MenuScene::roots`, and the CV output's twin of the MIDI/CV root) -> `"shortcuts"`,
 ///     its grid's shortcut pads (`menu/shortcuts.h`), as `{"cells", "layer", "version"}` entries (`emit_shortcuts`):
@@ -678,7 +678,7 @@ menu::IntRange widest_of(const std::vector<menu::IntRange>& ranges) {
 	return widest;
 }
 
-/// @brief @p hint's name, as the meters spell the rendering style (`ui/widgets/oled/meters.h`).
+/// @brief @p hint's name, as the meters spell the rendering style (`ui/widgets/oled/meters.cppm`).
 std::string_view hint_name(menu::Hint hint) {
 	switch (hint) {
 	case menu::Hint::None:

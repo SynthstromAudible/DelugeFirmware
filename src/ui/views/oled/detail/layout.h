@@ -1,10 +1,10 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
 
 /// @file
 /// @brief The row layout the OLED views share: text rows under the title band, the body below a row, a big value and

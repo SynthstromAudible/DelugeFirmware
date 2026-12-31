@@ -1,9 +1,7 @@
-#include "ui/widgets/oled/objects.h"
-
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.objects;
 import std.compat;
 import deluge.ui.gfx.oled.projection;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

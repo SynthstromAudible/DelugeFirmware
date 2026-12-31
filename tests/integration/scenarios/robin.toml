@@ -37,6 +37,7 @@ deps = [
     "serialization",
     "widgets_core",
     "widgets_grid",
+    "widgets_oled",
 ]
 
 # What Cargo links the simulator with.

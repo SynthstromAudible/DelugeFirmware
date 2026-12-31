@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief The menu's DX7 parameter page: one param of the DX7 patch and its neighbours, in one of legacy's layouts.

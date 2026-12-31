@@ -12,8 +12,6 @@
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
 #include "host/params/rows.h"
@@ -28,6 +26,8 @@ import deluge.base.text.number_format;
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
 
 namespace deluge::ui::scenes::overlay {
 

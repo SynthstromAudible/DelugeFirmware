@@ -1,9 +1,9 @@
 #pragma once
 #include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/timeline_strips.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.timeline_strips;
 
 /// @file
 /// @brief The session's screens: resting, a section queued, and the moments of holding a clip or a section pad.

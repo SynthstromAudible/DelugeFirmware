@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/scope.h"
 
 #include <array>
 #include <cmath>
@@ -13,6 +12,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.scope;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

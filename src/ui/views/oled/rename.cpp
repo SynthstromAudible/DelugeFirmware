@@ -1,13 +1,14 @@
 #include "ui/views/oled/rename.h"
 
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/text_edit.h"
 import std.compat;
 
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.text_edit;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::views::oled {
 
@@ -54,7 +55,7 @@ void rename_window(widgets::oled::OledFrame& f, const RenameWindow& d, widgets::
 
 	// The window: 120x40, centred on the panel. `popup_frame` is `clearAreaExact` + `drawRectangle` in one call, and
 	// `PopupStyle::Permanent` is its square-cornered arm -- legacy draws a square rectangle here, not a rounded one
-	// (`popup.h`).
+	// (`popup.cppm`).
 	const int32_t win_x = panel.x + ((panel.w - kWindowW) >> 1);
 	const int32_t win_y = panel.y + ((panel.h - kWindowH) >> 1);
 	widgets::oled::popup_frame(pf, Rect{win_x, win_y, kWindowW, kWindowH}, widgets::oled::PopupStyle::Permanent);

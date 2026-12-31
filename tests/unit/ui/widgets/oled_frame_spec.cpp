@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "support/printers/geometry_printer.h"
 
@@ -12,6 +11,7 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
 
 using namespace deluge::ui::widgets::oled;
 using deluge::ui::gfx::oled::Point;

@@ -23,7 +23,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/popup.h"
 
 #include <array>
 #include <cstddef>
@@ -41,6 +40,7 @@
 import deluge.music.core;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.l10n;
+import deluge.ui.widgets.oled.popup;
 
 namespace {
 

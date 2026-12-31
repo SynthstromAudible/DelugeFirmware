@@ -9,9 +9,9 @@
 /// already shipped as `shell::Screensaver` (`ui/shell/screensaver.h`), which pushes this scene by
 /// kind; this scene is what that service finds.
 ///
-/// The two animations live in `ui/widgets/oled/rainfall.h` and `ui/widgets/oled/starfield.h`, because
+/// The two animations live in `ui/widgets/oled/rainfall.cppm` and `ui/widgets/oled/starfield.cppm`, because
 /// `src/ui/scenes/**` may include neither `gui/` nor `hid/` (`scripts/layers.toml`'s `scenes-includes-gui` rule).
-/// Legacy's `Screensaver` draws the same two objects; see `ui/widgets/oled/rainfall.h`'s file doc.
+/// Legacy's `Screensaver` draws the same two objects; see `ui/widgets/oled/rainfall.cppm`'s file doc.
 ///
 /// @par What chooses the mode, and where legacy chooses it
 ///
@@ -69,10 +69,9 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include "ui/widgets/oled/rainfall.h"
-#include "ui/widgets/oled/starfield.h"
-
 import std.compat;
+import deluge.ui.widgets.oled.rainfall;
+import deluge.ui.widgets.oled.starfield;
 
 namespace deluge::ui::scenes::overlay {
 

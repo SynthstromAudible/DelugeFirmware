@@ -6,10 +6,10 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/rainfall.h"
-#include "ui/widgets/oled/starfield.h"
 import std.compat;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.rainfall;
+import deluge.ui.widgets.oled.starfield;
 
 namespace deluge::ui::scenes::overlay {
 

@@ -28,8 +28,8 @@
 #include "ui/scenes/rename/rename_scene.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/frame.h"
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -29,7 +29,6 @@
 #include "ui/views/oled/marker.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -44,6 +43,7 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
 import deluge.ui.widgets.grid.zoom_transition;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::marker {
 

@@ -3,8 +3,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
 
 #include <array>
 #include <cstddef>
@@ -31,6 +29,8 @@ import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

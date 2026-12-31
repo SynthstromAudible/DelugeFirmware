@@ -1,10 +1,5 @@
 #include "ui/views/oled/menu_midi.h"
 
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
-
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
@@ -12,6 +7,11 @@ import deluge.base.text.number_format;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
+import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::views::oled {
 

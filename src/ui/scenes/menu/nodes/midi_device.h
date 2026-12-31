@@ -111,12 +111,12 @@
 #include "ui/views/oled/menu.h"
 
 #include "plugin/types/display_mapping.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu::nodes {
 

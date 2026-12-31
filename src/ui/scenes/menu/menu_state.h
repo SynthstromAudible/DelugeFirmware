@@ -11,13 +11,13 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
 import deluge.midi.device_id;
 import deluge.base.numeric.int_limits;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.value_steps;
 
 namespace deluge::ui::scenes::menu {
 

@@ -1,12 +1,12 @@
 #pragma once
-#include "ui/widgets/oled/cycles.h"
-#include "ui/widgets/oled/fields.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/graphs.h"
-#include "ui/widgets/oled/objects.h"
 
 import std.compat;
 import deluge.ui.widgets.core.peaks;
+import deluge.ui.widgets.oled.cycles;
+import deluge.ui.widgets.oled.fields;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.graphs;
+import deluge.ui.widgets.oled.objects;
 
 /// @file
 /// @brief The engine overviews: a sound's engine drawn as what it is doing, under the title. Each is a composition of

@@ -1,15 +1,13 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.counters;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief Small amount and count marks for the OLED, in the house's solid-then-dotted idiom: an amount line, the
 ///        master level as two of them, a row of beat boxes, and a position bar.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief One 1-px line on row @p y: solid from @p x0 to `x0 + round(v * (x1 - x0))`, then dotted (every 2nd column)
 ///        from two columns past that to @p x1. @p v is clamped to 0..1; at 0 the line is dotted only.

@@ -10,9 +10,9 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/value_session.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.columns;
 
 namespace deluge::ui::scenes::menu {
 

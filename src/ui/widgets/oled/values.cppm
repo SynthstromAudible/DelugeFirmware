@@ -1,22 +1,21 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/value_steps.h"
+export module deluge.ui.widgets.oled.values;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
+export import deluge.ui.widgets.oled.frame;
+export import deluge.ui.widgets.oled.value_steps;
 
 /// @file
 /// @brief The value screens: a number, a decimal, an option list, a toggle and a range, each drawn for a value from
 ///        words already finished.
 ///
-/// These widgets read no turn. What a select turn does to a value is `ui/widgets/oled/value_steps.h`'s arithmetic,
+/// These widgets read no turn. What a select turn does to a value is `ui/widgets/oled/value_steps.cppm`'s arithmetic,
 /// which a scene applies to its staged value before it presents it; the widget then draws the result. The select press
 /// (and, through it, held select) is still a widget's: each reports it as `Response::entered`.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief How a node presents a plain number: the drawing half of legacy's `Integer` subclasses.
 struct ValueStyle {
@@ -34,7 +33,7 @@ struct ValueStyle {
 };
 
 /// @brief The largest window `show_enum` materialises on the stack.
-constexpr int32_t kMaxWindowRows = 8;
+inline constexpr int32_t kMaxWindowRows = 8;
 static_assert(kMaxWindowRows >= core::kDelugeStyle48.menu_rows && kMaxWindowRows >= core::kDelugeStyle64.menu_rows,
               "the stack window must cover every shipped profile's menu_rows: a profile asking for "
               "more rows than the cap would have list draw the capped count and leave the rest of "

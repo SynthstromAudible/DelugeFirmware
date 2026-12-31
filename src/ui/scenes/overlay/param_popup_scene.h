@@ -73,11 +73,11 @@
 #include "ui/scenes/services/param_names.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::overlay {
 

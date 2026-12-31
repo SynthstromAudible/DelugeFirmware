@@ -5,8 +5,6 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/scene.h" // for the CustomItem concrete override in this file only -- node.h never
                             // includes this itself, see its file-level note.
-#include "ui/widgets/oled/meters.h"
-#include "ui/widgets/oled/value_steps.h"
 
 #include "support/matchers/address_of.h"
 
@@ -21,6 +19,8 @@
 
 import deluge.instruments.classic.params;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.meters;
+import deluge.ui.widgets.oled.value_steps;
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;

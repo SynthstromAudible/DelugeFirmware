@@ -1,14 +1,14 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.fields;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief The fields family: a two-dimensional table drawn as a surface. `table_ridgeline` stacks a wavetable's
 ///        frames back to front, each hiding what is behind it, and draws where the oscillator reads on top. Pure
 ///        layout: the frames come from a cache the loader fills, the read from an engine's drawing function.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief A table's frames, frame-major: frame k's sample i is `samples[k * frame_len + i]`, -1..1 (clamped).
 struct TableFrames {

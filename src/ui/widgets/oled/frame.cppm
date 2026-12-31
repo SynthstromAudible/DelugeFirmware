@@ -1,11 +1,10 @@
-#pragma once
+export module deluge.ui.widgets.oled.frame;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.style;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief RAII scope that narrows the canvas clip to a region for the duration of one drawing
 ///        call and restores whatever was there before on exit.
@@ -30,10 +29,10 @@ struct ClipScope {
 	gfx::oled::Canvas& canvas;
 	std::optional<gfx::oled::Rect> saved;
 
-	ClipScope(gfx::oled::Canvas& c, gfx::oled::Rect region) : canvas{c}, saved{c.clip()} {
+	constexpr ClipScope(gfx::oled::Canvas& c, gfx::oled::Rect region) : canvas{c}, saved{c.clip()} {
 		canvas.set_clip(saved.has_value() ? saved->intersect(region) : region);
 	}
-	~ClipScope() {
+	constexpr ~ClipScope() {
 		if (saved.has_value()) {
 			canvas.set_clip(*saved);
 		}
@@ -81,7 +80,7 @@ struct OledFrame : core::FrameInput {
 	/// origin for a left/top overhang, which is worse than drawing nothing there.
 	///
 	/// @return The frame's requested extent, `{0, 0, size.w, size.h}`.
-	gfx::oled::Rect bounds() const { return {0, 0, size.w, size.h}; }
+	constexpr gfx::oled::Rect bounds() const { return {.x = 0, .y = 0, .w = size.w, .h = size.h}; }
 
 	/// @brief The part of `bounds()` that can actually reach the framebuffer, in the same local
 	///        coordinates: `clip` translated back through `origin`.
@@ -98,7 +97,9 @@ struct OledFrame : core::FrameInput {
 	///
 	/// @return The visible sub-rectangle in local coordinates; empty if none of the frame is
 	///         visible.
-	gfx::oled::Rect visible() const { return {clip.x - origin.x, clip.y - origin.y, clip.w, clip.h}; }
+	constexpr gfx::oled::Rect visible() const {
+		return {.x = clip.x - origin.x, .y = clip.y - origin.y, .w = clip.w, .h = clip.h};
+	}
 
 	/// @brief Run \p body against a sub-frame whose (0,0) is `local`'s corner and whose clip is
 	///        `local` intersected with this frame's.

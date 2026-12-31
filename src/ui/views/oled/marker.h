@@ -1,7 +1,7 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief The sample marker editor's screen: the selected marker's name, the loop lock, and where the marker sits.

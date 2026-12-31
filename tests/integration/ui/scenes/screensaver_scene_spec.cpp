@@ -22,8 +22,6 @@
 #include "storage/flash_storage.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/oled/rainfall.h"
-#include "ui/widgets/oled/starfield.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +31,8 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.rainfall;
+import deluge.ui.widgets.oled.starfield;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kFrameIntervalMs;

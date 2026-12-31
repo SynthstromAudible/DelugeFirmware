@@ -45,7 +45,6 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "project/device_settings.h"
 #include "project/setting_group.h"
@@ -72,6 +71,7 @@ import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.slides;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::project {
 struct DocClip;

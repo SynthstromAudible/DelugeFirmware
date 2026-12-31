@@ -1,7 +1,5 @@
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.frame;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.style;

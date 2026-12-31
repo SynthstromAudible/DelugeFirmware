@@ -6,12 +6,12 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.columns;
 
 namespace deluge::ui::scenes::menu {
 

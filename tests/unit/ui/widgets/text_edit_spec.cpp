@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 #include <cstdint>
 #include <span>
@@ -12,6 +10,8 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

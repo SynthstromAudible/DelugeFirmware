@@ -21,7 +21,6 @@
 #include "ui/shell/scene.h"
 
 #include "ui/views/grid/keyboard.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -34,6 +33,7 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.grid.scroll_transition;
 import deluge.ui.widgets.grid.vertical_transition;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::song_load {
 

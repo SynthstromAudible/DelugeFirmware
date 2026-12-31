@@ -1,7 +1,7 @@
 # Level-2 acceptance: a `Kind::Range` leaf (nodes::default_tempo), opened directly.
 #
 # `Kind::Range` has three nodes (`nodes::default_tempo`, `default_swing_amount`, `default_key`). `show_range`
-# (`ui/widgets/oled/values.h`) owns BOTH the horizontal encoder (which picks the edge) and the gold knobs
+# (`ui/widgets/oled/values.cppm`) owns BOTH the horizontal encoder (which picks the edge) and the gold knobs
 # (which move the picked edge) -- the split main spells as `Range::horizontalEncoderAction`
 # (`origin/main:src/deluge/gui/menu_item/range.cpp`) + `IntegerRange::selectEncoderAction`
 # (`origin/main:src/deluge/gui/menu_item/integer_range.cpp`).

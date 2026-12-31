@@ -1,13 +1,12 @@
-#pragma once
-
+module;
 /// @file
 /// @brief The audio recorder's threshold-take screen: the status line and the two-channel input level meter.
 
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.threshold_meter;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief What the threshold screen shows: `AudioRecorder`'s `ThresholdMeterState` plus the threshold's x.
 struct ThresholdMeter {

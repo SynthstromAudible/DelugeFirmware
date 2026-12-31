@@ -27,12 +27,10 @@
 #include "base/notify/notice_queue.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/column_drawings.h"
 
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
 #include "ui/scenes/menu/bindings.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 import deluge.base.text.number_format;
@@ -41,6 +39,8 @@ import deluge.ui.l10n;
 import deluge.music.note_length;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.columns;
 
 namespace deluge::ui::scenes::menu {
 
@@ -234,8 +234,8 @@ void present_column(const Node& node, const MenuContext& ctx, int32_t value, Col
 	}
 
 	// `Number::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/number.cpp`): the item's rendering style
-	// picks the meter, and a plain number is a `meter_column` with `Hint::None` (`ui/widgets/oled/columns.h`'s note on
-	// the missing fifth arm).
+	// picks the meter, and a plain number is a `meter_column` with `Hint::None` (`ui/widgets/oled/columns.cppm`'s note
+	// on the missing fifth arm).
 	const auto draw_meter = [&] {
 		const IntRange range = bindings::range(node, ctx);
 		slot.meter.hint = node.hint;

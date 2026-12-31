@@ -12,9 +12,9 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::overlay {
 

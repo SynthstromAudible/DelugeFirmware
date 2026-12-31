@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/timeline_strips.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.timeline_strips;
 
 /// @file
 /// @brief The arranger's screens: the whole arrangement at rest, and the moment of holding one clip instance.

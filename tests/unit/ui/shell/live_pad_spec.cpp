@@ -13,11 +13,10 @@
 #include <span>
 #include <string>
 
-#include "ui/widgets/oled/frame.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 using namespace deluge::ui::shell;
 
 namespace {

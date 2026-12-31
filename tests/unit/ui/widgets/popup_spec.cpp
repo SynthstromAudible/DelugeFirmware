@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/popup.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -17,6 +16,7 @@ import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.core.text_wrap;
+import deluge.ui.widgets.oled.popup;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

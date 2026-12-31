@@ -26,8 +26,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/rename.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
@@ -36,6 +34,8 @@ import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
 
 namespace deluge::ui::scenes::rename {
 

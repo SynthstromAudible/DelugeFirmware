@@ -1,11 +1,10 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
+export module deluge.ui.widgets.oled.popup;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.state;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Legacy's `PopupType`, reduced to the three that differ in *pixels*.
 ///

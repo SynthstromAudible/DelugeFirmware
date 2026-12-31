@@ -4,7 +4,6 @@
 ///        column reported as `value_press`.
 
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/columns.h"
 
 #include "unit/ui/widgets/support/frames.h"
 
@@ -14,6 +13,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.columns;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

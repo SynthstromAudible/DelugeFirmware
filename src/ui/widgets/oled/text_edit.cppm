@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
+export module deluge.ui.widgets.oled.text_edit;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Cursor and scroll position for an edited string; the string itself belongs to the
 ///        caller (a `std::string` a scene owns, not this widget).

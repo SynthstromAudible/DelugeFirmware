@@ -1,7 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/geometry_printer.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
 
 #include <cstdint>
 
@@ -14,6 +12,8 @@ import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

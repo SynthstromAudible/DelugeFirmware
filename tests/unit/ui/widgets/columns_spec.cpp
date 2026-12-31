@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/meters.h"
 
 #include <array>
 #include <cctype>
@@ -24,6 +21,9 @@ import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.meters;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

@@ -62,6 +62,38 @@ add_library(deluge_ui_widgets_oled STATIC
   oled/rainfall.cpp
   oled/starfield.cpp
 )
+target_sources(deluge_ui_widgets_oled PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    oled/column_drawings.cppm
+    oled/columns.cppm
+    oled/counters.cppm
+    oled/cycles.cppm
+    oled/fields.cppm
+    oled/frame.cppm
+    oled/fx_graphs.cppm
+    oled/graphs.cppm
+    oled/keys.cppm
+    oled/list.cppm
+    oled/marks.cppm
+    oled/meters.cppm
+    oled/misc.cppm
+    oled/objects.cppm
+    oled/page_drawing.cppm
+    oled/popup.cppm
+    oled/rainfall.cppm
+    oled/routing.cppm
+    oled/sample_position.cppm
+    oled/scope.cppm
+    oled/scroll_text.cppm
+    oled/starfield.cppm
+    oled/text.cppm
+    oled/text_edit.cppm
+    oled/threshold_meter.cppm
+    oled/timeline_strips.cppm
+    oled/value_steps.cppm
+    oled/values.cppm
+    oled/waveform.cppm
+)
+target_compile_features(deluge_ui_widgets_oled PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_widgets_oled PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_oled PUBLIC deluge_ui_widgets_core deluge_ui_gfx_oled deluge_base_text)

@@ -1,4 +1,4 @@
 [specs.app_object_specs]
 sources = ["**/*_spec.cpp"]
 include_dirs = ["../../../src"]
-deps = ["widgets_core", "widgets_grid"]
+deps = ["widgets_core", "widgets_grid", "widgets_oled"]

@@ -40,5 +40,6 @@ deps = [
     "host_midi",
     "widgets_core",
     "widgets_grid",
+    "widgets_oled",
 ]
 private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

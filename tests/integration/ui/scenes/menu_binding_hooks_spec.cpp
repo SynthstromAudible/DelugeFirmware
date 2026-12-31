@@ -39,7 +39,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -56,6 +55,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.oled.value_steps;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/threshold_meter.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.threshold_meter;
 
 /// @file
 /// @brief The audio recorder's screen: the status word on a plain take, the threshold meter on a threshold take.

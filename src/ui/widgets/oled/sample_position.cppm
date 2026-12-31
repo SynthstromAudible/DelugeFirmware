@@ -1,11 +1,9 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.sample_position;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief A sample position spelled twice: as a duration, and as a raw sample count.
 ///

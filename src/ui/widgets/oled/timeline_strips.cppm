@@ -1,15 +1,13 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.timeline_strips;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief Whole-timeline strips for the OLED: what the pads show only a window of (the arrangement, a clip's notes),
 ///        squashed to the panel's width, with the pads' window and the playhead marked on it.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief The pads' window and the playhead over a strip.
 ///

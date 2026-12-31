@@ -1,14 +1,13 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.fx_graphs;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief Page drawings for effect pages whose every column is a handle on the drawing: a sidechain duck, a
-///        distortion, a swing. Drawn with the page kit (`ui/widgets/oled/page_drawing.h`) in the frame a menu hands a
-///        page drawing, so they sit where the envelope and EQ pages draw.
+///        distortion, a swing. Drawn with the page kit (`ui/widgets/oled/page_drawing.cppm`) in the frame a menu hands
+///        a page drawing, so they sit where the envelope and EQ pages draw.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief One sidechain duck, in menu terms.
 struct DuckGraph {

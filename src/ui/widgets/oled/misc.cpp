@@ -1,14 +1,11 @@
-#include "ui/widgets/oled/misc.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.misc;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.base.text.number_format;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::widgets::oled {
 

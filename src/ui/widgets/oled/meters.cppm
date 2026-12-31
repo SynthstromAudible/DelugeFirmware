@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
+export module deluge.ui.widgets.oled.meters;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief The horizontal-menu meters, one free function per legacy `Number::draw*` renderer
 ///        (`drawPercent`, `drawKnob`, `drawBar`, `drawSlider`, `drawLengthSlider`, `drawPan`,

@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/oled/cycles.h"
-#include "ui/widgets/oled/fields.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/marks.h"
-#include "ui/widgets/oled/objects.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.cycles;
+import deluge.ui.widgets.oled.fields;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.marks;
+import deluge.ui.widgets.oled.objects;
 
 /// @file
 /// @brief The while-turned screens: what a turned engine parameter does, drawn under the gold-knob strip

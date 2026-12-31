@@ -1,7 +1,7 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief The master output as a screen: a triggered scope, and L against R as an X/Y figure.

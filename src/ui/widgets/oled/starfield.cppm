@@ -15,19 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
+module;
 /// @file
 /// @brief The starfield screensaver animation, and the one call that paints it onto a frame.
 ///
 /// The arithmetic is legacy's `hid/display/starfield` unchanged (`origin/main:src/deluge/hid/display/starfield.cpp`)
-/// -- see `ui/widgets/oled/rainfall.h`'s file doc for why it lives here.
+/// -- see `ui/widgets/oled/rainfall.cppm`'s file doc for why it lives here.
 
+export module deluge.ui.widgets.oled.starfield;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
-
-struct OledFrame;
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Perspective-projection starfield.
 ///
@@ -80,7 +79,7 @@ public:
 
 	/// @brief Construct a field that is already fully populated, so the first rendered frame is not
 	///        empty.
-	Starfield() { scatter(); }
+	constexpr Starfield() { scatter(); }
 
 	/// @brief Re-scatter every star across the full depth range.
 	///
@@ -100,14 +99,14 @@ public:
 	///
 	/// @param i Star index, less than kNumStars.
 	/// @return The star's z, always strictly positive.
-	[[nodiscard]] float depth_of(size_t i) const { return stars_[i].z; }
+	[[nodiscard]] constexpr float depth_of(size_t i) const { return stars_[i].z; }
 
 	/// @brief Replace the LCG state, so a caller can make the field reproducible.
 	///
 	/// The one member this class did not arrive with; see `Rainfall::reseed` for why it exists and
 	/// why legacy has no counterpart.
 	/// @param seed The new generator state.
-	void reseed(uint32_t seed) { rng_state_ = seed; }
+	constexpr void reseed(uint32_t seed) { rng_state_ = seed; }
 
 private:
 	struct Star {

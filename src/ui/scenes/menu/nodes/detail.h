@@ -13,14 +13,14 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -131,7 +131,7 @@ constexpr Node with_range(Node n, IntRange r) {
 
 /// @brief @p n with an explicit `Binding::style` -- the unit suffix, or "OFF" in place of 0.
 ///
-/// `show_int`/`show_decimal` take a `ValueStyle` (`ui/widgets/oled/values.h`) and
+/// `show_int`/`show_decimal` take a `ValueStyle` (`ui/widgets/oled/values.cppm`) and
 /// `present_int` hands it `node.bind.style`, but no builder has an argument for one.
 /// The port of legacy's presentation *subclasses* of `Integer`: `IntegerWithOff` draws 0 as "OFF"
 /// (`IntegerWithOff::drawPixelsForOled` in `origin/main:src/deluge/gui/menu_item/integer.cpp`), which is `off_at_zero`.

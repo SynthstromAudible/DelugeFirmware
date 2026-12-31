@@ -1,12 +1,12 @@
-#pragma once
-
+module;
 /// @file
 /// @brief What a select turn does to an edited value, as model-free arithmetic: the turn rules the value editors
 ///        apply, held apart from their drawing so a scene can apply a turn before it presents the value.
 
+export module deluge.ui.widgets.oled.value_steps;
 import std.compat;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Bounds an edited value is held inside, and the amount one select detent moves it.
 ///

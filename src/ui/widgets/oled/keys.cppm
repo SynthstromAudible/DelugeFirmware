@@ -1,14 +1,12 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.keys;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief Keyboards for the OLED: one octave showing a scale, and the multisample zones across all 128 notes.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief One octave in @p r, the notes of a scale filled.
 ///

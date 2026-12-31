@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/routing.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.routing;
+import deluge.ui.widgets.oled.values;
 
 /// @file
 /// @brief The menu's patch-cable screens beyond its lists: the cable strength page.

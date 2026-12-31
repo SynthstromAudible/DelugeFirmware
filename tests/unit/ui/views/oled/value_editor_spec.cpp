@@ -13,7 +13,6 @@
 /// checked against that port here.
 
 #include "ui/views/oled/value_editor.h"
-#include "ui/widgets/oled/popup.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -27,6 +26,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.oled.popup;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

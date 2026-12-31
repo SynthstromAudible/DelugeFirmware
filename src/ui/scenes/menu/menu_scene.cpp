@@ -87,9 +87,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
@@ -100,6 +97,9 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu {
 

@@ -103,7 +103,6 @@
 #include "storage/cluster/cluster.h"
 #include "storage/load/instrument_load.h"
 #include "storage/multi_range/multisample_range.h"
-#include "ui/widgets/oled/columns.h"
 #include "util/sample_preview_open.h"
 
 #include "support/global_guest_menu.h"
@@ -138,6 +137,7 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.l10n;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.columns;
 
 using deluge::ui::gfx::Color;
 

@@ -39,7 +39,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <cstddef>
@@ -59,6 +58,7 @@ import deluge.music.core;
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.state;
+import deluge.ui.widgets.oled.value_steps;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

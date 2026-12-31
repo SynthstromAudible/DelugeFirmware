@@ -17,7 +17,6 @@
 #include "support/printers/color_printer.h"
 #include "support/printers/pad_flash_printer.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -27,6 +26,7 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

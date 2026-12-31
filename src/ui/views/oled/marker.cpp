@@ -1,11 +1,10 @@
 #include "ui/views/oled/marker.h"
 
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/sample_position.h"
-#include "ui/widgets/oled/text.h"
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.sample_position;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::views::oled {
 

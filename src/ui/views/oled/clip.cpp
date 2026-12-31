@@ -1,15 +1,15 @@
 #include "ui/views/oled/clip.h"
 
 #include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/misc.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/timeline_strips.h"
-#include "ui/widgets/oled/waveform.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.misc;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.timeline_strips;
+import deluge.ui.widgets.oled.waveform;
 
 namespace deluge::ui::views::oled {
 

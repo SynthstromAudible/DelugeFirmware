@@ -1,17 +1,17 @@
 #include "ui/views/oled/editing.h"
 
 #include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/counters.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/timeline_strips.h"
-#include "ui/widgets/oled/waveform.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.counters;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.timeline_strips;
+import deluge.ui.widgets.oled.waveform;
 
 namespace deluge::ui::views::oled {
 

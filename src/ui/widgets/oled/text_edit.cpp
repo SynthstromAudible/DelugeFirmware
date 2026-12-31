@@ -1,12 +1,9 @@
-#include "ui/widgets/oled/text_edit.h"
-
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.text_edit;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

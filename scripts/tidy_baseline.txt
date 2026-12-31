@@ -325,7 +325,7 @@ src/ui/widgets/grid/keyboard.cpp	readability-identifier-naming	1
 src/ui/widgets/grid/keyboard.cppm	modernize-avoid-c-arrays	1
 src/ui/widgets/oled/column_drawings.cpp	modernize-avoid-c-arrays	2
 src/ui/widgets/oled/column_drawings.cpp	readability-identifier-naming	19
-src/ui/widgets/oled/column_drawings.h	house-enumerator-case	4
+src/ui/widgets/oled/column_drawings.cppm	house-enumerator-case	4
 src/ui/widgets/oled/columns.cpp	modernize-avoid-c-arrays	8
 src/ui/widgets/oled/columns.cpp	readability-identifier-naming	2
 src/ui/widgets/oled/fx_graphs.cpp	modernize-avoid-c-arrays	3
@@ -335,4 +335,4 @@ src/ui/widgets/oled/misc.cpp	readability-identifier-naming	3
 src/ui/widgets/oled/popup.cpp	readability-identifier-naming	5
 src/ui/widgets/oled/rainfall.cpp	modernize-avoid-c-arrays	1
 src/ui/widgets/oled/sample_position.cpp	modernize-avoid-c-arrays	3
-src/ui/widgets/oled/values.h	modernize-avoid-c-arrays	1
+src/ui/widgets/oled/values.cppm	modernize-avoid-c-arrays	1

@@ -15,12 +15,12 @@
 #include "ui/shell/profile.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu {
 

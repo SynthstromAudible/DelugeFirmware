@@ -46,8 +46,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/context_menu.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
 
 #include "instruments/classic/state_access.h"
 #include "project/audio_input.h"
@@ -65,6 +63,8 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
 
 namespace deluge::ui::scenes::context_menu {
 

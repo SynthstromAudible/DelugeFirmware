@@ -145,13 +145,13 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::recorder {
 

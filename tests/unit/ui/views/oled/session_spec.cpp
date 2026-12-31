@@ -1,6 +1,5 @@
 #include "ui/views/oled/detail/layout.h"
 #include "ui/views/oled/session.h"
-#include "ui/widgets/oled/frame.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
@@ -10,6 +9,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.oled.frame;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

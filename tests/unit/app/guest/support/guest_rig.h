@@ -20,7 +20,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/oled/frame.h"
 
 #include <array>
 #include <cstddef>
@@ -37,6 +36,7 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 
 namespace guest_rig {
 

@@ -29,14 +29,14 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
 
 #include "project/device_settings.h"
 
 import std.compat;
 import deluge.midi.device_id;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
 
 namespace deluge::ui::scenes::menu::nodes {
 

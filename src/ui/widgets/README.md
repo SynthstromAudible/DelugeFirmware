@@ -36,7 +36,7 @@ hook `layer-includes`) and the input rule is `scripts/check_layer_rules.py`'s (c
 | `ui-includes-outside` | `src/ui/**` | any slashed `#include` outside `ui/`/`ui/gfx/`, and the root headers above |
 | `ui-oled-no-grid` | `src/ui/widgets/oled/**` | `#include "ui/widgets/grid/..."` |
 | `ui-grid-no-oled` | `src/ui/widgets/grid/**` | `#include "ui/widgets/oled/..."` |
-| `ui-widgets-read-input-directly` | `src/ui/{oled,grid}/**` except `oled/frame.{h,cpp}` and `grid/frame.{cppm,cpp}` | `input.turn`, `input.edit`, `input.horizontal`, `input.vertical`, `input.select_pressed`, `input.back_pressed`, `input.shift`, `input.now_ms` |
+| `ui-widgets-read-input-directly` | `src/ui/{oled,grid}/**` except `oled/frame.{cppm,cpp}` and `grid/frame.{cppm,cpp}` | `input.turn`, `input.edit`, `input.horizontal`, `input.vertical`, `input.select_pressed`, `input.back_pressed`, `input.shift`, `input.now_ms` |
 
 The frame files are exempt because they are the accessors. The rule is line-based: a ratchet
 against drift, not a proof.
@@ -65,28 +65,28 @@ against drift, not a proof.
 
 | widget / helper | file |
 |---|---|
-| `ClipScope`, `OledFrame`, `root_frame` | `oled/frame.h` |
-| `Align`, `TextStyle`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.h` |
-| `scroll_text` | `scroll_text.h` |
-| `TextEditState`, `text_edit` | `text_edit.h` |
-| `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.h` |
-| `Range`, `ValueStyle`, `show_int`, `show_decimal`, `show_enum`, `toggle` | `oled/values.h` |
-| `FilterKind`, `StageKind`, `Hint`, `percent`, `knob_arc`, `unipolar_bar`, `pan`, `slider`, `length_slider`, `filter_curve`, `envelope_stage`, `sidechain_ducking`, `meter` | `meters.h` |
-| `Column`, `Paging`, `paging_of`, `column_under_button`, `page_switch`, `columns`, `title_paged`, `MeterColumn`/`meter_column`, `TextColumn`/`text_column`, `submenu_column`, `ToggleColumn`/`toggle_column` | `oled/columns.h` |
-| `DrawColumn`, `FilterGraph`, `draw_column`, `filter_graph`, `envelope_graph`, `eq_graph` | `column_drawings.h` |
-| `PageBody`, `page_body`, `LevelFn`, `curve`, `polyline`, `guide_v`, `guide_h`, `fill_line`, `Handles` | `page_drawing.h` |
-| `DuckGraph`, `DuckHandles`, `duck_graph`, `DistortionGraph`, `distortion_graph`, `swing_graph` | `fx_graphs.h` |
-| `window_marks`, `LaneSpan`, `overview`, `StripNote`, `note_strip`, `quantize_graph`, `LaneNode`, `automation_lane` | `timeline_strips.h` |
-| `octave`, `zone_strip` | `keys.h` |
-| `amount_line`, `level_lines`, `beat_boxes`, `position_bar` | `oled/counters.h` |
-| `scope`, `scope_xy` | `scope.h` |
-| `waveform`, `loop_marker`, `looped_waveform`, `sliced_waveform` | `oled/waveform.h` |
-| `kMaxRoutingStages`, `routing_chain`, `segmented_switch`, `cable_strength_value` | `routing.h` |
-| `PopupStyle`, `popup_rect_for`, `popup_frame`, `popup_text`, `working`, `progress` | `popup.h` |
-| `OutputNameData`, `output_name`, `segment_digits`, `vu`, `graphic`, `icon` | `oled/misc.h` |
-| `kSamplePositionLineGap`, `sample_position` | `sample_position.h` |
-| `Rainfall`, `draw_block`, `draw_rainfall` | `rainfall.h` |
-| `Starfield`, `draw_starfield` | `starfield.h` |
+| `ClipScope`, `OledFrame`, `root_frame` | `oled/frame.cppm` |
+| `Align`, `TextStyle`, `measure`, `text`, `title`, `title_note`, `title_badge` | `text.cppm` |
+| `scroll_text` | `scroll_text.cppm` |
+| `TextEditState`, `text_edit` | `text_edit.cppm` |
+| `ListRow`, `menu_rect`, `list_visible_rows`, `list_window_start`, `list`, `scrollbar` | `list.cppm` |
+| `Range`, `ValueStyle`, `show_int`, `show_decimal`, `show_enum`, `toggle` | `oled/values.cppm` |
+| `FilterKind`, `StageKind`, `Hint`, `percent`, `knob_arc`, `unipolar_bar`, `pan`, `slider`, `length_slider`, `filter_curve`, `envelope_stage`, `sidechain_ducking`, `meter` | `meters.cppm` |
+| `Column`, `Paging`, `paging_of`, `column_under_button`, `page_switch`, `columns`, `title_paged`, `MeterColumn`/`meter_column`, `TextColumn`/`text_column`, `submenu_column`, `ToggleColumn`/`toggle_column` | `oled/columns.cppm` |
+| `DrawColumn`, `FilterGraph`, `draw_column`, `filter_graph`, `envelope_graph`, `eq_graph` | `column_drawings.cppm` |
+| `PageBody`, `page_body`, `LevelFn`, `curve`, `polyline`, `guide_v`, `guide_h`, `fill_line`, `Handles` | `page_drawing.cppm` |
+| `DuckGraph`, `DuckHandles`, `duck_graph`, `DistortionGraph`, `distortion_graph`, `swing_graph` | `fx_graphs.cppm` |
+| `window_marks`, `LaneSpan`, `overview`, `StripNote`, `note_strip`, `quantize_graph`, `LaneNode`, `automation_lane` | `timeline_strips.cppm` |
+| `octave`, `zone_strip` | `keys.cppm` |
+| `amount_line`, `level_lines`, `beat_boxes`, `position_bar` | `oled/counters.cppm` |
+| `scope`, `scope_xy` | `scope.cppm` |
+| `waveform`, `loop_marker`, `looped_waveform`, `sliced_waveform` | `oled/waveform.cppm` |
+| `kMaxRoutingStages`, `routing_chain`, `segmented_switch`, `cable_strength_value` | `routing.cppm` |
+| `PopupStyle`, `popup_rect_for`, `popup_frame`, `popup_text`, `working`, `progress` | `popup.cppm` |
+| `OutputNameData`, `output_name`, `segment_digits`, `vu`, `graphic`, `icon` | `oled/misc.cppm` |
+| `kSamplePositionLineGap`, `sample_position` | `sample_position.cppm` |
+| `Rainfall`, `draw_block`, `draw_rainfall` | `rainfall.cppm` |
+| `Starfield`, `draw_starfield` | `starfield.cppm` |
 
 ### Grid (`grid/`)
 
@@ -248,11 +248,11 @@ CI.
 | # | quirk | where | pinned by | fix |
 |---|---|---|---|---|
 | 1 | Popups centre on the full 48-row panel, bezel-hidden rows included, so they sit visibly above the true visible centre (and would centre correctly, so inconsistently, on a 64-row panel) | `popup_rect_for` (`panel_of`) in `oled/popup.cpp` | `popup_spec.cpp` "centres the popup box on the panel, at both geometries"; `popup_*_48.pbm` | a `Style` flag (default on for parity) choosing `f.bounds()` instead |
-| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect`'s `y` and `h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
+| 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect`'s `y` and `h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.cppm` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
 | 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.cppm`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
 | 4 | `GreyoutMask::cols` bits run right to left (bit 0 is the rightmost column, bit 17 is column 0), legacy `PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s numbering | `GreyoutMask` in `grid/effects.cppm` | `effects_spec.cpp` "greys the column a cols bit selects, counting from the right", "greys column 0 from the top cols bit" | natural order, mirrored once in the bridge that builds the mask from `greyoutCols` |
 | 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.cppm` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |
-| 6 | `length_slider`'s `min_pos` defaults to `true`, because `main`'s `menu_item::Number::drawLengthSlider` defaults `bool min_slider_pos = 3` (truthy; `origin/main:src/deluge/gui/menu_item/number.h`); every new call site inherits it | `length_slider` in `oled/meters.h` | `meters_spec.cpp` "puts the thumb one pixel right when min_pos, and defaults it on"; `meter_length_slider_48/64.pbm` | default `false`, re-record the two goldens |
+| 6 | `length_slider`'s `min_pos` defaults to `true`, because `main`'s `menu_item::Number::drawLengthSlider` defaults `bool min_slider_pos = 3` (truthy; `origin/main:src/deluge/gui/menu_item/number.h`); every new call site inherits it | `length_slider` in `oled/meters.cppm` | `meters_spec.cpp` "puts the thumb one pixel right when min_pos, and defaults it on"; `meter_length_slider_48/64.pbm` | default `false`, re-record the two goldens |
 
 Five more are in the tweens `ui/gfx/grid/tween.cpp` ports from `origin/main:src/deluge/hid/led/pad_leds.cpp` (detail in
 `src/ui/gfx/README.md`). `tests/unit/ui/gfx/tween_spec.cpp`'s goldens, recorded while the tweens matched

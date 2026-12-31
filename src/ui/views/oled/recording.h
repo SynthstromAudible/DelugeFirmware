@@ -1,8 +1,8 @@
 #pragma once
 #include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief The recording moments: arming, the count-in, overdubbing, resampling and exporting stems.

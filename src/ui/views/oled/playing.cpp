@@ -1,13 +1,13 @@
 #include "ui/views/oled/playing.h"
 
 #include "ui/views/oled/detail/layout.h"
-#include "ui/widgets/oled/counters.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/waveform.h"
 
 import std.compat;
+import deluge.ui.widgets.oled.counters;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.waveform;
 
 namespace deluge::ui::views::oled {
 

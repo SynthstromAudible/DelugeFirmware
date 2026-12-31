@@ -15,8 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
+module;
 /// @file
 /// @brief The Deluge-rain screensaver animation, and the one call that paints it onto a frame.
 ///
@@ -32,11 +31,11 @@
 /// `tests/integration/ui/scenes/screensaver_scene_spec.cpp` compares the scene's panel with legacy's
 /// `Screensaver` pixel for pixel, frame by frame.
 
+export module deluge.ui.widgets.oled.rainfall;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
-
-struct OledFrame;
+export namespace deluge::ui::widgets::oled {
 
 /// @brief A field of falling diagonal rain streaks, in the visual grammar of the Deluge logo.
 ///
@@ -162,7 +161,7 @@ public:
 
 	/// @brief Construct a field that is already populated, so the first rendered frame is not
 	///        empty.
-	Rainfall() { scatter(); }
+	constexpr Rainfall() { scatter(); }
 
 	/// @brief Re-seed every drop across the panel.
 	///
@@ -176,7 +175,7 @@ public:
 	///
 	/// @param drop Drop index, less than kNumDrops.
 	/// @return 3 or 4, matching the streak lengths in the bootloader's logo.
-	[[nodiscard]] size_t length_of(size_t drop) const { return drops_[drop].length; }
+	[[nodiscard]] constexpr size_t length_of(size_t drop) const { return drops_[drop].length; }
 
 	/// @brief One block of a drop's streak.
 	///
@@ -189,7 +188,7 @@ public:
 	///
 	/// @param drop Drop index, less than kNumDrops.
 	/// @return The drop's speed, always a multiple of kSpeedStep.
-	[[nodiscard]] float speed_of(size_t drop) const { return drops_[drop].speed; }
+	[[nodiscard]] constexpr float speed_of(size_t drop) const { return drops_[drop].speed; }
 
 	/// @name Logo emission
 	///
@@ -200,7 +199,7 @@ public:
 	/// @{
 
 	/// @return True while a logo is on or approaching the panel.
-	[[nodiscard]] bool logo_active() const { return logo_.active; }
+	[[nodiscard]] constexpr bool logo_active() const { return logo_.active; }
 
 	/// @brief One cell of the logo.
 	///
@@ -212,18 +211,18 @@ public:
 	/// @brief Cell scale of the live logo, in pixels. Exposed for tests.
 	///
 	/// @return 1, 2 or 3; zero when no logo is active.
-	[[nodiscard]] int32_t logo_scale() const { return logo_.active ? logo_.size : 0; }
+	[[nodiscard]] constexpr int32_t logo_scale() const { return logo_.active ? logo_.size : 0; }
 
 	/// @brief Speed of the live logo, px per frame. Exposed for tests.
 	///
 	/// @return The logo's speed, always a multiple of kSpeedStep; zero when none is active.
-	[[nodiscard]] float logo_speed() const { return logo_.active ? logo_.speed : 0.0f; }
+	[[nodiscard]] constexpr float logo_speed() const { return logo_.active ? logo_.speed : 0.0f; }
 
 	/// @brief Emit a logo on the next advance(), whatever the countdown says.
 	///
 	/// @note For the preview harness: the interval is minutes long, so the animation would
 	///       otherwise be uninspectable without waiting it out. Does nothing if one is already up.
-	void force_logo() { logo_countdown_ = 0; }
+	constexpr void force_logo() { logo_countdown_ = 0; }
 
 	/// @brief Replace the LCG state, so a caller can make the field reproducible.
 	///
@@ -236,7 +235,7 @@ public:
 	///       (`ShellConfig::seed`) reproduces legacy's behaviour exactly and nothing new reaches a
 	///       user.
 	/// @param seed The new generator state.
-	void reseed(uint32_t seed) { rng_state_ = seed; }
+	constexpr void reseed(uint32_t seed) { rng_state_ = seed; }
 
 	/// @}
 
@@ -263,7 +262,7 @@ private:
 	///
 	/// @param drop The drop to convert.
 	/// @return The equivalent Streak.
-	[[nodiscard]] static Streak streak_of(const Drop& drop) {
+	[[nodiscard]] constexpr static Streak streak_of(const Drop& drop) {
 		return {.x = drop.x, .y = drop.y, .size = drop.size, .length = drop.length};
 	}
 

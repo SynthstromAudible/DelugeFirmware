@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/fx_graphs.h"
-#include "ui/widgets/oled/page_drawing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,6 +8,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.oled.fx_graphs;
+import deluge.ui.widgets.oled.page_drawing;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

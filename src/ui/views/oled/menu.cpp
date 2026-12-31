@@ -1,11 +1,5 @@
 #include "ui/views/oled/menu.h"
 
-#include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
 import std.compat;
 
 import deluge.ui.gfx.oled.font;
@@ -13,6 +7,12 @@ import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::views::oled {
 
@@ -23,7 +23,7 @@ void menu_title(widgets::oled::OledFrame& f, std::string_view title) {
 widgets::core::Response menu_list(widgets::oled::OledFrame& f, const MenuList& m, widgets::core::ListState& state,
                                   widgets::core::ScrollText& scroll) {
 	widgets::oled::title(f, m.title);
-	// `menu_rect(f)` is the legacy-reproducing rect (`menu_rect` in `ui/widgets/oled/list.h`), never a hand-computed
+	// `menu_rect(f)` is the legacy-reproducing rect (`menu_rect` in `ui/widgets/oled/list.cppm`), never a hand-computed
 	// one.
 	widgets::core::Response r =
 	    widgets::oled::list(f, widgets::oled::menu_rect(f), state, m.rows, scroll, /*allow_motion=*/true, m.accelerate);

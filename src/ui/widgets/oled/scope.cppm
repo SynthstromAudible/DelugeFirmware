@@ -1,15 +1,13 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.scope;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
 /// @file
 /// @brief The master output as a picture: a triggered trace, and L against R as a figure. The caller triggers,
 ///        decimates and hands over the samples; these only draw them.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief A trace across @p r, one sample per column from its left edge.
 ///

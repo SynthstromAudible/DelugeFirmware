@@ -1,11 +1,10 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
+export module deluge.ui.widgets.oled.text;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 enum class Align : uint8_t { Left, Centre, Right };
 

@@ -1,13 +1,13 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.marks;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief The marks family: small marks over or beside a drawing. Where each sounding voice is in its sample, a
 ///        resonator's modes as lines at their frequency ratios, and the house's 5×5 handle.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Where each voice is: a vertical per voice across @p body, each in a 3-column clear, the newest solid and
 ///        the rest dotted.

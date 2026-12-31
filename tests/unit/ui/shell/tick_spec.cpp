@@ -10,7 +10,6 @@
 #include "ui/shell/shell.h"
 
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/oled/frame.h"
 
 #include <array>
 #include <cstddef>
@@ -32,6 +31,7 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

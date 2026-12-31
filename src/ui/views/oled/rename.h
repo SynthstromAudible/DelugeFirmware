@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 import std;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
 
 /// @file
 /// @brief The rename window: a title, and the name being typed in a box.

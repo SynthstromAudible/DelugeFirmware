@@ -1,12 +1,10 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.waveform;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.peaks;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief A sample's waveform, one column per entry of @p cols from @p r's left edge.
 ///

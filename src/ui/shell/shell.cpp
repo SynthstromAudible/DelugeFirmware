@@ -13,7 +13,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -25,6 +24,7 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::shell {
 
@@ -1125,7 +1125,7 @@ bool Shell::render_oled(OledSurface& s) {
 		// Exactly one scene per pass owns the tick's input, and it is the same one the router hands
 		// events to: the input-frontmost scene (`Scene::input_transparent`). Everything else in the
 		// pass -- beneath it, or a passive layer above it -- draws with `InputMask::none()`, so its
-		// widgets still paint but read 0/false and claim nothing (`ui/widgets/oled/frame.h`, `root_frame`'s
+		// widgets still paint but read 0/false and claim nothing (`ui/widgets/oled/frame.cppm`, `root_frame`'s
 		// `mask` note). Keying this on the *topmost* scene instead would let a console line or the
 		// working animation, which route nothing, deafen the view they are drawn over.
 		const widgets::core::InputMask mask =

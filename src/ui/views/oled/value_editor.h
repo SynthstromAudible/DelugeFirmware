@@ -9,9 +9,8 @@
 /// `renderAutomationEditorDisplayOLED` and `origin/main:src/deluge/gui/views/automation/editor_layout/note.cpp`'s
 /// `renderNoteEditorDisplayOLED` with its velocity layout's `displayParameterValueOLED`.
 
-#include "ui/widgets/oled/frame.h"
-
 import std.compat;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::views::oled {
 

@@ -1,13 +1,12 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/meters.h"
+export module deluge.ui.widgets.oled.columns;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+export import deluge.ui.widgets.oled.frame;
+export import deluge.ui.widgets.oled.meters;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief One slot of the horizontal menu page: per-item render state as plain data plus one
 ///        callback.

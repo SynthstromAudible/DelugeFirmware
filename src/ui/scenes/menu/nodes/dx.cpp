@@ -25,8 +25,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_dx.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h" // select_delta
 
 #include "instruments/classic/state_access.h"
 
@@ -34,6 +32,8 @@ import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
 
 namespace deluge::ui::scenes::menu::nodes {
 

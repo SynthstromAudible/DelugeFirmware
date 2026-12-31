@@ -93,12 +93,12 @@
 
 #include "plugin/types/display_mapping.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

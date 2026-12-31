@@ -28,7 +28,6 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/context_menu.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -46,6 +45,7 @@ import deluge.ui.widgets.grid.mode_column;
 import deluge.ui.widgets.grid.section_pad;
 import deluge.ui.widgets.grid.sidebar;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::session {
 

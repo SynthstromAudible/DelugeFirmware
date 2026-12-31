@@ -31,10 +31,10 @@
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.oled.columns;
 
 namespace deluge::ui::scenes::menu {
 

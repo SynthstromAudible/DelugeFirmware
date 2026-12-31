@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
 
 import std.compat;
 import deluge.ui.widgets.core.peaks;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
 
 /// @file
 /// @brief The playing moments: auditioning a kit row, stutter, tap tempo, MIDI learn, holding a mod source, and

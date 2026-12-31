@@ -28,7 +28,6 @@
 #include "ui/scenes/menu/context.h"
 
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -36,6 +35,7 @@
 
 import std.compat;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::menu::nodes {
 

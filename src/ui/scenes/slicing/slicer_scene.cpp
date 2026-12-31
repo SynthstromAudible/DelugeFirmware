@@ -20,7 +20,6 @@
 #include "ui/views/waveform/view.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -30,6 +29,7 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::slicing {
 

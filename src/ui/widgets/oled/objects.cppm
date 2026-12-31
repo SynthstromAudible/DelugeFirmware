@@ -1,14 +1,14 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.objects;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief The objects family: a resonator's SHAPE drawn as the object it models, in pseudo-3D (the OP-1's way: a
 ///        fixed camera, line drawings, near edges solid and hidden ones dotted or dropped, no fills). Pure layout: the
 ///        pose comes from an engine's drawing function.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Which object a modal resonator's STRUCTURE models.
 enum class ObjectKind : uint8_t { Bar, Bell, Drum, Plate };

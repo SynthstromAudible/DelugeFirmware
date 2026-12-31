@@ -150,7 +150,7 @@ struct Rig {
 /// @brief @p count rows of @p pbm starting at row @p first, as a PBM of its own.
 ///
 /// This popup is pinned to the *visible* area's top (frame-local row 0, exactly as
-/// `title()`/`title_badge()` are -- see `ui/widgets/oled/popup.h`'s `notification()` doc), not to a fixed
+/// `title()`/`title_badge()` are -- see `ui/widgets/oled/popup.cppm`'s `notification()` doc), not to a fixed
 /// canvas row: on the shipped 48-row profile that lands on canvas row `visible_top` (5), but the
 /// 64-row profile this spec also records at has `visible_top == 0` (`board_64()`, matching
 /// `marker_scene_spec.cpp`'s/`context_menu_scene_spec.cpp`'s own), so the same content legitimately

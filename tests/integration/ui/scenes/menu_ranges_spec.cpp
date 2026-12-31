@@ -27,7 +27,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/oled/value_steps.h"
 
 #include <array>
 #include <cstddef>
@@ -51,6 +50,7 @@ import deluge.music.core;
 
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.value_steps;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

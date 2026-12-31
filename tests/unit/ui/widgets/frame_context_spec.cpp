@@ -1,10 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/scroll_text.h"
 
 #include "support/printers/color_printer.h"
 #include "support/printers/frame_context_printer.h"
@@ -31,6 +26,11 @@ import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.popup;
+import deluge.ui.widgets.oled.scroll_text;
 
 using deluge::ui::gfx::Color;
 

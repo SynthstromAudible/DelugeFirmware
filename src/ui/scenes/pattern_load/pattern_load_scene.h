@@ -22,7 +22,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "ui/views/grid/keyboard.h"
 
@@ -35,6 +34,7 @@ import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::pattern_load {
 

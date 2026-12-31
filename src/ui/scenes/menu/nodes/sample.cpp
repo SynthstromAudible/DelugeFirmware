@@ -34,9 +34,9 @@
 #include "project/sample_marker.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/frame.h"
 import std.compat;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::menu::nodes {
 

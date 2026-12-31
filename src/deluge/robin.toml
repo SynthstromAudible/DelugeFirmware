@@ -5,7 +5,7 @@
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
 use = ["app_code"]
 sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp", "../app/entry.cpp", "../app/guest.cpp", "../app/hosts.cpp", "../app/root_view.cpp", "../app/ui_host.cpp", "../app/remote_display.cpp", "../app/pad_timing.cpp"]
-deps = ["serialization", "widgets_core", "widgets_grid"]
+deps = ["serialization", "widgets_core", "widgets_grid", "widgets_oled"]
 link_deps = ["scenes", "views_grid"]
 
 [library.deluge_app.when.device]

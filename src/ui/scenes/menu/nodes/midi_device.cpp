@@ -31,15 +31,15 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include "ui/scenes/bind/ports/midi_devices.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::scenes::menu::nodes {
 

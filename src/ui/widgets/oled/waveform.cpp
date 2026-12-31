@@ -1,12 +1,9 @@
-#include "ui/widgets/oled/waveform.h"
-
-#include "ui/widgets/oled/frame.h"
-
+module deluge.ui.widgets.oled.waveform;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.widgets.core.peaks;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::widgets::oled {
 

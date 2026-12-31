@@ -1,14 +1,14 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.graphs;
 import std.compat;
+export import deluge.ui.widgets.oled.frame;
+import deluge.ui.gfx.oled.geometry;
 
 /// @file
 /// @brief The graphs family: an engine's routing drawn as a graph. The Wavetable FM grid of who modulates whom, op
 ///        boxes for the classic FM and DX7 engines with their levels and links, the Body resonator's delay lines as
 ///        rails, and an arrow for a chain. Pure layout: every value comes from an engine's drawing function.
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Six operators' routing: who modulates whom and how deep, and what each sends to the mix.
 struct OpGrid {

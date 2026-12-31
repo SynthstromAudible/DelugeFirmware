@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
+export module deluge.ui.widgets.oled.misc;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief Everything `output_name` draws, resolved by the scene.
 ///

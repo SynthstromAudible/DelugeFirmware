@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/misc.h"
-#include "ui/widgets/oled/timeline_strips.h"
 
 import std.compat;
 import deluge.ui.widgets.core.peaks;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.misc;
+import deluge.ui.widgets.oled.timeline_strips;
 
 /// @file
 /// @brief The clip views' resting screens: an instrument clip, an audio clip, a kit clip and a CV clip.

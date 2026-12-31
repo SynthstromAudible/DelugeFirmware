@@ -35,7 +35,6 @@
 #include "project/midi_command.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.base.text.ascii;
@@ -47,6 +46,7 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::rename {
 
@@ -297,7 +297,7 @@ void RenameScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledF
 	edit_.cursor_lit = deluge::ui::widgets::core::blink_lit(cursor_blink_, now);
 	// Arm the panel's own gate at the cursor's *next flip*, which is what `next_timer()` cannot
 	// name: it answers one interval for the scene, this names the edge. `text_edit` cannot arm it
-	// itself either, because it takes no clock and owns no state (`ui/widgets/oled/text_edit.h`:
+	// itself either, because it takes no clock and owns no state (`ui/widgets/oled/text_edit.cppm`:
 	// "Render-only"). Without `Shell::tick`'s step 8b the host would wake on `next_timer()` while
 	// `RepaintGate` still said no, and the bar would be computed correctly and never drawn. Only while
 	// the bar exists at all: mid-string `cursor_lit` gates nothing.

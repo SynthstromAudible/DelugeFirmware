@@ -1,17 +1,14 @@
-#include "ui/widgets/oled/popup.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.popup;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
 import deluge.ui.widgets.core.text_wrap;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.scroll_text;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::widgets::oled {
 

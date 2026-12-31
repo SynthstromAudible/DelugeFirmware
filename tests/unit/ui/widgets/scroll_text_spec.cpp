@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/scroll_text.h"
 
 #include <cstdint>
 
@@ -11,6 +10,7 @@ import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.scroll_text;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

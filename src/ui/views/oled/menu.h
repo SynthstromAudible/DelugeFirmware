@@ -1,14 +1,14 @@
 #pragma once
-#include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 import std.compat;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.column_drawings;
+import deluge.ui.widgets.oled.columns;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.list;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
 
 /// @file
 /// @brief The menu's screens, one view per page kind: the vertical list and each value editor.

@@ -669,7 +669,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		expect(menu_scene().focused()).to_equal(&nodes::osc_sync);
 		expect(static_cast<uint32_t>(menu_scene().focused()->name)).to_equal(static_cast<uint32_t>(sid(TextId::OscillatorSync)));
 		// `toggle`'s turn selects the row in the turn's direction: one detent toward ON flips it.
-		// The later SelectEnc press reports `entered` and leaves `changed` false (`ui/widgets/oled/values.h`),
+		// The later SelectEnc press reports `entered` and leaves `changed` false (`ui/widgets/oled/values.cppm`),
 		// and GoldUpper is unclaimed by this widget, so the value stays flipped, not flipped twice.
 		expect(bindings::read(nodes::osc_sync, ctx)).to_equal(int32_t{1});
 	});

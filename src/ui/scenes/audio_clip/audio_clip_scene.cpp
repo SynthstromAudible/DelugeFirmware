@@ -51,7 +51,6 @@
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -79,6 +78,7 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::audio_clip {
 

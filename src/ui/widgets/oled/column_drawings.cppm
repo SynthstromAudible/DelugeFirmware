@@ -1,16 +1,14 @@
-#pragma once
-
+module;
 /// @file
 /// @brief Horizontal-menu column drawings that are neither a meter, a word nor an icon: transcriptions of legacy
 ///        `renderInHorizontalMenu` overrides and container renders, each drawn by `draw_column` from a `DrawColumn`.
 
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.column_drawings;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief A filter's state as `FilterContainer::getFilterValues` reads it
 /// (`origin/main:src/deluge/gui/menu_item/filter/filter_container.h`).
@@ -89,7 +87,7 @@ struct EnvelopeGraph {
 	float release_k = 8.f; ///< The release's.
 };
 
-/// @brief The envelope in the page kit's style (the body, guides and handles of `page_drawing.h`): what
+/// @brief The envelope in the page kit's style (the body, guides and handles of `page_drawing.cppm`): what
 ///        `envelope::EnvelopeMenu::renderMenuItems` (`origin/main:src/deluge/gui/menu_item/envelope/envelope_menu.h`)
 ///        shows, the envelope's shape for its mode, its stages bent as its curve bends them, with dotted stage lines
 ///        and a handle on each segment's point, the focused one inverted.

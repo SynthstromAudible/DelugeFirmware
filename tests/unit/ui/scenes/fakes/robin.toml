@@ -30,5 +30,6 @@ deps = [
     "serialization",
     "widgets_core",
     "widgets_grid",
+    "widgets_oled",
 ]
 link_whole = ["scenes"]

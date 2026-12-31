@@ -1,12 +1,12 @@
 #pragma once
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
 
 /// @file
 /// @brief The file browser's list: a title, and a folder's rows with the selected one's name being edited.

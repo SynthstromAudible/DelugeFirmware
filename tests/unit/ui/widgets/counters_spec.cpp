@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/oled/counters.h"
 
 #include <cstdint>
 
@@ -8,6 +7,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.oled.counters;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

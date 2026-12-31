@@ -1,11 +1,5 @@
-#include "ui/widgets/oled/routing.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
-
+module deluge.ui.widgets.oled.routing;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
@@ -14,6 +8,9 @@ import deluge.ui.widgets.core.blink;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text;
+import deluge.ui.widgets.oled.values;
 
 namespace deluge::ui::widgets::oled {
 

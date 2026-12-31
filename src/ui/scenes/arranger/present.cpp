@@ -20,7 +20,6 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -34,6 +33,7 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.instance_row;
 import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::arranger {
 

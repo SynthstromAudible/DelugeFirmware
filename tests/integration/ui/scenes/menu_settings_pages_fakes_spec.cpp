@@ -47,9 +47,6 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
-
 import deluge.midi.device_id;
 import deluge.music.core;
 
@@ -59,6 +56,8 @@ import deluge.music.core;
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n;
 import deluge.serialization.value;
+import deluge.ui.widgets.oled.value_steps;
+import deluge.ui.widgets.oled.values;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;

@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 /// @brief Three widgets for showing a *routing*: what modulates what, which of a small set of
 ///        modes that routing is in, and how much.
 ///
@@ -19,16 +18,15 @@
 ///       row passes a rect derived from `ui/widgets/core/metrics.cppm`, as `src/ui/scenes/menu/nodes/midi_command.cpp`
 ///       does.
 
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/values.h"
-
+export module deluge.ui.widgets.oled.routing;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+export import deluge.ui.widgets.oled.frame;
+export import deluge.ui.widgets.oled.values;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief How many stages `routing_chain` will draw. Legacy has exactly the two shapes.
 ///
@@ -121,8 +119,8 @@ void segmented_switch(OledFrame& f, gfx::oled::Rect area, std::span<const std::s
 /// drawing one less for a non-zero value with hidden places.
 ///
 /// Draw-only, as `show_decimal`: it reads no turn and no horizontal tick. The caller moves the value and the cursor
-/// with the decimal's arithmetic (`step_decimal_place`, then `step_decimal`, `ui/widgets/oled/value_steps.h`) and says
-/// what moved in @p tick: the blink is armed dark on first use, restarted lit on a cursor move and dark on a value
+/// with the decimal's arithmetic (`step_decimal_place`, then `step_decimal`, `ui/widgets/oled/value_steps.cppm`) and
+/// says what moved in @p tick: the blink is armed dark on first use, restarted lit on a cursor move and dark on a value
 /// change (`OLED::setupBlink`), and the frame's gate is armed for its next flip.
 ///
 /// @param f        Frame to draw into.

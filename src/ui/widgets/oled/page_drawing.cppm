@@ -1,11 +1,9 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
-
+export module deluge.ui.widgets.oled.page_drawing;
 import std.compat;
-
 import deluge.ui.gfx.oled.geometry;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief The area a page drawn whole (envelope, EQ) draws its shape in, in frame-local coordinates.
 ///
@@ -19,16 +17,16 @@ struct PageBody {
 	int32_t bottom;
 
 	/// @return The rows from top to bottom, exclusive of one end: `bottom - top`.
-	[[nodiscard]] int32_t height() const { return bottom - top; }
+	[[nodiscard]] constexpr int32_t height() const { return bottom - top; }
 	/// @return The row half way down, rounded up: the EQ's centre line.
-	[[nodiscard]] int32_t center_y() const { return top + (bottom - top) / 2; }
+	[[nodiscard]] constexpr int32_t center_y() const { return top + (bottom - top) / 2; }
 	/// @brief The row of a level.
 	///
 	/// In `double` and truncated, as the EQ's `uint8_t y = std::lerp(end_y, end_y - height, level)` is: integer
 	/// arguments to `std::lerp` select its `double` overload, and that product is exact, so the row is the same in
 	/// local and canvas coordinates.
 	/// @param level 0 at the bottom, 1 at the top.
-	[[nodiscard]] int32_t y_at(float level) const {
+	[[nodiscard]] constexpr int32_t y_at(float level) const {
 		return static_cast<int32_t>(
 		    std::lerp(static_cast<double>(bottom), static_cast<double>(top), static_cast<double>(level)));
 	}

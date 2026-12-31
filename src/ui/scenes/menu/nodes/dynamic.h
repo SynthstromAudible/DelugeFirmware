@@ -59,13 +59,13 @@
 
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/list.h"
 
 import std.compat;
 import deluge.midi.device_id;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.oled.list;
 
 namespace deluge::ui::scenes::menu::nodes {
 

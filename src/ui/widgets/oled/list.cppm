@@ -1,12 +1,11 @@
-#pragma once
-#include "ui/widgets/oled/frame.h"
+export module deluge.ui.widgets.oled.list;
 import std.compat;
-
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+export import deluge.ui.widgets.oled.frame;
 
-namespace deluge::ui::widgets::oled {
+export namespace deluge::ui::widgets::oled {
 
 /// @brief One row of a menu list.
 ///

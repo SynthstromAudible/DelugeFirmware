@@ -1,10 +1,8 @@
-#include "ui/widgets/oled/cycles.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/marks.h"
-
+module deluge.ui.widgets.oled.cycles;
 import std.compat;
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.marks;
 
 namespace deluge::ui::widgets::oled {
 

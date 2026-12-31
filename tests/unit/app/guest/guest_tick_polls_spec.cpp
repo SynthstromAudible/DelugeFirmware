@@ -25,10 +25,10 @@
 #include <span>
 
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.oled.frame;
 
 using deluge::app::Guest;
 using namespace deluge::ui::shell;

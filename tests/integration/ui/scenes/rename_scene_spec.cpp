@@ -976,7 +976,7 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		// `s.gate.needs_frame(now, had_input_, false)`, the shell-wide widgets gate, or
 		// `router_.repaint_requested(role)` says so (`Shell::tick`). On a tick with no
 		// input none of those fire on their own here: nothing in this scene arms the widgets gate
-		// (`text_edit` is render-only and owns no clock, `ui/widgets/oled/text_edit.h`), and no `Repaint`
+		// (`text_edit` is render-only and owns no clock, `ui/widgets/oled/text_edit.cppm`), and no `Repaint`
 		// action is in flight. So the scene's own `request_repaint_after` is the *only* thing that
 		// brings the panel back -- and a spec that supplies input on every tick would pass with it
 		// deleted, which is exactly the shape of the bug it fixes.

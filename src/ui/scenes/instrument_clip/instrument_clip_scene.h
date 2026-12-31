@@ -37,7 +37,6 @@
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -49,6 +48,7 @@ import deluge.ui.widgets.grid.columns;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.rows;
 import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

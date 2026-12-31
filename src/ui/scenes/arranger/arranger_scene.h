@@ -31,7 +31,6 @@
 #include "ui/views/grid/arrangement.h"
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -44,6 +43,7 @@ import deluge.ui.widgets.grid.effects;
 import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.instance_row;
 import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.oled.frame;
 
 namespace deluge::project {
 class Song;

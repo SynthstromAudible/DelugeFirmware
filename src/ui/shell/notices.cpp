@@ -2,13 +2,13 @@
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/popup.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.font;
 import deluge.ui.widgets.core.text_wrap;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.popup;
 
 namespace deluge::ui::shell {
 

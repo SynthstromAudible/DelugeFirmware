@@ -35,12 +35,12 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.oled.columns;
 
 namespace deluge::ui::scenes::menu::nodes {
 

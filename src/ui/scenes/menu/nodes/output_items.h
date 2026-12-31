@@ -57,7 +57,7 @@
 ///     shows the item's state. The node stays `Kind::Custom`, because the committed menu-dump JSON carries the node's
 ///     type.
 ///     **The second text row is still owed**: `ui::widgets::oled::ListRow` carries one label and one icon
-///     (`ui/widgets/oled/list.h`), and a second line of text under a row is a `list` change rather than an item's.
+///     (`ui/widgets/oled/list.cppm`), and a second line of text under a row is a `list` change rather than an item's.
 ///   * **`on_focus` toggles, so a *restore* toggles too.** `MenuScene::restore_state` re-runs `enter_leaf` on the leaf
 ///     a saved menu was parked on, which reaches `on_focus` (`menu_scene.cpp`'s note there, which argues that this is
 ///     right for an item that opens a scene). Legacy's `Toggle::beginSession` does **not** toggle -- only
@@ -73,10 +73,10 @@
 ///     `origin/main:src/deluge/gui/menu_item/audio_clip/specific_output_source_selector.h`) has no port: the shell
 ///     renders every tick, and `after_render`'s own repaint arm covers the frames a navigation or a commit invalidates.
 ///   * **The long-name side-scroller** (the `else` arm of main's `SpecificSourceOutputSelector::drawPixelsForOled`) is
-///     not ported, for `ui::widgets::oled::output_name`'s reason (`ui/widgets/oled/misc.h`): `OLED::setupSideScroller`
-///     registers a scroller composited after the renderer has returned, and `ui::widgets::oled::scroll_text` is the
-///     widget that would replace it. A name too wide for the panel is left-aligned and clipped, which is what legacy
-///     draws on the first frame anyway.
+///     not ported, for `ui::widgets::oled::output_name`'s reason (`ui/widgets/oled/misc.cppm`):
+///     `OLED::setupSideScroller` registers a scroller composited after the renderer has returned, and
+///     `ui::widgets::oled::scroll_text` is the widget that would replace it. A name too wide for the panel is
+///     left-aligned and clipped, which is what legacy draws on the first frame anyway.
 
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"

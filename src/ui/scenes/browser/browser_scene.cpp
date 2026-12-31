@@ -52,8 +52,6 @@
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/grid/waveform.h"
 #include "ui/views/oled/browser.h"
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
 import deluge.base.text.ascii;
@@ -71,6 +69,8 @@ import deluge.ui.widgets.grid.frame;
 import deluge.ui.widgets.grid.keyboard;
 import deluge.ui.widgets.grid.shortcut_blink;
 import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.text_edit;
 
 namespace deluge::ui::scenes::browser {
 

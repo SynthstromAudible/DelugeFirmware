@@ -1,12 +1,6 @@
-#include "ui/widgets/oled/columns.h"
-
-#include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/meters.h"
-#include "ui/widgets/oled/text.h"
-
+module deluge.ui.widgets.oled.columns;
 import std.compat;
 import deluge.base.text.number_format;
-
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.oled.icons;
@@ -15,6 +9,9 @@ import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.oled.frame;
+import deluge.ui.widgets.oled.meters;
+import deluge.ui.widgets.oled.text;
 
 namespace deluge::ui::widgets::oled {
 
