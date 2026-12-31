@@ -13,18 +13,23 @@
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 tree="$repo/build/test-host"
+# The gates run side by side and build and read the one host tree: the driver is built and copied out in one exclusive
+# hold of the tree's build lock, as dbt's builds hold it (scripts/tasks/test_builds.py; no flock: macOS, unlocked),
+# and the copy runs without the lock, so no build relinks what runs and nothing waits for the corpus. The lock's
+# descriptor is closed in the build, so nothing it leaves running (a compiler cache's server) keeps the tree locked.
+if [[ -d "$tree" ]] && command -v flock >/dev/null; then
+    exec 9>>"$tree/.build.lock"
+    flock 9
+fi
 if [[ ! -f "$tree/build.ninja" ]]; then
     echo "clean-roundtrip-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-# The gates run side by side and build the one host tree: each build holds the tree's build lock, as dbt's ctest
-# gates' builds do (scripts/tasks/task-test.py's tree_build; no flock: macOS, unlocked).
-build=(cmake --build "$tree" --target clean_roundtrip --config Debug)
-if command -v flock >/dev/null; then
-    flock "$tree/.build.lock" "${build[@]}" >/dev/null
-else
-    "${build[@]}" >/dev/null
-fi
+cmake --build "$tree" --target clean_roundtrip --config Debug >/dev/null 9>&-
+scratch="$(mktemp -d)"
+trap 'rm -r -- "$scratch"' EXIT
+cp "$tree/unit/project/clean/Debug/clean_roundtrip" "$scratch/"
+exec 9>&-
 # The corpus as tests/integration/corpus/driver.py chooses it: its path, then where it came from.
 { read -r corpus; read -r source; } < <(python3 "$repo/tests/integration/corpus/driver.py" corpus)
 if [[ -z "$corpus" ]]; then
@@ -46,4 +51,4 @@ for songs in "${corpora[@]}"; do
         fi
     done
 done
-exec "$tree/unit/project/clean/Debug/clean_roundtrip" "${roots[@]}"
+"$scratch/clean_roundtrip" "${roots[@]}"

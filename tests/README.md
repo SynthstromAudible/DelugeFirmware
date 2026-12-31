@@ -58,6 +58,7 @@ builds only `golden-vt-render`.
 | device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
 | elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
+| dsp-diff-selftest | unit | script | unit | gate | dsp-diff's comparison: an output that differs, or that one tree lacks, is a difference, and each tree's ctests run holding its build lock shared | dsp | pr | tooling | ~1s |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |
 | save-roundtrip | integration | scenario | property | gate | a song saved through the real song saver, as the save browser's ENTER starts it, round-trips byte-identically through save, load and overwrite | platform, host-app, storage, model, synth, effects | nightly | model | ~5m |
@@ -417,6 +418,33 @@ itself, so none can run against a stale one.
 
 A ctest entry's own tree (`build/test-host`, `build/test-arm`, `build/test-ubsan`) is configured and built by its
 runner.
+
+The gates run side by side, and several build and read one C++ tree, so each tree has a lock, `<tree>/.build.lock`
+(`test_builds.py`'s `tree_build` and `tree_hold`):
+
+- Whatever builds in a tree holds it exclusively: a configure, a build, the hooks' module builds, and
+  `--record-reach`'s read of the coverage tree's deps (`ninja -t deps` may recompact the log). A link deletes an
+  archive before it writes it again, and two ninja processes appending to one tree's deps log corrupt it, after which
+  every build of the tree reruns everything recorded since.
+- Whatever reads what a tree built holds it shared: a ctest gate's run, a cargo test whose build scripts link the
+  tree's archives (`DELUGE_CPP_TREE`), a `golden_vt_render` build and `./dbt sim`'s emulator build (their build
+  scripts archive a host-app tree's objects), and the scripts that run a tree's programs. Readers run side by side; a build waits for them, and they wait for a build. A tree that does
+  not exist is not held: the command's own error says what is missing.
+- A script that builds a program and runs it for minutes (the corpus scripts, the schema lock) builds it and copies
+  it out of the tree in one exclusive hold, then runs the copy without the lock: no build can relink what runs, and
+  no build or reader waits for the run. A ctest gate's run is held shared from its plan, though a fresh tree does not
+  exist until the configure step before it makes it.
+- Every product's and ctest gate's build goes through `configure_tree.py`, which configures the tree when it needs it
+  and builds it in one hold, so no reader starts on a tree configured but not built. Whether the tree needs
+  configuring is decided under that hold, as is the compiler it is checked against (a toolchain tree's own), since a
+  run beside this one may have configured it since the plan. A tree that must be configured afresh (another source
+  or compiler) is cleared under the hold, and every tree `./dbt test --clean` drops is cleared under the lock too
+  (saying so when it waits); the clear keeps the lock file, so every holder locks the same file. `build_closure.py`
+  holds its tree for its whole run, its reconfigure and every pass. The products that build a test tree take its
+  compiler as its own gates do (`test_compilers`: `CC`/`CXX` from the environment, else `DELUGE_LLVM_ROOT`'s), so
+  neither finds the tree configured with another.
+- A script gate takes its trees' locks itself (log-round-trip builds in the tree it reads). Building a test tree by
+  hand while tests run: `flock -o build/test-host/.build.lock cmake --build build/test-host ...`.
 
 Every cargo-built test and product shares `build/cargo-harness`, and cargo takes an exclusive lock per target
 directory, so two runs at once serialize rather than run in parallel. `golden_vt_render` builds under the `harness`
