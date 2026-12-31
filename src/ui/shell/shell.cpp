@@ -4,6 +4,7 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "libdeluge/control_surface.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
 #include "ui/shell/notices.h"
@@ -35,13 +36,14 @@ using base::notify::Dirty;
 ///
 /// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.h`: "Legacy's `greyProportion`, the
 /// argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
-/// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000` (`hid/led/pad_leds.cpp`). Every place
-/// that greys a whole view outright asks for the full amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout`'s
-/// instant branch, `skipGreyoutFade`, `doGreyoutInstantly`, and the end of the fade in `timerRoutine`), so the scaled
-/// constant is `1 * 6500000`. (The fractional values at `timerRoutine` (`pad_leds.cpp`) are a transition ramping the
-/// same scale in and out, which the tween driver owns.) `Color::grey_out` then reads it as `0x808080 - proportion` plus
-/// `totalRGB * (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why the number is this size
-/// rather than 0..255.
+/// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000`
+/// (`origin/main:src/deluge/hid/led/pad_leds.cpp`). Every place that greys a whole view outright asks for the full
+/// amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s instant
+/// branch, `skipGreyoutFade`, `doGreyoutInstantly`, and the end of the fade in `timerRoutine`), so the scaled constant
+/// is `1 * 6500000`. (The fractional values at `timerRoutine` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) are a
+/// transition ramping the same scale in and out, which the tween driver owns.) `Color::grey_out` then reads it as
+/// `0x808080 - proportion` plus `totalRGB * (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why
+/// the number is this size rather than 0..255.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 
 /// @brief Does \p f name a surface the shell can invalidate on its own?
@@ -59,10 +61,10 @@ bool names_a_surface(Dirty f) {
 /// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
 ///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting; `CountIn` tells the global
 ///        controls the count-in's popup moved; `ActiveClipChanged` tells the knobs on a held track to follow;
-///        `TransportLeds` is about the LEDs.
+///        `TransportLeds` and `BatteryLed` are about the LEDs.
 bool is_service_fact(Dirty f) {
 	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn || f == Dirty::ActiveClipChanged
-	       || f == Dirty::TransportLeds;
+	       || f == Dirty::TransportLeds || f == Dirty::BatteryLed;
 }
 
 /// @brief Does \p dirty carry a fact that names no particular surface?
@@ -98,7 +100,7 @@ void clear_regions(ui::gfx::grid::PadGrid& grid, PadRegions regions) {
 
 /// @brief Assemble column pair \p pair_index's 16 pad colours from \p grid.
 ///
-/// Legacy order (`PadLEDs::sortLedsForCol`, `hid/led/pad_leds.cpp`): column
+/// Legacy order (`PadLEDs::sortLedsForCol`, `origin/main:src/deluge/hid/led/pad_leds.cpp`): column
 /// `pair_index * 2` rows 0..7, then column `pair_index * 2 + 1` rows 0..7 -- `doubleColumn`'s two
 /// back-to-back fills, each over `kDisplayHeight` (8) rows.
 ColumnPair read_column_pair(const ui::gfx::grid::PadGrid& grid, uint8_t pair_index) {
@@ -135,9 +137,12 @@ bool same_indicator(const widgets::core::KnobIndicator& a, const widgets::core::
 /// duplicate source of truth to keep in sync with a differently-spelled one.
 constexpr uint8_t kIndicatorCount = 2;
 
+/// @brief A knob indicator with every segment dark: what one nothing declares shows, and what one never sent shows.
+constexpr widgets::core::KnobIndicator kDarkIndicator{};
+
 /// @brief Legacy's "come back in a little while" retry interval for backpressured pad sends.
 ///
-/// `setTimerForSoon` (`hid/led/pad_leds.cpp`) re-arms `TimerName::MATRIX_DRIVER` at
+/// `setTimerForSoon` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) re-arms `TimerName::MATRIX_DRIVER` at
 /// 20 ms when `deluge_control_pad_output_space()` was too small to send (the `sendOutMainPadColours`
 /// / `timerRoutine` backpressure paths).
 constexpr uint32_t kBackpressureRetryMs = 20;
@@ -168,8 +173,8 @@ uint16_t tween_progress(uint32_t elapsed_ms, uint32_t duration_ms) {
 uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 	switch (kind) {
 	case ActiveTween::Kind::Fade:
-		// `renderFade` re-arms `TimerName::MATRIX_DRIVER` at `UI_MS_PER_REFRESH`
-		// (`hid/led/pad_leds.cpp`; 50 ms, `board_config.h`).
+		// `renderFade` re-arms `TimerName::MATRIX_DRIVER` (`origin/main:src/deluge/gui/ui_timer_manager.h`) at
+		// `UI_MS_PER_REFRESH` (`origin/main:src/deluge/hid/led/pad_leds.cpp`; 50 ms, `board_config.h`).
 		return 50;
 	case ActiveTween::Kind::ScrollH:
 		// `horizontal::renderScroll` re-arms at `UI_MS_PER_REFRESH_SCROLLING`
@@ -179,9 +184,6 @@ uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 		// `vertical::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) re-arms no timer of its own
 		// at all -- its caller drives each step directly. `UI_MS_PER_REFRESH` (50 ms) is this
 		// port's own choice for "how often to ask", not a legacy value; there is none to cite.
-		return 50;
-	case ActiveTween::Kind::GreyOut:
-		// The greyout ramp re-arms at `UI_MS_PER_REFRESH` too (`timerRoutine` in `pad_leds.cpp`; 50 ms).
 		return 50;
 	case ActiveTween::Kind::Painted:
 		// A painted tween names its own (`ActiveTween::cadence_ms`); this is the fallback.
@@ -319,11 +321,9 @@ void Shell::song_loading(bool loading) {
 	if (loading) {
 		stack_.reset();
 		(void)stack_.push(SceneId{SceneKind::Loading, 0});
-		lowering_.set_input_lock(true);
 		return;
 	}
 	stack_.pop(SceneKind::Loading);
-	lowering_.set_input_lock(false);
 	if (song_hooks_.root_for_song != nullptr) {
 		(void)stack_.replace_root(song_hooks_.root_for_song(song_hooks_.ctx));
 	}
@@ -332,6 +332,12 @@ void Shell::song_loading(bool loading) {
 }
 
 // -- Feeding ----------------------------------------------------------------------------------
+
+void Shell::route_input(uint32_t now_ms) {
+	sync_sd_busy(/*may_release=*/true);
+	pump_input(now_ms);
+	leave_on_held_back(now_ms);
+}
 
 void Shell::ensure_tick_window(uint32_t now_ms) {
 	if (!tick_open_) {
@@ -346,11 +352,92 @@ void Shell::discard_pending_input() {
 }
 
 void Shell::on_board_event(const DelugeInputEvent& ev, uint32_t now_ms) {
-	ensure_tick_window(now_ms);
 	// Before lowering, not instead of it: see `Screensaver::note_activity`'s doc on why the event
 	// that wakes the screensaver must still reach the scene beneath it.
 	screensaver_.note_activity(now_ms);
+	if (reads_board_ && ev.kind == DELUGE_EVENT_PAD
+	    && take_arriving_pad(ev.x, ev.y, static_cast<uint8_t>(std::clamp<int16_t>(ev.value, 0, 255)), now_ms)) {
+		return;
+	}
+	ensure_tick_window(now_ms);
 	lowering_.on_board_event(ev, now_ms);
+}
+
+bool Shell::claims_pad(const Scene& top, uint8_t x) {
+	const uint8_t audition = static_cast<uint8_t>(surfaces_.grid().grid().dims().main_cols + 1);
+	const Scene* const root = stack_.root();
+	switch (top.grid_pad_claim()) {
+	case GridPadClaim::All:
+		return true;
+	case GridPadClaim::None:
+	case GridPadClaim::ShortcutsOnly: // decided press by press (`Scene::shortcut_press`)
+		return false;
+	case GridPadClaim::AllButAudition:
+		return x != audition || root == nullptr || !root->takes_audition_column();
+	case GridPadClaim::AllButClipAudition:
+		return x != audition;
+	case GridPadClaim::AuditionOnly:
+		return x == audition;
+	}
+	return true;
+}
+
+bool Shell::take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms) {
+	const bool on = velocity != 0;
+	// A press that went live to the root ends there, whatever is over the root now.
+	if (!on && release_live_pad(x, y, now_ms)) {
+		tell_root_may_have_moved();
+		return true;
+	}
+	if (on && live_pad_open(x, y, true)) {
+		(void)route_live_pad(x, y, velocity, now_ms);
+		return true;
+	}
+	Scene* const root = stack_.root();
+	Scene& top = stack_.input_top();
+	if (&top == root || !stack_.has_input_scene_above_root()) {
+		return false;
+	}
+	// A scene over the root: the pad is decided as it arrives, as what the scene reads to decide it (SHIFT, a held
+	// audition) can change before the tick.
+	const UiEvent pad{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = velocity, .on = on};
+	// The release of a press fed to the scene is the scene's too, whatever its claim says now.
+	const bool release_of_fed = !on && fed_pads_.test(x, y);
+	ShortcutPress shortcut = ShortcutPress::Pass;
+	if (!release_of_fed && top.grid_pad_claim() == GridPadClaim::ShortcutsOnly) {
+		shortcut = top.shortcut_press(pad, root);
+	}
+	if (shortcut == ShortcutPress::Swallow || shortcut == ShortcutPress::Taken) {
+		if (shortcut == ShortcutPress::Taken) {
+			tell_root_may_have_moved();
+		}
+		return true;
+	}
+	if (release_of_fed || shortcut != ShortcutPress::Pass || claims_pad(top, x)) {
+		fed_pads_.set(x, y, on);
+		ensure_tick_window(now_ms);
+		lowering_.on_host_pad(x, y, velocity, shortcut == ShortcutPress::FeedWithoutShift, now_ms);
+		return true;
+	}
+	// A pad the scene leaves: the root's audition column, the view beneath as it is, or wherever the stack hands it.
+	const GridPadClaim claim = top.grid_pad_claim();
+	if (claim == GridPadClaim::AllButClipAudition || claim == GridPadClaim::AuditionOnly) {
+		if (root != nullptr && root->is_root()
+		    && (claim == GridPadClaim::AuditionOnly || root->takes_audition_column())) {
+			(void)deliver(*root, pad, now_ms, true);
+		}
+		tell_root_may_have_moved();
+		return true;
+	}
+	(void)route_handed(pad, now_ms);
+	tell_root_may_have_moved();
+	return true;
+}
+
+void Shell::tell_root_may_have_moved() {
+	if (host_forwards_ != nullptr) {
+		host_forwards_->root_may_have_moved();
+	}
 }
 
 void Shell::on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut_without_shift, uint32_t now_ms) {
@@ -375,32 +462,11 @@ bool Shell::route_midi(const UiEvent& event, uint32_t now_ms) {
 	// the one that opened it, and a board event arriving afterwards would then share it. Harmless
 	// today and pointless always: nothing this routes reads tick-scoped state.
 	//
-	// The screensaver: legacy does not wake it for MIDI either. `Screensaver::noteActivity()`
-	// (`hid/display/screensaver.cpp`) has exactly three callers -- the pad and button arms of
-	// `dispatchInputEvent` in `src/deluge/deluge.cpp` and `interpretEncoders` in `hid/encoder_input.cpp` -- and
-	// none of `PlaybackHandler`'s
-	// MIDI dispatchers is one. A MIDI message is not a user touching the box.
+	// The screensaver: legacy does not wake it for MIDI either. Main's callers of `Screensaver::noteActivity()` are the
+	// board's presses (`readButtonsAndPadsMeasuring`, `origin/main:src/deluge/deluge.cpp`) and turns
+	// (`interpretEncoders`), and none of `PlaybackHandler`'s MIDI dispatchers is one. A MIDI message is not a user
+	// touching the box.
 	return router_.route(event, make_context(now_ms));
-}
-
-bool Shell::route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, uint32_t now_ms) {
-	// A user touched the box, as the board feeds note.
-	screensaver_.note_activity(now_ms);
-	UiEvent e{UiEvent::Kind::Encoder};
-	e.encoder = role;
-	e.delta = offset;
-	e.lowered = true;
-	return router_.route(e, make_context(now_ms));
-}
-
-bool Shell::route_tempo_turn(int8_t offset, uint32_t now_ms) {
-	if (!stack_.has_input_scene_above_root()) {
-		return route_lowered_turn(widgets::core::EncoderRole::Tempo, offset, now_ms);
-	}
-	screensaver_.note_activity(now_ms);
-	const UiEvent e{
-	    .kind = UiEvent::Kind::Encoder, .encoder = widgets::core::EncoderRole::Tempo, .delta = offset, .lowered = true};
-	return router_.route_to_global_controls(e, make_context(now_ms));
 }
 
 bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
@@ -411,7 +477,26 @@ bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	return route_to(*root, event, now_ms);
 }
 
+std::optional<bool> Shell::route_handed(const UiEvent& event, uint32_t now_ms) {
+	Scene* const bottom = stack_.root();
+	Scene* const root = bottom != nullptr && bottom->is_root() ? bottom : nullptr;
+	const auto& scenes = stack_.scenes();
+	for (size_t i = scenes.size(); i-- > 0;) {
+		if (scenes[i] == root) {
+			break;
+		}
+		if (Scene* const taker = scenes[i]->hand_on(event, root); taker != nullptr) {
+			return deliver(*taker, event, now_ms, true);
+		}
+	}
+	return std::nullopt;
+}
+
 bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
+	return deliver(scene, event, now_ms, false);
+}
+
+bool Shell::deliver(Scene& scene, const UiEvent& event, uint32_t now_ms, bool handed) {
 	screensaver_.note_activity(now_ms);
 	// The root reads what is held as the hardware has it, though the UI over it saw these first
 	if (event.kind == UiEvent::Kind::Button) {
@@ -421,7 +506,7 @@ bool Shell::route_to(Scene& scene, const UiEvent& event, uint32_t now_ms) {
 		lowering_.note_live_pad(event.x, event.y, event.velocity);
 	}
 	const UiContext ctx = make_context(now_ms);
-	const Result r = scene.handle(event, ctx);
+	const Result r = handed ? scene.handle_handed(event, ctx) : scene.handle(event, ctx);
 	router_.apply(r);
 	if (r.handled) {
 		return true;
@@ -459,7 +544,8 @@ bool Shell::route_live_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_
 	e.velocity = velocity;
 	e.on = down;
 	screensaver_.note_activity(now_ms);
-	const Result r = root->handle(e, make_context(now_ms));
+	// Through the root's own claims first when the shell reads the board (`Scene::handle_routed`).
+	const Result r = root->handle_routed(e, make_context(now_ms));
 	router_.apply(r);
 	return r.handled;
 }
@@ -521,6 +607,7 @@ void Shell::tick(uint32_t now_ms) {
 	// the last tick lets the input held for it go first, so it is routed here with the rest.
 	sync_sd_busy(/*may_release=*/true);
 	pump_input(now_ms);
+	leave_on_held_back(now_ms);
 	// The notices the input just raised, shown in the tick that routed it, as legacy's display showed them at once; a
 	// scene's `Popup` action, applied below, came after them.
 	if (owns_notices_) {
@@ -554,7 +641,7 @@ void Shell::tick(uint32_t now_ms) {
 	// A stack that moved may have changed what is greyed and what is drawn over what, and
 	// `changed_since_last_query` is deliberately conservative, so re-query and invalidate together.
 	if (stack_.changed_since_last_query()) {
-		greyout_ = stack_.topmost_greyout();
+		set_greyout(stack_.topmost_greyout(), now_ms);
 		for (OledSurface& s : surfaces_.oled()) {
 			s.gate.request_repaint();
 		}
@@ -565,7 +652,7 @@ void Shell::tick(uint32_t now_ms) {
 	         now.cols != greyout_.cols || now.rows != greyout_.rows) {
 		// A scene whose mask follows its own state (the sample browser's, as its pads change) changes the greyout
 		// with no stack change.
-		greyout_ = now;
+		set_greyout(now, now_ms);
 		surfaces_.grid().gate.request_repaint();
 	}
 	rendered_this_tick_.clear();
@@ -808,6 +895,7 @@ UiContext Shell::make_context(uint32_t now_ms) const {
 	    .profile = profile_,
 	    .lowering = &lowering_,
 	    .acceleration_clock_ms = lowering_.acceleration_clock_ms(),
+	    .reads_board = reads_board_,
 	};
 }
 
@@ -857,6 +945,33 @@ void Shell::pump_input(uint32_t now_ms) {
 			}
 			pads_arrived_ = true;
 		}
+		// Reading the board, the shell runs legacy's pre-arms itself, ahead of every UI, and at once, as legacy's
+		// display took them: a popup the event's own arm then shows stays up.
+		if (reads_board_ && router_.pre_arm(event, make_context(now_ms)).cancel_popup) {
+			notices_.cancel_popup();
+		}
+		// An event a scene stacked over the root hands on goes to the scene it names, and then the host's own arms
+		// (`HostForwards`), as a host feeding the shell from legacy UIs took them before feeding the rest. Pads were
+		// decided as they arrived (`take_arriving_pad`).
+		if (reads_board_ && event.kind != UiEvent::Kind::Pad && stack_.has_input_scene_above_root()) {
+			HostForwards::Taken taken =
+			    route_handed(event, now_ms).has_value() ? HostForwards::Taken::Yes : HostForwards::Taken::No;
+			if (taken == HostForwards::Taken::No && host_forwards_ != nullptr) {
+				taken = host_forwards_->take(event, now_ms);
+			}
+			if (taken == HostForwards::Taken::TailOnly) {
+				(void)router_.route_to_global_controls(event, make_context(now_ms));
+			}
+			else if (taken == HostForwards::Taken::SceneOnly) {
+				router_.apply(stack_.input_top().handle_routed(event, make_context(now_ms)));
+			}
+			if (taken != HostForwards::Taken::No) {
+				if (widget) {
+					lowering_.withdraw(event);
+				}
+				continue;
+			}
+		}
 		if (widget) {
 			deciders_differ_ = deciders_differ_ || (decider_ != nullptr && decider_ != &top);
 			decider_ = &top;
@@ -884,8 +999,9 @@ void Shell::tick_stack(uint32_t now_ms, uint32_t dt_ms) {
 		const bool pushed_since = std::ranges::find(up_at_last_tick_, scenes[k]) == up_at_last_tick_.end();
 		scenes[k]->tick_at(now_ms, pushed_since ? 0 : dt_ms);
 		// A scene that covers the grid completely is the only thing anyone can see, so nothing
-		// beneath it needs its clock advanced -- legacy's `PadLEDs::renderingLock` era kept every
-		// UI running underneath and paid for it in wasted work.
+		// beneath it needs its clock advanced -- legacy's
+		// `PadLEDs::renderingLock` (`origin/main:src/deluge/hid/led/pad_leds.h`) era kept every UI running underneath
+		// and paid for it in wasted work.
 		if (scenes[k]->occludes_grid()) {
 			break;
 		}
@@ -911,7 +1027,7 @@ size_t Shell::oled_lowest(SurfaceRole role) const {
 	if (scenes.empty()) {
 		return 0;
 	}
-	// The port of `OLED::sendMainImage`'s if-chain (`hid/display/oled.cpp`), which asked the
+	// The port of `OLED::sendMainImage`'s if-chain (`origin/main:src/deluge/hid/display/oled.cpp`), which asked the
 	// same question with two hard-coded layers (console over main, popup over that) and a
 	// `copyBackgroundAroundForeground` blit per layer; here it is a property each scene declares.
 	size_t lowest = scenes.size() - 1;
@@ -1092,6 +1208,8 @@ bool Shell::tick_notices(uint32_t now_ms) {
 		return false;
 	}
 	render_notice_layer(*main, now_ms);
+	main->blit_pending = true;
+	flush(now_ms);
 	// The next full tick redraws everything over the stack as it then stands.
 	main->gate.request_repaint();
 	return true;
@@ -1161,25 +1279,14 @@ void Shell::render_grid(uint32_t now_ms) {
 		}
 	}
 
-	// A `GreyOut` tween ramps `greyout_`'s own mask in place -- legacy's ramp
-	// (`timerRoutine` in `pad_leds.cpp`) is the only thing that ever changes `greyProportion` gradually,
-	// and `prepareColour` applies whichever value is current to the same masked pads
-	// regardless of whether it is ramping or settled. So while that tween is running, it *replaces*
-	// this static full-strength pass rather than stacking underneath it; running both would grey
-	// the frame twice; the tween block below applies the masked `ui::widgets::grid::greyout` itself, at the
-	// ramped or (on completion) full proportion.
-	//
-	// A host that greys in its send path (`ShellConfig::greys_in_send_path`) gets an ungreyed grid
-	// from every one of the three passes: greying here as well would grey its pads twice.
-	const bool greyout_tween_active = g.tween.has_value() && g.tween->kind == ActiveTween::Kind::GreyOut;
-	const bool greys_here = !config_.greys_in_send_path && (greyout_.cols != 0 || greyout_.rows != 0);
-	if (!greyout_tween_active && greys_here) {
-		// Last, and once: `ui::widgets::grid::greyout` mutates the grid rather than tinting on the way out,
-		// so anything painted after it would escape the tint (`ui/widgets/grid/effects.h`'s warning).
-		// `InputMask::none()`: an effect pass paints, it does not consume input.
+	// The greyout, at full strength or part way through its fade: last, and once, since
+	// `ui::widgets::grid::greyout` mutates the grid rather than tinting on the way out, so anything painted after it
+	// would escape the tint (`ui/widgets/grid/effects.h`'s warning). `InputMask::none()`: an effect pass paints, it
+	// does not consume input.
+	if (const std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> grey = greyout_drawn(now_ms)) {
 		ui::widgets::grid::GridFrame frame =
 		    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
-		ui::widgets::grid::greyout(frame, greyout_, kGreyoutAmountFull);
+		ui::widgets::grid::greyout(frame, grey->first, grey->second);
 	}
 
 	// A grid tween blends the whole composed frame above -- scenes and greyout alike
@@ -1196,17 +1303,8 @@ void Shell::render_grid(uint32_t now_ms) {
 			end_painted_tween(tw, grid, now_ms);
 		}
 		else if (elapsed >= tw.duration_ms) {
-			if (greyout_tween_active && greys_here) {
-				// The ramp has reached its target; settle at full strength once, matching legacy's
-				// `amountDone > 1` snap to `setGreyoutAmount(1)` (`timerRoutine` in `pad_leds.cpp`) -- the
-				// static pass above was skipped this tick precisely because this tween was still
-				// live when that check ran.
-				ui::widgets::grid::GridFrame frame =
-				    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
-				ui::widgets::grid::greyout(frame, greyout_, kGreyoutAmountFull);
-			}
-			// Otherwise the live grid above is already the final frame; nothing left to blend. A fade chained after a
-			// painted tween ends it.
+			// The live grid above is already the final frame; nothing left to blend. A fade chained after a painted
+			// tween ends it.
 			TweenPainter* const painter = tw.kind == ActiveTween::Kind::Fade ? tw.painter : nullptr;
 			g.tween.reset();
 			tween_from_.reset();
@@ -1235,17 +1333,6 @@ void Shell::render_grid(uint32_t now_ms) {
 				const int32_t offset = static_cast<int32_t>((static_cast<int64_t>(tw.param) * t) / 65536);
 				ui::gfx::grid::scroll_vertical(*tween_from_, grid, offset, *tween_scratch_);
 				grid = *tween_scratch_;
-				break;
-			}
-			case ActiveTween::Kind::GreyOut: {
-				// Masked, not `ui::gfx::grid::grey_out`'s unconditional "every main column": see the
-				// class comment above on why this replaces the static pass rather than adding to it.
-				if (!config_.greys_in_send_path) {
-					const int32_t proportion = static_cast<int32_t>((static_cast<int64_t>(tw.param) * t) / 65536);
-					ui::widgets::grid::GridFrame frame =
-					    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
-					ui::widgets::grid::greyout(frame, greyout_, proportion);
-				}
 				break;
 			}
 			case ActiveTween::Kind::Painted:
@@ -1303,8 +1390,9 @@ void Shell::derive_leds(uint32_t now_ms) {
 			leds.frame.restart(rate, true, at);
 		}
 	}
-	// One phase per rate, as `indicator_leds::ledBlinkState[blinkingType]`: restarted where a declarer
-	// asks (its `blinkLed` call), and whenever an LED starts blinking on it, since every legacy blink
+	// One phase per rate, as
+	// `indicator_leds::ledBlinkState[blinkingType]` (`origin/main:src/deluge/hid/led/indicator_leds.h`): restarted
+	// where a declarer asks (its `blinkLed` call), and whenever an LED starts blinking on it, since every legacy blink
 	// begins with a `blinkLed`. A rate nothing declares stops, as legacy's timer does.
 	bool declared[2] = {};
 	bool started[2] = {};
@@ -1349,6 +1437,63 @@ void Shell::derive_leds(uint32_t now_ms) {
 		}
 		leds.desired_declared[board_led] = true;
 		leds.desired_on[board_led] = led_is_on(state, now_ms, blink_phases_);
+	}
+}
+
+namespace {
+/// @brief Legacy's greyout fade, `kGreyoutSpeed` (300 x 44 audio samples), in milliseconds of the 44.1 kHz clock.
+constexpr float kGreyoutFadeMs = (300.0f * 44.0f) / 44.1f;
+/// @brief How often a fading greyout steps: legacy's pad timer re-armed at `UI_MS_PER_REFRESH`.
+constexpr uint32_t kGreyoutStepMs = 50;
+
+[[nodiscard]] bool greys(const widgets::grid::GreyoutMask& m) {
+	return m.cols != 0 || m.rows != 0;
+}
+} // namespace
+
+void Shell::set_greyout(widgets::grid::GreyoutMask now, uint32_t now_ms) {
+	const widgets::grid::GreyoutMask before = greyout_;
+	if (now.cols == before.cols && now.rows == before.rows) {
+		return;
+	}
+	greyout_ = now;
+	// From one greyout to another, or where the scene asks (an overview over its own pads, the menu's SHIFT overlay
+	// over every column), the greyout changes at once; into or out of none, it fades, as
+	// `PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`).
+	const Scene& top = stack_.input_top();
+	const bool overlay = now.cols == 0xFFFFFFFFu && &top != stack_.root() && holds(top.pad_regions(), PadRegions::Main);
+	const Scene* const root = stack_.root();
+	const bool instant = (greys(before) && greys(now)) || overlay || top.greyout_changes_instantly()
+	                     || (root != nullptr && root->greyout_changes_instantly());
+	if (instant || (!greys(before) && !greys(now))) {
+		greyout_fade_.reset();
+		return;
+	}
+	greyout_fade_ = GreyoutFade{.mask = greys(now) ? now : before, .start_ms = now_ms, .in = greys(now)};
+	surfaces_.grid().gate.request_repaint();
+}
+
+std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> Shell::greyout_drawn(uint32_t now_ms) {
+	if (greyout_fade_.has_value()) {
+		const float done = static_cast<float>(now_ms - greyout_fade_->start_ms) / kGreyoutFadeMs;
+		if (done <= 1.0f) {
+			const float amount = greyout_fade_->in ? done : 1.0f - done;
+			surfaces_.grid().gate.request_repaint_after(kGreyoutStepMs, now_ms);
+			return std::pair{greyout_fade_->mask,
+			                 static_cast<int32_t>(amount * static_cast<float>(kGreyoutAmountFull))};
+		}
+		greyout_fade_.reset();
+	}
+	if (!greys(greyout_)) {
+		return std::nullopt;
+	}
+	return std::pair{greyout_, kGreyoutAmountFull};
+}
+
+void Shell::skip_greyout_fade() {
+	if (greyout_fade_.has_value()) {
+		greyout_fade_.reset();
+		surfaces_.grid().gate.request_repaint();
 	}
 }
 
@@ -1440,14 +1585,13 @@ void Shell::flush(uint32_t now_ms) {
 	// armed on) a panel the backend says cannot take a frame right now.
 	//
 	// Legacy has no `deluge_display_busy` skip around `OLED::sendMainImage`: it
-	// (`OLED::sendMainImage` in `hid/display/oled.cpp`) gates only on its own `needsSending` flag, and
-	// no file under `src/deluge/` calls `deluge_display_busy` or `deluge_display_busy_n` at all -- the
-	// only callers in the tree are the BSPs that define them and `board_surfaces.cpp`. What legacy
-	// actually consults before pushing a panel is the pad-output gate in `doAnyPendingUIRendering`
-	// (`gui/ui/ui.cpp`, the `deluge_control_pad_output_space()` test), which guards the grid and the
-	// OLED render together. `oled_busy` is therefore whatever the backend's own
-	// pre-push condition is: `deluge_display_busy_n` for `BoardSurfaceSet`, that legacy gate for
-	// the guest (`gui/ui/shell_guest_surfaces.cpp`).
+	// (`OLED::sendMainImage` in `origin/main:src/deluge/hid/display/oled.cpp`) gates only on its own `needsSending`
+	// flag, and no file under `src/deluge/` calls `deluge_display_busy` or `deluge_display_busy_n` at all -- the only
+	// callers in the tree are the BSPs that define them and `board_surfaces.cpp`. What legacy actually consults before
+	// pushing a panel is the pad-output gate in `doAnyPendingUIRendering`
+	// (`origin/main:src/deluge/gui/ui/ui.cpp`, the `deluge_control_pad_output_space()` test), which guards the grid and
+	// the OLED render together. `oled_busy` is therefore whatever the backend's own pre-push condition is:
+	// `deluge_display_busy_n` for `BoardSurfaceSet`.
 	for (OledSurface& s : surfaces_.oled()) {
 		if (!s.blit_pending) {
 			continue;
@@ -1457,9 +1601,9 @@ void Shell::flush(uint32_t now_ms) {
 		}
 		surfaces_.blit(s.index, s.canvas.bytes(), s.geometry.width, s.geometry.height);
 		s.blit_pending = false;
+		s.frames_sent++;
 		any_sent = true;
-		// `HIDSysex` mirrors the one main panel, not every OLED a board might have
-		// (`sendMainImage` -> `HIDSysex::sendDisplayIfChanged`, `hid/display/oled.cpp`).
+		// The remote display mirrors the one main panel, not every OLED a board might have.
 		if (s.role == SurfaceRole::Main) {
 			mirror_.after_blit(s, now_ms);
 		}
@@ -1471,7 +1615,7 @@ void Shell::flush(uint32_t now_ms) {
 
 	// Grid: send the column pairs that changed since `last_sent`, budgeted by the control
 	// surface's free pad-output space. Port of `sendOutMainPadColours`'s backpressure check
-	// (`hid/led/pad_leds.cpp`, gated on `kNumBytesInMainPadRedraw`) generalised to a
+	// (`origin/main:src/deluge/hid/led/pad_leds.cpp`, gated on `kNumBytesInMainPadRedraw`) generalised to a
 	// per-pair budget instead of an all-or-nothing gate, so a large backlog drains over several
 	// ticks instead of stalling until the whole frame fits at once -- the same spirit as
 	// `timerRoutine`'s retry-soon and `doAnyPendingUIRendering`'s *2 headroom, but pin the tick, not
@@ -1522,23 +1666,12 @@ void Shell::flush(uint32_t now_ms) {
 	}
 	g.flashes.clear();
 
-	// LEDs: diff this tick's desired on/off (`Shell::derive_leds`) against what was last sent.
-	// `i` is `LedId`'s own underlying value -- the shadow-array index `derive_leds` and
-	// `led_send_needed` both use -- and the board profile maps that to the physical board LED
+	// LEDs: diff this tick's desired on/off (`Shell::derive_leds`) against what was last sent. The shell is the
+	// LEDs' only writer, so one nothing declares is off. `i` is `LedId`'s own underlying value -- the shadow-array
+	// index `derive_leds` and `led_send_needed` both use -- and the board profile maps that to the physical board LED
 	// `SurfaceSet::set_led` takes.
 	LedSurface& leds = surfaces_.leds();
 	for (size_t i = 0; i < widgets::core::LedFrame::kMaxEntries; i++) {
-		if (leds.sent_once[i] && !leds.desired_declared[i]) {
-			// Sent before and declared by nothing now: the LED goes back to its owner, once. Clearing
-			// `sent_once` makes a later declaration send even a state equal to `last_on`, since the
-			// owner may have moved the LED in between.
-			leds.sent_once[i] = false;
-			if (i < profile_.led_by_button.size() && profile_.led_by_button[i] >= 0) {
-				surfaces_.release_led(static_cast<uint8_t>(profile_.led_by_button[i]));
-				any_sent = true;
-			}
-			continue;
-		}
 		if (!led_send_needed(leds, i)) {
 			continue;
 		}
@@ -1549,8 +1682,12 @@ void Shell::flush(uint32_t now_ms) {
 		leds.last_on[i] = leds.desired_on[i];
 		leds.sent_once[i] = true;
 		if (i >= profile_.led_by_button.size()) {
-			// No board mapping for this `LedId` value at all (an "extras" id past the button
-			// table); nothing to send it as.
+			// Past the buttons: an LED the board drives through a signal, if the profile names one.
+			const size_t s = i - std::to_underlying(ButtonId::Count);
+			if (i >= std::to_underlying(ButtonId::Count) && s < profile_.signal_by_led.size()
+			    && profile_.signal_by_led[s] >= 0) {
+				surfaces_.set_signal_led(static_cast<uint8_t>(profile_.signal_by_led[s]), leds.desired_on[i]);
+			}
 			continue;
 		}
 		const int8_t board_index = profile_.led_by_button[i];
@@ -1561,16 +1698,15 @@ void Shell::flush(uint32_t now_ms) {
 		any_sent = true;
 	}
 
-	// Knob indicators: diff against `last_indicators`, only while declared this tick -- an
-	// indicator nothing declared is left exactly as it was, the same rule as an undeclared LED.
+	// Knob indicators: diff against `last_indicators`. One nothing declares is dark, as an undeclared LED is off; one
+	// never sent is taken as dark already.
 	for (uint8_t which = 0; which < kIndicatorCount; which++) {
-		const widgets::core::KnobIndicator* ind =
+		const widgets::core::KnobIndicator* declared_ind =
 		    leds.frame.indicator_or_null(static_cast<widgets::core::IndicatorId>(which));
-		if (ind == nullptr) {
-			continue;
-		}
-		if (leds.indicators_sent[which] && !surfaces_.indicator_overwritten(which)
-		    && same_indicator(*ind, leds.last_indicators[which])) {
+		const widgets::core::KnobIndicator* ind = declared_ind != nullptr ? declared_ind : &kDarkIndicator;
+		const widgets::core::KnobIndicator& last =
+		    leds.indicators_sent[which] ? leds.last_indicators[which] : kDarkIndicator;
+		if (same_indicator(*ind, last)) {
 			continue;
 		}
 		surfaces_.set_indicator(which, *ind);
@@ -1635,6 +1771,29 @@ std::optional<uint32_t> Shell::scene_wait(const Scene& scene, uint32_t now_ms) c
 	return in;
 }
 
+std::optional<uint32_t> Shell::held_back_due() const {
+	if (!reads_board_ || !lowering_.held().has(ButtonId::Back)) {
+		return std::nullopt;
+	}
+	const uint32_t since = lowering_.held_since(ButtonId::Back);
+	if (back_hold_spent_ == since) {
+		return std::nullopt;
+	}
+	return since + kBackHoldMs;
+}
+
+void Shell::leave_on_held_back(uint32_t now_ms) {
+	const std::optional<uint32_t> due = held_back_due();
+	if (!due || static_cast<int32_t>(now_ms - *due) < 0) {
+		return;
+	}
+	back_hold_spent_ = lowering_.held_since(ButtonId::Back);
+	// `Guest::exit`, legacy's only `exitUI`: the input top over the root goes, whatever depth it had reached.
+	if (stack_.has_input_scene_above_root()) {
+		(void)stack_.remove(stack_.input_top().kind());
+	}
+}
+
 std::optional<uint32_t> Shell::compute_next_wake(uint32_t now_ms) {
 	std::optional<uint32_t> best;
 	// Difference form, not `*at < *best`: these are absolute clocks that wrap at ~49.7 days of
@@ -1646,6 +1805,7 @@ std::optional<uint32_t> Shell::compute_next_wake(uint32_t now_ms) {
 			best = at;
 		}
 	};
+	consider(held_back_due());
 	// Input `pump_input` deferred to the next tick is due now.
 	if (lowering_.has_queued()) {
 		consider(now_ms);
@@ -1761,6 +1921,18 @@ std::string Shell::state_lines() const {
 		out += '\n';
 	}
 	return out;
+}
+
+Gestures Shell::gestures() const {
+	Gestures held;
+	for (const Scene* const scene : stack_.scenes()) {
+		held |= scene->gestures();
+	}
+	for (const Service* const service :
+	     {services_.mod_knobs, services_.global_controls, services_.midi_learn, services_.load_save, services_.edits}) {
+		held |= service->gestures();
+	}
+	return held;
 }
 
 } // namespace deluge::ui::shell

@@ -1,6 +1,7 @@
 #pragma once
 
-/// @brief `RenameScene` -- the one scene that replaces legacy's whole `gui/ui/rename/` directory.
+/// @brief `RenameScene` -- the one scene that replaces legacy's whole `origin/main:src/deluge/gui/ui/rename/`
+/// directory.
 ///
 /// Legacy has a `RenameUI` base plus four subclasses (`RenameClipUI`, `RenameDrumUI`,
 /// `RenameOutputUI`, `RenameMidiCCUI`) over `QwertyUI`, differing only in three virtuals:

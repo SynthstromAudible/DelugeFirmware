@@ -18,7 +18,7 @@ using deluge::ui::shell::Result;
 using deluge::ui::shell::SurfaceRole;
 
 bool ScreensaverScene::animated(ScreensaverMode mode) {
-	// `isAnimated` (`hid/display/screensaver.cpp`), expression for expression.
+	// `isAnimated` (`origin/main:src/deluge/hid/display/screensaver.cpp`), expression for expression.
 	return mode == ScreensaverMode::STARSCAPE || mode == ScreensaverMode::DELUGE;
 }
 
@@ -30,8 +30,8 @@ bool ScreensaverScene::on_enter(const deluge::ui::shell::SceneId& id) {
 		rainfall_.reseed(id.arg);
 		starfield_.reseed(id.arg);
 	}
-	// `Screensaver::timerEvent`'s `if (!active_)` arm, `hid/display/screensaver.cpp`, which reads the mode as it
-	// activates.
+	// `Screensaver::timerEvent`'s `if (!active_)` arm, `origin/main:src/deluge/hid/display/screensaver.cpp`, which
+	// reads the mode as it activates.
 	mode_ = bind::read_device<ScreensaverMode>(device_, project::device_path::kScreensaverMode);
 	switch (mode_) {
 	case ScreensaverMode::STARSCAPE:
@@ -51,18 +51,19 @@ void ScreensaverScene::tick(uint32_t dt_ms) {
 	mode_ = bind::read_device<ScreensaverMode>(device_, project::device_path::kScreensaverMode);
 	if (!animated(mode_)) {
 		// `BLANK` while already showing: "nothing changed, this tick is only an inhibitor
-		// re-check" (`Screensaver::timerEvent` in `hid/display/screensaver.cpp`) -- and the inhibitor re-check has no
-		// port, so there is nothing left to do. `OFF` falls here too.
+		// re-check" (`Screensaver::timerEvent` in `origin/main:src/deluge/hid/display/screensaver.cpp`) -- and the
+		// inhibitor re-check has no port, so there is nothing left to do. `OFF` falls here too.
 		return;
 	}
 	since_frame_ms_ += dt_ms;
 	if (since_frame_ms_ < kFrameIntervalMs) {
 		return;
 	}
-	// Reset, not subtract: legacy re-arms its 50 ms timer (`Screensaver::timerEvent` in `hid/display/screensaver.cpp`)
-	// from the moment the timer fired, so a tick that arrives late advances one frame, never several.
+	// Reset, not subtract: legacy re-arms its 50 ms timer (`Screensaver::timerEvent` in
+	// `origin/main:src/deluge/hid/display/screensaver.cpp`) from the moment the timer fired, so a tick that arrives
+	// late advances one frame, never several.
 	since_frame_ms_ = 0;
-	// `Screensaver::timerEvent`'s `else` arm, (`hid/display/screensaver.cpp`).
+	// `Screensaver::timerEvent`'s `else` arm, (`origin/main:src/deluge/hid/display/screensaver.cpp`).
 	switch (mode_) {
 	case ScreensaverMode::STARSCAPE:
 		starfield_.advance();
@@ -78,10 +79,11 @@ void ScreensaverScene::tick(uint32_t dt_ms) {
 void ScreensaverScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) {
 	if (role != SurfaceRole::Main) {
 		// Legacy substitutes its canvas for `main` and for nothing else
-		// (`OLED::sendMainImage` in `hid/display/oled.cpp`); `oled_transparent` reports the same split.
+		// (`OLED::sendMainImage` in `origin/main:src/deluge/hid/display/oled.cpp`); `oled_transparent` reports the same
+		// split.
 		return;
 	}
-	// `Screensaver::render`, `hid/display/screensaver.cpp`. The `default` arm is legacy's
+	// `Screensaver::render`, `origin/main:src/deluge/hid/display/screensaver.cpp`. The `default` arm is legacy's
 	// own: "BLANK: a cleared canvas is the whole picture", and the shell has already
 	// cleared it (`Shell::render_oled`).
 	switch (mode_) {

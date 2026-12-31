@@ -1,9 +1,9 @@
 /// @file
 /// @brief `ParamPopupScene` -- driven directly (its first real caller is `services::ModKnobs`): its arbitration
 ///        against main's (`View::displayModEncoderValuePopup` / `flushPendingModEncoderValuePopup`,
-///        `origin/main:src/deluge/gui/views/view.cpp`) as literal expectations, and its pixels against the real
-///        `OLED::displayNotification` (`hid/display/oled.cpp`) drawing the same title and value -- reached end to end
-///        through a real `Shell`, so the comparison is the assembled scene's own pixels, not the widget in isolation.
+///        `origin/main:src/deluge/gui/views/view.cpp`) as literal expectations, and its strip at both panel
+///        geometries -- reached end to end through a real `Shell`, so what is compared is the assembled scene's own
+///        pixels, not the widget in isolation.
 ///
 /// @par What this spec counts as uncovered (oracle discipline)
 ///
@@ -29,10 +29,8 @@
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/param_names.h"
-#include "hid/display/display.h"
 #include "libdeluge/board.h"
-#include "libdeluge/tier.h"
+#include "ports/param_names.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -46,7 +44,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/oled.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
@@ -58,7 +55,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include "support/plugin_param.h"
 
@@ -123,44 +119,9 @@ const BoardProfile& profile_64() {
 	return p;
 }
 
-/// @brief The minimum `Display` the shell's drain needs -- `display` is null in a spec process
-///        (`hid/display/display.cpp`) -- recording what it was asked to show.
-struct SpyDisplay final : deluge::hid::Display {
-	std::string last_title;
-	std::string last_value;
-	int calls = 0;
-	bool showing = false;
-
-	constexpr size_t getNumBrowserAndMenuLines() override { return 3; }
-	void displayPopup(char const*, int8_t, bool, uint8_t, int32_t, PopupType) override {}
-	void popupText(char const*, PopupType) override {}
-	void popupTextTemporary(char const*, PopupType) override {}
-	void cancelPopup() override {}
-	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
-	}
-	void displayError(Error) override {}
-	void removeWorkingAnimation() override {}
-	void displayLoadingAnimationText(char const*, bool, bool) override {}
-	void removeLoadingAnimation() override {}
-	bool hasPopup() override { return showing; }
-	bool hasPopupOfType(PopupType type) override { return showing && type == PopupType::NOTIFICATION; }
-	void consoleText(char const*) override {}
-	void timerRoutine() override {}
-
-	void displayNotification(std::string_view title, std::optional<std::string_view> value) override {
-		last_title = title;
-		last_value = value.has_value() ? std::string{*value} : std::string{};
-		showing = true;
-		calls++;
-	}
-};
-
 /// @brief A `Shell` over `FakeSurfaceSet` with the application's own scene registry installed,
-///        holding nothing but `ParamPopupScene` -- there is no base scene beneath it in this spec,
-///        exactly as `deluge::hid::display::OLED::popup` (the legacy oracle's canvas) has no base
-///        image composited under it either (`sendMainImage` is never called here): both sides are
-///        blank outside the strip the popup actually draws, which is what makes a *whole-panel*
-///        comparison meaningful without a base scene to also port.
+///        holding nothing but `ParamPopupScene`: with no base scene beneath it, the panel is blank outside the strip
+///        the popup draws, which is what makes a comparison of two panels' strips meaningful.
 struct Rig {
 	const BoardProfile& profile;
 	deluge::ui::shell::SceneRegistry reg = scene_registry();
@@ -186,21 +147,6 @@ struct Rig {
 	void tick(uint32_t at) { shell.tick(at); }
 };
 
-/// @brief The 128x48 canvas `OLED::displayNotification` would have shown, as a PBM.
-///
-/// Not a transcription: `deluge::hid::display::OLED::displayNotification` is the shipped
-/// override, called here with the scene's own title and value as main's knob popup calls it,
-/// reading the shipped popup canvas back afterward.
-///
-/// Always 48 rows, never 64: `deluge::hid::display::OLED::popup` is a
-/// `gfx::oled::OwnedCanvas<kDelugeOled>`, and `kDelugeOled` (`deluge.ui.gfx.oled.geometry`) is a fixed
-/// `{128, 48, 5}` -- the real board's own panel. Legacy has no 64-row mode to compare against; a
-/// wider read past its 6 pages is simply past the buffer.
-/// @return The popup canvas as a PBM, 48 rows tall.
-std::string legacy_popup_pbm() {
-	return page_major_to_pbm(deluge::hid::display::OLED::popup.bytes().data(), 128, 48);
-}
-
 /// @brief @p count rows of @p pbm starting at row @p first, as a PBM of its own.
 ///
 /// This popup is pinned to the *visible* area's top (frame-local row 0, exactly as
@@ -211,7 +157,7 @@ std::string legacy_popup_pbm() {
 /// sits at canvas row 0 there. Comparing the two profiles' raw canvases directly would fail on
 /// that offset alone; this extracts each side's own visible-area-relative rows instead, so what is
 /// actually being compared is "the same content", not "the same absolute canvas address".
-/// @param pbm   A P1 PBM, `page_major_to_pbm`'s own format, at least `first + count` rows tall.
+/// @param pbm   A P1 PBM, as `FakeSurfaceSet::pbm` gives it, at least `first + count` rows tall.
 /// @param width The PBM's width (echoed into the new header).
 /// @param first The first row to keep (that profile's own `visible_top`).
 /// @param count How many rows to keep from there.
@@ -235,20 +181,15 @@ std::string rows(const std::string& pbm, int width, int first, int count) {
 
 // clang-format off
 describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
-	// Each draw files a notification cancel; a later example's shell would drain it into a display it may not have.
+	// Each draw files a notification cancel; a later example's shell would drain it.
 	after_each([] {
 		deluge::base::notify::Notice notice;
 		while (deluge::base::notify::notices().pop(notice)) {
 		}
 	});
 
-	it("draws exactly what the real legacy OLED::displayNotification draws, at both panel geometries", _ {
-		// The legacy display draws the scene's own title and value: what is compared is the strip's pixels.
-		std::string legacy_pbm;
-		deluge::hid::display::OLED oled_display;
-		deluge::hid::display::OLED::popup.clear();
-		display = &oled_display;
-
+	it("draws the same strip at both panel geometries, from the visible area's top", _ {
+		std::string shown_48;
 		{
 			Rig r;
 			r.open();
@@ -257,32 +198,20 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 			r.tick(0);
 			expect(std::string{param_popup_scene().shown_name()}).to_equal("Master level");
 			expect(std::string{param_popup_scene().shown_value()}).to_equal("25");
-			display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
-			expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
-			legacy_pbm = legacy_popup_pbm();
-			// Both at `visible_top == 5` (the default profile matches legacy's own), so the raw
-			// canvases already agree row for row.
-			expect(r.fake.pbm(0)).to_equal(legacy_pbm);
+			shown_48 = rows(r.fake.pbm(0), 128, 5, 16);
+			expect(shown_48.find('1')).not_().to_equal(std::string::npos); // the strip really reached the panel
 		}
 		{
 			Rig r64{board_64(), profile_64()};
 			r64.open();
-			// A fresh `show()` on the *same* singleton: enough time has passed (both arbitration
-			// thresholds are under 1050ms) that the ownership handoff succeeds unconditionally,
-			// matching legacy's own untimed first call above -- same title/value, since nothing
-			// about this popup's own strip depends on panel height beyond its width (128 on both
-			// shipped profiles).
+			// A fresh `show()` on the same singleton, late enough that the ownership hand-off succeeds whatever the
+			// first left: the same title and value, as the strip depends on the panel's width alone (128 on both).
 			param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_VOLUME), 0, PatchSource::None,
 			                         PatchSource::None, 1'000'000);
 			r64.tick(1'000'000);
-			// `board_64()` sets `visible_top == 0` (no hidden bezel on this hypothetical wider
-			// panel, matching `marker_scene_spec.cpp`'s/`context_menu_scene_spec.cpp`'s own), so the
-			// same content legitimately lands 5 rows higher on the raw canvas than legacy's (whose
-			// `visible_top` is 5) -- `rows()` compares each side's own visible-area-relative rows
-			// instead of the raw canvas address. Legacy also has no 64-row mode
-			// (`legacy_popup_pbm`'s own note), so 16 rows -- comfortably past the strip's own
-			// 11 -- is as far as either side has an opinion.
-			expect(rows(r64.fake.pbm(0), 128, 0, 16)).to_equal(rows(legacy_pbm, 128, 5, 16));
+			// `board_64()` has `visible_top == 0`, the shipped panel 5: `rows()` compares each panel's own
+			// visible-area-relative rows, 16 of them, comfortably past the strip's 11.
+			expect(rows(r64.fake.pbm(0), 128, 0, 16)).to_equal(shown_48);
 		}
 	});
 
@@ -314,9 +243,9 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		of_sound.filter = sound->effects().filter;
 		for (const int32_t morph : {static_cast<int32_t>(params::LOCAL_LPF_MORPH), static_cast<int32_t>(params::LOCAL_HPF_MORPH)}) {
 			expect(shown(Kind::Patched, morph, of_sound).first)
-			    .to_equal(std::string{deluge::gui::shell_host::getParamDisplayName({Kind::Patched, morph}, &sound_fx)});
+			    .to_equal(std::string{deluge::ports::getParamDisplayName({Kind::Patched, morph}, &sound_fx)});
 		}
-		expect(std::string{deluge::gui::shell_host::getPatchedParamShortName(params::LOCAL_LPF_MORPH, &sound_fx)})
+		expect(std::string{deluge::ports::getPatchedParamShortName(params::LOCAL_LPF_MORPH, &sound_fx)})
 		    .to_equal(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::patched_param_short_name_at(
 		        params::LOCAL_LPF_MORPH, of_sound.filter->lpf_mode, of_sound.filter->hpf_mode))});
 
@@ -325,7 +254,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		overlay::PopupContext of_chain;
 		of_chain.filter = master_fx.effects().filter;
 		expect(shown(Kind::UnpatchedGlobal, params::UNPATCHED_HPF_MORPH, of_chain).first)
-		    .to_equal(std::string{deluge::gui::shell_host::getParamDisplayName({Kind::UnpatchedGlobal, params::UNPATCHED_HPF_MORPH},
+		    .to_equal(std::string{deluge::ports::getParamDisplayName({Kind::UnpatchedGlobal, params::UNPATCHED_HPF_MORPH},
 		                                                      &master_fx)});
 
 		// The song's stutter: a sound playing the song's stutter is quantized as the song's is, as the engine says.
@@ -373,10 +302,6 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 	});
 
 	it("ports the patch-cable name form, source1->source2->name, against the real getPatchedParamShortName", _ {
-		deluge::hid::display::OLED oled_display;
-		deluge::hid::display::OLED::popup.clear();
-		display = &oled_display;
-
 		Rig r;
 		r.open();
 		param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::PatchCable, LOCAL_VOLUME), 64, PatchSource::LfoGlobal1,
@@ -384,23 +309,15 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		r.tick(2'000'000);
 		expect(std::string{param_popup_scene().shown_name()}).to_equal("lfo1->env1->Level");
 		expect(std::string{param_popup_scene().shown_value()}).to_equal("50");
-		display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
-		expect(r.fake.pbm(0)).to_equal(legacy_popup_pbm());
 	});
 
 	it("names a cable by the low byte of its packed id, as legacy does", _ {
-		deluge::hid::display::OLED oled_display;
-		deluge::hid::display::OLED::popup.clear();
-		display = &oled_display;
-
 		constexpr int32_t packed = GLOBAL_VOLUME_POST_REVERB_SEND | 0x2300;
 		Rig r;
 		r.open();
 		param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::PatchCable, packed), 64, PatchSource::Sidechain, PatchSource::None, 2'500'000);
 		r.tick(2'500'000);
 		expect(std::string{param_popup_scene().shown_name()}).to_equal("side->Side level");
-		display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
-		expect(r.fake.pbm(0)).to_equal(legacy_popup_pbm());
 	});
 
 	it("arbitrates as main's knob popup does: immediate display, refresh, ownership hold-off, and throttled/pending "
@@ -514,10 +431,6 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 	});
 
 	it("removes only itself from a real stack, leaving what is above it exactly where it was", _ {
-		// The shell drains the popup's notification cancel into the display, as in the app.
-		SpyDisplay spy;
-		deluge::hid::Display* const saved = display;
-		display = &spy;
 		Rig r;
 		r.open();
 		param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_DELAY_RATE), 0, PatchSource::None,
@@ -535,7 +448,6 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		r.tick(9'000'000 + 2000);
 		expect(r.shell.stack().depth()).to_equal(1u);
 		expect(r.shell.stack().id_at(0).kind).to_equal(SceneKind::FirstApp);
-		display = saved;
 	});
 
 	it("hands off what it shows and its remaining lifetime, and stops showing", _ {

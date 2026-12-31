@@ -41,7 +41,6 @@
 #include "session_clips.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -54,6 +53,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "storage/audio/audio_file_manager.h"

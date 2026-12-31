@@ -3,8 +3,8 @@
 ///        what the menu shows, as `SoundEditor::potentialShortcutPadAction`'s source arm does in `main`.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"

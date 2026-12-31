@@ -177,7 +177,6 @@ bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
 	// The press is spent on the root: SCALE's release toggles nothing
 	state_.scale_pressed_ms.reset();
 	bind::ClipEdits& scale = *ports_->clip_edits;
-	scale.release_scale_button();
 	root_flash_.stop();
 	if (screen->scale_mode) {
 		services::show_scale_outcome(scale.root_from_row(clip, y), ports_->clip_screen);
@@ -194,7 +193,6 @@ bool InstrumentClipScene::scale_root_pad(uint8_t y, const UiContext& ctx) {
 
 void InstrumentClipScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
-	scale.release_scale_button();
 	root_flash_.stop();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(state_.scale_pressed_ms, std::nullopt);

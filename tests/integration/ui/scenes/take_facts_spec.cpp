@@ -1,10 +1,8 @@
 // A take's facts on its step: what began with it (a take, an overdub, playback), handed on undo and redo to the take
 // handler the app installs, which does what the session and playback make of each.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -18,12 +16,16 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/take_handler.h"
+#include "ports/engine_host.h"
+#include "ports/session_root.h"
 
 #include "processing/audio_output.h"
 #include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/contract_matchers.h"
@@ -40,7 +42,7 @@ namespace {
 
 /// A clean history with the session view the root UI.
 void fresh() {
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 
@@ -178,14 +180,14 @@ describe take_facts("take facts", ${
 
 	it("hands the clip on screen to the UI when its take is undone, and the song view turns it off", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		deluge::gui::shell_host::installEngineHost();
+		deluge::ports::installEngineHost();
 		fresh();
 		f.song->setCurrentClip(f.clip);
 		f.clip->activeIfNoSolo = true;
 		expect(step_with(TakeBegan{id_of(*f.clip)})).not_().to_be_null();
 		play_session();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(f.song->isClipActive(f.clip)).to_be_false(); // a clip view would keep it: shell_root_view_spec
+		expect(f.song->isClipActive(f.clip)).to_be_false(); // a clip view would keep it: root_view_spec
 		stop();
 		fresh();
 	});

@@ -95,9 +95,6 @@ bool InstrumentClipScene::reorder_auditioned_kit_rows() {
 		const project::NoteRowAddress from = *moved;
 		const project::NoteRowAddress to = *onto;
 		services::Auditions{*s, *ports_->audition_voices}.cancel_all(*clip_);
-		if (ports_->clip_notes != nullptr) {
-			ports_->clip_notes->set_auditioning(false);
-		}
 		(void)ports_->clip_edits->reorder_kit_row(from, to);
 		return true;
 	}
@@ -191,10 +188,6 @@ Result InstrumentClipScene::audition(project::ClipAddress clip, uint8_t y, uint8
 	                                    velocity == bind::kDefaultStrike ? std::nullopt : std::optional{velocity},
 	                                .silent = ctx.shift};
 	const services::AuditionOutcome done = auditions.press(press);
-	if (ports_->clip_notes != nullptr) {
-		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
-		ports_->clip_notes->set_auditioning(s->auditioning());
-	}
 	auditions.show(press, done, /*again=*/false);
 	// After the drum's selection, which resets the LEDs.
 	if (done.alert_session && controls_ != nullptr) {

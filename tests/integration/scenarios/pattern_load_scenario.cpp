@@ -32,18 +32,14 @@
 ///     pressed at that moment must land its own load (PT-SUPERSEDE). No leg may make a synchronous card call on the
 ///     interaction tier after boot (PT-TIER): the pattern's bytes must arrive through the channels.
 
+#include "app/hosts.h"
 #include "model/note/note.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "libdeluge/tier.h"
@@ -52,11 +48,17 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/load_browser_opens.h"
+#include "ports/note_clipboard.h"
+#include "ports/song_clip_timeline.h"
 #include "storage/load/pattern_loader.h"
 #include "storage/storage_manager.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -147,7 +149,7 @@ std::vector<std::string> notesOf(InstrumentClip* clip) {
 
 /// Put the fixture's notes on the clip, through the note-add entry point a pad press uses.
 bool addFixtureNotes() {
-	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::gui::shell_host::song_clip_timeline();
+	const deluge::ui::scenes::timeline::TimelineState timeline = deluge::ports::song_clip_timeline();
 	const int32_t length = timeline.pos_from_square(1) - timeline.pos_from_square(0);
 	if (length <= 0) {
 		g_report.fail("the clip view shows no time: a square is zero ticks wide");
@@ -181,7 +183,7 @@ bool writePatternFile() {
 		g_report.fail("the pattern file could not be created");
 		return false;
 	}
-	if (deluge::gui::shell_host::write_pattern(GetSerializer(), deluge::gui::shell_host::shown_clip_window(), false)
+	if (deluge::ports::write_pattern(GetSerializer(), deluge::ports::shown_clip_window(), false)
 	    != deluge::ui::scenes::bind::CopyResult::Copied) {
 		g_report.fail("the clip's window was not copied");
 		return false;
@@ -225,7 +227,7 @@ bool patternBrowserOnTop() {
 
 /// Open the pattern browser on the clip, as the clip view's LOAD gesture does.
 bool openBrowser(const char* leg) {
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	const bool opened = deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 	deluge::harness::guestTick();
 	printf("PT-OPEN leg=%s opened=%d browserOnTop=%d\n", leg, opened ? 1 : 0, patternBrowserOnTop() ? 1 : 0);
@@ -320,30 +322,28 @@ void reportLeg() {
 
 /// The press that lands on a preview whose read the channel holds: BACK discards it, Enter replaces it.
 void actOverHeldRead() {
-	using namespace deluge::hid::button;
 	if (g_leg == Leg::Discard) {
-		deluge::harness::guestPress(BACK);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Back);
 	}
 	else {
-		deluge::harness::guestPress(SELECT_ENC);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::SelectEnc);
 	}
 }
 
 /// Press the leg's buttons, as a user would, against the listing's selection.
 void act() {
-	using namespace deluge::hid::button;
 	switch (g_leg) {
 	case Leg::Load:
-		deluge::harness::guestPress(SELECT_ENC);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::SelectEnc);
 		break;
 	case Leg::Preview:
 		// Press and release: the press previews, and each edge toggles playback, so the pair leaves it stopped.
-		deluge::harness::guestPress(PLAY);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Play);
 		break;
 	case Leg::Discard:
 	case Leg::Supersede:
 		// The preview first; the second press waits in Stage::Hold until the channel holds the preview's buffer.
-		deluge::harness::guestPress(PLAY);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Play);
 		break;
 	default:
 		break;
@@ -389,7 +389,7 @@ void runTick() {
 		}
 		g_clip = static_cast<InstrumentClip*>(first);
 		currentSong->setCurrentClip(g_clip);
-		changeRootUI(&instrumentClipRootView());
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		if (!addFixtureNotes() || !writePatternFile()) {
 			g_stage = Stage::Report;
 			break;

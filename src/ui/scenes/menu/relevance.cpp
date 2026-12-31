@@ -38,7 +38,6 @@
 #include "ui/scenes/menu/context.h"
 
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -243,9 +242,10 @@ bool battery_shown(const MenuContext& ctx) {
 bool is_session_view(const MenuContext& ctx) {
 	// `song::MidiLearn::isRelevant` (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`) and
 	// `song::ConfigureMacros::isRelevant` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`), both
-	// `return (getRootUI() == &sessionView);`. `is_session_view`, NOT `is_song_view`: the latter is
-	// `!rootUIIsClipMinderScreen()` (`SoundEditor::setup` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`) and
-	// stays true in the arranger and the song automation view, the two places this test is what hides both items.
+	// `return (getRootUI() == &sessionView);` (`origin/main:src/deluge/gui/ui/ui.h`). `is_session_view`, NOT
+	// `is_song_view`: the latter is `!rootUIIsClipMinderScreen()` (`SoundEditor::setup` in
+	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`) and stays true in the arranger and the song automation view,
+	// the two places this test is what hides both items.
 	return ctx.is_session_view;
 }
 

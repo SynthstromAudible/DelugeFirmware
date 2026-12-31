@@ -3,15 +3,15 @@
 // a preset save between the two moves the undo's baseline with it, keeping in a shift of every clip's offset what an
 // int32 baseline cannot hold.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/edits/write_recorder.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_output.h"
@@ -32,6 +32,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -54,7 +56,7 @@ constexpr const char* kAutomated = R"(lpfFrequency="0x21000000210000000000000030
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -76,7 +78,7 @@ project::ParamAddress lpf_of(const project::OwnerId& owner, const Clip* clip) {
 }
 
 bool turn(const project::ParamAddress& address, int32_t value) {
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 }
 
 /// The value @p address holds: its clip value over its owner's baseline, unclamped.

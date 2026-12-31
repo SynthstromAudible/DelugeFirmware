@@ -2,11 +2,9 @@
 // every output, read from #5425's songs, carried over an instrument replace and never written into a preset; a kit's
 // rows share their kit's flag.
 
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +15,9 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/drum_selection.h"
+#include "ports/menu_view_of.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/capture_stores.h"
@@ -28,6 +29,7 @@
 #include "storage/save/document_jobs.h"
 #include "storage/storage_manager.h"
 #include "support/menu_context.h"
+#include "support/menu_over_root_up.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 #include "ui/scenes/menu/bindings.h"
@@ -47,6 +49,8 @@
 #include <string_view>
 
 #include "support/test_paths.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -141,13 +145,6 @@ std::optional<std::size_t> position(std::span<const deluge::ui::scenes::menu::No
 	const auto at = std::ranges::find(children, &node);
 	return at == children.end() ? std::nullopt : std::optional{static_cast<std::size_t>(at - children.begin())};
 }
-
-/// A UI over the root view, as the menu's is while it is up.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
 
 MenuContext menu_at(Song& song, Clip* clip, bool kit_fx = false) {
 	spec::make_current(&song);
@@ -244,26 +241,25 @@ describe track_link("Track Link (the flag)", ${
 
 	it("is a step with a menu up, which an undo from the view below takes back", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		const MenuContext ctx = menu_at(*f.song, f.clip);
 		actionLogger.deleteAllLogs();
 		{
-			MenuStub menu;
-			expect(openUI(&menu)).to_be_true();
+			expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 			bindings::write(nodes::kTrackLink, ctx, 1);
-			closeUI(&menu);
+			deluge::app::guest().close_now();
 		}
 		const auto flag = [&] { return f.song->project.output_structure.find(*f.instrument->id())->track_link; };
 		expect(flag()).to_equal(true);
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(flag()).to_equal(false);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("toggling changes no value, ends the open step and records its own", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		// A knob's step, open for the turns after it
 		Action* const turned =
@@ -282,14 +278,14 @@ describe track_link("Track Link (the flag)", ${
 		    .to_equal(turned);
 		expect(turned->openForAdditions).to_equal(false);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("shows the kit's one flag from a kit row's menu and the kit FX menu", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		spec::make_current(f.song);
-		deluge::gui::shell_host::select_drum(drum, true, static_cast<Kit*>(f.instrument));
+		deluge::ports::select_drum(drum, true, static_cast<Kit*>(f.instrument));
 		bindings::write(nodes::kTrackLink, menu_at(*f.song, f.clip), 1);
 		expect(record_of(*f.song, *f.instrument).track_link).to_equal(true);
 		expect(bindings::read(nodes::kTrackLink, menu_at(*f.song, f.clip, true))).to_equal(1);

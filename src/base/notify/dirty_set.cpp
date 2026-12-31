@@ -88,6 +88,14 @@ DirtySet DirtySet::drain(DirtyConsumer who) {
 	return out;
 }
 
+bool DirtySet::take_one(DirtyConsumer who, Dirty d) {
+	if (clip_slot(d) >= 0) {
+		return false;
+	}
+	const uint32_t bit = 1u << std::to_underlying(d);
+	return (slots_[std::to_underlying(who)].bits.fetch_and(~bit, std::memory_order_acq_rel) & bit) != 0;
+}
+
 DirtySet DirtySet::drain() {
 	DirtySet out;
 	for (Slot& slot : slots_) {

@@ -32,10 +32,11 @@
 #include "board_layout.hpp"
 #include "fake_slice_ops.h"
 #include "fakes.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/waveforms.h"
-#include "gui/ui/shell_slice_ops.h"
 #include "libdeluge/board.h"
+#include "ports/host_ports.h"
+#include "ports/shell_slice_ops.h"
+#include "ports/waveforms.h"
+#include "project/device_settings.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -51,13 +52,10 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/sample/sample.h"
 #include "storage/cluster/cluster.h"
 
 #include "support/fake_ports.h"
-#include "support/popup_capture.h"
 #include "support/slicer_scene_fixtures.h"
 
 // NOT `support/card_access.h`; the omission is deliberate. Nothing here drives a listing, and the
@@ -154,12 +152,6 @@ struct PadDiff {
 // clang-format off
 describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	// --- composition --------------------------------------------------------------------------
 
 	it("draws the main pads only, leaving the sidebar to the view beneath", _ {
@@ -217,7 +209,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		expect(file.has_value()).to_be_true();
 		if (file) {
 			expect(file->path).to_equal(r.sample->filePath);
-			expect(file->identity).to_equal(deluge::gui::shell_host::waveform_identity(*r.sample));
+			expect(file->identity).to_equal(deluge::ports::waveform_identity(*r.sample));
 		}
 		// A guest close releases the host, and the scene holds no file the host has let go.
 		deluge::gui::ui::releaseShellSlicerBeforeClose();
@@ -230,11 +222,11 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.open();
 		r.tick(0);
 		const bind::WaveformAddress slice{.kind = bind::WaveformAddress::Kind::SLICE};
-		expect(deluge::gui::shell_host::host_ports().waveforms->info(slice).has_value()).to_be_true();
+		expect(deluge::ports::host_ports().waveforms->info(slice).has_value()).to_be_true();
 		r.back(true, 10);
 		r.settle(10);
 		expect(r.on_stack()).to_be_false();
-		expect(deluge::gui::shell_host::host_ports().waveforms->info(slice).has_value()).to_be_false();
+		expect(deluge::ports::host_ports().waveforms->info(slice).has_value()).to_be_false();
 		expect(slicer_scene().has_sample()).to_be_true();
 	});
 
@@ -352,8 +344,8 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 
 	it("resets its state when a real scene above it closes", _ {
 		// The other half of the pair above, and the half `SlicerScene::on_resume`'s empty-body
-		// placeholder could not make: `closeUI` calls `focusRegained()` on whatever it leaves on
-		// top (`gui/ui/ui.cpp`), so an opaque scene closing over the slicer DOES reset it.
+		// placeholder could not make: main's `closeUI` calls `focusRegained()` on whatever it leaves on
+		// top (`origin/main:src/deluge/gui/ui/ui.cpp`), so an opaque scene closing over the slicer DOES reset it.
 		// `ContextMenuScene` is the stand-in for the context menus and MIDI-learn overlays wiring
 		// will put here; unlike a popup it is not `input_transparent()`, so it really does take the
 		// input top and really does hand it back.
@@ -384,7 +376,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);
 		bind::test::RecordingDeviceActions device;
-		bind::Ports ports = deluge::gui::shell_host::host_ports();
+		bind::Ports ports = deluge::ports::host_ports();
 		ports.device_actions = &device;
 		slicer_scene().set_ports(&ports);
 		r.open();
@@ -393,7 +385,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		                   static_cast<uint16_t>(deluge::ui::scenes::context_menu::DescriptorId::ResetFlash)};
 		expect(r.shell.stack().push(menu)).to_be_true();
 		r.shell.stack().pop();
-		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		slicer_scene().set_ports(&deluge::ports::host_ports());
 		expect(device.calls).to_equal(std::vector<bind::test::RecordingDeviceActions::Kind>{});
 	});
 
@@ -461,7 +453,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		expect(r.on_stack()).to_be_false();
 	});
 
-	it("keeps a REGION mute-column press while an audition is held, as SampleBrowser::padAction's !currentUIMode", _ {
+	it("keeps a REGION mute-column press while an audition is held, with no UI mode, as main's SampleBrowser::padAction", _ {
 		Rig r;
 		FakeOps ops;
 		slicer_scene().set_ops(&ops);
@@ -473,7 +465,7 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.tick(0);
 		r.pad(kDisplayWidth, 3, 64, 10);
 		r.settle(10);
-		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		slicer_scene().set_ports(&deluge::ports::host_ports());
 		expect(r.on_stack()).to_be_true();
 		expect(ops.stop_previewing_calls).to_equal(0);
 	});
@@ -711,17 +703,17 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		slicer_scene().set_mode(Mode::Region);
 		// Each leg waits out the 15 ms playhead tick, so each reads a frame drawn under its own setting.
 		uint32_t at = 0;
-		for (const auto [setting, drawn] : {std::pair{uint8_t{FLASH_CURSOR_SLOW}, true},
-		                                    std::pair{uint8_t{FLASH_CURSOR_FAST}, false},
-		                                    std::pair{uint8_t{FLASH_CURSOR_SLOW}, true},
-		                                    std::pair{uint8_t{FLASH_CURSOR_OFF}, false}}) {
+		for (const auto [setting, drawn] : {std::pair{std::to_underlying(deluge::project::FlashCursor::SLOW), true},
+		                                    std::pair{std::to_underlying(deluge::project::FlashCursor::FAST), false},
+		                                    std::pair{std::to_underlying(deluge::project::FlashCursor::SLOW), true},
+		                                    std::pair{std::to_underlying(deluge::project::FlashCursor::OFF), false}}) {
 			FlashStorage::flashCursor = setting;
 			r.settle(at);
 			at += 20;
 			expect(r.fake.grid().grid().at(5, 7) == tick).to_equal(drawn);
 		}
 		// Fast: the PIC flashes rows 7 to 4 when the square moves, and paints nothing.
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		ops.next_play_position = static_cast<int32_t>(slicer_scene().x_scroll() + 9 * slicer_scene().x_zoom());
 		const size_t from = r.fake.flashes_sent.size();
 		r.settle(at);

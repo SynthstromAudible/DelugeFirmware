@@ -27,7 +27,6 @@
 #include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_engine_setting.h"
@@ -47,6 +46,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "plugin/types/setting.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
@@ -464,13 +464,6 @@ DELUGE_STUB_FN(stub_voiceHostUnassign, "_ZNK14SoundVoiceHost8unassignER10SoundVo
 DELUGE_STUB_FN(stub_voiceHostRelease, "_ZNK14SoundVoiceHost7releaseER10SoundVoice")
 DELUGE_STUB_FN(stub_voiceHostNoteEdit, "_ZN14SoundVoiceHost9note_editEv")
 DELUGE_STUB_FN(stub_audioEngineRetireDrum, "_ZN11AudioEngine6retireEP4Drum")
-DELUGE_STUB_FN(
-    stub_canvasDrawString,
-    "_ZN6deluge3hid7display11oled_canvas6Canvas10drawStringESt17basic_string_viewIcSt11char_traitsIcEEiiiiiib")
-DELUGE_STUB_FN(stub_canvasDrawRectangle, "_ZN6deluge3hid7display11oled_canvas6Canvas13drawRectangleEiiii")
-DELUGE_STUB_FN(stub_canvasClearAreaExact, "_ZN6deluge3hid7display11oled_canvas6Canvas14clearAreaExactEiiii")
-DELUGE_STUB_FN(stub_canvasDrawStringCentred, "_ZN6deluge3hid7display11oled_canvas6Canvas17drawStringCentredEPKciiii")
-DELUGE_STUB_FN(stub_canvasDrawHorizontalLine, "_ZN6deluge3hid7display11oled_canvas6Canvas18drawHorizontalLineEiii")
 /// The Itanium ABI letter for std::size_t on this target: `j` (unsigned int) where it is 32 bits, `m` (unsigned long)
 /// where it is 64. A stub whose mangled name has a size_t parameter spells it with this.
 #if __SIZEOF_SIZE_T__ == 8
@@ -492,7 +485,6 @@ DELUGE_STUB_FN(stub_heldDxPatchDtor, "_ZN11HeldDxPatchD1Ev")
 // Globals, merely addressed.
 // `SliceCore::begin_slice`'s Keep arm reads it; the legacy slicer these specs drive takes the Release arm.
 DELUGE_STUB_DATA(stub_sampleForPreview, "_ZN11AudioEngine16sampleForPreviewE", sizeof(void*))
-DELUGE_STUB_DATA(stub_instrumentClipView, "instrumentClipView", 8192)
 DELUGE_STUB_DATA(stub_audioEngineSounds, "_ZN11AudioEngine6soundsE", 64)
 DELUGE_STUB_DATA(stub_flashStorageDefaultSliceMode, "_ZN12FlashStorage16defaultSliceModeE", 4)
 

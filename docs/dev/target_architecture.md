@@ -312,7 +312,7 @@ Today's directories don't map 1:1 to target libraries; these dissolve:
 | `io/debug` | base (diagnostics) |
 | `storage/` | files + stream + xml (the `Serializer` machinery) |
 | `storage/flash_storage` (device settings) | files |
-| `storage/smsysex`, `hid/hid_sysex` (companion/SysEx protocol) | app (composition-level service; **external API** for community web tools — gets a named owner and a stability promise, like the file format) |
+| `storage/smsysex`, `src/app/remote_display` (companion/SysEx protocol) | app (composition-level service; **external API** for community web tools — gets a named owner and a stability promise, like the file format) |
 | runtime feature flags | base (definitions + query) + files (persistence) + ui-shell (menu) |
 
 ---

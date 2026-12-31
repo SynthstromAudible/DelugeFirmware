@@ -33,7 +33,7 @@ struct Board {
 	uint8_t pad_columns = 0; ///< the main pad grid
 	uint8_t pad_rows = 0;
 	uint8_t sidebar_columns = 0;
-	uint8_t indicator_leds = 0; ///< LEDs per slot indicator
+	uint8_t indicator_led_count = 0; ///< LEDs in each slot's knob indicator
 };
 
 /// @brief A physical control, numbered as the board numbers it.

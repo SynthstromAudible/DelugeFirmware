@@ -2,7 +2,8 @@
 
 /// @file
 /// @brief A vertical scroll sliding the whole pad grid one row at a time from what it showed to the new view: legacy's
-///        `UI_MODE_VERTICAL_SCROLL`, as `PadLEDs::vertical::renderScroll` draws it (the song browser's way in and out).
+///        `UI_MODE_VERTICAL_SCROLL`, as `PadLEDs::vertical::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+/// draws it (the song browser's way in and out).
 
 #include "ui/widgets/grid/frame.h"
 
@@ -30,7 +31,8 @@ struct VerticalTransition {
 	uint32_t start_ms = 0;                  ///< when it began
 };
 
-/// @brief Start a vertical scroll from @p from at @p now_ms (`PadLEDs::vertical::setupScroll`).
+/// @brief Start a vertical scroll from @p from at @p now_ms
+///        (`PadLEDs::vertical::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`)).
 /// @param s The transition to (re)start; a running one is replaced.
 /// @param from What the pads showed.
 /// @param direction +1: the view slides down, the new one in from the top; -1: up, the new one in from the bottom.

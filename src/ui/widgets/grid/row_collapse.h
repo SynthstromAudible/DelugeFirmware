@@ -1,7 +1,8 @@
 #pragma once
 /// @file
 /// @brief An instrument clip's rows sliding to their new pad rows as scale mode is entered or left: legacy's
-///        `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`, as `PadLEDs::renderNoteRowExpandOrCollapse` draws it.
+///        `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`, as
+/// `PadLEDs::renderNoteRowExpandOrCollapse` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws it.
 
 #include "ui/widgets/grid/frame.h"
 

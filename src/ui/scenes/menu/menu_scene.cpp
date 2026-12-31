@@ -29,10 +29,13 @@
 #include "ui/scenes/menu/menu_scene.h"
 
 #include "plugin/types/param.h"
+#include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/menu/action.h"
@@ -42,14 +45,21 @@
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 
+#include "ui/scenes/audio_clip/audio_clip_scene.h" // perform: the clip length to the sample
+#include "ui/scenes/automation/automation_scene.h" // hand_on: the automation root
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
-#include "ui/scenes/browser/browser_scene.h" // on_resume: the browser's load blink
+#include "ui/scenes/browser/browser_scene.h"                 // on_resume: the browser's load blink
+#include "ui/scenes/context_menu/context_menu_scene.h"       // perform: the song menus' windows
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h" // hand_on and on_exit: the note editors' clip
+#include "ui/scenes/keyboard/keyboard_scene.h"               // hand_on: the keyboard root
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/pads.h"
 #include "ui/scenes/menu/page_buttons.h"
@@ -58,6 +68,8 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/transition.h"
+#include "ui/scenes/performance/performance_scene.h" // hand_on: the performance root
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/recorder/recorder_scene.h" // on_resume: a refused recorder push
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -86,6 +98,8 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::menu {
 
@@ -187,7 +201,7 @@ void MenuScene::retarget(const Node& node) {
 
 void MenuScene::reset_process_state() {
 	refused_recorder_landing_ = nullptr;
-	host_gates_.reset();
+	host_gates_ = nullptr; // a host's gate source comes back with its next wiring (a guest's open)
 	walk_.forget_rows();
 	st_.dx = DxState{};
 	pending_retarget_ = 0;
@@ -209,11 +223,179 @@ bool MenuScene::on_enter(const SceneId& id) {
 }
 
 void MenuScene::on_exit() {
+	// An action filed since the last render acts on a menu that is going: it is not performed.
+	st_.walk.pending_action = MenuActionRequest{};
+	close_note_editors();
 	lift_note_surface();
 	stacked_ = false;
+	holding_affect_entire_ = false; // a held AFFECT ENTIRE ends with the menu it was held in
 	if (ctx_.ports.writes != nullptr) {
 		ctx_.ports.writes->end_run(); // a turn after the menu opens again is a step of its own
 	}
+}
+
+namespace {
+
+/// @brief Whether the menu's own chain takes @p button ahead of its note editors' clip.
+bool menu_keeps_from_note_editors(deluge::ui::shell::ButtonId button) {
+	using deluge::ui::shell::ButtonId;
+	switch (button) {
+	case ButtonId::SelectEnc:
+	case ButtonId::Back:
+	case ButtonId::Save:
+	case ButtonId::Learn:
+	case ButtonId::Keyboard:
+	case ButtonId::Session:
+	case ButtonId::Synth:
+	case ButtonId::Kit:
+	case ButtonId::Midi:
+	case ButtonId::Cv:
+	case ButtonId::Play:
+	case ButtonId::Shift:
+	case ButtonId::ModEnc0:
+	case ButtonId::ModEnc1:
+		return true;
+	default:
+		return false;
+	}
+}
+
+} // namespace
+
+deluge::ui::shell::Scene* MenuScene::hand_on(const UiEvent& event, deluge::ui::shell::Scene* root) {
+	using deluge::ui::widgets::core::EncoderRole;
+	const std::optional<services::NoteSurface> owner =
+	    ctx_.ports.note_session != nullptr ? ctx_.ports.note_session->owner() : std::nullopt;
+	if (event.kind == UiEvent::Kind::Pad) {
+		return pad_taker(event, root, owner == services::NoteSurface::MENU_NOTE,
+		                 owner == services::NoteSurface::MENU_NOTE_ROW);
+	}
+	if (owner != services::NoteSurface::MENU_NOTE && owner != services::NoteSurface::MENU_NOTE_ROW) {
+		return nullptr;
+	}
+	const bool button = event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton;
+	const bool scroll = event.kind == UiEvent::Kind::Encoder
+	                    && (event.encoder == EncoderRole::Horizontal || event.encoder == EncoderRole::Vertical);
+	if (button ? menu_keeps_from_note_editors(event.button) : !scroll) {
+		return nullptr;
+	}
+	if (scroll && event.encoder == EncoderRole::Vertical && owner == services::NoteSurface::MENU_NOTE && root != nullptr
+	    && root->kind() == automation::kAutomationSceneKind) {
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
+	instrument_clip::InstrumentClipScene& clip = instrument_clip::instrument_clip_scene();
+	const std::optional<project::ClipAddress> at =
+	    ctx_.ports.session != nullptr ? ctx_.ports.session->current_clip() : std::nullopt;
+	if (at != clip.clip()) {
+		clip.open(at, ctx_.model);
+	}
+	return &clip;
+}
+
+deluge::ui::shell::Scene* MenuScene::pad_taker(const UiEvent& event, deluge::ui::shell::Scene* root, bool note_editor,
+                                               bool note_row_editor) {
+	const deluge::ui::shell::SceneKind root_kind = root != nullptr ? root->kind() : deluge::ui::shell::SceneKind{};
+	const bool clip_root = root != nullptr && root_kind == instrument_clip::kInstrumentClipSceneKind;
+	if (root != nullptr && root_kind == keyboard::kKeyboardSceneKind) {
+		return root;
+	}
+	if (clip_root && note_editor) {
+		// The note editor edits the clip's notes with the main pads; a sidebar pad closes it.
+		return event.x < instrument_clip::kMainColumns ? root : this;
+	}
+	if (clip_root && (note_row_editor || event.x == instrument_clip::kAuditionColumn)) {
+		return root;
+	}
+	if (root != nullptr && root_kind == automation::kAutomationSceneKind
+	    && (event.x >= instrument_clip::kMainColumns || shows_automation_param())) {
+		return root;
+	}
+	if (root != nullptr && root_kind == performance::kPerformanceSceneKind) {
+		return root;
+	}
+	const bind::UiFacts* const ui = ctx_.ports.ui;
+	if (event.on && ui != nullptr && ui->ui_mode_none() && !bind::engine_mode_active(&ctx_.ports)) {
+		return this; // a press the views beneath take no part in closes the menu (`handle_handed`)
+	}
+	return nullptr;
+}
+
+deluge::ui::shell::ShortcutPress MenuScene::shortcut_press(const UiEvent& press, deluge::ui::shell::Scene* root) {
+	using deluge::ui::shell::ShortcutPress;
+	const bind::UiFacts* const ui = ctx_.ports.ui;
+	if (ui == nullptr || press.kind != UiEvent::Kind::Pad) {
+		return ShortcutPress::Pass;
+	}
+	const deluge::ui::shell::SceneKind root_kind = root != nullptr ? root->kind() : deluge::ui::shell::SceneKind{};
+	// The automation view's interpolation and pad-selection pads are its own, SHIFT or not.
+	if (root_kind == automation::kAutomationSceneKind && press.x == 0 && (press.y == 6 || press.y == 7)) {
+		return ShortcutPress::Pass;
+	}
+	if (!press.on || press.x >= instrument_clip::kMainColumns) {
+		return ShortcutPress::Pass;
+	}
+	const bool shift = ui->shift_held();
+	const bool clip_root = root_kind == instrument_clip::kInstrumentClipSceneKind;
+	if (!shift && !(ui->auditioning() && clip_root)) {
+		return ShortcutPress::Pass;
+	}
+	// The gate claims the press whatever the tables hold; outside its two UI modes (neither of them a record
+	// count-in's nor a stem export's) it does nothing with it.
+	if (!ui->in_shortcut_pad_modes() || bind::engine_mode_active(&ctx_.ports)) {
+		return ShortcutPress::Swallow;
+	}
+	if (clip_root && open_sequence_direction(press, static_cast<instrument_clip::InstrumentClipScene&>(*root))) {
+		return ShortcutPress::Taken;
+	}
+	return shift ? ShortcutPress::Feed : ShortcutPress::FeedWithoutShift;
+}
+
+bool MenuScene::open_sequence_direction(const UiEvent& press, instrument_clip::InstrumentClipScene& clip) {
+	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads.
+	const std::optional<project::ClipAddress> address = clip.clip();
+	if (!address.has_value() || !ctx_.horizontal_menus || ctx_.ports.note_session == nullptr
+	    || ctx_.ports.note_session->auditioned_rows().count() != 1) {
+		return false;
+	}
+	if (shortcut_node(ctx_.root, shortcuts_version(ctx_), false, press.x, press.y) != &nodes::sequence_direction) {
+		return false;
+	}
+	(void)clip.open_note_row_editor(*address, /*play_direction=*/true);
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
+	base::notify::raise(base::notify::Dirty::Oled);
+	return true;
+}
+
+bool MenuScene::shows_automation_param() const {
+	const std::optional<AutomationParam> param = focused_automation_param();
+	return param && ctx_.ports.ui != nullptr && ctx_.ports.ui->automation_selected_param() == *param;
+}
+
+deluge::ui::shell::Result MenuScene::handle_handed(const UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
+	if (event.kind != UiEvent::Kind::Pad) {
+		return handle(event, ctx);
+	}
+	Result r;
+	r.handled = true;
+	const bind::UiFacts* const ui = ctx_.ports.ui;
+	if (event.on && event.y == 7 && event.x >= 13 && event.x <= 15 && focused() == &nodes::firmware_version
+	    && ui != nullptr) {
+		// The firmware version page's diagnostic pads: the SRAM's size, the voices sounding, the PIC's version.
+		int64_t value = ui->pic_firmware_version();
+		if (event.x == 15) {
+			value = ui->sram_bytes();
+		}
+		else if (event.x == 14) {
+			value = ui->voices_sounding();
+		}
+		std::array<char, 24> text{};
+		base::notify::notice_text(base::text::format_int(std::span<char>{text}, value));
+		return r;
+	}
+	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = SceneKind::FirstApp});
+	return r;
 }
 
 void MenuScene::lay_note_surface() {
@@ -221,6 +403,33 @@ void MenuScene::lay_note_surface() {
 	if (stacked_ && surface.has_value() && ctx_.ports.note_session != nullptr) {
 		ctx_.ports.note_session->take(*surface);
 	}
+}
+
+bool MenuScene::on_reenter(const SceneId& id) {
+	reentering_ = true;
+	on_exit();
+	reentering_ = false;
+	return on_enter(id);
+}
+
+void MenuScene::close_note_editors() const {
+	if (!stacked_ || reentering_) {
+		return;
+	}
+	const std::optional<services::NoteSurface> surface = note_surface_of(ctx_.root);
+	if (!surface.has_value()) {
+		return;
+	}
+	instrument_clip::InstrumentClipScene& clip = instrument_clip::instrument_clip_scene();
+	if (*surface == services::NoteSurface::MENU_NOTE) {
+		clip.note_editor_closed();
+	}
+	else {
+		clip.note_row_editor_closed();
+	}
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
+	base::notify::raise(base::notify::Dirty::Oled);
 }
 
 void MenuScene::lift_note_surface() {
@@ -256,7 +465,7 @@ bool MenuScene::enter(const SceneId& id) {
 		//
 		// `enter_child` (below) already runs it for a descent, which covers everything
 		// reached by walking the menu. A deep link does not descend: it re-roots. So the `file0SelectorMenu` entry of
-		// `gui/ui/menu_entry.cpp`'s table -- `soundEditor.setup(getCurrentInstrumentClip(),
+		// `ports/menu_entry.cpp`'s table -- `soundEditor.setup(getCurrentInstrumentClip(),
 		// &menu_item::file0SelectorMenu, 0)`, `InstrumentClipView::buttonAction`'s auditioning LOAD/KIT arm -- and the
 		// shortcut-pad jump, which comes back through here as an `Action::Kind::Replace`
 		// (`handle`'s `Replace` arm), both arrived with no range selected on a source with no
@@ -535,7 +744,7 @@ std::optional<int32_t> MenuScene::dx_column_flash(uint32_t now_ms) const {
 bool MenuScene::dx_column_flashing() const {
 	// `DxParam::hasSideColumn` (`origin/main:src/deluge/gui/menu_item/dx/param.cpp`): the parameter page over the
 	// keyboard screen.
-	return focused() == &nodes::dx_param && ctx_.root_is_keyboard && st_.dx.flash_anchor_ms.has_value();
+	return focused() == &nodes::dx_param && ctx_.root_view == RootView::Keyboard && st_.dx.flash_anchor_ms.has_value();
 }
 
 void MenuScene::delete_range_press() {
@@ -660,10 +869,9 @@ const Node* MenuScene::focused_value() const {
 	return menu::focused_value(ctx_, st_);
 }
 
-void MenuScene::set_root_facts(MenuContext::RootGreyout greyout, bool root_is_keyboard, bool root_is_automation) {
+void MenuScene::set_root_facts(MenuContext::RootGreyout greyout, RootView root_view) {
 	ctx_.root_greyout = greyout;
-	ctx_.root_is_keyboard = root_is_keyboard;
-	ctx_.root_is_automation = root_is_automation;
+	ctx_.root_view = root_view;
 }
 
 void MenuScene::note_transition(const UiEvent& event, const Result& r, const Node* value_before) {
@@ -1108,7 +1316,8 @@ void MenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 		screen->custom->leds(f, ctx_, st_);
 	}
 
-	// `blinkLed`'s default blink, on the phase every normal blink shares (`indicator_leds.cpp`).
+	// `blinkLed`'s default blink, on the phase every normal blink shares
+	// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 	if (visit_.blink_restart) {
 		visit_.blink_restart = false;
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);
@@ -1135,10 +1344,85 @@ void MenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 // ---------------------------------------------------------------------------------------------
 // Navigation and commits: the one place the render pass's observations touch the model.
 
-MenuActionRequest MenuScene::take_action() {
-	const MenuActionRequest taken = taken_action_;
-	taken_action_ = MenuActionRequest{};
-	return taken;
+void MenuScene::perform(const MenuActionRequest& req, Result& r) {
+	const auto leave = [&r] {
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kMenuSceneKind});
+	};
+	const auto open_window = [this, &r](context_menu::DescriptorId id) {
+		MenuContext window{};
+		window.ports = ctx_.ports;
+		window.model = ctx_.model;
+		context_menu::context_menu_scene().open(window);
+		(void)r.actions.try_push_back(
+		    Action{.kind = Action::Kind::Push,
+			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind, .arg = std::to_underlying(id)}});
+	};
+	bind::SongActions* const song = ctx_.ports.song_actions;
+	switch (req.action) {
+	case MenuAction::None:
+		break;
+
+	case MenuAction::OpenPerformanceView: {
+		const auto mode = static_cast<bind::PerformanceEditing>(req.arg);
+		if (mode == bind::PerformanceEditing::Disabled) {
+			break;
+		}
+		leave();
+		// The scene resets its presses for value editing and keeps its columns' params for param editing.
+		performance::performance_scene().set_editing_mode(mode == bind::PerformanceEditing::Value
+		                                                      ? performance::EditingMode::Value
+															  : performance::EditingMode::Param);
+		break;
+	}
+
+	case MenuAction::StartStemExport:
+		leave();
+		if (song == nullptr) {
+			break;
+		}
+		switch (ctx_.root_view) {
+		case RootView::Arranger:
+			song->start_stem_export();
+			break;
+		case RootView::Session:
+			song->start_clip_stem_export();
+			break;
+		case RootView::InstrumentClip:
+			if (ctx_.is_kit) {
+				song->start_drum_stem_export();
+			}
+			break;
+		default:
+			break;
+		}
+		break;
+
+	case MenuAction::SetClipLengthToSampleLength:
+		// The item hangs off the audio clip's root, which `context_for` picks only for an audio clip.
+		if (ctx_.root_view == RootView::Automation) {
+			automation::automation_scene().set_audio_length_to_sample();
+		}
+		else {
+			audio_clip::audio_clip_scene().set_clip_length_equal_to_sample_length();
+		}
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+		base::notify::raise(base::notify::Dirty::Oled);
+		break;
+
+	case MenuAction::OpenSongMidiLearn:
+		if (song != nullptr && song->enter_midi_learn().has_value()) {
+			open_window(context_menu::DescriptorId::MidiLearnMode);
+		}
+		break;
+
+	case MenuAction::OpenSongMacros:
+		if (song != nullptr) {
+			song->enter_macros_config();
+			open_window(context_menu::DescriptorId::SongMacros);
+		}
+		break;
+	}
 }
 
 Result MenuScene::after_render() {
@@ -1410,15 +1694,12 @@ Result MenuScene::after_render_navigation() {
 	}
 
 	// The verb half of the `pending_scene` seam (`ui/scenes/menu/action.h`): a `CustomItem` that asked
-	// for a root-UI action. Drained here, beside its noun counterpart below, for the same reason --
+	// for a root-view action. Drained here, beside its noun counterpart below, for the same reason --
 	// an item's hook has no `Result` to put anything in.
 	//
 	// Two things happen, and both are legacy's:
 	//
-	//   * The request goes into the one-slot outbox `take_action()` empties. There is no `Action`
-	//     kind for it and there must not be: the shell knows about scenes, and what these items run
-	//     is not a scene (`openUI(&performanceView)`, `stemExport.startStemExportProcess(...)`).
-	//     `gui::ui::dispatchShellActions` is the consumer.
+	//   * The request is performed (`perform`), its leaving or its window going into this render's result.
 	//   * The four `ActionItem`s ascend straight back out. Legacy never descends into them at all --
 	//     `shouldEnterSubmenu()` is false, so `SoundEditor` calls `selectButtonPress()` and stays on the parent list
 	//     (the `else` of that test in `SoundEditor::buttonAction`, `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
@@ -1431,7 +1712,7 @@ Result MenuScene::after_render_navigation() {
 	// Placed **above** the repaint check so the ascend is covered by it.
 	if (st_.walk.pending_action.engaged()) {
 		trace_drain(DrainBand::PendingAction);
-		taken_action_ = st_.walk.pending_action;
+		const MenuActionRequest req = st_.walk.pending_action;
 		// `on_focus` fires from `enter_leaf`, i.e. before this tick's render; a request filed from
 		// `render` (`PerformEditorItem`) arrives with the item already drawn. The four that ascend
 		// are the four that file from `on_focus`, which is the same set as "main never enters
@@ -1449,6 +1730,7 @@ Result MenuScene::after_render_navigation() {
 			break;
 		}
 		st_.walk.pending_action = MenuActionRequest{};
+		perform(req, r);
 		r.handled = true;
 	}
 
@@ -1575,14 +1857,14 @@ Result MenuScene::handle_event(const UiEvent& event, const UiContext& ctx) {
 
 	// `SoundEditor::modEncoderAction`: in learn mode a gold turn learns that knob. Under the automation view legacy
 	// hands the turn to the view instead, which the knobs' service stands in for.
-	if (!ctx_.root_is_automation && visit_.learn.gold_turn(ctx_, st_, event)) {
+	if (ctx_.root_view != RootView::Automation && visit_.learn.gold_turn(ctx_, st_, event)) {
 		return Result{.handled = true};
 	}
 
 	// `SoundEditor::buttonAction`'s LEARN arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), observed only: the
 	// event goes on as before.
 	if (visit_.learn.observe(ctx_, st_, event, ctx,
-	                         host_gates_ ? std::optional<bool>{host_gates_->learn} : std::nullopt)) {
+	                         host_gates_ != nullptr ? std::optional<bool>{host_gates_().learn} : std::nullopt)) {
 		visit_.blink_restart = true; // the release's `blinkLed(LEARN)` (`SoundEditor::buttonAction` in
 		                             // `origin/main:src/deluge/gui/ui/sound_editor.cpp`, the learn-button release)
 	}
@@ -1726,16 +2008,68 @@ void MenuScene::tick(uint32_t dt_ms) {
 // ---------------------------------------------------------------------------------------------
 // Navigation for callers outside the scene.
 
-bool MenuScene::go_up_one_level() {
-	if (st_.depth == 0) {
-		return false; // `SoundEditor::goUpOneLevel`'s depth-0 arm, on the loop's first pass
-	}
+void MenuScene::go_up_one_level() {
 	walk_.ascend(core(), visit_.session);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled); // the host's press, between the guest's ticks
-	// `SoundEditor::goUpOneLevel`'s depth-0 arm on a later pass: `ascend()` stepped down to depth 0 and that arm
-	// refused that level too, so it asked for the close. The caller closes the editor itself, so the request is taken
-	// back here.
-	return !walk_.take_close_request();
+}
+
+namespace {
+
+/// @brief `MenuItem::shouldEnterSubmenu()` for the eight items the note-param toggle can target.
+///
+/// The six note and row leaves are `note::SelectedNote`s and `note_row::SelectedNoteRow`s, whose
+/// `selectEncoderActionIsPermitted()` is `return shouldEnterSubmenu();`, and `Binding::permitted` is that function's
+/// port, popup included. The two roots are `HorizontalMenu`s, which take `MenuItem::shouldEnterSubmenu`'s
+/// `return true`; their nodes carry no `permitted` hook, and that answers the same.
+bool should_enter_submenu(const Node& item, const MenuContext& ctx) {
+	return item.bind.permitted == nullptr || item.bind.permitted(ctx);
+}
+
+} // namespace
+
+void MenuScene::toggle_note_param_menu(bool on, bool horizontal_menus) {
+	const Node* const current = focused();
+	const Node* target = nullptr;
+	// A note held: a row param's page goes to the note's. Released: back to the row's.
+	if (on) {
+		if (current == &nodes::note_row_probability) {
+			target = &nodes::note_editor_probability;
+		}
+		else if (current == &nodes::note_row_iterance) {
+			target = &nodes::note_iterance;
+		}
+		else if (current == &nodes::note_row_fill) {
+			target = &nodes::note_fill;
+		}
+		else if (current == &nodes::note_row_editor_root && horizontal_menus) {
+			target = &nodes::note_editor_root;
+		}
+	}
+	else {
+		if (current == &nodes::note_editor_probability) {
+			target = &nodes::note_row_probability;
+		}
+		else if (current == &nodes::note_iterance) {
+			target = &nodes::note_row_iterance;
+		}
+		else if (current == &nodes::note_fill) {
+			target = &nodes::note_row_fill;
+		}
+		else if (current == &nodes::note_editor_root && horizontal_menus) {
+			target = &nodes::note_row_editor_root;
+		}
+	}
+	if (target == nullptr || !should_enter_submenu(*target, ctx_)) {
+		return;
+	}
+	if (on) {
+		// `enterSubmenu`, not `open()`: the context, and with it the root the note-row editor's surface lies over,
+		// stays through the hold, as `enterSubmenu` leaves `menuItemNavigationRecord[0]` alone.
+		enter_submenu(*target);
+	}
+	else {
+		go_up_one_level();
+	}
 }
 
 void MenuScene::enter_submenu(const Node& node) {

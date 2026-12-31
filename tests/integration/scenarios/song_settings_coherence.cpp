@@ -1,9 +1,9 @@
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/midi_devices.h"
 #include "model/fx/effects_owner.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "ports/midi_devices.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
@@ -249,7 +249,7 @@ std::string describe(const ::LearnedMIDI& learned) {
 	if (!learned.containsSomething()) {
 		return "<none>";
 	}
-	return std::string{learned.cable != nullptr ? deluge::gui::shell_host::displayName(*learned.cable) : "any"} + "/"
+	return std::string{learned.cable != nullptr ? deluge::ports::displayName(*learned.cable) : "any"} + "/"
 	       + std::to_string(learned.channelOrZone) + "/" + std::to_string(learned.noteOrCC);
 }
 

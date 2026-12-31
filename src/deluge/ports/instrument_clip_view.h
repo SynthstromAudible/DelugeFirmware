@@ -1,0 +1,96 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+/// @file
+/// @brief The instrument clip view, `InstrumentClipScene` hosted on the shared shell as a root view, and what the code
+///        outside the view asks of it.
+
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+
+import std.compat;
+
+import deluge.ui.gfx.color;
+
+namespace deluge::ui::scenes::instrument_clip {
+class InstrumentClipScene;
+}
+namespace deluge::storage {
+struct AcquireResult;
+}
+class InstrumentClip;
+
+/// @name The view itself
+/// @{
+/// @brief Open the instrument clip view on the current clip, now (`deluge::app::change_root`), its rows' colours read
+/// afresh.
+void instrumentClipOpenNow();
+/// @brief Seat the view as the root under the UI over it, opened in the background (a menu's KEYBOARD back to it).
+void instrumentClipSwapInBackground();
+/// @brief The clip's scroll and zoom changed under the view (an undo): the scene slides to them.
+void instrumentClipNavigationRestored();
+/// @}
+
+/// @name What the code outside the view asks of it (`main`'s view members of the same names)
+/// @{
+/// @brief A new instrument made for @p clip (`completeNewInstrument`): a kit's first row opens the drum creator.
+/// @return The clip now in @p clip's place, on the new instrument (a copy, when a kit swapped it); null when no
+///         instrument was made.
+InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
+                                                    const deluge::storage::AcquireResult& acquired);
+/// @brief Every held audition ends, its notes stopped (`cancelAllAuditioning`).
+void instrumentClipCancelAllAuditioning();
+/// @brief The song's scale or root changed under the view (`onScaleChanged`): its rows drawn again.
+void instrumentClipOnScaleChanged();
+/// @brief Whether the drum creator's browser previews nothing (SHIFT held as its pad was pressed).
+[[nodiscard]] bool instrumentClipFileBrowserShouldNotPreview();
+/// @brief The drum creator's browser previews nothing while @p quiet.
+void instrumentClipSetFileBrowserShouldNotPreview(bool quiet);
+/// @brief The pattern browser's preview: the transport started from the start, or stopped (`patternPreview`).
+void instrumentClipPatternPreview();
+/// @brief The clip screen scrolled right, sliding as the encoder's own scrolls, to show the end of @p length ticks,
+///        unless it already shows it or lies past it (`scrollRightToEndOfLengthIfNecessary`).
+/// @return Whether it scrolls.
+bool instrumentClipScrollRightToEnd(int32_t length);
+/// @brief The clip screen scrolled a screen left, sliding, when it starts at or past @p length ticks
+///        (`scrollLeftIfTooFarRight`). @return Whether it scrolls.
+bool instrumentClipScrollLeftIfPastEnd(int32_t length);
+/// @brief The clip screen zoomed out to show the whole clip, or only in (@p in_only) when it shows more (`zoomToMax`).
+/// @return Whether it zoomed.
+bool instrumentClipZoomToMax(bool in_only = false);
+/// @brief The clip screen's zoom level on the display (`displayZoomLevel`).
+void instrumentClipDisplayZoomLevel();
+/// @name The clip screen driven by name from the UIs over it
+/// @{
+/// @brief Audition pad row @p y pressed (@p velocity) or let go, on the clip view by name whichever view is the root:
+///        `main`'s preset browser drives `instrumentClipView.padAction` over the keyboard too.
+void instrumentClipAuditionPad(int32_t y, int32_t velocity);
+/// @brief A vertical turn on the clip view by name whichever view is the root: `main`'s preset browser and marker
+///        editor drive `instrumentClipView.verticalEncoderAction` over the keyboard too.
+void instrumentClipVertical(int32_t offset);
+/// @brief The note-row editor opened on the one auditioned row (focused on the play direction with
+///        @p play_direction), or its refusal popup. @return Whether it opened.
+bool instrumentClipOpenNoteRowEditor(bool play_direction);
+/// @}
+/// @brief The current clip's mute and audition columns into rows @p whichRows of @p image (with their occupancy
+///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`), whichever view is
+///        the root.
+/// @return Whether they were drawn.
+bool instrumentClipRenderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
+                                 uint8_t occupancy[][kDisplayWidth + kSideBarWidth]);
+/// @}

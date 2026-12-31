@@ -19,7 +19,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_action_dispatch.h"
 #include "io/file.hpp"
 #include "io/midi/midi_settings_app.h"
 #include "io/stall_bound.h"
@@ -31,6 +30,7 @@
 #include "model/sample/recorder_write_policy.h" // kMaxUnproductiveUs
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/shell_action_dispatch.h"
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"

@@ -49,7 +49,7 @@
 ///
 /// `View::buttonAction` is the **root view's** fallback and only the root view's:
 /// `UI::buttonAction`'s base implementation is `return ActionResult::NOT_DEALT_WITH`
-/// (`gui/ui/ui.h`) and does not forward to `view`, and `View::buttonAction` has exactly two
+/// (`origin/main:src/deluge/gui/ui/ui.h`) and does not forward to `view`, and `View::buttonAction` has exactly two
 /// callers -- `TimelineView::buttonAction`'s final `else` (`origin/main:src/deluge/gui/views/timeline_view.cpp`)
 /// and `KeyboardScreen::buttonAction` (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- which are
 /// exactly the two classes `grep "public RootUI"` finds (`origin/main:src/deluge/gui/views/timeline_view.h`,
@@ -86,7 +86,7 @@
 /// @par The flash
 ///
 /// `View::midiLearnFlash` is a self-re-arming `kFastFlashTime` timer
-/// (`TimerName::MIDI_LEARN_FLASH`, driven from `gui/ui_timer_manager.cpp`) that toggles
+/// (`TimerName::MIDI_LEARN_FLASH`, driven from `origin/main:src/deluge/gui/ui_timer_manager.cpp`) that toggles
 /// `midiLearnFlashOn`, asks the root UI to repaint its grid and writes three
 /// indicator LEDs from the same phase. Here it is `tick()` + `next_timer()` + `flash_on()`, with
 /// `timer_repaints()` claiming **the grid only**: every reader of `midiLearnFlashOn` in the tree
@@ -99,9 +99,10 @@
 ///       `led_is_on` derives a blink's phase from `now_ms` (`ui/shell/leds.h`), which would let the LEDs and the pads
 ///       fall out of step; legacy drives both from the one `midiLearnFlashOn` bit (`View::midiLearnFlash`) and so does
 ///       this. The LEARN LED is the exception and *is* a `Blink`, because legacy drives that one from a separate
-///       blinker with its own phase -- `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn`
-///       in `origin/main:src/deluge/gui/views/view.cpp`), whose `blinkingType` 1 period is `kFastFlashTime`
-///       (`hid/led/indicator_leds.cpp`).
+///       blinker with its own phase --
+///       `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
+///       (`View::startMIDILearn` in `origin/main:src/deluge/gui/views/view.cpp`), whose `blinkingType` 1 period is
+/// `kFastFlashTime` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 ///
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` is the only place a clock arrives
 ///          (`shell-no-clock`), so the flash is a countdown against `dt_ms` rather than a deadline
@@ -130,6 +131,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "ui/shell/scene.h"
@@ -230,11 +232,11 @@ class MidiLearn final : public deluge::ui::shell::Service, public LearnMode {
 public:
 	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the MIDI-learn flash's half-period.
 	///
-	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` with it
-	/// (`origin/main:src/deluge/gui/views/view.cpp`), and `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)`
-	/// (`View::startMIDILearn`) picks the same number by asking for `blinkingType` 1, whose period is `kFastFlashTime`
-	/// (`hid/led/indicator_leds.cpp`). Public so a spec can drive the clock by it rather
-	/// than by a literal 60 that would not move if this did.
+	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
+	/// with it (`origin/main:src/deluge/gui/views/view.cpp`), and `indicator_leds::blinkLed(IndicatorLED::LEARN, 255,
+	/// 1)` (`View::startMIDILearn`) picks the same number by asking for `blinkingType` 1, whose period is
+	/// `kFastFlashTime` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Public so a spec can drive the clock by
+	/// it rather than by a literal 60 that would not move if this did.
 	static constexpr uint32_t kFlashMs = 60;
 
 	/// @param stack The scene stack, read for `input_top().is_root()` -- the reachability gate the
@@ -253,16 +255,17 @@ public:
 	/// @name The mode
 	/// @{
 
-	/// @brief `currentUIMode == UI_MODE_MIDI_LEARN` -- the one question `GlobalControls` asks.
+	/// @brief `currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`) -- the one question
+	///        `GlobalControls` asks.
 	/// @return True while learn mode is engaged.
 	bool active() const override { return active_; }
 
 	/// @brief `View::startMIDILearn`.
 	///
-	/// Legacy's guard is `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`
-	/// (`View::startMIDILearn`) -- i.e. it refuses to start while any *other* mode is active. That mode lives on
-	/// the root scene, which this service reaches through `set_other_mode_active()`; the default
-	/// is "no other mode", which is the state of every scene ported so far.
+	/// Legacy's guard is
+	/// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`)
+	/// (`View::startMIDILearn`) -- i.e. it refuses to start while any *other* mode is active. That mode lives on the
+	/// root scene, which tells this service through `set_other_mode_active()`; the default is "no other mode".
 	void begin();
 	/// @brief `View::endMIDILearn`.
 	///
@@ -270,13 +273,12 @@ public:
 	/// session, unless `bind::AudioFacts::audio_busy` (`View::endMIDILearn`); stops the flash, and leaves the mode. The
 	/// two LED calls are declarative here -- see `leds()`.
 	void end();
-	/// @brief Legacy's "some *other* `currentUIMode` is active", the only input to
-	///        `startMIDILearn`'s guard this service cannot answer for itself.
+	/// @brief Legacy's "some *other* `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is active", the only input
+	///        to `startMIDILearn`'s guard this service cannot answer for itself.
 	///
-	/// The `ViewState` injection pattern `ModKnobs` and `GlobalControls` use, reduced to its one
-	/// field: there is exactly one root-UI fact on this path. **Nothing sets it yet** -- the root
-	/// scenes that would do not exist yet -- so the default (`false`, meaning `UI_MODE_NONE`) holds and
-	/// the spec is the only caller.
+	/// The root scenes that hold modes of their own (the session, the arranger, the clip and automation views) set it
+	/// after each event they take, each by its own rule of which of its holds refuse a learn; the default (`false`,
+	/// meaning `UI_MODE_NONE`) is a view with none.
 	/// @param active Whether a mode other than `UI_MODE_NONE`/`UI_MODE_MIDI_LEARN` is active.
 	void set_other_mode_active(bool active) { other_mode_active_ = active; }
 	/// @}
@@ -330,8 +332,8 @@ public:
 	///                       signature is legacy's and a future arm has it.
 	///
 	/// @note **Routed, not called.** Its transport is `UiEvent::Kind::MidiNoteOn`, routed by
-	///       `ShellHostUI::noteOnReceivedForMidiLearn` after the input-top scene declines it; `handle()` is its
-	///       caller. Public because the spec drives it directly against legacy, and `cc_received` re-enters it.
+	///       the host's MIDI receiver through `Shell::route_midi` after the input-top scene declines it; `handle()` is
+	///       its caller. Public because the spec drives it directly against legacy, and `cc_received` re-enters it.
 	void note_on_received(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note, int32_t velocity);
 	/// @brief `View::ccReceivedForMIDILearn`.
 	///
@@ -361,6 +363,12 @@ public:
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
 	std::optional<uint32_t> next_timer() const override;
+	/// @return MIDI learn, while on.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::MidiLearn, active_);
+		return held;
+	}
 	/// @brief The grid, and never the OLED. See the class doc's flash section.
 	/// @return `{.oled = false, .grid = true}`.
 	deluge::ui::shell::Scene::RepaintSurfaces timer_repaints() const override { return {.oled = false, .grid = true}; }
@@ -392,9 +400,9 @@ private:
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr; ///< the installed ports, or null for none
 	const deluge::project::Song* model_ = nullptr;           ///< the song's record, or null for none
 
-	/// `currentUIMode == UI_MODE_MIDI_LEARN`, and the only gate on the MIDI kinds. The guest's close does not reset
-	/// it: a root scene left learning with LEARN held would swallow note-ons after a reopen until LEARN is pressed
-	/// again. No root scene opens under the guest yet, so nothing reaches that.
+	/// `currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`), and the only gate on the MIDI
+	/// kinds. The guest's close does not reset it: a root scene left learning with LEARN held would swallow note-ons
+	/// after a reopen until LEARN is pressed again. No root scene opens under the guest yet, so nothing reaches that.
 	bool active_ = false;
 	/// The injected half of `View::startMIDILearn`'s guard.
 	bool other_mode_active_ = false;
@@ -407,7 +415,9 @@ private:
 	/// `midiLearnFlashOn` (`origin/main:src/deluge/gui/views/view.h`).
 	bool flash_on_ = false;
 	/// Milliseconds left of the current `kFastFlashTime` half-period, or `nullopt` when the flash
-	/// timer is unset (`uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH)`, `View::endMIDILearn`).
+	/// timer is unset
+	/// (`uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH)` (`origin/main:src/deluge/gui/ui_timer_manager.h`),
+	/// `View::endMIDILearn`).
 	std::optional<uint32_t> flash_remaining_ms_{};
 	/// LEARN's press began the flash in this tick's routing: the tick's `dt_ms` is all time before the press, which
 	/// legacy's timer, armed at the press, never counted.

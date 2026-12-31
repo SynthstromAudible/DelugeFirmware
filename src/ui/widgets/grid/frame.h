@@ -20,8 +20,8 @@ namespace deluge::ui::widgets::grid {
 ///       aggregate with no heap and no caller-supplied scratch.
 constexpr uint8_t kMaxLocalEvents = 32;
 
-/// @brief The colour a pad flash takes: legacy's `PadLEDs::flashMainPad` colour codes, which the
-///        control surface's PIC plays from its own palette.
+/// @brief The colour a pad flash takes: legacy's `PadLEDs::flashMainPad` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+///        colour codes, which the control surface's PIC plays from its own palette.
 enum class FlashColour : uint8_t {
 	Default = 0,      ///< The PIC's plain white flash (`flashMainPad`'s colour 0).
 	Red = 0b01,       ///< A row recording linearly (legacy `setTickSquares`' fast-cursor arm).
@@ -202,9 +202,9 @@ struct GridFrame : core::FrameInput {
 
 	/// @brief Ask the control surface to flash one pad once, without painting it.
 	///
-	/// Legacy's shortcut blinks are flashes the PIC plays by itself (`PadLEDs::flashMainPad`), so
-	/// they show over whatever the pad holds, whoever drew it. Outside `visible()`, or with no
-	/// `flashes` list, this does nothing.
+	/// Legacy's shortcut blinks are flashes the PIC plays by itself
+	/// (`PadLEDs::flashMainPad` (`origin/main:src/deluge/hid/led/pad_leds.h`)), so they show over whatever the pad
+	/// holds, whoever drew it. Outside `visible()`, or with no `flashes` list, this does nothing.
 	/// @param x local column
 	/// @param y local row
 	/// @param colour the flash's colour code

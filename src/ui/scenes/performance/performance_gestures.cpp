@@ -228,10 +228,11 @@ void PerformanceScene::select_turn(int8_t detents) {
 
 Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
 	using deluge::ui::shell::ButtonId;
-	// SAVE's and LOAD's holds: the shell's own, or legacy's where its button tail runs them (`View::buttonAction`).
-	const bind::PerformanceRoot* host_root = ports_ != nullptr ? ports_->performance_root : nullptr;
-	const bool holding_save = ctx.held.has(ButtonId::Save) || (host_root != nullptr && host_root->holding_save());
-	const bool holding_load = ctx.held.has(ButtonId::Load) || (host_root != nullptr && host_root->holding_load());
+	// SAVE's and LOAD's holds: the button held, or the hold the global controls keep for it.
+	const bool holding_save =
+	    ctx.held.has(ButtonId::Save) || (global_controls_ != nullptr && global_controls_->holding_save());
+	const bool holding_load =
+	    ctx.held.has(ButtonId::Load) || (global_controls_ != nullptr && global_controls_->holding_load());
 	// `buttonAction`'s first statement: any KEYBOARD press ends the peek of the press that opened the view (its
 	// release no longer leaves), whichever arm then takes it.
 	if (event.button == ButtonId::Keyboard && event.on) {
@@ -242,9 +243,6 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		save_layout();
 		if (global_controls_ != nullptr) {
 			global_controls_->end_load_save_hold();
-		}
-		if (ports_ != nullptr && ports_->performance_root != nullptr) {
-			ports_->performance_root->end_save_load_hold();
 		}
 		Result r = repainted();
 		(void)r.actions.try_push_back(
@@ -257,9 +255,6 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		load_layout();
 		if (global_controls_ != nullptr) {
 			global_controls_->end_load_save_hold();
-		}
-		if (ports_ != nullptr && ports_->performance_root != nullptr) {
-			ports_->performance_root->end_save_load_hold();
 		}
 		state_.fx_display.reset();
 		Result r = repainted();

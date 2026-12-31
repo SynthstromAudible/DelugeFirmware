@@ -17,9 +17,13 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/playhead.h"
@@ -50,8 +54,8 @@ struct LearnTarget;
 
 namespace deluge::ui::scenes::session {
 
-inline constexpr shell::SceneKind kSessionSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 16);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kSessionSceneKind = deluge::ui::scenes::root_kind::kSession;
 
 /// @brief The main pads' width and the grid's height.
 inline constexpr uint8_t kMainColumns = 16;
@@ -74,32 +78,34 @@ struct HeldClip {
 	bool release_acts = true; ///< the release may still enter the clip (legacy's `performActionOnPadRelease`)
 };
 
-class SessionScene final : public shell::Scene {
+class SessionScene final : public RootScene {
 public:
 	void open(const project::Song* model);
 	/// @brief As a root view opens it: on the song's record. The session shows every clip, so the current clip it is
 	///        given is kept only for the root view's question (`clip()`).
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model) {
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override {
 		clip_ = clip;
 		open(model);
 	}
 	/// @brief The clip the root view last opened the scene on (the song's current clip then).
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief The song's clip scroll and zoom changed under the view (an undo): the rows draw from the song, so there
 	/// is
 	///        nothing to take.
-	void navigation_restored() {}
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		launch_.set_ports(ports);
 		tracks_.set_ports(ports);
 	}
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	/// @brief The shell's MIDI learn, which held LEARN engages and the song menu's MIDI learn enters through
 	///        `enter_midi_learn`; the scene tells it what a pad under learn offers. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
-	/// @brief The shell's global controls, told the session's mode after each event (legacy's `currentUIMode`, which
-	///        `View::buttonAction`'s LOAD, SAVE and transport arms read): a hold, the arming view, X held or a
-	///        transition make it a mode of the session's own. Not owned; null for none.
+	/// @brief The shell's global controls, told the session's mode after each event (legacy's
+	///        `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), which `View::buttonAction`'s LOAD, SAVE and
+	///        transport arms read): a hold, the arming view, X held or a transition make it a mode of the session's
+	/// own. Not owned; null for none.
 	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
 	/// @brief Every hold ends: no clip, status or section pad held, no arming view.
 	void reset();
@@ -134,13 +140,28 @@ public:
 	/// @}
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kSessionSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	/// @return ClipHeld while a clip's pad is held.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::ClipHeld, held_.has_value());
+		return held;
+	}
+	[[nodiscard]] RootFacts root_facts() const override;
+	/// @return The song's VU meter, which takes the sidebar while it shows; none without ports.
+	[[nodiscard]] bind::VuMeter* vu_port() const { return ports_ != nullptr ? ports_->vu_meter : nullptr; }
+	void root_focus_regained() override;
+	/// @brief The session view's graphics routine: the host's half, then the VU meter sampled and the sidebar drawn
+	///        again when it shows, goes or moves a pad.
+	void root_frame() override;
 	/// @brief The resting screen draws the tempo and the root note and scale as they stand.
 	[[nodiscard]] bool draws_song_readout(shell::SongReadout /*what*/) const override { return true; }
 	/// @brief The rows layout's status and section columns: a launch, an arm or a section's arming lands at the press.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
+	/// @brief The VU meter over the sidebar while it shows (`SessionView::renderSidebar`); a sidebar drawn without it
+	///        forgets its rows, so its next showing draws it whatever the level.
+	void render_vu_meter(widgets::grid::GridFrame& frame);
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
@@ -180,8 +201,9 @@ public:
 		}
 	}
 	/// @brief The session's pads as the scene draws them now, main and sidebar, for a transition into or out of a clip
-	///        (legacy's `renderMainPads` and `renderSidebar` into `PadLEDs::imageStore`, and `renderRow` for one row of
-	///        the rows layout's collapse).
+	///        (legacy's `renderMainPads` and `renderSidebar` into
+	///        `PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`), and `renderRow` for one row of the
+	/// rows layout's collapse).
 	[[nodiscard]] gfx::grid::PadGrid transition_pads();
 	/// @param with_cells Whether the main pads' cells are worked out (none under the performance view, whose they are).
 	[[nodiscard]] views::grid::SessionGrid present_grid(bool with_cells = true) const;
@@ -207,7 +229,7 @@ public:
 	/// @brief Every row whose clip does not play @p track, as a mask from the bottom row
 	///        (`SessionView::getGreyedOutRowsNotRepresentingOutput`): what the audio input selector over the rows
 	///        greys.
-	[[nodiscard]] uint32_t rows_not_showing(project::TrackId track) const;
+	[[nodiscard]] uint32_t rows_not_showing(std::optional<project::TrackId> track) const override;
 
 private:
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);
@@ -374,13 +396,12 @@ private:
 	bool pulse_forward_ = false;
 	uint32_t pulse_due_ms_ = 0;
 	std::array<uint8_t, kRows> flashed_ticks_ = {255, 255, 255, 255, 255, 255, 255, 255}; ///< the playhead's latch
+	std::optional<std::pair<int32_t, int32_t>> vu_rows_; ///< the VU meter's rows last drawn; none while it is not
 	/// @}
 	/// @name MIDI learn and the macros
 	/// @{
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;
-	/// @brief Tell the global controls the session's mode now.
-	void publish_mode() const;
 	bool learning_from_menu_ = false;                                           ///< the song menu's MIDI learn is up
 	widgets::grid::GridMode mode_before_learn_ = widgets::grid::GridMode::Edit; ///< restored on its exit
 	bool grid_before_macros_ = false;           ///< the layout restored on the macros' exit

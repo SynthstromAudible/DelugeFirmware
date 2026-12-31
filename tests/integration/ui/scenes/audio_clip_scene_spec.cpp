@@ -13,10 +13,10 @@
 /// @par What is NOT covered here, and why
 ///
 ///   * **The `UI_MODE_HOLDING_SONG_BUTTON` macro arm of `renderSidebar`.** Compared against legacy in
-///   * **The four `PadLEDs` transition modes** (`UI_MODE_INSTRUMENT_CLIP_COLLAPSING`,
-///     `UI_MODE_IMPLODE_ANIMATION`, `UI_MODE_EXPLODE_ANIMATION`, `UI_MODE_AUDIO_CLIP_COLLAPSING`).
-///     The port carries no transitions at all, so those early returns have no counterpart to
-///     compare.
+///   * **The four `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) transition modes**
+///     (`UI_MODE_INSTRUMENT_CLIP_COLLAPSING`, `UI_MODE_IMPLODE_ANIMATION`, `UI_MODE_EXPLODE_ANIMATION`,
+///     `UI_MODE_AUDIO_CLIP_COLLAPSING`). The port carries no transitions at all, so those early returns have no
+///     counterpart to compare.
 ///   * **`AudioClipView::renderOLED` at 64 rows.** `OLED_MAIN_HEIGHT_PIXELS` is a compile-time 48
 ///     (`board_config.h`), so legacy could not be run at the other geometry; the 64-row coverage
 ///     is a golden, exactly as `marker_scene_spec`'s and `browser_scene_spec`'s are.
@@ -27,9 +27,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
@@ -44,7 +41,10 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "processing/audio_output.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "storage/browse/sample_claim.h"
@@ -179,7 +179,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(s.oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
 		expect(s.input_transparent()).to_be_false();
 		// `greyout_mask()` is left at the base's all-zero: `getUIGreyoutColsAndRows`
-		// (`gui/ui/ui.cpp`) finds no `getGreyoutColsAndRows` anywhere on this chain.
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) finds no `getGreyoutColsAndRows` anywhere on this chain.
 		expect(s.greyout_mask().rows).to_equal(0u);
 		expect(s.greyout_mask().cols).to_equal(0u);
 	});
@@ -214,9 +214,10 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 	// --- the playhead ---------------------------------------------------------------------------
 
 	it("flashes the cursor through the PIC with the flash cursor FAST, once per square, and paints none", _ {
-		// `PadLEDs::setTickSquares`' fast arm: `flashMainPad` for each row whose square moved.
+		// `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`)' fast arm: `flashMainPad` for each
+		// row whose square moved.
 		Rig r;
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		r.seed(Sentinel{.last_processed_pos = 240});
 		const size_t from = r.fake.flashes_sent.size();
@@ -359,11 +360,14 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(main_pads_are_greyed(r, colours, lit)).to_be_true();
 		expect(lit).to_be_greater_than(0);
 
-		// Released, the view draws itself again, and the greyout goes.
+		// Released, the view draws itself again, and the greyout fades away
+		// (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)).
 		press_through_shell(r, ButtonId::Shift, false, 40);
 		expect(audio_clip_scene().overview_shown()).to_be_false();
 		expect(audio_clip_scene().greyout_mask().cols).to_equal(0u);
 		expect(audio_clip_scene().greyout_changes_instantly()).to_be_false();
+		expect(grid_text(r)).not_().to_equal(waveform); // still fading
+		r.tick(400);
 		expect(grid_text(r)).to_equal(waveform);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShortcutOverlay, saved);
 	});
@@ -383,12 +387,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		press_through_shell(r, ButtonId::YEnc, true, 40);
 		press_through_shell(r, ButtonId::YEnc, false, 60);
 		expect(audio_clip_scene().overview_shown()).to_be_false();
+		r.tick(460); // past the greyout's fade out
 		expect(grid_text(r)).to_equal(waveform);
 		// Released and pressed again, SHIFT starts it afresh.
-		press_through_shell(r, ButtonId::Shift, false, 80);
-		press_through_shell(r, ButtonId::Shift, true, 100);
+		press_through_shell(r, ButtonId::Shift, false, 480);
+		press_through_shell(r, ButtonId::Shift, true, 500);
 		expect(audio_clip_scene().overview_shown()).to_be_true();
-		press_through_shell(r, ButtonId::Shift, false, 120);
+		press_through_shell(r, ButtonId::Shift, false, 520);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShortcutOverlay, saved);
 	});
 
@@ -432,7 +437,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 
 	// --- the OLED page --------------------------------------------------------------------------
 
-	it("starts a name too wide to fit from its start each time the view opens, as legacy's side-scroller did", _ {
+	it("starts a name too wide to fit from its start each time the view opens, as main's side-scroller did", _ {
 		Rig r;
 		name_track(r, "A TRACK NAME FAR TOO WIDE");
 		name_clip(r, "AND A CLIP NAME FAR TOO WIDE TO FIT");
@@ -548,7 +553,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		Rig r;
 		r.reseed(Sentinel{});
 		const ModelSnapshot seeded = model_snapshot(r);
-		bind::ClipWrites& clip_writes = *deluge::gui::shell_host::host_ports().clip_writes;
+		bind::ClipWrites& clip_writes = *deluge::ports::host_ports().clip_writes;
 		expect(clip_writes.resize_audio_clip(r.address(), bind::ResizeKind::NO_STRETCH, 0, 768)).to_be_false();
 		expect(model_snapshot(r)).to_equal(seeded);
 		expect(clip_writes.resize_audio_clip(r.address(), bind::ResizeKind::NO_STRETCH,
@@ -566,7 +571,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		bind::test::RecordingWrites recording;
 		bind::test::RecordingClipWrites clip_writes;
 		// The app's ports with the two recorders in place of its sinks, kept alive for the case.
-		bind::Ports held = deluge::gui::shell_host::host_ports();
+		bind::Ports held = deluge::ports::host_ports();
 		held.writes = &recording;
 		held.clip_writes = &clip_writes;
 		audio_clip_scene().set_ports(&held);
@@ -641,7 +646,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		}
 		// Only requests: nothing else wrote.
 		expect(model_snapshot(r)).to_equal(seeded);
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports()); // before `held` goes
+		audio_clip_scene().set_ports(&deluge::ports::host_ports()); // before `held` goes
 	});
 
 	// --- the first parked MenuAction gets a real callee -------------------------------------------

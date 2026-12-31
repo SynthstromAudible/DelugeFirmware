@@ -24,7 +24,7 @@
 namespace deluge::ui::test::arranger_behaviour {
 
 namespace ar = deluge::ui::test::arranger;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -120,15 +120,15 @@ struct Inst {
 ///        frame is read as long after as the gesture waits.
 class Hand {
 public:
-	explicit Hand(ar::ShimSide& side) : side_(side) { (void)side_.frame(at_); }
+	explicit Hand(ar::AppSide& side) : side_(side) { (void)side_.frame(at_); }
 
 	/// @brief Time passes with nothing pressed.
 	void wait(uint32_t ms) {
 		at_ += ms;
 		(void)side_.frame(at_);
 	}
-	void down(uint8_t x, uint8_t y, uint32_t then_ms = 0) { feed(diff::Step::pad(x, y, true), then_ms); }
-	void up(uint8_t x, uint8_t y, uint32_t then_ms = 0) { feed(diff::Step::pad(x, y, false), then_ms); }
+	void down(uint8_t x, uint8_t y, uint32_t then_ms = 0) { feed(script::Step::pad(x, y, true), then_ms); }
+	void up(uint8_t x, uint8_t y, uint32_t then_ms = 0) { feed(script::Step::pad(x, y, false), then_ms); }
 	/// @brief A pad struck and let go at once.
 	void tap(uint8_t x, uint8_t y) {
 		down(x, y);
@@ -139,14 +139,14 @@ public:
 		down(x, y, ms);
 		up(x, y);
 	}
-	void press(ButtonId b, uint32_t then_ms = 0) { feed(diff::Step::press(b, true), then_ms); }
-	void release(ButtonId b, uint32_t then_ms = 0) { feed(diff::Step::press(b, false), then_ms); }
+	void press(ButtonId b, uint32_t then_ms = 0) { feed(script::Step::press(b, true), then_ms); }
+	void release(ButtonId b, uint32_t then_ms = 0) { feed(script::Step::press(b, false), then_ms); }
 	void tap(ButtonId b) {
 		press(b);
 		release(b);
 	}
 	void turn(EncoderRole role, int8_t detents, uint32_t then_ms = 0) {
-		feed(diff::Step::turn(role, detents), then_ms);
+		feed(script::Step::turn(role, detents), then_ms);
 	}
 	/// @brief The horizontal turn.
 	void scroll(int8_t detents) { turn(EncoderRole::Horizontal, detents); }
@@ -176,15 +176,15 @@ public:
 	[[nodiscard]] uint32_t now() const { return at_; }
 
 private:
-	void feed(const diff::Step& step, uint32_t then_ms) {
+	void feed(const script::Step& step, uint32_t then_ms) {
 		at_ += 1;
 		side_.feed(step, at_);
 		at_ += then_ms;
 		(void)side_.frame(at_);
 	}
 
-	ar::ShimSide& side_;
-	uint32_t at_ = diff::kFirstFrameMs;
+	ar::AppSide& side_;
+	uint32_t at_ = script::kFirstFrameMs;
 };
 
 } // namespace deluge::ui::test::arranger_behaviour

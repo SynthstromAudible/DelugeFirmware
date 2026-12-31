@@ -6,11 +6,11 @@
 /// The arranged song (`support/arranger_rig.h`): tracks 0 synth, 1 kit, 2 MIDI, 3 CV, 4 and 5 audio, each holding a
 /// session clip; the arrangement shows a track a row from the first.
 
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
@@ -77,7 +77,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("mutes a track on its status pad and unmutes it on the next press, and no other track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(kStatus, 2);
@@ -91,7 +91,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("moves the master transpose interval, not the key, with SHIFT and Y_ENC held while the vertical encoder turns", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const int32_t root = currentSong->project.scale.key.root;
@@ -107,7 +107,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("leaves the master transpose interval alone with Y_ENC held and no SHIFT", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const int32_t interval = currentSong->masterTransposeInterval;
@@ -119,7 +119,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("says why the arranger transposed nothing when no clip is in a scale", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		for (InstrumentClip* clip : InstrumentClips::everywhere(currentSong)) {
@@ -138,7 +138,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("does nothing on a status pad past the last track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ar::model_digest();
@@ -148,7 +148,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("mutes a track on its status pad while another track's audition pad is held", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 0);
@@ -159,7 +159,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("solos a track on its status pad with X held, and unsolos it the same way", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.press(ButtonId::XEnc);
@@ -176,7 +176,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("arms the tracks whose status pads are pressed while RECORD's arming view is up, and mutes again after it", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.press(ButtonId::Record, 1300);
@@ -194,7 +194,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("holds a track while its audition pad is down and ends the hold, and its audition, when it is let go", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		auto& kit = static_cast<Kit&>(track_at(1));
@@ -205,12 +205,12 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		hand.up(kAudition, 1);
 		expect(scene().held_track().has_value()).to_be_false("let go");
 		expect(kit.isAnyAuditioningHappening()).to_be_false("silent");
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("hands the hold to a second audition pad, whose release then ends it, and the first pad's does not", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 0);
@@ -224,7 +224,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("begins no hold from an audition pad pressed with X held", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.press(ButtonId::XEnc);
@@ -236,7 +236,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("scrolls the rows a detent, from the last track at the top to the first track at the bottom, no further", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const int32_t count = currentSong->getNumOutputs();
@@ -256,7 +256,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("leaves the arrangement and the undo log alone when the rows scroll", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ab::arrangement();
@@ -269,7 +269,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("moves a held track a place on a vertical turn, the rows with it, and undo and redo put both back and forth", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::vector<uint32_t> order = ab::track_order();
@@ -292,7 +292,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("moves a held track back up the order on a turn left", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::vector<uint32_t> order = ab::track_order();
@@ -307,7 +307,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("does not move the last track further down, nor the first further up", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::vector<uint32_t> order = ab::track_order();
@@ -324,7 +324,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("moves a track no further than the turn's detents, and all of them in one undo step", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::vector<uint32_t> order = ab::track_order();
@@ -342,7 +342,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("leaves a track's own type alone when its type's button is pressed, and with SHIFT or with an audio track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = kinds();
@@ -362,7 +362,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("refuses a kit for a synth that holds notes", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = kinds();
@@ -374,7 +374,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("turns a held MIDI track into a CV track in its place, and the hold goes on with the CV track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 2);
@@ -384,12 +384,12 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		expect(std::to_underlying(scene().held_track()->track)).to_equal(std::to_underlying(ar::track(2)));
 		hand.up(kAudition, 2);
 		expect(scene().held_track().has_value()).to_be_false();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("turns a held CV track into an audio track on SELECT's press, in its place", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 3);
@@ -400,7 +400,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("leaves a synth with notes a synth on SELECT's press", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 0);
@@ -411,7 +411,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("refuses to delete a track that holds clips, with SAVE and its audition pad held", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::vector<uint32_t> order = ab::track_order();
@@ -423,7 +423,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("makes a new track from an empty row's audition pad, holds it, and an undo takes it away", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.settle = true;
 		side.enter();
 		Hand hand{side};
@@ -442,7 +442,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 
 	it("deletes a new track, which holds no clips, with SAVE while it is held, and an undo brings it back", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.settle = true;
 		side.enter();
 		Hand hand{side};

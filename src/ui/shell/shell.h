@@ -1,6 +1,8 @@
 #pragma once
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
+#include "ui/shell/gesture.h"
+#include "ui/shell/host_forwards.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/loading_scene.h"
 #include "ui/shell/mirror.h"
@@ -25,6 +27,9 @@ import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::shell {
 
+/// @brief How long BACK is held before it leaves the scene over the root (legacy's `LONG_PRESS_DURATION`), in ms.
+inline constexpr uint32_t kBackHoldMs = 400;
+
 /// @brief The board-independent settings one `Shell` is built with.
 struct ShellConfig {
 	/// Passed straight through to the `InputLowering` the shell owns.
@@ -40,21 +45,12 @@ struct ShellConfig {
 	///       `Shell::set_screensaver_idle_ms` is that entry point and the port of
 	///       `Screensaver::settingsChanged()`; a host built at static-init cannot supply a real
 	///       number here at all, so for such a host this default of 0 is only ever a placeholder.
-	///       The firmware's wiring is `hid/display/screensaver.cpp`'s `settingsChanged()`, which
-	///       computes the formula and pushes it, which covers boot and both settings items.
+	///       The firmware's wiring is `pushShellScreensaver()` (`ports/shell_action_dispatch.cpp`), which
+	///       computes the formula and pushes it: at boot, after a settings reset and after a write of either item.
 	uint32_t screensaver_idle_ms = 0;
 	/// The seed the screensaver's animation is started from; passed through to the pushed
 	/// scene's `SceneId::arg` (see `Screensaver`).
 	uint32_t seed = 0;
-	/// @brief Is the greyout applied further down the send path, so the shell must not grey its
-	///        own grid?
-	///
-	/// A host that greys pads as it sends them -- the guest inside legacy, whose `prepareColour`
-	/// (`hid/led/pad_leds.cpp`) greys whatever `PadLEDs::image` holds by the mask
-	/// `getGreyoutColsAndRows` reports -- sets this, so the pads are greyed once, with legacy's own
-	/// proportion and fade. A shell that drives the pads itself leaves it false and greys in
-	/// `render_grid`, statically and through the `GreyOut` tween.
-	bool greys_in_send_path = false;
 	/// @brief The period, in milliseconds, at which a frame-driven scene is woken (`Scene::frame_driven`).
 	///
 	/// The board's frame rate for animations that redraw every frame rather than at a deadline. The Deluge's is its
@@ -86,12 +82,12 @@ const char* scene_kind_name(SceneKind k);
 /// @brief The whole UI, once per tick: drain what changed, route what was pressed, tick the scene
 ///        stack, render every surface that needs a frame, and derive the LEDs.
 ///
-/// One object replacing the legacy `doAnyPendingUIRendering` / `uiTimerManager.routine` / the UI
-/// half of `readButtonsAndPadsOnce` / `GRAPHICS_ROUTINE` quartet (`src/deluge/deluge.cpp`). It owns
-/// the scene stack, the input lowering, the router, the three overlay scenes and the `Notices`
-/// service that drives them; it *borrows* the `SurfaceSet` (the only hardware seam) and the board
-/// profile. Nothing here is global, and nothing on the tick path allocates -- `state_lines()`,
-/// which builds a `std::string`, is the UI test harness's entry point and is never called from a
+/// One object replacing the legacy `doAnyPendingUIRendering` /
+/// `uiTimerManager.routine` (`origin/main:src/deluge/gui/ui_timer_manager.h`) / the UI half of `readButtonsAndPadsOnce`
+/// / `GRAPHICS_ROUTINE` quartet (`origin/main:src/deluge/deluge.cpp`). It owns the scene stack, the input lowering, the
+/// router, the three overlay scenes and the `Notices` service that drives them; it *borrows* the `SurfaceSet` (the only
+/// hardware seam) and the board profile. Nothing here is global, and nothing on the tick path allocates --
+/// `state_lines()`, which builds a `std::string`, is the UI test harness's entry point and is never called from a
 /// tick.
 ///
 /// # The tick window
@@ -223,7 +219,7 @@ public:
 	/// @brief Re-supply `ShellConfig::screensaver_idle_ms` after the settings behind it changed.
 	///
 	/// The shell-level half of `Screensaver::set_idle_ms`, which is the port of legacy's
-	/// `Screensaver::settingsChanged()` (`hid/display/screensaver.cpp`). The number is
+	/// `Screensaver::settingsChanged()` (`origin/main:src/deluge/hid/display/screensaver.cpp`). The number is
 	/// `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes * 60000`, computed
 	/// by the host -- `src/ui/shell` may not read `storage/` (`check_layer_rules.py`'s
 	/// `shell-includes-outside` row) -- and it has to be re-supplied on every change, because the
@@ -244,14 +240,16 @@ public:
 	}
 
 	/// @brief Register a physical control the host handled itself -- a pad, button or encoder it forwarded to legacy
-	///        instead of feeding: legacy's `Screensaver::noteActivity()` (`hid/display/screensaver.cpp`).
+	///        instead of feeding: legacy's `Screensaver::noteActivity()`
+	///        (`origin/main:src/deluge/hid/display/screensaver.cpp`).
 	/// @param now_ms The wall clock the input arrived at.
 	void note_activity(uint32_t now_ms) { screensaver_.note_activity(now_ms); }
 
 	/// @brief Set the host's screensaver inhibitors: stem export running, or a permanent-looking popup up (legacy
 	///        `Screensaver::timerEvent`'s `isPermanentPopupPresent() || stemExport.processStarted` check,
-	///        `hid/display/screensaver.cpp`), which `shell::Screensaver::tick` (`src/ui/shell/screensaver.cpp`) obeys
-	///        while the shell runs. The working animation is the shell's own and needs no fact.
+	///        `origin/main:src/deluge/hid/display/screensaver.cpp`), which `shell::Screensaver::tick`
+	///        (`src/ui/shell/screensaver.cpp`) obeys while the shell runs. The working animation is the shell's own and
+	///        needs no fact.
 	/// @param inhibit Whether either holds now.
 	void set_screensaver_inhibit(bool inhibit) { screensaver_.set_inhibit(inhibit); }
 	/// @brief Whether `tick` drains the notice queue: the host gives it to whichever consumer shows notices now, so
@@ -260,6 +258,10 @@ public:
 	/// @brief Pop every queued engine outcome and hand it to each service in `service_list_`, in raise order. `tick`
 	///        and `tick_notices` call it just before they drain the notices, so a presenter's notices show that tick.
 	void drain_outcomes();
+	/// @brief Whether the shell reads the board itself (`UiContext::reads_board`); false until the host says.
+	void set_reads_board(bool reads) { reads_board_ = reads; }
+	/// @brief The host's own arms around routing while the shell reads the board (`HostForwards`); null for none.
+	void set_host_forwards(HostForwards* forwards) { host_forwards_ = forwards; }
 	/// @brief `set_owns_notices`'s value.
 	bool owns_notices() const { return owns_notices_; }
 	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
@@ -267,7 +269,7 @@ public:
 	///        current (a song swap), when no scene may read the song; legacy's one display kept compositing its
 	///        popups over its last image then. `tick` takes over again once a view is current.
 	/// @param now_ms The wall clock.
-	/// @return True when the main panel was redrawn, its canvas then to be sent.
+	/// @return True when the main panel was redrawn and sent.
 	bool tick_notices(uint32_t now_ms);
 	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`)
 	///        and an application's popup-slot scene (the knob value popup); they stay stacked, timed and replaced
@@ -277,16 +279,6 @@ public:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
 		draws_notice_popups_ = draws;
-	}
-	/// @brief Send @p leds on the next tick, changed or not, over whatever wrote them outside the shell: the knobs' new
-	///        focus rewrites theirs, as main's `View::setModLedStates` did on each focus.
-	/// @param leds The LEDs to send again.
-	void resend_leds(std::span<const widgets::core::LedId> leds) {
-		for (const widgets::core::LedId led : leds) {
-			if (const auto i = static_cast<size_t>(led); i < surfaces_.leds().sent_once.size()) {
-				surfaces_.leds().sent_once[i] = false;
-			}
-		}
 	}
 	/// @brief Whether `render_oled` draws the notification banner, whatever `set_draws_notice_popups` says of the other
 	///        notice scenes; it stays stacked, timed and replaced either way. True unless the host says otherwise.
@@ -314,11 +306,10 @@ public:
 	/// @brief The shell's half of the song-load protocol: what the firmware calls from
 	///        the load path to bracket a song read.
 	///
-	/// `loading=true`: reset the whole stack, push the shell's own `LoadingScene`, and take the
-	/// input lock -- the port of `nullifyUIs()` (`nullifyUIs` in `gui/ui/ui.cpp`) plus the input side of
-	/// legacy `LoadSongUI`'s "loading" presentation. `loading=false`: pop the loading
-	/// scene, release the lock, and -- only if `set_song_hooks` was given a real
-	/// `root_for_song` -- `replace_root()` to whatever it returns for the now-loaded song.
+	/// `loading=true`: reset the whole stack and push the shell's own `LoadingScene`, the load's window (the port of
+	/// `deluge::app::take_down_uis()` and `main`'s dispatch with every UI down). `loading=false`: pop the loading scene
+	/// and -- only if `set_song_hooks` was given a real `root_for_song` -- `replace_root()` to whatever it returns for
+	/// the now-loaded song.
 	///
 	/// @note With no hooks set, `loading=false` pops `Loading` and stops there: the stack is left
 	///       empty (`top()` is the `NullScene`, which draws nothing and swallows every event) --
@@ -326,6 +317,14 @@ public:
 	///       finally being set and a bare `Dirty::SongSwapped` arriving.
 	/// @param loading True as loading starts, false once the song is ready.
 	void song_loading(bool loading);
+	/// @brief Install the load's answers to its window's LOAD, SELECT push and SELECT turn (`LoadingScene::set_hooks`).
+	void set_load_window_hooks(LoadingScene::LoadButton load_button, LoadingScene::SelectTurn select_turn) {
+		loading_.set_hooks(load_button, select_turn);
+	}
+	/// @brief Lower and route the input fed since the last tick, with nothing rendered: the load's window, where no
+	///        scene may draw the song being replaced.
+	/// @param now_ms The wall clock.
+	void route_input(uint32_t now_ms);
 
 	/// @brief One pass of the whole UI, in the shell's tick order.
 	/// @param now_ms The tick's wall clock.
@@ -352,17 +351,11 @@ public:
 	///   target offset, in main columns (`scroll_horizontal`'s own `offset`).
 	/// - `ScrollV`: `ui::gfx::grid::scroll_vertical(from, live, param * t / 65536, live)`; `param` is the
 	///   target offset, in rows.
-	/// - `GreyOut`: `ui::widgets::grid::greyout(live, greyout_mask, param * t / 65536)`; `param` is the target
-	///   `Color::grey_out` proportion (the ~0..6500000 scale, e.g. `kGreyoutAmountFull`), reached at
-	///   `t == 65535`; ramps **in** only -- there is no ramp-out kind.
 	/// - `Painted`: `tw.painter->paint(t, live)` over the composed grid, needing no snapshot; at its end, with
 	///   `tw.then_fade_ms`, a `Fade` from `tw.painter->paint_end` toward the live grid, after which (or at once, with
 	///   none) `tw.painter->finished`.
 	///
 	/// Here `t` is `(now_ms - tw.start_ms) * 65536 / tw.duration_ms`, clamped to 0..65535.
-	/// `GreyOut` replaces (not stacks with) the tick's ordinary full-strength greyout pass while it
-	/// runs, and applies only inside the stack's greyout mask, matching legacy's ramp
-	/// (`PadLEDs::timerRoutine` in `pad_leds.cpp`) feeding the same masked `prepareColour`.
 	/// @param tw The tween to play; `tw.start_ms` is the clock it is measured from.
 	void start_tween(ActiveTween tw);
 	/// @brief End the playing tween where it is, its painter told nothing: the grid shows the live frame again.
@@ -411,21 +404,6 @@ public:
 	/// @return True if the top scene or a service reported `handled`, which the caller should
 	///         return to legacy so its `else` does not also run.
 	bool route_midi(const UiEvent& event, uint32_t now_ms);
-	/// @brief Route a gold-knob turn a host has already lowered -- its acceleration applied --
-	///        as an `Encoder` event marked `lowered`, which the knobs' service applies as it is. Like `route_midi`, it
-	///        does not enter the lowering or open its tick window.
-	/// @param role   The gold knob: `GoldLower` or `GoldUpper`.
-	/// @param offset The turn, as the host's knob path hands it over.
-	/// @param now_ms The wall clock, for the `UiContext` and the screensaver.
-	/// @return True if the top scene or a service reported `handled`.
-	bool route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, uint32_t now_ms);
-	/// @brief Route a tempo encoder turn the host has already lowered: with no scene over the root, the chain (the root
-	///        scene's quantize first); with one over it, the global controls alone, as no UI over the root takes the
-	///        tempo encoder (`origin/main:src/deluge/hid/encoder_input.cpp` gives the turn to the playback handler
-	///        whatever the current UI, but for the clip view's and the automation note editor's quantize).
-	/// @param offset The turn in detents. @param now_ms The wall clock.
-	/// @return True if the root scene or the global controls took it.
-	bool route_tempo_turn(int8_t offset, uint32_t now_ms);
 	/// @brief Hand @p event to the stack's root scene alone, applying its result: the input a host above the root
 	///        passed down because none of its own scenes takes it (a pad outside the menu's regions). Like
 	///        `route_midi`, it queues nothing in the lowering and opens no tick window; a button or pad is recorded
@@ -438,6 +416,12 @@ public:
 	/// @param scene The scene. @param event The event. @param now_ms The wall clock.
 	/// @return True if @p scene reported `handled`.
 	bool route_to(Scene& scene, const UiEvent& event, uint32_t now_ms);
+	/// @brief Route @p event to the scene a stacked scene hands it on to (`Scene::hand_on`), the topmost that does, as
+	///        `route_to` routes it: ahead of the input top, whatever is stacked over the scene handing it on. Every
+	///        scene above the root scene is asked; with none at the bottom, every scene, with no root.
+	/// @param event The event. @param now_ms The wall clock.
+	/// @return Whether that scene took it (`Scene::handle_handed`); nothing when no stacked scene hands it on.
+	std::optional<bool> route_handed(const UiEvent& event, uint32_t now_ms);
 	/// @brief May the pad at (@p x, @p y) go to the root scene now, through `route_live_pad`?
 	///
 	/// A press may when the root takes the input (no scene over it), claims the pad (`Scene::claims_live_pad`), and
@@ -520,6 +504,7 @@ public:
 	/// @name Inspection
 	/// @{
 	SceneStack& stack() { return stack_; }
+	[[nodiscard]] const SceneStack& stack() const { return stack_; }
 	/// @brief How many times the pad grid has been drawn: a step that drew it changed this. Test-only inspection: no
 	///        scene or host decides from it.
 	[[nodiscard]] uint32_t grid_renders() const { return grid_renders_; }
@@ -528,18 +513,30 @@ public:
 	/// @brief The slots `set_services` last installed, for a host or a spec that wants to say which
 	///        objects are wired in without owning them itself.
 	const Services& services() const { return services_; }
+	/// @return Every gesture the stack's scenes and the services are in the middle of.
+	[[nodiscard]] Gestures gestures() const;
 	const SurfaceSet& surfaces() const { return surfaces_; }
 	/// @brief The topmost non-empty `greyout_mask()` on the stack (`SceneStack::topmost_greyout`),
 	///        as re-queried on the last tick the stack changed.
 	widgets::grid::GreyoutMask greyout() const { return greyout_; }
+	/// @return Whether the greyout is fading in or out
+	///         (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s fade), not yet at its
+	/// strength.
+	[[nodiscard]] bool greyout_fading() const { return greyout_fade_.has_value(); }
+	/// @return The clock the last tick ran at: a tick there again draws what is current with no time passing.
+	[[nodiscard]] uint32_t last_tick_ms() const { return last_ms_; }
+	/// @brief The greyout fading in or out finished at once, as main's
+	///        `PadLEDs::skipGreyoutFade` (`origin/main:src/deluge/hid/led/pad_leds.h`): a view swapped in under a fade
+	/// shows its greyout settled.
+	void skip_greyout_fade();
 	/// @brief How many LED declarations were dropped for naming a board LED past
 	///        `LedFrame::kMaxEntries`.
 	uint32_t leds_dropped() const { return leds_dropped_; }
 	/// @brief Whether board LED @p led blinked on a shared phase at the last frame's LED derivation (an LED blinking is
 	///        on and off on the board in turn, so its state alone does not say so).
 	/// @brief Restart @p rate's shared blink from @p at_ms, as a `blinkLed` from outside the scenes does
-	///        (`indicator_leds::blinkLed`: every LED blinking on that rate starts its phase again); the next tick
-	///        applies it.
+	///        (`indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`): every LED blinking on
+	///        that rate starts its phase again); the next tick applies it.
 	/// @param rate  The phase to restart.
 	/// @param at_ms When it was asked for, on the shell's clock.
 	void restart_blink(widgets::core::BlinkRate rate, uint32_t at_ms) {
@@ -581,6 +578,9 @@ public:
 	std::string state_lines() const;
 
 private:
+	/// @brief `route_to`'s delivery, to `Scene::handle_handed` when @p handed (`route_handed`'s) and `Scene::handle`
+	///        otherwise.
+	bool deliver(Scene& scene, const UiEvent& event, uint32_t now_ms, bool handed);
 	/// @brief `on_model_changed` on every stacked scene, `Dirty::SongSwapped`'s bare re-query, and
 	///        the dirty facts onto the gates.
 	///
@@ -598,6 +598,14 @@ private:
 	/// @brief Close the lowering's tick window and route everything ordinary out of it.
 	/// @param now_ms The tick's wall clock.
 	void pump_input(uint32_t now_ms);
+	/// @brief Leave the scene over the root once BACK has been held for the long press, once a press, while the shell
+	///        reads the board: legacy's `TimerName::BACK_MENU_EXIT` (`origin/main:src/deluge/gui/ui_timer_manager.h`),
+	/// which ran the current UI's `exitUI`.
+	/// @param now_ms The tick's wall clock.
+	void leave_on_held_back(uint32_t now_ms);
+	/// @brief When a held BACK is next due to leave a scene, while it may.
+	/// @return The absolute deadline, or none.
+	[[nodiscard]] std::optional<uint32_t> held_back_due() const;
 	/// @brief Tick the scene stack top-down, stopping below the first scene that occludes the
 	///        grid, then every service.
 	/// @param now_ms The tick's wall clock.
@@ -747,6 +755,19 @@ private:
 
 	/// The stack's topmost non-empty `greyout_mask()`, re-queried whenever the stack changes.
 	widgets::grid::GreyoutMask greyout_{};
+	/// @brief A greyout fading in over its mask, or out over the mask it leaves.
+	struct GreyoutFade {
+		widgets::grid::GreyoutMask mask;
+		uint32_t start_ms;
+		bool in;
+	};
+	std::optional<GreyoutFade> greyout_fade_;
+	/// @brief The greyout is now @p now: at once from one greyout to another or where a scene asks, fading into or out
+	///        of none.
+	void set_greyout(widgets::grid::GreyoutMask now, uint32_t now_ms);
+	/// @return The mask and `Color::grey_out` proportion the grid is greyed by at @p now_ms; none when nothing greys.
+	///         A fade asks for its next step.
+	[[nodiscard]] std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> greyout_drawn(uint32_t now_ms);
 	/// The sysex/MIDI display mirror `flush` drives after a real blit of the `Main` surface.
 	Mirror mirror_;
 	/// @brief The painted tween @p ended's end, on this tick's composed @p grid: its fade begins from the painter's end
@@ -800,12 +821,23 @@ private:
 	/// Whether the last tick stacked a frame-driven scene: the next frame is due a frame after a run starts.
 	bool frame_driven_last_tick_ = false;
 	/// Whether the lowering accepted anything this tick -- `RepaintGate::needs_frame`'s
-	/// `had_input`, and the port of legacy's `anything` flag in `readButtonsAndPads` (`src/deluge/deluge.cpp`).
+	/// `had_input`, and the port of legacy's `anything` flag in `readButtonsAndPads`
+	/// (`origin/main:src/deluge/deluge.cpp`).
 	bool had_input_ = false;
 	/// Whether the lowering's tick window is open; see the class note on the tick window.
 	bool tick_open_ = false;
 	/// The pads whose press went to the root through `route_live_pad`, so their release goes the same way.
 	widgets::core::PadMask live_pads_{};
+	/// The pads whose press was fed to a scene over the root (`take_arriving_pad`), so their release is too.
+	widgets::core::PadMask fed_pads_{};
+	/// @brief A board pad, as it arrives while the shell reads the board: a live pad to the root; over the root, by the
+	///        input top's claim and shortcut rule, fed to it, swallowed, or handed on.
+	/// @return Whether it is decided here; false to lower it as any pad.
+	bool take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms);
+	/// @brief Tell the host's forwards the root may have moved (`HostForwards::root_may_have_moved`).
+	void tell_root_may_have_moved();
+	/// @brief Whether @p top, over the root, takes the pad in column @p x itself (`Scene::grid_pad_claim`).
+	[[nodiscard]] bool claims_pad(const Scene& top, uint8_t x);
 	/// The root visit `live_pads_` belongs to (`SceneStack::root_generation`): a new root starts with none.
 	uint32_t live_root_generation_ = 0;
 	/// The pad grid's draws so far (`grid_renders`).
@@ -819,6 +851,10 @@ private:
 	bool ticked_ = false;
 	/// `set_owns_notices`.
 	bool owns_notices_ = true;
+	bool reads_board_ = false; ///< `set_reads_board`.
+	/// The press time of the BACK hold that last left a scene, so one press leaves one.
+	std::optional<uint32_t> back_hold_spent_;
+	HostForwards* host_forwards_ = nullptr; ///< `set_host_forwards`.
 	/// `set_draws_notice_popups`.
 	bool draws_notice_popups_ = true;
 	/// `set_draws_notification`.

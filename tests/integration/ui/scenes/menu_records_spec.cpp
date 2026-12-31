@@ -3,10 +3,10 @@
 // runtime facts and the scenes' view state, never from the engine's objects.
 
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/sound_state.h"
 #include "model/drum/midi_drum.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -344,7 +344,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 		std::string dir;
 		std::string name;
 		browser::descriptor(browser::BrowserId::Sample).start_at(ctx, dir, name);
-		const deluge::instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(*ctx.addresses.slot);
+		const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(*ctx.addresses.slot);
 		const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 		    state != nullptr ? deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A)
 		                     : std::vector<deluge::instruments::classic::state::SourceRange>{};

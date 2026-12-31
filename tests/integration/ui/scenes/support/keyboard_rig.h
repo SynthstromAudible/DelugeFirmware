@@ -1,29 +1,17 @@
 #pragma once
 /// @file
-/// @brief The keyboard view's rig: a song whose current clip the view plays, legacy's side that drives the view, and
-///        the model digest its examples assert.
+/// @brief The keyboard view's rig: a song whose current clip the view plays, the sides that drive the scene (on its own
+///        shell, and through the app), and the model digest its examples assert.
 ///
 /// The digest reads the song, its clip and its instrument, never either side: what is sounding (the note log), the
-/// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
-/// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
+/// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So a note one
+/// side plays and the other does not shows as a model difference.
 
+#include "app/hosts.h"
+#include "app/root_view.h"
+#include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
-#include "board_config.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/keyboard_root.h"
-#include "hid/button.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -35,17 +23,28 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/keyboard_facts.h"
+#include "ports/keyboard_root.h"
+#include "ports/knob_focus.h"
+#include "ports/shell_guest_services.h"
 #include "processing/engines/audio_engine.h"
 #include "project/keyboard_state.h"
+#include "support/board_input.h"
+#include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/root_input.h"
 #include "support/scene_steps.h"
+#include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
@@ -54,7 +53,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
@@ -71,28 +69,9 @@
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 
-/// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
-///       `isButtonPressed` / `isShiftButtonPressed` read.
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
-
-/// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
-/// @{
-namespace PadLEDs {
-extern uint32_t greyoutCols;
-extern uint32_t greyoutRows;
-extern uint8_t slowFlashSquares[kDisplayHeight];
-} // namespace PadLEDs
-/// @}
-
 namespace deluge::ui::test::keyboard {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using deluge::ui::shell::ButtonId;
 
 /// @brief Which song a case plays on.
@@ -191,20 +170,14 @@ inline std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief Legacy's button for @p b, through legacy's own constructor.
-inline deluge::hid::Button legacy_button(ButtonId b) {
-	const auto [x, y] = matrix_xy(b);
-	return deluge::hid::button::fromXY(x, y);
-}
-
-/// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
-///        `Buttons::buttonAction`'s pre-section.
-inline void legacy_hold(ButtonId b, bool on) {
-	const auto xy = deluge::hid::button::toXY(legacy_button(b));
-	::Buttons::buttonStates[xy.x][xy.y] = on;
+/// @brief Hold or release @p b in the app's lowering with no event: what the host's code reads of the board, beside
+///        the rig's own shell.
+inline void hold_button(ButtonId b, bool on) {
 	if (b == ButtonId::Shift) {
-		::Buttons::shiftCurrentlyPressed = on;
-		::Buttons::shiftCurrentlyStuck = false;
+		deluge::ui::scenes::spec::board_shift(on);
+	}
+	else {
+		deluge::ui::scenes::spec::board_hold(b, on);
 	}
 }
 
@@ -219,8 +192,9 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
-		deluge::gui::shell_host::release_knobs();
-		nullifyUIs();
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
+		deluge::ports::release_knobs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
 	}
@@ -272,8 +246,8 @@ struct Rig {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 		                                  PgmChangeSend::NEVER);
-		setRootUILowLevel(&keyboardScreen);
-		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::ports::focus_knobs_on(f.clip, false);
 	}
 };
 
@@ -285,15 +259,15 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
 /// @brief `KeyboardScene` on a shell of its own over fake surfaces, fed as the shell feeds a root scene (a pad at the
 ///        press, the rest lowered), the real services after it as the router runs them, read back from the surfaces.
-class SceneSide final : public diff::Side {
+class SceneSide final : public script::Side {
 public:
-	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
+	/// @param enter_view Puts a fresh song of the case's kind in place (the same on both sides).
 	SceneSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
 	    : enter_view_(enter_view), popups_(popups),
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
@@ -308,16 +282,11 @@ public:
 	SceneSide& operator=(const SceneSide&) = delete;
 
 	void enter() override {
-		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
-		display->cancelPopup();
 		// Nor any incoming note highlighted: the host's arrays outlive a case, and the side before left its own.
-		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
-		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
-		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
+			hold_button(static_cast<ButtonId>(b), false);
 		}
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -326,7 +295,7 @@ public:
 		                                                               deluge::ui::shell::LoweringConfig{});
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		enter_view_();
 		services_.emplace();
 		services_->song = currentSong;
@@ -344,16 +313,15 @@ public:
 		popups_.clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t case_ms) override {
+	void feed(const script::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
 		lowering_->begin_tick(at_ms);
 		using deluge::ui::shell::UiEvent;
 		switch (s.kind) {
-		case diff::Step::Kind::Button: {
-			// The hardware state the host's legacy code reads (`isShiftButtonPressed`), set before the shell runs as
-			// `Buttons::buttonAction` sets it on the device.
-			legacy_hold(s.button, s.down);
+		case script::Step::Kind::Button: {
+			// What the host's code reads of the board, set before the rig's shell runs.
+			hold_button(s.button, s.down);
 			const auto [x, y] = matrix_xy(s.button);
 			lowering_->on_board_event(
 			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
@@ -363,9 +331,8 @@ public:
 			}
 			break;
 		}
-		case diff::Step::Kind::Pad:
+		case script::Step::Kind::Pad:
 			// The live path: the pad reaches the scene at the press, the matrix's state set first as on the device.
-			matrixDriver.padStates[s.x][s.y] = s.down;
 			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
 			route(UiEvent{.kind = UiEvent::Kind::Pad,
 			              .x = s.x,
@@ -374,36 +341,36 @@ public:
 			              .on = s.down},
 			      at_ms);
 			break;
-		case diff::Step::Kind::Encoder:
+		case script::Step::Kind::Encoder:
 			route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
 			break;
 		}
 		lowering_->end_tick(at_ms);
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		shell_.boot();
 		shell_.tick(at_ms);
-		diff::Frame out;
+		script::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
+		for (size_t y = 0; y < script::kPadRows; ++y) {
+			for (size_t x = 0; x < script::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (getCurrentUI() != getRootUI()) {
-			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
+		if (deluge::app::ui_host().current_host() != deluge::app::ui_host().root_host()) {
+			// A UI over the view (a menu, a browser) is the app's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
 			out.pads = {};
 		}
 		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
+		out.popups = script::popups_text(popups_.events());
 		popups_.clear();
 		return out;
 	}
@@ -446,52 +413,44 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief `keyboardScreen`, the scene as the firmware hosts a root: legacy's hooks in, the shared shell's frame out.
-class ShimSide final : public diff::Side {
+/// @brief The keyboard view, the scene as the app hosts a root: the board's input in through the app's ui pass, the
+///        app's shell's frame out.
+class AppSide final : public script::Side {
 public:
-	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
-	ShimSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : enter_view_(enter_view), popups_(popups),
-	      idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
-		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as on legacy's side.
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+	/// @param enter_view Puts a fresh song of the case's kind in place (the same on both sides).
+	AppSide(void (*enter_view)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : enter_view_(enter_view), popups_(popups), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
+		// The gap between cases is idle time on the shell's clock: the screensaver stays off.
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
-	~ShimSide() override {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+	~AppSide() override {
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::take_down_uis();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		// The scene as the firmware leaves it, and the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::keyboard::keyboard_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
 	}
-	ShimSide(const ShimSide&) = delete;
-	ShimSide& operator=(const ShimSide&) = delete;
+	AppSide(const AppSide&) = delete;
+	AppSide& operator=(const AppSide&) = delete;
 
 	void enter() override {
-		display->cancelPopup();
-		std::ranges::fill(deluge::gui::shell_host::incoming_note_highlights(), 0);
-		std::ranges::fill(deluge::gui::shell_host::norns_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::incoming_note_highlights(), 0);
+		std::ranges::fill(deluge::ports::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
-		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
+			hold_button(static_cast<ButtonId>(b), false);
 		}
 		// The keyboard greys and flashes nothing: what an earlier case or spec left is not this case's.
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
-		currentUIMode = UI_MODE_NONE;
-		nullifyUIs();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::take_down_uis();
 		// Nothing held on the runtime's lowering either: a case that opened a UI over the view may have taken a
 		// release the lowering never saw.
-		deluge::ui::shell::InputLowering& lowering = deluge::gui::ui::shellRuntime().shell().lowering();
-		lowering.clear_all_held(deluge::gui::ui::shellRuntime().nowMs());
+		deluge::ui::shell::InputLowering& lowering = deluge::app::ui_host().shell().lowering();
+		lowering.clear_all_held(deluge::app::ui_host().now_ms());
 		lowering.clear_shift_sticky();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().stack().reset();
 		enter_view_();
 		deluge::gui::ui::wireShellGuestServices();
 		auto& scene = deluge::ui::scenes::keyboard::keyboard_scene();
@@ -500,80 +459,56 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		setRootUILowLevel(&keyboardScreen);
-		(void)keyboardScreen.opened();
-		(void)keyboardScreen.timerCallback();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::tick_root();
 		popups_.clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
+	void feed(const script::Step& s, uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			legacy_hold(s.button, s.down);
-			(void)keyboardScreen.buttonAction(legacy_button(s.button), s.down);
+		case script::Step::Kind::Button:
+			hold_button(s.button, s.down);
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
-		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)keyboardScreen.padAction(s.x, s.y, s.down ? 64 : 0);
+		case script::Step::Kind::Pad:
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				keyboardScreen.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)keyboardScreen.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)keyboardScreen.verticalEncoderAction(s.detents);
-			}
+		case script::Step::Kind::Encoder:
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The guest's timer: the shell draws and sends its frame.
-		(void)keyboardScreen.timerCallback();
-		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
-		// read: legacy's side draws none.
+		deluge::app::tick_root();
+		// A popup the shell put up is recorded and taken down before the frame is read: a frame holds the screen
+		// beneath it, the popups compared as text.
 		bool took = false;
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
 			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
 			stack.pop(deluge::ui::shell::SceneKind::Popup);
 			took = true;
 		}
 		if (took) {
-			(void)keyboardScreen.timerCallback();
+			deluge::app::tick_root();
 		}
-		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main); // the shell's frame
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		// While a pad animation runs (SESSION's collapse) the animation owns the pads, as legacy's `renderMainPads`
-		// answered by drawing nothing then.
-		if (!isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
-			(void)keyboardScreen.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-			(void)keyboardScreen.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		}
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		if (getCurrentUI() != getRootUI()) {
-			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
+		script::Frame out;
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
+		if (deluge::app::ui_host().current_host() != deluge::app::ui_host().root_host()) {
+			// A UI over the view (a menu, a browser) is the app's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
 			out.pads = {};
 		}
 		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
+		out.popups = script::popups_text(popups_.events());
 		popups_.clear();
 		return out;
 	}

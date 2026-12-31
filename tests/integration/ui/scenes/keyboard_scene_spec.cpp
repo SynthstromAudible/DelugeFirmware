@@ -85,7 +85,6 @@ struct RecordingNotes final : bind::ClipNotes {
 	}
 	void note_off(bind::PadNote note) override { log += "off " + std::to_string(note.note) + ";"; }
 	void select_drum(bind::PadNote) override {}
-	void set_auditioning(bool) override {}
 };
 
 /// @brief Clip edits that record which view the clip goes back to, and do nothing else.
@@ -96,7 +95,6 @@ struct ViewEdits final : bind::ClipEdits {
 	}
 	bool exit_scale_mode(deluge::project::ClipAddress, bind::ScalePresentation) override { return false; }
 	bool hold_scale_button(deluge::project::ClipAddress) override { return false; }
-	void release_scale_button() override {}
 	bind::ScaleOutcome root_from_row(deluge::project::ClipAddress, uint8_t) override { return {.ran = false}; }
 	bind::ScaleOutcome learn_user_scale(deluge::project::ClipAddress) override { return {.ran = false}; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return false; }
@@ -323,7 +321,7 @@ describe keyboard_scene("scenes/keyboard KeyboardScene's recording tick square",
 			deluge::ui::scenes::spec::PopupCapture capture{deluge::ui::scenes::spec::PopupCapture::Mode::RECORD};
 			(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 64, .on = true}, ctx);
 			(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 3, .velocity = 0, .on = false}, ctx);
-			return deluge::ui::test::differential::popups_text(capture.events());
+			return deluge::ui::test::scene_steps::popups_text(capture.events());
 		};
 		expect(popups(true)).to_equal(std::string{"popup G#3\ncancel\n"});
 		expect(popups(false)).to_equal(std::string{"cancel\n"});

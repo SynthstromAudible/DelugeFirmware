@@ -5,13 +5,15 @@
 ///        own effects with the kit-global latch set and clear, and a kit row under a stale set latch, each drawn under
 ///        its own clip view.
 
-#include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/instrument_clip_root.h"
+#include "app/hosts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/view.h"
 #include "processing/sound/sound_drum.h"
+#include "support/root_view_is.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/menu_entry.h"
 
 #include "support/song_fixture.h"
@@ -81,15 +83,15 @@ inline std::string_view name_of(Case c) {
 
 /// @brief The root UI and the kit-global latch, put back however the caller ends.
 struct RootGuard {
-	RootUI* saved = getRootUI();
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
 	bool savedLatch = deluge::gui::ui::menuKitGlobalFx();
 	RootGuard() = default;
 	RootGuard(const RootGuard&) = delete;
 	RootGuard& operator=(const RootGuard&) = delete;
 	~RootGuard() {
 		deluge::gui::ui::setMenuKitGlobalFx(savedLatch);
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			deluge::app::seat_root(*saved);
 		}
 	}
 };
@@ -100,8 +102,7 @@ struct RootGuard {
 /// The latch is set for the kit affect-entire cases without `Unlatched`, as a pad press on that clip leaves it; the
 /// `Unlatched` cases are the same clip with it clear, as a menu close leaves it. `KitSoundDrumLatched` is a sound
 /// row with affect-entire off under a latch a press set while it was on, which nothing has cleared since.
-/// @return The clip view the overview is drawn under.
-inline RootUI& set_up(Case c) {
+inline void set_up(Case c) {
 	deluge::gui::ui::setMenuKitGlobalFx(c == Case::KitAffectEntire || c == Case::KitAffectEntireGateDrum
 	                                    || c == Case::KitAffectEntireMidiDrum || c == Case::KitSoundDrumLatched);
 	switch (c) {
@@ -161,11 +162,10 @@ inline RootUI& set_up(Case c) {
 		break;
 	case Case::Audio:
 		(void)make_audio_clip_song();
-		setRootUILowLevel(&audioClipView);
-		return audioClipView;
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip);
+		return;
 	}
-	setRootUILowLevel(&instrumentClipRootView());
-	return instrumentClipRootView();
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 /// @brief A pad colour as the reference tables spell it: `r,g,b`.

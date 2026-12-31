@@ -3,22 +3,23 @@
 ///        AutomationViewTests at 2516a216c): CLIP goes to the clip view and back to the editor on the same param, and a
 ///        save and a load keep the lane and the clip's chosen param.
 
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "ports/automation_view.h"
+#include "ports/view.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 #include "storage/document_format.h"
 #include "support/automation_view_check.h"
 #include "support/song_load.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <array>
 #include <cstdint>
 #include <string>
 
-#include "gui/ui/shell_host/automation_facts.h"
+#include "ports/automation_facts.h"
 #include "support/current_song.h"
 #include <array>
 #include <string>
@@ -44,7 +45,7 @@ std::array<int32_t, 16> lpf_steps() {
 	std::array<int32_t, 16> out{};
 	const project::ParamAddress lpf = lane_of(lpf_target());
 	for (int32_t x = 0; x < 16; ++x) {
-		out.at(x) = deluge::gui::shell_host::automation_facts().knob_at(lpf, x * 12).value_or(-999) + 64;
+		out.at(x) = deluge::ports::automation_facts().knob_at(lpf, x * 12).value_or(-999) + 64;
 	}
 	return out;
 }
@@ -60,7 +61,7 @@ describe upstream_5459_save_reopen("scenes/automation #5459's row for automation
 		run.settle(1000);
 		run.feed(Steps{}.tap(ButtonId::Clip));
 		run.settle(1000);
-		const bool opened_overview = automation_is(getRootUI()) && on_overview();
+		const bool opened_overview = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) && on_overview();
 		run.feed(deluge::ui::test::automation_steps::editor(K::SYNTH));
 		run.feed(Steps{}.down(0, 1).down(15, 6).up(15, 6).up(0, 1));
 		run.feed(Steps{}.pad(4, 7));
@@ -70,10 +71,10 @@ describe upstream_5459_save_reopen("scenes/automation #5459's row for automation
 
 		run.feed(Steps{}.tap(ButtonId::Clip));
 		run.settle(1000);
-		const bool in_clip_view = !automation_is(getRootUI());
+		const bool in_clip_view = !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
 		run.feed(Steps{}.tap(ButtonId::Clip));
 		run.settle(1000);
-		const bool back_in_editor = automation_is(getRootUI()) && in_param_editor();
+		const bool back_in_editor = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) && in_param_editor();
 		const std::string back_on = text_of(selected());
 		const std::array<int32_t, 16> returned = lpf_steps();
 		run.settle();

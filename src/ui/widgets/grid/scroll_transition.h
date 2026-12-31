@@ -1,7 +1,8 @@
 #pragma once
 /// @file
 /// @brief A horizontal scroll sliding the main pads one column at a time from what they showed to the new view:
-///        legacy's `UI_MODE_HORIZONTAL_SCROLL`, as `PadLEDs::horizontal::renderScroll` draws it.
+///        legacy's `UI_MODE_HORIZONTAL_SCROLL`, as
+/// `PadLEDs::horizontal::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws it.
 
 #include "ui/widgets/grid/frame.h"
 

@@ -19,12 +19,11 @@ enum class ReadoutPlace : uint8_t {
 
 /// @brief What the host knows that the scenes do not.
 struct ReadoutHost {
-	bool root_current;    ///< no UI is open over the root view
-	bool permanent_popup; ///< a status screen that looks like a popup (a stem export's) is up
+	bool root_current; ///< no UI is open over the root view
 };
 
-/// @brief Where @p what shows: on the screen of @p top when no UI is over the root view, @p top draws the readout and
-///        no permanent popup is up; else in a popup.
+/// @brief Where @p what shows: on the screen of @p top when no UI is over the root view and @p top draws the readout;
+///        in a popup otherwise.
 /// @param top The input-frontmost scene.
 /// @param what The readout.
 /// @param host The host's facts.

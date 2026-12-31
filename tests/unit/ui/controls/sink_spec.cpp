@@ -121,6 +121,7 @@ public:
 		return std::nullopt;
 	}
 	[[nodiscard]] bool stutter_active() const override { return true; }
+	[[nodiscard]] std::optional<uint8_t> compressor_meter() const override { return std::nullopt; }
 	[[nodiscard]] bool alt_delay() const override { return false; }
 	[[nodiscard]] std::span<const PlayingOutput> playing_outputs() const override { return {}; }
 	[[nodiscard]] std::span<const KitRow> sound_rows(uint32_t) const override { return {}; }

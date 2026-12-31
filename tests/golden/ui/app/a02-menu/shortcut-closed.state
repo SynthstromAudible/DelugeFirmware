@@ -3,16 +3,16 @@ led Clip on
 led Mod1 on
 led Scale on
 led Synth on
-pad 16 0 1 232 6
-pad 16 1 1 232 6
-pad 16 2 1 232 6
-pad 16 3 1 232 6
-pad 16 4 1 232 6
-pad 16 5 1 232 6
-pad 16 6 1 232 6
-pad 16 7 1 232 6
+pad 16 0 1 228 6
+pad 16 1 1 228 6
+pad 16 2 1 228 6
+pad 16 3 1 228 6
+pad 16 4 1 228 6
+pad 16 5 1 228 6
+pad 16 6 1 228 6
+pad 16 7 1 228 6
 pad 17 0 255 0 0
 pad 17 7 128 0 128
-pad 2 4 119 0 27
+pad 2 4 117 1 26
 indicator lower 72 0 0 0
 indicator upper 255 255 100 0

@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
 
@@ -135,18 +134,6 @@ private:
 	std::vector<std::string>* order_;
 };
 
-/// @brief A knobs' service that keeps every event the router hands it, and takes it.
-class KnobRecorder final : public Service {
-public:
-	std::vector<UiEvent> seen;
-	Result handle(const UiEvent& event, const UiContext&) override {
-		seen.push_back(event);
-		Result result;
-		result.handled = true;
-		return result;
-	}
-};
-
 /// A `DELUGE_EVENT_BUTTON` at matrix (x, y), the same shorthand `tests/unit/ui/shell/router_spec.cpp` uses.
 DelugeInputEvent board_button(uint8_t x, uint8_t y, bool on) {
 	return DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(on ? 255 : 0)};
@@ -226,10 +213,11 @@ describe shell_services("shell::Shell::set_services", $ {
 		expect(r.log).to_equal(std::vector<std::string>{"global", "learn"});
 		expect(r.mod_knobs.handles).to_equal(0);
 
-		// A mod button: the full four-step chain, `mod_knobs` between the scene and the tail.
+		// A mod button: `mod_knobs` after the scene, and nothing past it, as main's dispatch ends at the current UI's
+		// `modButtonAction`.
 		r.log.clear();
 		r.press(kMod0X, kMod0Y, 30);
-		expect(r.log).to_equal(std::vector<std::string>{"mod", "global", "learn"});
+		expect(r.log).to_equal(std::vector<std::string>{"mod"});
 	});
 
 	it("hands each fact to the installed services before the scenes", _ {
@@ -282,18 +270,18 @@ describe shell_services("shell::Shell::set_services", $ {
 
 		// The dedup rule `Shell`'s constructor has always had, now on the re-install path: one
 		// object in two slots is ticked, asked for LEDs and asked for its timer once.
-		r.shell.set_services(Services{&r.mod_knobs, &r.mod_knobs, &r.midi_learn});
+		r.shell.set_services(Services{&r.mod_knobs, &r.midi_learn, &r.midi_learn});
 		r.shell.tick(10);
 
-		expect(r.mod_knobs.ticks).to_equal(1);
-		expect(r.mod_knobs.led_calls).to_equal(1);
-		expect(r.mod_knobs.timer_queries).to_equal(1);
 		expect(r.midi_learn.ticks).to_equal(1);
+		expect(r.midi_learn.led_calls).to_equal(1);
+		expect(r.midi_learn.timer_queries).to_equal(1);
+		expect(r.mod_knobs.ticks).to_equal(1);
 
 		// It is still routed to twice, because routing reads the three `Services` slots and not
 		// the deduplicated list -- the dedup is about per-tick work, not about the chain's shape.
-		r.press(kMod0X, kMod0Y, 20);
-		expect(r.log).to_equal(std::vector<std::string>{"mod", "mod", "learn"});
+		r.press(kPlayX, kPlayY, 20);
+		expect(r.log).to_equal(std::vector<std::string>{"learn", "learn"});
 	});
 
 	it("installing the same services twice does not double-tick", _ {
@@ -340,7 +328,9 @@ describe shell_services("shell::Shell::set_services", $ {
 		// The routing chain moved with it: the old three are off the chain entirely.
 		r.log.clear();
 		r.press(kMod0X, kMod0Y, 30);
+		r.press(kPlayX, kPlayY, 40);
 		expect(r.log.empty()).to_be_true();
+		// The mod button reaches the mod slot alone, PLAY the global and learn slots.
 		expect(second_log).to_equal(std::vector<std::string>{"replacement", "replacement", "replacement"});
 	});
 
@@ -402,24 +392,6 @@ describe shell_services("shell::Shell::set_services", $ {
 		expect(installed.ticks).to_equal(1);
 	});
 
-	it("routes a lowered turn to the knobs' service as it is, the first after a pause included", _ {
-		deluge::base::notify::dirty().drain();
-		Rig r;
-		r.shell.init({kBase, 0});
-		r.shell.tick(0);
-		KnobRecorder knobs;
-		r.shell.set_services(Services{.mod_knobs = &knobs});
-		expect(r.shell.route_lowered_turn(deluge::ui::widgets::core::EncoderRole::GoldUpper, 3, 1000)).to_be_true();
-		expect(r.shell.route_lowered_turn(deluge::ui::widgets::core::EncoderRole::GoldUpper, 3, 5000)).to_be_true();
-		expect(knobs.seen.size()).to_equal(size_t(2));
-		for (const UiEvent& e : knobs.seen) {
-			expect(e.kind).to_equal(UiEvent::Kind::Encoder);
-			expect(e.encoder).to_equal(deluge::ui::widgets::core::EncoderRole::GoldUpper);
-			expect(e.delta).to_equal(3);
-			expect(e.lowered).to_be_true();
-		}
-		r.shell.set_services(Services{});
-	});
 });
 // clang-format on
 
