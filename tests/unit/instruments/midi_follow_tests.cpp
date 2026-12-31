@@ -189,10 +189,11 @@ TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsA
 	STRCMP_EQUAL("", differences.c_str());
 }
 
-// Read back, the mapping file maps each CC to the global parameter it did, and each global parameter to its CC.
-// Ignored: MIDI Follow reads its file only the first time it's asked (MidiFollow::readDefaultsFromFile()), so a second
-// round trip in a run reads nothing back.
-IGNORE_TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachGlobalMapping) {
+// Read back, the mapping file maps each CC to the global parameter it did, and each global parameter to its CC. A
+// parameter that's both a sound's and a kit's or an audio clip's own is listed once, and read back its CC maps both
+// (MidiFollow::readDefaultMappingsFromFile()), so the defaults map both too (MidiFollow::initDefaultMappings()): the
+// arp's CCs and CC27 reach a kit's and an audio clip's own parameters whether or not MIDIFollow.XML is on the card.
+TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachGlobalMapping) {
 	std::string differences;
 	{
 		MappingFileRoundTrip trip;

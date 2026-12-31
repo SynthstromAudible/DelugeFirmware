@@ -345,7 +345,7 @@ channels and its echo filter with the instrument input tests.
 | `MidiFollowsDefaultMappingsAgreeEachWay` | Each CC's parameter has that CC, and each parameter's CC maps back to it, for the sound's parameters and the global ones |
 | `ASharedParametersGlobalTwinHasItsCCByDefault` | A global parameter with a sound parameter's name in the mapping file has that parameter's CC by default, as reading the file gives it: the arp's parameters, the compressor's threshold, and swap and glide probability among them, so their CCs reach a kit's and an audio clip's own parameters without `MIDIFollow.XML` |
 | `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
-| `MidiFollowsMappingFileLoadsBackEachGlobalMapping` (ignored) | MIDI Follow's mapping file, written to a card and read back, maps each CC to the global parameter it did, and each to its CC. Ignored: MIDI Follow reads its file only the first time it's asked, so a second round trip in a run reads nothing back |
+| `MidiFollowsMappingFileLoadsBackEachGlobalMapping` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the global parameter it did, and each to its CC: the defaults map a parameter both collections have to both on its one CC, as the file does |
 
 ## Parameter collections
 
