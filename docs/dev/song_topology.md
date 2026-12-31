@@ -584,7 +584,9 @@ a take's clone handing back to its original (`ClipPlayer::resume_row_from_clone_
 nothing plays yet. The interaction tier reads a row's play state as the render last observed it, by the row's id
 (`players::row_play_view`), or, for a clip its instrument does not play or a row past those observed, from its player
 with the render held; it reads and writes the players themselves only with the render held off (`ClipPlayer::find`,
-`ClipPlayer::claim`, counted per scene as `ROW-PLAY-AUDIT reads_unheld=` and `unheld=`).
+`ClipPlayer::claim`, counted per scene as `ROW-PLAY-AUDIT reads_unheld=` and `unheld=`, and per song run as
+`ROW-PLAY-UNHELD`; the `NoteRow&` overloads of `stop_row`, `resume_row`, `late_start` and `silently_resume` hold it
+themselves).
 
 The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic
 clip's rows from their published records alone (`players::PlayedRow`): the render reads no melodic row list. A kit's

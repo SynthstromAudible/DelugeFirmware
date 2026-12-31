@@ -138,3 +138,10 @@ void note_unheld_row_play_read() noexcept;
 #endif
 
 } // namespace deluge::players
+
+/// @brief [task] players::rowPlayWritesUnheld(), for the harness: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_row_play_writes_unheld(void);
+/// @brief [task] players::rowPlayReadsUnheld(), for the harness: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_row_play_reads_unheld(void);
