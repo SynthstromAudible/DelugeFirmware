@@ -1,11 +1,9 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.section_pad;
 import std.compat;
-
 import deluge.ui.gfx.color;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief A section's pad: the session's section column, and the grid layout's.
 struct SectionPad {

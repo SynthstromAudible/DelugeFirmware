@@ -1,7 +1,7 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.frame;
 
 /// @file
 /// @brief The slicer's slice marks and slot grid over its waveform on the main pads.

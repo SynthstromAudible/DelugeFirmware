@@ -20,10 +20,6 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/instance_row.h"
-#include "ui/widgets/grid/sidebar.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -34,6 +30,10 @@ import deluge.base.text.number_format;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.repaint_gate;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.instance_row;
+import deluge.ui.widgets.grid.sidebar;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -36,6 +36,7 @@ deps = [
     "host_midi",
     "serialization",
     "widgets_core",
+    "widgets_grid",
 ]
 
 # What Cargo links the simulator with.

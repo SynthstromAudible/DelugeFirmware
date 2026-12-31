@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 /// @file
 /// @brief The automation overview's shortcut pads: whether each pad's param is absent, present or automated, and a
 ///        MIDI clip's CCs in their green-to-red gradient.
@@ -8,14 +7,13 @@
 /// (`origin/main:src/deluge/gui/views/automation_view.cpp`). Which param a pad names, and whether it is present or
 /// automated, is the scene's: this draws the marks it is given.
 
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.param_shortcut_overview;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The overview's columns and rows: the main pads.
 inline constexpr size_t kOverviewColumns = 16;

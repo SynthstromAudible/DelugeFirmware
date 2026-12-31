@@ -1,6 +1,6 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/scroll_transition.h"
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.scroll_transition;
 
 /// @file
 /// @brief A horizontal scroll's slide over the main pads.

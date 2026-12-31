@@ -1,11 +1,9 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.row_blink;
 import std.compat;
-
 import deluge.ui.gfx.color;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The edited row's audition pad while a note-row editor is open, on the flash's on phase: the row colour's
 ///        blur colour (`Color::for_blur()`).

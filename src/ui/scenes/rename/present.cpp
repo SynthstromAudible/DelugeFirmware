@@ -7,7 +7,7 @@
 #include "ui/shell/profile.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/rename.h"
-#include "ui/widgets/grid/keyboard.h"
+import deluge.ui.widgets.grid.keyboard;
 
 namespace deluge::ui::scenes::rename {
 

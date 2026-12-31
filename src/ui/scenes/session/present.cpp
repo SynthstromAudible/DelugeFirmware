@@ -15,7 +15,6 @@
 #include "ui/views/grid/row_composite.h"
 #include "ui/views/grid/session_grid.h"
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/grid/grid_cell.h"
 
 #include "project/device_settings.h"
 #include "project/track_kind.h"
@@ -29,13 +28,6 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/context_menu.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/launch_countdown.h"
-#include "ui/widgets/grid/mode_column.h"
-#include "ui/widgets/grid/section_pad.h"
-#include "ui/widgets/grid/sidebar.h"
-#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -46,6 +38,14 @@ import deluge.base.text.number_format;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.repaint_gate;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.grid_cell;
+import deluge.ui.widgets.grid.launch_countdown;
+import deluge.ui.widgets.grid.mode_column;
+import deluge.ui.widgets.grid.section_pad;
+import deluge.ui.widgets.grid.sidebar;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::scenes::session {
 

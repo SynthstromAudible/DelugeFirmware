@@ -1,8 +1,8 @@
 #pragma once
 #include "ui/shell/scene.h"
-#include "ui/widgets/grid/effects.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.effects;
 
 namespace deluge::ui::shell {
 

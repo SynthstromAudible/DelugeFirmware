@@ -1,13 +1,11 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.keyboard;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.response;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief On-pad text keyboard, plus two adapters that let a scene drive the existing
 ///        keyboard-layout and column-control classes through a GridFrame.
@@ -27,7 +25,7 @@ namespace deluge::ui::widgets::grid {
 /// between them. All three layouts are represented -- dropping one would silently retype a QWERTZ
 /// user's keyboard as QWERTY.
 enum class KeyboardLayoutKind : uint8_t { Qwerty = 0, Azerty = 1, Qwertz = 2 };
-constexpr uint8_t kNumKeyboardLayoutKinds = 3;
+inline constexpr uint8_t kNumKeyboardLayoutKinds = 3;
 
 /// @brief Per-scene state the text keyboard keeps between frames.
 struct TextKeyboardState {
@@ -44,24 +42,24 @@ struct TextKeyboardState {
 ///        that. The press itself deletes one character, so a hold is one deletion, a pause of
 ///        `kBackspaceRepeatDelayMs`, then one every `kBackspaceRepeatMs`.
 /// @{
-constexpr uint32_t kBackspaceRepeatDelayMs = 500;
-constexpr uint32_t kBackspaceRepeatMs = 80;
+inline constexpr uint32_t kBackspaceRepeatDelayMs = 500;
+inline constexpr uint32_t kBackspaceRepeatMs = 80;
 /// @}
 
 /// @brief Default home row for the text keyboard; it occupies rows `home_row - 2` through
 ///        `home_row + 2`.
-constexpr int32_t kTextKeyboardHomeRow = 3;
+inline constexpr int32_t kTextKeyboardHomeRow = 3;
 
 /// @brief Number of columns the keyboard owns (the main pad area; the sidebar is left untouched).
-constexpr int32_t kTextKeyboardCols = 16;
+inline constexpr int32_t kTextKeyboardCols = 16;
 
 /// @brief Character codes `text_keyboard_char_at` returns for the backspace and enter pads.
 ///
 /// These two action pads are dispatched by coordinate rather than through the character table.
 /// ASCII backspace and carriage return are used because neither can collide with a table entry
 /// (the table holds only `0`, `' '`, digits, `A`-`Z` and `- ' , .`).
-constexpr char kTextKeyboardBackspace = '\b';
-constexpr char kTextKeyboardEnter = '\r';
+inline constexpr char kTextKeyboardBackspace = '\b';
+inline constexpr char kTextKeyboardEnter = '\r';
 
 /// @brief The character pad (@p x, @p y) types, or 0 for a pad that types nothing.
 ///
@@ -171,8 +169,8 @@ core::Response text_keyboard(GridFrame& f, TextKeyboardState& state, KeyboardLay
 ///
 /// Spelled out here as literals because `ui/widgets/grid` must not include `gui/` -- that is the entire
 /// point of these two adapters.
-constexpr int32_t kLegacyImageRows = 8;
-constexpr int32_t kLegacyImageCols = 18;
+inline constexpr int32_t kLegacyImageRows = 8;
+inline constexpr int32_t kLegacyImageCols = 18;
 using LegacyImage = gfx::Color[kLegacyImageRows][kLegacyImageCols];
 
 /// @brief Copy the whole scratch image into the frame, clipped to `f.bounds()`.

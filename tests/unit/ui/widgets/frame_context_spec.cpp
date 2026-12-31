@@ -1,7 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
@@ -31,6 +29,8 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 using deluge::ui::gfx::Color;
 

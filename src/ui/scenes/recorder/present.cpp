@@ -9,10 +9,10 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
-#include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/threshold_meter.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.shortcut_blink;
 
 namespace deluge::ui::scenes::recorder {
 

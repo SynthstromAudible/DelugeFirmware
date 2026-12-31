@@ -29,5 +29,6 @@ deps = [
     "note_devices_arp",
     "serialization",
     "widgets_core",
+    "widgets_grid",
 ]
 link_whole = ["scenes"]

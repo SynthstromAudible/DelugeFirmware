@@ -1,14 +1,12 @@
-#pragma once
-
+export module deluge.ui.widgets.grid.frame;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.repaint_gate;
 import deluge.ui.widgets.core.response;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// The most pad events one frame will translate for `local_events()`. The Deluge reports at most
 /// a handful of pad transitions per tick; 32 is well past that. Events past the 32nd that fall
@@ -18,7 +16,7 @@ namespace deluge::ui::widgets::grid {
 ///       `local_events()`: `GridFrame` is 176 bytes, of which 128 are this, and `region()`
 ///       zero-initialises it for each nested child. That is the price of keeping `GridFrame` an
 ///       aggregate with no heap and no caller-supplied scratch.
-constexpr uint8_t kMaxLocalEvents = 32;
+inline constexpr uint8_t kMaxLocalEvents = 32;
 
 /// @brief The colour a pad flash takes: legacy's `PadLEDs::flashMainPad` (`origin/main:src/deluge/hid/led/pad_leds.h`)
 ///        colour codes, which the control surface's PIC plays from its own palette.
@@ -55,7 +53,7 @@ struct PadFlashList {
 	/// @brief Append @p flash.
 	/// @param flash The flash to record.
 	/// @return False, and the flash dropped, when the list is full.
-	bool push(PadFlash flash) {
+	constexpr bool push(PadFlash flash) {
 		if (count >= kMaxPadFlashes) {
 			return false;
 		}
@@ -63,9 +61,9 @@ struct PadFlashList {
 		return true;
 	}
 	/// @return The recorded flashes, oldest first.
-	std::span<const PadFlash> flashes() const { return {items.data(), count}; }
+	[[nodiscard]] constexpr std::span<const PadFlash> flashes() const { return {items.data(), count}; }
 	/// @brief Forget every recorded flash.
-	void clear() { count = 0; }
+	constexpr void clear() { count = 0; }
 };
 
 /// What a covered frame reports for `held_pads()`: nothing held.
@@ -132,7 +130,7 @@ struct GridFrame : core::FrameInput {
 	/// @brief The gate that repaints the grid alone: the surface's own where the shell gave one,
 	///        else the context's (which may repaint every surface).
 	/// @return The gate.
-	core::RepaintGate& grid_gate() const { return surface_gate != nullptr ? *surface_gate : ctx.gate; }
+	constexpr core::RepaintGate& grid_gate() const { return surface_gate != nullptr ? *surface_gate : ctx.gate; }
 
 	/// @name Accessors
 	/// @{
@@ -142,7 +140,7 @@ struct GridFrame : core::FrameInput {
 	///
 	/// `visible()` is the part of it that can be painted.
 	/// @return The requested extent, in this frame's local coordinates.
-	gfx::grid::Rect bounds() const { return {0, 0, rect.w, rect.h}; }
+	constexpr gfx::grid::Rect bounds() const { return {.x = 0, .y = 0, .w = rect.w, .h = rect.h}; }
 
 	/// @brief The part of `bounds()` that survives the parent's clip, in the same local
 	///        coordinates.
@@ -154,14 +152,16 @@ struct GridFrame : core::FrameInput {
 	/// @note For an empty result, only the extent is meaningful: the corner is
 	///       `Rect::intersect`'s and may sit outside `bounds()`.
 	/// @return The visible extent, in this frame's local coordinates.
-	gfx::grid::Rect visible() const { return {clip.x - rect.x, clip.y - rect.y, clip.w, clip.h}; }
+	constexpr gfx::grid::Rect visible() const {
+		return {.x = clip.x - rect.x, .y = clip.y - rect.y, .w = clip.w, .h = clip.h};
+	}
 
 	/// @brief Which pads are down right now, in absolute coordinates.
 	///
 	/// Pad input, so never masked -- and absolute, because it is the level behind `pad()`'s
 	/// `held`, which does its own translation.
 	/// @return The live pad-held bitmask, in absolute grid coordinates.
-	const core::PadMask& held_pads() const { return covered ? kNoPadsHeld : ctx.input.held_pads; }
+	constexpr const core::PadMask& held_pads() const { return covered ? kNoPadsHeld : ctx.input.held_pads; }
 
 	/// @}
 	/// @name Pads
@@ -235,7 +235,7 @@ struct GridFrame : core::FrameInput {
 	std::span<const core::PadEvent> local_events() const;
 	/// @brief This tick's pad events, the whole surface's: none for a covered frame.
 	/// @return The events.
-	std::span<const core::PadEvent> pad_events() const {
+	constexpr std::span<const core::PadEvent> pad_events() const {
 		return covered ? std::span<const core::PadEvent>{} : ctx.input.pads;
 	}
 

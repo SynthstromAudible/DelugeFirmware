@@ -35,8 +35,6 @@
 #include "project/midi_command.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -47,6 +45,8 @@ import deluge.ui.widgets.core.blink;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
 
 namespace deluge::ui::scenes::rename {
 
@@ -242,7 +242,7 @@ bool RenameScene::on_enter(const SceneId& id) {
 	kb_ = deluge::ui::widgets::grid::TextKeyboardState{};
 	resp_ = {};
 	// `keyboardChars[util::to_underlying(FlashStorage::keyboardLayout)]` (`QwertyUI::padAction`): the text keyboard's
-	// DEVICE row, whose choices are `KeyboardLayoutKind`'s values (`widgets/grid/keyboard.h`).
+	// DEVICE row, whose choices are `KeyboardLayoutKind`'s values (`widgets/grid/keyboard.cppm`).
 	layout_ = bind::read_device<deluge::ui::widgets::grid::KeyboardLayoutKind>(
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 	// Unarm the blink: the first render arms it against that tick's clock, so the cursor is lit on

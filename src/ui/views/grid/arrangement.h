@@ -1,9 +1,9 @@
 #pragma once
 #include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/instance_row.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.instance_row;
 
 namespace deluge::ui::views::grid {
 

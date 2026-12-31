@@ -29,8 +29,6 @@
 #include "ui/views/grid/note_keyboard.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -40,6 +38,8 @@ import deluge.music.core;
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::keyboard {
 

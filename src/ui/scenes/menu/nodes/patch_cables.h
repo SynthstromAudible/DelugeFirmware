@@ -88,7 +88,6 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_cables.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/values.h"
 
@@ -97,6 +96,7 @@ import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
 import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::menu::nodes {
 

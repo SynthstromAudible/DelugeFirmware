@@ -1,11 +1,9 @@
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.keyboard;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 

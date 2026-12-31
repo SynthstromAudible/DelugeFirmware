@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/sidebar.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.sidebar;
 
 /// @file
 /// @brief A clip view's sidebar: an instrument clip's mute and audition columns, or black for an audio clip, with the

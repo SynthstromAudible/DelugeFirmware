@@ -45,9 +45,6 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 
 #include "project/device_settings.h"
@@ -63,8 +60,6 @@
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/slides.h"
 
 import std.compat;
 
@@ -72,6 +67,11 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::project {
 struct DocClip;

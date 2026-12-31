@@ -52,10 +52,6 @@
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/grid/waveform.h"
 #include "ui/views/oled/browser.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
@@ -71,6 +67,10 @@ import deluge.ui.widgets.core.blink;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.shortcut_blink;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::scenes::browser {
 
@@ -431,7 +431,7 @@ bool BrowserScene::on_enter(const SceneId& id) {
 	first_preview_ = true;
 	spare_blink_from_preview_ = false;
 	// `keyboardChars[util::to_underlying(FlashStorage::keyboardLayout)]` (`QwertyUI`'s `keyboardChars`): the text
-	// keyboard's DEVICE row, whose choices are `KeyboardLayoutKind`'s values (`widgets/grid/keyboard.h`).
+	// keyboard's DEVICE row, whose choices are `KeyboardLayoutKind`'s values (`widgets/grid/keyboard.cppm`).
 	layout_ = bind::read_device<deluge::ui::widgets::grid::KeyboardLayoutKind>(
 	    ctx_.ports.device, project::device_path::kTextKeyboardLayout);
 	cursor_blink_ = deluge::ui::widgets::core::Blink{};

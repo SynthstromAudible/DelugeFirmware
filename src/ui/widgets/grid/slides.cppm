@@ -1,17 +1,15 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/scroll_transition.h"
-#include "ui/widgets/grid/zoom_transition.h"
-
+export module deluge.ui.widgets.grid.slides;
 import std.compat;
-
 import deluge.ui.gfx.grid.tween;
 import deluge.ui.widgets.core.frame_context;
+export import deluge.ui.widgets.grid.frame;
+export import deluge.ui.widgets.grid.scroll_transition;
+export import deluge.ui.widgets.grid.zoom_transition;
 
 /// @file
 /// @brief A view's horizontal scroll and zoom slides over its main pads, from the pads as they last settled.
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief A view's scroll and zoom slides. An input that moved the view asks for one (`ask_scroll`, `ask_zoom`); the
 ///        next frame starts it from the main pads as they last settled (`step`), each frame then paints its step until
@@ -20,23 +18,25 @@ namespace deluge::ui::widgets::grid {
 class Slides {
 public:
 	/// @brief A scroll asked for: +1 @p direction when the view moved right; @p squares the squares it moved (0: all).
-	void ask_scroll(int8_t direction, uint8_t squares = 0) {
+	constexpr void ask_scroll(int8_t direction, uint8_t squares = 0) {
 		pending_ = Pending{.kind = Pending::Kind::Scroll, .direction = direction, .squares = squares};
 	}
 	/// @brief A zoom asked for, between the levels and about the pin square @p params names.
-	void ask_zoom(gfx::grid::ZoomParams params) { pending_ = Pending{.kind = Pending::Kind::Zoom, .zoom = params}; }
+	constexpr void ask_zoom(gfx::grid::ZoomParams params) {
+		pending_ = Pending{.kind = Pending::Kind::Zoom, .zoom = params};
+	}
 	/// @brief Whether a slide is asked for or running.
-	[[nodiscard]] bool running() const {
+	[[nodiscard]] constexpr bool running() const {
 		return pending_.kind != Pending::Kind::None || scroll_.active || zoom_.active;
 	}
 	/// @brief The slide asked for or running ends at once, as its last step would.
-	void finish() {
+	constexpr void finish() {
 		pending_ = Pending{};
 		scroll_.active = false;
 		zoom_.active = false;
 	}
 	/// @brief Nothing settled to slide from: the view opens afresh.
-	void forget() { shown_.reset(); }
+	constexpr void forget() { shown_.reset(); }
 
 	/// @brief The frame's slide: the one asked for started from the pads as they settled, with @p paint drawing the
 	///        new view into its target; then the running slide's step painted over @p main's region of @p f.
@@ -89,7 +89,7 @@ private:
 		uint8_t squares = 0;  ///< Scroll: the squares it moved, 0 for all
 		gfx::grid::ZoomParams zoom{};
 	};
-	[[nodiscard]] static gfx::grid::GridDimensions dims_of(gfx::grid::Rect r) {
+	[[nodiscard]] constexpr static gfx::grid::GridDimensions dims_of(gfx::grid::Rect r) {
 		return {.main_cols = static_cast<uint8_t>(r.w), .sidebar_cols = 0, .rows = static_cast<uint8_t>(r.h)};
 	}
 

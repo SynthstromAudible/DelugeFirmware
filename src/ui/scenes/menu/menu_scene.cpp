@@ -87,8 +87,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
@@ -100,6 +98,8 @@ import deluge.base.text.number_format;
 import deluge.ui.widgets.core.encoder_acceleration;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::menu {
 

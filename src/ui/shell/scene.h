@@ -2,8 +2,6 @@
 #include "base/notify/dirty_set.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -13,6 +11,8 @@ import deluge.ui.gfx.oled.geometry;
 import deluge.base.containers.fixed_vector;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::shell {
 

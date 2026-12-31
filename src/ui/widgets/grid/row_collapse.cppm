@@ -1,16 +1,15 @@
-#pragma once
+module;
 /// @file
 /// @brief An instrument clip's rows sliding to their new pad rows as scale mode is entered or left: legacy's
 ///        `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`, as
 /// `PadLEDs::renderNoteRowExpandOrCollapse` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws it.
 
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.row_collapse;
 import std.compat;
-
 import deluge.ui.gfx.color;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief How long the rows take to reach their places, in ms: legacy's `kNoteRowCollapseSpeed`.
 inline constexpr uint32_t kRowCollapseMs = 150;

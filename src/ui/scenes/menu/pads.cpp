@@ -43,11 +43,11 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::menu {
 

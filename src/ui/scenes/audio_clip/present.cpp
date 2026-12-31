@@ -19,15 +19,15 @@
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/row_colour.h"
-#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
 import deluge.base.text.number_format;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.row_colour;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::scenes::audio_clip {
 

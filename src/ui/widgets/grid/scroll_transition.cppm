@@ -1,16 +1,15 @@
-#pragma once
+module;
 /// @file
 /// @brief A horizontal scroll sliding the main pads one column at a time from what they showed to the new view:
 ///        legacy's `UI_MODE_HORIZONTAL_SCROLL`, as
 /// `PadLEDs::horizontal::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws it.
 
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.scroll_transition;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief How often a running scroll moves one more column, in ms: `UI_MS_PER_REFRESH_SCROLLING` (`board_config.h`).
 inline constexpr uint32_t kScrollStepMs = 7;

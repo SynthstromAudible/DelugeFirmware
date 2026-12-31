@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/instance_row.h"
 
 #include "support/printers/color_printer.h"
 #include <array>
@@ -11,6 +10,7 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.instance_row;
 
 using deluge::ui::gfx::Color;
 

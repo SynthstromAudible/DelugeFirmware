@@ -1,11 +1,9 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.markers;
 import std.compat;
-
 import deluge.ui.gfx.color;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The marker overlay a sample-marker editor paints *on top of* a waveform.
 ///

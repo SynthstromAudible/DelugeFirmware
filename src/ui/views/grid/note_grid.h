@@ -1,12 +1,12 @@
 #pragma once
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/rows.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.rows;
 
 /// @file
 /// @brief An instrument clip's main pads: each pad row's notes or kit row, the accidentals hidden behind an in-scale

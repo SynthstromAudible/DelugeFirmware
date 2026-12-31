@@ -16,8 +16,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -26,6 +24,8 @@ import deluge.base.text.number_format;
 import deluge.ui.l10n.id;
 import deluge.serialization.value;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.shortcut_blink;
 
 namespace deluge::ui::scenes::recorder {
 

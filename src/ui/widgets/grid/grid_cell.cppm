@@ -1,10 +1,8 @@
-#pragma once
-
+export module deluge.ui.widgets.grid.grid_cell;
 import std.compat;
-
 import deluge.ui.gfx.color;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief One clip's pad in the session's grid layout, as its colour rules read it.
 struct GridCell {

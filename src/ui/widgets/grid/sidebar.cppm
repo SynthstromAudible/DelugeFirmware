@@ -1,13 +1,11 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.sidebar;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.response;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief Mirrors legacy `LaunchStyle` as far as the mute square cares: the three arms of its
 ///        launch-style switch. Legacy's other launch styles all land on that switch's `default`,
@@ -50,7 +48,7 @@ struct StatusColours {
 ///
 /// A caller that has the user's settings passes its own `StatusColours`; this is what a Deluge
 /// shows out of the box.
-constexpr StatusColours kDefaultStatusColours{
+inline constexpr StatusColours kDefaultStatusColours{
     .active = gfx::colors::enabled, // GREEN
     .stopped = gfx::colors::red,    // RED
     .solo = gfx::colors::blue,      // BLUE

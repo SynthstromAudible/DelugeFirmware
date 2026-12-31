@@ -1,5 +1,4 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 #include "unit/ui/gfx/support/grid_state.h"
 #include "unit/ui/gfx/support/pbm.h"
@@ -13,6 +12,7 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.repaint_gate;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::test {
 

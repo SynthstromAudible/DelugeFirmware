@@ -6,13 +6,13 @@
 #include "libdeluge/signals.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/frame.h"
 
 #include <cstddef>
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::shell {
 

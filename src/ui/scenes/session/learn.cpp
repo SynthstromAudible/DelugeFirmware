@@ -11,8 +11,8 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/grid/mode_column.h"
 import std.compat;
+import deluge.ui.widgets.grid.mode_column;
 
 namespace deluge::ui::scenes::session {
 

@@ -1,13 +1,12 @@
-#pragma once
-
+module;
 /// @file
 /// @brief A grid row's colour, from the colour index the row names.
 
+export module deluge.ui.widgets.grid.row_colour;
 import std.compat;
-
 import deluge.ui.gfx.color;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The hue a row's colour index names: `index * -8 / 3`, truncating toward zero as C++ division does.
 ///

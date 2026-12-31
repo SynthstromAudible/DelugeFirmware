@@ -82,7 +82,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -112,6 +111,7 @@ import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.frame;
 
 using deluge::ui::gfx::Color;
 

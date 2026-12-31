@@ -1,12 +1,10 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/rows.h"
-
+export module deluge.ui.widgets.grid.accidental_rows;
 import std.compat;
-
 import deluge.ui.gfx.color;
+export import deluge.ui.widgets.grid.frame;
+export import deluge.ui.widgets.grid.rows;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief An out-of-scale note's colour on the in-scale row it hangs off: the row's colour averaged with its own grey
 ///        (the channels' mean) and taken to three quarters.

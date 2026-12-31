@@ -92,7 +92,6 @@
 #include "support/record_state.h"
 #include "support/song_fixture.h"
 #include "support/torn_down_take.h"
-#include "ui/widgets/grid/waveform.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "board_layout.hpp"
@@ -134,6 +133,7 @@ import deluge.ui.gfx.color;
 import deluge.dsp.core;
 import deluge.serialization.version;
 import deluge.serialization.version;
+import deluge.ui.widgets.grid.waveform;
 
 using deluge::ui::gfx::Color;
 

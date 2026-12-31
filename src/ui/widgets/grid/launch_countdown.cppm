@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.grid.launch_countdown;
 import std.compat;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The top row's column the launch countdown's playhead lights: the last sixteen sixteenth notes before a
 ///        launch count down the row from its left, none earlier, later or with the community setting off.

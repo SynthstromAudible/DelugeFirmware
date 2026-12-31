@@ -20,10 +20,9 @@
 #include <cstdint>
 #include <string>
 
-#include "ui/widgets/grid/keyboard.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.grid.keyboard;
 
 namespace {
 

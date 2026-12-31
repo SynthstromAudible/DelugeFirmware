@@ -10,8 +10,6 @@
 #include "ui/shell/shell.h"
 
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <array>
@@ -32,6 +30,8 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
@@ -504,7 +504,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		// `GreyoutMask::cols` is counted right-to-left -- bit `n` selects column `width - 1 - n`
-		// (`ui/widgets/grid/effects.h`, from `prepareColour`'s `kDisplayWidth + kSideBarWidth - 1 - x`) --
+		// (`ui/widgets/grid/effects.cppm`, from `prepareColour`'s `kDisplayWidth + kSideBarWidth - 1 - x`) --
 		// so column 0 of an 18-wide grid is bit 17, not bit 0.
 		r.overlay.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 1u << 17, .rows = 0};
 		r.shell.init({kBase, 0});

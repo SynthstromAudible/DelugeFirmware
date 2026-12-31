@@ -1,13 +1,11 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.rows;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.response;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// The widest row `row()` / `clip_row()` will paint in one call, and the size of `clip_row`'s
 /// scratch buffers. Sized to `ui::gfx::grid::kMaxGridCols` -- the widest grid the gfx layer supports at
@@ -16,7 +14,7 @@ namespace deluge::ui::widgets::grid {
 /// it in the implementation is belt-and-braces against a future wider `PadGrid`, not a live limit.
 /// A Deluge row is 18 pads wide (16 main + 2 sidebar, one coordinate space -- see ui/widgets/grid/frame.h),
 /// so the buffers cost 128 bytes of stack for a frame that uses 18 of them.
-constexpr uint8_t kMaxRowCells = gfx::grid::kMaxGridCols;
+inline constexpr uint8_t kMaxRowCells = gfx::grid::kMaxGridCols;
 
 /// @brief Paint one row of already-decided colours, hit-testing each pad in the same pass.
 ///
@@ -156,7 +154,7 @@ struct ClipRowData {
 /// component handles the overlay across a whole grid, and `ClipRowData::playhead_col` is the
 /// one-row shorthand for the same pixel. The muted and recording variants belong to
 /// `tick_squares`, which knows the per-row mute/record state; this call has only a column.
-constexpr gfx::Color kPlayheadColour = gfx::Color{.r = 130, .g = 120, .b = 130};
+inline constexpr gfx::Color kPlayheadColour = gfx::Color{.r = 130, .g = 120, .b = 130};
 
 /// @brief Paint one note row: legacy `NoteRow::renderRow`'s colour rules over a caller-windowed
 ///        `ClipRowData`.

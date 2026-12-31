@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/section_pad.h"
-#include "ui/widgets/grid/sidebar.h"
 
 import std;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.section_pad;
+import deluge.ui.widgets.grid.sidebar;
 
 namespace deluge::ui::views::grid {
 

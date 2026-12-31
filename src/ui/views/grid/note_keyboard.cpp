@@ -1,6 +1,6 @@
 #include "ui/views/grid/note_keyboard.h"
-#include "ui/widgets/grid/frame.h"
 import std.compat;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::views::grid {
 

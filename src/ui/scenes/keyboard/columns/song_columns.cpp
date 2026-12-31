@@ -10,12 +10,12 @@
 #include "ui/scenes/keyboard/notes.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/macro_cell.h"
-#include "ui/widgets/grid/columns.h"
 
 import std.compat;
 
 import deluge.music.core;
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ui::scenes::keyboard {
 

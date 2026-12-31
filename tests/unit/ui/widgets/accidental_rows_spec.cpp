@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/grid/accidental_rows.h"
-#include "ui/widgets/grid/rows.h"
 
 #include "support/printers/color_printer.h"
 #include <algorithm>
@@ -14,6 +12,8 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.accidental_rows;
+import deluge.ui.widgets.grid.rows;
 
 using deluge::ui::gfx::Color;
 

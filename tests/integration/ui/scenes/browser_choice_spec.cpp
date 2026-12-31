@@ -81,7 +81,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include "app/guest.h"
 #include "model/instrument/midi_instrument.h"
@@ -138,6 +137,7 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.l10n;
+import deluge.ui.widgets.grid.keyboard;
 
 using deluge::ui::gfx::Color;
 

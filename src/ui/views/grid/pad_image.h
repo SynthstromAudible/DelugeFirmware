@@ -1,7 +1,7 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.frame;
 
 /// @file
 /// @brief A snapshot of the main pads, painted back as it was taken.

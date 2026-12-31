@@ -20,8 +20,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <array>
@@ -37,6 +35,8 @@ import deluge.midi.protocol;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 namespace guest_rig {
 

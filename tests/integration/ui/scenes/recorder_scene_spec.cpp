@@ -67,8 +67,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/threshold_meter.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
@@ -142,6 +140,8 @@
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.shortcut_blink;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

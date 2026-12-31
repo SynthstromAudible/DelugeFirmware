@@ -1,10 +1,10 @@
 #pragma once
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
 
 /// @file
 /// @brief A clip's playhead on the pads: each row's tick square, painted or flashed as the flash cursor says.

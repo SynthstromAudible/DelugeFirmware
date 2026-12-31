@@ -4,14 +4,14 @@
 ///        clip port says of the clip and what the note-edit session holds.
 
 #include "ui/scenes/bind/ports/clip_facts.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/clip_sidebar.h"
-#include "ui/widgets/grid/sidebar.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.sidebar;
 
 namespace deluge::ui::scenes::services {
 

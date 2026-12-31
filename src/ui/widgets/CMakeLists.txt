@@ -91,6 +91,35 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/waveform_collapse.cpp
   grid/zoom_transition.cpp
 )
+target_sources(deluge_ui_widgets_grid PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    grid/accidental_rows.cppm
+    grid/columns.cppm
+    grid/effects.cppm
+    grid/favourites.cppm
+    grid/frame.cppm
+    grid/grid_cell.cppm
+    grid/instance_row.cppm
+    grid/keyboard.cppm
+    grid/launch_countdown.cppm
+    grid/markers.cppm
+    grid/mode_column.cppm
+    grid/param_shortcut_overview.cppm
+    grid/row_blink.cppm
+    grid/row_collapse.cppm
+    grid/row_colour.cppm
+    grid/rows.cppm
+    grid/scroll_transition.cppm
+    grid/section_pad.cppm
+    grid/selection_pulse.cppm
+    grid/shortcut_blink.cppm
+    grid/sidebar.cppm
+    grid/slides.cppm
+    grid/vertical_transition.cppm
+    grid/waveform.cppm
+    grid/waveform_collapse.cppm
+    grid/zoom_transition.cppm
+)
+target_compile_features(deluge_ui_widgets_grid PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_widgets_grid PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_grid PUBLIC deluge_ui_widgets_core deluge_ui_gfx_grid)

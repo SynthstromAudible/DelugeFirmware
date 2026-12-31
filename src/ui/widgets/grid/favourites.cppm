@@ -1,10 +1,8 @@
-#pragma once
-
+export module deluge.ui.widgets.grid.favourites;
 import std.compat;
-
 import deluge.ui.gfx.color;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief How many favourites a bank holds, and how many banks there are: one per main column.
 inline constexpr size_t kFavourites = 16;

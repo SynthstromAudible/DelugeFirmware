@@ -18,10 +18,10 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include <cstdint>
 #include <string_view>
+import deluge.ui.widgets.grid.keyboard;
 
 namespace deluge::ui::scenes::spec {
 

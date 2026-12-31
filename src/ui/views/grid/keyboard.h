@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
 
 import std.compat;
 import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
 
 /// @file
 /// @brief The on-pad text keyboard, drawn or only listening.

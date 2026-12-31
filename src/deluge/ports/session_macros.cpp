@@ -11,7 +11,6 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/services/macro_cell.h"
-#include "ui/widgets/grid/columns.h"
 
 #include "definitions_cxx.hpp"
 #include "project/arrangement.h"
@@ -21,6 +20,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.columns;
 
 using deluge::ui::gfx::Color;
 

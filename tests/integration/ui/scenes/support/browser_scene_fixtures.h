@@ -23,7 +23,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include "base/notify/dirty_set.h"
 #include "model/sample/last_file_path_loaded.h"
@@ -45,6 +44,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+import deluge.ui.widgets.grid.keyboard;
 
 namespace deluge::ui::scenes::spec::browser_fx {
 

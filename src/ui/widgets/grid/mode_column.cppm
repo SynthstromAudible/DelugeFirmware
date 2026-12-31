@@ -1,9 +1,8 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.mode_column;
 import std.compat;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The grid layout's mode a pad of its mode column selects.
 enum class GridMode : uint8_t { Edit, Launch, Macros };

@@ -64,7 +64,6 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/shell/gesture.h"
-#include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -85,6 +84,7 @@ import deluge.instruments.classic.patch;
 #include "project/param_automation.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ports::automation {
 

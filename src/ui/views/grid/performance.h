@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
 
 import std;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
 
 /// @file
 /// @brief The performance view's main pads: each of the sixteen FX columns' eight pads in the colour the scene's

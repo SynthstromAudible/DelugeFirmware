@@ -19,7 +19,6 @@
 #include "ui/views/oled/slicer_count.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/grid/columns.h"
 
 #include "fake_slice_ops.h"
 #include "fakes.h"
@@ -40,6 +39,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.columns;
 
 using deluge::ui::gfx::Color;
 

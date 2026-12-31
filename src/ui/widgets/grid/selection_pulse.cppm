@@ -1,10 +1,8 @@
-#pragma once
-
+export module deluge.ui.widgets.grid.selection_pulse;
 import std.compat;
-
 import deluge.ui.gfx.color;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The grid's selected-clip pulse at @p progress: the clip's colour, dimmed (more for a red track), blended
 ///        toward the track's blur colour.

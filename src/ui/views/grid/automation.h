@@ -11,14 +11,14 @@
 
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/param_shortcut_overview.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.param_shortcut_overview;
 
 namespace deluge::ui::views::grid {
 

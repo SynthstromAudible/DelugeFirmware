@@ -1,10 +1,6 @@
 #include "ui/views/grid/audio_clip.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/scroll_slide.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/scroll_transition.h"
-#include "ui/widgets/grid/sidebar.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -18,6 +14,10 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.scroll_transition;
+import deluge.ui.widgets.grid.sidebar;
 
 using deluge::ui::gfx::Color;
 

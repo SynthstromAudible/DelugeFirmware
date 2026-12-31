@@ -1,12 +1,10 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.columns;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The five column components: the VU meter, the macro column, the velocity and automation
 ///        bars, and the tick-square (playhead) overlay.
@@ -37,7 +35,7 @@ namespace deluge::ui::widgets::grid {
 /// @brief Number of rows the VU meter (and the velocity/automation bars) are drawn against.
 ///
 /// Legacy's `kDisplayHeight` (definitions.h); indexes every lookup table below.
-constexpr int32_t kColumnRows = 8;
+inline constexpr int32_t kColumnRows = 8;
 
 /// @brief Minimum dBFS each row of the VU meter stands for.
 ///
@@ -55,7 +53,7 @@ inline constexpr std::array<float, kColumnRows> kVuDbfsForRow{-30.8f, -26.4f, -2
 ///
 /// `maxYDisplay` starts at 255 and stays there when the level is below the bottom row's threshold
 /// (view.cpp), also tested by the caller.
-constexpr int32_t kVuSilent = 255;
+inline constexpr int32_t kVuSilent = 255;
 
 /// @brief The topmost row the VU meter lights for a given level, or kVuSilent if none.
 ///
@@ -80,9 +78,9 @@ int32_t vu_max_row(float level);
 ///
 /// From `View::renderVUMeter`'s comments and assignments (main's gui/views/view.cpp): rows 0-4
 /// green, rows 5-6 orange, row 7 (clipping) red.
-constexpr gfx::Color kVuGreen = gfx::colors::green;
-constexpr gfx::Color kVuOrange = gfx::colors::orange;
-constexpr gfx::Color kVuRed = gfx::colors::red;
+inline constexpr gfx::Color kVuGreen = gfx::colors::green;
+inline constexpr gfx::Color kVuOrange = gfx::colors::orange;
+inline constexpr gfx::Color kVuRed = gfx::colors::red;
 
 /// @brief The colour of VU row @p y.
 ///
@@ -463,7 +461,7 @@ enum class TickColour : uint8_t {
 };
 
 /// @brief Legacy's "no tick square in this row" sentinel: `squares[y] == 255` (hid/led/pad_leds.cpp).
-constexpr uint8_t kNoTickSquare = 255;
+inline constexpr uint8_t kNoTickSquare = 255;
 
 /// @brief One row's tick square.
 struct TickSquare {

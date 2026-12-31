@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.effects;
 import std.compat;
 import deluge.ui.widgets.core.state;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The two grid-wide effects: the greyout overlay and the tap/hold gesture helper.
 ///

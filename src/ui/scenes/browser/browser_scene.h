@@ -77,11 +77,6 @@
 #include "ui/views/oled/browser.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/slides.h"
-#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
@@ -94,6 +89,11 @@ import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.response;
 import deluge.ui.widgets.core.state;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.slides;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::scenes::browser {
 

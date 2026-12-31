@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 /// @file
 /// @brief The shortcut blink's plan, counter and flash: which pads blink, when each step falls, and the flash a step
 ///        plays.
@@ -8,11 +7,11 @@
 /// control surface plays by itself (`GridFrame::flash`); it paints no pixel. What blinks for a menu node is the
 /// menu's (`scenes/menu/shortcut_blink.h`); the plan and its playing sit here so any scene can blink a pad.
 
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.shortcut_blink;
 import std.compat;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief The source pads' rows: the menu's shortcut grid rows (`menu::kShortcutRows`).
 inline constexpr int32_t kBlinkSourceRows = 8;

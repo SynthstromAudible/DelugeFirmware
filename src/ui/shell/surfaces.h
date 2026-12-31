@@ -1,7 +1,6 @@
 #pragma once
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
@@ -10,6 +9,7 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.repaint_gate;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::shell {
 

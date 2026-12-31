@@ -38,7 +38,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "io/midi/mapping_index.h"
@@ -116,6 +115,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.grid.frame;
 
 using namespace deluge::ui::test::automation_steps;
 

@@ -26,13 +26,13 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/grid/effects.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.effects;
 
 namespace deluge::ui::scenes::arranger {
 

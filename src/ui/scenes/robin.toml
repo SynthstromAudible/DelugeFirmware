@@ -27,5 +27,6 @@ deps = [
     "host_params",
     "serialization",
     "widgets_core",
+    "widgets_grid",
 ]
 private_deps = ["neon"]

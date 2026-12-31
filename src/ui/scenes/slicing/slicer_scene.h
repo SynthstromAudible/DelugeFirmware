@@ -119,8 +119,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 
 #include "ui/scenes/services/peak_retry.h"
@@ -133,6 +131,8 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::scenes::slicing {
 

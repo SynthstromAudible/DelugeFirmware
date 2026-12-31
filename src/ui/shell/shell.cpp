@@ -13,8 +13,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -25,6 +23,8 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::shell {
 
@@ -34,8 +34,8 @@ using base::notify::Dirty;
 
 /// @brief Legacy's full greyout strength, as `ui::widgets::grid::greyout`'s `amount` argument.
 ///
-/// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.h`: "Legacy's `greyProportion`, the
-/// argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
+/// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.cppm`: "Legacy's `greyProportion`,
+/// the argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
 /// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000`
 /// (`origin/main:src/deluge/hid/led/pad_leds.cpp`). Every place that greys a whole view outright asks for the full
 /// amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s instant
@@ -1281,7 +1281,7 @@ void Shell::render_grid(uint32_t now_ms) {
 
 	// The greyout, at full strength or part way through its fade: last, and once, since
 	// `ui::widgets::grid::greyout` mutates the grid rather than tinting on the way out, so anything painted after it
-	// would escape the tint (`ui/widgets/grid/effects.h`'s warning). `InputMask::none()`: an effect pass paints, it
+	// would escape the tint (`ui/widgets/grid/effects.cppm`'s warning). `InputMask::none()`: an effect pass paints, it
 	// does not consume input.
 	if (const std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> grey = greyout_drawn(now_ms)) {
 		ui::widgets::grid::GridFrame frame =

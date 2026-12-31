@@ -3,7 +3,6 @@
 ///        chose, the sidebar left alone.
 
 #include "ui/views/grid/performance.h"
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/color_printer.h"
@@ -13,6 +12,7 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.frame;
 
 using deluge::ui::gfx::Color;
 

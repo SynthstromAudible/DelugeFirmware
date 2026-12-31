@@ -13,15 +13,15 @@
 #include "ui/views/oled/marker.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/markers.h"
-#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.markers;
+import deluge.ui.widgets.grid.waveform;
 
 namespace deluge::ui::scenes::marker {
 

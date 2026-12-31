@@ -41,7 +41,6 @@
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/keyboard.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -89,6 +88,7 @@ import deluge.serialization.value;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.metrics;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.keyboard;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

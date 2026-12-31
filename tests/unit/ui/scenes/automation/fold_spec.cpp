@@ -2,7 +2,6 @@
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
-#include "ui/widgets/grid/row_colour.h"
 
 #include <array>
 #include <cstddef>
@@ -15,6 +14,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.row_colour;
 
 using deluge::ui::gfx::Color;
 

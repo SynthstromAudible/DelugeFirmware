@@ -97,10 +97,6 @@
 #include "ui/views/oled/marker.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/grid/zoom_transition.h"
 
 #include "project/device_settings.h"
 #include "ui/widgets/oled/frame.h"
@@ -111,6 +107,10 @@ import deluge.ui.l10n.id;
 import deluge.ui.gfx.grid.tween;
 import deluge.instruments.classic.state;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.widgets.grid.zoom_transition;
 
 namespace deluge::instruments::classic {
 struct SoundState;

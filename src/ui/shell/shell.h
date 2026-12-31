@@ -14,7 +14,6 @@
 #include "ui/shell/screensaver.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/effects.h"
 
 import std.compat;
 
@@ -24,6 +23,7 @@ import deluge.ui.widgets.core.frame_context;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.effects;
 
 namespace deluge::ui::shell {
 

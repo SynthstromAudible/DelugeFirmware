@@ -319,10 +319,10 @@ src/ui/widgets/core/input.cppm	modernize-avoid-c-arrays	2
 src/ui/widgets/core/led_frame.cppm	modernize-avoid-c-arrays	5
 src/ui/widgets/core/text_wrap.cppm	modernize-avoid-c-arrays	2
 src/ui/widgets/grid/columns.cpp	readability-identifier-naming	3
-src/ui/widgets/grid/frame.h	modernize-avoid-c-arrays	1
+src/ui/widgets/grid/frame.cppm	modernize-avoid-c-arrays	1
 src/ui/widgets/grid/keyboard.cpp	modernize-avoid-c-arrays	1
 src/ui/widgets/grid/keyboard.cpp	readability-identifier-naming	1
-src/ui/widgets/grid/keyboard.h	modernize-avoid-c-arrays	1
+src/ui/widgets/grid/keyboard.cppm	modernize-avoid-c-arrays	1
 src/ui/widgets/oled/column_drawings.cpp	modernize-avoid-c-arrays	2
 src/ui/widgets/oled/column_drawings.cpp	readability-identifier-naming	19
 src/ui/widgets/oled/column_drawings.h	house-enumerator-case	4

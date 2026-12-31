@@ -1,14 +1,14 @@
-#pragma once
+module;
 /// @file
 /// @brief An audio clip's waveform collapsing into (or expanding out of) its session row, and exploding out of (or
 ///        imploding into) its arranger or grid pad.
 
+export module deluge.ui.widgets.grid.waveform_collapse;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief One waveform column's bar, as the clip view draws it: its ends and its brightness when one row tall.
 struct WaveformBar {

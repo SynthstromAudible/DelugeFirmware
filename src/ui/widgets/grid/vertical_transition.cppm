@@ -1,17 +1,15 @@
-#pragma once
-
+module;
 /// @file
 /// @brief A vertical scroll sliding the whole pad grid one row at a time from what it showed to the new view: legacy's
 ///        `UI_MODE_VERTICAL_SCROLL`, as `PadLEDs::vertical::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`)
 /// draws it (the song browser's way in and out).
 
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.vertical_transition;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief How often a running vertical scroll moves one more row, in ms: the song browser's timer,
 ///        `UI_MS_PER_REFRESH_SCROLLING * 4`.

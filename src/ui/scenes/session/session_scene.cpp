@@ -14,8 +14,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/mode_column.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -32,6 +30,8 @@ import std.compat;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.mode_column;
 
 namespace deluge::ui::scenes::session {
 

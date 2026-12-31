@@ -2,9 +2,9 @@
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/frame.h"
 import std.compat;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::shell {
 

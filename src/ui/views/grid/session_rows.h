@@ -1,10 +1,10 @@
 #pragma once
 #include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/grid/frame.h"
 
 import std;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::views::grid {
 

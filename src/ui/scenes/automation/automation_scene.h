@@ -42,9 +42,6 @@
 #include "ui/views/grid/automation.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -55,6 +52,9 @@ import deluge.base.numeric.int_limits;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.slides;
 
 namespace deluge::project {
 class Song;

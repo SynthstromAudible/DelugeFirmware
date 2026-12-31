@@ -28,9 +28,9 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/shell/gesture.h"
-#include "ui/widgets/grid/sidebar.h"
 
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.sidebar;
 
 namespace deluge::ports {
 namespace {

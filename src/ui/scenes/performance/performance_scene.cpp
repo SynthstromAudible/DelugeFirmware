@@ -16,9 +16,6 @@
 #include "ui/views/oled/performance.h"
 #include "ui/views/oled/session_main.h"
 
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
@@ -28,6 +25,9 @@ import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.effects;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::performance {
 

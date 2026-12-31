@@ -1,10 +1,10 @@
 #include "ui/views/grid/row_composite.h"
 
-#include "ui/widgets/grid/rows.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.grid.rows;
 
 namespace deluge::ui::views::grid {
 

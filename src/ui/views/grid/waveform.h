@@ -1,10 +1,10 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.waveform;
 
 /// @file
 /// @brief A sample's full-height waveform on the main pads, one bar per column.

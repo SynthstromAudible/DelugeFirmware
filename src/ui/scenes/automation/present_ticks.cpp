@@ -22,12 +22,12 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/automation.h"
 #include "ui/views/grid/playhead.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::scenes::automation {
 

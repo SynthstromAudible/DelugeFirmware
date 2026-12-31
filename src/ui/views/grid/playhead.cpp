@@ -1,7 +1,7 @@
 #include "ui/views/grid/playhead.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/frame.h"
 import std.compat;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::views::grid {
 

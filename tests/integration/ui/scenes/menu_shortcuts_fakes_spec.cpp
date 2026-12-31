@@ -34,12 +34,11 @@
 #include <string>
 #include <utility>
 
-#include "ui/widgets/grid/shortcut_blink.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.grid.shortcut_blink;
 
 using namespace deluge::ui::scenes;
 using deluge::instruments::classic::patch::PatchSource;

@@ -1,12 +1,10 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.waveform;
 import std.compat;
-
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.peaks;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief Waveform-on-pads rendering.
 ///
@@ -28,7 +26,7 @@ namespace deluge::ui::widgets::grid {
 /// per-column brightness values exactly: clamping the span to 0..255 at the model boundary would
 /// move the quantised output colour at some channel values (the colour formula's `& ~15` step
 /// means a one-count difference in brightness is usually invisible but not always).
-constexpr int32_t kWaveformMaxBrightness = 256;
+inline constexpr int32_t kWaveformMaxBrightness = 256;
 
 /// @brief The colour to paint for one single-row column at @p brightness over base colour @p base.
 ///
@@ -82,8 +80,8 @@ using core::PeakCol;
 ///
 /// Named as constants because `waveform_full` takes the brightness as an argument (the collapse
 /// animation interpolates it) rather than deriving it from whether a colour is supplied.
-constexpr int32_t kWaveformBarBrightnessColoured = 256;
-constexpr int32_t kWaveformBarBrightnessMono = 128;
+inline constexpr int32_t kWaveformBarBrightnessColoured = 256;
+inline constexpr int32_t kWaveformBarBrightnessMono = 128;
 
 /// @brief The pads one column's vertical bar lights, from @p min24 to @p max24.
 ///

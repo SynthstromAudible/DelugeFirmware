@@ -1,7 +1,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
-#include "ui/widgets/grid/effects.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <algorithm>
@@ -16,6 +15,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.effects;
 using namespace deluge::ui::shell;
 
 namespace {

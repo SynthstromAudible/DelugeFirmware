@@ -1,6 +1,6 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/zoom_transition.h"
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.zoom_transition;
 
 /// @file
 /// @brief A horizontal zoom's slide over the main pads.

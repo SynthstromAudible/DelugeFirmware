@@ -1,9 +1,7 @@
-#include "ui/widgets/grid/markers.h"
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.markers;
 import std.compat;
-
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::widgets::grid {
 

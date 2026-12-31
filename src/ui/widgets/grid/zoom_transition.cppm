@@ -1,11 +1,9 @@
-#pragma once
-#include "ui/widgets/grid/frame.h"
-
+export module deluge.ui.widgets.grid.zoom_transition;
 import std.compat;
-
 import deluge.ui.gfx.grid.tween;
+export import deluge.ui.widgets.grid.frame;
 
-namespace deluge::ui::widgets::grid {
+export namespace deluge::ui::widgets::grid {
 
 /// @brief How long a horizontal zoom slides, in ms: legacy's `kZoomSpeed` (`definitions_cxx.hpp`), which
 ///        `PadLEDs::recordTransitionBegin` (`origin/main:src/deluge/hid/led/pad_leds.h`) scales to audio samples.

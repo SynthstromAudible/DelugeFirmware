@@ -43,9 +43,9 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
-#include "ui/widgets/grid/columns.h"
 
 import std.compat;
+import deluge.ui.widgets.grid.columns;
 
 namespace deluge::ui::scenes::automation {
 

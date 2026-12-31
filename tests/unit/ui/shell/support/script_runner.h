@@ -15,7 +15,6 @@
 
 #include "support/golden_update.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -42,6 +41,7 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
 import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.grid.frame;
 
 /// Level 2 of the UI test harness: drive the real `Shell` over `FakeSurfaceSet` from a
 /// UI script, write `.pbm`/`.state` snapshots, and diff them against the recorded goldens.

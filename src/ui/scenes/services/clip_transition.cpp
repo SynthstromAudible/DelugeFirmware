@@ -13,8 +13,6 @@
 #include "ui/shell/surfaces.h"
 #include "ui/views/grid/note_keyboard.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/grid/row_colour.h"
-#include "ui/widgets/grid/waveform_collapse.h"
 
 import std.compat;
 
@@ -22,6 +20,8 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.clip_transition;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
+import deluge.ui.widgets.grid.row_colour;
+import deluge.ui.widgets.grid.waveform_collapse;
 
 namespace deluge::ui::scenes::services {
 

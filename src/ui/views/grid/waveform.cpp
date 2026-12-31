@@ -1,10 +1,11 @@
 #include "ui/views/grid/waveform.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.waveform;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::ui::views::grid {
 

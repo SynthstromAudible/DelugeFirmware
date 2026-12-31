@@ -51,7 +51,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/columns.h"
 
 #include "model/sample/sample.h"
 #include "storage/cluster/cluster.h"
@@ -93,6 +92,7 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.containers.fixed_vector;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.columns;
 
 using deluge::ui::gfx::Color;
 

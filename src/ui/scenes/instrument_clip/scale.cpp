@@ -29,10 +29,10 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/grid/row_collapse.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.ui.widgets.grid.row_collapse;
 
 namespace deluge::ui::scenes::instrument_clip {
 

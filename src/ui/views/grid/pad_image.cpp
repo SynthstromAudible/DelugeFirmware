@@ -1,9 +1,9 @@
 #include "ui/views/grid/pad_image.h"
-#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.grid.frame;
 
 namespace deluge::ui::views::grid {
 

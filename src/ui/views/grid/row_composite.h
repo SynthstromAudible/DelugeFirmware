@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/grid/rows.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.grid.rows;
 
 /// @file
 /// @brief A clip's note rows composited into one pad row: how the session's rows and the clip screen's rows just off

@@ -2,4 +2,4 @@
 only = ["native", "mac"]
 sources = ["**/*_spec.cpp"]
 shared_names = ["keyboard_spec"]
-deps = ["app_for_specs", "views_oled", "gfx_grid", "gfx_oled", "widgets_core"]
+deps = ["app_for_specs", "views_oled", "gfx_grid", "gfx_oled", "widgets_core", "widgets_grid"]

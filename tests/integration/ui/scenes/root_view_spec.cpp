@@ -106,8 +106,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/mode_column.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
 
@@ -141,6 +139,8 @@ import deluge.music.core;
 
 import deluge.ui.gfx.color;
 import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.grid.frame;
+import deluge.ui.widgets.grid.mode_column;
 
 using deluge::ui::gfx::Color;
 

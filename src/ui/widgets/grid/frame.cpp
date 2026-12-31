@@ -1,7 +1,5 @@
-#include "ui/widgets/grid/frame.h"
-
+module deluge.ui.widgets.grid.frame;
 import std.compat;
-
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.ui.widgets.core.frame_context;

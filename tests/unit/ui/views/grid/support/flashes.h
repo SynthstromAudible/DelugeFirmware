@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <ostream>
 #include <vector>
+import deluge.ui.widgets.grid.frame;
 
 /// @file
 /// @brief What the grid views' specs share: a rig's pad flashes as a list, printable when a comparison fails.

@@ -26,8 +26,6 @@
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/waveform.h"
 
 #include "fakes.h"
 #include "support/printers/color_printer.h"
@@ -50,6 +48,8 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.l10n.id;
 import deluge.ui.widgets.core.input;
 import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.grid.columns;
+import deluge.ui.widgets.grid.waveform;
 
 using deluge::ui::gfx::Color;
 

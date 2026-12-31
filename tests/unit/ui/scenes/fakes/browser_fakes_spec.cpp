@@ -26,9 +26,6 @@
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/browser.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/grid/favourites.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/grid/shortcut_blink.h"
 
 #include "fakes.h"
 #include "support/mocks/fake_surfaces.h"
@@ -47,6 +44,9 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.grid.favourites;
+import deluge.ui.widgets.grid.keyboard;
+import deluge.ui.widgets.grid.shortcut_blink;
 
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;
