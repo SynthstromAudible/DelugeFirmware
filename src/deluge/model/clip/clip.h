@@ -303,6 +303,11 @@ public:
 	/// @brief [render] The take's write of the view a batch carries; and model::give_view()'s, where the render cannot
 	///        reach the clip or is held off.
 	void take_view(const deluge::model::ClipView& view) noexcept { played_view_ = view; }
+	/// @return [interaction] The newest view handed to the render: given (model::give_view()) or staged with a batch,
+	///         taken or not. The interaction tier's own copy, which it compares with the records.
+	[[nodiscard]] const deluge::model::ClipView& newest_view() const noexcept { return newest_view_; }
+	/// @brief [interaction] Notes @p view as the newest handed to the render.
+	void set_newest_view(const deluge::model::ClipView& view) noexcept { newest_view_ = view; }
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
@@ -395,4 +400,6 @@ private:
 	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t playback_length_{0};
 	/// The render's view of the clip: read and written on the render only, but for model::give_view().
 	deluge::model::ClipView played_view_{};
+	/// The interaction tier's: see newest_view().
+	deluge::model::ClipView newest_view_{};
 };

@@ -25,6 +25,7 @@
 #include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
@@ -114,6 +115,19 @@ void for_each_instrument_clip(::Song& song, Visit visit) {
 				visit(*static_cast<InstrumentClip*>(clip));
 			}
 		}
+	}
+}
+
+/// @brief Calls @p visit with each clip of @p song, of any type: listed, or made since the last commit.
+template <class Visit>
+void for_each_clip(::Song& song, Visit visit) {
+	for (ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (int32_t i = 0; i < static_cast<int32_t>(clips->size()); ++i) {
+			visit(*(*clips)[static_cast<std::size_t>(i)]);
+		}
+	}
+	for (Clip* clip : channel::pending_made_clips(song)) {
+		visit(*clip);
 	}
 }
 
@@ -370,6 +384,20 @@ void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId>
 	}
 }
 
+void RowPublishing::mark_view(project::ClipId clip) noexcept {
+	if (memory::onRenderTier()) {
+		return; // the render writes no clip's records but its own extend, which it plays without a view
+	}
+	if (all_views_ || std::ranges::contains(views_, clip)) {
+		return;
+	}
+	try {
+		views_.push_back(clip);
+	} catch (...) {
+		all_views_ = true;
+	}
+}
+
 bool RowPublishing::publish(::Song& song) {
 	point_heard(song);
 	// A clip that never handed the render a table (one with no rows yet): its first, so its list's edits hold the
@@ -409,6 +437,15 @@ bool RowPublishing::publish(::Song& song) {
 		}
 		all_marked_ = false;
 	}
+	if (all_views_) {
+		views_.clear();
+		try {
+			for_each_clip(song, [&](Clip& clip) { views_.push_back(project::ClipId{clip.id()}); });
+		} catch (...) {
+			return false; // still no room: every view waits for the next pass
+		}
+		all_views_ = false;
+	}
 	// While another song's incoming snapshot or table waits for its swap in the slots, the rows go alone and the parts
 	// stay held for a pass after it
 	const bool topology = held_topology_for(song) && topology_slot_free_for(song);
@@ -425,7 +462,7 @@ bool RowPublishing::publish(::Song& song) {
 			return false;
 		}
 	}
-	if (changed_.empty() && !parts) {
+	if (changed_.empty() && views_.empty() && !parts) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
 	}
@@ -461,8 +498,14 @@ bool RowPublishing::publish(::Song& song) {
 			    {.clip = clip, .rows = table.get(), .expect = std::ranges::contains(expects_, id)});
 			clip->newest_rows = table.release(); // the staged batch's
 		}
+		batch->views.reserve(views_.size());
+		for (const project::ClipId id : views_) {
+			if (Clip* clip = song.clipForId(std::to_underlying(id))) {
+				batch->views.push_back({.clip = clip, .view = view_of(*clip)});
+			} // else gone, or kept unlisted for an undo: its listing gives it its view (ClipArray::insertClipAt)
+		}
 		batch->seal();
-		if (!batch->entries.empty() || parts) {
+		if (!batch->entries.empty() || !batch->views.empty() || parts) {
 			// Room for all three stages at once: each reserve below asks only for its own room beyond what the list
 			// holds, so on their own they would not add up
 			AudioEngine::reserveRetirements(kBatchRetireRoom);
@@ -485,9 +528,13 @@ bool RowPublishing::publish(::Song& song) {
 		return false;
 	}
 	changed_.clear();
-	if (batch->entries.empty() && !parts) {
+	views_.clear();
+	if (batch->entries.empty() && batch->views.empty() && !parts) {
 		expects_.clear();
 		return false;
+	}
+	for (const RowBatch::View& view : batch->views) {
+		view.clip->set_newest_view(view.view);
 	}
 	expects_.clear();
 	// The parts first: the render takes them only with the batch that names them
@@ -505,20 +552,28 @@ bool RowPublishing::publish(::Song& song) {
 	published_ = staged->serial;
 #ifdef DELUGE_HOST
 	stale_seen_ += static_cast<uint32_t>(stale_clips(song, staged)); // a write no mark reached
+	views_stale_seen_ += static_cast<uint32_t>(stale_views(song));   // a field write no mark reached
 #else
 	static_cast<void>(staged);
 #endif
 	return true;
 }
 
-void RowPublishing::gone(InstrumentClip& clip) {
-	const project::ClipId id = clip_id_of(clip);
+void RowPublishing::gone(Clip& clip) {
+	const project::ClipId id{clip.id()};
 	std::erase_if(changed_, [&](const Changed& c) { return c.clip == id; });
 	std::erase(expects_, id);
+	std::erase(views_, id);
 	const RowBatch* staged = batch_.staged();
 	if (staged == nullptr
-	    || std::ranges::none_of(staged->entries, [&](const RowBatch::Entry& e) { return e.clip == &clip; })) {
+	    || (std::ranges::none_of(staged->entries, [&](const RowBatch::Entry& e) { return e.clip == &clip; })
+	        && std::ranges::none_of(staged->views, [&](const RowBatch::View& v) { return v.clip == &clip; }))) {
 		return;
+	}
+	for (const RowBatch::View& view : staged->views) {
+		if (view.clip != &clip) {
+			mark_view(project::ClipId{view.clip->id()}); // withdrawn with the batch: carried again at the next pass
+		}
 	}
 	for (const RowBatch::Entry& entry : staged->entries) {
 		entry.clip->newest_rows = nullptr; // withdrawn with the batch: rebuilt whole at the next pass
@@ -605,6 +660,23 @@ int32_t RowPublishing::check(::Song& song) const {
 	return stale_clips(song, nullptr);
 }
 
+int32_t RowPublishing::check_views(::Song& song) const {
+	return stale_views(song);
+}
+
+int32_t RowPublishing::stale_views(::Song& song) const {
+	if (all_views_) {
+		return 0; // every view held back for the next pass
+	}
+	int32_t stale = 0;
+	for_each_clip(song, [&](Clip& clip) {
+		if (!std::ranges::contains(views_, project::ClipId{clip.id()}) && clip.newest_view() != view_of(clip)) {
+			++stale;
+		}
+	});
+	return stale;
+}
+
 int32_t RowPublishing::stale_clips(::Song& song, const RowBatch* staged) const {
 	int32_t stale = 0;
 	for_each_instrument_clip(song, [&](InstrumentClip& clip) {
@@ -651,6 +723,10 @@ void install_row_publishing(::Song& song) {
 	song.project.on_rows_changed(
 	    {.changed = [](project::ClipId clip, std::optional<project::NoteRowId> row,
 		               void* context) { static_cast<::Song*>(context)->live.rows.mark(clip, row); },
+		 .context = &song});
+	song.project.on_clip_changed(
+	    {.changed = [](project::ClipId clip,
+		               void* context) { static_cast<::Song*>(context)->live.rows.mark_view(clip); },
 		 .context = &song});
 }
 

@@ -29,6 +29,7 @@
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/record_store.h"
+#include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "util/render_model_writes.h"
@@ -228,7 +229,9 @@ public:
 	public:
 		DocWrite(deluge::project::AudioClipStructure& store, uint32_t id, const deluge::project::Song& model)
 		    : scope_{deluge::project::LaneWrite::Edit},
-		      writer_{store.write(id, deluge::edits::sink<deluge::project::AudioClipRecords>(model))} {}
+		      writer_{store.write(id, deluge::edits::sink<deluge::project::AudioClipRecords>(model))} {
+			model.clip_changed(deluge::project::ClipId{id}); // its view follows at the operation's end
+		}
 		[[nodiscard]] deluge::project::DocAudioClip* operator->() const { return writer_.operator->(); }
 		[[nodiscard]] deluge::project::DocAudioClip& operator*() const { return *writer_; }
 

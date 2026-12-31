@@ -2542,8 +2542,8 @@ void retire(Clip* clip) {
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
-	if (currentSong != nullptr && clip->type == ClipType::INSTRUMENT) {
-		currentSong->live.rows.gone(*static_cast<InstrumentClip*>(clip)); // no batch names it once it is handed over
+	if (currentSong != nullptr) {
+		currentSong->live.rows.gone(*clip); // no batch names it once it is handed over
 	}
 	republish_without(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {

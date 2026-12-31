@@ -399,7 +399,9 @@ ClipView view_of(const Clip& clip) {
 }
 
 void give_view(Clip& clip) {
-	clip.take_view(view_of(clip));
+	const ClipView view = view_of(clip);
+	clip.take_view(view);
+	clip.set_newest_view(view);
 }
 
 } // namespace deluge::model

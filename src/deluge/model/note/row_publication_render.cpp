@@ -179,6 +179,9 @@ void RowPublishing::take(::Song& song) noexcept {
 			playbackHandler.expectEventRendered();
 		}
 	}
+	for (const RowBatch::View& view : batch->views) {
+		view.clip->take_view(view.view);
+	}
 	taken_serial_.store(batch->serial, std::memory_order_release); // what it displaced may go now (reclaim_sets())
 }
 

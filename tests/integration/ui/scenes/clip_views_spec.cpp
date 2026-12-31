@@ -17,15 +17,25 @@
 // A clip's view as the render reads it (model/clip/clip_view.h): given before the render can reach the clip, and
 // changed only by a take.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_view.h"
+#include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
+#include "model/note/row_publication.h"
 #include "model/song/song.h"
+#include "plugin/types/voice_priority.h"
+#include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <cstdint>
 #include <tuple>
@@ -52,6 +62,34 @@ struct ViewsSong {
 		}
 	}
 };
+
+/// A synth song made current with the session view up and no history: torn down in reverse.
+struct UndoSong {
+	spec::SongFixture f{spec::make_synth_song()};
+	Song* saved = currentSong;
+	UndoSong() {
+		spec::make_current(f.song);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::channel::forget_recording_changes_of(*f.song);
+		actionLogger.deleteAllLogs();
+	}
+	~UndoSong() {
+		actionLogger.deleteAllLogs();
+		deluge::app::take_down_uis();
+		spec::make_current(saved);
+	}
+	UndoSong(const UndoSong&) = delete;
+	UndoSong& operator=(const UndoSong&) = delete;
+	UndoSong(UndoSong&&) = delete;
+	UndoSong& operator=(UndoSong&&) = delete;
+};
+
+/// Sets @p clip's length as the clip-length gesture does, a step of its own.
+Error set_length(Song& song, Clip& clip, uint32_t length) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::SetClipLength edit{{clip.id()}, length};
+	return deluge::edits::apply_clip_length(ctx, edit, deluge::project::ClipId{clip.id()}, length);
+}
 
 /// @return @p clip's view as the render reads it.
 ClipView render_view(const Clip& clip) {
@@ -88,6 +126,65 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 		const int32_t listed = render_view(clip).loop_length;
 		clip.setLoopLength(listed * 2);
 		expect(render_view(clip).loop_length).to_equal(listed);
+	});
+
+	it("carries a loop length written since the clip's listing into the render's view at the take", _ {
+		ViewsSong s;
+		Clip& clip = *s.f.song->live.clips.session_clips[0];
+		const int32_t doubled = clip.loopLength() * 2;
+		clip.setLoopLength(doubled);
+		s.f.song->live.rows.settle(*s.f.song);
+		const ClipView view = render_view(clip);
+		expect(std::tuple{view.loop_length, view == deluge::model::view_of(clip)}).to_equal(std::tuple{doubled, true});
+	});
+
+	it("carries an audio clip's attack and voice priority written since its listing into its view at the take", _ {
+		ViewsSong s;
+		const int32_t attack = s.audio->attack() + 1000;
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // a spec's own writes
+			s.audio->setAttack(attack);
+			s.audio->setVoicePriority(deluge::plugin::VoicePriority::High);
+		}
+		s.f.song->live.rows.settle(*s.f.song);
+		const ClipView view = render_view(*s.audio);
+		expect(std::tuple{view.attack, view.voice_priority})
+		    .to_equal(std::tuple{attack, deluge::plugin::VoicePriority::High});
+	});
+
+	it("carries the length an undo restores into the render's view at the take", _ {
+		UndoSong u;
+		Clip& clip = *u.f.clip;
+		const int32_t length = clip.loopLength();
+		u.f.song->live.rows.settle(*u.f.song);
+		const Error set = set_length(*u.f.song, clip, static_cast<uint32_t>(length / 2));
+		u.f.song->live.rows.settle(*u.f.song);
+		const int32_t halved = render_view(clip).loop_length;
+		const bool undone = actionLogger.revert(BEFORE, false, false);
+		u.f.song->live.rows.settle(*u.f.song);
+		expect(std::tuple{set, halved, undone, render_view(clip).loop_length})
+		    .to_equal(std::tuple{Error::NONE, length / 2, true, length});
+	});
+
+	it("carries again at the next pass the views of a batch withdrawn for a clip that goes", _ {
+		ViewsSong s;
+		Clip& going = *s.f.song->live.clips.session_clips[0];
+		Clip& staying = *s.f.song->live.clips.session_clips[1];
+		going.setLoopLength(going.loopLength() * 2);
+		const int32_t doubled = staying.loopLength() * 2;
+		staying.setLoopLength(doubled);
+		const bool published = s.f.song->live.rows.publish(*s.f.song);
+		s.f.song->live.rows.gone(going); // withdrawn: the render takes nothing of it
+		const int32_t withdrawn = render_view(staying).loop_length;
+		s.f.song->live.rows.settle(*s.f.song);
+		expect(std::tuple{published, withdrawn, render_view(staying).loop_length})
+		    .to_equal(std::tuple{true, doubled / 2, doubled});
+	});
+
+	it("leaves no clip's view stale once the song's changes are taken", _ {
+		ViewsSong s;
+		s.f.song->live.rows.settle(*s.f.song);
+		expect(s.f.song->live.rows.check_views(*s.f.song)).to_equal(0);
 	});
 });
 // clang-format on

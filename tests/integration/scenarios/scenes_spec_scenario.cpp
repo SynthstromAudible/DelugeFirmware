@@ -318,6 +318,14 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		if ((stale != 0 || passes != 0 || retired != 0) && g_exit == 0) {
 			g_exit = 1;
 		}
+		// The render reads each clip's view as published: settled, every clip's view matches its records
+		const int32_t views = currentSong->live.rows.check_views(*currentSong);
+		const uint32_t view_passes = currentSong->live.rows.views_stale_seen();
+		std::printf("VIEW-PUBLISH-AUDIT %s stale=%d passes_stale=%u\n", id, static_cast<int>(views),
+		            static_cast<unsigned>(view_passes));
+		if ((views != 0 || view_passes != 0) && g_exit == 0) {
+			g_exit = 1;
+		}
 	}
 	// A batch's topology snapshot and track table are taken with it, never left behind (model/note/row_publication.h)
 	const uint32_t declined = deluge::model::batch_parts_declined();

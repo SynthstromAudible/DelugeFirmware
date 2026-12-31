@@ -81,6 +81,7 @@ Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
 }
 void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
 	song.audio_clip_structure.restore(key, std::move(version), by);
+	song.clip_changed(ClipId{key});
 }
 
 Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {
@@ -139,6 +140,7 @@ void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>&
 		std::swap(clip->fields, back);
 	}
 	// back, the fields as they were, is let go of outside the guard
+	song.clip_changed(ClipId{key});
 }
 
 Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {
