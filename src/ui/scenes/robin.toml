@@ -26,5 +26,6 @@ deps = [
     "instruments_classic_public",
     "host_params",
     "serialization",
+    "project",
 ]
 private_deps = ["neon"]

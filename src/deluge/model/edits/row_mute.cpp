@@ -1,8 +1,9 @@
 #include "model/edits/row_mute.h"
 
 #include "base/error.h"
-#include "model/action/action_logger.h"
+#include "model/action/step_label.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
@@ -16,28 +17,20 @@ import std;
 
 namespace deluge::edits {
 
-std::expected<Inverse, Error> SetRowMute::apply(Context& ctx) {
+Error SetRowMute::apply(Context& ctx) {
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
 	if (!target) {
-		return std::unexpected(Error::BUG);
+		return Error::BUG;
 	}
-	const bool was = target->row->muted();
-	if (was != muted_) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
-		if (stack == nullptr) {
-			return std::unexpected(Error::BUG);
-		}
-		target->row->toggleMute(stack, playbackHandler.isEitherClockActive() && ctx.song.isClipActive(target->clip));
-	}
-	return make_inverse<SetRowMute>(row_, was);
+	target->row->setMuted(muted_);
+	return Error::NONE;
 }
 
 void toggle_row_mute(::InstrumentClip& clip, ::NoteRow& row, Song& song) {
 	if (const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, row)) {
 		SetRowMute edit{*address, !row.muted()};
 		Context ctx{song, song.project};
-		(void)apply(ctx, edit, StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED});
+		(void)apply(ctx, edit, model::StepLabel{.type = ActionType::MISC});
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

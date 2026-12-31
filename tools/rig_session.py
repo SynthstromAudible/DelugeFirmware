@@ -152,19 +152,9 @@ class DeviceSession:
         self._buf += chunk
         *lines, self._buf = self._buf.split(b"\n")
         for raw in lines:
-            line = raw.decode("utf-8", "replace").rstrip("\r")
-            if line.startswith("{"):
-                try:
-                    event = json.loads(line)
-                except json.JSONDecodeError:
-                    event = None
-                if isinstance(event, dict):
-                    if event.get("kind") != "text":
-                        self.events.append(event)
-                        if event.get("display"):
-                            self.log.append(event["display"])
-                        continue
-                    line = event.get("text", "")
+            line = self._take_event(raw)
+            if line is None:
+                continue
             if line.startswith("@"):
                 try:
                     self._apply(line.split())
@@ -173,6 +163,34 @@ class DeviceSession:
                         f"rig harness: malformed panel line ({exc}): {line[:120]}...{line[-200:]}"
                     ) from exc
             elif line:
+                self.log.append(line)
+
+    def _take_event(self, raw: bytes) -> str | None:
+        """Keeps the event @p raw carries in the events and its display in the log; returns the line's text when it
+        is text (a wire or log line), else None."""
+        line = raw.decode("utf-8", "replace").rstrip("\r")
+        if line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                event = None
+            if isinstance(event, dict):
+                if event.get("kind") != "text":
+                    self.events.append(event)
+                    if event.get("display"):
+                        self.log.append(event["display"])
+                    return None
+                line = event.get("text", "")
+        return line
+
+    def _take_last_output(self, link: deluge_events.DecodingLink) -> None:
+        """Keeps what the decoder still had to say as the session closes: its events and log lines. Panel lines are
+        left: nothing reads the panel after the close."""
+        *lines, rest = (self._buf + link.finish()).split(b"\n")
+        self._buf = b""
+        for raw in [*lines, rest]:
+            line = self._take_event(raw)
+            if line and not line.startswith("@"):
                 self.log.append(line)
 
     def _apply(self, f: list[str]) -> None:
@@ -427,10 +445,13 @@ class DeviceSession:
         import rig
 
         try:
-            Path(self._out / "device.log").write_text("\n".join(self.log) + "\n")
             # A session that never attached has no link.
             link = getattr(self, "link", None)
-            if isinstance(link, deluge_events.DecodingLink):
+            decoding = isinstance(link, deluge_events.DecodingLink)
+            if decoding:
+                self._take_last_output(link)
+            Path(self._out / "device.log").write_text("\n".join(self.log) + "\n")
+            if decoding:
                 link.close()
             self._target.close()
             self._target = None

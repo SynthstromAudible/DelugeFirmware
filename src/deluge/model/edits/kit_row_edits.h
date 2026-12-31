@@ -21,7 +21,6 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/doc_drum.h"
-#include "project/doc_note_row.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -55,11 +54,25 @@ void move_kit_row(Context& ctx, ::Kit& kit, project::KitRowId id, int32_t to);
 [[nodiscard]] Error set_note_row_kit_row(Context& ctx, ::InstrumentClip& clip, project::NoteRowId row,
                                          std::optional<project::KitRowId> kit_row);
 
+/// @brief [interaction] Makes a row in kit clip @p clip at @p at (clamped to its rows) under @p id, bound to a new
+///        record, playing the drum of @p kit_row where the kit holds it (its params the song's backup for this clip,
+///        or new ones), else none: the reconciler gives it the drum its record names at the operation's end. The
+///        clip's order is noted first, and the row's record as made.
+/// @return The row, or nullptr with no room.
+NoteRow* make_kit_clip_row(::Song& song, ::InstrumentClip& clip, int32_t at, project::NoteRowId id,
+                           std::optional<project::KitRowId> kit_row);
+
+/// @brief [interaction] Takes the row at @p index out of kit clip @p clip: the clip's order and the row's record noted,
+///        its note stopped, its params parked under its drum and the clip (NoteRow::setDrum(nullptr)), its record
+///        erased, the row destroyed. Its expression lanes stay in the model under its drum and the clip, where a row
+///        made again for it finds them (bridge::install_row_access's make).
+void take_kit_clip_row(::Song& song, ::InstrumentClip& clip, int32_t index);
+
 } // namespace deluge::edits::writes
 
 /// Edits of a kit's rows and of its clips' rows, each naming its kit by its track, its clip by id and its rows by id.
-/// Each writes the records (the kit-row writes above) and returns its inverse, made from the data it replaced; the
-/// reconciler makes the drums follow.
+/// Each writes the records (the kit-row writes above), and its step holds the versions it replaced (versioned()): an
+/// undo puts them back, and the reconciler makes the drums follow.
 namespace deluge::edits {
 
 /// @brief Adds a row to a kit, its record given.
@@ -119,8 +132,8 @@ public:
 	                std::optional<project::KitRowId> replaces = {})
 	    : kit_(kit), drum_(&drum), name_(std::move(name)), replaces_(replaces) {}
 
-	/// @return The inverse of its clips' rows' links, with a row replaced (none otherwise): its step holds the kit's
-	///         track versions either side (versioned()).
+	/// @return No inverse: its step holds the kit's track versions and its clips' rows' records, their links with
+	///         them, either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: the drum is the kit's, and its step holds the drum's records.
@@ -136,7 +149,7 @@ private:
 	std::optional<project::KitRowId> id_;
 };
 
-/// @brief Adds a row to a kit clip: a new one playing a kit row, or (an undo's) the row a removal detached.
+/// @brief Adds a new row to a kit clip, playing a kit row or none.
 class AddNoteRow final : public ReversibleEdit {
 public:
 	/// @param clip    The clip.
@@ -147,49 +160,54 @@ public:
 	///                      none leaves it.
 	AddNoteRow(project::ClipId clip, int32_t at, std::optional<project::KitRowId> kit_row,
 	           std::optional<project::NoteRowId> id = {}, std::optional<int16_t> colour_offset = {});
-	AddNoteRow(const AddNoteRow&) = delete;
-	AddNoteRow& operator=(const AddNoteRow&) = delete;
-	~AddNoteRow() override;
 
-	/// @return A RemoveNoteRow of it, which puts the clip's colour offset back.
+	/// @return No inverse: its step holds the row's record, the clip's order and its fields either side
+	///         (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its bytes, and the detached row's (its notes) when it holds one.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	/// @return Its own bytes: it holds nothing else.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return The id it added the row under, once applied.
 	[[nodiscard]] std::optional<project::NoteRowId> id() const noexcept { return id_; }
-	/// @brief Hold the row a removal detached and its record, which apply puts back.
-	void hold(std::unique_ptr<NoteRow> row, project::DocNoteRow record);
 
 private:
+	friend NoteRow* writes::make_kit_clip_row(::Song& song, ::InstrumentClip& clip, int32_t at, project::NoteRowId id,
+	                                          std::optional<project::KitRowId> kit_row);
+	/// @brief make_kit_clip_row's body: the clip's rows are bound through this class's friendship (InstrumentClip).
+	static NoteRow* make_row(::Song& song, ::InstrumentClip& clip, int32_t at, project::NoteRowId id,
+	                         std::optional<project::KitRowId> kit_row);
+
 	project::ClipId clip_;
 	int32_t at_;
 	std::optional<project::KitRowId> kit_row_;
 	std::optional<project::NoteRowId> id_;
 	std::optional<int16_t> colour_offset_;
-	std::unique_ptr<NoteRow> held_;
-	std::optional<project::DocNoteRow> record_;
 };
 
-/// @brief Removes a row from a kit clip; its notes and expression go with the undo, its params to the song's backup
-///        under its drum and clip (as a row's deletion does), where the undo's row finds them again. An undo dropped
-///        unapplied leaves that backup, as a row's deletion does, until its drum goes.
+/// @brief Removes a row from a kit clip: its record goes into the step, its params to the song's backup and its
+///        expression lanes stay in the model, under its drum and clip (as a row's deletion does), where an undo's row
+///        finds them again. An undo dropped unapplied leaves that backup, as a row's deletion does, until its drum
+///        goes.
 class RemoveNoteRow final : public ReversibleEdit {
 public:
 	/// @param clip The clip.
 	/// @param id   The row.
-	/// @param colour_offset The clip's colour offset once it is removed (an undo's); none leaves it.
-	RemoveNoteRow(project::ClipId clip, project::NoteRowId id, std::optional<int16_t> colour_offset = {})
-	    : clip_(clip), id_(id), colour_offset_(colour_offset) {}
+	RemoveNoteRow(project::ClipId clip, project::NoteRowId id) : clip_(clip), id_(id) {}
 
-	/// @return An AddNoteRow holding the row, at its place, which puts the clip's colour offset back.
+	/// @return No inverse: its step holds the row's record and the clip's order either side (versioned());
+	///         Error::BUG for a row the clip does not hold.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
 private:
+	friend void writes::take_kit_clip_row(::Song& song, ::InstrumentClip& clip, int32_t index);
+	/// @brief take_kit_clip_row's body: the clip's rows are unbound through this class's friendship (InstrumentClip).
+	static void take_row(::Song& song, ::InstrumentClip& clip, int32_t index);
+
 	project::ClipId clip_;
 	project::NoteRowId id_;
-	std::optional<int16_t> colour_offset_;
 };
 
 /// @brief Moves a row within its kit clip.
@@ -200,8 +218,9 @@ public:
 	/// @param to   Its new place.
 	MoveNoteRow(project::ClipId clip, project::NoteRowId id, int32_t to) : clip_(clip), id_(id), to_(to) {}
 
-	/// @return A MoveNoteRow back to where it was.
+	/// @return No inverse: its step holds the clip's order either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
@@ -220,8 +239,10 @@ public:
 	SetNoteRowKitRow(project::ClipId clip, project::NoteRowId id, std::optional<project::KitRowId> kit_row)
 	    : clip_(clip), id_(id), kit_row_(kit_row) {}
 
-	/// @return A SetNoteRowKitRow back to the kit row it played.
+	/// @return No inverse: its step holds the row's record either side, its link with it (versioned()); Error::BUG
+	///         for a row the clip does not hold.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
