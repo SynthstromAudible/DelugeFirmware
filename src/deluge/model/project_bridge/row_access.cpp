@@ -67,7 +67,7 @@ void take_kept_expression(::Song& song, ::InstrumentClip& clip, NoteRow& row) {
 	}
 	const project::ParamAddress address{
 	    .owner = project::OwnerId::drum(*drum), .space = project::ParamSpace::EXPRESSION, .clip_id = clip.id()};
-	if (!hold_expression_set(song, address, /*held=*/true)) {
+	if (!ensure_expression_set(song, address)) {
 		return;
 	}
 	ExpressionParamSet* set = row.params().getExpressionParamSet();

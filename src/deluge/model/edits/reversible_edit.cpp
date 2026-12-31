@@ -23,9 +23,12 @@ import deluge.project.transaction;
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
+#include "project/baselines.h"
 #include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
+#include "project/shared.h"
 #include "util/exceptions.h"
 
 namespace deluge::edits {
@@ -288,6 +291,51 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured,
 }
 
 } // namespace
+
+namespace {
+
+/// @return The oldest of @p step's record pairs holding a pair of lane @p address (the step's undo gives back its
+///         before), or null where none does.
+RecordPairs* oldest_holding_lane(Action& step, const project::ParamAddress& address) {
+	RecordPairs* oldest = nullptr;
+	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		ReversibleEdit* const inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+		    && std::ranges::contains(static_cast<RecordPairs*>(inverse)->pairs().of<project::ParamLaneRecords>(),
+		                             address,
+		                             &project::VersionPair<project::ParamAddress, project::DocAutoParam>::key)) {
+			oldest = static_cast<RecordPairs*>(inverse); // the list runs newest first
+		}
+	}
+	return oldest;
+}
+
+} // namespace
+
+void hold_baseline_overflow(Action& step, ::Song& song, const BaselineOverflow& overflow) {
+	project::CapturedVersions added;
+	for (const project::ParamAddress& address :
+	     project::lanes_of_baseline(song.project, overflow.owner, overflow.space, overflow.id)) {
+		if (RecordPairs* const held = oldest_holding_lane(step, address)) {
+			(void)held->shift_lane_before(address, overflow.rest);
+			continue;
+		}
+		const project::Shared<project::DocAutoParam> live = project::ParamLaneRecords::live(song.project, address);
+		if (!live) {
+			continue;
+		}
+		project::DocAutoParam back = *live;
+		back.clip_offset = project::add_saturating(back.clip_offset, overflow.rest);
+		added.of<project::ParamLaneRecords>().push_back(
+		    {.key = address, .before = project::Shared<project::DocAutoParam>::make(std::move(back)), .after = live});
+	}
+	if (!added.empty()) {
+		record_pairs(step, song, std::move(added));
+	}
+}
 
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run,
                   FoldRule rule) {
@@ -634,8 +682,47 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	return apply_opening(ctx, edit, opening, step, run);
 }
 
+namespace {
+
+/// The step the plain Edit being applied joins, while it applies.
+Action* joined_step = nullptr;
+
+/// @brief For its life, @ref joined_step is the newest step where @p opening joins it, as getNewAction() would.
+class JoinedStep {
+public:
+	explicit JoinedStep(const StepOpening& opening) noexcept : outer_{joined_step} {
+		if (opening.owner) {
+			joined_step = actionLogger.open_step_of(*opening.owner); // a recording pass's step, where it has one open
+			return;
+		}
+		Action* const newest = actionLogger.firstAction[BEFORE];
+		joined_step = newest != nullptr && newest->openForAdditions && newest->type == opening.type
+		                      && opening.addition == ActionAddition::ALLOWED && !opening.join_same_scope_only
+		                  ? newest
+		                  : nullptr;
+	}
+	~JoinedStep() { joined_step = outer_; }
+	JoinedStep(const JoinedStep&) = delete;
+	JoinedStep& operator=(const JoinedStep&) = delete;
+	JoinedStep(JoinedStep&&) = delete;
+	JoinedStep& operator=(JoinedStep&&) = delete;
+
+private:
+	Action* outer_;
+};
+
+} // namespace
+
+bool joined_step_holds_lane(const project::ParamAddress& address) noexcept {
+	const RecordPairs* const held = joined_step != nullptr ? lane_record_of(*joined_step) : nullptr;
+	return held != nullptr
+	       && std::ranges::contains(held->pairs().of<project::ParamLaneRecords>(), address,
+	                                &project::VersionPair<project::ParamAddress, project::DocAutoParam>::key);
+}
+
 Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	if (opening.owner) {
+		const JoinedStep joined{opening};
 		EditInStep in_step{edit};
 		return apply_opening(ctx, in_step, opening, step, opening.run);
 	}
@@ -663,6 +750,7 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	project::CapturedVersions captured;
 	Error error = Error::NONE;
 	{
+		const JoinedStep joined{opening};
 		project::Transaction transaction{ctx.model};
 		{
 			const RecordInto recording{transaction};

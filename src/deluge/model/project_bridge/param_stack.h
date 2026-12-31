@@ -27,7 +27,9 @@
 #include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "plugin/types/param_kind.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "ui/controls/knob_focus.h"
 
 import std.compat;
@@ -106,26 +108,19 @@ struct OwnerLane {
 /// set yet, which a write's lane_exact makes. A pure read.
 [[nodiscard]] bool expression_set_missing(::Song& song, const project::ParamAddress& address);
 
-/// @brief The two bend ranges of an expression set: main, then finger level (BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL).
-using BendRanges = std::array<uint8_t, 2>;
+/// @brief The expression set @p address's owner lacks, made in the engine (no record holds it yet) and its clip's
+/// player bound to it, for an expression lane of an owner that keeps expression lanes.
+/// @return Whether the owner holds a set now: false where @p address names no expression lane of such an owner, or a
+/// set to make finds no room (nothing changed).
+[[nodiscard]] bool ensure_expression_set(::Song& song, const project::ParamAddress& address);
 
-/// @brief What hold_expression_set found: whether the owner held a set before, and the bend ranges its set holds after
-/// the call (zero for none).
-struct ExpressionHold {
-	bool before;
-	BendRanges ranges;
-};
+/// @brief @p set's engine expression set follows its manager record: made, bound to the record's part, where the record
+/// holds the part (`engine_params[Expression]`) and the engine lacks the set; dropped where the record does not hold it
+/// and the set is bound to the record. A set never bound (MPE input's, which binds on its first touch) is left.
+void follow_expression_set(::Song& song, const project::OwnerKey& set);
 
-/// @brief The expression set of @p address's owner made (@p held) or dropped (not @p held), for an expression lane of
-/// an owner that keeps expression lanes. A set is dropped only while none of its lanes is automated and, given
-/// @p made, its bend ranges are still those: the undo of the write that made it reverts its nodes first, and a range
-/// set on the set since is no part of the write, so it keeps the set.
-/// @param made The bend ranges the set held when the write made it, for a drop.
-/// @return What the owner held before and its set's ranges after; none where @p address names no expression lane of
-/// such an owner, or a set to make finds no room (nothing changed).
-[[nodiscard]] std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::ParamAddress& address,
-                                                                bool held,
-                                                                std::optional<BendRanges> made = std::nullopt);
+/// @return Whether @p set holds an expression part (`engine_params[Expression]`): its owner's expression set's record.
+[[nodiscard]] bool holds_expression_part(const project::DocParamManager& set);
 
 /// @brief The model lane @p address names exactly in @p song (lane_exact_found's), or null where the owner holds no
 /// such lane. Use it at once.
