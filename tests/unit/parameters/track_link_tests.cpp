@@ -4120,13 +4120,13 @@ TEST(TrackLinkTests, LeavingThePhysicalModeLeavesNoneOfItsPatching) {
 	     {std::pair{true, true}, std::pair{false, false}, std::pair{true, false}}) {
 		for (const SynthMode next : {SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::VIRTUAL_ANALOG}) {
 			LinkedWorld world;
-			world.output.trackLink = linked_entering;
+			world.output.setTrackLink(linked_entering);
 			world.addRoute(world.a, kRoute, kStrength);
 			const std::vector<int32_t> before = LinkedWorld::routesOf(world.a.paramManager);
 			std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 			auto* stack = stackForClipA(world, memory);
 			CHECK(world.sound.changeSynthMode(SynthMode::PHYSICAL, stack->song, stack) == Error::NONE);
-			world.output.trackLink = linked_leaving;
+			world.output.setTrackLink(linked_leaving);
 			stack = stackForClipA(world, memory);
 			CHECK(world.sound.changeSynthMode(next, stack->song, stack) == Error::NONE);
 			CHECK(LinkedWorld::routesOf(world.a.paramManager) == before);
