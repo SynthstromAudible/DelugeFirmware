@@ -5835,7 +5835,7 @@ mergedAll:
 		         if (removed) {
 			         // Callers run outside any record write: the operation above was the outermost, so the stage has
 			         // taken the clip out of the list and kept it
-			         deluge::contract::check(live.clips.session_clips.getIndexForClip(clip) < 0, "E495"_f);
+			         deluge::contract::check(live.clips.session_clips.getIndexForClip(clip) < 0, "E497"_f);
 			         live.unlisted_clips.let_go_unheld(*this);
 		         }
 		         return removed;

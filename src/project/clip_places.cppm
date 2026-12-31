@@ -59,6 +59,11 @@ using ClipRank = std::uint64_t;
 /// @brief The distance between ranks a load or a respace leaves.
 inline constexpr ClipRank kRankSpacing = ClipRank{1} << 32U;
 
+/// @brief The first rank a load or a respace gives, mid-range: a clip placed first or last takes a rank kRankSpacing
+///        past its neighbour, so only a clip placed between two others ever narrows a gap (a take's clips, handed in
+///        at the front of the arrangement-only list with no step to note a respace, never force one).
+inline constexpr ClipRank kRankBase = ClipRank{1} << 63U;
+
 /// @brief Where a clip is: its list, its order there and its track. The session macros that launch it are the macro
 ///        table's (SessionMacros).
 struct ClipPlace {
@@ -157,7 +162,7 @@ public:
 		}
 		places_ = Store{};
 		const auto adopt = [&](std::span<const ClipId> clips, ClipList list) {
-			ClipRank rank = 0;
+			ClipRank rank = kRankBase - kRankSpacing;
 			for (const ClipId clip : clips) {
 				rank += kRankSpacing;
 				*places_.write(clip, kUnrecorded) = ClipPlace{.list = list, .rank = rank, .track = track(clip)};
@@ -201,8 +206,25 @@ private:
 		}
 		const std::size_t at =
 		    static_cast<std::size_t>(std::clamp<std::int32_t>(index, 0, static_cast<std::int32_t>(ranks.size())));
-		const ClipRank low = at > 0 ? ranks[at - 1] : 0;
-		const ClipRank high = at < ranks.size() ? ranks[at] : low + (2 * kRankSpacing);
+		if (ranks.empty()) {
+			return kRankBase;
+		}
+		// Past either end, a rank kRankSpacing beyond the end clip's (as near the range's end as there is room for)
+		constexpr ClipRank kTop = std::numeric_limits<ClipRank>::max();
+		ClipRank high = kTop;
+		if (at < ranks.size()) {
+			high = ranks[at];
+		}
+		else if (ranks.back() <= kTop - (2 * kRankSpacing)) {
+			high = ranks.back() + (2 * kRankSpacing);
+		}
+		ClipRank low = 0;
+		if (at > 0) {
+			low = ranks[at - 1];
+		}
+		else if (high >= 2 * kRankSpacing) {
+			low = high - (2 * kRankSpacing);
+		}
 		const ClipRank mid = low + ((high - low) / 2);
 		if (mid == low || mid == high) {
 			return std::nullopt;
@@ -213,7 +235,7 @@ private:
 	/// @brief Gives @p list's clips, @p clip left out, ranks kRankSpacing apart in their order, each noted by @p by.
 	void respace(ClipList list, ClipId clip, const Noted& by) {
 		const std::vector<ClipId> clips{this->list(list).begin(), this->list(list).end()};
-		ClipRank rank = 0;
+		ClipRank rank = kRankBase - kRankSpacing;
 		for (const ClipId other : clips) {
 			if (other == clip) {
 				continue;

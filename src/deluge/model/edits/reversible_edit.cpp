@@ -416,7 +416,7 @@ void lead_newest_pairs(Action& step) {
 			// A clip an older record of the step lists or takes away goes back with that record alone: its pairs the
 			// leading record holds (its place moved to a track the leading pairs make, its fields) join that record's,
 			// so neither way finds the clip where the other record left it. A record between the two holding pairs of
-			// that clip would then revert with the clip past them: none may (E494).
+			// that clip would then revert with the clip past them: none may (E496).
 			std::vector<const RecordPairs*> between;
 			for (Consequence* older = newest->next; older != nullptr; older = older->next) {
 				if (older->type != Consequence::CONSEQUENCE_EDIT) {
@@ -432,7 +432,7 @@ void lead_newest_pairs(Action& step) {
 						deluge::contract::check(
 						    std::ranges::none_of(
 						        between, [&](const RecordPairs* other) { return other->holds_pairs_of(pair.key); }),
-						    "E494"_f);
+						    "E496"_f);
 					}
 				}
 				record.take_clips_of(leading);

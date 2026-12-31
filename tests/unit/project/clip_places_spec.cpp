@@ -32,6 +32,7 @@ using deluge::project::ClipId;
 using deluge::project::ClipList;
 using deluge::project::ClipPlace;
 using deluge::project::ClipPlaces;
+using deluge::project::kRankBase;
 using deluge::project::kRankSpacing;
 using deluge::project::kUnrecorded;
 using deluge::project::Shared;
@@ -139,6 +140,16 @@ describe clip_places("a clip's place as a record of its own", ${
 		expect(ids(places.session())).to_equal(std::vector{clip(1), clip(2)});
 	});
 
+	it("places clip after clip at either end with no respace", _ {
+		ClipPlaces places;
+		for (uint32_t id = 1; id <= 200; ++id) {
+			places.place(clip(id), ClipList::ArrangementOnly, 0, kTrack, kUnrecorded);
+			places.place(clip(1000 + id), ClipList::ArrangementOnly, 1 << 20, kTrack, kUnrecorded);
+		}
+		expect(std::pair{places.respaced(), places.arrangement_only().front()}).to_equal(std::pair{0U, clip(200)});
+		expect(places.arrangement_only().back()).to_equal(clip(1200));
+	});
+
 	it("restores a place erased", _ {
 		ClipPlaces places;
 		places.place(clip(1), ClipList::Session, 0, kTrack, kUnrecorded);
@@ -160,7 +171,7 @@ describe clip_places("a clip's place as a record of its own", ${
 		for (const ClipId id : places.session()) {
 			ranks.push_back(places.find(id)->rank);
 		}
-		expect(ranks).to_equal(std::vector<uint64_t>{kRankSpacing, kRankSpacing * 2, kRankSpacing * 3});
+		expect(ranks).to_equal(std::vector<uint64_t>{kRankBase, kRankBase + kRankSpacing, kRankBase + (kRankSpacing * 2)});
 		expect(ids(places.arrangement_only())).to_equal(arrangement);
 	});
 

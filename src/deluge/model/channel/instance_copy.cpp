@@ -482,8 +482,9 @@ void finish_take(::Song& song) {
 		step = nullptr;
 	}
 	if (step != nullptr) {
-		// Each arrangement-only clip the take made, by id, then each instance it added: undo, walking back, takes the
-		// instances out before their clips go; redo has the clips back before it adds the instances
+		// Each arrangement-only clip the take made, its listing, then each instance it added: the instances' pairs join
+		// the newest listing, so undo takes an instance out no later than its clip, and redo lists the clips no later
+		// than it adds the instances
 		std::vector<Clip*> recorded;
 		for (const Added& added : g_added) {
 			for (const project::InstanceId id : added.ids) {
@@ -824,7 +825,8 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		}
 #endif
 		if (made[i].kind == MadeKind::LINEAR_TAKE) {
-			// Its take's step: undo, walking back, takes the instance out before the clip goes
+			// Its take's step: the instance's pairs join this listing, so undo takes it out with the clip, and redo
+			// lists the clip with it
 			Action* step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
 			ConsequenceRecord record = step != nullptr ? listing_record(song, id) : nullptr;
 			if (record) {
