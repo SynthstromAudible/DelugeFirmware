@@ -2311,12 +2311,17 @@ class TreeLockTest(unittest.TestCase):
 
     ROOT = Path(__file__).resolve().parents[2]
 
+    def setUp(self):
+        # The real registry's gates, planned in a checkout with no build trees: a fresh one's, as CI plans them. Each
+        # gate's trees are made by its products or its configure step, which run before it.
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
     def steps(self, name: str) -> dict[str, list[str]]:
         h = next(h for h in hr.load_registry(self.ROOT) if h.name == name)
-        products = tb.products(self.ROOT)
-        env = tt._environment(self.ROOT, h, products)
+        products = tb.products(self.root)
+        env = tt._environment(self.root, h, products)
         with mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"):
-            return dict(tt._steps(self.ROOT, h, [], None, env))
+            return dict(tt._steps(self.root, h, [], None, env))
 
     def held(self, tree: Path) -> list[str]:
         return ["flock", "-s", "-o", str(tree / tb.TREE_BUILD_LOCK)]
@@ -2325,7 +2330,7 @@ class TreeLockTest(unittest.TestCase):
         return ["flock", "-o", str(tree / tb.TREE_BUILD_LOCK)]
 
     def test_every_cargo_gate_linking_a_test_tree_holds_its_lock_shared(self):
-        products = tb.products(self.ROOT)
+        products = tb.products(self.root)
         linking = [
             h
             for h in hr.load_registry(self.ROOT)
@@ -2337,18 +2342,20 @@ class TreeLockTest(unittest.TestCase):
         ]
         self.assertIn("crates", [h.name for h in linking])
         for h in linking:
-            tree = Path(tt._environment(self.ROOT, h, products)["DELUGE_CPP_TREE"])
+            tree = Path(tt._environment(self.root, h, products)["DELUGE_CPP_TREE"])
+            # Not built yet: the product that names it builds it before the gate runs.
+            self.assertFalse(tree.exists(), h.name)
             for phase, argv in self.steps(h.name).items():
                 self.assertEqual(argv[:4], self.held(tree), f"{h.name} {phase}")
 
     def test_crates_holds_the_host_test_tree(self):
         run = self.steps("crates")["run"]
-        self.assertEqual(run[:4], self.held(self.ROOT / tb.TEST_HOST_TREE))
+        self.assertEqual(run[:4], self.held(self.root / tb.TEST_HOST_TREE))
         self.assertEqual(run[4:6], ["cargo", "nextest"])
 
     def test_a_gate_s_build_step_holds_it_too(self):
         build = self.steps("region-fill-differential")["build"]
-        self.assertEqual(build[:4], self.held(self.ROOT / tb.TEST_HOST_TREE))
+        self.assertEqual(build[:4], self.held(self.root / tb.TEST_HOST_TREE))
 
     def test_a_cargo_gate_linking_no_tree_holds_nothing(self):
         for phase, argv in self.steps("bsp-host").items():
@@ -2394,7 +2401,7 @@ class TreeLockTest(unittest.TestCase):
         for h in hr.load_registry(self.ROOT):
             if h.runner == "ctest":
                 run = self.steps(h.name)["run"]
-                self.assertEqual(run[:4], self.held(self.ROOT / h.tree), h.name)
+                self.assertEqual(run[:4], self.held(self.root / h.tree), h.name)
 
     def test_a_ctest_gate_configures_and_builds_in_one_hold(self):
         # A reader starting between a configure and its build would find the tree configured but not built.

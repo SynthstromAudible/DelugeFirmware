@@ -324,8 +324,11 @@ def _steps(
     if h.runner != "ctest":
         steps = [("build", h.build)] if h.build else []
         steps.append(("run", h.run))
+        # Held though a fresh tree does not exist yet: the product that names it builds it before the gate runs.
         for tree in linked_trees(h, env):
-            steps = [(phase, tree_hold(tree, argv)) for phase, argv in steps]
+            steps = [
+                (phase, tree_hold(tree, argv, planned=True)) for phase, argv in steps
+            ]
         return steps
 
     tree = root / h.tree
