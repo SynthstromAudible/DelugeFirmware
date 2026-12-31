@@ -239,7 +239,7 @@ public:
 
 	/// @return This clip's descriptor record, to read; null while unbound. Valid until the record's next write.
 	[[nodiscard]] const deluge::project::DocAudioClip* doc() const {
-		deluge::note_clip_field_read();
+		deluge::note_clip_fields_record_read();
 		return audioClips_ != nullptr ? audioClips_->find(id()) : nullptr;
 	}
 	/// @return A write of this clip's descriptor record. @pre The clip is bound: its record is made with it (the

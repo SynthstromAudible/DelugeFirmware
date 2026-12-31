@@ -22,6 +22,8 @@ std::atomic<int32_t> off_limits_{0};
 std::atomic<int32_t> published_probes_{0};
 std::atomic<void (*)()> row_read_hook_{nullptr};
 std::atomic<uint32_t> clip_field_reads_{0};
+std::atomic<uint32_t> clip_field_read_faults_{0};
+std::atomic<void (*)()> clip_field_read_hook_{nullptr};
 std::atomic<uint32_t> clip_list_reads_{0};
 std::atomic<uint32_t> output_list_reads_{0};
 std::atomic<uint32_t> settings_reads_{0};
@@ -59,10 +61,9 @@ bool note_record_read([[maybe_unused]] std::atomic<uint32_t>& reads, [[maybe_unu
 } // namespace
 
 namespace detail {
-void count_clip_field_read() noexcept {
-	if (memory::onRenderTier()) {
-		clip_field_reads_.fetch_add(1, std::memory_order_relaxed);
-	}
+void clip_fields_record_read() noexcept {
+	// The host's gate alone: the device makes no call (note_clip_fields_record_read())
+	static_cast<void>(note_record_read(clip_field_reads_, clip_field_read_faults_, clip_field_read_hook_, [] {}));
 }
 
 void count_clip_list_read() noexcept {
@@ -91,6 +92,14 @@ bool note_row_record_read() {
 bool note_settings_record_read() {
 	return note_record_read(settings_reads_, settings_read_faults_, settings_read_hook_,
 	                        [] { contract::fail("E492"_f); });
+}
+
+uint32_t render_clip_field_read_faults() noexcept {
+	return clip_field_read_faults_.load(std::memory_order_relaxed);
+}
+
+void set_clip_field_read_hook(void (*hook)()) noexcept {
+	clip_field_read_hook_.store(hook, std::memory_order_relaxed);
 }
 
 uint32_t render_settings_read_faults() {
@@ -206,6 +215,10 @@ extern "C" uint32_t deluge_render_note_row_writes(void) {
 
 extern "C" uint32_t deluge_render_clip_field_reads(void) {
 	return deluge::render_reads().clip_fields;
+}
+
+extern "C" uint32_t deluge_render_clip_field_read_faults(void) {
+	return deluge::render_clip_field_read_faults();
 }
 
 extern "C" uint32_t deluge_render_clip_list_reads(void) {

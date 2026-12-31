@@ -162,19 +162,29 @@ struct RenderReads {
 };
 
 namespace detail {
-void count_clip_field_read() noexcept;
+void clip_fields_record_read() noexcept;
 void count_clip_list_read() noexcept;
 void count_output_list_read() noexcept;
 } // namespace detail
 
-/// @brief [render] [interaction] Counts a read of a clip's fields when the caller is on the render tier: on the host
-///        only, where the harnesses report them. The device reads no count, and its SRAM spares no call at every clip
-///        access.
-inline void note_clip_field_read() noexcept {
+/// @brief [render] [interaction] Notes a read of a clip's fields or an audio clip's record (Clip::fields(),
+///        AudioClip::doc()). On the render tier it is counted, and outside a RenderReadProbe it is a fault, running the
+///        clip-field hook: the render reads a clip's view (W2). The host only, where the harnesses gate it. The device
+///        counts nothing, and its SRAM spares a call at every clip access.
+inline void note_clip_fields_record_read() noexcept {
 #ifdef DELUGE_HOST
-	detail::count_clip_field_read();
+	detail::clip_fields_record_read();
 #endif
 }
+
+/// @brief [task] The render's reads of a clip's fields or an audio clip's record since boot outside any
+///        RenderReadProbe: each is a fault.
+/// @return The count.
+uint32_t render_clip_field_read_faults() noexcept;
+
+/// @brief [task] Has @p hook run at each render read of a clip's fields or record outside a RenderReadProbe (the
+///        scene audit notes its site); null for none.
+void set_clip_field_read_hook(void (*hook)()) noexcept;
 
 /// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (the host only).
 inline void note_clip_list_read() noexcept {
@@ -211,6 +221,10 @@ extern "C" uint32_t deluge_render_row_list_read_faults(void);
 
 /// @brief [task] render_reads().clip_fields, for the harness: reported, not judged.
 extern "C" uint32_t deluge_render_clip_field_reads(void);
+
+/// @brief [task] render_clip_field_read_faults(), for the harness and the scene audit.
+/// @return The count.
+extern "C" uint32_t deluge_render_clip_field_read_faults(void);
 
 /// @brief [task] render_reads().clip_lists, for the harness: reported, not judged.
 extern "C" uint32_t deluge_render_clip_list_reads(void);

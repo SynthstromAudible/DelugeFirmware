@@ -251,7 +251,7 @@ public:
 	}
 	/// @brief The clip's own fields (its record's DocClipFields), to read.
 	[[nodiscard]] const deluge::project::DocClipFields& fields() const {
-		deluge::note_clip_field_read();
+		deluge::note_clip_fields_record_read();
 		return docClip_->fields;
 	}
 	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
