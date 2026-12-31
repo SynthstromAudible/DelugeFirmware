@@ -191,17 +191,6 @@ private:
 	InputLevels levels_;
 };
 
-/// @brief A broken indicators port: clearing the tick squares starts the transport fake playing.
-class PlayingIndicators final : public Indicators {
-public:
-	explicit PlayingIndicators(test::FakeTransport& transport) : transport_{transport} {}
-	void clear_tick_squares() override { transport_.is_playing = true; }
-	void show_output_type(const OutputTypeLeds& /*leds*/) override {}
-
-private:
-	test::FakeTransport& transport_;
-};
-
 /// @brief A broken view port: ending an audition puts a popup up on the UI fake.
 class PopupViewActions final : public ViewActions {
 public:
@@ -774,14 +763,11 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		expect(contract::take_calls_without_a_take_do_nothing(*p.take_actions, *p.audio)).to_be_true();
 		host.take_actions.calls.clear();
 
-		p.indicators->clear_tick_squares();
 		p.view_actions->end_audition(AuditionEnd::KeyboardWhenAuditioning);
-		expect(host.indicators.tick_clears).to_equal(1);
 		expect(host.view_actions.ends).to_equal(std::vector<AuditionEnd>{AuditionEnd::KeyboardWhenAuditioning});
-		expect(host.order).to_equal(std::vector<std::string_view>{"begin", "begin", "begin", "ticks", "audition"});
+		expect(host.order).to_equal(std::vector<std::string_view>{"begin", "begin", "begin", "audition"});
 
 		host.transport.is_playing = true;
-		expect(contract::clearing_ticks_keeps_the_transport(*p.indicators, *p.transport)).to_be_true();
 		expect(contract::ending_no_audition_changes_nothing(*p.view_actions, *p.ui)).to_be_true();
 		expect(host.view_actions.ends.size()).to_equal(size_t{4});
 	});
@@ -806,10 +792,8 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		ChattyTakeActions quiet{false, {}};
 		expect(contract::take_calls_without_a_take_do_nothing(quiet, host.audio)).to_be_true();
 	});
-	it("fails the indicators' and the root view's cases on a port that breaks each", _ {
+	it("fails the root view's case on a port that breaks it", _ {
 		test::FakeHost host;
-		PlayingIndicators playing{host.transport};
-		expect(contract::clearing_ticks_keeps_the_transport(playing, host.transport)).to_be_false();
 		PopupViewActions popup{host.ui};
 		expect(contract::ending_no_audition_changes_nothing(popup, host.ui)).to_be_false();
 		// With a note auditioning the case's precondition fails, whatever the port does.
@@ -817,9 +801,7 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 		host.ui.auditioning_now = true;
 		expect(contract::ending_no_audition_changes_nothing(host.view_actions, host.ui)).to_be_false();
 		host.ui.auditioning_now = false;
-		// Each broken port keeps the case of the other port, and the recorders pass both.
-		host.transport.is_playing = false;
-		expect(contract::clearing_ticks_keeps_the_transport(host.indicators, host.transport)).to_be_true();
+		// The recorder passes it.
 		expect(contract::ending_no_audition_changes_nothing(host.view_actions, host.ui)).to_be_true();
 	});
 	it("keeps the device's settings by DEVICE row, checks every write, and holds the device contract", _ {

@@ -29,6 +29,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
 #include "extern.h"
 #include "libdeluge/channel.h"
@@ -46,11 +47,9 @@
 #include "session_clips.h"
 #include "storage/audio/audio_load_context.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "libdeluge/audio_load.h"
 #include "libdeluge/file_bytes.h"
@@ -65,6 +64,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -1959,7 +1959,7 @@ void runTick() {
 			g_stage = Stage::Report;
 			break;
 		}
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SampleLoadTreeProbe::openSongSave(kSongDir);
 		g_stage = Stage::SaveOpenWait;
 		break;
@@ -2059,7 +2059,7 @@ void runTick() {
 		// Saved from the session view: a song saved from the arranger view records its arrangement position, and a
 		// load while playing then prepares it for arranger playback, which moves every session clip's playing state
 		// aside and leaves the crucial-only pass nothing to bind but audio clips.
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		(void)SampleLoadTreeProbe::openSongSave(kSongDir);
 		g_stage = Stage::CrucialSaveOpenWait;
 		break;
@@ -2093,7 +2093,7 @@ void runTick() {
 		break;
 	case Stage::CrucialPlay:
 		// Session playback of SLTSONG2 as saved: its playing clips are what the armed swap will sync to.
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		g_stage = Stage::CrucialLoadOpen;
 		break;

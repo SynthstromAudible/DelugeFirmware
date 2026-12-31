@@ -8,11 +8,11 @@
 /// The sample never touches the card: its peak index is seeded (`peak_seed.h`), so every column on block boundaries is
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
 #include "peak_seed.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
@@ -256,7 +256,8 @@ struct Rig {
 		deluge::bridge::recordLoadedSound(*sound, *song.song);
 		(void)menu::assign_node_ids(menu::nodes::kAllRoots);
 		MenuContext c = ctx();
-		c.root_is_automation = root_is_automation;
+		c.root_view = root_is_automation ? deluge::ui::scenes::menu::RootView::Automation
+		                                 : deluge::ui::scenes::menu::RootView::Other;
 		menu_scene().open(menu::nodes::sample0_start, c);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::sample0_start)});
 	}

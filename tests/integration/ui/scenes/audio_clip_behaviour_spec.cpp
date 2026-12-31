@@ -6,20 +6,21 @@
 /// The clip is the rig's 768-tick audio clip with a real sample, shown at 48 ticks a column, so a column's end is
 /// tick 48 * (x + 1). The applied ports are the app's own: an edit really changes the clip and files its undo step.
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/ui/undo_navigation.h"
-#include "gui/views/audio_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
+#include "ports/undo_navigation.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "storage/audio/audio_file_holder.h"
 #include "support/card_access.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 
@@ -30,6 +31,7 @@
 #include <initializer_list>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/widgets/core/input.h"
 
 #include "support/popup_capture.h"
@@ -84,13 +86,13 @@ void xenc_turn(Input& in, int8_t delta) {
 
 /// @brief The audio clip view the root, which an undo step opens only on.
 struct RootGuard {
-	RootUI* saved = getRootUI();
-	RootGuard() { setRootUILowLevel(&audioClipView); }
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
+	RootGuard() { deluge::app::seat_root(deluge::ui::scenes::root_kind::kAudioClip); }
 	RootGuard(const RootGuard&) = delete;
 	RootGuard& operator=(const RootGuard&) = delete;
 	~RootGuard() {
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			deluge::app::seat_root(*saved);
 		}
 	}
 };
@@ -266,7 +268,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		fresh_log();
 		const ModelSnapshot start = model_snapshot(r);
 		const deluge::project::ClipAddress address{.clip_id = r.f.clip->id()};
-		expect(deluge::gui::shell_host::host_ports().clip_writes->shift_clip_horizontally(address, -48)).to_be_true();
+		expect(deluge::ports::host_ports().clip_writes->shift_clip_horizontally(address, -48)).to_be_true();
 		const ModelSnapshot shifted = model_snapshot(r);
 		expect(shifted.start_pos).to_be_greater_than(start.start_pos);
 		actionLogger.undo();
@@ -526,7 +528,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		Input in;
 		r.reseed(Sentinel{});
 		bind::test::RecordingClipWrites clip_writes;
-		bind::Ports held = deluge::gui::shell_host::host_ports();
+		bind::Ports held = deluge::ports::host_ports();
 		held.clip_writes = &clip_writes;
 		audio_clip_scene().set_ports(&held);
 		r.open_scene_only();
@@ -545,7 +547,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		// Y-held turns never scroll or zoom.
 		expect(scroll_of(r)).to_equal(0);
 		expect(zoom_of(r)).to_equal(48);
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 	});
 
 	it("scrolls the view back to the start when a change to the clip leaves it past the clip's end", _ {

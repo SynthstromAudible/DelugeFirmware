@@ -168,7 +168,7 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 
 	it("leaves the whole menu from three levels down as a long BACK does, and reopens at its root", _ {
 		// A long BACK is the host's `exitUI`, which removes the input-top scene however deep its walk is
-		// (`ShellHostUI::exitUI`, as `SoundEditor::exitCompletely`). The host half is the timer; the scene's half is
+		// (`Guest::exit`, as `SoundEditor::exitCompletely`). The host half is the timer; the scene's half is
 		// that removal, done here as the host does it.
 		FakeMenuShell r;
 		const MenuContext ctx = r.open_synth(nodes::sound_root);

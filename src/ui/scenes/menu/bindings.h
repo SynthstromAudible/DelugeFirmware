@@ -193,8 +193,9 @@ void write_song(const MenuContext& ctx, std::string_view path, int32_t value);
 
 /// @brief Would a write from @p ctx sweep every `SoundDrum` in the kit?
 ///
-/// Legacy's `currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()`
-/// (`UnpatchedParam::writeCurrentValue`): the request a hook makes then names the whole kit
+/// Legacy's UI mode `UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR`
+/// (`origin/main:src/deluge/gui/ui/ui.h`) with `soundEditor.editingKitRow()` (`UnpatchedParam::writeCurrentValue`): the
+/// request a hook makes then names the whole kit
 /// (`Addresses::affect_entire`). Exposed because a couple of legacy items take a *different code path* rather than a
 /// filtered one when it is false -- `sample::PitchSpeed` and `sample::Interpolation` write `getCurrentSampleControls()`
 /// (which is the audio clip's, on an audio clip) instead of a source's (`PitchSpeed::writeCurrentValue` in

@@ -18,8 +18,8 @@
 /// @par What is deliberately not ported
 ///
 ///   * **7SEG.** Legacy's function has no "7SEG/OLED split".
-///     `Display::displayNotification` (`hid/display/display.h`) is pure virtual
-///     with exactly one override, `OLED::displayNotification` (`hid/display/oled.cpp`) --
+///     `Display::displayNotification` (`origin/main:src/deluge/hid/display/display.h`) is pure virtual
+///     with exactly one override, `OLED::displayNotification` (`origin/main:src/deluge/hid/display/oled.cpp`) --
 ///     `hid/display/` has no 7SEG display (only a `seven_segment_tombstone.cpp`, and nothing
 ///     else there answers to the name), so `displayModEncoderValuePopup` has no 7SEG arm to drop.
 ///
@@ -52,13 +52,13 @@
 /// `UiContext::now_ms` reaches `handle()`). Two independent deadlines are tracked, both as
 /// "milliseconds remaining", counted down by `tick(dt_ms)`:
 ///
-///   * `remaining_ms_` -- the shown popup's lifetime (legacy's `TimerName::DISPLAY`, reset to
-///     2000ms by both an actual redraw and a same-parameter refresh). Zero means nothing is
-///     showing. Each reset also records the clock time it runs out, which `hand_off()` reads against
-///     its own `now_ms`: a hand-off between ticks gives what is truly left. `next_timer()` reports it so the shell
-///     wakes the OLED surface exactly once more, at expiry; `render_oled` then draws nothing and `after_render()` files
-///     `Action::Kind::Remove` (never `Pop`, which would also take down whatever a caller has
-///     legitimately stacked above a passive, `input_transparent`-shaped overlay like this one --
+///   * `remaining_ms_` -- the shown popup's lifetime (legacy's
+///     `TimerName::DISPLAY` (`origin/main:src/deluge/gui/ui_timer_manager.h`), reset to 2000ms by both an actual redraw
+///     and a same-parameter refresh). Zero means nothing is showing. Each reset also records the clock time it runs
+///     out, which `hand_off()` reads against its own `now_ms`: a hand-off between ticks gives what is truly left.
+///     `next_timer()` reports it so the shell wakes the OLED surface exactly once more, at expiry; `render_oled` then
+///     draws nothing and `after_render()` files `Action::Kind::Remove` (never `Pop`, which would also take down
+///     whatever a caller has legitimately stacked above a passive, `input_transparent`-shaped overlay like this one --
 ///     see the warning on `Action` in `ui/shell/scene.h`).
 ///   * `pending_flush_remaining_ms_` -- armed only while a deferred update is queued; when it
 ///     reaches zero inside `tick()`, the cached arguments are replayed through the arbitration
@@ -162,7 +162,7 @@ public:
 	///        outside the shell's routing -- has no `Repaint` to file, so the popup's timer comes due at once instead.
 	void owe_frame() { frame_owed_ = true; }
 	/// @brief Take the popup down, and drop a deferred update: legacy's guarded notification cancel
-	///        (`if (display->hasPopupOfType(PopupType::NOTIFICATION)) display->cancelPopup();`), the knob popup being
+	///        (`if (display->hasPopupOfType(PopupType::Notification)) display->cancelPopup();`), the knob popup being
 	///        the display's notification. The next frame removes the scene.
 	void cancel();
 

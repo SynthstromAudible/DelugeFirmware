@@ -29,13 +29,16 @@
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 
-#include "gui/ui/ui.h"
+#include "app/hosts.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
 #include <utility>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -62,8 +65,8 @@ struct Fresh {
 	spec::SongFixture fixture;
 	explicit Fresh(spec::SongFixture song = spec::make_synth_song()) : fixture(std::move(song)) {
 		spec::make_current(fixture.song);
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
 		currentPlaybackMode = &session;
@@ -73,7 +76,7 @@ struct Fresh {
 		fixture.clip->setArmState(ArmState::OFF);
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)drained();
 	}
 	Fresh(const Fresh&) = delete;
@@ -92,14 +95,14 @@ void play_session() {
 describe session_redraws("playback::Session redraws as dirty facts", $ {
 	it("asks for the song screen when the launch repeats left change, with a pad held too", _ {
 		Fresh f;
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ArrangementRowHeld});
 		session.showLaunchRepeatsRemaining();
 		expect(has(drained(), Dirty::Oled)).to_equal(1);
 	});
 
 	it("asks for the song screen when a launch is cancelled", _ {
 		Fresh f;
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		session.launchSchedulingMightNeedCancelling();
 		expect(has(drained(), Dirty::Oled)).to_equal(1);
 	});
@@ -190,9 +193,9 @@ describe playback_redraws("playback::PlaybackHandler redraws as dirty facts", $ 
 		expect(has(drained(), Dirty::GridSidebar)).to_equal(1);
 	});
 
-	it("asks for the song screen when the arrangement takes over, with a pad held too", _ {
+	it("asks for the song screen when the arrangement takes over", _ {
 		Fresh f;
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		play_session();
 		playbackHandler.switchToArrangement();
 		expect(has(drained(), Dirty::Oled)).to_equal(1);

@@ -26,6 +26,7 @@
 /// recorder screen. The open ticks the guest until the screen is pushed, so each leg checks its take on the step that
 /// started it; after that the guest runs on its own wake, the UI timer the app loop fires.
 
+#include "app/hosts.h"
 #include "libdeluge/file_io.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
@@ -34,15 +35,12 @@
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "support/held_gestures.h"
 #include "support/midi_settings_held.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/take_actions.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -50,13 +48,15 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_output.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/take_actions.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
@@ -69,6 +69,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/recorder/recorder_scene.h"
+#include "ui/shell/profile.h"
 #include "util/menu_entry.h"
 
 #include "modulation/action/action_type.h"
@@ -228,7 +229,7 @@ bool takeOver() {
 
 /// The recording's file path, once the recorder has made the file.
 void notePath() {
-	SampleRecorder* recorder = deluge::gui::shell_host::input_take();
+	SampleRecorder* recorder = deluge::ports::input_take();
 	if (recorder != nullptr && recorder->sample != nullptr && !recorder->sample->filePath.empty()) {
 		g_recordingPath = recorder->sample->filePath;
 	}
@@ -252,7 +253,7 @@ bool frontClip(const char* marker) {
 		return false;
 	}
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	return true;
 }
 
@@ -267,7 +268,7 @@ void openRecorder() {
 	                               /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0Recorder)) {
 		return;
 	}
-	for (int32_t t = 0; t < 8 && !guestTop(kRecorderSceneKind) && isUIOpen(&shellHostUI); t++) {
+	for (int32_t t = 0; t < 8 && !guestTop(kRecorderSceneKind) && deluge::harness::guestOpen(); t++) {
 		guestTick(0); // the menu's push of the recorder screen runs from the guest's tick
 	}
 	// Read once the menu is open: entering it gives a source with no range its first one.
@@ -295,8 +296,7 @@ bool startTake(const char* marker) {
 }
 
 void pressBack() {
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
+	deluge::harness::guestTap(deluge::ui::shell::ButtonId::Back);
 }
 
 /// Waits for the take to be over; false while it runs, and after a take that never settles ends the run.
@@ -397,8 +397,8 @@ void stepMidiTake() {
 	g_recordingShown = g_recordingShown || recorder_scene().capturing();
 	// The render raises the clipping flag and only the recorder's own step lowers it, so a flag seen raised and then
 	// lowered shows that step ran mid-take.
-	if (deluge::gui::shell_host::input_take() != nullptr) {
-		const bool clipped = deluge::gui::shell_host::input_take()->recordingClippedRecently;
+	if (deluge::ports::input_take() != nullptr) {
+		const bool clipped = deluge::ports::input_take()->recordingClippedRecently;
 		g_clipConsumed = g_clipConsumed || (g_clipSeen && !clipped);
 		g_clipSeen = g_clipSeen || clipped;
 	}
@@ -443,7 +443,7 @@ void stepMidiEnding() {
 	printf("RT-ATTACH osc=%d attached=%d pathsAgree=%d frames=%llu path=%s editorOnTop=%d steps=%d\n",
 	       static_cast<int>(g_sound->oscType(0)), sample != nullptr ? 1 : 0, pathsAgree ? 1 : 0,
 	       static_cast<unsigned long long>(frames), sample != nullptr ? sample->filePath.c_str() : "(none)",
-	       isUIOpen(&shellHostUI) ? 1 : 0, g_wait.ticks());
+	       deluge::harness::guestOpen() ? 1 : 0, g_wait.ticks());
 	if (!isSample || sample == nullptr || !pathsAgree) {
 		g_report.fail("ATTACH the take's sample was not attached to the source it was recorded for");
 	}
@@ -465,8 +465,8 @@ void stepRefuseStart() {
 		g_stage = Stage::Report;
 		return;
 	}
-	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
-	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+	(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,
+	                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 	const bool loading = deluge::storage::load::instrumentLoad.inFlight();
 	// An undo-log entry the refusal must leave alone: the recorder's other opens wipe the log.
 	if (actionLogger.firstAction[BEFORE] == nullptr) {
@@ -494,9 +494,7 @@ void stepRefuseStart() {
 			pressBack();
 		}
 	}
-	if (isUIOpen(&shellHostUI)) {
-		(void)shellHostUI.exitUI();
-	}
+	deluge::harness::guestClose();
 	startSettleWait("REFUSED the acquisition and the refused take settling");
 	g_stage = Stage::RefuseSettle;
 }
@@ -514,8 +512,8 @@ void stepClosedRun() {
 	if (++g_steps < kRunSteps) {
 		return;
 	}
-	nullifyUIs();
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::take_down_uis();
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	startSettleWait("CLOSED the take settling");
 	g_stage = Stage::ClosedWait;
 }
@@ -567,7 +565,7 @@ void stepNulledRun() {
 	if (++g_steps < kRunSteps) {
 		return;
 	}
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	startSettleWait("NULLED the take settling");
 	g_stage = Stage::NulledWait;
 }
@@ -584,7 +582,7 @@ void stepNulledWait() {
 	if (g_recordingPath.empty() || leases > 0) {
 		g_report.fail("NULLED a take whose UI stack was nullified under it was attached to something");
 	}
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	g_stage = startTake("RT-REPLACED") ? Stage::ReplacedRun : Stage::Report;
 }
 
@@ -602,8 +600,8 @@ void stepReplacedRun() {
 	static_cast<Instrument*>(g_outputBefore)->editedByUser = true;
 	deluge::storage::AcquireResult acquired;
 	acquired.name = "SYNT999";
-	(void)instrumentClipMinder().createNewInstrument(static_cast<InstrumentClip*>(g_clip), OutputType::SYNTH, false,
-	                                                 acquired);
+	(void)deluge::ports::create_new_instrument(static_cast<InstrumentClip*>(g_clip), OutputType::SYNTH, false,
+	                                           acquired);
 	if (guestTop(kRecorderSceneKind)) {
 		pressBack();
 	}
@@ -653,8 +651,8 @@ void stepReplacedEnding() {
 }
 
 void stepNextListing() {
-	nullifyUIs();
-	currentUIMode = UI_MODE_NONE;
+	deluge::app::take_down_uis();
+	deluge::ui::scenes::spec::stage({});
 	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 	// NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});

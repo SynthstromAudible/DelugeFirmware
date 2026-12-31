@@ -573,6 +573,14 @@ areas = ["platform"]
 run = ["python3", "-m", "unittest", "test_compare"]
 
 [[harness]]
+name = "dsp-diff-selftest"
+template = "unittest"
+path = "tests/component/dsp-diff"
+gates = "dsp-diff's comparison: an output that differs, or that one tree lacks, is a difference, and each tree's ctests run holding its build lock shared"
+areas = ["dsp"]
+run = ["python3", "-m", "unittest", "test_compare"]
+
+[[harness]]
 name = "corpus-guard"
 path = "."
 level = "integration"
@@ -1091,19 +1099,6 @@ result = "LC-RESULT failures=0"
 tier = "pr"
 job = "app"
 runtime_s = 5
-
-[[harness]]
-name = "ui-timer-deadline"
-template = "scenario"
-kind = "property"
-gates = "the \"ui routine\" job runs the UI timers at their deadlines instead of polling"
-areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
-scenario = "ui_timer_deadline"
-markers = ["UT-RATE", "UT-EARLIER"]
-result = "UT-RESULT failures=0"
-tier = "pr"
-job = "app"
-runtime_s = 60
 
 [[harness]]
 name = "idle-job-rates"
@@ -2456,7 +2451,7 @@ level = "unit"
 runner = "script"
 kind = "unit"
 status = "gate"
-gates = "no gesture under src/deluge/gui or src/ui/scenes sets a bound sound's instrument state outside its Edit"
+gates = "no gesture under src/app, src/deluge/ports or src/ui/scenes sets a bound sound's instrument state outside its Edit"
 areas = ["ui", "tooling"]
 run = ["python3", "check_setting_menus.py"]
 tier = "pr"
@@ -3160,11 +3155,11 @@ paths = ["src/dsp/**", "tests/unit/dsp/**"]
 paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/host/**"]
 # The paths a song or preset load takes through the UI: the load and save browsers and the shell's input path.
 [area.ui-browser]
-paths = ["src/deluge/storage/browse/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/storage/load/**",
+paths = ["src/deluge/storage/browse/**", "src/deluge/ports/browser_host.*", "src/deluge/storage/load/**",
          "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
-paths = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/integration/ui/**",
-         "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
+paths = ["src/ui/**", "src/app/**", "src/deluge/ports/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/unit/app/**",
+         "tests/integration/ui/**", "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
          "tests/fixtures/*.card"]
 # The render gates' sources and records: songs, presets, wavetable pins, the stem export's hash.
 [area.render-data]
@@ -3211,6 +3206,7 @@ paths = ["CMakeLists.txt", "src/CMakeLists.txt", "src/deluge/CMakeLists.txt", "C
          "rust-toolchain.toml", "cmake/**", ".cargo/**", ".config/**", "toolchain/**", "lib/**", "third_party/**",
          "Makefile",
          "scripts/toolchain/**", "scripts/cmake/**", "scripts/tasks/task-test.py", "scripts/tasks/harness_registry.py",
-         "scripts/tasks/test_builds.py", "scripts/tasks/test_selection.py", "tests/registry.toml",
+         "scripts/tasks/test_builds.py", "scripts/tasks/configure_tree.py", "scripts/tasks/build_closure.py",
+         "scripts/tasks/test_selection.py", "tests/registry.toml",
          "tests/reach.toml",
          "tests/support/cmake/**", "src/deluge/sdram_sources.txt"]

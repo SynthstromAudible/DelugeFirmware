@@ -366,11 +366,11 @@ std::string_view column_notification(const Node& column, const MenuContext& ctx,
 void notify_column(const MenuContext& ctx, const Node& column) {
 	// Legacy's `HorizontalMenu::displayNotification` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) ends
 	// in one call, `display->displayNotification(menuItem->getName(), notificationValueBuf.data())`: a one-line banner
-	// across the top of the panel, in the display's single popup slot, typed `PopupType::NOTIFICATION`
-	// (`OLED::displayNotification` in `hid/display/oled.cpp`). `notify::notice_notification` carries exactly that
-	// (title, value) pair, and `shell::Notices::drain` draws it as `shell::NotificationScene`, the slot's port, which
-	// is transparent over the menu and takes no input (`ui/shell/notices.h`). It copies into the queue's own slot, so
-	// the stack buffers below are enough.
+	// across the top of the panel, in the display's single popup slot, typed `PopupType::Notification`
+	// (`OLED::displayNotification` in `origin/main:src/deluge/hid/display/oled.cpp`). `notify::notice_notification`
+	// carries exactly that (title, value) pair, and `shell::Notices::drain` draws it as `shell::NotificationScene`, the
+	// slot's port, which is transparent over the menu and takes no input (`ui/shell/notices.h`). It copies into the
+	// queue's own slot, so the stack buffers below are enough.
 	//
 	// `displayNotification` refuses first when the item's `showNotification()` is false
 	// (`HorizontalMenu::displayNotification` in `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): every

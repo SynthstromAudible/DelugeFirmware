@@ -11,6 +11,7 @@
 #include "ui/scenes/bind/ports/error_code.h"
 
 import std.compat;
+import deluge.music.core;
 import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
@@ -44,6 +45,12 @@ inline void show_new_instrument(NewInstrumentKind kind) {
 /// @brief The scale could not change: a clip's notes do not fit the new one.
 inline void show_cant_change_scale() {
 	detail::clip_popup(l10n::TextId::CantChangeScale);
+}
+
+/// @brief @p scale's name, as a scale is chosen.
+inline void show_scale_name(music::ScaleChoice scale) {
+	// The registry's names are string literals, so the view's data is a terminated string.
+	(void)base::notify::notice_popup(music::choice_name(music::built_in_scales(), scale).data(), 0, false);
 }
 
 /// @brief What CLEAR cleared: the notes alone, or the clip.

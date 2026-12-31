@@ -12,15 +12,15 @@
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/song_clip_timeline.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/song_clip_timeline.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
@@ -49,7 +49,7 @@ using deluge::ui::gfx::Color;
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;
 namespace cn = deluge::ui::test::clip_note;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace bind = deluge::ui::scenes::bind;
 namespace widgets = deluge::ui::widgets::grid;
 namespace project = deluge::project;
@@ -86,7 +86,7 @@ void add_varied_notes(InstrumentClip& clip) {
 constexpr int32_t kMainCols = 16;
 
 const bind::ClipRowFacts& facts() {
-	return *deluge::gui::shell_host::host_ports().clip_rows;
+	return *deluge::ports::host_ports().clip_rows;
 }
 
 InstrumentClip& current_clip() {
@@ -108,11 +108,11 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("reads a row's squares as a press reads them", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		InstrumentClip& clip = current_clip();
 		add_varied_notes(clip);
-		const bind::SquareEdges edges = deluge::gui::shell_host::song_clip_timeline().square_edges();
+		const bind::SquareEdges edges = deluge::ports::song_clip_timeline().square_edges();
 		const auto rows = facts().rows_on_screen(address_of(clip), clip.yScroll);
 		expect(rows[0].has_value()).to_equal(true);
 		const auto& row = std::get<project::NoteRowAddress>(rows[0]->row);
@@ -137,7 +137,7 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("moves the rows by one pad row for one step of scroll, and none past a kit's ends", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT_SIXTEEN_ROWS, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		InstrumentClip& clip = current_clip();
 		const auto at = facts().rows_on_screen(address_of(clip), 0);
@@ -159,7 +159,7 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("gives a melodic pitch with no row its pitch, and a kit row its drum's name", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SYNTH, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		InstrumentClip& synth = current_clip();
 		const auto rows = facts().rows_on_screen(address_of(synth), synth.yScroll);
@@ -183,7 +183,7 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 
 		ne::Rig kit_rig{ne::SongKind::SYNTH};
 		ic::configure(kit_rig, ic::SongKind::KIT, false);
-		cn::LiveSide kit_live{kit_rig};
+		cn::AppSide kit_live{kit_rig};
 		kit_live.enter();
 		InstrumentClip& kit = current_clip();
 		const auto kit_rows = facts().rows_on_screen(address_of(kit), kit.yScroll);
@@ -197,7 +197,7 @@ describe clip_rows("ui/scenes/bind ClipRowFacts", $ {
 	it("answers nothing for a clip the song does not hold", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SYNTH, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
 		const project::ClipAddress gone{.clip_id = 0xFFFFFFF0U};
 		for (const auto& row : facts().rows_on_screen(gone, 0)) {

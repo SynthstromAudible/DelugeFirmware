@@ -49,7 +49,6 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/shell_host/performance_layouts.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -59,6 +58,7 @@
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/performance_layouts.h"
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "runtime/app_loop.h"
@@ -129,12 +129,11 @@ struct SettingsChannelProbe {
 	}
 	/// The performance view's layout file, through the host's port the view's scene reads it through: forgotten, so
 	/// the next request reads the card again; requested, as the scene's first visit asks; and whether it was read.
-	static void forgetPerformanceDefaults() { deluge::gui::shell_host::forgetPerformanceLayoutRead(); }
-	static void readPerformanceDefaults() { deluge::gui::shell_host::performance_layouts().request_read(); }
+	static void forgetPerformanceDefaults() { deluge::ports::forgetPerformanceLayoutRead(); }
+	static void readPerformanceDefaults() { deluge::ports::performance_layouts().request_read(); }
 	static bool performanceDefaultsLoaded() {
 		deluge::ui::scenes::bind::PerformanceLayout layout{};
-		return deluge::gui::shell_host::performance_layouts().poll(layout)
-		       == deluge::ui::scenes::bind::LayoutRead::Ready;
+		return deluge::ports::performance_layouts().poll(layout) == deluge::ui::scenes::bind::LayoutRead::Ready;
 	}
 	/// The performance view's save: the default layout, through the same port.
 	static void savePerformanceDefaults() {
@@ -144,7 +143,7 @@ struct SettingsChannelProbe {
 			layout.columns[x].param = columns[x].param;
 			layout.columns[x].row_values = columns[x].row_values;
 		}
-		(void)deluge::gui::shell_host::performance_layouts().write(layout);
+		(void)deluge::ports::performance_layouts().write(layout);
 	}
 };
 

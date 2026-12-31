@@ -94,6 +94,9 @@ public:
 	/// @brief Whether a stutter is playing: the song's stutter, which a gold knob's push begins, is live state no
 	/// record holds.
 	[[nodiscard]] virtual bool stutter_active() const = 0;
+	/// @brief The song compressor's gain reduction, out of 128, while main's song views would meter it: no gesture
+	/// held and no record count-in or export running. None otherwise.
+	[[nodiscard]] virtual std::optional<uint8_t> compressor_meter() const = 0;
 	/// @brief Whether the sound at @p slot can hold note tails, which a sound drum's kit-arp inclusion needs and a
 	/// gold-knob turn repaints for: its params (envelope sustain, noise) decide it, which no setting holds.
 	/// @param slot The sound.

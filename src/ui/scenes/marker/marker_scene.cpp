@@ -10,6 +10,7 @@
 #include "project/song.h"
 #include "serialization/tree.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/pins.h"
@@ -264,8 +265,8 @@ bool MarkerScene::on_enter(const SceneId& id) {
 void MarkerScene::on_exit() {
 	// Legacy has no `close()` hook of its own -- `exitUI` just calls `close()`. The one
 	// thing worth dropping is the held-marker gesture, which must not survive into the next entry:
-	// `currentUIMode` is a global legacy clears on the way out of every UI, and this scene's copy
-	// of it is a member.
+	// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is a global legacy clears on the way out of every UI, and
+	// this scene's copy of it is a member.
 	press_x_ = -1;
 	press_y_ = -1;
 	forget_modes();
@@ -540,7 +541,8 @@ void MarkerScene::pad_action(int32_t x, int32_t y, bool on) {
 	if (holding_) {
 		// An audio clip has no loop markers, so legacy's whole held-marker arm of `SampleMarkerEditor::padAction` sits
 		// inside `if (getCurrentClip()->type == ClipType::INSTRUMENT)` and simply falls
-		// out of the bottom on an audio clip -- leaving `currentUIMode` set and doing nothing.
+		// out of the bottom on an audio clip -- leaving `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) set and
+		// doing nothing.
 		if (ctx_.is_audio_clip) {
 			return;
 		}
@@ -927,7 +929,8 @@ Result MarkerScene::handle(const UiEvent& event, const UiContext& ctx) {
 		// With the automation view as the root, its interpolation and pad-selection pads (x 0, y 6 and 7) are no
 		// shortcut (`potentialShortcutPadAction`'s `ignoreAction`): with SHIFT they go on to the editor's own arms
 		// below, under any mode.
-		const bool root_keeps_pad = ctx_.root_is_automation && x == 0 && (event.y == 6 || event.y == 7);
+		const bool root_keeps_pad =
+		    ctx_.root_view == menu::RootView::Automation && x == 0 && (event.y == 6 || event.y == 7);
 		if (event.on && ctx.shift && !root_keeps_pad && x < kMainCols && !only_auditioning) {
 			r.handled = true;
 			if (!mode_up()) {
@@ -1009,6 +1012,17 @@ void MarkerScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledF
 }
 
 void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (ctx_.root_view == menu::RootView::Keyboard && ctx_.ports.preset_load != nullptr) {
+		if (const std::optional<bind::ClipSidebar> sidebar = ctx_.ports.preset_load->clip_sidebar()) {
+			for (size_t y = 0; y < sidebar->size(); ++y) {
+				for (size_t x = 0; x < (*sidebar)[y].size(); ++x) {
+					const bind::SidebarPad& p = (*sidebar)[y][x];
+					(void)f.pad(static_cast<int32_t>(kMainCols + x), static_cast<int32_t>(y),
+					            gfx::Color{.r = p.r, .g = p.g, .b = p.b});
+				}
+			}
+		}
+	}
 	const std::optional<bind::WaveformInfo> info = waveform_info();
 	if (!info) {
 		// Nothing to slide or to play: a slide left running would hold every input refused.
@@ -1023,9 +1037,10 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	const ui::gfx::grid::GridDimensions main_dims{static_cast<uint8_t>(main_cols), 0,
 	                                              static_cast<uint8_t>(f.bounds().h)};
 
-	// The zoom slide (`PadLEDs::renderZoom`), over the main pads alone. It starts from the last settled frame and
-	// slides to the new view's bare waveform (`origin/main`'s `renderFullScreen` into the other `imageStore` half),
-	// drawn here into a grid of its own; the markers and the playhead come back with the settled frame after it.
+	// The zoom slide (`PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`)), over the main pads alone.
+	// It starts from the last settled frame and slides to the new view's bare waveform (`origin/main`'s
+	// `renderFullScreen` into the other `imageStore` half), drawn here into a grid of its own; the markers and the
+	// playhead come back with the settled frame after it.
 	if (zoom_pending_.has_value()) {
 		const ui::gfx::grid::ZoomParams params = *zoom_pending_;
 		zoom_pending_.reset();
@@ -1079,7 +1094,8 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		// this same gate from `next_timer()` itself, so the blink does not depend on this line
 		// -- it is kept as the tighter statement (armed from the frame being drawn, and only
 		// while the marker is on screen). Legacy has no equivalent either way, because
-		// its `timerCallback` paints straight into `PadLEDs::image` itself.
+		// its `timerCallback` paints straight into `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+		// itself.
 		f.gate().request_repaint_after(kBlinkPhaseMs, f.now_ms());
 	}
 

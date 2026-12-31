@@ -7,13 +7,11 @@
 /// bar 12; the kit (row 1) and the second audio track (row 4) hold one instance at bar 0; the MIDI and CV tracks (rows
 /// 2 and 3) hold none.
 
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/root_view_is.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -70,7 +69,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("takes the clip of the instance last touched when made after it on its own track, and is one undo step", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto first = ab::insts(0).front();
@@ -93,7 +92,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("takes the clip of the touched instance's section when made on another track", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			// The kit's instance is touched, its clip in section 0: the synth's new instance plays its section-0 clip,
@@ -109,7 +108,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("takes the track's section-0 session clip when no instance was touched yet", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			hand.tap(2, 2); // the MIDI track holds no instance, and no instance was touched: section 0
@@ -124,7 +123,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 		it("is made empty after an arrangement-only instance was touched, and gets a clip of its own as its pad is let "
 		   "go", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto white = ab::insts(0)[1];
@@ -140,7 +139,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is not made on an empty row below the tracks", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -152,7 +151,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is lengthened to the end of a second pad's column, and let go without being deleted", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const Roundtrip r = round_trip(hand, [&] {
@@ -169,7 +168,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is shortened to end where a second pad's column starts", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const Roundtrip r = round_trip(hand, [&] {
@@ -185,7 +184,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is lengthened no further than the next instance on its track", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			hand.down(0, 0);
@@ -197,7 +196,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("ignores a second pad left of it, and the other pads of its release", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -212,7 +211,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("deleted by a tap on its head, and back under its id by an undo", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto kit = ab::insts(1).front();
@@ -225,7 +224,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("deletes an arrangement-only instance and the clip it alone played, and an undo brings both back", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -240,7 +239,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("deleted by a tap on an empty instance, which is given its clip first, and undone step by step", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -257,7 +256,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is not deleted by a press held past a tap", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -267,19 +266,19 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("enters its session clip by a tap on its body", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto synth = ab::insts(0).front();
 			hand.tap(1, 0);
 			hand.wait(400);
-			expect(getRootUI()).not_().to_equal(static_cast<RootUI*>(&arrangerView));
+			expect(deluge::ui::scenes::spec::app_root_kind()).not_().to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 			expect(currentSong->getCurrentClip()->id()).to_equal(synth.clip_id);
 		});
 
 		it("becomes arrangement-only under SHIFT, one undo step, a clone of its clip's content", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto kit = ab::insts(1).front();
@@ -301,7 +300,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is left as it was by SHIFT on an arrangement-only instance, an empty one, and empty time", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -317,7 +316,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("steps through its track's session clips and off the end to an empty instance, and back", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto first = ab::insts(0).front();
@@ -341,7 +340,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("leaves an arrangement-only instance's clip alone", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -353,7 +352,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("moves with the screen as the horizontal turn scrolls, in one undo step", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto kit = ab::insts(1).front();
@@ -374,7 +373,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("stays where it last sat validly when dragged onto the next instance, and the drag edits nothing", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -389,7 +388,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is dropped on the first valid place past the instance in its way", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const auto synth = ab::insts(0);
@@ -412,7 +411,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("is held at the start by a turn left: neither it nor the screen goes before 0", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -426,7 +425,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("keeps its track and the rows' scroll under vertical turns", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();
@@ -441,7 +440,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("moves an arrangement-only instance's clip into the session on SESSION, and the session opens", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const size_t clips = currentSong->live.clips.session_clips.size();
@@ -453,20 +452,20 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 
 		it("refuses SESSION with an empty instance held: the arranger stays and the session gains no clip", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const size_t clips = currentSong->live.clips.session_clips.size();
 			hand.down(12, 0);
 			hand.tap(ButtonId::Session);
 			expect(currentSong->live.clips.session_clips.size()).to_equal(clips);
-			expect(getRootUI()).to_equal(static_cast<RootUI*>(&arrangerView));
+			expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 			hand.up(12, 0);
 		});
 
 		it("refuses SAVE's track delete with an instance held while its track holds clips", _ {
 			ar::Rig rig;
-			ar::ShimSide side{rig};
+			ar::AppSide side{rig};
 			side.enter();
 			Hand hand{side};
 			const std::string before = ab::arrangement();

@@ -4,12 +4,12 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
+#include "ports/host_ports.h"
 #include "processing/engines/engine_watch.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
@@ -49,7 +49,7 @@ deluge::project::OwnerId owner_of(const spec::SongFixture& f) {
 }
 
 bind::EngineViewPort& port() {
-	return *deluge::gui::shell_host::host_ports().engine_view;
+	return *deluge::ports::host_ports().engine_view;
 }
 
 void note_on(spec::SongFixture& f, int32_t note) {

@@ -39,20 +39,18 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "app/hosts.h"
 #include "deluge_storage_sample_peaks.h"
 #include "libdeluge/types.h"
 #include "processing/engines/audio_engine.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser_host.h" // shellPreviewer
-#include "gui/ui/shell_host/waveforms.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
-#include "io/file.hpp"                      // the card swap's unlink + rename
-#include "libdeluge/audio_load.h"           // deluge_audio_load_set_latency_ms
-#include "memory/heaps.h"                   // failNextAllocationOfSize
+#include "io/file.hpp"            // the card swap's unlink + rename
+#include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
+#include "memory/heaps.h"         // failNextAllocationOfSize
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/sample/last_file_path_loaded.h"
@@ -61,6 +59,9 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h"         // shellPreviewer
+#include "ports/instrument_clip_view.h" // instrumentClipSetFileBrowserShouldNotPreview
+#include "ports/waveforms.h"
 #include "runtime/app_loop.h"                // nowUs, the stall bounds' clock
 #include "scenarios/guest_drive.h"           // the shell guest: its tick, its browser
 #include "scenarios/load_invariants.h"       // checkLoadInvariants -- shared with load_policy
@@ -765,7 +766,7 @@ Sample* drawnSample(const char* path) {
 	Sample* sample = residentSample(path);
 	return sample != nullptr
 	               && deluge::ui::scenes::browser::browser_scene()
-	                      .shown_waveform(deluge::gui::shell_host::waveform_identity(*sample))
+	                      .shown_waveform(deluge::ports::waveform_identity(*sample))
 	                      .has_value()
 	           ? sample
 			   : nullptr;
@@ -788,7 +789,7 @@ bool openGuestBrowser() {
 	}
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	const bool opened = deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                                              /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);
@@ -805,7 +806,7 @@ bool openGuestBrowser() {
 bool openSettled() {
 	deluge::harness::guestTick();
 	const bool busy =
-	    deluge::ui::scenes::browser::browser_scene().listing_in_flight() || deluge::gui::ui::shellPreviewer().pending();
+	    deluge::ui::scenes::browser::browser_scene().listing_in_flight() || deluge::ports::shellPreviewer().pending();
 	g_openIdleTicks = busy ? 0 : g_openIdleTicks + 1;
 	if (g_openIdleTicks >= kOpenIdleTicks) {
 		return true;
@@ -855,13 +856,13 @@ bool runOnePreviewTick() {
 		g_drawsBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().draws;
 		g_redrawsBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().redraws;
 		g_drawsCompleteBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().complete;
-		deluge::gui::ui::shellPreviewer().request(kPreviewPath, /*movementDirection=*/0);
+		deluge::ports::shellPreviewer().request(kPreviewPath, /*movementDirection=*/0);
 		g_previewWait = Wait{g_report, "the preview drawing", kMaxPreviewTicks};
 		return false;
 	}
 
 	g_previewTicks++;
-	if (deluge::gui::ui::shellPreviewer().pending()) {
+	if (deluge::ports::shellPreviewer().pending()) {
 		g_previewRedrives++;
 	}
 	// The per-tick surface, and the ONLY thing driven from here on.
@@ -875,7 +876,7 @@ bool runOnePreviewTick() {
 void finishPreviewStage(bool drawn) {
 	deluge_streaming_set_fill_latency_ms(0);
 	printf("AB-PREVIEW drawn=%d ticks=%d redrives=%d pending=%d\n", drawn ? 1 : 0, g_previewTicks, g_previewRedrives,
-	       deluge::gui::ui::shellPreviewer().pending() ? 1 : 0);
+	       deluge::ports::shellPreviewer().pending() ? 1 : 0);
 
 	if (!drawn) {
 		g_report.fail("[audioLoadAB/preview]: after ONE request() and %d guestTick() tick(s) with no "
@@ -884,7 +885,7 @@ void finishPreviewStage(bool drawn) {
 		              "does not exist.",
 		              g_previewTicks, kPreviewPath);
 	}
-	if (deluge::gui::ui::shellPreviewer().pending()) {
+	if (deluge::ports::shellPreviewer().pending()) {
 		g_report.fail("[audioLoadAB/preview]: a deferral is STILL pending after this stage -- either it was never "
 		              "answered (see above), or the re-drive state is not cleared once it lands and will fire again "
 		              "over whatever the user looks at next");
@@ -1227,9 +1228,9 @@ void runOneCancelTick() {
 		g_cancelTier = markTier();
 		// The user-driven preview, exactly as a cursor move issues it. This only records the file;
 		// nothing starts its load until a tick.
-		deluge::gui::ui::shellPreviewer().request(kCancelPath, /*movementDirection=*/0);
+		deluge::ports::shellPreviewer().request(kCancelPath, /*movementDirection=*/0);
 		// And then the cursor moves onto something with nothing to preview, before any tick has started the load.
-		deluge::gui::ui::shellPreviewer().cancel();
+		deluge::ports::shellPreviewer().cancel();
 		return;
 	}
 
@@ -1244,7 +1245,7 @@ void finishCancelStage() {
 	const bool drawn = cancelledHasDrawn();
 	const bool loaded = cancelledWasLoaded();
 	printf("AB-CANCEL drawn=%d loaded=%d ticks=%d pending=%d\n", drawn ? 1 : 0, loaded ? 1 : 0, g_cancelTicks,
-	       deluge::gui::ui::shellPreviewer().pending() ? 1 : 0);
+	       deluge::ports::shellPreviewer().pending() ? 1 : 0);
 
 	if (drawn) {
 		g_report.fail("[audioLoadAB/cancel]: the preview was cancelled before its load ran, and its waveform "
@@ -1257,7 +1258,7 @@ void finishCancelStage() {
 		              "checking whether it was still wanted",
 		              kCancelPath);
 	}
-	if (deluge::gui::ui::shellPreviewer().pending()) {
+	if (deluge::ports::shellPreviewer().pending()) {
 		g_report.fail("[audioLoadAB/cancel]: a cancelled preview is STILL pending after %d tick(s) -- it re-armed "
 		              "itself and will be re-driven every frame until it lands, and then rendered",
 		              g_cancelTicks);
@@ -1275,22 +1276,22 @@ void runOneStallTick() {
 	switch (g_stallStep) {
 	case StallStep::Start:
 		deluge_audio_load_set_latency_ms(kStallHoldMs);
-		g_stallGiveUpsBefore = deluge::gui::ui::shellPreviewer().giveUps();
+		g_stallGiveUpsBefore = deluge::ports::shellPreviewer().giveUps();
 		g_stallTier = markTier();
 		// The ONE user-driven action of this stage. The load it asks for is held from here on.
-		deluge::gui::ui::shellPreviewer().request(kStallPath, /*movementDirection=*/0);
+		deluge::ports::shellPreviewer().request(kStallPath, /*movementDirection=*/0);
 		g_stallStartUs = deluge::runtime::nowUs();
 		g_stallStep = StallStep::Wait;
 		return;
 
 	case StallStep::Wait:
 		// Read at the top of the tick, before guestTick() ticks the load again.
-		if (deluge::gui::ui::shellPreviewer().pending() && deluge::runtime::nowUs() - g_stallStartUs < kStallWindowUs) {
+		if (deluge::ports::shellPreviewer().pending() && deluge::runtime::nowUs() - g_stallStartUs < kStallWindowUs) {
 			g_stallTicks++;
 			deluge::harness::guestTick();
 			return;
 		}
-		g_stallPendingAtEnd = deluge::gui::ui::shellPreviewer().pending();
+		g_stallPendingAtEnd = deluge::ports::shellPreviewer().pending();
 		g_stallWaitedUs = deluge::runtime::nowUs() - g_stallStartUs;
 		deluge_audio_load_set_latency_ms(0);
 		g_stallStep = StallStep::Settle;
@@ -1312,9 +1313,9 @@ void runOneStallTick() {
 
 /// Print the stall stage's outcome and assert it.
 void finishStallStage() {
-	const int32_t giveUps = deluge::gui::ui::shellPreviewer().giveUps() - g_stallGiveUpsBefore;
+	const int32_t giveUps = deluge::ports::shellPreviewer().giveUps() - g_stallGiveUpsBefore;
 	const bool drawn = stallHasDrawn();
-	const bool pendingAfter = deluge::gui::ui::shellPreviewer().pending();
+	const bool pendingAfter = deluge::ports::shellPreviewer().pending();
 	printf("AB-PREVIEW-STALL ticks=%d waitedUs=%llu boundUs=%llu giveUps=%d pendingAtEnd=%d drawn=%d pendingAfter=%d\n",
 	       g_stallTicks, static_cast<unsigned long long>(g_stallWaitedUs),
 	       static_cast<unsigned long long>(deluge::storage::AsyncSampleLoad::kMaxStalledUs), giveUps,
@@ -1344,7 +1345,7 @@ void runOneDrawStallTick() {
 	case DrawStallStep::Start:
 		g_drawStallTier = markTier();
 		deluge_streaming_set_fill_latency_ms(kDrawStallHoldMs);
-		deluge::gui::ui::shellPreviewer().request(kDrawStallPath, /*movementDirection=*/0);
+		deluge::ports::shellPreviewer().request(kDrawStallPath, /*movementDirection=*/0);
 		g_drawStallWait = Wait{g_report, "the stalled preview arming a redraw", kMaxDrawStallTicks};
 		g_drawStallStep = DrawStallStep::Armed;
 		return;
@@ -1383,14 +1384,14 @@ void runOneDrawStallTick() {
 		g_dsGiveUpsBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().give_ups;
 		g_dsDrawsBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().draws;
 		g_dsCompleteBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().complete;
-		deluge::gui::ui::shellPreviewer().request(kDrawStallPath, /*movementDirection=*/0);
+		deluge::ports::shellPreviewer().request(kDrawStallPath, /*movementDirection=*/0);
 		g_drawStallStep = DrawStallStep::Wait;
 		return;
 	case DrawStallStep::Wait: {
 		const bool drawnAtAll =
 		    deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().draws > g_dsDrawsBefore;
 		const bool settled = drawnAtAll && !deluge::ui::scenes::browser::browser_scene().waveform_redraw_pending()
-		                     && !deluge::gui::ui::shellPreviewer().pending();
+		                     && !deluge::ports::shellPreviewer().pending();
 		switch (g_drawStallWait.poll(settled)) {
 		case WaitState::Pending:
 			deluge::harness::guestTick();
@@ -1415,7 +1416,7 @@ void runOneDrawStallTick() {
 	case DrawStallStep::Move:
 		// A cursor move onto another file, with the hold lifted: the browser must still preview it.
 		g_dsMoveDrawsBefore = deluge::ui::scenes::browser::browser_scene().waveform_draw_stats().draws;
-		deluge::gui::ui::shellPreviewer().request(kPreviewPath, /*movementDirection=*/0);
+		deluge::ports::shellPreviewer().request(kPreviewPath, /*movementDirection=*/0);
 		g_drawStallWait = Wait{g_report, "the moved preview drawing", kMaxPreviewTicks};
 		g_drawStallStep = DrawStallStep::MoveWait;
 		return;

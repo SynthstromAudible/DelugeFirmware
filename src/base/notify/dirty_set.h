@@ -38,6 +38,7 @@ enum class Dirty : uint8_t {
 	                    ///< the knobs on a held arranger track follow it; no surface is redrawn for the fact itself
 	TransportLeds,      ///< the state PLAY, RECORD or TAP TEMPO stand on moved (recording toggled, the metronome, a tap
 	                    ///< run's start or end): the shell derives its LEDs on its next tick; nothing is redrawn
+	BatteryLed,         ///< the battery's level moved: the shell derives its LEDs on its next tick; nothing is redrawn
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);
@@ -57,8 +58,8 @@ struct ClipBits {
 };
 
 /// @brief Who drains the facts. Each raise reaches every consumer, and each drains only its own
-///        copy, so the legacy UI's drain cannot take a fact the shell has not seen.
-enum class DirtyConsumer : uint8_t { Shell, Legacy, Count };
+///        copy, so the ports' drain cannot take a fact the shell has not seen.
+enum class DirtyConsumer : uint8_t { Shell, Ports, Count };
 
 /// @brief Pointer-free, [any]-safe accumulator of dirty facts, doubling as the drained snapshot type.
 ///
@@ -96,8 +97,20 @@ public:
 	/// @brief Has @p who anything to drain?
 	/// @param who The consumer.
 	/// @return True if a fact was raised since @p who last drained.
-	bool pending(DirtyConsumer who) const {
-		return slots_[std::to_underlying(who)].bits.load(std::memory_order_relaxed) != 0;
+	bool pending(DirtyConsumer who) const { return pending_bits(who) != 0; }
+
+	/// @brief Take the plain fact @p d from @p who's pending facts, leaving the rest and every other consumer's.
+	/// @param who The consumer.
+	/// @param d The fact; never `ClipContent` or `NoteRows`, whose clip bits are taken only with a drain.
+	/// @return Whether @p d was pending for @p who; false for a clip fact, which stays pending.
+	bool take_one(DirtyConsumer who, Dirty d);
+
+	/// @brief The facts pending for @p who, one bit per `Dirty` value: compared before and after a step, what the step
+	///        raised.
+	/// @param who The consumer.
+	/// @return The pending facts' bits.
+	[[nodiscard]] uint32_t pending_bits(DirtyConsumer who) const {
+		return slots_[std::to_underlying(who)].bits.load(std::memory_order_relaxed);
 	}
 
 	/// @brief Test whether @p d is set in this snapshot, or pending for any consumer of this accumulator.

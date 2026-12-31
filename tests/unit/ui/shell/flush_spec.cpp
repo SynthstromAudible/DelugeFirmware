@@ -43,6 +43,8 @@ constexpr SceneKind kBase = SceneKind::FirstApp;
 constexpr deluge::ui::widgets::core::LedId kPlayLed =
     static_cast<deluge::ui::widgets::core::LedId>(static_cast<uint8_t>(ButtonId::Play));
 constexpr uint8_t kPlayBoardLed = 9;
+/// The board signal the test profile's `signal_by_led` gives the battery LED.
+constexpr uint8_t kBatterySignal = 1;
 
 /// Legacy's byte budget for one main-grid column-pair send, independently of `surfaces.h`'s
 /// `kBytesPerColumnPair`: `kNumBytesInColUpdateMessage = 49` and `kNumBytesInMainPadRedraw =
@@ -53,16 +55,16 @@ constexpr int32_t kLegacyNumBytesInMainPadRedraw = kLegacyNumBytesInColUpdateMes
 static_assert(kBytesPerColumnPair == static_cast<uint32_t>(kLegacyNumBytesInMainPadRedraw / 8));
 
 /// Legacy's full greyout strength (`setGreyoutAmount(1)` -> `greyProportion = 1 * 6500000`,
-/// `hid/led/pad_leds.cpp`), repeated here (as `tests/unit/ui/shell/tick_spec.cpp` also does) so this file pins
-/// the value the `GreyOut` tween is bound to rather than reusing whatever constant the
-/// implementation happens to define.
+/// `origin/main:src/deluge/hid/led/pad_leds.cpp`), repeated here (as `tests/unit/ui/shell/tick_spec.cpp` also does) so
+/// this file pins the value the `GreyOut` tween is bound to rather than reusing whatever constant the implementation
+/// happens to define.
 constexpr int32_t kGreyoutAmountFull = 6500000;
-/// Legacy's backpressure retry interval (`setTimerForSoon`, `hid/led/pad_leds.cpp`:
-/// `uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 20)`), independently of `shell.cpp`'s own
-/// (unexported) constant of the same value.
+/// Legacy's backpressure retry interval (`setTimerForSoon`, `origin/main:src/deluge/hid/led/pad_leds.cpp`:
+/// `uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 20)` (`origin/main:src/deluge/gui/ui_timer_manager.h`)),
+/// independently of `shell.cpp`'s own (unexported) constant of the same value.
 constexpr uint32_t kBackpressureRetryMs = 20;
 /// Legacy's `UI_MS_PER_REFRESH` (`board_config.h`), the `Fade` tween's step cadence
-/// (`renderFade`, `pad_leds.cpp`).
+/// (`renderFade`, `origin/main:src/deluge/hid/led/pad_leds.cpp`).
 constexpr uint32_t kFadeCadenceMs = 50;
 
 /// @brief `count` distinct colours, deterministic from `seed`, for a scroll-tween spec: a flat
@@ -118,6 +120,13 @@ public:
 	}
 
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override {
+		if (battery_on.has_value()) {
+			(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(SignalLed::Battery),
+			                deluge::ui::widgets::core::LedState{*battery_on
+			                                                        ? deluge::ui::widgets::core::LedState::Kind::On
+																	: deluge::ui::widgets::core::LedState::Kind::Off,
+			                                                    0, 0});
+		}
 		if (!declare_play) {
 			if (declare_indicator) {
 				(void)frame.indicator(deluge::ui::widgets::core::IndicatorId::Upper, indicator);
@@ -145,6 +154,8 @@ public:
 	bool play_on = true;
 	/// When false, `leds()` leaves `kPlayLed` undeclared.
 	bool declare_play = true;
+	/// The battery LED's declaration: none, lit or out.
+	std::optional<bool> battery_on;
 	/// When set, `leds()` declares `kPlayLed` with this state instead of the plain on/off pair --
 	/// the blink-wake example below is the only user.
 	std::optional<deluge::ui::widgets::core::LedState> play_override;
@@ -315,7 +326,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.grid().dirty).to_be_true(); // pair 6 is still owed
 		// Intra-pair byte order: column `pair * 2` (2, untouched -- the flat `colour`) rows 0..7,
 		// then column `pair * 2 + 1` (3, overridden) rows 0..7 -- `sortLedsForCol`'s order
-		// (`pad_leds.cpp`), which `read_column_pair` ports.
+		// (`origin/main:src/deluge/hid/led/pad_leds.cpp`), which `read_column_pair` ports.
 		const ColumnPair& pair1 = r.fake.columns_sent.back().second;
 		for (uint8_t i = 0; i < 8; i++) {
 			expect(pair1.colours[i]).to_equal(r.base.colour);
@@ -399,33 +410,45 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.indicator_writes.size()).to_equal(size_t(1)); // unchanged
 	});
 
-	it("hands an LED back once when nothing declares it any more, and re-sends it when re-declared", _ {
+	it("sends an LED no button has to the board signal the profile names, and only on a change", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.base.battery_on = true;
+		r.shell.tick(0);
+		expect(r.fake.signal_writes).to_equal(std::vector<std::pair<uint8_t, bool>>{{kBatterySignal, true}});
+		r.shell.tick(10);
+		expect(r.fake.signal_writes.size()).to_equal(size_t(1));
+		r.base.battery_on = false;
+		r.shell.tick(20);
+		expect(r.fake.signal_writes).to_equal(
+		    std::vector<std::pair<uint8_t, bool>>{{kBatterySignal, true}, {kBatterySignal, false}});
+		// No button LED took it: the board LEDs see only PLAY.
+		expect(r.fake.led_writes.size()).to_equal(size_t(1));
+	});
+
+	it("turns an LED off once when nothing declares it any more, and lights it again when re-declared", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		r.shell.init({kBase, 0});
 
 		r.shell.tick(0);
-		expect(r.fake.led_writes.size()).to_equal(size_t(1));
-		expect(r.fake.led_releases.empty()).to_be_true();
+		expect(r.fake.led_writes).to_equal(std::vector<std::pair<uint8_t, bool>>{{kPlayBoardLed, true}});
 
 		r.base.declare_play = false;
 		r.shell.tick(10);
-		expect(r.fake.led_releases.size()).to_equal(size_t(1));
-		expect(r.fake.led_releases[0]).to_equal(kPlayBoardLed);
-		expect(r.fake.led_writes.size()).to_equal(size_t(1));
+		expect(r.fake.led_writes).to_equal(
+		    std::vector<std::pair<uint8_t, bool>>{{kPlayBoardLed, true}, {kPlayBoardLed, false}});
 		expect(r.fake.flushes).to_equal(2);
 
-		// Released once, not on every tick it stays undeclared.
+		// Off once, not on every tick it stays undeclared.
 		r.shell.tick(20);
-		expect(r.fake.led_releases.size()).to_equal(size_t(1));
+		expect(r.fake.led_writes.size()).to_equal(size_t(2));
 
-		// Its owner may have moved it meanwhile, so a re-declaration is sent even though it repeats
-		// the last state the shell sent.
 		r.base.declare_play = true;
 		r.shell.tick(30);
-		expect(r.fake.led_writes.size()).to_equal(size_t(2));
-		expect(r.fake.led_writes[1].first).to_equal(kPlayBoardLed);
-		expect(r.fake.led_writes[1].second).to_be_true();
+		expect(r.fake.led_writes).to_equal(std::vector<std::pair<uint8_t, bool>>{
+		    {kPlayBoardLed, true}, {kPlayBoardLed, false}, {kPlayBoardLed, true}});
 	});
 
 	it("mirror sees the main surface after a blit, throttled, and never drops a deferred frame", _ {
@@ -553,7 +576,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		r.base.row_colours = to_rows;
 		r.shell.tick(100); // halfway: offset == 1
 
-		// `vertical::renderScroll`'s shape (`hid/led/pad_leds.cpp`): the sidebar moves
+		// `vertical::renderScroll`'s shape (`origin/main:src/deluge/hid/led/pad_leds.cpp`): the sidebar moves
 		// with the rows, unlike the horizontal case -- `scroll_vertical` shifts every column.
 		deluge::ui::gfx::grid::PadGrid from_grid(dims), to_grid(dims), expected(dims);
 		for (uint8_t y = 0; y < dims.rows; y++) {
@@ -576,34 +599,78 @@ describe shell_flush("shell::Shell::flush", $ {
 		}
 	});
 
-	it("a greyout tween ramps the mask from half to full over its duration, replacing the static pass", _ {
+	it("fades the greyout in over legacy's 300 ms, then holds it at full strength", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
-		// Grey every row (and therefore every pad, regardless of column) -- sidesteps
-		// `GreyoutMask`'s right-to-left column numbering (see `tests/unit/ui/shell/tick_spec.cpp`'s greyout test).
-		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
-		r.shell.init({kBase, 0});
 		Color colour{120, 90, 60};
 		r.base.colour = colour;
+		r.shell.init({kBase, 0});
 		r.shell.tick(0);
-		// Baseline: no tween is running, so the mask being in place (recomputed on this first,
-		// stack-changing tick) means the ordinary static pass already grades it at full strength.
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour);
+
+		// Grey every row (and therefore every pad, regardless of column) -- sidesteps `GreyoutMask`'s right-to-left
+		// column numbering (see `tests/unit/ui/shell/tick_spec.cpp`'s greyout test).
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
+		r.shell.tick(1000);
+		expect(r.shell.greyout_fading()).to_be_true();
+		const Color full_grey = colour.grey_out(kGreyoutAmountFull);
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour); // the fade's first step, at none
+
+		r.shell.tick(1150);
+		const Color midway = r.fake.grid().grid().at(0, 0);
+		expect(midway).not_().to_equal(colour);
+		expect(midway).not_().to_equal(full_grey);
+
+		r.shell.tick(1400);
+		expect(r.shell.greyout_fading()).to_be_false();
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
+	});
+
+	it("fades a greyout out over the mask it leaves, and changes from one greyout to another at once", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		Color colour{120, 90, 60};
+		r.base.colour = colour;
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		r.shell.tick(500);
 		const Color full_grey = colour.grey_out(kGreyoutAmountFull);
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
 
-		r.shell.start_tween(ActiveTween{ActiveTween::Kind::GreyOut, 0, 200, kGreyoutAmountFull});
-		r.shell.tick(100); // halfway: t == 32768, proportion == kGreyoutAmountFull / 2
-
-		const Color half_grey = colour.grey_out(kGreyoutAmountFull / 2);
-		expect(r.fake.grid().grid().at(0, 0)).to_equal(half_grey);
-		// Not the static full-strength pass stacked underneath the ramp: if it were, this pad
-		// would already be at `full_grey` regardless of the ramp's own halfway proportion.
-		expect(r.fake.grid().grid().at(0, 0)).not_().to_equal(full_grey);
-
-		// Past the duration, the ramp settles back at full strength -- legacy's `amountDone > 1`
-		// snap (`timerRoutine` in `pad_leds.cpp`), matching the ordinary static pass that resumes right after.
-		r.shell.tick(250);
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0x0F};
+		r.shell.tick(600);
+		expect(r.shell.greyout_fading()).to_be_false();
+		expect(r.fake.grid().grid().at(0, 7)).to_equal(colour);
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
+
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{};
+		r.shell.tick(700);
+		expect(r.shell.greyout_fading()).to_be_true();
+		r.shell.tick(850);
+		const Color midway = r.fake.grid().grid().at(0, 0);
+		expect(midway).not_().to_equal(colour);
+		expect(midway).not_().to_equal(full_grey);
+		expect(r.fake.grid().grid().at(0, 7)).to_equal(colour); // the rows the old mask left alone
+
+		r.shell.tick(1100);
+		expect(r.shell.greyout_fading()).to_be_false();
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour);
+	});
+
+	it("skips a greyout fade to its end when asked", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		Color colour{120, 90, 60};
+		r.base.colour = colour;
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
+		r.shell.tick(1000);
+		expect(r.shell.greyout_fading()).to_be_true();
+		r.shell.skip_greyout_fade();
+		r.shell.tick(1010);
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour.grey_out(kGreyoutAmountFull));
 	});
 
 	it("next_wake sees a declared blink, so the phase moves with no input at all", _ {

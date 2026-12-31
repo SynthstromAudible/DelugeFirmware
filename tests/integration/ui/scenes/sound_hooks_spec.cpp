@@ -3,12 +3,12 @@
 // direction (inheriting the song's stutter on "use song") and quantize, and the play direction (a kit row's note row,
 // else the clip). Each is a request to the menu's sink; with the app's sink, the record holds the result.
 
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "model/drum/midi_drum.h"
 #include "plugin/types/interpolation_mode.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -59,12 +59,12 @@ void give_sample_range(::Sound& sound) {
 
 /// @brief The sound's state, by its slot.
 const deluge::instruments::classic::SoundState* state_of(const MenuContext& ctx) {
-	return ctx.addresses.slot ? deluge::gui::shell_host::host_ports().sound->sound_state(*ctx.addresses.slot) : nullptr;
+	return ctx.addresses.slot ? deluge::ports::host_ports().sound->sound_state(*ctx.addresses.slot) : nullptr;
 }
 
 /// @brief The sound at @p slot.
 const deluge::instruments::classic::SoundState* state_at(deluge::project::SlotAddress slot) {
-	return deluge::gui::shell_host::host_ports().sound->sound_state(slot);
+	return deluge::ports::host_ports().sound->sound_state(slot);
 }
 
 } // namespace

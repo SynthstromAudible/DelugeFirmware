@@ -138,7 +138,7 @@ void SlicerScene::reset_state() {
 
 void SlicerScene::on_resume() {
 	// `closeUI` calls `focusRegained()` on whatever is left on top once something above it closes
-	// (`gui/ui/ui.cpp`), and legacy's `Slicer` gets nothing else on that edge -- so this is
+	// (`origin/main:src/deluge/gui/ui/ui.cpp`), and legacy's `Slicer` gets nothing else on that edge -- so this is
 	// `Slicer::focusRegained` (`origin/main:src/deluge/gui/ui/slicer.cpp`) again, exactly as `on_enter` is.
 	//
 	// A popup this scene raises is a shell scene, where legacy's is a display overlay that never reaches `closeUI`;
@@ -197,7 +197,7 @@ Result SlicerScene::horizontal_encoder(int32_t offset, bool shift) {
 	// then `display->popupTextTemporary(buffer)`. A computed string, so it travels through the
 	// notify seam rather than as an `Action::Kind::Popup`, whose `popup_string` is an l10n id --
 	// the same split `MenuScene` makes for its own formatted lines. `popupTextTemporary` is
-	// `popupText(text, /*persistent=*/false)` (`hid/display/oled.h`), i.e. a timed popup,
+	// `popupText(text, /*persistent=*/false)` (`origin/main:src/deluge/hid/display/oled.h`), i.e. a timed popup,
 	// which is what `Notice::Kind::Text` is.
 	char buffer[24]; // legacy's own `char buffer[24]`
 	deluge::base::notify::notice_text(
@@ -455,10 +455,11 @@ Result SlicerScene::pad_action(int32_t x, int32_t y, int32_t velocity) {
 	// preview and exits the browser, and the slicer over it with it. Its audition column is the view beneath's
 	// (`grid_pad_claim`). Its keyboard would move the file under a slicer slicing another: swallowed instead.
 	r.handled = true;
-	// `possiblyExit`'s `!currentUIMode`. Under `main`'s slicer only two UI modes can be up: an audition held on the
-	// view beneath (`UI_MODE_AUDITIONING`) and a slice commit (`UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`, this scene's
-	// `committing_`, whose pads `handle` swallows before they reach here). The browser's own modes (a held Select or
-	// X_ENC, a held backspace, a scroll) need inputs the slicer takes for itself or swallows.
+	// `possiblyExit`'s `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`). Under `main`'s slicer only two UI modes
+	// can be up: an audition held on the view beneath (`UI_MODE_AUDITIONING`) and a slice commit
+	// (`UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`, this scene's `committing_`, whose pads `handle` swallows before they
+	// reach here). The browser's own modes (a held Select or X_ENC, a held backspace, a scroll) need inputs the slicer
+	// takes for itself or swallows.
 	const bind::UiFacts* ui = bind::port_of(ports_, &bind::Ports::ui);
 	const bool auditioning = ui != nullptr && ui->auditioning();
 	if (x == kMainCols && on && !auditioning) {
@@ -528,10 +529,12 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 	}
 
 	// The delete. The pad the cursor sits on has to be HELD -- legacy asks
-	// `matrixDriver.isPadPressed(xx, yy)` with the slot-grid coordinates `render_grid` draws at.
-	// **The braces matter here:** the whole arm is inside `if (matrixDriver.isPadPressed(...) &&
-	// currentSlice < numManualSlice)`, and when that test fails the arm does NOT return -- it falls
-	// past the SELECT_ENC/BACK chain to the final `else` of `Slicer::buttonAction` and answers NOT_DEALT_WITH.
+	// `matrixDriver.isPadPressed(xx, yy)` (`origin/main:src/deluge/hid/matrix/matrix_driver.h`) with the slot-grid
+	// coordinates `render_grid` draws at.
+	// **The braces matter here:** the whole arm is inside
+	// `if (matrixDriver.isPadPressed(...) && (`origin/main:src/deluge/hid/matrix/matrix_driver.h`) currentSlice <
+	// numManualSlice)`, and when that test fails the arm does NOT return -- it falls past the SELECT_ENC/BACK chain to
+	// the final `else` of `Slicer::buttonAction` and answers NOT_DEALT_WITH.
 	if (b == ButtonId::Save && mode_ == Mode::Manual) {
 		const int32_t xx = (current_slice_ % 4) + (current_slice_ / 16) * 4;
 		const int32_t yy = (current_slice_ / 4) % 4;
@@ -572,13 +575,13 @@ Result SlicerScene::button_action(ButtonId b, const UiContext& ctx) {
 			ops_->cancel_audition();
 		}
 		if (mode_ == Mode::Manual && ops_ != nullptr) {
-			// Renders the full-height waveform into `PadLEDs::image` on the way out --
-			// legacy's parting frame for the transition it is about to run. It has no counterpart
+			// Renders the full-height waveform into `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`) on
+			// the way out -- legacy's parting frame for the transition it is about to run. It has no counterpart
 			// here and needs none: the shell recomposes the grid bottom-up on the next tick from
 			// whatever scenes are then on the stack, so there is no image to leave behind.
 			// (`Slicer::buttonAction`'s own `Color myImage[...]` is 432 bytes of dead stack -- declared, never read,
-			// never written, since the render goes into `PadLEDs::image` instead. The REGION arm of
-			// `renderMainPads` has the identical dead array. Recorded in
+			// never written, since the render goes into `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`)
+			// instead. The REGION arm of `renderMainPads` has the identical dead array. Recorded in
 			// the first entry of `src/ui/scenes/README.md`'s "Defects this port found in shipping
 			// firmware"; not fixed, and nothing to port.)
 			ops_->kill_voices();
@@ -615,10 +618,10 @@ Result SlicerScene::handle(const UiEvent& event, const UiContext& ctx) {
 
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
-		// The top-of-function guard of `Slicer::buttonAction`. `!on` is the release half; `currentUIMode !=
-		// UI_MODE_NONE` is the commit gate, which is this scene's `committing_` -- legacy's other
-		// UI modes are global state the shell does not have, and the ones a slicer could see
-		// (a held encoder button, a held pad) are questions `UiContext` answers instead.
+		// The top-of-function guard of `Slicer::buttonAction`. `!on` is the release half;
+		// `currentUIMode != (`origin/main:src/deluge/gui/ui/ui.h`) UI_MODE_NONE` is the commit gate, which is this
+		// scene's `committing_` -- legacy's other UI modes are global state the shell does not have, and the ones a
+		// slicer could see (a held encoder button, a held pad) are questions `UiContext` answers instead.
 		if (!event.on || committing_) {
 			return Result::unhandled();
 		}
@@ -643,8 +646,8 @@ Result SlicerScene::handle(const UiEvent& event, const UiContext& ctx) {
 		// Applied here, before the tick's render, so the frame that follows already shows the move.
 		return select_encoder(event.delta);
 	case deluge::ui::widgets::core::EncoderRole::Horizontal:
-		// `Buttons::isShiftButtonPressed()`; the shell has already lowered shift, latch
-		// included.
+		// `Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`); the shell has already lowered
+		// shift, latch included.
 		return horizontal_encoder(event.delta, ctx.shift);
 	case deluge::ui::widgets::core::EncoderRole::Vertical:
 		return vertical_encoder(event.delta);

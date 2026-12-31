@@ -1,25 +1,16 @@
 #pragma once
 
 /// @file
-/// @brief `currentUIMode` cleared for a spec example and put back however the example ends.
-///
-/// Legacy's UI mode is a process-wide word that the menu's close ends (`ShellHostUI::closeGuest`), so an
-/// example that asserts on it, or that opens the menu over a mode, holds this guard to start from `UI_MODE_NONE` and
-/// leave the next example the value it found.
+/// @brief Nothing staged for a spec example (`deluge::ports::view::stage`), and what was staged put back however the
+///        example ends.
 
-#include "gui/ui/ui.h" // currentUIMode, UI_MODE_NONE
-
-#include <cstdint>
+#include "support/held_gestures.h"
 
 namespace deluge::ui::scenes::spec {
 
-/// @brief `currentUIMode` set to `UI_MODE_NONE` for the guard's lifetime, then restored.
-struct UiModeGuard {
-	uint32_t saved = currentUIMode;
-	UiModeGuard() { currentUIMode = UI_MODE_NONE; }
-	~UiModeGuard() { currentUIMode = saved; }
-	UiModeGuard(const UiModeGuard&) = delete;
-	UiModeGuard& operator=(const UiModeGuard&) = delete;
+/// @brief No gesture staged for the guard's lifetime, then what was staged restored.
+struct UiModeGuard : HeldGestures {
+	UiModeGuard() : HeldGestures({}) {}
 };
 
 } // namespace deluge::ui::scenes::spec

@@ -450,9 +450,15 @@ void MIDIParamCollection::forEachAppendedKey(ParamCollection& other, const Param
 
 void MIDIParamCollection::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+	// The CC list resolved once, so @p visit must not write it
+	const std::vector<deluge::project::DocMidiParam>* const list = readList();
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		const int32_t cc = params[i].cc;
-		const deluge::project::DocAutoParam* lane = readDocParamForKey(cc);
+		const deluge::project::DocAutoParam* lane = &params[i].nodes_;
+		if (list != nullptr) {
+			const auto found = std::ranges::find(*list, cc, &deluge::project::DocMidiParam::cc);
+			lane = found != list->end() ? &found->param : nullptr;
+		}
 		if (lane != nullptr) {
 			visit(cc, *lane);
 		}

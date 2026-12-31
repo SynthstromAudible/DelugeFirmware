@@ -7,11 +7,11 @@
 #include "project/track_kind.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/track_edits.h"
 #include "model/clip/clip.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ports/track_edits.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -122,7 +122,7 @@ TrackOps ops_over(RecordingTracks& tracks) {
 describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 	it("changes an empty synth clip's track to MIDI, and refuses an audio clip's", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		auto& tracks = deluge::gui::shell_host::track_edits();
+		auto& tracks = deluge::ports::track_edits();
 		expect(refusal_of(tracks.change_type(clip_at(2), TrackKind::MIDI_OUT))).to_equal(-1);
 		expect(ss::type_letter(*currentSong->live.clips.session_clips[2])).to_equal('m');
 		expect(refusal_of(tracks.change_type(clip_at(7), TrackKind::SYNTH)))
@@ -136,7 +136,7 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 			return static_cast<NonAudioInstrument*>(currentSong->live.clips.session_clips[5]->output)->getChannel();
 		};
 		const int32_t before = channel();
-		expect(refusal_of(deluge::gui::shell_host::track_edits().navigate_preset(clip_at(5), 1))).to_equal(-1);
+		expect(refusal_of(deluge::ports::track_edits().navigate_preset(clip_at(5), 1))).to_equal(-1);
 		expect(channel()).to_equal(before + 1);
 	});
 
@@ -148,19 +148,19 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			output->setColour(191);
 		}
-		deluge::gui::shell_host::track_edits().shift_track_colour(id, 1, true);
+		deluge::ports::track_edits().shift_track_colour(id, 1, true);
 		expect(static_cast<int>(output->colour)).to_equal(192);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			output->setColour(-1);
 		}
-		deluge::gui::shell_host::track_edits().shift_track_colour(id, 1, true);
+		deluge::ports::track_edits().shift_track_colour(id, 1, true);
 		expect(static_cast<int>(output->colour)).to_equal(1);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			output->setColour(10);
 		}
-		deluge::gui::shell_host::track_edits().shift_track_colour(id, 1, false);
+		deluge::ports::track_edits().shift_track_colour(id, 1, false);
 		expect(static_cast<int>(output->colour)).to_equal(32);
 	});
 

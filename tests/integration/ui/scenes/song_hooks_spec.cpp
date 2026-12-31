@@ -2,7 +2,7 @@
 // song scale's toggle -- write the song's record through the menu's sink, as SONG requests.
 
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"

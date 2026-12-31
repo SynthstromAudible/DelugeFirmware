@@ -38,20 +38,20 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
-#include "gui/ui/shell_host/preset_save_port.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"
 #include "memory/heaps.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "ports/preset_save.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -168,7 +168,7 @@ public:
 	/// Start a save through the save browser's preset port, which the scene saves through.
 	/// @return Whether the port refused it because a save is in flight.
 	static bool portRefusesInFlight() {
-		const auto started = deluge::gui::shell_host::preset_save().save({.dir = dir_, .name = name_});
+		const auto started = deluge::ports::preset_save().save({.dir = dir_, .name = name_});
 		return !started.has_value() && started.error() == deluge::ui::scenes::bind::SaveRefusal::InFlight;
 	}
 
@@ -396,7 +396,7 @@ void runTick() {
 	switch (g_stage) {
 	case Stage::Fixture: {
 		// The arranger, with nothing over it: the song save this gate runs later starts from a view.
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		if (!DocumentSaveChannelProbe::openOn()) {
 			g_report.fail("SAVED there is no current instrument to save");
 			g_stage = Stage::Report;

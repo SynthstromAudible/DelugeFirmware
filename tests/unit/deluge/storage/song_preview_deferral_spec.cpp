@@ -95,11 +95,12 @@ describe song_preview_deferral_group("song preview deferral", ${
 
 	/// The re-ask carries the ORIGINAL `toStore`, not a fresh guess at it.
 	///
-	/// `toStore` decides whether the decode lands in `PadLEDs::imageStore` (behind a scroll-in that has
-	/// not started yet) or straight into the live `PadLEDs::image`. The tick surface that re-asks knows
-	/// nothing about the scroll the cursor move set up, so if the target did not carry the flag the
-	/// re-drive would paint the live image while a scroll-in was still waiting on an unfilled store --
-	/// the first-two-columns-are-the-previous-song failure, arriving a few ticks later instead.
+	/// `toStore` decides whether the decode lands in
+	/// `PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`) (behind a scroll-in that has not started
+	/// yet) or straight into the live `PadLEDs::image` (`origin/main:src/deluge/hid/led/pad_leds.h`). The tick surface
+	/// that re-asks knows nothing about the scroll the cursor move set up, so if the target did not carry the flag the
+	/// re-drive would paint the live image while a scroll-in was still waiting on an unfilled store -- the
+	/// first-two-columns-are-the-previous-song failure, arriving a few ticks later instead.
 	it("a re-asked preview keeps the target it was dispatched with", _ {
 		deluge::storage::DeferredLoad<Target> load;
 		expect(load.request(Target{"SONGS/A.XML", /*toStore=*/false})).to_be_true();
@@ -137,7 +138,7 @@ describe song_preview_deferral_group("song preview deferral", ${
 
 	/// Every new request drops what the one before it owed, because `request()` is the only door and it does both.
 	///
-	/// The invariant, stated: the song preview port (`HostSongPreview`, `gui/ui/shell_host/song_browser_ports.cpp`)
+	/// The invariant, stated: the song preview port (`HostSongPreview`, `ports/song_browser_ports.cpp`)
 	/// holds one read and one answer, and `take()` hands the answer to whichever song the browser shows now. A request
 	/// that left the previous answer, or the previous read's stall clock, behind would hand the browser the song the
 	/// cursor has LEFT -- artwork that flashes the wrong song on a fast scroll -- or give up on the new read on the old
@@ -156,7 +157,7 @@ describe song_preview_deferral_group("song preview deferral", ${
 	///      green.
 	it("every preview request drops what the one before it owed", _ {
 		const std::string source =
-		    readSource(self, (deluge::test::repo_root() / "src/deluge/gui/ui/shell_host/song_browser_ports.cpp").string());
+		    readSource(self, (deluge::test::repo_root() / "src/deluge/ports/song_browser_ports.cpp").string());
 
 		// 1. The request's body: from its signature to the first closing brace indented one tab (where an in-class
 		//    member's body closes). It fails loudly rather than silently if the shape changes.

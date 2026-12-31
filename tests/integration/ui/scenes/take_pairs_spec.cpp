@@ -1,8 +1,7 @@
 // A take's frames in its pass's step: a frame's pair folds into the step's pair only when the record is where that
 // pair left it, so a write between that no step holds gets a record of its own, and undo leaves it standing.
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_owner.h"
@@ -22,6 +21,7 @@
 #include "project/lane_write_scope.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -92,7 +92,7 @@ struct TakeRig {
 	Action* step = nullptr;
 	TakeRig() {
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		{
 			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // the row the take records on
@@ -102,7 +102,7 @@ struct TakeRig {
 	}
 	~TakeRig() {
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	}
 	TakeRig(const TakeRig&) = delete;

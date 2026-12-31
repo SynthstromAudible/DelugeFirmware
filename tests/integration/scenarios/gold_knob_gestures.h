@@ -22,8 +22,8 @@
 ///        the song as the app's knobs do, and the scenario reads the song.
 
 #include "board_controls.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
@@ -52,8 +52,6 @@ public:
 	                      deluge::instruments::classic::patch::PatchSource /*source2*/,
 	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {}
 	void value_written() override {}
-	void blink_indicator(int32_t /*knob*/, bool /*bipolar*/) override {}
-	void stop_blink_indicator(int32_t /*knob*/) override {}
 	void indicators_changed() override {}
 	void mode_changed() override {}
 	void vu_sidebar_changed() override {}
@@ -61,7 +59,6 @@ public:
 	void popup_text(std::string_view /*text*/) override {}
 	void notice_text(std::string_view /*text*/) override {}
 	void notification(std::string_view /*title*/, std::string_view /*value*/) override {}
-	void setting_indicator(int32_t /*knob*/, int32_t /*knob_pos*/) override {}
 	void popup(deluge::ui::l10n::TextId /*string*/) override {}
 	void cancel_popup() override {}
 };
@@ -75,7 +72,7 @@ public:
 	GoldKnobGestures(Song& song, const deluge::ui::controls::KnobFocus& focus)
 	    : stack_(registry_),
 	      knobs_(deluge::ui::scenes::overlay::param_popup_scene(), stack_, lowering_, kDelugeControls) {
-		knobs_.set_ports(&deluge::gui::shell_host::host_ports());
+		knobs_.set_ports(&deluge::ports::host_ports());
 		knobs_.set_model(&song.project);
 		knobs_.set_focus(focus, false);
 	}

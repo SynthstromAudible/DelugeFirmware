@@ -2,15 +2,15 @@
 /// @brief A param lane's undo is a version pair of the lane store (project::ParamLaneRecords): noted once per lane per
 /// step where the lane is resolved for writing, refused where the lane changed behind its step.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/commit.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
@@ -44,6 +44,8 @@
 
 #include "support/song_fixture.h"
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -73,8 +75,8 @@ private:
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
@@ -331,7 +333,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		}
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetClipValue value{kVolume, 0x20000000};
-		expect(deluge::edits::apply(ctx, value, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, value)).to_equal(Error::NONE);
 		const int64_t after = volume_offset(*f.song);
 		expect(undo()).to_equal(true);
 		expect(volume_offset(*f.song)).to_equal(before);
@@ -357,7 +359,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		}
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetClipValue value{kVolume, 0x20000000};
-		expect(deluge::edits::apply(ctx, value, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, value)).to_equal(Error::NONE);
 		deluge::edits::ShiftLane shift{kVolume, 12, 96};
 		expect(deluge::edits::apply(ctx, shift, step)).to_equal(Error::NONE);
 		expect(node_positions(*f.song)).not_().to_equal(positions);
@@ -381,11 +383,11 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 			return;
 		}
 		deluge::edits::SetClipValue first{kVolume, 0x10000000};
-		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, first)).to_equal(Error::NONE);
 		Run turn{[&](deluge::edits::Context& c) { c.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset += 1000; }};
 		expect(deluge::edits::apply(ctx, turn, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue second{kVolume, 0x20000000};
-		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, second)).to_equal(Error::NONE);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		const int64_t after = volume_offset(*f.song);
 		expect(undo()).to_equal(true);
@@ -420,7 +422,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		actionLogger.deleteAllLogs();
 	});
 
-	it("breaks the history on a clip value write no step holds, so no step is left behind it", _ {
+	it("keeps the history on a clip value write no step holds", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
@@ -428,8 +430,8 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		expect(actionLogger.history_broken()).to_equal(false);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetClipValue value{kVolume, 0x20000000};
-		expect(deluge::edits::apply(ctx, value, nullptr)).to_equal(Error::NONE);
-		expect(actionLogger.history_broken()).to_equal(true);
+		expect(deluge::edits::apply_unheld(ctx, value)).to_equal(Error::NONE);
+		expect(actionLogger.history_broken()).to_equal(false);
 		actionLogger.deleteAllLogs();
 	});
 

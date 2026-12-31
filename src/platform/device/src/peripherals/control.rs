@@ -200,7 +200,7 @@ pub unsafe extern "C" fn deluge_control_poll_event(out: *mut DelugeInputEvent) -
     }
 }
 
-/// Maps the app's encoder ordinal (`hid::encoders::EncoderName`) to the index in
+/// Maps the app's encoder ordinal (`origin/main:src/deluge/hid/encoders.h`'s `EncoderName`) to the index in
 /// `deluge_bsp::encoder::ENCODER_DELTAS`, which is in pin order.
 ///
 /// Derived by matching pins against `encoder::irq_init`'s setup table:

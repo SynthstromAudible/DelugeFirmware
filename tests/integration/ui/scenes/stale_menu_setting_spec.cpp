@@ -2,13 +2,13 @@
 /// @brief A card that still carries the removed menu-mode setting: the key is an unknown setting, written back
 ///        as it was read, and the menu the clip view's SELECT opens is the menu.
 
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/view.h"
 #include "storage/storage_manager.h"
 #include "support/root_input.h"
+#include "support/root_view_is.h"
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+
+#include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -33,11 +35,11 @@ struct SettingsGuard {
 
 /// @brief The root UI as an example found it, put back.
 struct RootUIGuard {
-	RootUI* saved = getRootUI();
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
 	RootUIGuard() = default;
 	~RootUIGuard() {
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			deluge::app::seat_root(*saved);
 		}
 	}
 	RootUIGuard(const RootUIGuard&) = delete;
@@ -91,10 +93,10 @@ describe stale_menu_setting("a card that still says legacyMenu=1", $ {
 		parse(R"(<setting name="legacyMenu" value="1" />)" "\n");
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::ui::test::root_input::open();
-		(void)deluge::ui::test::root_input::button(deluge::hid::button::SELECT_ENC, true);
-		(void)deluge::ui::test::root_input::button(deluge::hid::button::SELECT_ENC, false);
-		expect(getCurrentUI()).to_equal(&shellHostUI);
-		nullifyUIs();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+		expect(deluge::app::guest().is_open()).to_be_true();
+		deluge::app::take_down_uis();
 	});
 });
 // clang-format on

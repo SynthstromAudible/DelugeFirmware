@@ -32,6 +32,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.commands.history;
+import deluge.project.change_feed;
 import deluge.project.transaction;
 
 using namespace deluge::site::literals;
@@ -100,6 +101,27 @@ Error apply(Context& ctx, Edit& edit, model::StepLabel label, commands::Run* run
 	}
 	edit.emitEvent(ctx);
 	return Error::NONE;
+}
+
+Error apply_unheld(Context& ctx, Edit& edit) {
+	if (recording_open()) {
+		return apply(ctx, edit); // inside another edit's transaction: part of that one
+	}
+	modulation::LaneOperation operation;
+	settle_before(ctx.song);
+	project::Transaction transaction{ctx.model};
+	const Error error = [&] {
+		const RecordInto recording{transaction};
+		const project::LaneWriteScope scope{project::LaneWrite::Runtime};
+		const InTransaction in{ctx, &transaction};
+		return edit.apply(ctx);
+	}();
+	// No step holds them; the engine's followers see the write as any made with no step to take it
+	ctx.song.live.feed.deliver(project::Change{transaction.take(), project::Cause::Write});
+	if (error == Error::NONE) {
+		edit.emitEvent(ctx);
+	}
+	return error;
 }
 
 Error apply(Context& ctx, ReversibleEdit& edit, model::StepLabel label, commands::Run* run, commands::NoStep no_step) {

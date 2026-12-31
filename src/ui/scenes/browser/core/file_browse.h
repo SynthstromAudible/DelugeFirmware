@@ -48,7 +48,7 @@ inline constexpr size_t kMaxBrowserRows = 5;
 inline constexpr uint32_t kListingPollMs = 10;
 
 /// @brief How long Select (or SAVE) is held before a browser answers it as a long press (`LONG_PRESS_DURATION`,
-///        `gui/ui/ui.h`).
+///        `origin/main:src/deluge/gui/ui/ui.h`).
 inline constexpr uint32_t kLongPressMs = 400;
 
 /// @brief The label a listed entry shows: a file's name without its extension, a folder's whole name.

@@ -253,7 +253,6 @@ public:
 	void updateScrollPosition(StemExportType stemExportType, int32_t indexNumber);
 
 	// export status
-	void displayStemExportProgress(StemExportType stemExportType);
 	int32_t numStemsExported;
 	int32_t totalNumStemsToExport;
 
@@ -307,15 +306,10 @@ public:
 	bool wavFileNameForStemExportSet;
 
 	bool renderingOffline() { return processStarted && renderOffline; }
-	/// @brief Ask @p held before each progress popup: while it answers true the popup is not drawn. The UI installs it,
-	///        answering whether its context menu is up over the export.
-	void setProgressPopupHeld(bool (*held)()) { progressPopupHeld_ = held; }
 
 private:
 	/// What @ref running answers.
 	bool running_ = false;
-	/// What `setProgressPopupHeld` installed; null holds no popup.
-	bool (*progressPopupHeld_)() = nullptr;
 };
 
 extern StemExport stemExport;

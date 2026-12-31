@@ -128,8 +128,8 @@ enum class MacroKind : uint8_t { None, ClipLaunch, OutputCycle, Section };
 ///
 /// Legacy reads the macro out of `currentSong->sessionMacros[y]`, the clip through
 /// `m.clip->activeIfNoSolo` / `m.clip->armState`, the flash out of `view.clipArmFlashOn`, and the
-/// press out of `matrixDriver.isPadPressed(column, y)`. Each becomes a field, which is what makes
-/// macro_colour() pure.
+/// press out of `matrixDriver.isPadPressed(column, y)` (`origin/main:src/deluge/hid/matrix/matrix_driver.h`). Each
+/// becomes a field, which is what makes macro_colour() pure.
 struct MacroCell {
 	/// `m.kind` (view.cpp).
 	MacroKind kind = MacroKind::None;
@@ -141,9 +141,9 @@ struct MacroCell {
 	/// rather than a parameter of macros() because it is read per row in legacy and costs nothing;
 	/// every row of a real frame carries the same value.
 	bool arm_flash = false;
-	/// `matrixDriver.isPadPressed(column, y)` (view.cpp) -- a genuine model read, the pad
-	/// driver's held-pad state rather than this frame's events, so it stays a field rather than
-	/// being taken from `GridFrame::pad`'s `held`. A scene may of course fill it from
+	/// `matrixDriver.isPadPressed(column, y)` (`origin/main:src/deluge/hid/matrix/matrix_driver.h`) (view.cpp) -- a
+	/// genuine model read, the pad driver's held-pad state rather than this frame's events, so it stays a field rather
+	/// than being taken from `GridFrame::pad`'s `held`. A scene may of course fill it from
 	/// `f.local_events()`.
 	bool held = false;
 };
@@ -444,13 +444,14 @@ gfx::Color automation_colour(const AutomationData& data, int32_t y);
 void automation_column(GridFrame& f, int32_t x, const AutomationData& data);
 
 // ---------------------------------------------------------------------------------------------
-// Tick squares -- PadLEDs::setTickSquares (hid/led/pad_leds.cpp), the colour half
+// Tick squares -- PadLEDs::setTickSquares (`origin/main:src/deluge/hid/led/pad_leds.h`) (hid/led/pad_leds.cpp), the
+// colour half
 // ---------------------------------------------------------------------------------------------
 
 /// @brief The three values legacy passes in `setTickSquares`'s `colours` array.
 ///
-/// These index `PadLEDs::flashColours` (hid/led/pad_leds.cpp) -- except for `Muted`, which
-/// does not (see tick_colour()).
+/// These index `PadLEDs::flashColours` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) (hid/led/pad_leds.cpp) -- except
+/// for `Muted`, which does not (see tick_colour()).
 enum class TickColour : uint8_t {
 	/// `flashColours[0]`, `{130, 120, 130}` -- the ordinary playhead. Same constant as
 	/// `kPlayheadColour` (ui/widgets/grid/rows.h), which is this entry.
@@ -486,8 +487,8 @@ struct TickSquare {
 ///          64) channel += (1 << idx)` on r, g and b, but never reads the result: `colour` is
 ///          declared `int32_t colour = 0`, the transformed `mutedColour` is a local nothing
 ///          consumes, and legacy calls `flashMainPad(squares[y], y, colour)` with `colour` still 0,
-///          which `PadLEDs::flashMainPad` (hid/led/pad_leds.h) routes to the colourless
-///          `deluge_control_flash_pad` -- only `colour > 0` sends a colour at all. That branch's
+///          which `PadLEDs::flashMainPad` (`origin/main:src/deluge/hid/led/pad_leds.h`) (hid/led/pad_leds.h) routes to
+///          the colourless `deluge_control_flash_pad` -- only `colour > 0` sends a colour at all. That branch's
 ///          "colour" is an int flag rather than an RGB in any case: its Red arm passes
 ///          `0b00000001`.
 ///
@@ -519,8 +520,8 @@ gfx::Color tick_colour(TickColour kind, gfx::Color muted);
 ///       (ui/widgets/grid/rows.h) does for a single row.
 ///
 /// @note One legacy gate is the caller's, not this component's: `prepareColour` suppresses the tick
-///       square entirely while `currentUIMode == UI_MODE_HORIZONTAL_SCROLL` (pad_leds.cpp).
-///       That is UI-mode state, so the scene decides whether to call tick_squares() at all.
+///       square entirely while `currentUIMode == UI_MODE_HORIZONTAL_SCROLL` (`origin/main:src/deluge/gui/ui/ui.h`)
+///       (pad_leds.cpp). That is UI-mode state, so the scene decides whether to call tick_squares() at all.
 ///
 /// @param f            Frame to paint into.
 /// @param per_row      One TickSquare per row, top-down.
@@ -528,8 +529,8 @@ gfx::Color tick_colour(TickColour kind, gfx::Color muted);
 ///                     so it travels as a parameter rather than being read from the palette.
 void tick_squares(GridFrame& f, std::span<const TickSquare> per_row, gfx::Color muted_colour);
 
-/// @brief `PadLEDs::setTickSquares`' `FLASH_CURSOR_FAST` arm: the PIC flashes each row's square that is not the one
-///        it flashed last (`slowFlashSquares`), and nothing is painted.
+/// @brief `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`)' `FLASH_CURSOR_FAST` arm: the PIC
+///        flashes each row's square that is not the one it flashed last (`slowFlashSquares`), and nothing is painted.
 ///
 /// Legacy moves `slowFlashSquares` on every call, in every mode, so a caller in another mode passes @p fast false to
 /// move the latch alone. A muted row flashes colourless, as legacy's does (see tick_colour()); a red one flashes red.

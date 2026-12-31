@@ -3,15 +3,10 @@
 ///        SHIFT from the shell's shift, and what follow reads of the screen (the clip held or shown, SHIFT, whether
 ///        the written param is on screen) is the UI's answer. Each is shown refused and accepted.
 
+#include "app/hosts.h"
+#include "app/root_view.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-#include "hid/buttons.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -25,6 +20,10 @@
 #include "modulation/params/param.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_view.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
+#include "ports/shell_guest_services.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -33,12 +32,16 @@
 
 #include <cstdint>
 
+#include "ports/clip_transition_running.h"
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
+#include "support/root_input.h"
 #include "support/session_rig.h"
 
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -53,9 +56,9 @@ using deluge::host::midi::control::Edge;
 struct ShellShift {
 	explicit ShellShift(bool on) {
 		deluge::gui::ui::installUiReceivers();
-		deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0);
+		deluge::app::ui_host().shell().lowering().toggle_shift(on, 0);
 	}
-	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	~ShellShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	ShellShift(const ShellShift&) = delete;
 	ShellShift& operator=(const ShellShift&) = delete;
 };
@@ -158,22 +161,25 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		deluge::gui::ui::installUiReceivers();
 		expect(held_of(deluge::host::midi::control::ui_receivers()->follow_view().immediate())).to_equal(Held::No);
 	});
-	it("takes SHIFT from the shell's shift, not legacy's: held is immediate", _ {
+	it("takes SHIFT from the shell's shift: held is immediate", _ {
 		ShellShift shift{true};
-		expect(held_of(Buttons::isShiftButtonPressed())).to_equal(Held::No);
 		expect(held_of(deluge::host::midi::control::ui_receivers()->follow_view().immediate())).to_equal(Held::Yes);
 	});
 	it("selects the song view's held clip pad's clip, and none with no pad held", _ {
 		deluge::ui::test::session::Rig rig{deluge::ui::test::session::SongKind::EightClips};
 		deluge::gui::ui::installUiReceivers();
 		currentSong->persistentView.songViewYScroll = 0;
-		expect(sessionView.opened()).to_equal(true);
+		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession)).to_equal(true);
 		auto& view = deluge::host::midi::control::ui_receivers()->follow_view();
 		const Clip* const none = view.selected_clip();
-		(void)sessionView.padAction(3, 5, 64);
-		(void)sessionView.timerCallback();
+		deluge::ui::test::root_input::pad(3, 5, 64);
 		const Clip* const held = view.selected_clip();
-		(void)sessionView.padAction(3, 5, 0);
+		deluge::ui::test::root_input::pad(3, 5, 0);
+		// The release enters the clip: its transition runs out before the next example.
+		for (int32_t i = 0; i < 200 && deluge::gui::clip_transition_running(); i++) {
+			deluge::ui::test::root_input::tick();
+		}
+		expect(deluge::gui::clip_transition_running()).to_be_false();
 		expect(none).to_be_null();
 		expect(held).not_().to_be_null();
 	});
@@ -202,24 +208,23 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		// The automation editor on the clip, editing its low-pass frequency
 		const bool savedArranger = automation_on_arranger_view();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		setRootUILowLevel(&automationView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		deluge::ui::scenes::automation::automation_scene().open(deluge::edits::clipAddressFor(*f.clip), &f.song->project);
 		const Held automation = held_of(view.shows_written_param(f.clip, lpf, 5));
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		// The performance view with its first column (the song's low-pass frequency) held, as a press leaves it
 		const deluge::project::ParamAddress songLpf{.owner = deluge::project::OwnerId::song(),
 		                                           .space = deluge::project::ParamSpace::ENGINE,
 		                                           .id = deluge::host::chains::param::kLpfFrequency};
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
-		scene.set_ports(&deluge::gui::shell_host::host_ports());
+		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
-		(void)performanceView.padAction(0, 4, 64);
-		(void)performanceView.timerCallback();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::ui::test::root_input::pad(0, 4, 64);
 		const Held performance = held_of(view.shows_written_param(f.clip, songLpf, 5));
-		(void)performanceView.padAction(0, 4, 0);
-		nullifyUIs();
+		deluge::ui::test::root_input::pad(0, 4, 0);
+		deluge::app::take_down_uis();
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT
 		                                      : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		spec::make_current(saved);

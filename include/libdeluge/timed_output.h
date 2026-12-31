@@ -94,6 +94,16 @@ typedef struct DelugeOutStats {
 	uint32_t cv_late;          ///< CV words among `late` (on the Deluge, held off by a display frame on the shared bus)
 	uint32_t display_deferred; ///< display frames that waited for a gap between CV writes
 	uint32_t display_forced;   ///< display frames sent without a gap after waiting their longest
+	uint32_t fires; ///< the service's runs: after every submit (this read too) and at every timer interrupt (wraps)
+	uint32_t timer_fires; ///< those at an output timer interrupt (none on the host; wraps)
+	uint32_t fires_idle;  ///< fires that left nothing scheduled (wraps)
+	/// Fires that left a retry pending (the fire may come back sooner, for something due first), by why (each wraps):
+	uint32_t retries_cv;            ///< a due CV word found the bus busy
+	uint32_t retries_gate;          ///< a due gate edge waits for its CV word
+	uint32_t retries_din;           ///< DIN short of room, its fire share spent, or held messages released
+	uint32_t retries_computer;      ///< the same for the computer's port
+	uint32_t retries_computer_full; ///< those of the computer's whose link had no room: its retry a USB frame on
+	uint32_t retries_hosted;        ///< the same as DIN's for any hosted port
 } DelugeOutStats;
 
 /// Fill `out` with the service's counts. [task]

@@ -5,8 +5,9 @@
 ///        MIDI or gate drum selected; and every column of the kit's own arp and randomizer pages by the selected drum's
 ///        kind and the arp's mode.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -17,8 +18,6 @@
 #include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/menu/shortcuts.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -38,6 +37,8 @@
 #include <string>
 
 #include "support/menu_context.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -334,7 +335,7 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		const ArpeggiatorSettings drum_before = *drum->getArpSettings();
 		const MenuContext ctx = kit_table_context(f, /*latched=*/true);
 		menu::bindings::write(menu::nodes::arp_mode, ctx, 1);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		menu::bindings::write(menu::nodes::spread_gate_midi, ctx, 30);
 		Action* action = actionLogger.firstAction[BEFORE];
@@ -365,7 +366,7 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(menu::bindings::read(menu::nodes::spread_gate_midi, ctx)).not_().to_equal(30);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("leaves the kit clip's arp settings as they were when the kit renders, so a clone of them reads no render state", _ {
@@ -386,7 +387,7 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		expect(kit->arpeggiator.values().unsigned_word(deluge::note_devices::arp::params::kSpreadGate))
 		    .to_equal(menu::bindings::menu_to_unsigned(30));
 		expect(std::memcmp(&clip_before, &f.clip->arpSettings, sizeof(ArpeggiatorSettings))).to_equal(0);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 });
 // clang-format on

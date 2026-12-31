@@ -98,8 +98,9 @@ void ParamCollection::forEachLane(
 
 void ParamCollection::forEachBase(
     deluge::base::function_ref<void(int32_t key, int64_t clip_offset, int32_t baseline)> visit) {
+	const BaselineReader baselines = baselineReader();
 	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) {
-		visit(key, lane.clip_offset, modelBaseline(key));
+		visit(key, lane.clip_offset, baselines.of(key));
 	});
 }
 
@@ -109,12 +110,18 @@ int32_t ParamCollection::baselineOf(int32_t key) {
 }
 
 int32_t ParamCollection::modelBaseline(int32_t key) const {
-	if (model_ == nullptr) {
-		return 0;
-	}
+	return baselineReader().of(key);
+}
+
+ParamCollection::BaselineReader ParamCollection::baselineReader() const {
 	const deluge::modulation::params::Kind kind = getParamKind();
-	return deluge::project::baseline_of(model_->baselines, baselineOwner_, deluge::bridge::spaceOf(kind),
-	                                    deluge::bridge::paramIdOf(kind, key));
+	return {.table = model_ != nullptr ? model_->baselines.of(baselineOwner_) : nullptr,
+	        .space = deluge::bridge::spaceOf(kind),
+	        .kind = kind};
+}
+
+int32_t ParamCollection::BaselineReader::of(int32_t key) const {
+	return table != nullptr ? deluge::project::baseline_in(*table, space, deluge::bridge::paramIdOf(kind, key)) : 0;
 }
 
 const deluge::project::Baselines* ParamCollection::baselineTable() const {

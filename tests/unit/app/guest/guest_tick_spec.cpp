@@ -1,0 +1,321 @@
+#include "app/rearm.h"
+#include "app/ui_host.h"
+#include "base/notify/dirty_set.h"
+#include "support/fake_control_surface.h"
+#include "support/fake_guest_ports.h"
+#include "support/guest_rig.h"
+
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
+
+using namespace guest_rig;
+
+namespace {
+/// The board's LED numbers for BACK and PLAY, x + y * 9 of their buttons: legacy's `LED::BACK` and `LED::PLAY`
+/// (`origin/main:src/deluge/hid/led/indicator_leds.h`).
+constexpr uint8_t kBackLed = 16;
+constexpr uint8_t kPlayLed = 35;
+} // namespace
+
+// clang-format off
+describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LEDs", $ {
+
+	// ---- the tick: arming ------------------------------------------------------------------------
+
+	it("asks for a tick when it opens, and asks for nothing when the open is refused", _ {
+		Rig r;
+		expect(r.open()).to_be_true();
+		// Nothing above `opened()` armed a deadline, so the ask is the floor rather than a
+		// conversion (`Guest::arm_tick_soon`).
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+
+		// The same guest shape, varying only the one thing the refusal is about: no initial scene,
+		// so `Shell::init`'s push is refused and `opened()` returns false. `deluge::app::open_guest` then puts the
+		// open flag back -- a wake left standing here would tick the root with this guest's ask, since the ui pass
+		// ticks the current host.
+		Rig refused;
+		expect(refused.guest.opened()).to_be_false();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
+		expect(fake_guest_ports::wake_asks).to_equal(0);
+	});
+
+	it("ticks the shell on its own clock and asks for the wake at the DURATION until next_wake", _ {
+		Rig r;
+		r.base.timer = 120; // an ordinary animated scene: "wake me in 120 ms"
+		expect(r.open()).to_be_true();
+
+		set_clock_ms(500);
+		r.guest.tick();
+
+		// The shell reports an ABSOLUTE deadline...
+		expect(r.guest.shell().next_wake().has_value()).to_be_true();
+		expect(r.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(620));
+		// ...and the wake was asked for at the DURATION, so the tick really ran on `nowMs()`, not on 0. A guest that
+		// passed the deadline straight through would have asked for 620 ms, and one that passed `now` for 500.
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
+	});
+
+	it("wakes for a fact raised between ticks by a legacy callback, after the legacy drain took its own copy", _ {
+		Rig r;
+		expect(r.open()).to_be_true();
+		set_clock_ms(500);
+		r.guest.tick();
+		deluge::app::cancel_wake(); // the timer fired; nothing re-armed it
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
+
+		// A menu re-read's shape: a legacy callback raises a fact while the guest sleeps, and
+		// `drain_notifications` runs first, as it does on every pass of the app loop.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
+		r.guest.wake_for_pending_facts();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+
+		const int changed = r.base.model_changed;
+		set_clock_ms(501);
+		r.guest.tick();
+		expect(r.base.model_changed).to_equal(changed + 1);
+	});
+
+	it("arms NOTHING when it is no longer the current UI, however loudly the shell asks for a wake", _ {
+		// **The guard at `UiHost::rearm`'s top**.
+		// The wake is the *current* host's -- the ui pass ticks `deluge::app::UiHost::current_host()` and never whatever
+		// asked -- so asking for it while the guest is not the current host hands its tick to another.
+		Rig r;
+		// A scene that wants a wake on every tick, so "nothing was armed" cannot be the shell simply
+		// having nothing to ask for -- `next_wake()` answering `nullopt` takes a different early
+		// return in `UiHost::rearm` and would make this example vacuous.
+		r.base.timer = 120;
+		expect(r.open()).to_be_true();
+
+		// The control leg, and it is what makes the subject mean anything: still current, so the arm
+		// happens. Same rig, same scene, same clock -- one thing differs below.
+		set_clock_ms(500);
+		r.guest.tick();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
+
+		// Now the guest is no longer the current host: the state its close leaves.
+		fake_guest_ports::wake_asks = 0;
+		r.guest.set_open(false);
+		set_clock_ms(600);
+		r.guest.tick();
+
+		// The shell still wants a wake -- so the refusal is the guard's doing and not an empty shell.
+		expect(r.guest.shell().next_wake().has_value()).to_be_true();
+		expect(fake_guest_ports::wake_asks).to_equal(0);
+
+		// And it recovers the moment the guest is current again, which is the half that says the
+		// guard is not a wedge; here the topology is declared rather than simulated.
+		r.guest.set_open(true);
+		set_clock_ms(700);
+		r.guest.tick();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(120));
+	});
+
+	it("arms the floor -- not zero -- for a deadline that is already now, and does not wedge there", _ {
+		Rig r;
+		// `Scene::next_timer()` may legally answer 0, meaning "next tick"
+		// (`Scene::next_timer`); `AudioClipScene` answers it for the whole of playback.
+		// `next_wake()` is then `now_ms` on
+		// every tick, for ever.
+		r.base.timer = 0;
+		expect(r.open()).to_be_true();
+
+		set_clock_ms(500);
+		r.guest.tick();
+		// The deadline really is `now`, so the clamp is what is being tested and not an accident of
+		// the deadline being one millisecond away.
+		expect(r.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(500));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+
+		// A wake at zero would run the shell's whole tick on every pass of the app loop for as long as
+		// this scene is stacked. The 1 ms floor is what stops that; the chain must still make progress.
+		uint32_t now = 500;
+		const std::vector<uint32_t> fired = run_quiet(r.guest, now, 4);
+		expect(fired.size()).to_equal(size_t(4));
+		expect(nth_or(fired, 0, uint32_t(0))).to_equal(uint32_t(501));
+		expect(nth_or(fired, 3, uint32_t(0))).to_equal(uint32_t(504));
+	});
+
+	it("asks for a far-future deadline whole: the scheduler's delay is the pass's to cap", _ {
+		Rig far;
+		far.base.timer = 100'000'000; // ~27 hours
+		expect(far.open()).to_be_true();
+		set_clock_ms(500);
+		far.guest.tick();
+		expect(far.guest.shell().next_wake().value_or(0)).to_equal(uint32_t(100'000'500));
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(100'000'000));
+	});
+
+	it("arms nothing when the shell wants nothing, and input arms it again", _ {
+		Rig r; // no scene timer, no declared LED, nothing animated
+		expect(r.open()).to_be_true();
+
+		uint32_t now = 0;
+		const std::vector<uint32_t> fired = run_quiet(r.guest, now, 5);
+		// One tick ran (the one `opened()` asked for) and then the chain stopped, because there was
+		// nothing left to wake for. That is "sleep until the next input", not a freeze.
+		expect(fired.size()).to_equal(size_t(1));
+		expect(r.guest.shell().next_wake().has_value()).to_be_false();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
+
+		// And the guest is not wedged: a press the ui pass feeds re-arms it (the pass's tick asks for one,
+		// `deluge::app::arm_tick_soon`), which is the only reason a press ever reaches a scene -- routing happens in
+		// `Shell::pump_input`, which only `tick()` calls.
+		r.pad(3, 4, 200);
+		deluge::app::arm_tick_soon();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+		expect(r.base.seen.empty()).to_be_true(); // nothing routed yet: the tick has not run
+		const std::vector<uint32_t> after = run_quiet(r.guest, now, 2);
+		expect(after.empty()).to_be_false();
+		expect(first_of(r.base, UiEvent::Kind::Pad)).not_().to_be_null();
+	});
+
+	it("asks for a tick on focus_regained, because the wake was cancelled one line before calling it", _ {
+		Rig r;
+		expect(r.open()).to_be_true();
+		uint32_t now = 0;
+		(void)run_quiet(r.guest, now, 3);
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
+
+		// What `deluge::app::open_guest` does when it rolls back a refused open with the guest already open: it cancels the
+		// wake and then hands focus back. Without the ask the guest would never tick again.
+		deluge::app::cancel_wake();
+		r.guest.focus_regained();
+
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+	});
+
+	it("arms on the long-press exit when the guest survives the pop, and not when it closes", _ {
+		Rig survive;
+		expect(survive.open()).to_be_true();
+		expect(survive.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
+		uint32_t now = 0;
+		(void)run_quiet(survive.guest, now, 3);
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
+
+		// Reached from outside a tick, so nothing has asked for the next and the stack has just changed.
+		expect(survive.guest.exit()).to_be_false();
+		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
+
+		// The close path, varying only the stack depth. `deluge::app::guest_closed` cancels the wake itself -- so
+		// asking here would be undone one line later, or worse, handed to the root.
+		Rig closing;
+		expect(closing.open()).to_be_true();
+		(void)run_quiet(closing.guest, now, 3);
+		fake_guest_ports::wake_asks = 0;
+		expect(closing.guest.exit()).to_be_true();
+		expect(fake_guest_ports::closed).to_equal(1);
+		expect(fake_guest_ports::wake_asks).to_equal(0);
+	});
+
+	// ---- the tick: LEDs, and the ownership rule in both directions --------------------------------
+
+	it("blinks a declared LED on schedule with no input at all", _ {
+		Rig r;
+		// `LedId`'s values ARE `ButtonId`'s (`ui/shell/profiles/deluge.h`), and the profile maps
+		// `Back` to board LED 16: legacy's `LED::BACK` (`origin/main:src/deluge/hid/led/indicator_leds.h`).
+		const uint8_t back = kBackLed;
+		r.base.led_declared = true;
+		r.base.led_id = static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back);
+		// The same shape `MenuScene::leds` declares for BACK and LEARN
+		// (`MenuScene::leds`, `MenuLearn::leds`): a plain blink, no deadline.
+		r.base.led_state = deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Blink, 128, 0};
+		expect(r.open()).to_be_true();
+
+		// The whole chain, driven by nothing but the guest's own arms.
+		uint32_t now = 0;
+		const std::vector<uint32_t> fired = run_quiet(r.guest, now, 5);
+
+		// Each wake lands on the LED's own half-period boundary (`led_next_change`), not on some unrelated cadence that happens to divide it.
+		expect(fired.size()).to_equal(size_t(5));
+		expect(nth_or(fired, 0, uint32_t(0))).to_equal(uint32_t(1));   // the arm `opened()` asked for
+		expect(nth_or(fired, 1, uint32_t(0))).to_equal(uint32_t(128)); // ...and then the blink is the only wake source
+		expect(nth_or(fired, 2, uint32_t(0))).to_equal(uint32_t(256));
+		expect(nth_or(fired, 3, uint32_t(0))).to_equal(uint32_t(384));
+		expect(nth_or(fired, 4, uint32_t(0))).to_equal(uint32_t(512));
+
+		// And the LED actually changed state on those boundaries, through
+		// `deluge_control_set_led`. The first tick sends it lit (`sent_once` was false), then
+		// one write per flip and no writes in between -- `Shell::flush` diffs
+		// (`led_send_needed`).
+		const std::vector<bool> history = led_history(back);
+		expect(history.size()).to_equal(size_t(5));
+		expect(nth_or(history, 0, !true)).to_be_true();
+		expect(nth_or(history, 1, !false)).to_be_false();
+		expect(nth_or(history, 2, !true)).to_be_true();
+		expect(nth_or(history, 3, !false)).to_be_false();
+		expect(nth_or(history, 4, !true)).to_be_true();
+	});
+
+	it("writes only the LEDs a scene lights, and turns one off once when it stops being declared", _ {
+		Rig r;
+		const uint8_t back = kBackLed;
+		r.base.led_declared = true;
+		r.base.led_id = static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back);
+		r.base.led_state = deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Blink, 128, 0};
+		expect(r.open()).to_be_true();
+
+		uint32_t now = 0;
+		(void)run_quiet(r.guest, now, 5);
+		expect(led_history(back).size()).to_equal(size_t(5));
+
+		// An LED nothing declares is dark, as the board starts it, so it is never written: PLAY among them.
+		for (const fake_control_surface::LedWrite& w : fake_control_surface::led_writes) {
+			expect(w.led).to_equal(back);
+		}
+		expect(led_history(kPlayLed).empty()).to_be_true();
+
+		// The fifth tick left BACK lit and armed the blink's next boundary (640 = 512 + 128). Undeclared, BACK is
+		// written off once on that tick, and with nothing declared the chain then ends.
+		const size_t before = fake_control_surface::led_writes.size();
+		r.base.led_declared = false;
+		const std::vector<uint32_t> after = run_quiet(r.guest, now, 4);
+		expect(after.size()).to_equal(size_t(1));
+		expect(nth_or(after, 0, uint32_t(0))).to_equal(uint32_t(640));
+		expect(fake_control_surface::led_writes.size()).to_equal(before + 1);
+		expect(fake_control_surface::led_writes.back().led).to_equal(back);
+		expect(fake_control_surface::led_writes.back().on).to_be_false();
+	});
+
+	it("writes a knob indicator only when something declares one", _ {
+		Rig r;
+		r.base.led_declared = true;
+		r.base.led_id = static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back);
+		r.base.led_state = deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Blink, 128, 0};
+		expect(r.open()).to_be_true();
+		uint32_t now = 0;
+		(void)run_quiet(r.guest, now, 5);
+
+		// An indicator nothing declares is dark, as the board starts it, so the ticks above wrote none: the LED writes
+		// prove they ran.
+		expect(fake_control_surface::indicator_writes.empty()).to_be_true();
+		expect(fake_control_surface::led_writes.empty()).to_be_false();
+
+		// A service that declares one (the application's `ModKnobs`, through `Shell::set_services`) has it written on
+		// the very next tick.
+		IndicatorService svc;
+		r.guest.shell().set_services(Services{.mod_knobs = &svc});
+		expect(run_quiet(r.guest, now, 1).size()).to_equal(size_t(1));
+		expect(fake_control_surface::indicator_writes.size()).to_equal(size_t(1));
+		// Read through a fallback for the same reason as `nth_or` (`support/guest_rig.h`): a mutation that stops the
+		// chain leaves this vector empty, and an out-of-range read is undefined behaviour rather than
+		// a failed expectation.
+		const fake_control_surface::IndicatorWrite got =
+		    fake_control_surface::indicator_writes.empty() ? fake_control_surface::IndicatorWrite{} : fake_control_surface::indicator_writes[0];
+		expect(got.which).to_equal(uint8_t(0)); // IndicatorId::Lower
+		expect(got.count).to_equal(uint8_t(4));
+		expect(got.levels[2]).to_equal(uint8_t(0x5A));
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(guest_tick_spec, guest_tick)

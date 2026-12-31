@@ -75,7 +75,6 @@ struct World {
 	std::vector<NoteEvent> events;
 	std::multiset<int32_t> sounding; ///< notes started and not yet ended
 	std::vector<int32_t> selected_drums;
-	bool auditioning = false;
 	bool notes_sound = true; ///< what `note_on` answers
 
 	std::vector<std::string> edits; ///< every clip edit, as text, in order
@@ -154,7 +153,6 @@ struct Notes final : bind::ClipNotes {
 		}
 	}
 	void select_drum(bind::PadNote note) override { w.selected_drums.push_back(note.note); }
-	void set_auditioning(bool on) override { w.auditioning = on; }
 };
 
 struct Edits final : bind::ClipEdits {
@@ -174,7 +172,6 @@ struct Edits final : bind::ClipEdits {
 		return true;
 	}
 	bool hold_scale_button(project::ClipAddress) override { return false; }
-	void release_scale_button() override {}
 	bind::ScaleOutcome root_from_row(project::ClipAddress, uint8_t) override { return {.ran = false}; }
 	bind::ScaleOutcome learn_user_scale(project::ClipAddress) override { return {.ran = false}; }
 	bool change_root_note(project::ClipAddress, int8_t root) override {

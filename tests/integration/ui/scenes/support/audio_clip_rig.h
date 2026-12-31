@@ -25,17 +25,19 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/host_ports.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "storage/flash_storage.h"
+#include "support/held_gestures.h"
 #include "support/peak_seed.h"
-#include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
@@ -48,10 +50,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 
-#include "board_config.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -106,22 +104,6 @@ import deluge.serialization.value;
 /// (`playback/playback_handler.cpp`), so `getLivePos()` is exactly `lastProcessedPos`, which is what a spec that sets
 /// the play position by hand means.
 extern bool currentlyActioningSwungTickOrResettingPlayPos;
-
-/// @name Legacy's own held-button state, reached by bare `extern`
-///
-/// The arms under test branch on `Buttons::isButtonPressed(...)` and `isShiftButtonPressed()`, whose
-/// backing store (`Buttons`' `buttonStates` and `shiftCurrentlyPressed`) is namespace-scope and not in the header.
-/// **`Buttons::buttonAction` cannot be used to set it in a spec process**: its very first act after
-/// recording the press is `getCurrentUI()->buttonAction(...)` (in `Buttons::buttonAction`), and
-/// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI` here, a UI that acts on nothing; main's answers
-/// `lastUIBeforeNullifying`, which is null in a spec process (`origin/main:src/deluge/gui/ui/ui.cpp`).
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::audio_clip::audio_clip_scene;
@@ -206,12 +188,6 @@ const BoardProfile& profile_64() {
 	return p;
 }
 
-void ensure_display() {
-	if (display == nullptr) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-	}
-}
-
 /// @brief The starting state BOTH sides read, and neither derives from the other.
 ///
 /// @warning **Only some scroll/zoom pairs can be scanned in a spec process, and the ones that
@@ -270,8 +246,7 @@ struct Rig {
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{},
 		                                    ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ensure_display();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::ui::scenes::spec::make_current(
 		    f.song);                    // the app's sink and facts resolve the clip's address in the current song
 		f.song->setCurrentClip(f.clip); // a length undo finds its clip as the current one
@@ -292,29 +267,28 @@ struct Rig {
 		f.clip->recorder = nullptr;
 		// `Clip::getLivePos()`'s SIGFPE guard -- see the extern's docstring.
 		currentlyActioningSwungTickOrResettingPlayPos = true;
-		// Legacy's `graphicsRoutine` gate and `prepareColour`'s substitution both read this; the
-		// factory default is SLOW (`resetSettings` in `storage/flash_storage.cpp`).
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
-		PadLEDs::clearTickSquares(/*shouldSend=*/false);
+		// The scene's play cursor reads this; the factory default is SLOW (`resetSettings` in
+		// `storage/flash_storage.cpp`).
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		playbackHandler.playbackState = 0;
 		currentPlaybackMode = &::session;
 		// The app's ports, which act on the current song: the fixture's.
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 
 	/// @brief Tear the stack down, so `AudioClipScene` -- a process singleton -- never carries state
 	///        into the next example. `slicer_scene_spec.cpp`'s `~Rig`, for its reason.
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
 		audio_clip_scene().open(std::nullopt, nullptr);
 		audio_clip_scene().set_ports(nullptr);
-		PadLEDs::clearTickSquares(/*shouldSend=*/false);
 		FlashStorage::flashCursor = saved_flash_cursor;
 		playbackHandler.playbackState = saved_playback_state;
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		f.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::spec::make_current(saved_song);
 	}
@@ -444,9 +418,9 @@ void expect_grid_has_content(Self& self, Rig& r, int32_t at_least) {
 
 /// @brief The colour the pad driver substitutes for a `Normal` tick square.
 ///
-/// `PadLEDs::flashColours[0]` (`hid/led/pad_leds.cpp`), which is `ui::widgets::grid::tick_colour`'s
-/// `kPlayheadColour`. No waveform bar can take it: the bars are a scaling of the clip's colour,
-/// whose green channel is 26, and grey is `Color::monochrome(7)`.
+/// `PadLEDs::flashColours[0]` (`origin/main:src/deluge/hid/led/pad_leds.cpp`), which is
+/// `ui::widgets::grid::tick_colour`'s `kPlayheadColour`. No waveform bar can take it: the bars are a scaling of the
+/// clip's colour, whose green channel is 26, and grey is `Color::monochrome(7)`.
 constexpr deluge::ui::gfx::Color kPlayheadColour{130, 120, 130};
 
 /// @brief How many pads the port painted in the play cursor's colour.

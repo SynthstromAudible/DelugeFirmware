@@ -6,6 +6,7 @@
 #include "project/note_probability.h"
 #include "ui/scenes/services/drum_alert.h"
 #include "ui/scenes/services/note_readout.h"
+#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.containers.fixed_vector;
@@ -126,6 +127,8 @@ public:
 	[[nodiscard]] std::optional<project::RowAddress> auditioned_row(uint8_t y) const;
 	/// @return Whether the audition mode is on: a row is held and the mode was not left.
 	[[nodiscard]] bool auditioning() const;
+	/// @return Auditioning while a row's audition is held, and notes held while a press is.
+	[[nodiscard]] shell::Gestures gestures() const;
 	/// @brief Select @p row at @p y without an audition (a scroll that follows the drum, a drum change).
 	void select_row(uint8_t y, project::RowAddress row);
 	[[nodiscard]] std::optional<SelectedRow> selected_row() const;

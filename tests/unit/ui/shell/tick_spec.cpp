@@ -52,7 +52,7 @@ constexpr Color kBaseColour{100, 80, 60};
 /// The colour the overlay scene paints its one pad.
 constexpr Color kOverlayColour{255, 0, 0};
 /// Legacy's full greyout strength (`setGreyoutAmount(1)` -> `greyProportion = 1 * 6500000`,
-/// `hid/led/pad_leds.cpp`), repeated here so the spec pins the *value* `render_grid`
+/// `origin/main:src/deluge/hid/led/pad_leds.cpp`), repeated here so the spec pins the *value* `render_grid`
 /// is bound to rather than reusing whatever constant the implementation happens to define.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 
@@ -510,6 +510,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.shell.init({kBase, 0});
 		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
 		r.shell.tick(0);
+		r.shell.tick(400); // past the greyout's fade in
 
 		expect(r.shell.greyout().cols).to_equal(uint32_t(1u << 17));
 		Color base = kBaseColour;
@@ -528,7 +529,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.base.colour = Color{100, 100, 100};
 		// Two overlays that paint nothing, so the greyout is the only thing on the grid:
 		// a menu's mask under a keyboard's, which legacy's top-down `getUIGreyoutColsAndRows`
-		// (`gui/ui/ui.cpp`) resolves to the keyboard's alone.
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`) resolves to the keyboard's alone.
 		r.overlay.paints = false;
 		r.overlay.mask = deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
 		r.upper.paints = false;
@@ -537,6 +538,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
 		expect(r.shell.stack().push({kUpper, 0})).to_be_true();
 		r.shell.tick(0);
+		r.shell.tick(400); // past the greyout's fade in
 
 		expect(r.shell.greyout().cols).to_equal(uint32_t(0b10));
 		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
@@ -546,42 +548,6 @@ describe shell_tick("shell::Shell::tick", $ {
 				expect(g.at(x, y) != Color{100, 100, 100}).to_equal(x == 16);
 			}
 		}
-	});
-
-	it("greys_in_send_path leaves the composed grid ungreyed", _ {
-		deluge::base::notify::dirty().drain();
-		Rig r{ShellConfig{.greys_in_send_path = true}};
-		r.base.colour = Color{100, 100, 100};
-		r.overlay.paints = false;
-		r.overlay.mask = deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
-		r.upper.paints = false;
-		r.upper.mask = deluge::ui::widgets::grid::GreyoutMask{0b10u, 0};
-		r.shell.init({kBase, 0});
-		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
-		expect(r.shell.stack().push({kUpper, 0})).to_be_true();
-		r.shell.tick(0);
-
-		// The host still reads the mask; it is only the shell's own pass that is skipped.
-		expect(r.shell.greyout().cols).to_equal(uint32_t(0b10));
-		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
-		const auto ungreyed = [&g] {
-			for (uint8_t y = 0; y < g.dims().rows; y++) {
-				for (uint8_t x = 0; x < g.dims().cols(); x++) {
-					if (g.at(x, y) != Color{100, 100, 100}) {
-						return false;
-					}
-				}
-			}
-			return true;
-		};
-		expect(ungreyed()).to_be_true();
-
-		// Nor does the greyout ramp grey it, midway or settled.
-		r.shell.start_tween(ActiveTween{ActiveTween::Kind::GreyOut, 0, 200, kGreyoutAmountFull});
-		r.shell.tick(100);
-		expect(ungreyed()).to_be_true();
-		r.shell.tick(250);
-		expect(ungreyed()).to_be_true();
 	});
 
 	it("occludes_grid stops ticking scenes beneath", _ {
@@ -1087,7 +1053,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.shell.tick(0);
 		expect(r.shell.next_wake().has_value()).to_be_false();
 		deluge::base::notify::dirty().raise(Dirty::Oled);
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(r.shell.next_wake(5).has_value()).to_be_true();
 		expect(*r.shell.next_wake(5)).to_equal(uint32_t(5));
 		const int changed = r.base.model_changed;
@@ -1288,7 +1254,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.shell.lowering().sd_busy()).to_be_true();
 		r.base.wait_on_event = false;
 		r.shell.on_board_event(button_ev(7, 1, true), 15); // Back
-		r.shell.on_encoder_edges(2, 2, 16);               // Tempo
+		r.shell.on_encoder_edges(3, 2, 16);               // Select
 		r.shell.tick(20);
 		expect(r.base.events).to_equal(1);
 
@@ -1359,8 +1325,9 @@ describe shell_tick("shell::Shell::tick", $ {
 	});
 
 	it("a popup's timeout is a wake: the shell comes back when it expires and takes it down", _ {
-		// Legacy's `TimerName::DISPLAY` fires `OLED::timerRoutine` 800 ms after `OLED::popupText`, whatever else is
-		// armed; with no wake of its own the popup stays up until an unrelated one (a blink, a pad timer).
+		// Legacy's `TimerName::DISPLAY` (`origin/main:src/deluge/gui/ui_timer_manager.h`) fires `OLED::timerRoutine`
+		// 800 ms after `OLED::popupText`, whatever else is armed; with no wake of its own the popup stays up until an
+		// unrelated one (a blink, a pad timer).
 		deluge::base::notify::dirty().drain();
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
@@ -1392,8 +1359,9 @@ describe shell_tick("shell::Shell::tick", $ {
 	});
 
 	it("a console line clears at its time with nothing else waking the shell", _ {
-		// Legacy's `TimerName::OLED_CONSOLE` steps the strip on its own: appended at 100 ms (4410 samples), the line
-		// waits out its 52000 samples, then shrinks a row a step for its nine rows, gone at 58522 samples, 1327.03 ms.
+		// Legacy's `TimerName::OLED_CONSOLE` (`origin/main:src/deluge/gui/ui_timer_manager.h`) steps the strip on its
+		// own: appended at 100 ms (4410 samples), the line waits out its 52000 samples, then shrinks a row a step for
+		// its nine rows, gone at 58522 samples, 1327.03 ms.
 		deluge::base::notify::dirty().drain();
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
