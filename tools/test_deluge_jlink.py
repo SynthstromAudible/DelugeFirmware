@@ -302,6 +302,13 @@ class FakeDecodingLink(deluge_events.DecodingLink):
         self.reattached.append(sock)
         self.sock = sock
 
+    # What the decoder still had to say when the capture stopped: given once, by finish()
+    tail = b""
+
+    def finish(self):
+        tail, self.tail = self.tail, b""
+        return tail
+
     def close(self):
         self.closed = True
 
@@ -382,6 +389,17 @@ class RunDecodesTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(res["rtt"], ["BOOT", "PARKED"])
         self.assertTrue(made[0].closed)
+
+    def test_a_capture_that_stops_takes_the_decoders_last_output(self):
+        FakeDecodingLink.tail = (
+            json.dumps(
+                {"t": 0.0, "kind": "text", "text": "PARKED", "display": "PARKED"}
+            )
+            + "\n"
+        ).encode()
+        self.addCleanup(setattr, FakeDecodingLink, "tail", b"")
+        code, res, _made = self.run_with([FakeSocket([b"boot\n", b""])])
+        self.assertEqual((code, res["rtt"]), (0, ["BOOT", "PARKED"]))
 
     def test_a_dropped_connection_reattaches_the_same_decoder(self):
         second = FakeSocket([b"parked\n"])

@@ -22,7 +22,6 @@
 // directly. cpu_direness is set high to force the crude (non-band-limited) arms for deterministic comparison.
 
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/va/va_shapes.h"
 import deluge.instruments.classic.audio.sources;
 
 #include "oscillator_kernels.h"
@@ -46,7 +45,7 @@ using deluge::dsp::Ramp;
 using deluge::dsp::UQ;
 using deluge::instruments::classic::audio::backend::BlockControls;
 using deluge::instruments::classic::audio::sources::VirtualAnalogSource;
-using Wave = deluge::synth::va_shape::Wave;
+using Wave = deluge::instruments::classic::audio::sources::va::Wave;
 
 constexpr std::size_t kN = 8;
 

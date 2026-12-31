@@ -1818,7 +1818,7 @@ inline constexpr VaShapeConfig kVaSawSync{.wave = VaWave::SAW, .increment = kA3I
 /// @brief The analog saw at A3, hard-synced.
 inline constexpr VaShapeConfig kVaAnalogSawSync{.wave = VaWave::ANALOG_SAW, .increment = kA3Increment, .sync = true};
 
-/// @brief A virtual-analog shape's block as a voice renders it: `synth::va_shape`'s render, its VCA mixing into the
+/// @brief A virtual-analog shape's block as a voice renders it: `sources::va`'s render, its VCA mixing into the
 /// output at a fixed amplitude of a quarter, with the CPU not dire.
 /// @details Setup restarts the shape and its master at phase 0. A synced case's master runs at two fifths of the
 /// audible increment and advances by the block after each render, as the voice's master oscillator does; at A1 that
@@ -2174,6 +2174,31 @@ public:
 
 private:
 	std::size_t destroyed_{0};
+};
+
+/// @brief What the render's take of a track table costs (model::apply_plays): kPlaysTracks tracks' plays, kPlaysKits of
+///        them kits of kPlaysKitRows rows, copied into what the render plays; the take alternates two tables that
+///        differ in one track's channel and one row's note, as a pass that wrote one of each stages one.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class PlaysTakeCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t taken_{0};
+};
+
+/// @brief What a MIDI track's post-arp note-on and note-off, then a CV track's, cost on the render tier, where they
+///        read the track's settings (its channel, its MPE settings, its CV modes).
+/// @details The figure to compare is cycles per block (cycles / k): one pair of each per block.
+class MidiNotePlaysCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t played_{0};
 };
 
 /// @brief What a LongRowCase times.

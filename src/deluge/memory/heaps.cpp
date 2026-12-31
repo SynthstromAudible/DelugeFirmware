@@ -287,7 +287,19 @@ void countRenderAllocation() {
 }
 #endif
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_renderTierChecks{0};
+} // namespace
+uint32_t renderTierChecks() {
+	return g_renderTierChecks.load(std::memory_order_relaxed);
+}
+#endif
+
 bool onRenderTier() {
+#ifdef DELUGE_HOST
+	g_renderTierChecks.fetch_add(1, std::memory_order_relaxed);
+#endif
 	return deluge_in_audio_context() || inRenderBlock();
 }
 

@@ -18,7 +18,9 @@
 
 #include "definitions.h"
 #include "libdeluge/system.h"
+#include "model/topology/drum_plays.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/output_plays.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 
@@ -38,6 +40,13 @@ struct TrackEntry {
 	std::vector<InstanceView> views;        ///< Its instances, by position.
 	std::vector<Drum*> rows;                ///< A kit's rows' drums, in the records' order; empty for any other device.
 	std::vector<project::KitRowId> row_ids; ///< Each of rows' kit row, at the same index.
+	OutputPlays plays; ///< What the render plays from the output once it takes the table (apply_plays()).
+	std::vector<DrumPlays> row_plays; ///< What the render plays from each of rows, at the same index.
+	/// plays' stamp: the newest table's when the plays equal its entry's for the output, else a new one, never 0 in a
+	/// built table. An output that last took this stamp already plays them, so apply_plays() skips it; 0 is never
+	/// skipped.
+	uint32_t plays_stamp{0};
+	std::vector<uint32_t> row_stamps; ///< Each of row_plays' stamp, at the same index, as plays_stamp.
 
 	/// @brief The drum of @p row.
 	/// @param row A kit row's id.
@@ -80,6 +89,13 @@ void publish_tracks(::Song& song) noexcept;
 ///        publish_tracks() does, which withdraws the table.
 /// @param song The current song.
 void stage_tracks(::Song& song) noexcept;
+
+/// @brief [interaction] After an output's or a kit row's record was written (records_changed()): stages @p song's table
+///        as stage_tracks() does when the plays the records give differ from its newest table's, and otherwise only
+///        clears the mark, so a write that changes nothing the render plays (a row's selection, a default velocity)
+///        builds, stages and takes nothing.
+/// @param song The current song, which has a table.
+void stage_changed_tracks(::Song& song) noexcept;
 
 /// @return [interaction] Whether a table of @p song waits for its pass's batch.
 [[nodiscard]] bool held_tracks_for(const ::Song& song) noexcept;

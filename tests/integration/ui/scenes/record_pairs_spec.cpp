@@ -769,12 +769,12 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 			                [=](Output& o) { return str(midi(o).channelSuffix); }});
 			rows.push_back({"device.definition_file", [=](Output& o) { midi(o).setDeviceDefinitionFileName("MIDI/x.json"); },
 			                [=](Output& o) { return midi(o).deviceDefinitionFileName; }});
-			rows.push_back({"device.collapse_aftertouch", [=](Output& o) { midi(o).setCollapseAftertouch(!midi(o).collapseAftertouch); },
-			                [=](Output& o) { return str(midi(o).collapseAftertouch); }});
-			rows.push_back({"device.collapse_mpe", [=](Output& o) { midi(o).setCollapseMPE(!midi(o).collapseMPE); },
-			                [=](Output& o) { return str(midi(o).collapseMPE); }});
-			rows.push_back({"device.output_mpe_y", [=](Output& o) { midi(o).setOutputMPEY(static_cast<CCNumber>(midi(o).outputMPEY == 3 ? 4 : 3)); },
-			                [=](Output& o) { return str(static_cast<int32_t>(midi(o).outputMPEY)); }});
+			rows.push_back({"device.collapse_aftertouch", [=](Output& o) { midi(o).setCollapseAftertouch(!midi(o).collapsesAftertouch()); },
+			                [=](Output& o) { return str(midi(o).collapsesAftertouch()); }});
+			rows.push_back({"device.collapse_mpe", [=](Output& o) { midi(o).setCollapseMPE(!midi(o).collapsesMpe()); },
+			                [=](Output& o) { return str(midi(o).collapsesMpe()); }});
+			rows.push_back({"device.output_mpe_y", [=](Output& o) { midi(o).setOutputMPEY(static_cast<CCNumber>(midi(o).mpeYCc() == 3 ? 4 : 3)); },
+			                [=](Output& o) { return str(static_cast<int32_t>(midi(o).mpeYCc())); }});
 			rows.push_back({"device.hide_unlabeled_cc", [=](Output& o) {
 				midi(o).hideUnlabeledCC = !midi(o).hideUnlabeledCC;
 				midi(o).writeDoc()->device.write().hide_unlabeled_cc = midi(o).hideUnlabeledCC;
@@ -804,12 +804,12 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 			std::vector<CopyRow> rows = output_rows();
 			auto audio = [](Output& o) -> AudioOutput& { return static_cast<AudioOutput&>(o); };
 			rows.push_back({"audio.mode", [=](Output& o) {
-				audio(o).setMode(audio(o).mode == AudioOutputMode::looper ? AudioOutputMode::sampler : AudioOutputMode::looper);
-			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).mode)); }});
+				audio(o).setMode(audio(o).playedMode() == AudioOutputMode::looper ? AudioOutputMode::sampler : AudioOutputMode::looper);
+			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).playedMode())); }});
 			rows.push_back({"audio.input_channel", [=](Output& o) {
-				audio(o).setInputChannel(audio(o).inputChannel == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
+				audio(o).setInputChannel(audio(o).playedInputChannel() == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
 				                                                                         : AudioInputChannel::LEFT);
-			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).inputChannel)); }});
+			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).playedInputChannel())); }});
 			for (std::string& m : copies_not_restored(*f.song, *f.output, rows)) { missed.push_back("audio " + m); }
 		}
 		{
