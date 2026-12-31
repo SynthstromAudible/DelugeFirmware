@@ -41,13 +41,13 @@
 /// With a menu up, the router: a mod button, a gold-knob turn and a gold-knob push, each only after the top scene has
 /// declined it (`ui/shell/router.h`'s `route()`), shown through the shell's `GuestKnobPresentation`. With no menu, the
 /// root views: `UI`'s base-class hooks (`UI::modEncoderAction`, `UI::modButtonAction`, `UI::modEncoderButtonAction`)
-/// call `turn`, `section_button` and `push` through `gui/ui/root_knobs`, shown through the legacy display.
+/// call `turn`, `section_button` and `push` through `ports/root_knobs`, shown through the legacy display.
 ///
 /// @par Acceleration
 ///
 /// The turn's acceleration is `InputLowering::calc_next_knob_speed`: legacy's `EncoderAcceleration`, one ramp per gold
-/// knob as legacy keeps one per `ContinuousEncoder` (`hid/encoders.h`). Legacy's clock is sub-millisecond; the
-/// port's is whole milliseconds.
+/// knob as legacy keeps one per `ContinuousEncoder` (`origin/main:src/deluge/hid/encoders.h`). Legacy's clock is
+/// sub-millisecond; the port's is whole milliseconds.
 ///
 /// @par The view LEDs
 ///
@@ -70,11 +70,14 @@
 #include "project/param_notices.h"
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/guest_knob_presentation.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_target.h"
 
+#include "ui/shell/gesture.h"
+#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -116,8 +119,7 @@ public:
 	ModKnobs& operator=(const ModKnobs&) = delete;
 	ModKnobs(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack,
 	         deluge::ui::shell::InputLowering& lowering, const deluge::ui::controls::Board& board)
-	    : stack_(stack), lowering_(lowering), board_(board),
-	      guest_(popup, stack, now_ms_, view_.root_is_timeline_view) {
+	    : stack_(stack), lowering_(lowering), board_(board), guest_(popup, stack) {
 		deluge::contract::check(board.slots <= KnobPresentation::kKnobCount, "E-board"_f);
 	}
 
@@ -134,6 +136,8 @@ public:
 	///        owned and must outlive the service's use of it.
 	/// @param ports The set, or null for none: the knobs are unbound.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @return What was last passed to `set_ports`.
+	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @brief The record of the song the knobs resolve against: what each knob moves, its mode and the push's table.
 	///        Not owned.
 	/// @warning A stale record makes every knob resolve against the wrong song; update it whenever the song changes.
@@ -155,6 +159,19 @@ public:
 		leds_rewritten_ = true;
 		leds_rewritten_at_ = at_ms;
 	}
+
+	/// @brief A track's type changed or was shown with a blink (main's `View::drawOutputNameFromDetails` with
+	///        `doBlink`): its type LED blinks, the other type LEDs go out, and KEYBOARD, SCALE and CROSS-SCREEN show
+	///        the clip. Declared from then on, under any scene that declares those LEDs itself, until a root view's
+	///        focus puts them out (@ref view_leds_out) or the next type change.
+	void show_output_type(const bind::OutputTypeLeds& leds) {
+		output_type_ = leds;
+		output_type_restart_ = true;
+	}
+	/// @brief A root view's focus puts out every LED of the last type change, its blink included, as main's song view
+	///        (`SessionView::setCentralLEDStates`) and arrangement (`ArrangerView::setLedStates`, `focusRegained`)
+	///        do: a clip view after it that declares no type LED shows none.
+	void view_leds_out() { output_type_.reset(); }
 
 	/// @brief Set the region automation is read and written at -- `View::setModRegion`. A held
 	///        region on a stopped clip grabs its params' values from @p pos.
@@ -251,39 +268,6 @@ public:
 
 	/// @}
 
-	/// @name The view context this service cannot read for itself
-	/// @{
-
-	/// @brief The root-UI questions `View::modButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`),
-	///        `setKnobIndicatorLevels` and `setModLedStates` ask, told by whoever knows: `src/ui/scenes` may not
-	///        include `gui/`. The defaults are a plain root view's.
-	struct ViewState {
-		/// The automation editor is up (`View::modButtonAction`, `setKnobIndicatorLevels`, `setModLedStates`): mod
-		/// buttons are ignored, the indicators are left as they are, and every mod LED is off.
-		bool in_automation_editor = false;
-		/// The automation editor is on the arranger (`View::modButtonAction`): mod button 0 still toggles the VU meter.
-		bool automation_on_arranger = false;
-		/// The root is performance view (`View::modButtonAction` in `origin/main:src/deluge/gui/views/view.cpp`): a mod
-		/// button is taken whatever UI mode is active, and it leaves a stutter playing.
-		bool root_is_performance = false;
-		/// The root is a clip minder (`rootUIIsClipMinderScreen`): the VU meter is not offered. Not the same question
-		/// as `is_clip_context`: in session view with a clip pressed the knobs are on the clip and the root is not one.
-		bool root_is_clip_minder = false;
-		/// `View::modButtonUIModeInRange`: true with no UI mode active.
-		bool mod_button_ui_mode_in_range = true;
-		/// The root is one of `main`'s timeline views (`View::modEncoderAction_existentParam`
-		/// (`origin/main:src/deluge/gui/views/view.cpp`)): a turn that changes a sound's note tails repaints the root's
-		/// pads only then.
-		bool root_is_timeline_view = false;
-	};
-
-	/// @brief Tell this service what the root view is.
-	void set_view_state(const ViewState& state) { view_ = state; }
-	/// @brief What was last passed to `set_view_state`.
-	const ViewState& view_state() const { return view_; }
-
-	/// @}
-
 	/// @name Gestures and their state
 	///
 	/// Each gesture decides here and shows through a `KnobPresentation`: `handle()` passes the shell's own, a root
@@ -329,6 +313,10 @@ public:
 	///       through `handle()` instead.
 	void mod_button_action(int32_t which_button, bool on) { section_button(which_button, on, guest_); }
 
+	/// @brief Show what `handle()` takes while the root view takes input through @p presentation, rather than the
+	///        shell's; null for the shell's throughout.
+	void set_root_presentation(KnobPresentation* presentation) { root_presentation_ = presentation; }
+
 	/// @brief What knob @p knob's indicator reads.
 	/// @param knob 0 for the lower knob, 1 for the upper.
 	/// @return What it reads; with no song, a default that declares nothing (`indicator_level`).
@@ -359,14 +347,30 @@ public:
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
 	std::optional<uint32_t> next_timer() const override;
+	/// @return A MIDI track's knob choosing its CC.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::SelectingMidiCc, selecting_cc_);
+		return held;
+	}
 	/// @}
 
 	/// @name Observable state
 	/// @{
-	/// @brief Should knob @p which_encoder's indicator be blinking? (`blinkKnobIndicator` / `stop...`).
-	bool blink_indicator(int32_t which_encoder) const;
-	/// @brief Was the last blink decision for a bipolar param?
-	bool blink_indicator_bipolar(int32_t which_encoder) const;
+	/// @brief Is knob @p which_encoder inside its centre blink's flash? At most one knob blinks at a time
+	///        (`indicator_leds::isKnobIndicatorBlinking` (`origin/main:src/deluge/hid/led/indicator_leds.h`)).
+	bool indicator_blinking(int32_t which_encoder) const;
+	/// @brief Whether the song compressor's meter runs: the song's knobs on the compressor mode, its view editing.
+	[[nodiscard]] bool metering() const;
+	/// @brief A level set on the metered knob: the meter holds off for @ref kMeterHoldMs and shows the knob's level.
+	void hold_meter();
+	/// @brief Each tick: the meter read when due, as the song views' graphics routine reads it.
+	void read_meter();
+	/// The knob the meter shows on, the knob mode it runs in, how often it reads and how long a set level holds it.
+	static constexpr int32_t kMeterKnob = 1;
+	static constexpr int32_t kCompressorMode = 4;
+	static constexpr uint32_t kMeterReadMs = 5 * deluge::ui::shell::kGraphicsRoutineMs;
+	static constexpr uint32_t kMeterHoldMs = 500;
 	/// @brief Is a show of what played automation moved owed (`bind::PlayedAutomation::show`)?
 	bool automation_display_pending() const { return automation_display_ms_.has_value(); }
 	/// @brief Would that show also re-level the knobs' indicators?
@@ -378,7 +382,9 @@ public:
 	struct IndicatorLevel {
 		/// False where legacy reads an uninitialised position (see `ModIndicatorInfo`).
 		bool declared = false;
-		/// The level legacy hands `indicator_leds::setKnobIndicatorLevel`, truncated where legacy truncates it.
+		/// The level legacy hands
+		/// `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`), truncated where
+		/// legacy truncates it.
 		uint8_t level = 0;
 		bool bipolar = false;
 	};
@@ -397,14 +403,12 @@ private:
 	/// @brief main's `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param
 	/// that
 	///        shows its middle; stop the blink otherwise.
-	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn, KnobPresentation& out);
+	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn);
 	/// @brief Let both knobs go from any centre they are held at, here and on the board's encoders
 	///        (`View::clearModEncoderCenterHolds`).
 	void release_centres();
 	/// @brief Declare both knob indicator columns -- `View::setKnobIndicatorLevels`.
 	void declare_indicators(deluge::ui::widgets::core::LedFrame& frame);
-	/// @brief Is knob @p which_encoder inside its blink's flash? At most one knob blinks at a time.
-	bool indicator_blinking(int32_t which_encoder) const;
 	/// @brief The param a knob turn reports to MIDI follow: which param in its plugin, where it is and the knob's new
 	///        position.
 	struct TurnedParam {
@@ -432,6 +436,10 @@ private:
 	/// @param mode_held The knobs' mode's mod button is held.
 	PushInputs push_inputs(bool mode_held) const;
 
+	/// @brief Whether the UI's mode is one the mod buttons are offered in (`UiFacts::mod_buttons_in_range`); true with
+	///        no UI facts.
+	[[nodiscard]] bool mod_buttons_in_range() const;
+
 	deluge::ui::shell::SceneStack& stack_;
 	deluge::ui::shell::InputLowering& lowering_;
 	const deluge::ui::controls::Board board_;                ///< what the knobs and buttons are on
@@ -449,23 +457,44 @@ private:
 	std::optional<uint32_t> published_drum_;
 	/// Whether these are the knobs the firmware shows, which publish (@ref set_publishing).
 	bool publishing_ = false;
+	/// A knob's centre blink: which knob, its param's polarity and when it began, the phase origin of its flash.
+	/// One at a time, as `indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)'
+	/// `whichLevelIndicatorBlinking`.
+	struct IndicatorBlink {
+		int32_t knob = 0;
+		bool bipolar = false;
+		uint32_t start_ms = 0;
+	};
+	std::optional<IndicatorBlink> blink_;
+	/// The song compressor's meter on the upper knob's indicator
+	/// (`indicator_leds::setMeterLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`)): the level it last read,
+	/// when it reads next, and until when a level set on that knob holds it off (`METER_INDICATOR_BLINK`).
+	std::optional<uint8_t> meter_;
+	std::optional<uint32_t> meter_due_ms_;
+	std::optional<uint32_t> meter_held_until_ms_;
+	/// The last type change's LEDs (@ref show_output_type), and whether its blink starts again from lit.
+	std::optional<bind::OutputTypeLeds> output_type_;
+	bool output_type_restart_ = false;
 	/// `rewrite_leds` was asked for since the last declaration, and when.
 	bool leds_rewritten_ = false;
 	std::optional<uint32_t> leds_rewritten_at_;
 	/// A MIDI track's knob (@ref selecting_knob_) is choosing its CC, which the next mod button ends.
 	bool selecting_cc_ = false;
-	/// The knobs a turn left held at a centred param's middle: the next raw turn spends its first edge there (a
-	/// lowered turn's encoder holds it; `bind::KnobHolds`).
+	/// The knobs a board turn left held at a centred param's middle: the next turn spends its first edge there.
 	std::array<bool, KnobPresentation::kKnobCount> centre_holds_{};
-	/// Whether the turn being made came raw (a host's input): its centre hold is kept in centre_holds_, where a lowered
-	/// turn's is the board encoder's.
+	/// Whether the turn being made came from the board's encoder, which holds at a centre; a learned MIDI knob's does
+	/// not.
 	bool turning_raw_{false};
 	int32_t selecting_knob_ = 0;
 	/// The last clock `tick()` or `handle()` saw.
 	uint32_t now_ms_ = 0;
 	/// The shell's presentation, which `handle()` shows through and whose blink state `leds()` declares.
 	GuestKnobPresentation guest_;
-	ViewState view_{};
+	/// `set_root_presentation`'s.
+	KnobPresentation* root_presentation_ = nullptr;
+	/// @brief Where `handle()` shows what it takes now: the root view's presentation while that view takes input and
+	///        one is set, the shell's otherwise.
+	[[nodiscard]] KnobPresentation& presentation_now();
 	/// Played automation posted a notice (`Dirty::PlayedAutomation`), which the next tick takes.
 	bool automation_noticed_ = false;
 	std::optional<uint32_t> automation_display_ms_;

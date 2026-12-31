@@ -1,39 +1,14 @@
 /// @file
-/// @brief `ScreensaverScene`, and the two animations (`Rainfall`, `Starfield`) in `src/ui/widgets/oled/`
-///        that port the legacy `hid/display/` ones.
-///
-/// @par Against the real legacy Screensaver
-///
-/// The real, shipped `deluge::hid::display::Screensaver` runs its own `timerEvent()`, which draws on its own canvas
-/// through its own `drawBlock`. The scene runs through a real `Shell` in lockstep beside it. The two 128x48 panels are
-/// compared **pixel for pixel on every frame**, not only at the end.
-///
-/// @par The lockstep, and the one assumption it rests on
-///
-/// Both sides hold a `Rainfall`/`Starfield` whose generator seed is a member initialiser
-/// (`0x1EAF7A11` / `0xCAFE5678`) and whose constructor calls `scatter()`. So a process-fresh legacy
-/// `Screensaver::rainfall_` and a process-fresh `ScreensaverScene::rainfall_` are in identical
-/// states, and stay identical as long as every `scatter()`/`advance()` on one is matched on the
-/// other -- which is exactly what "the scene ports `timerEvent`" means. **The examples below
-/// therefore each require the field they drive to be untouched when they start**, and each asserts
-/// `Screensaver::isActive()` is false first. They are safe against each other because the DELUGE
-/// examples touch only the two `Rainfall`s and the STARSCAPE ones only the two `Starfield`s; a
-/// third example driving the same mode would have to re-establish the lockstep for itself.
+/// @brief `ScreensaverScene`, and the two animations (`Rainfall`, `Starfield`) in `src/ui/widgets/oled/`.
 ///
 /// @par Coverage this spec does NOT have, stated at the site
 ///
-/// Four legacy behaviours have no port and so no comparison here; all four are policy, and all four are
-/// `shell::Screensaver`'s half rather than the scene's. They are enumerated with citations in `screensaver_scene.h`'s
-/// class doc: `settingsChanged()` (`hid/display/screensaver.cpp`), the permanent-popup / working-animation /
-/// stem-export inhibitors (`Screensaver::timerEvent`) and with them the 1000 ms `kInhibitRecheckMS` re-arm that exists
-/// only to run them, the `ScreensaverMode::OFF` early-outs (`Screensaver::noteActivity`, `Screensaver::timerEvent` and
-/// `Screensaver::settingsChanged`, ported as the service's `idle_ms == 0`), and the `consumeFrameDirty` blit protocol
-/// (`Screensaver::consumeFrameDirty` in `hid/display/screensaver.h`, `OLED::sendMainImage` in `hid/display/oled.cpp`,
-/// whose port is the shell's `RepaintGate`). Counted as uncovered.
+/// The policy around the scene is `shell::Screensaver`'s, not the scene's: when it comes up, what holds it off, and
+/// `ScreensaverMode::OFF` as the service's `idle_ms == 0`. `lifecycle_spec.cpp` and `boot_wiring_spec.cpp` cover it.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
+#include "ports/host_ports.h"
 #include "project/device_settings.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/registry.h"
@@ -44,14 +19,12 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/screensaver.h"
 #include "storage/flash_storage.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/rainfall.h"
 #include "ui/widgets/oled/starfield.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -73,8 +46,6 @@ using deluge::ui::shell::Shell;
 using deluge::ui::shell::ShellConfig;
 using deluge::ui::widgets::oled::Rainfall;
 using deluge::ui::widgets::oled::Starfield;
-
-using LegacyScreensaver = deluge::hid::display::Screensaver;
 
 namespace {
 
@@ -128,22 +99,12 @@ struct Rig {
 	void tick(uint32_t at) { shell.tick(at); }
 };
 
-/// @brief The 128x48 canvas legacy's own `Screensaver` last rendered, as a PBM.
-///
-/// `Screensaver::getCanvas()` is legacy's real drawing surface -- the one `OLED::sendMainImage`
-/// substitutes for `main` (`hid/display/oled.cpp`) -- so this is legacy's own pixels, drawn
-/// by legacy's own `render`/`renderRainfall`/`renderStarfield`/`drawBlock`
-/// (`hid/display/screensaver.cpp`), not a transcription of them.
-std::string legacy_canvas_pbm() {
-	return page_major_to_pbm(LegacyScreensaver::getCanvas().bytes().data(), 128, 48);
-}
-
 /// @brief Does @p pbm have any lit pixel at all?
 ///
 /// The two header lines are skipped deliberately: `"P1\n128 48\n"` contains the character '1' three times, so a bare
 /// `pbm.find('1')` answers "lit" for a completely blank panel. (A bare search would make the blank-mode check fail and
 /// the "not two blank panels" checks pass for the wrong reason.)
-/// @param pbm A P1 PBM, `page_major_to_pbm`'s own format.
+/// @param pbm A P1 PBM, as `FakeSurfaceSet::pbm` gives it.
 /// @return True when at least one pixel row carries a '1'.
 bool any_pixel(const std::string& pbm) {
 	size_t at = pbm.find('\n');
@@ -167,14 +128,12 @@ std::string rows(const std::string& pbm, int width, int first, int count) {
 	return out;
 }
 
-/// @brief Set the one setting both sides read (`FlashStorage::screensaverMode`, `storage/flash_storage.h`, which the
-///        host device port answers the scene's mode row from) and leave the legacy screensaver deactivated. It installs
-///        that port on the scene, because the specs share a process and cannot rely on the boot wiring having run.
+/// @brief Set the one setting the scene reads (`FlashStorage::screensaverMode`, `storage/flash_storage.h`, which the
+///        host device port answers the scene's mode row from). It installs that port on the scene, because the specs
+///        share a process and cannot rely on the boot wiring having run.
 void set_mode(::ScreensaverMode mode) {
-	LegacyScreensaver::noteActivity(); // `Screensaver::noteActivity` (`hid/display/screensaver.cpp`): deactivate if
-	                                   // showing.
 	FlashStorage::screensaverMode = mode;
-	screensaver_scene().set_device(deluge::gui::shell_host::host_ports().device);
+	screensaver_scene().set_device(deluge::ports::host_ports().device);
 }
 
 } // namespace
@@ -182,60 +141,29 @@ void set_mode(::ScreensaverMode mode) {
 // clang-format off
 describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 
-	// ---- The move -----------------------------------------------------------------------------
+	// ---- The animation ---------------------------------------------------------------------------
 
-	// ---- The scene, against the real legacy Screensaver ----------------------------------------
-
-	it("draws pixel for pixel what the real legacy Screensaver draws, every frame, in DELUGE mode", _ {
-		// The lockstep's precondition: legacy's `rainfall_` and the scene's are both process-fresh.
-		// See this file's header for why that is what makes the two comparable.
-		expect(LegacyScreensaver::isActive()).to_be_false();
-		set_mode(::ScreensaverMode::DELUGE);
-
-		Rig r;
-		r.open();                       // `on_enter` -> `rainfall_.scatter()`
-		LegacyScreensaver::timerEvent(); // `!active_` -> `rainfall_.scatter()` + `render()`
-		expect(LegacyScreensaver::isActive()).to_be_true();
-
-		uint32_t now = 0;
-		r.tick(now); // the activation frame
-		expect(r.fake.pbm(0)).to_equal(legacy_canvas_pbm());
-
-		// Every frame, not just the last one: a per-frame comparison is what catches a port that
-		// drifts one advance ahead or behind, which an end-state comparison cannot see.
-		for (int32_t frame = 0; frame < 300; frame++) {
-			LegacyScreensaver::timerEvent(); // one `advance()` + `render()`
-			now += kFrameIntervalMs;
-			r.tick(now); // quiet-ticked: no pad, no button, no encoder
-			expect(r.fake.pbm(0)).to_equal(legacy_canvas_pbm());
-		}
-
-		// Not a comparison of two blank panels: the field really is drawing.
-		expect(any_pixel(r.fake.pbm(0))).to_be_true();
-		LegacyScreensaver::noteActivity();
-	});
-
-	it("draws pixel for pixel what the real legacy Screensaver draws, every frame, in STARSCAPE "
-	   "mode", _ {
-		expect(LegacyScreensaver::isActive()).to_be_false();
-		set_mode(::ScreensaverMode::STARSCAPE);
-
-		Rig r;
-		r.open();
-		LegacyScreensaver::timerEvent();
-
-		uint32_t now = 0;
-		r.tick(now);
-		expect(r.fake.pbm(0)).to_equal(legacy_canvas_pbm());
-
-		for (int32_t frame = 0; frame < 300; frame++) {
-			LegacyScreensaver::timerEvent();
-			now += kFrameIntervalMs;
+	it("keeps drawing, and keeps moving, frame after frame in both animated modes", _ {
+		for (const ::ScreensaverMode mode : {::ScreensaverMode::DELUGE, ::ScreensaverMode::STARSCAPE}) {
+			set_mode(mode);
+			Rig r;
+			r.open(0x5555);
+			uint32_t now = 0;
 			r.tick(now);
-			expect(r.fake.pbm(0)).to_equal(legacy_canvas_pbm());
+			std::string last = r.fake.pbm(0);
+			int32_t moved = 0;
+			bool always_drawn = any_pixel(last);
+			for (int32_t frame = 0; frame < 60; frame++) {
+				now += kFrameIntervalMs;
+				r.tick(now); // quiet-ticked: no pad, no button, no encoder
+				const std::string shown = r.fake.pbm(0);
+				always_drawn = always_drawn && any_pixel(shown);
+				moved += shown != last ? 1 : 0;
+				last = shown;
+			}
+			expect(always_drawn).to_be_true();
+			expect(moved).to_be_greater_than(int32_t{30});
 		}
-		expect(any_pixel(r.fake.pbm(0))).to_be_true();
-		LegacyScreensaver::noteActivity();
 	});
 
 	// ---- Cadence, modes, and the surfaces ------------------------------------------------------
@@ -250,7 +178,7 @@ describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 		expect(scene.next_timer().has_value()).to_be_true();
 		expect(*scene.next_timer()).to_equal(kFrameIntervalMs);
 
-		// `isAnimated` (`hid/display/screensaver.cpp`): STARSCAPE and DELUGE only. The scene reads the mode on its
+		// `isAnimated` (`origin/main:src/deluge/hid/display/screensaver.cpp`): STARSCAPE and DELUGE only. The scene reads the mode on its
 		// tick, so each change is ticked before the question.
 		FlashStorage::screensaverMode = ::ScreensaverMode::STARSCAPE;
 		r.tick(0);
@@ -273,14 +201,15 @@ describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 		r.tick(0);
 
 		// Legacy's BLANK: "a cleared canvas is the whole picture"
-		// (`Screensaver::render` in `hid/display/screensaver.cpp`).
+		// (`Screensaver::render` in `origin/main:src/deluge/hid/display/screensaver.cpp`).
 		expect(any_pixel(r.fake.pbm(0))).to_be_false();
 
 		// Opaque on Main and nowhere else: legacy substitutes its canvas for `main` alone
-		// (`OLED::sendMainImage` in `hid/display/oled.cpp`).
+		// (`OLED::sendMainImage` in `origin/main:src/deluge/hid/display/oled.cpp`).
 		expect(scene.oled_transparent(deluge::ui::shell::SurfaceRole::Main)).to_be_false();
 		expect(scene.oled_transparent(deluge::ui::shell::SurfaceRole::Aux)).to_be_true();
-		// Legacy never touches `PadLEDs` while showing, so neither dim nor base.
+		// Legacy never touches `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) while showing, so neither dim
+		// nor base.
 		expect(scene.is_grid_overlay()).to_be_true();
 		// And it is not a `UI`: the press that wakes it is never swallowed by waking it.
 		expect(scene.input_transparent()).to_be_true();
@@ -298,7 +227,7 @@ describe screensaver_scene_spec_body("scenes::overlay::ScreensaverScene", $ {
 
 		// The animation's own band is canvas rows `kTopmost`..`kHeight` (5..47), which the frame's
 		// origin puts at panel-local rows 0..42 on the 48-row profile (`visible_top` 5) and at
-		// 5..47 on the 64-row one (`visible_top` 0). `page_major_to_pbm` is canvas-absolute on
+		// 5..47 on the 64-row one (`visible_top` 0). `FakeSurfaceSet::pbm` is canvas-absolute on
 		// both, so the same absolute rows must match.
 		expect(rows(r48.fake.pbm(0), 128, Rainfall::kTopmost, Rainfall::kVisibleHeight))
 		    .to_equal(rows(r64.fake.pbm(0), 128, Rainfall::kTopmost, Rainfall::kVisibleHeight));

@@ -48,7 +48,7 @@ describe clip_shortcut_overview("the clip view's SHIFT shortcut overview paints 
 		// Main's `arpeggiator::Rate` asks `editingKitAffectEntire()`, which reads the latch, not the clip.
 		const auto arp_rate_pad = [](clip_overview::Case c) {
 			clip_overview::RootGuard root;
-			(void)clip_overview::set_up(c);
+			clip_overview::set_up(c);
 			Color got[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			uint8_t gotOccupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			render_overview(got, gotOccupancy);

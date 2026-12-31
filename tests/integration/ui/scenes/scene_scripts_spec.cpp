@@ -93,13 +93,13 @@
 /// @note Like `menu_scripts_spec.cpp`, this file may include `gui/` and `hid/`; the library may not.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "memory/heaps.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "support/peak_seed.h"
-#include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -122,10 +122,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/buttons.h"
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
@@ -253,12 +249,6 @@ Sample* make_sample() {
 	return s;
 }
 
-void install_display() {
-	if (display == nullptr) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-	}
-}
-
 /// @brief Reset the two process-global channels and the menu singleton's state, exactly as
 ///        `menu_scripts_spec.cpp`'s `reset_globals` does.
 void reset_globals() {
@@ -305,10 +295,8 @@ struct SceneReset {
 		playbackHandler.currentVisualCountForCountIn = saved_count_in;
 		playbackHandler.recording = saved_recording;
 		playbackHandler.metronomeOn = saved_metronome;
-		Buttons::recordButtonPressUsedUp = false;
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::NONE);
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;
-		std::memset(matrixDriver.padStates, 0, sizeof(matrixDriver.padStates));
 	}
 };
 
@@ -334,7 +322,7 @@ struct SavedScreensaverMode {
 	::ScreensaverMode saved = FlashStorage::screensaverMode;
 	explicit SavedScreensaverMode(::ScreensaverMode mode) {
 		FlashStorage::screensaverMode = mode;
-		overlay::screensaver_scene().set_device(deluge::gui::shell_host::host_ports().device);
+		overlay::screensaver_scene().set_device(deluge::ports::host_ports().device);
 	}
 	~SavedScreensaverMode() { FlashStorage::screensaverMode = saved; }
 	SavedScreensaverMode(const SavedScreensaverMode&) = delete;
@@ -357,7 +345,7 @@ constexpr int32_t kSlice3Start = static_cast<int32_t>(kSampleLength * 3 / 4);
 /// @param held The sample in the preview drum; it must outlive the run.
 /// @param ops  The slice boundary; borrowed, and unwired again by `SceneReset`.
 void open_slicer(const deluge::ui::scenes::spec::SliceHeld& held, deluge::ui::scenes::slicing::SliceOps& ops) {
-	slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+	slicer_scene().set_ports(&deluge::ports::host_ports());
 	held.open();
 	slicer_scene().set_ops(&ops);
 }
@@ -439,13 +427,11 @@ void attach_audio_sample(spec::AudioSongFixture& f, Sample* sample) {
 	playbackHandler.playbackState = 0;
 	playbackHandler.recording = RecordingMode::OFF;
 	playbackHandler.metronomeOn = false;
-	Buttons::recordButtonPressUsedUp = false;
 	// `Clip::getLivePos()`'s SIGFPE guard -- `audio_clip_scene_spec.cpp`'s `Rig` sets the same
 	// latch for the same reason, and `audio_clip.txt` needs it because that script starts real
 	// playback and `AudioClipScene::compute_tick_square` then asks the clip where it is.
 	currentlyActioningSwungTickOrResettingPlayPos = true;
-	FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
-	PadLEDs::clearTickSquares(/*shouldSend=*/false);
+	FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 }
 
 } // namespace
@@ -458,12 +444,11 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("AudioClipScene: the root scene boots, the end marker goes up, the length edits, and BACK "
 	   "over a held X-encoder clears the clip", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -485,12 +470,11 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("AudioClipScene: the same scene at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -509,7 +493,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("SlicerScene: the count edits in REGION, X_ENC switches to MANUAL, a slot selects a slice, "
 	   "and the horizontal encoder moves its start", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		ScriptOps ops;
@@ -539,7 +522,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("SlicerScene: the same scene at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		ScriptOps ops;
@@ -563,12 +545,11 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("ParamPopupScene: a gold-knob turn reaches ModKnobs, which writes the param and pushes the "
 	   "popup; the popup then times itself out", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -607,12 +588,11 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("ParamPopupScene: the same popup over the same base scene at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -652,7 +632,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		// node built with `param()` instead, showing the exact modulation param GoldUpper points at, would suppress it;
 		// this node can't, by construction, which is the case this script now pins.
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
@@ -734,13 +713,12 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("ScreensaverScene: 200 ms of nothing pushes it, quiet ticks animate it, and the pad that "
 	   "wakes it still reaches the scene underneath", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		SavedScreensaverMode mode{::ScreensaverMode::DELUGE};
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;
@@ -761,13 +739,12 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("ScreensaverScene: the animation at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		SavedScreensaverMode mode{::ScreensaverMode::DELUGE};
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		attach_audio_sample(f, make_sample());
-		audio_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		audio_clip_scene().set_ports(&deluge::ports::host_ports());
 		audio_clip_scene().open(deluge::project::ClipAddress{f.clip->id()}, &f.song->project);
 
 		RealServices svc;

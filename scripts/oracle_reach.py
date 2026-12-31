@@ -3,7 +3,7 @@
 
 `run` builds the coverage tree the reach record uses (scripts/tasks/test_builds.py golden-vt-render-cov), plays every
 scene spec file once into its own profile, and exports line and branch coverage of the measured files: src/ui and the
-shell_host adapters that move to src/app/ports. `gap` lists the lines and branch sides one run covered and another did
+port adapters in src/deluge/ports. `gap` lists the lines and branch sides one run covered and another did
 not, naming for each the spec files whose own profile covered it.
 
     oracle_reach.py run --out DIR [--no-build]
@@ -21,8 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "build/coverage/target/harness/golden_vt_render"
 FIXTURE_CARD = "tests/fixtures/card"
-SHELL_HOST = "src/deluge/gui/ui/shell_host/"
-# The shell_host files the flip deletes rather than moves: what they reach does not outlive it.
+SHELL_HOST = "src/deluge/ports/"
+# The src/deluge/ports files the flip deletes rather than keeps: what they reach does not outlive it.
 KEEP_A = {
     SHELL_HOST + n
     for n in (
@@ -54,7 +54,7 @@ def _relative(path: str) -> str:
 
 
 def measured(path: str) -> bool:
-    """Whether a source file's coverage counts: src/ui, and the shell_host adapters the flip keeps."""
+    """Whether a source file's coverage counts: src/ui, and the src/deluge/ports adapters the flip keeps."""
     p = _relative(path)
     if p.startswith("src/ui/"):
         return True

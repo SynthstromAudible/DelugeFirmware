@@ -10,15 +10,21 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/follow_current_clip.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/clip_transition.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
@@ -47,12 +53,13 @@ InstrumentClipScene& instrument_clip_scene() {
 void InstrumentClipScene::set_ports(const bind::Ports* ports) {
 	ports_ = ports;
 	clip_controls_.set_ports(ports);
-	// Opened before the ports were wired (the boot's blank song): the clip's navigation is read now.
+	// The clip's navigation, which the scene reads through them, is read as they are wired.
 	adopt_navigation();
 }
 
 void InstrumentClipScene::reset() {
 	state_ = {};
+	mode_ = RootMode::None;
 	quantize_.reset();
 	slides_.finish();
 	pulse_ = {};
@@ -123,6 +130,9 @@ void InstrumentClipScene::focus_regained() {
 void InstrumentClipScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	// The facts are read at each draw; a changed clip needs nothing held here dropped. A scroll or zoom an undo put
 	// back is the song's, which the timeline takes.
+	if (dirty.has(base::notify::Dirty::CurrentClip)) {
+		(void)follow_current_clip(*this, ports_, model_);
+	}
 	if (dirty.has(base::notify::Dirty::ClipNavigation)) {
 		navigation_restored();
 	}
@@ -162,7 +172,7 @@ shell::Result InstrumentClipScene::handle(const shell::UiEvent& event, const she
 	return r;
 }
 
-void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) const {
+void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) {
 	// `main`'s view holds a mode while a note or audition pad is held or one of its own holds runs: LEARN starts no
 	// learn then (`View::startMIDILearn`), and SAVE and LOAD open nothing
 	const services::NoteEditSession* s = session();
@@ -174,25 +184,82 @@ void InstrumentClipScene::publish_mode(const shell::UiContext& ctx) const {
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active((other || auditioning) && !learn_->active());
 	}
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
-	using UiMode = services::GlobalControls::UiMode;
-	state.ui_mode = UiMode::None;
+	mode_ = RootMode::None;
 	if (other) {
-		state.ui_mode = UiMode::Other;
+		mode_ = RootMode::Other;
 	}
 	else if (auditioning) {
-		state.ui_mode = UiMode::Auditioning;
+		mode_ = RootMode::Auditioning;
 	}
-	controls_->set_view_state(state);
+}
+
+bind::InstrumentClipRoot* InstrumentClipScene::host() const {
+	return ports_ != nullptr ? ports_->instrument_clip_root : nullptr;
+}
+
+void InstrumentClipScene::root_opening() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->opening();
+	}
+}
+
+void InstrumentClipScene::root_focus_regained() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->focus();
+	}
+}
+
+void InstrumentClipScene::root_frame() {
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->frame();
+	}
+}
+
+bool InstrumentClipScene::root_pad_claimed(int32_t /*x*/, int32_t /*y*/, int32_t /*velocity*/) {
+	const bind::InstrumentClipRoot* const h = host();
+	return h != nullptr && h->pads_refused();
+}
+
+bool InstrumentClipScene::root_button_claimed(shell::ButtonId b, bool on) {
+	if (!on) {
+		return false;
+	}
+	if (b == shell::ButtonId::Record) {
+		// RECORD over an auditioned kit row or a new one opens the drum recorder, and the transport never sees the
+		// press; with the recorder or a take already going, or a count-in, the press is the transport's.
+		const bind::InstrumentClipRoot* const h = host();
+		return h != nullptr && h->record_opens_drum_recorder();
+	}
+	// The tempo press over an audition is the quantize-all hint: the tempo's own popup does not show.
+	return b == shell::ButtonId::TempoEnc && takes_tempo_press();
+}
+
+bool InstrumentClipScene::root_knob_turn_claimed(int32_t which, int32_t offset) {
+	// A kit's MIDI or gate drum turns its own channel or note; the knobs' half follows, as `main`'s view calls both.
+	if (bind::InstrumentClipRoot* const h = host()) {
+		h->drum_knob_turned(which, offset);
+	}
+	return false;
+}
+
+RootFacts InstrumentClipScene::root_facts() const {
+	return {.mode = mode_,
+	        .view = RootContext::InstrumentClip,
+	        .knobs = KnobsOn::Clip,
+	        .affect_entire = AffectEntireFrom::Clip,
+	        .clip_minder = true,
+	        .timeline = true,
+	        .greyout = menu::MenuContext::RootGreyout::InstrumentClip};
 }
 
 shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
 	switch (event.kind) {
-	case shell::UiEvent::Kind::Button:
 	case shell::UiEvent::Kind::EncoderButton:
+		if (std::optional<shell::Result> taken = learn_knob_push(event, ctx)) {
+			return *taken;
+		}
+		return button_input(event, ctx);
+	case shell::UiEvent::Kind::Button:
 		return button_input(event, ctx);
 	case shell::UiEvent::Kind::Pad:
 		return pad_input(event, ctx);
@@ -201,6 +268,26 @@ shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, con
 	default:
 		return {};
 	}
+}
+
+std::optional<shell::Result> InstrumentClipScene::learn_knob_push(const shell::UiEvent& event,
+                                                                  const shell::UiContext& ctx) {
+	// LEARN and a gold knob's press: that knob's automation over the shown window copied, or with SHIFT pasted. Its
+	// release, and every push without LEARN, is the knobs' (a release ends a stutter the press began).
+	if ((event.button != shell::ButtonId::ModEnc0 && event.button != shell::ButtonId::ModEnc1) || !event.on
+	    || !ctx.held.has(shell::ButtonId::Learn) || ports_ == nullptr || ports_->note_clipboard == nullptr) {
+		return std::nullopt;
+	}
+	const uint8_t which = event.button == shell::ButtonId::ModEnc0 ? 0 : 1;
+	if (ctx.shift) {
+		services::show_paste(ports_->note_clipboard->paste_automation(shown_window(), which),
+		                     services::ClipboardWhat::Automation);
+	}
+	else {
+		services::show_copy(ports_->note_clipboard->copy_automation(shown_window(), which),
+		                    services::ClipboardWhat::Automation);
+	}
+	return shell::Result{.handled = true};
 }
 
 shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
@@ -366,17 +453,11 @@ void InstrumentClipScene::x_button(bool on, const shell::UiContext& ctx) {
 		}
 		(void)held_x_button();
 		state_.x_mode = true;
-		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-			ports_->automation_edits->x_hold(true);
-		}
 		return;
 	}
 	(void)audition_button(ButtonId::XEnc, false, ctx);
 	if (std::exchange(state_.x_mode, false)) {
 		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-			ports_->automation_edits->x_hold(false);
-		}
 	}
 	else if (const services::NoteEditSession* s = session();
 	         s != nullptr && s->count() != 0 && !s->auditioning() && !state_.session_held) {
@@ -480,7 +561,8 @@ void InstrumentClipScene::render_grid(widgets::grid::GridFrame& frame) {
 		}
 	}
 	const views::grid::NoteGrid grid = present_grid(cells_);
-	// A scroll or zoom slides from the pads as they last settled to the new view, as `PadLEDs` slides them
+	// A scroll or zoom slides from the pads as they last settled to the new view, as
+	// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) slides them
 	const gfx::grid::Rect main_rect{.x = 0, .y = 0, .w = kMainColumns, .h = kRows};
 	const auto paint = [&](widgets::grid::GridFrame& main) {
 		views::grid::note_grid(main, grid);
@@ -511,6 +593,15 @@ void InstrumentClipScene::render_oled(shell::SurfaceRole role, widgets::oled::Ol
 void InstrumentClipScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Keyboard),
 	                widgets::core::LedState{.kind = widgets::core::LedState::Kind::Off, .period_ms = 0, .until_ms = 0});
+	// The song's triplets view, read live so an undo that puts it back shows (`TimelineView::setTripletsLEDState`).
+	const std::optional<bind::ClipNavigation> navigation =
+	    ports_ != nullptr && ports_->clips != nullptr ? ports_->clips->clip_navigation() : std::nullopt;
+	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Triplets),
+	                widgets::core::LedState{.kind = navigation.has_value() && navigation->triplets_on
+	                                                    ? widgets::core::LedState::Kind::On
+	                                                    : widgets::core::LedState::Kind::Off,
+	                                        .period_ms = 0,
+	                                        .until_ms = 0});
 	// The song button held from rest lights its LED for the hold
 	if (state_.session_held) {
 		(void)frame.set(
@@ -529,6 +620,16 @@ void InstrumentClipScene::leds(widgets::core::LedFrame& frame) {
 		(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Kit),
 		                widgets::core::LedState::shared(widgets::core::BlinkRate::Fast));
 	}
+}
+
+shell::Gestures InstrumentClipScene::gestures() const {
+	shell::Gestures held;
+	held.set(shell::Gesture::Quantizing, quantize_.running());
+	held.set(shell::Gesture::XEncoderHeld, state_.x_mode);
+	held.set(shell::Gesture::ScaleButtonHeld, root_flash_.blinking());
+	held.set(shell::Gesture::DraggingKitRow, state_.dragging_kit_row);
+	held.set(shell::Gesture::AddingDrumRow, state_.new_kit_row.has_value());
+	return held;
 }
 
 } // namespace deluge::ui::scenes::instrument_clip

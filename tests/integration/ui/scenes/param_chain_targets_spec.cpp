@@ -2,7 +2,7 @@
 // kit row's, a kit's own effects, an audio track's clip, the song. A host chain's own param node (its filter) shows
 // where the chain's filter is on, and a kit's own-effects write reaches no drum.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "processing/players/playing_value.h"
 #include "support/lane_stacks.h"
 #include "ui/scenes/menu/bindings.h"

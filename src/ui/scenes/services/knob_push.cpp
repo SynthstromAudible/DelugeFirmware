@@ -672,7 +672,9 @@ int32_t comp_value(std::string_view path, const effects::EffectStates& fx) {
 } // namespace
 
 int32_t comp_knob_pos(const bind::CompArm& arm, const effects::EffectStates& effects) {
-	return (comp_value(arm.path, effects) >> 24) - 64;
+	// The top of the knob's travel is stored saturated (`comp_turn`), which reads back as the top, not a step under it.
+	const int32_t stored = comp_value(arm.path, effects);
+	return stored == std::numeric_limits<int32_t>::max() ? 64 : (stored >> 24) - 64;
 }
 
 CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effects, int32_t offset) {

@@ -3,7 +3,7 @@
 // binding library, on a synth and on a kit row.
 
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"

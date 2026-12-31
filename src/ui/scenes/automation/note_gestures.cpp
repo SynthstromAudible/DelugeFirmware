@@ -176,7 +176,12 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 		// A pitch row (a melodic clip) has no kit row to save.
 		if (const auto* named = std::get_if<project::NoteRowAddress>(&row);
 		    on && named != nullptr && ports_->clip_commands != nullptr) {
-			(void)ports_->clip_commands->save_kit_row(*named);
+			// The browser it opens takes the SAVE hold, so the button's release saves nothing: the hold ended is the
+			// one the press was made under, before the browser's guest installs its own controls.
+			services::GlobalControls* const holding = controls_;
+			if (ports_->clip_commands->save_kit_row(*named) && holding != nullptr) {
+				holding->end_load_save_hold();
+			}
 		}
 		return handled();
 	}
@@ -208,10 +213,6 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 	                                .keep_row = notes && holding};
 	const services::AuditionOutcome done = auditions.press(press);
 	const bind::AuditionResult result = done.result;
-	if (ports_->clip_notes != nullptr) {
-		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
-		ports_->clip_notes->set_auditioning(s->auditioning());
-	}
 	const bool affect_entire = context_.owner.source == ParamSource::KitAffectEntire;
 	if (NoteEditor* editor = note_editor(); notes && editor != nullptr && (result.row_changed || result.drum_changed)) {
 		// Another row or drum under the pad: the screen draws again, with the default velocity, and the row's blink

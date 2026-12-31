@@ -1,23 +1,12 @@
-# Level-2 acceptance: the action seam (`ui/scenes/menu/action.h`) -- a
-# `nodes::ActionItem` whose whole body is "file one `MenuAction` and get out of the way".
+# Level-2 acceptance: the action seam (`ui/scenes/menu/action.h`) -- START EXPORT, a `nodes::ActionItem` whose press
+# the menu performs at the render that filed it.
 #
-# Main's four (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`,
-# `origin/main:src/deluge/gui/menu_item/audio_clip/set_clip_length_equal_to_sample_length.h`,
-# `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`,
-# `origin/main:src/deluge/gui/menu_item/song/configure_macros.h`) all set `shouldEnterSubmenu()` to false, so
-# `SoundEditor` calls `selectButtonPress()` WITHOUT navigating (`SoundEditor::buttonAction` in
-# `origin/main:src/deluge/gui/ui/sound_editor.cpp`). The port has no such flag: it descends for one tick, `on_focus`
-# files the request, and `after_render`'s drain ascends straight back out. From the user's side the two are the same
-# gesture, and "the same gesture" is precisely a claim about pixels.
-#
-# So the press deliberately has NO snapshot. There is nothing for one to show: the frame after the
-# press is the parent list, identical to `idle`, and a golden whose entire content repeats the frame
-# before it is worse than no golden. What the press did is asserted where it
-# is actually visible -- `MenuScene::take_action()` in the spec. What the snapshot after it proves is
-# that the list is still LIVE, not a frozen repaint: the select turn moves its cursor.
+# Main's `Start::selectButtonPress` (`origin/main:src/deluge/gui/menu_item/stem_export/start.h`) begins with
+# `soundEditor.exitCompletely()`: the menu leaves whatever the root view then starts. This run's context names no root
+# view, so nothing starts, and the frame after the press is what the menu leaves behind -- nothing above the root.
+# Which export each root view starts is asserted in `menu_actions_spec.cpp`.
 0     snapshot idle                  # EXPORT AUDIO: START EXPORT (row 0), CONFIGURE EXPORT STEMS
 100   button SelectEnc down
 120   button SelectEnc up
-200   encoder Select +1
-220   snapshot after_action_turn     # cursor on row 1 -- the parent list survived the round trip
-300   quit
+140   snapshot after_press           # the menu has left
+200   quit

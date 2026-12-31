@@ -22,9 +22,9 @@ using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;
 namespace colors = deluge::ui::gfx::colors;
 
-// The note-row collapse `PadLEDs::renderNoteRowExpandOrCollapse` draws, as a component: each step checked against
-// `renderInstrumentClipCollapseAnimation` (in `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and the legacy pad
-// compositing transcribed over an image.
+// The note-row collapse `PadLEDs::renderNoteRowExpandOrCollapse` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws,
+// as a component: each step checked against `renderInstrumentClipCollapseAnimation` (in
+// `UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING`) and the legacy pad compositing transcribed over an image.
 
 namespace {
 

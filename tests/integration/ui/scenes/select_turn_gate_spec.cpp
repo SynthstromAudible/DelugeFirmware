@@ -4,20 +4,23 @@
 ///        modes `selectEncoderUIModes` lists, and not while LEARN holds learn mode.
 ///
 /// The menu is opened on the global guest over the instrument clip view, as `openMenu` leaves it, and every turn
-/// arrives through `ShellHostUI::selectEncoderAction`, the hook the firmware calls. The page is the MIDI follow
+/// arrives through `Guest::take_encoder`, the hook the firmware calls. The page is the MIDI follow
 /// CHANNEL list: a turn moves its cursor, and its first row, CHANNEL A, allows learn.
 
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
+#include "app/guest.h"
+#include "app/hosts.h"
+#include "support/root_input.h"
 
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 #include "support/global_guest_menu.h"
@@ -35,26 +38,26 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace spec = deluge::ui::scenes::spec;
 using deluge::ui::scenes::menu_scene;
 
-/// @brief Put `currentUIMode` back however an example ends.
+/// @brief Stage nothing held however an example ends.
 struct UiModeGuard {
 	UiModeGuard() = default;
 	UiModeGuard(const UiModeGuard&) = delete;
 	UiModeGuard& operator=(const UiModeGuard&) = delete;
-	~UiModeGuard() { currentUIMode = UI_MODE_NONE; }
+	~UiModeGuard() { deluge::ui::scenes::spec::stage({}); }
 };
 
 /// @brief Open the follow CHANNEL list on the global guest over the instrument clip view, and let it draw.
 bool open_follow_list(spec::SongFixture& fx) {
-	setRootUILowLevel(&instrumentClipRootView());
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_follow_channel, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(nodes::midi_follow_channel)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 	}
 	return true;
 }
@@ -65,21 +68,21 @@ int32_t cursor() {
 
 /// @brief One select detent through the guest, and the tick that acts on it.
 void select_turn() {
-	shellHostUI.selectEncoderAction(1);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::select(1);
+	deluge::ui::test::root_input::tick();
 }
 
 } // namespace
 
 // clang-format off
-describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the menu scene", $ {
+describe select_turn_gate("the guest's select turn under the menu scene", $ {
 	it("moves the menu with no UI mode on", _ {
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const int32_t before = cursor();
 		select_turn();
 		expect(cursor()).to_equal(before + 1);
@@ -91,7 +94,7 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		const int32_t before = cursor();
 		select_turn();
 		expect(cursor()).to_equal(before + 1);
@@ -103,7 +106,7 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
 		const int32_t before = cursor();
 		select_turn();
 		expect(cursor()).to_equal(before);
@@ -115,15 +118,15 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const int32_t before = cursor();
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_true();
 		select_turn();
 		expect(cursor()).to_equal(before);
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_false();
 		select_turn();
 		expect(cursor()).to_equal(before + 1);

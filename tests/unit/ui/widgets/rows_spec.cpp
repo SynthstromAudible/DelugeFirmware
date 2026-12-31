@@ -103,7 +103,7 @@ describe rows("ui::widgets::grid rows", $ {
 		const NoteCell notes[] = {{.start_col = 0, .len_cols = 4, .velocity = 127, .starts_within = false, .tail = true}};
 		ClipRowData data{.colour = kBase, .tail_colour = kTail, .blur_colour = kBlur, .notes = notes, .playhead_col = 2};
 		clip_row(r.frame, 4, data);
-		// PadLEDs::flashColours[0].
+		// PadLEDs::flashColours (`origin/main:src/deluge/hid/led/pad_leds.cpp`)[0].
 		expect(r.grid.at(2, 4)).to_equal(Color{130, 120, 130});
 		expect(kPlayheadColour).to_equal(Color{130, 120, 130});
 		expect(r.grid.at(1, 4)).to_equal(kTail);      // its neighbours are untouched

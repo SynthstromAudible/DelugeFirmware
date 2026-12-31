@@ -15,14 +15,19 @@ namespace deluge::ui::scenes::services {
 /// @brief What a gold-knob gesture shows, and where.
 ///
 /// `ModKnobs` decides; a presentation draws. The menu shell draws through its scene stack and frame
-/// (`GuestKnobPresentation`); the root views through the legacy display and LEDs (`gui/ui/root_knobs`).
+/// (`GuestKnobPresentation`); the root views through the legacy display and LEDs (`ports/root_knobs`).
 class KnobPresentation {
 public:
-	/// @brief The most gold knobs a presentation keeps state for: the Deluge's two (`hid/encoders.h` `mod0`/`mod1`: 0
+	/// @brief The most gold knobs a presentation keeps state for: the Deluge's two
+	/// (`origin/main:src/deluge/hid/encoders.h` `mod0`/`mod1`: 0
 	///        the lower, 1 the upper). `ModKnobs` refuses a board with more slots than this.
 	static constexpr int32_t kKnobCount = 2;
 
 	virtual ~KnobPresentation() = default;
+
+	/// @brief Bring the knobs' focus up to date for a gesture about to be shown here.
+	/// @return False when the focus points at nothing (a song swap's leftovers): the gesture is taken and does nothing.
+	virtual bool begin_gesture() { return true; }
 
 	/// @brief Should this turn show no value popup? Asked once per turn, before the write.
 	/// @param turn The turn, with `new_knob_pos` set.
@@ -41,14 +46,6 @@ public:
 
 	/// @brief A turn wrote a value (`View::refreshKnobOwner`'s moment).
 	virtual void value_written() = 0;
-
-	/// @brief Start knob @p knob's centre blink, ending the other knob's (one blinks at a time).
-	/// @param knob    0 for the lower knob, 1 for the upper.
-	/// @param bipolar The param is bipolar.
-	virtual void blink_indicator(int32_t knob, bool bipolar) = 0;
-	/// @brief Stop knob @p knob's blink.
-	/// @param knob 0 for the lower knob, 1 for the upper.
-	virtual void stop_blink_indicator(int32_t knob) = 0;
 
 	/// @brief A push may have moved the knobs to other params: re-level both indicators.
 	/// @note A presentation may re-tell `ModKnobs` its song and view state from here (the root's does, through
@@ -72,10 +69,6 @@ public:
 	/// @param title The setting's name.
 	/// @param value Its value, in its units.
 	virtual void notification(std::string_view title, std::string_view value) = 0;
-	/// @brief A turn moved knob @p knob on a setting: its indicator shows @p knob_pos now.
-	/// @param knob     0 for the lower knob, 1 for the upper.
-	/// @param knob_pos The setting's knob position, -64..64.
-	virtual void setting_indicator(int32_t knob, int32_t knob_pos) = 0;
 	/// @brief A localised popup (automation deleted).
 	/// @param string The string to show.
 	virtual void popup(deluge::ui::l10n::TextId string) = 0;

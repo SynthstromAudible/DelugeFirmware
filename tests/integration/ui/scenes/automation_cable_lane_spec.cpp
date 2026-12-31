@@ -11,14 +11,14 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h" // currentUIMode, UI_MODE_NONE
-#include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "ports/automation_view.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "support/printers/color_printer.h"
@@ -88,8 +88,9 @@ void on_overview(InstrumentClip* clip) {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	clip->selectedParam.reset();
 	// The view's scene opened on the clip, as the view opens it when it is the root.
-	automation_scene_root().scene().open(deluge::edits::clipAddressFor(*clip), &currentSong->project);
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::automation::automation_scene().open(deluge::edits::clipAddressFor(*clip),
+	                                                        &currentSong->project);
+	deluge::ui::scenes::spec::stage({});
 }
 
 /// The automation view on @p clip's vibrato cable, as its overview shortcut selects it.

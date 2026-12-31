@@ -38,7 +38,7 @@ namespace deluge::midi {
 /// @param cable The cable to name.
 /// @return The handle; none only where the heap cannot grow the table by one pointer, the same exhaustion in which
 ///         `MIDIDeviceManager` refuses to make a hosted cable at all. A learn offer whose event names none is not
-///         taken by any scene: `ShellHostUI` passes it on to the base `UI` learn answer, and when that does not use it
+///         taken by any scene: it goes to the host's own learn (`View`), and when that does not use it
 ///         either, `PlaybackHandler` handles the message as usual.
 [[nodiscard]] DeviceId id_of(const deluge::midi::Device& cable);
 

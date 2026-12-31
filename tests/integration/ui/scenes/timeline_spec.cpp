@@ -5,9 +5,9 @@
 ///
 /// @par The one-detent ceiling, as it was measured
 ///
-/// Legacy's scroll and zoom each end in a `PadLEDs` transition the port does not carry
-/// (`src/ui/scenes/timeline/timeline.h`). `TimelineView::initiateXScroll` sets `UI_MODE_HORIZONTAL_SCROLL`
-/// and `TimelineView::initiateXZoom` sets `UI_MODE_HORIZONTAL_ZOOM`, and
+/// Legacy's scroll and zoom each end in a `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) transition the port
+/// does not carry (`src/ui/scenes/timeline/timeline.h`). `TimelineView::initiateXScroll` sets
+/// `UI_MODE_HORIZONTAL_SCROLL` and `TimelineView::initiateXZoom` sets `UI_MODE_HORIZONTAL_ZOOM`, and
 /// nothing in a spec process runs either animation to the frame that clears them -- so the *next*
 /// detent hits `TimelineView::horizontalEncoderAction`'s own `isNoUIModeActive()` or
 /// `isUIModeActiveExclusively(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)` gate
@@ -37,12 +37,10 @@
 ///       Same rule `marker_scene_spec.cpp` runs under.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/timeline/timeline.h"
 
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 
@@ -104,28 +102,10 @@ struct Sentinel {
 	int32_t loop_length = 768;
 };
 
-/// @brief `deluge_boot`'s own `display = new OLED` (`src/deluge/deluge.cpp`).
-///
-/// A spec process never calls `deluge_boot()` (see `support/song_fixture.h` for why), so the
-/// `display` global is null (`hid/display/display.cpp`). Legacy's scroll arm ends in
-/// `displayScrollPos()` -> `display->popupTextTemporary` **unconditionally**
-/// (`TimelineView::displayScrollPos`, `TimelineView::initiateXScroll`), and its zoom arm in `displayZoomLevel()` ->
-/// `displayPopup`
-///. Without this the gesture examples below do not fail, they segfault -- found by
-/// running them without it.
-void ensure_display() {
-	if (display == nullptr) {
-		display = new deluge::hid::display::OLED;
-	}
-}
-
 struct Rig {
 	spec_fixture::AudioSongFixture f = spec_fixture::make_audio_clip_song();
 
-	Rig() {
-		ensure_display();
-		currentUIMode = UI_MODE_NONE;
-	}
+	Rig() { deluge::ui::scenes::spec::stage({}); }
 
 	/// @brief Put @p s into the `Song`, which is what the port reads from.
 	void seed(const Sentinel& s) const {
@@ -134,13 +114,13 @@ struct Rig {
 		f.song->persistentView.tripletsOn = s.triplets_on;
 		f.song->persistentView.tripletsLevel = s.triplets_level;
 		f.clip->setLoopLength(s.loop_length);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	}
 
 	/// @brief A port state adopted from the song, with an audio clip's `supportsTriplets() == false`.
 	[[nodiscard]] TimelineState port() const {
 		TimelineState s;
-		s.adopt(*deluge::gui::shell_host::host_ports().clips->clip_navigation()); // the fixture's song is current
+		s.adopt(*deluge::ports::host_ports().clips->clip_navigation()); // the fixture's song is current
 		s.supports_triplets = false;
 		return s;
 	}
@@ -211,7 +191,7 @@ describe timeline_spec_body(
 		        r.f.song->persistentView.tripletsLevel = 8;
 
 		        TimelineState port;
-		        port.adopt(*deluge::gui::shell_host::host_ports().clips->clip_navigation());
+		        port.adopt(*deluge::ports::host_ports().clips->clip_navigation());
 		        expect(port.x_scroll).to_equal(96);
 		        expect(static_cast<int32_t>(port.x_zoom)).to_equal(6);
 		        expect(port.triplets_on).to_be_true();

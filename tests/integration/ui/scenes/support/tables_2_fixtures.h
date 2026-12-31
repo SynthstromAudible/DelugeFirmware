@@ -4,7 +4,8 @@
 /// @brief The fixtures and port-side predicates of the sound-root tables: a synth clip, a two-drum kit, and the
 ///        facts the spec needs to decide what to ask.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -20,9 +21,8 @@
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/profile.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
-
-#include "gui/ui/ui.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -55,7 +55,9 @@ using deluge::ui::scenes::menu::Node;
 inline void install(const MenuContext& ctx, Song* song) {
 	deluge::test::make_current(song);
 	song->setCurrentClip(menu_engine(ctx, *song).clip);
-	currentUIMode = ctx.affect_entire_held ? UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR : 0;
+	deluge::ui::scenes::spec::stage(ctx.affect_entire_held
+	                                    ? deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::AffectEntireHeld}
+										: deluge::ui::shell::Gestures{});
 }
 
 inline std::string text_of(uint16_t id) {

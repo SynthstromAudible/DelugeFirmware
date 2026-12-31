@@ -5,6 +5,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "unit/ui/widgets/support/frames.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -56,8 +57,18 @@ public:
 		if (seq != nullptr) {
 			exit_at = (*seq)++;
 		}
+		if (watched != nullptr) {
+			const std::span<Scene* const> stacked = watched->scenes();
+			stacked_at_exit = static_cast<int>(stacked.size());
+			stacked_self_at_exit = std::ranges::find(stacked, this) != stacked.end();
+			saw_empty_slot = std::ranges::find(stacked, nullptr) != stacked.end();
+		}
 	}
 	void on_resume() override { resumes++; }
+	bool on_reenter(const SceneId& id) override {
+		reenters++;
+		return Scene::on_reenter(id);
+	}
 	bool is_root() const override { return root; }
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return greyout; }
 	void save_state(SceneState& s) const override {
@@ -71,11 +82,16 @@ public:
 
 	int* seq = nullptr; ///< Shared exit-order clock, or null to not record order.
 	int exit_at = -1;   ///< When this scene last exited, from `seq`.
-	bool root = false;  ///< What `is_root()` answers.
+	/// The stack whose scenes the exit reads, as a gesture read from an exit does, or null to read none.
+	const SceneStack* watched = nullptr;
+	int stacked_at_exit = -1;          ///< How many scenes `watched` held at the last exit.
+	bool stacked_self_at_exit = false; ///< Whether this scene was among them.
+	bool saw_empty_slot = false;       ///< Whether any was an empty slot.
+	bool root = false;                 ///< What `is_root()` answers.
 	uint16_t arg = 0;
 	uint16_t restored = 0;
 	deluge::ui::widgets::grid::GreyoutMask greyout{}; ///< What `greyout_mask()` answers.
-	int enters = 0, exits = 0, resumes = 0, restores = 0;
+	int enters = 0, exits = 0, resumes = 0, restores = 0, reenters = 0;
 	mutable int saves = 0;
 };
 
@@ -259,6 +275,18 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		expect(r.p.saves).to_equal(0);
 	});
 
+	it("replace_root takes each scene off the stack before its exit, so the exit reads only what stays", _ {
+		PopupRig r;
+		r.a.watched = &r.st;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({SceneKind::Popup})).to_be_true();
+		expect(r.st.replace_root({kB})).to_be_true();
+		expect(r.a.exits).to_equal(1);
+		expect(r.a.stacked_at_exit).to_equal(0);
+		expect(r.a.stacked_self_at_exit).to_be_false();
+		expect(r.a.saw_empty_slot).to_be_false();
+	});
+
 	it("replace_root keeps an application's popup-slot scene over the new root too, unexited", _ {
 		PopupRig r;
 		expect(r.st.push({kA})).to_be_true();
@@ -392,7 +420,7 @@ describe shell_scene_stack("shell::SceneStack", $ {
 	});
 
 	it("topmost_greyout answers the topmost non-empty mask and skips empty ones", _ {
-		// Legacy's `getUIGreyoutColsAndRows` (`gui/ui/ui.cpp`): the first UI from the top
+		// Legacy's `getUIGreyoutColsAndRows` (`origin/main:src/deluge/gui/ui/ui.cpp`): the first UI from the top
 		// that answers true decides, and an all-zero mask is the port's "false".
 		Rig r;
 		r.a.greyout = {0xFFFFFFFEu, 0};
@@ -569,7 +597,7 @@ describe shell_scene_stack("shell::SceneStack", $ {
 	it("a refused replace_top resumes the scene it exited, whatever the input top is", _ {
 		// `replace_top`'s rollback is the one arm that is *not* an input-top question.
 		// `changeUIAtLevel`'s failure path calls `oldUI->focusRegained()` unconditionally
-		// (`gui/ui/ui.cpp`), and it is right to: the previous scene really was exited, so
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`), and it is right to: the previous scene really was exited, so
 		// `on_resume` is the paired notification for an `on_exit` that ran, not a claim about the
 		// top. Here the restored scene is the passive layer, and it is still the one told.
 		Rig r;
@@ -581,6 +609,29 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		expect(r.t.exits).to_equal(1);
 		expect(r.t.resumes).to_equal(1);                             // the exited scene is told
 		expect(r.b.resumes).to_equal(0);                             // and nothing else is
+	});
+
+	it("replace_top by the scene itself is one on_reenter, whose default is the exit and the entry", _ {
+		Rig r;
+		expect(r.st.push({kA, 1})).to_be_true();
+		expect(r.st.replace_top({kA, 2})).to_be_true();
+		expect(r.a.reenters).to_equal(1);
+		expect(r.a.exits).to_equal(1);
+		expect(r.a.enters).to_equal(2);
+		expect(r.a.arg).to_equal(uint16_t(2));
+
+		expect(r.st.replace_top({kB})).to_be_true(); // another scene: the plain exit
+		expect(r.a.reenters).to_equal(1);
+		expect(r.a.exits).to_equal(2);
+	});
+
+	it("a refused replace_top by the scene itself resumes it", _ {
+		Rig r;
+		expect(r.st.push({kA, 1})).to_be_true();
+		expect(r.st.replace_top({kA, 99})).to_be_false();
+		expect(r.a.reenters).to_equal(1);
+		expect(r.a.resumes).to_equal(1);
+		expect(r.st.top().kind()).to_equal(kA);
 	});
 
 	it("replace_root saves and restores POD state by SceneId", _ {

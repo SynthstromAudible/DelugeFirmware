@@ -49,11 +49,11 @@ void text_edit(OledFrame& f, Rect rect, std::string_view s, TextEditState& state
 
 	if (at_very_end) {
 		// `QwertyUI::drawTextForOLEDEditing` (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`): the blinking-underline
-		// case (there gated on `atVeryEnd` and `getCurrentUI() == this`; here the caller's `state.cursor_lit` stands in
-		// for both). `textBottomY - 4 .. textBottomY - 2` is a 3-row band near the bottom of the 9-row text cell, one
-		// kTextSpacingX-wide column at the cursor's screen position. `cursor_lit` gates only this bar -- legacy's own
-		// `setupBlink` call is likewise reached only from this arm, never from the mid-string one below, which is
-		// unconditional in qwerty_ui.cpp and never flashes off.
+		// case (there gated on `atVeryEnd` and `getCurrentUI() == this` (`origin/main:src/deluge/gui/ui/ui.h`); here
+		// the caller's `state.cursor_lit` stands in for both). `textBottomY - 4 .. textBottomY - 2` is a 3-row band
+		// near the bottom of the 9-row text cell, one kTextSpacingX-wide column at the cursor's screen position.
+		// `cursor_lit` gates only this bar -- legacy's own `setupBlink` call is likewise reached only from this arm,
+		// never from the mid-string one below, which is unconditional in qwerty_ui.cpp and never flashes off.
 		if (!state.cursor_lit) {
 			return;
 		}

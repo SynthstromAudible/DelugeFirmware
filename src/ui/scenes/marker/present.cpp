@@ -124,7 +124,8 @@ MarkerScene::present_overlay(const std::array<views::waveform::MarkerPin, kSampl
 
 views::grid::Playhead MarkerScene::present_playhead(int32_t main_cols, std::optional<int64_t> pos) const {
 	// `graphicsRoutine`'s playhead: nothing with the flash cursor Off; else the column the newest voice
-	// plays, on every row, painted with it Slow and flashed by the PIC with it Fast (`PadLEDs::setTickSquares`).
+	// plays, on every row, painted with it Slow and flashed by the PIC with it Fast
+	// (`PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`)).
 	const deluge::project::FlashCursor cursor = play_cursor();
 	views::grid::Playhead d{.per_row = {},
 	                        .paint = cursor == deluge::project::FlashCursor::SLOW,

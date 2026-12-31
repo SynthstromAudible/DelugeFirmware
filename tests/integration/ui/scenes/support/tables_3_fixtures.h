@@ -5,12 +5,13 @@
 ///        opened over, and the facts the spec needs to decide what to ask.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/midi_devices.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_settings_app.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
+#include "ports/midi_devices.h"
 #include "project/midi_settings_store.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "ui/scenes/menu/bindings.h"
@@ -28,11 +29,8 @@
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/profile.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
-
-#include "gui/ui/ui.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -75,7 +73,9 @@ using deluge::ui::scenes::menu::Node;
 inline void install(const MenuContext& ctx, Song* song) {
 	deluge::test::make_current(song);
 	song->setCurrentClip(menu_engine(ctx, *song).clip);
-	currentUIMode = ctx.affect_entire_held ? UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR : 0;
+	deluge::ui::scenes::spec::stage(ctx.affect_entire_held
+	                                    ? deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::AffectEntireHeld}
+										: deluge::ui::shell::Gestures{});
 }
 
 /// @brief One root: its node, and the fixture a `MenuContext` was resolved from.
@@ -84,10 +84,6 @@ struct TablesRoot {
 	const Node* node;
 	MenuContext ctx;
 	Song* song;
-
-	/// @brief The root UI the menu would have been opened over, for the one pair of items whose relevance reads it
-	///        (`song_midi_learn`, `configure_song_macros`). Null on every other root.
-	UI* root_ui = nullptr;
 };
 
 /// @brief Every root the third tables declare, plus the sound root the second tables did (so the `Kind` count and the
@@ -154,7 +150,7 @@ inline std::vector<TablesRoot>& roots() {
 			             spec::ctx_of(*song_view.song, deluge::gui::menuViewOf(nullptr), 0,
 			                          /*performance_view=*/true,
 			                          /*session_or_arranger_root=*/true, /*session_view_root=*/false, false),
-			             song_view.song, &performanceView});
+			             song_view.song});
 			// The song root as the SESSION view -- one of the three root UIs `SoundEditor::setup` funnels
 			// into it, and the only one where `song_midi_learn` / `configure_song_macros` are shown.
 			// The arranger and song-automation readings of this same root are the dedicated example
@@ -163,7 +159,7 @@ inline std::vector<TablesRoot>& roots() {
 			             spec::ctx_of(*song_view.song, deluge::gui::menuViewOf(nullptr), 0, false,
 			                          /*session_or_arranger_root=*/true,
 			                          /*session_view_root=*/true, false),
-			             song_view.song, &sessionView});
+			             song_view.song});
 		}
 		{ // a kit on affect-entire
 			static spec::SongFixture kit_fx = spec::make_kit_song();
@@ -271,8 +267,7 @@ struct CommandSlots {
 			if (s.channelOrZone == MIDI_CHANNEL_NONE) {
 				continue;
 			}
-			out += std::to_string(i) + "="
-			       + (s.cable != nullptr ? deluge::gui::shell_host::displayName(*s.cable) : "none") + "/"
+			out += std::to_string(i) + "=" + (s.cable != nullptr ? deluge::ports::displayName(*s.cable) : "none") + "/"
 			       + std::to_string(s.channelOrZone) + "/" + std::to_string(s.noteOrCC) + " ";
 		}
 		return out.empty() ? std::string{"(all clear)"} : out;
@@ -306,7 +301,7 @@ struct FollowSaved {
 /// @brief Follow channel @p which as text: the cable's name and the channel or zone.
 inline std::string follow_state(size_t which) {
 	const ::LearnedMIDI& m = midiEngine.midiFollowChannelType[which];
-	return std::string{m.cable != nullptr ? deluge::gui::shell_host::displayName(*m.cable) : "-"} + "/"
+	return std::string{m.cable != nullptr ? deluge::ports::displayName(*m.cable) : "-"} + "/"
 	       + std::to_string(m.channelOrZone);
 }
 
@@ -353,13 +348,13 @@ struct CableFixture {
 
 /// @brief The host's connected MIDI devices (`bind::MidiDevices::connected`), copied out of the port's answer.
 inline std::vector<deluge::midi::DeviceId> listed_devices() {
-	const std::span<const deluge::midi::DeviceId> got = deluge::gui::shell_host::host_ports().midi->connected();
+	const std::span<const deluge::midi::DeviceId> got = deluge::ports::host_ports().midi->connected();
 	return {got.begin(), got.end()};
 }
 
 /// @brief @p device's name, as the host's MIDI devices port answers it.
 inline std::string device_name(deluge::midi::DeviceId device) {
-	return std::string{deluge::gui::shell_host::host_ports().midi->name(device)};
+	return std::string{deluge::ports::host_ports().midi->name(device)};
 }
 
 } // namespace deluge::ui::scenes::spec::tables3

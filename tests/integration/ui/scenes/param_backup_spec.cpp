@@ -7,7 +7,6 @@
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
 
-#include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/create_drum.h"
@@ -23,7 +22,6 @@
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
 
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "support/song_load.h"
@@ -80,7 +78,6 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 	});
 
 	it("a drum made for a kit row finds its backed-up params under its own id", _ {
-		display = &deluge::ui::scenes::spec::quiet_display();
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(f.song);
@@ -99,7 +96,6 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 			expect(row->params().containsAnyMainParamCollections()).to_be_true();
 		}
 		deluge::ui::scenes::spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("an owner's clipless set is held by the owner, adopted or not", _ {

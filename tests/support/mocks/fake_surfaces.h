@@ -67,7 +67,7 @@ public:
 	std::vector<BlitRecord> blits;
 	std::vector<std::pair<uint8_t, ColumnPair>> columns_sent;
 	std::vector<std::pair<uint8_t, bool>> led_writes;
-	std::vector<uint8_t> led_releases;
+	std::vector<std::pair<uint8_t, bool>> signal_writes; ///< (board signal, on), in order
 	std::vector<std::pair<uint8_t, deluge::ui::widgets::core::KnobIndicator>> indicator_writes;
 	std::vector<deluge::ui::widgets::grid::PadFlash> flashes_sent;
 	/// `columns_sent.size()` at each `flash_pad`, so a spec can tell what a flash was sent after.
@@ -102,7 +102,7 @@ public:
 		}
 	}
 
-	void release_led(uint8_t board_led) override { led_releases.push_back(board_led); }
+	void set_signal_led(uint8_t signal, bool on) override { signal_writes.emplace_back(signal, on); }
 
 	void set_indicator(uint8_t which, const deluge::ui::widgets::core::KnobIndicator& indicator) override {
 		indicator_writes.emplace_back(which, indicator);
@@ -226,12 +226,10 @@ inline BoardProfile test_profile_two_oleds() {
 /// @brief A board profile with the input tables filled in: the Deluge's 9x4 button matrix, its
 ///        six encoders in the board's edge-index order, and each encoder's kind.
 ///
-/// The matrix mirrors the `*ButtonCoord` constants in `src/definitions_cxx.hpp:59-84` and the
-/// mod-button table in `src/deluge/hid/button.h:20-21`; `(4,0)` and `(4,2)` are the two cells the
-/// Deluge does not populate and map to `ButtonId::None`. The encoder order is the one
-/// `interpretEncoders` folds edges in (`src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`): 0=scrollY,
-/// 1=scrollX, 2=tempo, 3=select, 4=mod1 (upper gold), 5=mod0 (lower gold). The real board profile lands with the
-/// Deluge board tables; this one exists so the input specs have something to lower against.
+/// The tables mirror `deluge_profile()`'s (`src/ui/shell/profiles/deluge.cpp`): `(4,0)` and `(4,2)` are the two
+/// matrix cells the Deluge does not populate and map to `ButtonId::None`, and the encoders come in the order the
+/// board reports their edges: 0=scrollY, 1=scrollX, 2=tempo, 3=select, 4=upper gold, 5=lower gold. The input specs
+/// lower against this copy, so a change to the real profile shows up as a spec that disagrees.
 /// @return The profile, viewing static storage.
 inline BoardProfile test_profile_input() {
 	using deluge::ui::shell::ButtonId;
@@ -247,8 +245,7 @@ inline BoardProfile test_profile_input() {
 	};
 	// clang-format on
 	static_assert(sizeof(kMatrix) / sizeof(kMatrix[0]) == 9 * 4);
-	// 4 = mod1 = upper gold, 5 = mod0 = lower gold (`encoders.h`'s `modEncoderAt`, `encoder_input.cpp`'s
-	// `interpretEncoders`).
+	// 4 = upper gold, 5 = lower gold, as the board reports them.
 	static constexpr EncoderRole kEncoders[] = {EncoderRole::Vertical, EncoderRole::Horizontal, EncoderRole::Tempo,
 	                                            EncoderRole::Select,   EncoderRole::GoldUpper,  EncoderRole::GoldLower};
 	// Indexed by EncoderRole: Select, Horizontal, Vertical, GoldUpper, GoldLower, Tempo.
@@ -274,9 +271,13 @@ inline BoardProfile test_profile_input() {
 	static_assert(sizeof(kLedByButton) / sizeof(kLedByButton[0]) == static_cast<size_t>(ButtonId::Count));
 	static_assert(kLedByButton[static_cast<size_t>(ButtonId::Play)] == 9);
 	static_assert(kLedByButton[static_cast<size_t>(ButtonId::Record)] == 10);
+	// The battery LED drives board signal 1, as the Deluge's does.
+	static constexpr int8_t kSignalByLed[] = {1};
+	static_assert(sizeof(kSignalByLed) / sizeof(kSignalByLed[0]) == deluge::ui::shell::kSignalLedCount);
 	return BoardProfile{
 	    .button_by_matrix = kMatrix,
 	    .led_by_button = kLedByButton,
+	    .signal_by_led = kSignalByLed,
 	    .encoder_by_index = kEncoders,
 	    .encoder_kind = kKinds,
 	    .oled_role_by_index = kRoles,

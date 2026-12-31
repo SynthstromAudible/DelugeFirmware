@@ -159,8 +159,8 @@ struct AcquireSnapshot {
 /// one queued is never replaced, what comes after it being refused. An Instrument parsed but not yet handed over is
 /// deleted, never having been added to the song. A navigate that supersedes a navigate walks on from where the
 /// superseded one's walk landed. A commit asked for the file a scroll-load is already loading promotes that load
-/// instead of restarting it. A browser commit or clone closes UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES until it ends,
-/// released only while still that mode; a scroll-load or an acquisition never closes it. A sample load that fails or
+/// instead of restarting it. A browser commit or clone closes the load gate until it ends,
+/// opened only while it still holds it; a scroll-load or an acquisition never closes it. A sample load that fails or
 /// stops moving keeps the Instrument: it is swapped in or handed over with the unanswered holders empty, and the card
 /// error is shown once.
 ///

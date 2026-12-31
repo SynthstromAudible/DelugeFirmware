@@ -12,17 +12,19 @@ namespace {
 ///        consulted for, *after* the top scene has had them and declined?
 ///
 /// `mod_knobs` is the port of `View`, and `View` is what `UI`'s **base-class** implementations of
-/// `modEncoderAction`/`modButtonAction` forward to in main (`origin/main:src/deluge/gui/ui/ui.cpp`; `gui/ui/ui.cpp`'s
-/// hooks call `root_knobs::turn`/`mod_button` instead). The dispatchers call the current UI, never `view` directly --
-/// `interpretEncoders` in `hid/encoder_input.cpp`, `Buttons::buttonAction`'s mod-button loop at `hid/buttons.cpp` -- so
-/// a UI that overrides the hook wins and one that does not falls through to `View`. Hence: scene first, service second.
-/// See `Router::route`'s doc for the override census.
+/// `modEncoderAction`/`modButtonAction` forward to in main (`origin/main:src/deluge/gui/ui/ui.cpp`;
+/// `origin/main:src/deluge/gui/ui/ui.cpp`'s hooks call `root_knobs::turn`/`mod_button` instead). The dispatchers call
+/// the current UI, never `view` directly -- `interpretEncoders` in `origin/main:src/deluge/hid/encoder_input.cpp`,
+/// `Buttons::buttonAction`'s mod-button loop in `origin/main:src/deluge/hid/buttons.cpp` -- so a UI that overrides the
+/// hook wins and one that does not falls through to `View`. Hence: scene first, service second. See `Router::route`'s
+/// doc for the override census.
 ///
 /// A gold knob's own push (`ButtonId::ModEnc0`/`ModEnc1`) is included too, from one step further down the same
-/// dispatcher: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in its *tail* (`hid/buttons.cpp`,
-/// reached only past the `getCurrentUI()->buttonAction` call), and the line it runs there is
-/// `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
-/// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `gui/ui/ui.cpp`'s calls
+/// dispatcher: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) handles `MOD_ENCODER_0`/`MOD_ENCODER_1`
+/// in its *tail* (`origin/main:src/deluge/hid/buttons.cpp`, reached only past the `getCurrentUI()->buttonAction` call),
+/// and the line it runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`)
+/// -- again a hook whose base implementation (main's `UI::modEncoderButtonAction`,
+/// `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `origin/main:src/deluge/gui/ui/ui.cpp`'s calls
 /// `root_knobs::push`), and which five UIs override (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
 /// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
 /// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
@@ -60,24 +62,43 @@ Scene& Router::target_for(const UiEvent& event) {
 }
 
 bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
+	// A select turn with CLIP or RECORD held, and a vertical turn with SHIFT and LEARN held, are taken ahead of every
+	// UI, as main's encoder task takes them: the pads' refresh time, the threshold readout and the pads' dimmer
+	// (`GlobalControls::handle`). A tempo turn over a stacked scene goes there too.
+	const bool select_chord = event.encoder == widgets::core::EncoderRole::Select
+	                          && (ctx.held.has(ButtonId::Clip) || ctx.held.has(ButtonId::Record));
+	const bool vertical_chord =
+	    event.encoder == widgets::core::EncoderRole::Vertical && ctx.shift && ctx.held.has(ButtonId::Learn);
+	// Main's encoder task turns the tempo whatever the current UI, but for the quantize of the clip view and the
+	// automation note editor (`origin/main:src/deluge/hid/encoder_input.cpp`): only the root may take it first.
+	const bool tempo_over_root =
+	    event.encoder == widgets::core::EncoderRole::Tempo && stack_.has_input_scene_above_root();
+	if (event.kind == UiEvent::Kind::Encoder && (select_chord || vertical_chord || tempo_over_root)) {
+		(void)route_to_global_controls(event, ctx);
+		return true;
+	}
 	// `input_top()`, not `top()`: a popup, a console line or the working animation sits on the
 	// stack without ever taking the input of the scene it is drawn over (`Scene::input_transparent`,
 	// and legacy's own popups, which are composited into the OLED image and route nothing --
-	// `OLED::sendMainImage` (`hid/display/oled.cpp`)).
-	Result scene_result = target_for(event).handle(event, ctx);
+	// `OLED::sendMainImage` (`origin/main:src/deluge/hid/display/oled.cpp`)).
+	const Result scene_result = target_for(event).handle_routed(event, ctx);
 	apply(scene_result);
 	if (scene_result.handled) {
 		return true;
 	}
 
 	// `mod_knobs` is `View`, and `View` is the *base-class fallback* the current UI drops through
-	// to -- so it is consulted only once the scene has declined. See `is_mod_or_gold`.
+	// to -- so it is consulted only once the scene has declined. See `is_mod_or_gold`. Main's dispatch ends there for
+	// these: the mod-button loop jumps to `dealtWith`, a gold turn is the encoder task's last call, and a gold push is
+	// the tail's own arm, so nothing past the hook sees one.
 	if (is_mod_or_gold(event)) {
 		Result mod_result = services_.mod_knobs->handle(event, ctx);
 		apply(mod_result);
 		if (mod_result.handled) {
 			return true;
 		}
+		dropped_++;
+		return false;
 	}
 
 	Result global_result = services_.global_controls->handle(event, ctx);
@@ -102,6 +123,10 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 
 	dropped_++;
 	return false;
+}
+
+Service::PreArm Router::pre_arm(const UiEvent& event, const UiContext& ctx) const {
+	return services_.global_controls->pre_arm(event, ctx);
 }
 
 bool Router::route_to_global_controls(const UiEvent& event, const UiContext& ctx) {
@@ -171,7 +196,7 @@ void Router::apply(const Result& result) {
 	}
 	// A scene that acts on Select's release and has just taken the input -- opened, or returned to -- uses the current
 	// press up now, before another event of this tick can release it: legacy's `SoundEditor::opened` and
-	// `focusRegained` set `Buttons::selectButtonPressUsedUp` at that moment
+	// `focusRegained` set `Buttons::selectButtonPressUsedUp` (`origin/main:src/deluge/hid/buttons.h`) at that moment
 	// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 	if (Scene& top = stack_.input_top(); &top != input_top_before && top.select_acts_on_release()) {
 		lowering_.mark_press_used_up(ButtonId::SelectEnc);

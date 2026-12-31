@@ -8,16 +8,17 @@ import deluge.ui.gfx.grid.tween;
 namespace deluge::ui::widgets::grid {
 
 /// @brief How long a horizontal zoom slides, in ms: legacy's `kZoomSpeed` (`definitions_cxx.hpp`), which
-///        `PadLEDs::recordTransitionBegin` scales to audio samples.
+///        `PadLEDs::recordTransitionBegin` (`origin/main:src/deluge/hid/led/pad_leds.h`) scales to audio samples.
 inline constexpr uint32_t kZoomSpeed = 110;
 
-/// @brief How often a running zoom draws its next step, in ms: `PadLEDs::renderZoom` re-arms `MATRIX_DRIVER` at
+/// @brief How often a running zoom draws its next step, in ms:
+///        `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`) re-arms `MATRIX_DRIVER` at
 ///        `UI_MS_PER_REFRESH` (`board_config.h`). The settled frame is therefore the first step at or past
-///        `kZoomSpeed`, not the moment the slide's time runs out.
+/// `kZoomSpeed`, not the moment the slide's time runs out.
 inline constexpr uint32_t kZoomStepMs = 50;
 
 /// @brief A horizontal zoom sliding between two frames of the same columns: legacy's `UI_MODE_HORIZONTAL_ZOOM`, as
-///        `PadLEDs::renderZoom` draws it from `imageStore`.
+///        `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws it from `imageStore`.
 ///
 /// The owner starts the slide with `begin_zoom` from what it showed, and paints the new view into the `to` it
 /// answers; each render then hands its frame to `zoom_transition`, which paints the step and
@@ -56,7 +57,8 @@ struct ZoomTransition {
 gfx::grid::PadGrid& begin_zoom(ZoomTransition& z, const gfx::grid::PadGrid& from, gfx::grid::ZoomParams params,
                                uint32_t now_ms);
 
-/// @brief Paint the running slide's step for @p f's clock over @p f's columns, as `PadLEDs::renderZoom` does.
+/// @brief Paint the running slide's step for @p f's clock over @p f's columns, as
+///        `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`) does.
 ///
 /// The progress is `(now - start) * 65536 / length` (`getTransitionProgress`). Below 65536 the step is painted over
 /// every pad of `f` that `from` covers and the next step is asked for `kZoomStepMs` on; at 65536 the slide ends,

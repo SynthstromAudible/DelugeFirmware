@@ -21,7 +21,7 @@
 /// @brief The one call that opens the menu on the shell guest: the guest becomes the current UI and the menu's node is
 ///        pushed.
 ///
-/// Every place that enters the sound menu routes here; the table is in `gui/ui/menu_entry.cpp`.
+/// Every place that enters the sound menu routes here; the table is in `ports/menu_entry.cpp`.
 ///
 /// @par Why this is its own translation unit
 ///
@@ -30,21 +30,19 @@
 /// work apiece. `MenuNode` below is how a caller names a specific node without naming the
 /// `deluge::ui::scenes::menu::nodes` namespace.
 ///
-/// @par Why the header is in `util/` and the implementation in `gui/ui/`
+/// @par Why the header is in `util/` and the implementation in `ports/`
 ///
-/// One caller, `model/clip/instrument_clip_minder.cpp`, sits below the UI, and a header from `gui/ui/` in it would be
-/// an include of the UI from the model. So the declaration lives outside `gui/` and the implementation stays inside
-/// it, `util/notify.h`'s shape: a light header any layer may include, with the UI half in `gui/ui/`. The header
-/// includes only `board_layout.hpp`, `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares `class Clip`; every
-/// `src/ui/scenes` and `gui/` dependency stays in `gui/ui/menu_entry.cpp`.
+/// The callers include no scene header. So the declaration is a light header any layer may include, `util/notify.h`'s
+/// shape, and the UI half is `ports/menu_entry.cpp`. The header includes only `board_layout.hpp`,
+/// `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares `class Clip`; every `src/ui/scenes` dependency stays in
+/// `ports/menu_entry.cpp`.
 ///
 /// @par What the menu does
 ///
-///  1. **Every `MenuAction` the menu's items file has a body.** `gui::ui::dispatchShellActions` drains the outbox once
-///     per guest tick, so `perform_editor`, `start_stem_export`, `set_clip_length`, `song_midi_learn` and
-///     `configure_song_macros` do what their items do. What each arm still owes is recorded per arm at
-///     `gui/ui/shell_action_dispatch.h`.
-///  2. **A file chosen in the browser scene is claimed.** The browser's host (`gui/ui/browser_host.cpp`, installed by
+///  1. **Every `MenuAction` the menu's items file is performed**, by the menu at the render that filed it
+///     (`MenuScene::perform`): `perform_editor`, `start_stem_export`, `set_clip_length`, `song_midi_learn` and
+///     `configure_song_macros` do what their items do.
+///  2. **A file chosen in the browser scene is claimed.** The browser's host (`ports/browser_host.cpp`, installed by
 ///     `wireShellGuestServices`) performs the sample claim (`SampleClaim`) on the press, so the sample loads; and
 ///     `shellSampleClaimDone`'s success arm then calls `MenuScene::reroot_to_scene_opener_page()`
 ///     (`ui/scenes/menu/menu_scene.h`), so a claimed file lands on the source page with the file selector focused.
@@ -54,7 +52,7 @@
 ///     which the host answers from the performance scene's mode, so the item and the view cannot disagree.
 ///  4. **The settings items that write flash notify the owner.** Each writes its DEVICE row through the device port,
 ///     whose store sets the flash setting and does the rest of the write: for the two screensaver items,
-///     `Screensaver::settingsChanged()`.
+///     `pushShellScreensaver()`.
 
 #include "board_layout.hpp"
 
@@ -92,7 +90,7 @@ enum class MenuNode : uint8_t {
 	DxParam,
 };
 
-/// @brief Which of the two `currentUIMode`-driven roots a caller wants, in place of whatever `context_for` resolved --
+/// @brief Which of the two gesture-driven roots a caller wants, in place of whatever `context_for` resolved --
 /// the note editor and note-row
 ///        editor have no `MenuNode` of their own because they are roots
 ///        (`MenuContext::Root::NoteEditor`/`NoteRowEditor`), not leaves the way
@@ -100,7 +98,8 @@ enum class MenuNode : uint8_t {
 ///
 /// `openMenu` sets `ctx.root` from this after resolving the rest of the context, exactly as
 /// `InstrumentClipView::enterNoteEditor`/`enterNoteRowEditor` pass an explicit item to
-/// `SoundEditor::setup` instead of letting it infer one from `currentUIMode`.
+/// `SoundEditor::setup` instead of letting it infer one from main's
+/// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`).
 enum class NoteMode : uint8_t {
 	/// @brief Use whatever root `context_for` resolved -- every caller except the note family.
 	None,
@@ -109,7 +108,7 @@ enum class NoteMode : uint8_t {
 	NoteEditor,
 	/// @brief `MenuContext::Root::NoteRowEditor`, named as `enterNoteRowEditor` names its root: the same two rules.
 	NoteRowEditor,
-	/// @brief `MenuContext::Root::NoteEditor` as `setup(clip)` infers it under `UI_MODE_NOTES_PRESSED` with no item
+	/// @brief `MenuContext::Root::NoteEditor` as main's `setup(clip)` infers it with notes held and no item
 	///        named (the automation view's SELECT): the undo log is wiped as for any inferred root, and a kit's
 	///        `affectEntire` is left as it is.
 	NoteEditorFromUiMode,
@@ -128,14 +127,14 @@ enum class NoteMode : uint8_t {
 /// @param sourceIndex            `setup()`'s `sourceIndex`.
 /// @param performanceView        `setup()`'s `currentUI == &performanceView && !shift`.
 /// @param sessionOrArrangerRoot  `setup()`'s `!rootUIIsClipMinderScreen()`.
-/// @param sessionViewRoot        `getRootUI() == &sessionView`, the narrower fact two items read.
+/// @param sessionViewRoot        Whether the root view is the song view, the narrower fact two items read.
 /// @param kitGlobalFx            True to edit a kit's own effects: the clip views' SELECT on a kit with
 ///                               affect-entire on, which also sets `setupKitGlobalFXMenu` before its `setup()`. True
 ///                               sets the latch (`menuKitGlobalFx`); false leaves it as it is. The open edits what
 ///                               the latch then says, under the root the clip's affect-entire picks.
 /// @param node                   Which node to land on; `ContextRoot` for the resolved root.
 /// @param noteMode               Override the resolved root with the note editor or the note-row editor, which
-///                               `src/ui/scenes` cannot infer from `currentUIMode`. `NoteEditor`/`NoteRowEditor` are
+///                               `src/ui/scenes` cannot infer from the held gestures. `NoteEditor`/`NoteRowEditor` are
 ///                               `enterNoteEditor`/`enterNoteRowEditor`'s explicit item: no undo-log wipe, and the
 ///                               kit `affectEntire` clear. `NoteEditorFromUiMode` is `setup(clip)`'s own inference:
 ///                               the wipe, no clear. `None` for every other caller.

@@ -7,18 +7,15 @@
 #include "io/midi/learned_midi.h"
 #include "libdeluge/midi_io.h"
 #include "model/edits/scale_change_request.h"
+#include "ports/view.h"
 #include "project/note_params.h"
 #include "support/clip_note_rig.h"
+#include "support/held_gestures.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_host/note_row_edits.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/usb_endpoints.h"
@@ -31,10 +28,15 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/note_row_edits.h"
+#include "ports/notify_drain.h"
 
 #include <cstdint>
 #include <optional>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -44,7 +46,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -58,7 +60,7 @@ namespace {
 /// @brief The synth song on the clip view, nothing pending.
 struct OnClipView {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	cn::LiveSide live{rig};
+	cn::AppSide live{rig};
 	OnClipView() {
 		ic::configure(rig, ic::SongKind::SYNTH, false);
 		live.enter();
@@ -115,7 +117,7 @@ struct LumiLearnedToClip {
 } // namespace
 
 // clang-format off
-describe row_colour_drain("gui/ui row colours, the model's fact and the hook that follows it", $ {
+describe row_colour_drain("row colours: the model's fact and the hook that follows it", $ {
 	it("raises the fact for a root change and for its undo, the drain firing the hook once each", _ {
 		OnClipView on;
 		const uint32_t before = row_colour_hook_count();
@@ -142,23 +144,23 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 
 	it("takes the colours to follow the clip with no mode set, in learn, and with a clip pressed in the song view, and not in other modes", _ {
 		OnClipView on;
-		const uint32_t saved = currentUIMode;
-		currentUIMode = UI_MODE_NONE;
+		const deluge::ui::shell::Gestures saved = deluge::ui::scenes::spec::staged();
+		deluge::ui::scenes::spec::stage({});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
-		currentUIMode = UI_MODE_MIDI_LEARN;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
-		currentUIMode = UI_MODE_EXPLODE_ANIMATION;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ClipTransition});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(0);
 		expect(static_cast<int>(coloursFollowClipNow())).to_equal(0, "a hook fired outside the UI asks the same");
-		currentUIMode = saved;
+		deluge::ui::scenes::spec::stage(saved);
 	});
 
 	it("raises the fact for a row's colour shift, firing the hook only at the drain", _ {
 		OnClipView on;
 		const uint32_t before = row_colour_hook_count();
-		expect(deluge::gui::shell_host::shift_row_colour(note_row(), 1).has_value()).to_be_true("the row shifts");
+		expect(deluge::ports::shift_row_colour(note_row(), 1).has_value()).to_be_true("the row shifts");
 		expect(row_colour_hook_count()).to_equal(before);
 		expect(drain_row_colours()).to_be_true("the shift raised the fact");
 		expect(row_colour_hook_count()).to_equal(before + 1);
@@ -168,7 +170,7 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		OnClipView on;
 		const uint32_t before = row_colour_hook_count();
 		expect(deluge::edits::change_scale(*currentSong, deluge::edits::scale::ChangeRoot{.root = 5})).to_equal(Error::NONE);
-		(void)deluge::gui::shell_host::shift_row_colour(note_row(), 3);
+		(void)deluge::ports::shift_row_colour(note_row(), 3);
 		expect(drain_row_colours()).to_be_true("the changes raised the fact");
 		expect(row_colour_hook_count()).to_equal(before + 1);
 	});
@@ -176,11 +178,11 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 	it("draws an undone kit row drag in the colours its rows' pitches have, with no recalculation of its own", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const auto play = [&](const cn::Steps& steps) {
-			for (const diff::Step& step : steps.s) {
+			for (const script::Step& step : steps.s) {
 				at += 1;
 				live.feed(step, at);
 				at += step.wait_ms;
@@ -188,21 +190,21 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 			return live.frame(at);
 		};
 		const cn::Rows k = cn::rows_of(cn::SongKind::KIT);
-		const diff::Frame before = play(cn::Steps{}.idle(100));
-		const diff::Frame dragged = play(cn::Steps{}
+		const script::Frame before = play(cn::Steps{}.idle(100));
+		const script::Frame dragged = play(cn::Steps{}
 		                                     .down(17, k.r0)
 		                                     .down(16, k.r0)
 		                                     .turn(EncoderRole::Vertical, 1)
 		                                     .up(16, k.r0)
 		                                     .up(17, k.r0)
 		                                     .idle(200));
-		expect(diff::describe_pads(dragged)).not_().to_equal(diff::describe_pads(before), "the drag moves rows");
-		const diff::Frame undone = play(cn::Steps{}.back().idle(500));
+		expect(script::describe_pads(dragged)).not_().to_equal(script::describe_pads(before), "the drag moves rows");
+		const script::Frame undone = play(cn::Steps{}.back().idle(500));
 		// The same rows drawn again from colours worked out afresh.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		uiNeedsRendering(&instrumentClipRootView());
-		const diff::Frame fresh = play(cn::Steps{}.idle(100));
-		expect(diff::describe_pads(undone)).to_equal(diff::describe_pads(fresh));
+		deluge::ports::view::redraw_grid();
+		const script::Frame fresh = play(cn::Steps{}.idle(100));
+		expect(script::describe_pads(undone)).to_equal(script::describe_pads(fresh));
 	});
 });
 // clang-format on

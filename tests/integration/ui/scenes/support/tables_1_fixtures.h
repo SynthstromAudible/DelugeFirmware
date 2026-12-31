@@ -4,7 +4,7 @@
 /// @brief The fixtures and port-side predicates of the first menu tables: a synth clip, the seventeen subtree roots,
 ///        and the synth whose first source carries a chosen number of note ranges.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 

@@ -231,7 +231,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	}
 	// A clip or automation screen shows the new instrument's row colours.
 	outcome::follow_up(FollowUp::RowColoursIfClipRoot);
-	outcome::follow_up(FollowUp::ClearLoadingNow);
 	return &instrument;
 }
 
@@ -244,7 +243,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 		if (acquired.error != Error::NO_ERROR_BUT_GET_OUT) {
 			outcome::failed(acquired.error, Where::OutputSwap);
 		}
-		outcome::follow_up(FollowUp::ClearWorkingNow);
 		return nullptr;
 	}
 	Song& song = *stack->song;
@@ -283,7 +281,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	}
 	if (error != Error::NONE) {
 		outcome::failed(error, Where::OutputSwap);
-		outcome::follow_up(FollowUp::ClearLoadingNow);
 		return nullptr;
 	}
 	edits::preset_run_landed(opening, project::TrackId{instrument->id().value_or(0)});
@@ -423,11 +420,11 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	using storage::PresetConsumer;
 	// No default: a consumer added later fails to build until it is routed here.
 	switch (consumer) {
-	case PresetConsumer::ViewChangeTypeMinder: {
-		// The clip screen's minder reached directly: its LEDs only. They read only what is current.
+	case PresetConsumer::ClipChangeType: {
+		// The clip screen's minder reached directly: its LEDs only, which the views declare from what is current.
 		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
-			outcome::follow_up(FollowUp::MinderLeds);
+			outcome::follow_up(FollowUp::RewriteViewLeds);
 		}
 		return success;
 	}
@@ -437,7 +434,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 		const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
 		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
-			outcome::follow_up(FollowUp::MinderLeds);
+			outcome::follow_up(FollowUp::RewriteViewLeds);
 			outcome::follow_up(FollowUp::ClipRootRedraw);
 			const ::Clip* const now = edits::clip_at(*currentSong, place);
 			outcome::follow_up(FollowUp::KeyboardLayout, now != nullptr ? now->id() : clip.id());
@@ -459,8 +456,6 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	case PresetConsumer::SessionNewTrackClone:
 	case PresetConsumer::ViewNavigateClipPreset:
 	case PresetConsumer::BlankSongPreset:
-	case PresetConsumer::MinderNewInstrument:
-	case PresetConsumer::ViewNewInstrument:
 	case PresetConsumer::KeyboardNewInstrument:
 		// Not a type change's consumer: the swap alone, with no tail.
 		return complete_change_output_type(type, clip, do_blink, from_song_view, acquired);

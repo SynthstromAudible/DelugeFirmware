@@ -9,9 +9,9 @@
 #include "storage/storage_manager.h"
 #include "support/pattern_card.h"
 
-#include "gui/ui/shell_host/host_lister.h"
-#include "gui/ui/shell_host/lister.h"
 #include "io/file.hpp"
+#include "ports/host_lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/bind/ports/lister.h"
 
 #include <cstddef>
@@ -33,7 +33,7 @@
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace host = deluge::gui::shell_host;
+namespace host = deluge::ports;
 namespace fx = deluge::ui::scenes::spec;
 
 /// The folder the examples list, rewritten by each.

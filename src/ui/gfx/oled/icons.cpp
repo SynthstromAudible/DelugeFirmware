@@ -916,7 +916,7 @@ const Icon submenu_arrow_bold = make_icon(kSubmenuArrowBoldData, 1);
 ///
 /// The two arrowheads `PatchCableStrength::renderOLED` draws between the stages of its
 /// source -> destination diagram (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`), where they
-/// are `OLED::downArrowIcon` / `OLED::rightArrowIcon` (`hid/display/oled_icons.cpp`) blitted
+/// are `OLED::downArrowIcon` / `OLED::rightArrowIcon` (`origin/main:src/deluge/hid/display/oled_icons.cpp`) blitted
 /// with `drawGraphicMultiLine(icon, x, y, width)` at width 5 and 3 -- which is exactly their own
 /// column count, so an `Icon` of this shape draws the same pixels.
 constexpr std::array<uint8_t, 5> kArrowDownData{
@@ -941,7 +941,7 @@ const Icon arrow_right = make_icon(kArrowRightData, 1);
 ///
 /// The four bitmaps `Browser::renderOLED` blits at the left of every row
 /// (`origin/main:src/deluge/gui/ui/browser/browser.cpp`), where they are `OLED::folderIcon` / `OLED::waveIcon` /
-/// `OLED::midiIcon` / `OLED::midiIconPt2` (`hid/display/oled_icons.cpp`) drawn with
+/// `OLED::midiIcon` / `OLED::midiIconPt2` (`origin/main:src/deluge/hid/display/oled_icons.cpp`) drawn with
 /// `drawGraphicMultiLine(graphic, x, y, iconWidth)` at width 8 -- which is exactly their own column
 /// count, so an `Icon` of this shape draws the same pixels.
 constexpr std::array<uint8_t, 8> kBrowserFolderData{

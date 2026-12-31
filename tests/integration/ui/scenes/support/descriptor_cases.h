@@ -7,14 +7,13 @@
 /// @warning Include this BEFORE `<cppspec.hpp>` (see `card_access.h`); it does so itself, in that order.
 
 #include "effects/settings.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
 #include "model/lane_owner.h"
 #include "modulation/sync.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
+#include "ports/menu_view_of.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -30,6 +29,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/setting_names.h"
 
@@ -83,7 +83,7 @@ inline void install(const MenuContext& ctx, Song* song) {
 	if (engine.clip != nullptr) {
 		song->setCurrentClip(engine.clip);
 	}
-	currentUIMode = 0;
+	deluge::ui::scenes::spec::stage({});
 }
 
 /// Where a case's row is shown, and what the sound there is set up as first.

@@ -1,0 +1,3 @@
+[specs.app_object_specs]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../src"]

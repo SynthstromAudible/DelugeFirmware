@@ -24,13 +24,17 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "ports/engine_host.h"
+#include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "scenarios/support/scenario_declare.h"
@@ -41,10 +45,9 @@
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -236,9 +239,9 @@ bool setupSampleChange(const char* first, const char* second, int32_t yDisplay) 
 	// getAffectEntire() reads the current clip generically, where InstrumentClipView's dereferences
 	// getCurrentInstrumentClip() unconditionally -- null for an AudioClip, which is how a scenario that leaves the
 	// clip view as root UI takes the whole process down.
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	currentSong->setCurrentClip(g_unClip);
-	deluge::gui::shell_host::focus_knobs_on(g_unClip);
+	deluge::ports::focus_knobs_on(g_unClip);
 
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
@@ -319,9 +322,9 @@ void checkSong() {
 
 /// CS-GATE: the clear left no gate closed behind it, and the UI takes input again.
 void checkGate() {
-	const bool released = currentUIMode == UI_MODE_NONE;
-	// A press the UI must accept: with the mode stranded, `isUIModeWithinRange()` would refuse it.
-	const bool accepted = released && getCurrentUI() != nullptr;
+	const bool released = deluge::ports::view::none_held();
+	// A press the UI must accept: with a gesture stranded, every gate asking for none would refuse it.
+	const bool accepted = released && deluge::app::ui_host().current_host().has_value();
 	printf("CS-GATE released=%d accepted=%d\n", released ? 1 : 0, accepted ? 1 : 0);
 	if (!released || !accepted) {
 		g_report.fail("GATE the clear left the UI-mode gate closed behind it");
@@ -473,7 +476,7 @@ void runTick() {
 		// Read the instant it returns: a dispatched body has not run yet, a synchronous one is done.
 		Instrument* instrument = firstInstrument();
 		g_swappedOnReturn = instrument == nullptr || instrument->name != kOldSongMark;
-		g_modeReleasedOnReturn = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		g_modeReleasedOnReturn = !deluge::ports::load_gate_closed();
 		g_readsOnReturn = deluge::storage::load::instrumentLoad.documentReads();
 		g_loadsOnReturn = deluge::storage::load::instrumentLoad.sampleLoads();
 		printf("CS-PROBE cleared swappedOnReturn=%d modeReleased=%d\n", g_swappedOnReturn ? 1 : 0,
@@ -485,7 +488,7 @@ void runTick() {
 	case Stage::Wait: {
 		// The clear is over once the swap has happened, its gate is released, and the new song's own preset
 		// request has landed.
-		const bool cleared = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool cleared = !deluge::ports::load_gate_closed();
 		const bool acquired = deluge::storage::load::PresetAcquirer::acquisitionsRun() > g_runsBefore;
 		const bool ended = cleared && acquired && !deluge::storage::load::instrumentLoad.inFlight();
 		switch (g_wait.poll(ended)) {

@@ -2,10 +2,8 @@
 // lane over it). A linked edit gives each clip lacking the CC its entry at offset 0, so it sends it; its undo restores
 // the baseline and keeps the entries.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/write_recorder.h"
@@ -14,6 +12,8 @@
 #include "modulation/action/action_type.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_output.h"
@@ -35,6 +35,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -85,7 +87,7 @@ MidiSong open() {
 		    .write(*loaded.midi->id(), deluge::edits::sink<deluge::project::OutputRecords>(loaded.song->project))
 		    ->track_link = true;
 	}
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -94,7 +96,7 @@ bool turn(const MidiSong& loaded, const Clip* clip, int32_t value) {
 	const project::ParamAddress address{.owner = project::OwnerId::clip(clip->id()),
 	                                    .space = project::ParamSpace::MIDI_CC,
 	                                    .id = deluge::plugin::ParamId{kCutoffCc}};
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 }
 
 /// What @p clip sends for CC 74 at its start; none where it holds no lane of it.

@@ -9,6 +9,7 @@
 /// `bind::ClipEdits` after each gesture that changes it; it files no undo step. The buttons the keyboard does not take
 /// go to `services::ClipControls`, the instrument clip screen's.
 
+#include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -18,7 +19,10 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/layouts/velocity_drums.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_keyboard.h"
@@ -37,23 +41,23 @@ class Song;
 
 namespace deluge::ui::scenes::keyboard {
 
-/// @brief The keyboard's scene kind: `FirstApp + 15` (`registry.h`).
-inline constexpr shell::SceneKind kKeyboardSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 15);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kKeyboardSceneKind = deluge::ui::scenes::root_kind::kKeyboard;
 
-class KeyboardScene final : public shell::Scene {
+class KeyboardScene final : public RootScene {
 public:
 	/// @brief Open on the current clip: its layout made valid for its kind, the scroll put in range.
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		controls_.set_ports(ports);
 	}
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	void set_global_controls(services::GlobalControls* controls) { global_controls_ = controls; }
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes.
-	[[nodiscard]] const std::optional<project::ClipAddress>& clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief Nothing: the view has no timeline scroll or zoom to restore (the root host's contract).
-	void navigation_restored() {}
 	/// @brief A UI over the view closed: the whole screen is the view's again, the clip's line with it.
 	void on_resume() override { name_only_ = false; }
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.
@@ -76,7 +80,14 @@ public:
 	void reset();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kKeyboardSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	/// @return Auditioning from a pad's note sounding until the last pad lets go.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::Auditioning, audition_sounded_);
+		return held;
+	}
+	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
 	/// @brief Every pad plays or sets something the moment it is pressed: the main pads notes, the sidebar a column.
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override {
 		(void)y;
@@ -87,6 +98,7 @@ public:
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
+	void on_model_changed(const base::notify::DirtySet& dirty) override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief Every frame while the recording tick square shows: it may move on any frame, as legacy's
 	///        `graphicsRoutine` hands it over every frame.
@@ -169,7 +181,10 @@ private:
 	bool name_only_ = false;
 	bool clip_led_restart_ = false; ///< the blink starts lit now, as legacy's `blinkLed` starts one
 	bool x_enc_held_ = false;
-	bool scale_held_ = false;   ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)
+	bool scale_held_ = false; ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)
+	/// A held pad's note sounded (a row playing its sequence sounds none), until the last pad lets go or the audition
+	/// is ended (`exit_audition`): what the UI holds as an audition.
+	bool audition_sounded_ = false;
 	bool scale_toggle_ = false; ///< SCALE's release toggles scale mode: nothing else used the hold
 	uint32_t scale_pressed_ms_ = 0;
 	std::array<uint8_t, kHeight> flashed_ticks_ = [] {

@@ -74,7 +74,7 @@
 1500  button Record down
 1600  button Record up
 1700  snapshot after_record       # a SHORT press on the RECORD *release* toggles recording on
-                                  # (`Buttons::buttonAction` in `hid/buttons.cpp`, ported through
+                                  # (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`, ported through
                                   # `InputLowering::was_short_press`), and `GlobalControls::leds`
                                   # declares RECORD lit from `playbackHandler.recording == NORMAL`
                                   # (`PlaybackHandler::setLedStates`). `.state` gains `led Record on`

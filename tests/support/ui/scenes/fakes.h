@@ -119,9 +119,11 @@ struct FakeCardFacts final : CardFacts {
 	bool sample_loading{false}; ///< what `sample_load_in_flight` answers
 	bool replacing{false};      ///< what `output_may_be_replaced` answers
 	std::string last_path;      ///< what `last_sample_path` answers
+	bool song_load{false};      ///< what `song_loading` answers
 	[[nodiscard]] bool sample_load_in_flight() const override { return sample_loading; }
 	[[nodiscard]] bool output_may_be_replaced() const override { return replacing; }
 	[[nodiscard]] std::string last_sample_path() const override { return last_path; }
+	[[nodiscard]] bool song_loading() const override { return song_load; }
 };
 
 /// @brief UiFacts a spec sets directly.
@@ -130,16 +132,36 @@ struct FakeUiFacts final : UiFacts {
 	bool popup{false};                                            ///< what `popup_showing` answers
 	deluge::ui::widgets::core::PadMask root_pads{};               ///< what `root_pad_held` answers
 	bool root_is_current{true};                                   ///< what `root_current` answers
+	bool mod_buttons{true};                                       ///< what `mod_buttons_in_range` answers
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
+	BatteryLevel battery{BatteryLevel::Charged};                  ///< what `battery_level` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
+	bool no_ui_mode{true};                                        ///< what `ui_mode_none` answers
+	bool shortcut_modes{true};                                    ///< what `in_shortcut_pad_modes` answers
+	bool shift{false};                                            ///< what `shift_held` answers
+	std::optional<project::PluginParam> automation_param{};       ///< what `automation_selected_param` answers
+	int64_t sram{0};                                              ///< what `sram_bytes` answers
+	int32_t voices{0};                                            ///< what `voices_sounding` answers
+	int32_t pic_version{0};                                       ///< what `pic_firmware_version` answers
 	[[nodiscard]] bool auditioning() const override { return auditioning_now; }
 	[[nodiscard]] bool popup_showing() const override { return popup; }
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override { return root_pads.test(x, y); }
 	[[nodiscard]] bool root_current() const override { return root_is_current; }
+	[[nodiscard]] bool mod_buttons_in_range() const override { return mod_buttons; }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
+	[[nodiscard]] BatteryLevel battery_level() const override { return battery; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }
+	[[nodiscard]] bool ui_mode_none() const override { return no_ui_mode; }
+	[[nodiscard]] bool in_shortcut_pad_modes() const override { return shortcut_modes; }
+	[[nodiscard]] bool shift_held() const override { return shift; }
+	[[nodiscard]] std::optional<project::PluginParam> automation_selected_param() const override {
+		return automation_param;
+	}
+	[[nodiscard]] int64_t sram_bytes() const override { return sram; }
+	[[nodiscard]] int32_t voices_sounding() const override { return voices; }
+	[[nodiscard]] int32_t pic_firmware_version() const override { return pic_version; }
 };
 
 /// @brief SoundFacts a spec sets directly, keyed by slot id.
@@ -209,12 +231,14 @@ public:
 	std::map<uint32_t, bool> note_tails; ///< by slot id; a sound absent here can hold tails
 	/// The value each param plays, by its address; a param absent here the song does not hold.
 	std::vector<std::pair<project::ParamAddress, int32_t>> param_values;
-	bool alternative_delay{false}; ///< what `alt_delay` answers: the alternative delay knobs are on
-	bool stuttering{false};        ///< what `stutter_active` answers: a stutter is held
+	bool alternative_delay{false};         ///< what `alt_delay` answers: the alternative delay knobs are on
+	bool stuttering{false};                ///< what `stutter_active` answers: a stutter is held
+	std::optional<uint8_t> gain_reduction; ///< what `compressor_meter` answers: the song compressor's meter
 	[[nodiscard]] bool allows_note_tails(project::SlotAddress slot,
 	                                     std::optional<project::ClipAddress> clip) const override;
 	[[nodiscard]] std::optional<int32_t> param_value(const project::ParamAddress& address) const override;
 	[[nodiscard]] bool stutter_active() const override { return stuttering; }
+	[[nodiscard]] std::optional<uint8_t> compressor_meter() const override { return gain_reduction; }
 	[[nodiscard]] bool alt_delay() const override { return alternative_delay; }
 	[[nodiscard]] std::span<const ui::controls::PlayingOutput> playing_outputs() const override { return {}; }
 	[[nodiscard]] std::span<const ui::controls::KitRow> sound_rows(uint32_t /*clip_id*/) const override { return {}; }
@@ -393,14 +417,25 @@ struct FakeMidiDevices final : MidiDevices {
 struct RecordingSongActions final : SongActions {
 	std::vector<music::ScaleChoice> scales; ///< every select_scale, in order
 	int drum_stem_exports = 0;              ///< every start_drum_stem_export
+	int clip_stem_exports = 0;              ///< every start_clip_stem_export
 	int stem_exports = 0;                   ///< every start_stem_export
+	int midi_learns = 0;                    ///< every enter_midi_learn, refused or not
+	int macros_configs = 0;                 ///< every enter_macros_config
+	bool refuse_midi_learn = false;         ///< enter_midi_learn refuses, as another UI mode makes it
 	void clear_song() override {}
 	void cancel_stem_export() override {}
 	void start_stem_export() override { ++stem_exports; }
 	void start_drum_stem_export() override { ++drum_stem_exports; }
-	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
+	void start_clip_stem_export() override { ++clip_stem_exports; }
+	std::expected<void, Refusal> enter_midi_learn() override {
+		++midi_learns;
+		if (refuse_midi_learn) {
+			return std::unexpected(Refusal::ModeNotAvailable);
+		}
+		return {};
+	}
 	void exit_midi_learn() override {}
-	void enter_macros_config() override {}
+	void enter_macros_config() override { ++macros_configs; }
 	void exit_macros_config() override {}
 	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override { return std::nullopt; }
 	void select_scale(music::ScaleChoice scale) override { scales.push_back(scale); }
@@ -416,14 +451,29 @@ struct RecordingDeviceActions final : DeviceActions {
 		RESET_MIDI_FOLLOW,        ///< reset_midi_follow
 		RESET_MIDI_DEVICES,       ///< reset_midi_devices
 		FACTORY_RESET,            ///< factory_reset
+		PAD_DIMMER,               ///< step_pad_dimmer
+		PAD_REFRESH_TIME,         ///< step_pad_refresh_time
 	};
-	std::vector<Kind> calls; ///< every action taken, in order
+	std::vector<Kind> calls;                  ///< every action taken, in order
+	std::vector<int8_t> steps;                ///< the steps' amounts, in order
+	int32_t brightness = 100;                 ///< what `step_pad_dimmer` answers
+	std::optional<int32_t> refresh_time = 23; ///< what `step_pad_refresh_time` answers
 	void save_settings() override { calls.push_back(Kind::SAVE_SETTINGS); }
 	void reset_settings() override { calls.push_back(Kind::RESET_SETTINGS); }
 	void reset_community_features() override { calls.push_back(Kind::RESET_COMMUNITY_FEATURES); }
 	void reset_midi_follow() override { calls.push_back(Kind::RESET_MIDI_FOLLOW); }
 	void reset_midi_devices() override { calls.push_back(Kind::RESET_MIDI_DEVICES); }
 	void factory_reset() override { calls.push_back(Kind::FACTORY_RESET); }
+	int32_t step_pad_dimmer(int8_t detents) override {
+		calls.push_back(Kind::PAD_DIMMER);
+		steps.push_back(detents);
+		return brightness;
+	}
+	std::optional<int32_t> step_pad_refresh_time(int8_t delta) override {
+		calls.push_back(Kind::PAD_REFRESH_TIME);
+		steps.push_back(delta);
+		return refresh_time;
+	}
 };
 
 /// @brief Transport a spec sets directly.
@@ -789,16 +839,8 @@ struct RecordingTakeActions final : TakeActions {
 
 /// @brief Indicators that record every call.
 struct RecordingIndicators final : Indicators {
-	int32_t tick_clears{0};                   ///< how many times the tick squares were cleared
 	std::vector<OutputTypeLeds> output_types; ///< every type change's LEDs, in order
 	void show_output_type(const OutputTypeLeds& leds) override { output_types.push_back(leds); }
-	std::vector<std::string_view>* order{nullptr}; ///< when set, each clear appends "ticks" to it
-	void clear_tick_squares() override {
-		tick_clears++;
-		if (order != nullptr) {
-			order->push_back("ticks");
-		}
-	}
 };
 
 /// @brief ViewActions that record every audition end, in order.
@@ -1084,7 +1126,6 @@ struct FakeHost {
 		transport_actions.transport = &transport;
 		take_actions.audio = &audio;
 		writes.order = &order;
-		indicators.order = &order;
 		take_actions.order = &order;
 		view_actions.order = &order;
 		return {.audio = &audio,

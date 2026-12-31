@@ -54,6 +54,9 @@ public:
 	///                 registry whose span is repointed afterwards is seen by the stack.
 	explicit SceneStack(const SceneRegistry& registry) : reg_(registry) {}
 
+	/// @brief The scene table the stack takes its scenes from: a scene by kind, whether or not it is stacked.
+	[[nodiscard]] const SceneRegistry& registry() const { return reg_; }
+
 	/// @name Operations
 	/// Every one of these marks the stack changed, so the shell re-queries greyout and the
 	/// composition gates on its next tick.
@@ -186,6 +189,7 @@ public:
 	/// @brief The bottom scene.
 	/// @return The root scene, or null when the stack is empty.
 	Scene* root();
+	[[nodiscard]] const Scene* root() const { return n_ > 0 ? stack_[0] : nullptr; }
 	/// @brief A count that moves whenever the bottom scene is entered or left: a root pushed onto an empty stack,
 	///        replaced, inserted or popped. Equal counts mean the same visit of the same root.
 	[[nodiscard]] uint32_t root_generation() const { return root_generation_; }
@@ -199,7 +203,7 @@ public:
 	SceneId id_at(size_t i) const { return i < n_ ? ids_[i] : SceneId{}; }
 	/// @brief The greyout of the topmost scene that asks for one.
 	///
-	/// Legacy's `getUIGreyoutColsAndRows` (`gui/ui/ui.cpp`): the open UIs are asked top down
+	/// Legacy's `getUIGreyoutColsAndRows` (`origin/main:src/deluge/gui/ui/ui.cpp`): the open UIs are asked top down
 	/// and the first that answers true decides. A scene spells legacy's "obey the UI under me" as an
 	/// all-zero mask, so an empty mask is skipped and the scene beneath is asked instead.
 	/// @return The `greyout_mask()` of the topmost scene whose mask has a column or a row set, or an
@@ -230,7 +234,7 @@ public:
 	/// @brief Have @p observer called as each operation that can change the stack or the scenes' state ends (`push`,
 	///        `pop`, `remove`, `replace_root`, `insert_root`, `replace_top`, `reset`, `pop_to_root`), also one that
 	///        touched nothing. The host uses it to tell the engine what the stack's scenes decide
-	///        (`gui/ui/legacy_ui_modes.h`'s `send_engine_decisions`), so it holds no state the observer may not read.
+	///        (`ports/legacy_ui_modes.h`'s `send_engine_decisions`), so it holds no state the observer may not read.
 	/// @param observer What to call; null for none.
 	void set_observer(void (*observer)()) { observer_ = observer; }
 
