@@ -3,74 +3,62 @@
 ///        set_note_recording_allowed`) and whether an undo step may open (`ActionLogger::set_steps_allowed`).
 ///
 /// Main's two gates read the UI at the moment of the event: `noteRecordingUIModes` against the UI mode, and
-/// `getNewAction`'s `getCurrentUI() != getRootUI()` with its note-editor, note-row-editor, pattern-load and scale-list
-/// exceptions. The engine reads neither now, so each input's writer must send: every example here sets the decision to
-/// the answer it must NOT become, makes the one write, and reads what the engine holds. An example that passes with
-/// the write's sender missing would be a gap; the neuters are in the ledger.
+/// `getNewAction`'s `getCurrentUI() != getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`) with its note-editor,
+/// note-row-editor, pattern-load and scale-list exceptions. The engine reads neither now, so the UI sends: what is held
+/// at the end of each UI pass (`send_engine_decisions`, the app's pass's last call), and each change of the UI stack,
+/// the shell's scene stack or the note-edit owner at once. Every example here sets the decision to the answer it must
+/// NOT become, makes the one change, and reads what the engine holds. An example that passes with the sender missing
+/// would be a gap; the neuters are in the ledger.
 
-#include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
+#include "app/composition.h"
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/load_browser_opens.h"
+#include "ports/note_edit_seam.h"
+#include "ports/song_menus.h"
 #include "support/global_guest_menu.h"
+#include "support/held_gestures.h"
+#include "support/menu_over_root_up.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+
+#include "ui/scenes/root_kinds.h"
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {
 
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::SongFixture;
 
-/// A UI over the root: what a legacy menu is to the stack.
-class Overlay final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-/// A UI that refuses to open.
-class Refusing final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-	bool opened() override { return false; }
-};
-
 /// @brief A synth song current over the instrument clip view, no mode, nothing recording; everything back afterwards.
-/// Its teardown takes the UIs down and the engine decisions read the current UI as it does, so an example declares
-/// its own UIs before its World: they outlive it.
 struct World {
 	SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 	Song* const saved = currentSong;
 	GlobalGuestGuard guest;
 	World() {
 		deluge::ui::scenes::spec::make_current(fx.song);
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		actionLogger.deleteAllLogs();
 	}
 	World(const World&) = delete;
 	World& operator=(const World&) = delete;
 	~World() {
 		GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 		playbackHandler.recording = RecordingMode::OFF;
 		playbackHandler.playbackState = 0;
@@ -102,10 +90,21 @@ void start_recording() {
 	playbackHandler.recording = RecordingMode::NORMAL;
 }
 
-constexpr uint32_t kRecordingModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING};
-constexpr uint32_t kOtherModes[] = {UI_MODE_HOLDING_SAVE_BUTTON, UI_MODE_NOTES_PRESSED,
-                                    UI_MODE_MIDI_LEARN,          UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
-                                    UI_MODE_STUTTERING,          UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON};
+using deluge::ui::shell::Gesture;
+using deluge::ui::shell::Gestures;
+
+/// @brief The gestures notes record under besides none: `main`'s `noteRecordingUIModes`, its zoom and scroll holding
+///        nothing here.
+constexpr Gestures kRecordingGestures{Gesture::Auditioning};
+/// @brief Gestures notes do not record under.
+constexpr std::array kOtherGestures{Gesture::SaveHeld, Gesture::NotesHeld,  Gesture::MidiLearn,
+                                    Gesture::Loading,  Gesture::Stuttering, Gesture::XEncoderHeld};
+
+/// @brief @p held staged, then a UI pass's end: the decisions sent.
+void pass_ends_holding(Gestures held) {
+	deluge::ui::scenes::spec::stage(held);
+	deluge::gui::ui::send_engine_decisions();
+}
 
 } // namespace
 
@@ -113,58 +112,46 @@ constexpr uint32_t kOtherModes[] = {UI_MODE_HOLDING_SAVE_BUTTON, UI_MODE_NOTES_P
 describe engine_decisions_notes("the notes decision the UI sends", $ {
 	it("is true until a UI sends one, and the engine's default is main's with no UI", _ {
 		World w;
-		nullifyUIs(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
+		deluge::app::take_down_uis(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
 		ActionLogger fresh;
 		expect(fresh.steps_allowed()).to_equal(true);
 		expect(fresh.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(true);
 	});
 
-	it("sends true as every mode the recording list holds is entered, however it is written", _ {
+	it("sends true as a pass ends with nothing held, or only what the recording list holds", _ {
 		World w;
-		for (const uint32_t mode : kRecordingModes) {
-			expect(notes_after(true, [&] { enterUIMode(mode); })).to_equal(true);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
-			expect(notes_after(true, [&] { currentUIMode = mode; })).to_equal(true);
-			expect(notes_after(true, [&] { currentUIMode |= mode; })).to_equal(true);
-			currentUIMode = UI_MODE_NONE;
+		expect(notes_after(true, [] { pass_ends_holding({}); })).to_equal(true);
+		expect(notes_after(true, [] { pass_ends_holding(kRecordingGestures); })).to_equal(true);
+	});
+
+	it("sends false as a pass ends with any other gesture held, and true once one ends with it let go", _ {
+		World w;
+		for (const Gesture g : kOtherGestures) {
+			expect(notes_after(false, [&] { pass_ends_holding({g}); })).to_equal(false);
+			expect(notes_after(true, [] { pass_ends_holding({}); })).to_equal(true);
 		}
 	});
 
-	it("sends false as any other mode is entered, and true as it is left, however it is written", _ {
+	it("sends false for a gesture held beside a recording one, as main's list refuses it", _ {
 		World w;
-		for (const uint32_t mode : kOtherModes) {
-			expect(notes_after(false, [&] { enterUIMode(mode); })).to_equal(false);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
-			expect(notes_after(false, [&] { currentUIMode = mode; })).to_equal(false);
-			expect(notes_after(true, [&] { currentUIMode = UI_MODE_NONE; })).to_equal(true);
-			expect(notes_after(false, [&] { currentUIMode |= mode; })).to_equal(false);
-			expect(notes_after(true, [&] { currentUIMode &= ~mode; })).to_equal(true);
-			currentUIMode = UI_MODE_NONE;
-		}
-	});
-
-	it("sends false for a mode held beside a recording one, as main's list refuses it", _ {
-		World w;
-		currentUIMode = UI_MODE_AUDITIONING;
-		expect(notes_after(false, [&] { enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(false);
-		expect(notes_after(true, [&] { exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(true);
+		expect(notes_after(false, [] { pass_ends_holding({Gesture::Auditioning, Gesture::XEncoderHeld}); }))
+		    .to_equal(false);
+		expect(notes_after(true, [] { pass_ends_holding({Gesture::Auditioning}); })).to_equal(true);
 	});
 
 	it("stops recording notes for a mode the list does not hold, and records in the others", _ {
 		World w;
 		start_recording();
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
-		for (const uint32_t mode : kRecordingModes) {
-			currentUIMode = mode;
-			expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
-		}
-		for (const uint32_t mode : kOtherModes) {
-			currentUIMode = mode;
+		pass_ends_holding(kRecordingGestures);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
+		for (const Gesture g : kOtherGestures) {
+			pass_ends_holding({g});
 			expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		}
 	});
 
-	it("records in a count-in's last 100 ms with no UI mode, as main's count-in mode allowed", _ {
+	it("records in a count-in's last 100 ms with nothing held, as main's count-in mode allowed", _ {
 		World w;
 		start_recording();
 		playbackHandler.ticksLeftInCountIn = 1;
@@ -172,7 +159,7 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 		playbackHandler.ticksLeftInCountIn = 1 << 20;
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		playbackHandler.ticksLeftInCountIn = 1;
-		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
+		pass_ends_holding({Gesture::SaveHeld});
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 	});
 
@@ -185,21 +172,19 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 });
 
 describe engine_decisions_steps("the undo-step decision the UI sends", $ {
-	it("opens a step over the root, refuses one with a UI over it, and opens one again when it closes", _ {
-		Overlay over;
+	it("opens a step over the root, refuses one with the guest over it, and opens one again when it closes", _ {
 		World w;
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		actionLogger.deleteAllLogs();
-		expect(openUI(&over)).to_equal(true);
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
-		closeUI(&over);
+		deluge::app::guest().close_now();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 	});
 
-	it("still opens a recording's step and a menu's own edit under a UI over the root", _ {
-		Overlay over;
+	it("still opens a recording's step and a menu's own edit under the guest over the root", _ {
 		World w;
-		expect(openUI(&over)).to_equal(true);
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.may_open_step(ActionType::RECORD, false)).to_equal(true);
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, true)).to_equal(true);
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(false);
@@ -211,53 +196,33 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(false);
 	});
 
-	it("sends with openUI, and again when the UI refuses to open", _ {
-		Overlay over;
-		Refusing refusing;
+	it("sends as the guest opens and closes", _ {
 		World w;
-		expect(steps_after(false, [&] { (void)openUI(&over); })).to_equal(false);
-		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(true);
-		expect(openUI(&refusing)).to_equal(false);
-		expect(actionLogger.steps_allowed()).to_equal(true);
+		expect(steps_after(false, [&] { (void)deluge::ui::scenes::spec::open_menu_over_root(); })).to_equal(false);
+		expect(steps_after(true, [&] { deluge::app::guest().close_now(); })).to_equal(true);
 	});
 
-	it("sends with changeRootUI, setRootUILowLevel and swapOutRootUILowLevel", _ {
-		Overlay over;
-		Overlay other_root; // a root with no scene of its own: the write is all that tells the engine
+	it("sends with deluge::app::change_root, deluge::app::seat_root and deluge::app::seat_root_beneath", _ {
 		World w;
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { changeRootUI(&other_root); })).to_equal(true);
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { swapOutRootUILowLevel(&over); })).to_equal(true);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
+		expect(steps_after(true, [&] { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); })).to_equal(true);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
+		expect(steps_after(true, [&] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
+		// The guest stays over the root swapped in beneath it.
+		expect(steps_after(false, [&] { deluge::app::seat_root_beneath(deluge::ui::scenes::root_kind::kSession); })).to_equal(false);
 	});
 
-	it("sends with changeUIAtLevel and changeUISideways, and again when the change is refused", _ {
-		Overlay over;
-		Overlay other_root;
-		Refusing refusing;
+	it("sends false with deluge::app::take_down_uis: the song's UIs are down, and main's empty stack refuses", _ {
 		World w;
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { (void)changeUIAtLevel(&other_root, 0); })).to_equal(true);
-		(void)openUI(&over);
-		expect(steps_after(false, [&] { (void)changeUISideways(&over); })).to_equal(false);
-		// Refused at the root: the write made the refusing UI the root, so the rollback is what puts it right.
-		expect(changeUIAtLevel(&refusing, 0)).to_equal(false);
-		expect(actionLogger.steps_allowed()).to_equal(false);
-		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(true);
-	});
-
-	it("sends false with nullifyUIs: the song's UIs are down, and main's empty stack refuses", _ {
-		World w;
-		expect(steps_after(false, [&] { nullifyUIs(); })).to_equal(false);
-		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
+		expect(steps_after(false, [&] { deluge::app::take_down_uis(); })).to_equal(false);
+		expect(steps_after(true, [&] { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
 	});
 
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {
 		World w;
-		(void)openUI(&shellHostUI);
-		(void)shellHostUI.shell();
+		(void)deluge::app::open_guest();
+		(void)deluge::app::application().shell();
 		expect(actionLogger.steps_allowed()).to_equal(false);
 		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(true);
 		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE); })).to_equal(false);
@@ -269,9 +234,10 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		World w;
 		expect(steps_after(true, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }))
 		    .to_equal(1);
-		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(false);
+		// Its close hands the board back to the root, whose decision it is again.
+		expect(steps_after(true, [&] { deluge::app::application().shell().stack().pop(); })).to_equal(true);
 		GlobalGuestGuard::empty_guest_stack();
-		closeUI(&shellHostUI);
+		deluge::app::guest().close_now();
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
 		    .to_equal(0);
 	});
@@ -281,7 +247,8 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] {
 			(void)deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 		})).to_equal(1);
-		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(false);
+		// Its close hands the board back to the root, whose decision it is again.
+		expect(steps_after(true, [&] { deluge::app::application().shell().stack().pop(); })).to_equal(true);
 	});
 });
 // clang-format on

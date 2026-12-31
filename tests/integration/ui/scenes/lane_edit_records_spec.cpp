@@ -1,10 +1,8 @@
 // Lane and param-set edits undo by their step's pairs alone: a clip value turn, a Track Link turn, a set's reset and
 // an expression set made for a write keep no way back of their own.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -31,6 +29,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "plugin/types/param.h"
+#include "ports/automation_facts.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
@@ -56,6 +55,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -86,7 +87,7 @@ struct Node {
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView); // undo opens steps only on a root view
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // undo opens steps only on a root view
 	return loaded;
 }
 
@@ -251,21 +252,22 @@ bool holds_cc(const Song& song, const Clip& clip, uint8_t cc) {
 spec::SongFixture mpe_fixture() {
 	spec::SongFixture f = spec::make_synth_song();
 	spec::make_current(f.song);
-	changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+	deluge::app::change_root(
+	    deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 	actionLogger.deleteAllLogs();
 	return f;
 }
 
 void end_mpe(const spec::SongFixture& /*f*/) {
 	actionLogger.deleteAllLogs();
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	spec::make_current(nullptr);
 }
 
 /// The pitch-bend lane of @p f's clip, as the automation editor names it.
 project::ParamAddress bend_of(const spec::SongFixture& f) {
 	const deluge::ui::scenes::bind::LaneOwner owner =
-	    deluge::gui::shell_host::automation_facts().owner_of(project::ClipAddress{.clip_id = f.clip->id()}, false);
+	    deluge::ports::automation_facts().owner_of(project::ClipAddress{.clip_id = f.clip->id()}, false);
 	return project::ParamAddress::of(owner.owner, {project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}},
 	                                 owner.clip_id);
 }
@@ -554,7 +556,7 @@ describe lane_edit_records("Lane edits as records", ${
 				return;
 			}
 			link(*song, *midi);
-			changeRootUI(&sessionView);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			actionLogger.deleteAllLogs();
 			const project::OwnerId owner = project::OwnerId::instrument(*midi->id());
 			const int32_t before = song->project.baselines.cc(owner, 74);

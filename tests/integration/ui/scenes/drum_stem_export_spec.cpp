@@ -3,8 +3,8 @@
 ///        kit clip starts it, as `main`'s `InstrumentClipView::buttonAction` does, and BACK while an export runs offers
 ///        its cancel. The export and the views it would open are recorded, not run.
 
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
@@ -33,7 +33,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -44,8 +44,8 @@ using deluge::ui::shell::ButtonId;
 namespace {
 
 /// @brief Feeds @p steps to @p side, a millisecond apart plus each step's wait.
-void feed(diff::Side& side, const cn::Steps& steps, uint32_t& at) {
-	for (const diff::Step& step : steps.s) {
+void feed(script::Side& side, const cn::Steps& steps, uint32_t& at) {
+	for (const script::Step& step : steps.s) {
 		at += 1;
 		side.feed(step, at);
 		at += step.wait_ms;
@@ -56,12 +56,12 @@ void feed(diff::Side& side, const cn::Steps& steps, uint32_t& at) {
 ///        opens and the audio facts recorded.
 struct ExportRig {
 	ne::Rig rig;
-	cn::LiveSide live;
+	cn::AppSide live;
 	bind::test::RecordingSongActions actions;
 	bind::test::RecordingRootViews views;
 	bind::test::FakeAudioFacts audio;
-	bind::Ports ports = deluge::gui::shell_host::host_ports();
-	uint32_t at = diff::kFirstFrameMs;
+	bind::Ports ports = deluge::ports::host_ports();
+	uint32_t at = script::kFirstFrameMs;
 
 	ExportRig(ne::SongKind kind, ic::SongKind song) : rig{kind}, live{configured(rig, song)} {
 		live.enter();
@@ -78,16 +78,16 @@ struct ExportRig {
 	ExportRig(const ExportRig&) = delete;
 	ExportRig& operator=(const ExportRig&) = delete;
 	~ExportRig() {
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 };
 
 /// @brief The live clip view on a kit song, on the host's own ports: RECORD with SAVE held starts a real export.
 struct LiveExport {
 	ne::Rig rig{ne::SongKind::KIT};
-	cn::LiveSide live{configured(rig)};
+	cn::AppSide live{configured(rig)};
 	deluge::ui::test::StemExportGuard guard;
-	uint32_t at = diff::kFirstFrameMs;
+	uint32_t at = script::kFirstFrameMs;
 
 	LiveExport() { live.enter(); }
 	static ne::Rig& configured(ne::Rig& rig) {
@@ -140,7 +140,7 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 
 		it("offers no cancel on BACK once the export is cancelled and only tearing down", _ {
 			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
-			r.audio.export_progress = bind::StemExportProgress{.done = 1, .total = 4, .mixdown = false, .running = false};
+			r.audio.export_progress = bind::StemExportProgress{.done = 1, .total = 4, .kind = bind::StemExportKind::Drums, .running = false};
 			feed(r.live, cn::Steps{}.tap(ButtonId::Back), r.at);
 			const auto cancels = std::ranges::count(r.views.calls, std::string{"stem export cancel"});
 			expect(cancels).to_equal(0);
@@ -174,7 +174,7 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 
 		it("offers the export's cancel on BACK while one runs", _ {
 			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
-			r.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+			r.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .kind = bind::StemExportKind::Drums};
 			feed(r.live, cn::Steps{}.tap(ButtonId::Back), r.at);
 			expect(r.views.calls).to_contain(std::string{"stem export cancel"});
 		});

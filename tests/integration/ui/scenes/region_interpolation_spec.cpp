@@ -9,17 +9,17 @@
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
 #include "support/automation_rig.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 
-#include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "ports/automation_facts.h"
+#include "ports/automation_view.h"
 #include "project/interpolation.h"
 #include "project/param_node.h"
 #include "ui/scenes/automation/value_scale.h"
@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"
@@ -45,7 +46,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace am = deluge::ui::test::automation;
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;
@@ -66,22 +67,22 @@ constexpr int32_t kRegionValue = 1 << 28;
 /// @brief The automation view on the synth clip, driven by steps.
 struct Run {
 	am::Rig rig{am::SongKind::SYNTH};
-	am::ShimSide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
+	am::AppSide side{rig};
+	uint32_t at_ms = script::kFirstFrameMs;
 
 	Run() { side.enter(); }
-	void feed(diff::Step step) {
+	void feed(script::Step step) {
 		at_ms += 1;
 		side.feed(step, at_ms);
 		(void)side.frame(at_ms);
 	}
 	void tap(uint8_t x, uint8_t y) {
-		feed(diff::Step::pad(x, y, true));
-		feed(diff::Step::pad(x, y, false));
+		feed(script::Step::pad(x, y, true));
+		feed(script::Step::pad(x, y, false));
 	}
 	void tap(ButtonId b) {
-		feed(diff::Step::press(b, true));
-		feed(diff::Step::press(b, false));
+		feed(script::Step::press(b, true));
+		feed(script::Step::press(b, false));
 	}
 };
 
@@ -91,7 +92,7 @@ std::optional<project::ParamAddress> lpf_address() {
 	if (!target) {
 		return std::nullopt;
 	}
-	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	const bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(std::nullopt, false);
 	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 
@@ -176,9 +177,9 @@ describe region_interpolation("A lane's region write and the interpolation it is
 				if (!lpf) {
 					return;
 				}
-				const bool automation_root = getRootUI() == &automationView;
+				const bool automation_root = deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation);
 				expect(automation_root).to_equal(root == Root::AUTOMATION_VIEW);
-				expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
+				expect(am::AppSide::scene().interpolation()).to_be_true("the toggle is on");
 				write_region(*lpf, SetParamValue::Resolve::EXACT, want);
 				const std::vector<project::ParamNode> nodes = nodes_of(*lpf);
 				const std::string label = std::format("root {} ramp_in {} ramp_out {}:{}",
@@ -202,7 +203,7 @@ describe region_interpolation("A lane's region write and the interpolation it is
 			if (!lpf) {
 				return;
 			}
-			expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
+			expect(am::AppSide::scene().interpolation()).to_be_true("the toggle is on");
 			write_region(*lpf, resolve, std::nullopt);
 			const std::vector<project::ParamNode> nodes = nodes_of(*lpf);
 			const std::string label = std::format("resolve {}:{}", static_cast<int>(resolve), text_of(nodes));
@@ -219,20 +220,20 @@ describe region_interpolation("A lane's region write and the interpolation it is
 			Run run;
 			run.tap(kLpfX, kLpfY);
 			if (!toggle) {
-				run.feed(diff::Step::press(ButtonId::Shift, true));
+				run.feed(script::Step::press(ButtonId::Shift, true));
 				run.tap(0, 6);
-				run.feed(diff::Step::press(ButtonId::Shift, false));
+				run.feed(script::Step::press(ButtonId::Shift, false));
 			}
-			expect(am::ShimSide::scene().interpolation()).to_equal(toggle);
+			expect(am::AppSide::scene().interpolation()).to_equal(toggle);
 			const std::optional<project::ParamAddress> lpf = lpf_address();
 			expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
 			if (!lpf) {
 				return;
 			}
-			run.feed(diff::Step::pad(2, 1, true));
-			run.feed(diff::Step::pad(10, 6, true));
-			run.feed(diff::Step::pad(10, 6, false));
-			run.feed(diff::Step::pad(2, 1, false));
+			run.feed(script::Step::pad(2, 1, true));
+			run.feed(script::Step::pad(10, 6, true));
+			run.feed(script::Step::pad(10, 6, false));
+			run.feed(script::Step::pad(2, 1, false));
 			const std::vector<project::ParamNode> nodes = nodes_of(*lpf);
 			const std::string label = std::format("toggle {}:{}", toggle, text_of(nodes));
 			expect(nodes.size()).to_be_greater_than(size_t{2}, label);
@@ -244,16 +245,16 @@ describe region_interpolation("A lane's region write and the interpolation it is
 	it("keeps a ramp's joins around a pad pressed inside it, and steps the pad's own square", _ {
 		Run run;
 		run.tap(kLpfX, kLpfY);
-		expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
+		expect(am::AppSide::scene().interpolation()).to_be_true("the toggle is on");
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
 		if (!lpf) {
 			return;
 		}
-		run.feed(diff::Step::pad(2, 1, true));
-		run.feed(diff::Step::pad(10, 6, true));
-		run.feed(diff::Step::pad(10, 6, false));
-		run.feed(diff::Step::pad(2, 1, false));
+		run.feed(script::Step::pad(2, 1, true));
+		run.feed(script::Step::pad(10, 6, true));
+		run.feed(script::Step::pad(10, 6, false));
+		run.feed(script::Step::pad(2, 1, false));
 		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
 		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 		constexpr int32_t kPressX = 6;

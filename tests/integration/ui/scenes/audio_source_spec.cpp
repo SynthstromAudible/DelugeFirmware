@@ -16,9 +16,9 @@
 
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "ports/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"

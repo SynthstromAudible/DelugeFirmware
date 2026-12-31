@@ -3,6 +3,8 @@
 /// @file
 /// @brief What a scene asks of the device itself: saving its settings and the resets.
 
+import std.compat;
+
 namespace deluge::ui::scenes::bind {
 
 /// @brief The device's own actions, which the host performs as the legacy items do.
@@ -22,6 +24,15 @@ public:
 	virtual void reset_midi_devices() = 0;
 	/// @brief Reset everything the device keeps, as the factory reset does, and re-apply the settings read live.
 	virtual void factory_reset() = 0;
+	/// @brief Step the pads' dimmer by @p detents, held within its range.
+	/// @param detents The turn; positive brightens.
+	/// @return The brightness it leaves, as a percentage.
+	[[nodiscard]] virtual int32_t step_pad_dimmer(int8_t detents) = 0;
+	/// @brief Step the pads' refresh time by @p delta.
+	/// @param delta The turn, in milliseconds.
+	/// @return The new refresh time in milliseconds, or nothing when the step would leave the board's range and the
+	///         time is left as it was.
+	[[nodiscard]] virtual std::optional<int32_t> step_pad_refresh_time(int8_t delta) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

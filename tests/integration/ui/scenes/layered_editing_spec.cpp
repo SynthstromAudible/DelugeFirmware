@@ -2,14 +2,9 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/control_facts.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/performance_params.h"
-#include "gui/ui/ui.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -38,6 +33,11 @@
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_edits.h"
+#include "ports/control_facts.h"
+#include "ports/host_ports.h"
+#include "ports/performance_params.h"
+#include "ports/session_root.h"
 #include "processing/players/played_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/sound_player.h"
@@ -100,6 +100,8 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
@@ -134,7 +136,7 @@ struct Node {
 /// @p clips loaded on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -269,20 +271,20 @@ Loaded fixture() {
 }
 
 const deluge::ui::controls::Facts& facts() {
-	return deluge::gui::shell_host::control_facts();
+	return deluge::ports::control_facts();
 }
 
 /// A gold knob's (or, with @p resolution, a learned knob's) turn of @p address to @p value, through the app's sink.
 bool turn(const project::ParamAddress& address, int32_t value, Resolution resolution = Resolution::Knob,
           int32_t pos = 0, int32_t length = 0) {
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, pos, length, resolution);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, pos, length, resolution);
 }
 
 /// The synth's filter menu set to @p value on @p clip.
 bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value) {
 	const bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::OUTPUT, *loaded.synth->id()},
 	                            .clip = project::ClipAddress{clip->id()}};
-	return deluge::gui::shell_host::host_ports().writes->write(
+	return deluge::ports::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency},
 		 .where = where,
 		 .param_value = value});
@@ -292,7 +294,7 @@ bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value) {
 bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 	const bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::OUTPUT, *loaded.synth->id()},
 	                            .clip = project::ClipAddress{clip->id()}};
-	return deluge::gui::shell_host::host_ports().writes->write(
+	return deluge::ports::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::CABLE, .param = route_of(loaded, clip).id},
 		 .where = where,
 		 .param_value = value,
@@ -389,19 +391,19 @@ describe layered_editing("Layered editing", ${
 
 		it("reveals the clip value through the menu's delete (shift+select)", _ {
 			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
-				(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
+				(void)deluge::ports::host_ports().writes->delete_automation(lpf);
 			})).to_equal(kRevealed);
 		});
 
 		it("reveals the clip value through a gold knob's delete (shift+push)", _ {
 			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
-				(void)deluge::gui::shell_host::host_ports().controls_sink->delete_knob_automation(lpf);
+				(void)deluge::ports::host_ports().controls_sink->delete_knob_automation(lpf);
 			})).to_equal(kRevealed);
 		});
 
 		it("reveals the clip value through the automation editor's clear", _ {
 			expect(revealed([](Loaded&, const project::ParamAddress& lpf) {
-				deluge::gui::shell_host::automation_edits().clear(lpf);
+				deluge::ports::automation_edits().clear(lpf);
 			})).to_equal(kRevealed);
 		});
 
@@ -412,7 +414,7 @@ describe layered_editing("Layered editing", ${
 					lane->collection->notifyParamModifiedInSomeWay(
 					    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
 				}
-				deluge::gui::shell_host::automation_edits().clear_all(
+				deluge::ports::automation_edits().clear_all(
 				    {.owner = loaded.owner, .clip_id = loaded.clips[0]->id()});
 			})).to_equal(kRevealed);
 		});
@@ -431,7 +433,7 @@ describe layered_editing("Layered editing", ${
 				deluge::automation::set_value_for_region(*lane, 8, 4, 140, project::Interpolation::step());
 			}
 			expect(clip_value_of(*loaded.song, lpf)).to_equal(std::optional<int64_t>{125});
-			(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
+			(void)deluge::ports::host_ports().writes->delete_automation(lpf);
 		})).to_equal(kRevealed);
 	});
 
@@ -451,7 +453,7 @@ describe layered_editing("Layered editing", ${
 				expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
 				expect(std::pair{clip_value_of(*loaded.song, lpf), deluge::model::control_value(*loaded.song, lpf, {})})
 				    .to_equal(std::pair{std::optional<int64_t>{125}, std::optional<int32_t>{125}});
-				(void)deluge::gui::shell_host::host_ports().writes->delete_automation(lpf);
+				(void)deluge::ports::host_ports().writes->delete_automation(lpf);
 			})).to_equal(kRevealed);
 		});
 
@@ -463,7 +465,7 @@ describe layered_editing("Layered editing", ${
 			}
 			Song& song = *loaded.song;
 			const project::ParamAddress lpf = lpf_of(loaded, loaded.clips[0]);
-			expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_equal(true);
+			expect(deluge::ports::host_ports().writes->delete_automation(lpf)).to_equal(true);
 			expect(undo()).to_equal(true);
 			expect(std::pair{clip_value_of(song, lpf), offsets_of(song, lpf)})
 			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
@@ -569,9 +571,9 @@ describe layered_editing("Layered editing", ${
 				lane->collection->notifyParamModifiedInSomeWay(
 				    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
 			}
-			setRootUILowLevel(&performanceView); // the knobs on the song
-			(void)performanceView.opened();
-			deluge::ui::scenes::bind::PerformanceParams& perf = deluge::gui::shell_host::performance_params();
+			deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance); // the knobs on the song
+			(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
+			deluge::ui::scenes::bind::PerformanceParams& perf = deluge::ports::performance_params();
 			const std::optional<int32_t> start = perf.knob_pos(pan_id);
 			expect(start).to_equal(std::optional<int32_t>{0});
 			std::vector<std::optional<int32_t>> turned;
@@ -582,7 +584,7 @@ describe layered_editing("Layered editing", ${
 			}
 			expect(std::pair{turned, offsets_of(song, pan).size()})
 			    .to_equal(std::pair{std::vector<std::optional<int32_t>>{1, 2}, std::size_t{1}});
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			spec::make_current(nullptr);
 		});
 
@@ -1263,7 +1265,7 @@ describe layered_editing("Layered editing", ${
 				return;
 			}
 			spec::make_current(song);
-			changeRootUI(&sessionView);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			Kit* kit = nullptr;
 			for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 				if (output->type == OutputType::KIT) {
@@ -1300,7 +1302,7 @@ describe layered_editing("Layered editing", ${
 			                            .kit_output = *kit->id(),
 			                            .affect_entire = true,
 			                            .clip = project::ClipAddress{clips[0]->id()}};
-			expect(deluge::gui::shell_host::host_ports().writes->write(
+			expect(deluge::ports::host_ports().writes->write(
 			           {.target = {.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency},
 			            .where = where,
 			            .param_value = 0x30000000}))

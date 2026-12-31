@@ -39,7 +39,6 @@ racing tiers; its trailing index groups the sites by shared state. Every open si
 - **The current song and playback handler** — `currentSong`, `loadSongUI`, `playbackHandler`, `arrangement`, and
   the sequencer tick's play positions (`processCurrentPos` on clips, note rows, params), set by `setupPlayback`
   while the render ticks.
-- **The UI navigation stack** — `uiNavigationHierarchy`, `numUIsOpen`, read by the render.
 - **The recorder list and monitoring** — `AudioEngine::firstRecorder`, `audioRecorder`.
 - **Arpeggiator settings** — a clip's arp (`InstrumentClip::arpSettings`, read through `Kit::getArpSettings` and
   `activeClip`), written or cloned by the UI while the render reads it: W6b's. A kit row's arp settings are no longer

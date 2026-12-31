@@ -118,6 +118,7 @@ bool NoticeQueue::push(const Notice& n) {
 	}
 	if (n.kind == Notice::Kind::Working) {
 		working_up_.store(true, std::memory_order_relaxed);
+		working_raises_.fetch_add(1, std::memory_order_relaxed);
 	}
 	else if (n.kind == Notice::Kind::ClearWorking) {
 		working_up_.store(false, std::memory_order_relaxed);
@@ -202,6 +203,10 @@ void notice_kind(Notice::Kind k, uint8_t popup_type) {
 
 bool working_up() {
 	return g_notices.working_up() || outcomes().working_up();
+}
+
+uint32_t working_raises() {
+	return g_notices.working_raises();
 }
 
 } // namespace deluge::base::notify

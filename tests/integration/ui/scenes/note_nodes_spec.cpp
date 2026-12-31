@@ -19,7 +19,7 @@
 ///   * the shape: each root and custom root has the child count main's note editors have (4, 4, 9, 9);
 ///   * `validate_tree` over `kAllRoots` reports nothing about any node this file declares.
 ///
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"

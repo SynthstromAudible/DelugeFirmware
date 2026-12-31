@@ -9,55 +9,48 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs.
 
+#include "app/entry.h"
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/views/clip_view_transitions.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/performance_root.h"
-#include "hid/button.h"
-#include "hid/display/display.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/clip_transition_running.h"
+#include "ports/clip_view_transitions.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/knob_focus.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/view.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
+#include "support/held_gestures.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/root_input.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
+#include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/automation_root.h"
-#include "hid/buttons.h"
-#include "hid/display/oled.h"
-#include "hid/encoder_input.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -74,6 +67,12 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
+#include "ports/host_ports.h"
+#include "ports/notify_drain.h"
+#include "ports/root_views.h"
+#include "ports/shell_guest_services.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -82,7 +81,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
-#include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -113,20 +111,9 @@ import deluge.ui.gfx.color;
 /// @brief The input a new audio track takes, which the last input chosen sets (`model/song/song.cpp`, no header).
 extern AudioInputChannel defaultAudioOutputInputChannel;
 
-/// @brief The graphics routine's OLED step: the UIs' screens drawn into the panel when one asked (`gui/ui/ui.cpp`, no
-///        header).
-void doAnyPendingOLEDRendering();
-
-/// @name `PadLEDs`' tick squares as the view last sent them (file-local in `hid/led/pad_leds.cpp`, no header).
-/// @{
-namespace PadLEDs {
-extern uint8_t slowFlashColours[kDisplayHeight];
-} // namespace PadLEDs
-/// @}
-
 namespace deluge::ui::test::arranger {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace spec = deluge::ui::scenes::spec;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -219,7 +206,7 @@ inline void settle_loads() {
 
 /// @brief The arranger's instance last touched, in the digest's form: its track's place in the song's order now, the
 ///        position, the section, and the position a switch to the arrangement starts at; none read as -1, no track
-///        as the first, a track the song no longer has as -1, and a section none as legacy's 255.
+///        as the first, a track the song no longer has as -1, and a section none as 255.
 [[nodiscard]] inline std::string last_digest() {
 	const deluge::ui::scenes::arranger::LastInteraction& last =
 	    deluge::ui::scenes::arranger::arranger_scene().last_interaction();
@@ -286,18 +273,17 @@ inline void settle_loads() {
 }
 
 /// @brief The view: the root and current UI (`ui_letter`, `p` the performance view, `a` the arranger), the animation
-///        under way (the transition's UI mode, `-` for none) and the current clip's id.
+///        under way (`spec::transition_name`, `-` for none) and the current clip's id.
 [[nodiscard]] inline std::string view_digest() {
-	const auto letter = [](const UI* ui) { return ui == &performanceView ? 'p' : note_edit::ui_letter(ui); };
-	std::string anim = "-";
-	for (const uint32_t mode : {UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION, UI_MODE_AUDIO_CLIP_EXPANDING,
-	                            UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_ANIMATION_FADE}) {
-		if (isUIModeActive(mode)) {
-			anim = std::format("{:x}", mode);
-		}
-	}
+	const auto letter = [](std::optional<deluge::app::Host> ui) {
+		return deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)
+		           ? 'p'
+				   : note_edit::ui_letter(ui);
+	};
+	const std::string_view anim = deluge::ui::scenes::spec::transition_name(deluge::gui::clip_transition_hold());
 	const Clip* const clip = currentSong->getCurrentClip();
-	return std::format("root={} ui={} anim={} clip={}", letter(getRootUI()), letter(getCurrentUI()), anim,
+	return std::format("root={} ui={} anim={} clip={}", letter(deluge::app::ui_host().root_host()),
+	                   letter(deluge::app::ui_host().current_host()), anim,
 	                   clip != nullptr ? std::format("c{}", clip->id()) : std::string{"-"});
 }
 
@@ -305,7 +291,7 @@ inline void settle_loads() {
 ///        colour (0 normal, 1 muted, 2 recording).
 [[nodiscard]] inline std::string ticks_digest() {
 	std::string out = "ticks=";
-	if (instrumentClipIs(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		// The clip's scene draws its playhead in its own frame, not into the pad driver's squares: its squares are
 		// the ones it draws.
 		deluge::ui::scenes::instrument_clip::GridCells cells;
@@ -316,7 +302,7 @@ inline void settle_loads() {
 		}
 		return out;
 	}
-	if (arrangerIs(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
 		// The arranger draws its playhead in its own frame: its squares are the ones its last frame chose.
 		const auto& ticks = deluge::ui::scenes::arranger::arranger_scene().shown_ticks();
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -324,7 +310,7 @@ inline void settle_loads() {
 		}
 		return out;
 	}
-	if (automation_is(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		// So does the automation view, the arranger's squares under its arrangement context.
 		const auto ticks = deluge::ui::scenes::automation::automation_scene().shown_ticks();
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -332,10 +318,7 @@ inline void settle_loads() {
 		}
 		return out;
 	}
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		out += std::format("{}{}/{}", y == 0 ? "" : " ", PadLEDs::slowFlashSquares[y], PadLEDs::slowFlashColours[y]);
-	}
-	return out;
+	return out; // another root's squares are its own frame's, which this rig does not read
 }
 
 namespace detail {
@@ -448,11 +431,12 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		stop();
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes
-		deluge::gui::shell_host::release_knobs();
-		nullifyUIs();
+		deluge::ports::release_knobs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
 		currentPlaybackMode = saved_playback_mode;
@@ -486,8 +470,8 @@ struct Rig {
 		::session.cancelAllLaunchScheduling();
 		::session.lastSectionArmed = 255;
 		::session.numRepeatsTilLaunch = 0;
-		nullifyUIs();
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::app::take_down_uis();
+		deluge::ports::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 
@@ -518,77 +502,43 @@ private:
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief The legacy UI timers the arranger and the views it opens arm, beyond the note-editing views' own
-///        (`note_edit::kRigTimers`): the LED blinks.
-inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED_BLINK_TYPE_1};
-
-/// @brief Every timer the rig runs due by @p now, in the order they fall due, each at its own time, as the device's
-///        timer routine would have run them across the wait.
+/// @brief The shell's wake each time it falls due by @p now, as the device's ui pass would run it across the wait.
 inline void run_timers_until(uint32_t now) {
 	for (int32_t fired = 0; fired < 4096; ++fired) {
-		std::optional<TimerName> earliest;
-		int32_t earliest_lead = 0;
-		const auto consider = [&](TimerName name) {
-			const Timer& timer = uiTimerManager.getTimer(name);
-			const auto lead = static_cast<int32_t>(timer.triggerTime - now);
-			if (timer.active && lead < 0 && (!earliest || lead < earliest_lead)) {
-				earliest = name;
-				earliest_lead = lead;
-			}
-		};
-		std::ranges::for_each(note_edit::kRigTimers, consider);
-		std::ranges::for_each(kArrangerTimers, consider);
-		if (!earliest) {
+		const std::optional<uint32_t> due = note_edit::wake_due_sample();
+		if (!due.has_value() || static_cast<int32_t>(*due - now) >= 0) {
 			break;
 		}
-		Timer& timer = uiTimerManager.getTimer(*earliest);
-		timer.active = false;
-		Rig::run_ticks_until(timer.triggerTime + 1);
-		switch (*earliest) {
-		case TimerName::LED_BLINK:
-		case TimerName::LED_BLINK_TYPE_1:
-			indicator_leds::ledBlinkTimeout(std::to_underlying(*earliest) - std::to_underlying(TimerName::LED_BLINK));
-			break;
-		default:
-			note_edit::run_timer(*earliest);
-			break;
-		}
+		Rig::run_ticks_until(*due + 1);
+		note_edit::run_wake();
 	}
 	Rig::run_ticks_until(now);
 }
 
-/// @brief The arranger's root view, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
-///        pads through `MatrixDriver::padAction`, encoders to the current UI as legacy's encoder routine routes them),
-///        ticked through its UI timers and its graphics routine, and read back through the root's render hooks: its
-///        pads and sidebar under `PadLEDs`' greyout, and the current UI's OLED (the shell's, for the guest or a hosted
-///        root). The root is `arrangerView`, the arranger scene hosted through the shared shell.
-///
-/// A button runs `Buttons::buttonAction`'s global section before the view (the held state, sticky shift, the cross
-/// screen release's use, BACK's long-press timer, and PLAY, RECORD and SHIFT when the view leaves them), so the root
-/// view takes its buttons through that same section, as on the device; the status column goes live at the press, and
-/// the view's own graphics routine and focus run.
-class ShimSide final : public diff::Side {
+/// @brief The arranger's root view, driven as the board's input reaches it, through the app's shell: ticked through
+///        its graphics routine, and read back through the root's render hooks and the shell's OLED. The root is the
+///        arranger scene; the status column goes live at the press, and the view's own graphics routine and focus run.
+class AppSide final : public script::Side {
 public:
-	explicit ShimSide(Rig& rig)
-	    : rig_(rig), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()),
+	explicit AppSide(Rig& rig)
+	    : rig_(rig), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()),
 	      flash_cursor_(FlashStorage::flashCursor) {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
-	~ShimSide() override {
+	~AppSide() override {
 		Rig::stop();
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::take_down_uis();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		deluge::ui::scenes::arranger::arranger_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
 		FlashStorage::flashCursor = flash_cursor_;
 	}
-	ShimSide(const ShimSide&) = delete;
-	ShimSide& operator=(const ShimSide&) = delete;
+	AppSide(const AppSide&) = delete;
+	AppSide& operator=(const AppSide&) = delete;
 
 	/// @brief The song the next case plays on, and whether it plays from the start.
 	SongKind song = SongKind::ARRANGED;
@@ -608,34 +558,18 @@ public:
 	[[nodiscard]] spec::PopupCapture& popups() { return popups_; }
 
 	void enter() override {
-		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
-		display->cancelPopup();
+		deluge::app::ui_host().shell().discard_pending_input();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			session::legacy_hold(static_cast<ButtonId>(b), false);
+			session::hold_button(static_cast<ButtonId>(b), false);
 		}
-		::Buttons::considerCrossScreenReleaseForCrossScreenMode = false;
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
-		session::reset_legacy_leds();
-		for (const TimerName t : note_edit::kRigTimers) {
-			uiTimerManager.unsetTimer(t);
-		}
-		for (const TimerName t : kArrangerTimers) {
-			uiTimerManager.unsetTimer(t);
-		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::app::cancel_wake();
+		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
-		std::ranges::fill(::PadLEDs::slowFlashColours, 0);
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
-		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		deluge::gui::forget_clip_transitions();
-		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::take_down_uis();
+		deluge::app::ui_host().shell().stack().reset();
 		deluge::ui::scenes::menu_scene().reset_process_state();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
@@ -645,33 +579,32 @@ public:
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		std::destroy_at(&scene);
 		std::construct_at(&scene);
-		deluge::gui::shell_host::shared_record_arming().reset();
+		deluge::ports::shared_record_arming().reset();
 		rig_.reseed(song);
 		drain(); // the last case's playback seen to end, with no root to tell
 		// The transport's stop above lit its LEDs from the last case's record mode.
-		session::reset_legacy_leds();
 		// A load the last case left in flight is dropped on the fresh song, so none lands in this one.
 		settle_loads();
 		if (prepare != nullptr) {
 			prepare();
 		}
 		deluge::gui::ui::wireShellGuestServices();
-		changeRootUI(&root());
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		if (playing) {
 			Rig::play();
 		}
 		drain();
 		// A first graphics routine and the drain after it: the tempo shown is the song's, so the routine's watch for a
 		// tempo change starts every case from this song's, not from the last case's.
-		root().graphicsRoutine();
+		deluge::app::root_frame();
 		drain();
 		// No popup carried from an earlier case: its owner would read it as still up.
 		deluge::base::notify::notices().popup_slot_taken();
 		popups_.clear();
-		last_ms_ = diff::kFirstFrameMs;
+		last_ms_ = script::kFirstFrameMs;
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
+	void feed(const script::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
 		// The input is a job, and the app loop's two steps before every job run before it: what the render asked for
 		// applied, then what it recorded taken into the model the input reads (a take's instances, its recorded values
@@ -680,24 +613,25 @@ public:
 		deluge::playback::applyRenderRequests();
 		deluge::modulation::commitBeforeJob(*currentSong);
 		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			(void)::Buttons::buttonAction(session::legacy_button(s.button), s.down);
+		case script::Step::Kind::Button:
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
-		case diff::Step::Kind::Pad:
-			(void)matrixDriver.padAction(s.x, s.y, s.down ? 64 : 0);
+		case script::Step::Kind::Pad:
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
-		case diff::Step::Kind::Encoder:
-			turn(*getCurrentUI(), s.encoder, s.detents);
+		case script::Step::Kind::Encoder:
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 		settle_ui();
 		drain();
 		if (stay_in_arranger) {
-			back_to_arranger(root());
+			back_to_arranger();
 		}
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		// The UI timers and the transport's ticks due across the wait, in the order they fall due.
 		run_timers_until(base_samples_ + at_ms * kSamplesPerMs);
 		if (settle && at_ms - last_ms_ >= session::LoadSettler::kWaitMs) {
@@ -706,147 +640,77 @@ public:
 		last_ms_ = at_ms;
 		settle_ui();
 		drain();
-		if (getRootUI() == &root()) {
-			root().graphicsRoutine();
-			if (getCurrentUI() == &root()) {
+		if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)) {
+			deluge::app::root_frame();
+			if (deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kArranger)) {
 				// A slide ends at once, so a frame reads the settled view.
 				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
-				// The graphics routine's whole-screen render, which the view's root hears of.
-				::doAnyPendingOLEDRendering();
-				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
+				// The pending-UI job's whole-screen redraw, which the root view hears of.
+				deluge::app::tell_screen_redraw();
+				deluge::app::tick_root(); // the shell's frame drawn now, as its tick draws it
 			}
 		}
-		else if (getRootUI() == &instrumentClipRootView()) {
+		else if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			// A clip entered from the arranger: its scene's tick draws the frame, as the root's does on the device.
-			getRootUI()->graphicsRoutine();
+			deluge::app::root_frame();
 			deluge::ui::test::root_input::tick();
 		}
-		diff::Frame out;
-		UI* const ui = getCurrentUI();
-		RootUI* const root = getRootUI();
-		if (shell_drawn(ui) || ui == &performanceView) {
-			deluge::hid::display::OLED::clearMainImage();
-			deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main);
-		}
-		else {
-			// The panel as the device shows it: a view draws some screens straight into it (a held instance's or
-			// track's name), and asks for the rest, which the graphics routine draws.
-			::doAnyPendingOLEDRendering();
-		}
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		if (root != nullptr) {
-			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)root->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		}
-		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		// The LEDs the scene declares blink on the shell, which turns the indicator on and off while it ticks: while
-		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type
-		// blink as the arranger's blinkers do.
-		auto& stack = deluge::gui::ui::shellRuntime().shell().stack();
-		session::g_digest_shell_blinks =
-		    getCurrentUI() == &this->root()
-		    || (getRootUI() == &this->root() && stack.has_input_scene()
-		        && stack.input_top().kind() == deluge::ui::scenes::rename::kRenameSceneKind);
-		out.model = std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(),
-		                        session::legacy_leds());
-		session::g_digest_shell_blinks = false;
+		script::Frame out;
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
+		out.model =
+		    std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(), session::board_leds());
 		if (record_store) {
 			out.model += "\n" + note_edit::store_digest();
 		}
-		out.popups = diff::popups_text(popups_.events());
+		out.popups = script::popups_text(popups_.events());
 		popups_.clear();
 		return out;
 	}
 
 	/// @brief The app loop's drain, as it runs after input and before each frame: the redraws the model's changes ask
-	///        for, the count-in's mode, and the notices shown on legacy's display (the popup capture records each
-	///        once). Playback's start and stop reach the scenes through the shell's own fan-out, in `frame()`'s tick.
+	///        for, the count-in's mode, and the notices shown (the popup capture records each once). Playback's start
+	///        and stop reach the scenes through the shell's own fan-out, in `frame()`'s tick.
 	static void drain() { drain_notifications(); }
 
-	/// @brief The arranger (@p arranger) opened again as the root when a step has left it: every UI over it taken down,
-	///        an animation under way dropped, and the arranger opened as the app opens a root.
-	static void back_to_arranger(RootUI& arranger) {
-		const bool animating = isUIModeActive(UI_MODE_EXPLODE_ANIMATION) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
-		                       || isUIModeActive(UI_MODE_ANIMATION_FADE) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
-		                       || isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING);
-		if (getRootUI() == &arranger && getCurrentUI() == &arranger && !animating) {
+	/// @brief The arranger opened again as the root when a step has left it: every UI over it taken down, an animation
+	///        under way dropped, and the arranger opened as the app opens a root.
+	static void back_to_arranger() {
+		const bool animating = deluge::gui::clip_transition_holds();
+		if (deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kArranger) && !animating) {
 			return;
 		}
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		uiTimerManager.unsetTimer(TimerName::MATRIX_DRIVER);
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::wireShellGuestServices();
-		changeRootUI(&arranger);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 	}
 
 private:
-	/// @brief The root this side drives.
-	[[nodiscard]] static RootUI& root() { return arrangerView; }
 	/// @brief Whether @p ui draws through the shell: the guest, a hosted root, the arranger's.
-	[[nodiscard]] static bool shell_drawn(const UI* ui) { return note_edit::shell_drawn(ui); }
+	[[nodiscard]] static bool shell_drawn(std::optional<deluge::app::Host> ui) { return note_edit::shell_drawn(ui); }
 
 	static constexpr uint32_t kSamplesPerMs = 44;
 
 	/// @brief The clock at @p at_ms, the transport's ticks due by then actioned.
 	void advance(uint32_t at_ms) const { Rig::run_ticks_until(base_samples_ + at_ms * kSamplesPerMs); }
 
-	/// @brief An encoder turn, routed as legacy's encoder routine routes it.
-	static void turn(UI& ui, EncoderRole role, int8_t detents) {
-		switch (role) {
-		case EncoderRole::Select:
-			ui.selectEncoderAction(detents);
-			break;
-		case EncoderRole::Horizontal:
-			(void)ui.horizontalEncoderAction(detents);
-			break;
-		case EncoderRole::Vertical:
-			(void)ui.verticalEncoderAction(detents);
-			break;
-		case EncoderRole::GoldLower:
-			ui.modEncoderAction(0, detents);
-			break;
-		case EncoderRole::GoldUpper:
-			ui.modEncoderAction(1, detents);
-			break;
-		case EncoderRole::Tempo:
-			deluge::hid::encoders::tempoTurned(ui, detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-			                                   ::Buttons::isShiftButtonPressed());
-			break;
-		default:
-			break;
-		}
-	}
-
-	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick, the root
-	///        opens a press asked for, and the scroll and zoom slides ended (`PadLEDs` ends them within a frame or two;
-	///        nothing here runs those frames, and legacy refuses input meanwhile): a scroll as its end runs it, through
-	///        the root's `scrollFinished`.
+	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick, and the
+	///        root opens a press asked for.
 	static void settle_ui() {
 		for (int32_t i = 0; i < 4; ++i) {
-			UI* const ui = getCurrentUI();
-			if (shell_drawn(ui) || ui == &performanceView) {
-				(void)ui->timerCallback();
+			const std::optional<deluge::app::Host> ui = deluge::app::ui_host().current_host();
+			const auto root = deluge::ui::scenes::spec::app_root_kind();
+			if (shell_drawn(ui)
+			    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
+				deluge::app::tick_current_host();
 			}
-			deluge::gui::shell_host::dispatchRootViewOpens();
-			if (getCurrentUI() == ui) {
+			deluge::ports::dispatchRootViewOpens();
+			// One root view hosts every root: a switch shows as its root kind changing.
+			if (deluge::app::ui_host().current_host() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
 				break;
 			}
-		}
-		if (isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
-			exitUIMode(UI_MODE_HORIZONTAL_ZOOM);
-		}
-		if (isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)) {
-			exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		}
 	}
 

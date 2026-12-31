@@ -181,8 +181,8 @@ bool audio_clip_has_sample(const MenuContext& ctx);
 ///        verbatim, and nothing else in the tree spells it.
 ///
 /// This is the one predicate that reads a *UI* fact rather than a model one, and it is only able to
-/// because `MenuContext::is_session_view` carries it: `getRootUI()` itself stays out
-/// of `src/ui/scenes`, so the caller reduces the read to `context_for`'s `session_view_root` argument
+/// because `MenuContext::is_session_view` carries it: `getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`) itself stays
+/// out of `src/ui/scenes`, so the caller reduces the read to `context_for`'s `session_view_root` argument
 /// exactly as it does the other three. The wider `is_song_view` would be the wrong field -- it is
 /// true in the arranger and the song automation view too, where legacy hides both items.
 bool is_session_view(const MenuContext& ctx);

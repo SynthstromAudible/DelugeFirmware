@@ -1,5 +1,6 @@
 #pragma once
 #include "base/notify/dirty_set.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
@@ -152,9 +153,6 @@ struct UiEvent {
 	/// `Encoder`: when the board decoded the turn, on `getSystemTime()`'s clock in microseconds; 0 when the host gave
 	/// no time.
 	uint64_t time_us = 0;
-	/// `Encoder`: @ref delta is a host's already-lowered turn (`Shell::route_lowered_turn`), filtered and accelerated,
-	/// which its consumer applies as it is.
-	bool lowered = false;
 	/// The MIDI kinds: the channel; for a note-on or CC, the MPE zone `channelOrZone` mapped it to. Never a
 	/// `+ IS_A_CC`/`+ IS_A_PC` composite -- that encoding is `LearnedMIDI`'s and the learner applies it.
 	uint8_t channel = 0;
@@ -184,12 +182,15 @@ struct UiContext {
 	/// (`EncoderAcceleration::advance(…, getSystemTime(), …)`) while its UI timers, and `now_ms`, run on audio
 	/// samples. 0 in a context built without one.
 	uint32_t acceleration_clock_ms = 0;
+	/// Whether the shell reads the board itself, so routing runs what a host feeding it from legacy UIs ran around it:
+	/// the scenes' hand-on (`Scene::hand_on`) and the root view's own claims (`Scene::handle_routed`).
+	bool reads_board = false;
 
 	/// @brief Has \p b's current press already been consumed by something else?
 	///
-	/// What `Buttons::selectButtonPressUsedUp` / `Buttons::recordButtonPressUsedUp` (`hid/buttons.h`) are for one
-	/// button each, for any button: a scene that acted on a *hold* marks the
-	/// press used up so the release does not also act.
+	/// What `selectButtonPressUsedUp` and `recordButtonPressUsedUp` (`origin/main:src/deluge/hid/buttons.h`) are for
+	/// one button each, for any button: a scene that acted on a *hold* marks the press used up so the release does not
+	/// also act.
 	/// @param b The button to ask about.
 	/// @return True if the press was consumed; false when `lowering` is null.
 	/// @note Defined alongside `InputLowering`, not in this header.
@@ -273,7 +274,7 @@ struct Action {
 		RepaintAll,
 		LockInput,
 		/// Mark Select's current press used up, so its release does not act: legacy's
-		/// `Buttons::selectButtonPressUsedUp = true`.
+		/// `Buttons::selectButtonPressUsedUp = true` (`origin/main:src/deluge/hid/buttons.h`).
 		UseUpSelect,
 	};
 
@@ -314,6 +315,16 @@ struct Result {
 	static Result unhandled() { return {}; }
 };
 
+/// @brief What a scene claiming `GridPadClaim::ShortcutsOnly` makes of a pad press as it arrives
+///        (`Scene::shortcut_press`).
+enum class ShortcutPress : uint8_t {
+	Pass,             ///< no shortcut: the press goes where the stack hands it (`Scene::hand_on`)
+	Feed,             ///< a shortcut with SHIFT held: fed to the scene, to act on at the tick
+	FeedWithoutShift, ///< a shortcut by an audition held instead of SHIFT: fed, marked so on the event
+	Swallow,          ///< taken, and nothing done: a shortcut outside the UI modes it runs in
+	Taken,            ///< taken and acted on already, at the press
+};
+
 /// @brief How much of the grid a scene consumes while it is the input top -- `Scene::grid_pad_claim()`'s
 ///        return type.
 ///
@@ -321,13 +332,13 @@ struct Result {
 /// `MenuScene` override included) can name it as `deluge::ui::shell::GridPadClaim` rather than
 /// reaching through `Scene::`.
 ///
-/// The three values are legacy's three behaviours, not a design: `SoundEditor::padAction`
+/// `All`, `ShortcutsOnly` and `None` are legacy's three behaviours: `SoundEditor::padAction`
 /// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) tries its shortcut arm only when the menu is not a settings or
 /// note-editor menu, and forwards everything it did not claim to the root view by identity.
 enum class GridPadClaim : uint8_t {
 	/// The scene owns the grid; nothing is forwarded. Every root scene, every browser.
 	All,
-	/// The scene owns only the shortcut gesture -- a pressed main-grid pad with shift held.
+	/// The scene owns only the shortcut gesture, which it decides press by press (`Scene::shortcut_press`).
 	/// Everything else forwards. The port of the shortcut arm running.
 	ShortcutsOnly,
 	/// The scene owns no grid pad. The port of the shortcut arm not running.
@@ -346,7 +357,7 @@ enum class GridPadClaim : uint8_t {
 /// @brief The parts of the pad grid a scene draws itself -- `Scene::pad_regions()`'s return type.
 ///
 /// Legacy asks every UI two separate questions, `renderMainPads` and `renderSidebar`
-/// (`gui/ui/ui.h`), and an overlay routinely answers them differently: `QwertyUI::drawKeys`
+/// (`origin/main:src/deluge/gui/ui/ui.h`), and an overlay routinely answers them differently: `QwertyUI::drawKeys`
 /// draws the main pads only (`origin/main:src/deluge/gui/ui/qwerty_ui.cpp`), leaving the sidebar to the view
 /// beneath. A host that shares the pads with another owner hands each region over on its own.
 enum class PadRegions : uint8_t {
@@ -482,6 +493,10 @@ public:
 	[[nodiscard]] virtual bool claims_live_pad([[maybe_unused]] uint8_t x, [[maybe_unused]] uint8_t y) const {
 		return false;
 	}
+	/// @brief Whether this root takes the audition column a scene over it leaves (`GridPadClaim::AllButAudition`,
+	///        `AllButClipAudition`): a view that auditions its rows.
+	/// @return False by default.
+	[[nodiscard]] virtual bool takes_audition_column() const { return false; }
 
 	/// @brief Does this scene pass the horizontal and vertical encoders to the root view?
 	///
@@ -491,6 +506,26 @@ public:
 	/// hands it to that view.
 	/// @return False by default.
 	[[nodiscard]] virtual bool passes_scroll_to_root() const noexcept { return false; }
+
+	/// @brief Give @p event to the scene that takes it in this one's place, while this scene is stacked anywhere above
+	///        the root: an editor laid over the scene it edits, as the menu's note editors leave their buttons and
+	///        scroll turns to the clip whose notes they edit.
+	/// @param event The event, before any scene has had it.
+	/// @param root  The stack's root scene, or null.
+	/// @return The scene that takes @p event, made ready to (`Shell::route_handed` routes it there, to
+	///         `handle_handed`), or null to keep it. A scene may name itself, for an event it acts on as the one it
+	///         hands on in place of handling (the menu closing on a pad it gives nothing). By default the root, for the
+	///         audition column a scene leaves it (`GridPadClaim::AllButAudition`), and null for anything else.
+	[[nodiscard]] virtual Scene* hand_on(const UiEvent& event, Scene* root) {
+		return event.kind == UiEvent::Kind::Pad && grid_pad_claim() == GridPadClaim::AllButAudition ? root : nullptr;
+	}
+	/// @brief An event a stacked scene handed this one (`hand_on`), as `handle` takes one routed to it.
+	/// @return `handle`'s answer by default.
+	virtual Result handle_handed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
+	/// @brief An event the router routes to this scene as the one taking input, around `handle`: a root view's own
+	///        claims (`UiContext::reads_board`).
+	/// @return `handle`'s answer by default.
+	virtual Result handle_routed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.
@@ -513,10 +548,18 @@ public:
 	virtual bool on_enter([[maybe_unused]] const SceneId& id) { return true; }
 	/// @brief Called when this scene leaves the stack.
 	virtual void on_exit() {}
+	/// @brief Called when a replace puts this scene in its own place at @p id (`SceneStack::replace_top`): by default
+	///        the exit and the entry a replace by another scene would run. A scene whose exit ends something its
+	///        re-entry does not (the menu's note editors) tells the two apart here.
+	/// @return False to refuse the entry, as `on_enter`.
+	virtual bool on_reenter(const SceneId& id) {
+		on_exit();
+		return on_enter(id);
+	}
 	/// @brief Called when this scene becomes the **input** top again because something above it
 	///        left.
 	///
-	/// The port of `closeUI`'s `newUI->focusRegained()` (`gui/ui/ui.cpp`), and it means the
+	/// The port of `closeUI`'s `newUI->focusRegained()` (`origin/main:src/deluge/gui/ui/ui.cpp`), and it means the
 	/// same thing: input reaches this scene again after reaching something else. The stack fires it
 	/// only when `SceneStack::input_top()` genuinely changed hands, so a passive
 	/// `input_transparent()` layer -- a popup, a console line, the working animation -- appearing
@@ -542,14 +585,10 @@ public:
 	virtual bool is_grid_overlay() const { return false; }
 	/// @brief Does this scene cover the grid completely, so scenes beneath need not render?
 	virtual bool occludes_grid() const { return false; }
-	/// @brief Does the root's own animation (its playhead, its flashes) stop while this scene is the input top, though
-	///        the root's pads still show beneath? Legacy's `canSeeViewUnderneath` false on a UI that draws over the
-	///        view: the recorder, the song browsers.
-	[[nodiscard]] virtual bool stops_root_animation() const { return false; }
 	/// @brief Which parts of the pad grid this scene draws itself, rather than leaving to what is
 	///        beneath?
 	///
-	/// A host that shares the pads with another owner (`gui/ui/shell_host_ui.h`'s guest) hands each
+	/// A host that shares the pads with another owner (`app/guest.h`'s guest) hands each
 	/// region to that owner while no scene on its stack draws it. An overlay that paints the main
 	/// pads over what is beneath -- a keyboard, a waveform -- answers `Main` and leaves the sidebar
 	/// to the view beneath, as legacy's overlays do by not overriding `renderSidebar`. One whose only
@@ -564,7 +603,7 @@ public:
 	[[nodiscard]] virtual bool oled_transparent([[maybe_unused]] SurfaceRole role) const { return false; }
 	/// @brief Where a scene that is transparent on \p role paints, on a panel of \p panel's size, in the panel's
 	///        coordinates: everything outside it is what lies beneath. A host whose view beneath is not a scene
-	///        (`gui/ui/shell_host_ui.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
+	///        (`app/guest.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
 	///        over it.
 	/// @return Nothing by default: the scene cannot say, so a host copies the whole panel.
 	[[nodiscard]] virtual std::optional<gfx::oled::Rect> oled_footprint(SurfaceRole /*role*/,
@@ -575,7 +614,7 @@ public:
 	///
 	/// A popup, a console line and the working animation are the shipped cases: legacy draws all
 	/// three straight into the OLED image on their way out (`OLED::sendMainImage`,
-	/// `hid/display/oled.cpp`) and no key press, pad or encoder ever reaches them -- the
+	/// `origin/main:src/deluge/hid/display/oled.cpp`) and no key press, pad or encoder ever reaches them -- the
 	/// UI underneath keeps running exactly as it was. Without this flag, a scene that merely
 	/// *sits* on the stack would take the input focus away from the scene it is drawn over, which
 	/// would make a console message deafen the view beneath it for as long as the line is up.
@@ -609,20 +648,26 @@ public:
 	virtual bool select_release_blocked() const { return false; }
 	/// @brief Which grid pads this scene consumes.
 	///
-	/// The rest are forwarded to the legacy root view by `gui/ui/shell_pad_forward.cpp`, as
+	/// The rest are forwarded to the legacy root view by `ports/shell_pad_forward.cpp`, as
 	/// `SoundEditor::padAction` forwards them. **`All` is the default on purpose**: every scene
 	/// that existed before this virtual keeps exactly today's behaviour, and a scene that forgets
 	/// to answer forwards nothing rather than forwarding something it meant to keep.
 	///
-	/// @note The exact predicate `ShortcutsOnly` stands for -- pressed, main grid, shift held --
-	///       is applied by the reader, not here: it needs `kDisplayWidth` and the button state,
-	///       neither of which this layer may read. See `ShellHostUI::claimsGridPad`.
+	/// @note Under `ShortcutsOnly` the scene decides each press itself, as it arrives (`shortcut_press`).
 	virtual GridPadClaim grid_pad_claim() const { return GridPadClaim::All; }
+	/// @brief Under `GridPadClaim::ShortcutsOnly`, what this scene makes of the pad press @p press, asked as it
+	///        arrives rather than at the tick: the UI facts it turns on (SHIFT, a held audition) can change before the
+	///        tick drains it. @p root is the root scene beneath, or null.
+	/// @return `Pass` (the default): the press is no shortcut.
+	virtual ShortcutPress shortcut_press([[maybe_unused]] const UiEvent& press, [[maybe_unused]] Scene* root) {
+		return ShortcutPress::Pass;
+	}
 	/// @brief Which pad rows and columns this scene wants greyed out.
 	/// @return The mask; all-zero (the default) greys nothing.
 	virtual widgets::grid::GreyoutMask greyout_mask() const { return {}; }
 	/// @brief Whether a change of this scene's greyout applies at once rather than fading: legacy's
-	///        `PadLEDs::reassessGreyout(true)`, which the sample browser asks for at every change of its pads.
+	///        `PadLEDs::reassessGreyout(true)` (`origin/main:src/deluge/hid/led/pad_leds.h`), which the sample browser
+	/// asks for at every change of its pads.
 	/// @return False (the default): the change fades, as `reassessGreyout()` does.
 	virtual bool greyout_changes_instantly() const { return false; }
 	/// @brief Is this scene a **root view** -- one of the things legacy calls a `RootUI`?
@@ -636,8 +681,8 @@ public:
 	///
 	///   * `services::GlobalControls` gates **one group** of arms -- its port of
 	///     `View::buttonAction` (`GlobalControls::handle`'s `view_button_action` call). Its other
-	///     group, the port of `Buttons::buttonAction`'s tail, is deliberately *ungated*, because
-	///     legacy runs that tail for any current UI. The two reachability rules below are why one
+	///     group, the port of `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail, is deliberately
+	///     *ungated*, because legacy runs that tail for any current UI. The two reachability rules below are why one
 	///     call is gated and the other is not.
 	///   * `services::MidiLearn` gates **all four of its `View::buttonAction` arms** and only those
 	///     (`MidiLearn::handle`, `services/midi_learn.h`). It is the consumer that made the gate
@@ -648,6 +693,9 @@ public:
 	///     service's own learn mode: legacy reaches `View`'s learn from `PlaybackHandler` with no root-UI
 	///     test anywhere on the path, so gating them would invent a restriction legacy does not have.
 	///
+	///   * `Shell::route_handed` asks only the scenes above a bottom scene that is a root, and hands that one to
+	///     `hand_on` as the root; a bottom scene that is not one is asked like any other.
+	///
 	/// @warning **Keep this list current.** Whoever adds another reader of `is_root()` adds it here,
 	///          with what it gates; a stale list reads as evidence that the gate has one consumer
 	///          when it has several.
@@ -657,14 +705,15 @@ public:
 	/// Legacy has two dispatch fallbacks with **two different reachability rules**, and a service
 	/// routed at the end of the chain has to honour both:
 	///
-	///   * `Buttons::buttonAction`'s tail (`hid/buttons.cpp`) runs for **any** current UI
-	///     that returned `NOT_DEALT_WITH` from `getCurrentUI()->buttonAction`, root or
-	///     not. That group needs no gate.
+	///   * `Buttons::buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`) runs for **any** current UI
+	///     that returned `NOT_DEALT_WITH` from `getCurrentUI()->buttonAction` (`origin/main:src/deluge/gui/ui/ui.h`),
+	///     root or not. That group needs no gate.
 	///   * `View::buttonAction` is reached only from a **root view**. `UI::buttonAction`'s base implementation is
-	///     `return ActionResult::NOT_DEALT_WITH` (`gui/ui/ui.h`) -- it does *not* forward to `view`, unlike main's
-	///     three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do (`gui/ui/ui.cpp`'s hooks call
-	///     `root_knobs::turn`/`mod_button`/`push` instead). In `main`, `grep "public RootUI"` finds exactly two
-	///     classes, `TimelineView` (`origin/main:src/deluge/gui/views/timeline_view.h`) and `KeyboardScreen`
+	///     `return ActionResult::NOT_DEALT_WITH` (`origin/main:src/deluge/gui/ui/ui.h`) -- it does *not* forward to
+	///     `view`, unlike main's three mod hooks (`origin/main:src/deluge/gui/ui/ui.cpp`), which do
+	///     (`origin/main:src/deluge/gui/ui/ui.cpp`'s hooks call `root_knobs::turn`/`mod_button`/`push` instead). In
+	///     `main`, `grep "public RootUI"` finds exactly two classes, `TimelineView`
+	///     (`origin/main:src/deluge/gui/views/timeline_view.h`) and `KeyboardScreen`
 	///     (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), and **both** forward to `View::buttonAction`
 	///     (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
 	///     `KeyboardScreen::buttonAction`). So "is the current UI the root UI" is not an approximation of that
@@ -683,6 +732,9 @@ public:
 	/// @return True for a root view; false (the default) for every overlay, menu, browser and
 	///         editor.
 	virtual bool is_root() const { return false; }
+
+	/// @return What this scene is in the middle of, from its own state (`gesture.h`): none by default.
+	[[nodiscard]] virtual Gestures gestures() const { return {}; }
 	/// @}
 
 	/// @brief Whether this scene's own screen shows @p what as it stands, so that a request to show it needs no popup.
@@ -754,9 +806,9 @@ public:
 	///
 	/// A frame-driven scene is woken, and its `timer_repaints()` surfaces repainted, once every
 	/// `ShellConfig::frame_ms`, the board's frame period (the Deluge's is its 15 ms graphics routine,
-	/// `UITimerManager::routine`'s `TimerName::GRAPHICS_ROUTINE` arm), or at its own `next_timer()`
-	/// when that is sooner. Ticks between frames do not repaint it. A scene that stops being
-	/// frame-driven still gets the frame its last frame-driven tick armed, which draws it stopped. The
+	/// `UITimerManager::routine`'s `TimerName::GRAPHICS_ROUTINE` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
+	/// arm), or at its own `next_timer()` when that is sooner. Ticks between frames do not repaint it. A scene that
+	/// stops being frame-driven still gets the frame its last frame-driven tick armed, which draws it stopped. The
 	/// audio clip's play cursor is the case: a column that may move on any frame, which no deadline
 	/// can name.
 	/// @return True while the scene animates every frame; false (the default) otherwise.

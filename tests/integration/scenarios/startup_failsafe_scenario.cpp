@@ -168,7 +168,7 @@ void runTick() {
 	case Stage::Fixture:
 		// LASTOPENED with no startup song recorded, and no template to fall back to. That combination
 		// reaches the canary creation, every existence check and the cleanup unlink, and returns
-		// before `openUI` -- which this harness cannot survive, having no UI stack.
+		// before a root view opens -- which this harness cannot survive, having no views.
 		FlashStorage::defaultStartupSongMode = StartupSongMode::LASTOPENED;
 		unlinkTemplates();
 		g_stage = Stage::FixtureCheck;
@@ -309,7 +309,7 @@ void runTick() {
 	case Stage::TemplateDrive:
 		// Catch the template the moment it lands, then REMOVE it again. The claim of this leg is that the
 		// write happens off the interaction tier -- but leaving the file there sends the machine on through
-		// CheckSong to BeginLoad, and `openUI` is what this harness cannot survive (see Fixture). The
+		// CheckSong to BeginLoad, and opening a root view is what this harness cannot survive (see Fixture). The
 		// canary write sits between those phases, which is the window this uses.
 		if (!g_templateCreated
 		    && deluge::io::presence_from_open(deluge::io::File::open(kDefaultSong, DELUGE_FILE_READ)).value_or(false)) {

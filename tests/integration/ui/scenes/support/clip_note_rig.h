@@ -7,28 +7,28 @@
 /// A frame's model is the note-editing rig's (`note_edit::model_digest`, `note_edit::ui_digest`), then the rows the
 /// step asked to repaint and the rows whose pads changed without being asked for (`repaint_digest`), then the lit
 /// LEDs. A case's last step is `kUndoWalk`: its frame adds the undo log (`undo_log`), each step undone and redone in
-/// turn with the song after each, so a later host's steps are compared with legacy's step by step.
+/// turn with the song after each, so two runs' undo walks compare step by step.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_runtime.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "support/note_edit_rig.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/notify_drain.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/notify_drain.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "util/synth_noise.h"
@@ -45,12 +45,9 @@
 #include <utility>
 #include <vector>
 
-extern uint32_t whichMainRowsNeedRendering; // `gui/ui/ui.cpp`: the main rows a render is pending for
-extern uint32_t whichSideRowsNeedRendering; // `gui/ui/ui.cpp`: the sidebar rows a render is pending for
-
 namespace deluge::ui::test::clip_note {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -152,7 +149,7 @@ struct Rows {
 
 /// @brief The undo walk: an encoder no board has (`EncoderRole::Count`) turned one detent. Every case ends with it;
 ///        the live side answers it with `undo_log` in the frame's model.
-inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
+inline const script::Step kUndoWalk = script::Step::turn(EncoderRole::Count, 1);
 
 /// @brief How many redo steps the undo log holds.
 [[nodiscard]] inline int32_t redo_steps() {
@@ -214,42 +211,40 @@ inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
 /// @return The facts drained, for `take_repaint_masks`.
 [[nodiscard]] inline deluge::base::notify::DirtySet drain_pending_facts() {
 	const deluge::base::notify::DirtySet drained =
-	    deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+	    deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 	apply_drained_facts(drained);
 	return drained;
 }
 
-/// @brief The rows the views asked to repaint since the last call (`uiNeedsRendering`'s masks, main and sidebar, one
-///        bit a row from the bottom), taken as a render pass takes them. The pass first drains the legacy consumer's
-///        dirty facts (`drain_notifications`): an undo's or a note write's raise asks for the whole grid there
-///        (`legacy_redraw_for`), so those rows are asked for too.
+/// @brief The pads the views asked to redraw since the last call, main and sidebar, each all rows or none, taken as
+///        the legacy pass takes them: the legacy consumer's dirty facts drained (`drain_notifications`), a redraw
+///        request's grid facts among them, and an undo's or a note write's raise asking for the whole grid
+///        (`ports_redraw_for`). None with no root view up.
 /// @param drained_before Facts the pass drained before it rendered (`drain_pending_facts`), asking for their rows as
 ///                       well.
 [[nodiscard]] inline std::pair<uint32_t, uint32_t>
 take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
-	const LegacyRedraw now =
-	    legacy_redraw_for(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy));
-	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
-	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
-	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
-	if (RootUI* const root = getRootUI(); root != nullptr && (redraw.main_rows || redraw.sidebar_rows)) {
-		uiNeedsRendering(root, redraw.main_rows ? 0xFFFFFFFF : 0, redraw.sidebar_rows ? 0xFFFFFFFF : 0);
+	const PortsRedraw now =
+	    ports_redraw_for(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports));
+	const PortsRedraw earlier = ports_redraw_for(drained_before);
+	const PortsRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
+	                         .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
+	if (!deluge::app::ui_host().root_host().has_value()) {
+		return {0, 0};
 	}
-	const std::pair<uint32_t, uint32_t> masks{whichMainRowsNeedRendering, whichSideRowsNeedRendering};
-	clearPendingUIRendering();
-	return masks;
+	return {redraw.main_rows ? 0xFFFFFFFFu : 0u, redraw.sidebar_rows ? 0xFFFFFFFFu : 0u};
 }
 
 /// @brief The repaint digest: the rows the step asked to repaint (@p masks) and, against the frame before (@p before,
 ///        none for the first), the rows whose pads changed without being asked for, which the device would keep
 ///        showing as they were until the next render of that row (`stale`).
-[[nodiscard]] inline std::string repaint_digest(std::pair<uint32_t, uint32_t> masks, const diff::Frame& now,
-                                                const std::optional<diff::Frame>& before) {
+[[nodiscard]] inline std::string repaint_digest(std::pair<uint32_t, uint32_t> masks, const script::Frame& now,
+                                                const std::optional<script::Frame>& before) {
 	uint32_t stale_main = 0;
 	uint32_t stale_side = 0;
 	if (before) {
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
+		for (size_t y = 0; y < script::kPadRows; ++y) {
+			for (size_t x = 0; x < script::kPadColumns; ++x) {
 				if (now.pads[y][x] == before->pads[y][x]) {
 					continue;
 				}
@@ -267,92 +262,67 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 }
 
 /// @brief Whether @p root is a view the shell draws whole (the automation view, the instrument clip view).
-[[nodiscard]] inline bool shell_drawn_root(const RootUI* root) {
-	return automation_is(root) || root == &instrumentClipView;
+[[nodiscard]] inline bool shell_drawn_root() {
+	return deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation)
+	       || deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 /// @brief The repaint digest under a root the shell draws (the automation view, the instrument clip view): the shell
 /// draws the whole grid when it
 ///        draws, so what is checked is the rows whose pads changed in a step the shell drew no grid in (`stale`).
 ///        @p drew is whether the step drew the grid.
-[[nodiscard]] inline std::string shell_repaint_digest(bool drew, const diff::Frame& now,
-                                                      const std::optional<diff::Frame>& before) {
+[[nodiscard]] inline std::string shell_repaint_digest(bool drew, const script::Frame& now,
+                                                      const std::optional<script::Frame>& before) {
 	const uint32_t asked = drew ? 0xFFFFFFFF : 0;
 	const std::string digest = repaint_digest({asked, asked}, now, before);
 	return "repaint shell" + digest.substr(digest.find(" stale="));
 }
 
-/// @brief The live legacy views as the note-editing rig drives them (`note_edit::LiveSide`), each case from the same
+/// @brief The app's roots as the note-editing rig drives them (`note_edit::AppSide`), each case from the same
 ///        noise seed and with no repaint pending, each frame's model carrying the repaint digest and the LEDs, a mod
-///        button and a gold knob's push routed as the button routine routes them, and `kUndoWalk` answered with the
+///        button and a gold knob's push routed as the shell routes them, and `kUndoWalk` answered with the
 ///        undo log.
-class LiveSide final : public diff::Side {
+class AppSide final : public script::Side {
 public:
-	explicit LiveSide(ne::Rig& rig) : inner_(rig) {}
+	explicit AppSide(ne::Rig& rig) : inner_(rig) {}
 
 	void enter() override {
 		inner_.enter();
 		deluge_seed_noise(kNoiseSeed);
 		(void)take_repaint_masks();
 		before_.reset();
-		grid_renders_ = deluge::gui::ui::shellRuntime().shell().grid_renders();
+		grid_renders_ = deluge::app::ui_host().shell().grid_renders();
 		undo_log_.clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		if (s.kind == diff::Step::Kind::Encoder && s.encoder == EncoderRole::Count && s.detents != 0) {
+	void feed(const script::Step& s, uint32_t at_ms) override {
+		if (s.kind == script::Step::Kind::Encoder && s.encoder == EncoderRole::Count && s.detents != 0) {
 			undo_log_ = undo_log();
-			return;
-		}
-		if (s.kind == diff::Step::Kind::Button && s.button >= ButtonId::Mod0 && s.button <= ButtonId::Mod7) {
-			// A mod button as the button routine routes it: to the current UI's mod buttons only.
-			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			deluge::ui::test::session::legacy_hold(s.button, s.down);
-			getCurrentUI()->modButtonAction(std::to_underlying(s.button) - std::to_underlying(ButtonId::Mod0), s.down);
-			return;
-		}
-		if (s.kind == diff::Step::Kind::Button && (s.button == ButtonId::ModEnc0 || s.button == ButtonId::ModEnc1)) {
-			// A gold knob's push as the button routine routes it: to the current UI's buttons, then, when it does not
-			// take it, to its gold knob push.
-			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			deluge::ui::test::session::legacy_hold(s.button, s.down);
-			UI* const ui = getCurrentUI();
-			if (ui->buttonAction(deluge::ui::test::session::legacy_button(s.button), s.down)
-			    == ActionResult::NOT_DEALT_WITH) {
-				ui->modEncoderButtonAction(s.button == ButtonId::ModEnc0 ? 0 : 1, s.down);
-			}
 			return;
 		}
 		const auto& view = currentSong->persistentView;
 		const std::pair<uint32_t, int32_t> before{view.xZoom[NAVIGATION_CLIP], view.xScroll[NAVIGATION_CLIP]};
 		inner_.feed(s, at_ms);
 		// The note-editing rig ends a zoom or scroll slide at once; on the device the slide's last frame asks for the
-		// whole grid (`PadLEDs::renderZoom`, `TimelineView::scrollFinished`).
+		// whole grid (`PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`),
+		// `TimelineView::scrollFinished`).
 		const auto& after = currentSong->persistentView;
 		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
-		    && getRootUI() != nullptr) {
-			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+		    && deluge::app::ui_host().root_host().has_value()) {
+			deluge::ports::view::redraw_grid(true, false);
 		}
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		const deluge::base::notify::DirtySet drained = drain_pending_facts();
-		diff::Frame out = inner_.frame(at_ms);
+		script::Frame out = inner_.frame(at_ms);
 		const std::pair<uint32_t, uint32_t> masks = take_repaint_masks(drained);
-		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
-		const std::string repaint = shell_drawn_root(getRootUI())
-		                                ? shell_repaint_digest(renders != grid_renders_, out, before_)
-		                                : repaint_digest(masks, out, before_);
+		const uint32_t renders = deluge::app::ui_host().shell().grid_renders();
+		const std::string repaint = shell_drawn_root() ? shell_repaint_digest(renders != grid_renders_, out, before_)
+		                                               : repaint_digest(masks, out, before_);
 		grid_renders_ = renders;
 		before_ = out;
-		// Under the automation view the root's blinks are the shell's, which it drives by turning the indicator on and
-		// off, as legacy's blinkers did. A menu over the view on the shared shell blinks as the guest's menu did,
-		// read as the indicator's state.
-		deluge::ui::test::session::g_digest_shell_blinks =
-		    getCurrentUI() == getRootUI() && shell_drawn_root(getRootUI())
-		    && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
-		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::legacy_leds());
-		deluge::ui::test::session::g_digest_shell_blinks = false;
+		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::board_leds());
 		if (!undo_log_.empty()) {
 			out.model += "\n" + undo_log_;
 			undo_log_.clear();
@@ -361,8 +331,8 @@ public:
 	}
 
 private:
-	ne::LiveSide inner_;
-	std::optional<diff::Frame> before_;
+	ne::AppSide inner_;
+	std::optional<script::Frame> before_;
 	/// The shell's grid draws as of the last frame.
 	uint32_t grid_renders_ = 0;
 	std::string undo_log_;
@@ -370,14 +340,14 @@ private:
 
 /// @brief Builds a case's steps as a parity script writes them.
 struct Steps {
-	std::vector<diff::Step> s;
+	std::vector<script::Step> s;
 	Steps& tap(ButtonId b) { return hold(b).release(b); }
 	Steps& hold(ButtonId b) {
-		s.push_back(diff::Step::press(b, true));
+		s.push_back(script::Step::press(b, true));
 		return *this;
 	}
 	Steps& release(ButtonId b) {
-		s.push_back(diff::Step::press(b, false));
+		s.push_back(script::Step::press(b, false));
 		return *this;
 	}
 	/// @brief @p b tapped with @p chord held around it, pressed in order and released in reverse.
@@ -393,15 +363,15 @@ struct Steps {
 	}
 	Steps& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	Steps& down(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, true));
 		return *this;
 	}
 	Steps& up(uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, false));
 		return *this;
 	}
 	Steps& turn(EncoderRole role, int8_t detents) {
-		s.push_back(diff::Step::turn(role, detents));
+		s.push_back(script::Step::turn(role, detents));
 		return *this;
 	}
 	/// @brief @p role turned with @p b held.
@@ -413,7 +383,7 @@ struct Steps {
 	}
 	/// @brief Time passing with nothing pressed, the frame read @p ms later.
 	Steps& idle(uint16_t ms) {
-		s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(ms));
+		s.push_back(script::Step::turn(ne::kIdle, 0).then_wait(ms));
 		return *this;
 	}
 	/// @brief BACK: undo in a clip view, out of a menu or browser.

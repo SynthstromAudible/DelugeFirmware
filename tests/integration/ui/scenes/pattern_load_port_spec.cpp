@@ -5,6 +5,7 @@
 ///        `tests/fixtures/card-pattern.card`, with real reads, which land inline: a spec never finishes booting, so a
 ///        read still out is the scene spec's, over the fake loader.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "model/drum/gate_drum.h"
 #include "modulation/action/action_type.h"
@@ -13,13 +14,12 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/pattern_load_port.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/pattern_load.h"
 #include "storage/load/pattern_loader.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 
@@ -30,6 +30,8 @@
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h"
 #include <expected>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -52,20 +54,20 @@ void run_out() {
 struct Scope {
 	fx::SongFixture song = fx::make_synth_song();
 	Song* const saved = currentSong;
-	bind::PatternLoad& port = deluge::gui::shell_host::pattern_load();
+	bind::PatternLoad& port = deluge::ports::pattern_load();
 	explicit Scope(bind::PasteMode mode = bind::PasteMode::Plain) {
 		fx::write_card();
 		fx::make_current(song.song);
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		fx::add_note(song.clip, 62, fx::kOwnNotePos, 12);
 		actionLogger.deleteAllLogs();
-		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Melodic, mode);
+		deluge::ports::bind_pattern_load(bind::PatternRow::Melodic, mode);
 		port.begin();
 	}
 	~Scope() {
 		run_out();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	}
 	Scope(const Scope&) = delete;
@@ -187,7 +189,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		Song* const saved = currentSong;
 		fx::write_card();
 		fx::make_current(kit.song);
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)fx::add_drum<GateDrum>(kit);
 		(void)fx::add_drum<GateDrum>(kit); // selected
 		for (NoteRow& row : kit.clip->noteRows) {
@@ -195,12 +197,12 @@ describe pattern_load_port("the host's pattern loader", $ {
 			row.write_notes()[*i] = deluge::project::new_note(row.notes()[*i].pos, 12, static_cast<uint8_t>(64));
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::shell_host::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
-		deluge::gui::shell_host::pattern_load().begin();
+		deluge::ports::bind_pattern_load(bind::PatternRow::Drum, bind::PasteMode::NoScaling);
+		deluge::ports::pattern_load().begin();
 		expect(static_cast<int>(kit.clip->noteRows[0].notes().size())).to_equal(1);
 		expect(static_cast<int>(kit.clip->noteRows[1].notes().size())).to_equal(0);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	});
 

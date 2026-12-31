@@ -3,14 +3,9 @@
 ///        the arranged song with the arranger the root: the audition drum a kit sounds, the rename scene on a track's
 ///        name, the session holding a clip handed over from the arranger, and the way into a clip from its instance.
 
+#include "app/composition.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/track_audition.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -18,6 +13,11 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/topology_snapshot.h"
+#include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/root_views.h"
+#include "ports/session_root.h"
+#include "ports/track_audition.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
@@ -54,7 +54,7 @@
 #include "support/spec_main.h"
 
 namespace ar = deluge::ui::test::arranger;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace spec = deluge::ui::scenes::spec;
 using deluge::project::ClipAddress;
 
@@ -91,22 +91,22 @@ bool name_synth(std::string_view name) {
 	where.track = deluge::project::TrackAddress{.output_id = std::to_underlying(ar::track(0))};
 	const bind::Target row{
 	    .kind = bind::Target::Kind::MODEL, .path = "name", .group = deluge::project::SettingGroupId::TRACK};
-	const bind::Ports& ports = deluge::gui::shell_host::host_ports();
+	const bind::Ports& ports = deluge::ports::host_ports();
 	return ports.writes != nullptr && ports.writes->write_text(row, where, name);
 }
 
 /// @brief The root and the current UI, by letter (`note_edit::ui_letter`: `s` the session, `i` the instrument clip
 ///        view, `m` the guest).
 std::string roots() {
-	return std::format("root {} ui {}", deluge::ui::test::note_edit::ui_letter(getRootUI()),
-	                   deluge::ui::test::note_edit::ui_letter(getCurrentUI()));
+	return std::format("root {} ui {}", deluge::ui::test::note_edit::ui_letter(deluge::app::ui_host().root_host()),
+	                   deluge::ui::test::note_edit::ui_letter(deluge::app::ui_host().current_host()));
 }
 
 /// @brief The arranger opened on the arranged song, @p prepare run on it first, and its first frame read.
-void enter_arranger(ar::ShimSide& live, void (*prepare)() = nullptr) {
+void enter_arranger(ar::AppSide& live, void (*prepare)() = nullptr) {
 	live.prepare = prepare;
 	live.enter();
-	(void)live.frame(diff::kFirstFrameMs);
+	(void)live.frame(script::kFirstFrameMs);
 }
 
 } // namespace
@@ -115,34 +115,34 @@ void enter_arranger(ar::ShimSide& live, void (*prepare)() = nullptr) {
 describe arranger_root_views("scenes/arranger the arranger's audition and root switches through the host, by id", $ {
 	it("sounds the kit's SNAR row, not its selected drum, and ends it", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		enter_arranger(live, kit_with_snare);
 		expect(kit_auditions()).to_equal(std::string{"SNAR off, selected off"});
-		deluge::gui::shell_host::track_audition().begin_audition(ar::track(1));
+		deluge::ports::track_audition().begin_audition(ar::track(1));
 		expect(kit_auditions()).to_equal(std::string{"SNAR on, selected off"});
-		deluge::gui::shell_host::track_audition().end_audition(ar::track(1));
+		deluge::ports::track_audition().end_audition(ar::track(1));
 		expect(kit_auditions()).to_equal(std::string{"SNAR off, selected off"});
 	});
 
 	it("sounds nothing while the song plays", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		live.playing = true;
 		enter_arranger(live, kit_with_snare);
-		deluge::gui::shell_host::track_audition().begin_audition(ar::track(1));
+		deluge::ports::track_audition().begin_audition(ar::track(1));
 		expect(kit_auditions()).to_equal(std::string{"SNAR off, selected off"});
 	});
 
 	it("opens the rename scene on the synth's name, its target the track", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		enter_arranger(live);
 		expect(std::format("named {}: {}", name_synth("LEAD"), currentSong->getOutputFromIndex(0)->name.c_str()))
 		    .to_equal(std::string{"named true: LEAD"});
-		deluge::gui::shell_host::root_views().open_track_name(ar::track(0));
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().open_track_name(ar::track(0));
+		deluge::ports::dispatchRootViewOpens();
 		namespace rename = deluge::ui::scenes::rename;
-		auto& stack = shellHostUI.shell().stack();
+		auto& stack = deluge::app::application().shell().stack();
 		const int32_t top = stack.has_input_scene() ? static_cast<int32_t>(stack.input_top().kind()) : -1;
 		expect(std::format("{}, top scene {}, target {}, text '{}'", roots(), top,
 		                   static_cast<int32_t>(rename::rename_scene().target_id()), rename::rename_scene().entered_text()))
@@ -153,21 +153,21 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("opens no rename on a CV track, which has no name to edit", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		enter_arranger(live);
-		deluge::gui::shell_host::root_views().open_track_name(ar::track(3));
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().open_track_name(ar::track(3));
+		deluge::ports::dispatchRootViewOpens();
 		expect(roots()).to_equal(std::string{"root a ui a"});
 	});
 
 	it("makes the session the root, holding the clip handed over at the pad pressed", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		enter_arranger(live);
 		const ClipAddress clip{.clip_id = std::to_underlying(ar::session_clip(2))};
 		const int32_t row = 2 - currentSong->persistentView.songViewYScroll;
-		deluge::gui::shell_host::root_views().to_session_holding(clip, 3, 5);
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().to_session_holding(clip, 3, 5);
+		deluge::ports::dispatchRootViewOpens();
 		const auto& held = deluge::ui::scenes::session::session_scene().held_clip();
 		const std::string holding =
 		    held ? std::format("clip {} at ({}, {}) on row {}, release acts {}", held->clip.clip_id, held->x, held->y,
@@ -180,13 +180,13 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 
 	it("makes the session the root with the clip view's zoom and scroll put back", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		enter_arranger(live);
 		auto& persistent = currentSong->persistentView;
 		persistent.xZoomForReturnToSongView = 48;
 		persistent.xScrollForReturnToSongView = 96;
-		deluge::gui::shell_host::root_views().to_session();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().to_session();
+		deluge::ports::dispatchRootViewOpens();
 		expect(std::format("{}, zoom {} scroll {}", roots(), persistent.xZoom[NAVIGATION_CLIP],
 		                   persistent.xScroll[NAVIGATION_CLIP]))
 		    .to_equal(std::string{"root s ui s, zoom 48 scroll 96"});
@@ -195,13 +195,13 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 	it("enters the synth's arrangement-only clip from its instance, the instrument clip view the root after the "
 	   "explode", _ {
 		ar::Rig rig;
-		ar::ShimSide live{rig};
+		ar::AppSide live{rig};
 		enter_arranger(live);
 		const deluge::model::InstanceView white = ar::instances(0)[1];
 		const ClipAddress clip{.clip_id = white.clip->id()};
-		deluge::gui::shell_host::root_views().into_clip(clip, 9, 0, white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
-		(void)live.frame(diff::kFirstFrameMs + 400);
+		deluge::ports::root_views().into_clip(clip, 9, 0, white.pos);
+		deluge::ports::dispatchRootViewOpens();
+		(void)live.frame(script::kFirstFrameMs + 400);
 		expect(std::format("{}, current c{} entered from {}", roots(), currentSong->getCurrentClip()->id(),
 		                   currentSong->persistentView.lastClipInstanceEnteredStartPos))
 		    .to_equal(std::format("root i ui i, current c{} entered from {}", clip.clip_id, 8 * ar::bar()));

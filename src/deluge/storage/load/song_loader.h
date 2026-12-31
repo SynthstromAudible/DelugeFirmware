@@ -143,15 +143,15 @@ public:
 	/// @brief The LOAD or Select button as the load in flight answers it: released while the swap waits on it, it arms
 	///        the swap.
 	///
-	/// A load takes every UI down for its whole length, so while uiStackEmpty() the button dispatcher sends those two
-	/// buttons here. A load started by holding LOAD in the browser waits on that release; so does a MIDI NEXT_SONG that
-	/// arrives with LOAD held.
+	/// A load takes every UI down for its whole length, so while `deluge::ports::view::between_songs()` the button
+	/// dispatcher sends those two buttons here. A load started by holding LOAD in the browser waits on that release; so
+	/// does a MIDI NEXT_SONG that arrives with LOAD held.
 	/// @param on Pressed, or released.
 	void loadButtonAction(bool on);
 
 	/// @brief The select encoder as the load in flight answers it: while the swap is armed, it sets how many more
 	///        times the playing song loops before the swap. Does nothing otherwise. Sent here by the encoder dispatcher
-	///        while uiStackEmpty(), for the reason loadButtonAction() is.
+	///        while `between_songs()`, for the reason loadButtonAction() is.
 	void armedSelectEncoderAction(int8_t offset);
 
 	/// @brief Load the song @p offset away from the current one in its folder, while a clock runs: the MIDI

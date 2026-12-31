@@ -3,8 +3,7 @@
 ///        undo step holds, and an output's last hold giving it today's fate (an edited instrument stays, anything else
 ///        is deleted with its records).
 
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
+#include "app/hosts.h"
 #include "model/action/action_logger.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
@@ -35,6 +34,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -87,8 +88,8 @@ std::vector<Output*> parked(const deluge::model::OutputPool& pool) {
 
 /// A view as the root UI for the example's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;

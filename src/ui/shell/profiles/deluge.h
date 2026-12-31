@@ -32,9 +32,13 @@ extern const std::span<const SurfaceRole> kDelugeOledRoles;
 /// Deluge OLED styles: display index → Style* (one 48-row style).
 extern const std::span<const widgets::core::Style* const> kDelugeOledStyles;
 
-/// The Deluge's frame period for frame-driven scenes (`ShellConfig::frame_ms`), in milliseconds: its graphics
-/// routine's re-arm (`UITimerManager::routine`'s `TimerName::GRAPHICS_ROUTINE` arm), about 66 Hz.
+/// The Deluge's frame period for frame-driven scenes (`ShellConfig::frame_ms`), in milliseconds: the period the "ui
+/// tick" job runs the graphics routine on (`app/entry.cpp`), about 66 Hz.
 inline constexpr uint32_t kGraphicsRoutineMs = 15;
+
+/// The Deluge's quadrature edges per detent click of its black encoders (`LoweringConfig::edges_per_detent`): one
+/// cycle of four.
+inline constexpr uint8_t kDelugeEdgesPerDetent = 4;
 
 /// The board profile for the Deluge: button matrix, LED map, encoders, styles, and shortcuts.
 /// @return The profile, viewing static storage.

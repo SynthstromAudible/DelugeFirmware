@@ -12,14 +12,6 @@ TextId message_string(base::notify::Message message) {
 	using base::notify::Message;
 	// Every code is named, so a code added without its text does not compile (-Werror=switch).
 	switch (message) {
-	case Message::UsbHubAttached:
-		return TextId::UsbHubAttached;
-	case Message::UsbDeviceDetached:
-		return TextId::UsbDeviceDetached;
-	case Message::UsbDeviceNotRecognized:
-		return TextId::UsbDeviceNotRecognized;
-	case Message::UsbDevicesMax:
-		return TextId::UsbDevicesMax;
 	case Message::HelloSysex:
 		return TextId::HelloSysex;
 	case Message::ClipNotEmpty:

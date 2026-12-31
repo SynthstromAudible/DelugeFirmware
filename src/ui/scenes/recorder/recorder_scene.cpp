@@ -175,10 +175,6 @@ bool RecorderScene::on_enter(const SceneId& id) {
 		close_visit(false);
 		return false;
 	}
-	// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
-	if (auto* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
-	}
 	// `beginRecording`'s `blinkLed(BACK)` and `blinkLed(RECORD, 255, 1)` (`AudioRecorder::opened`) on success.
 	blink_restart_ = setup_recording();
 	if (blink_restart_) {
@@ -438,7 +434,7 @@ void RecorderScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 void RecorderScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `opened()`'s LED tail, all seven of it. `LedId` values are `ButtonId` values by
 	// the contract in `ui/shell/profiles/deluge.h`, and legacy's own `IndicatorLED` values are the
-	// same button matrix coordinates (`hid/led/indicator_leds.h`), so each of these is the
+	// same button matrix coordinates (`origin/main:src/deluge/hid/led/indicator_leds.h`), so each of these is the
 	// same lamp.
 	//
 	// SYNTH and KIT are declared here and NOT left to `MenuScene` beneath, even though that scene also names them:

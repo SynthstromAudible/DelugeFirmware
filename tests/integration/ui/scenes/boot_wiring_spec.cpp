@@ -4,25 +4,28 @@
 ///
 /// Three settings the scene library and the guest's `Shell` cannot read for themselves, plus the
 /// three services the wiring installs. This is the spec level they
-/// can be checked at: the host suite (`tests/unit/deluge/gui/shell_host_ui_lifecycle_spec.cpp`) deliberately never
-/// builds the `deluge_ui_scenes` closure, so it can see that `ShellHostUI::opened()` *calls* the wiring
+/// can be checked at: the host suite (`tests/unit/app/guest/guest_lifecycle_spec.cpp`) deliberately never
+/// builds the `deluge_ui_scenes` closure, so it can see that `Guest::opened()` *calls* the wiring
 /// but not what the wiring installs; this executable links the real `deluge_ui_scenes` **and** the real
-/// `deluge_app`, so `FlashStorage`, `view` and `shellHostUI` are all the shipped
+/// `deluge_app`, so `FlashStorage`, `view` and `deluge::app::guest()` are all the shipped
 /// objects.
 ///
 /// @note **Every group restores what it changed.** These are process globals shared with every other
 ///       spec in this binary -- `shortcuts_spec.cpp`'s own `LegacyVersion1` guard exists for the
 ///       same reason -- so each example saves and puts back the setting it drives.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/ui.h"
 #include "modulation/params/param.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
+#include "ports/shell_action_dispatch.h"
+#include "ports/shell_guest_knobs.h"
 #include "project/device_settings.h"
+#include "support/held_gestures.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node_id.h"
@@ -35,16 +38,16 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
+#include "app/guest.h"
+#include "app/ui_host.h"
+#include "ports/shell_guest_services.h"
 
-#include "hid/display/screensaver.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
@@ -91,12 +94,12 @@ namespace {
 struct ScreensaverSettings {
 	ScreensaverMode mode = FlashStorage::screensaverMode;
 	uint8_t minutes = FlashStorage::screensaverTimeoutMinutes;
-	uint32_t idle_ms = shellHostUI.shell().screensaver_idle_ms();
+	uint32_t idle_ms = deluge::app::application().shell().screensaver_idle_ms();
 
 	~ScreensaverSettings() {
 		FlashStorage::screensaverMode = mode;
 		FlashStorage::screensaverTimeoutMinutes = minutes;
-		shellHostUI.shell().set_screensaver_idle_ms(idle_ms);
+		deluge::app::application().shell().set_screensaver_idle_ms(idle_ms);
 	}
 };
 
@@ -106,8 +109,8 @@ struct ScreensaverSettings {
 uint32_t idle_after(ScreensaverMode mode, uint8_t minutes) {
 	FlashStorage::screensaverMode = mode;
 	FlashStorage::screensaverTimeoutMinutes = minutes;
-	deluge::hid::display::Screensaver::settingsChanged();
-	return shellHostUI.shell().screensaver_idle_ms();
+	deluge::gui::ui::pushShellScreensaver();
+	return deluge::app::application().shell().screensaver_idle_ms();
 }
 
 } // namespace
@@ -118,9 +121,9 @@ describe boot_node_ids("scenes::assigned_node_ids at boot", $ {
 		// `menu::assign_node_ids` had no caller outside the specs until `assigned_node_ids` was
 		// added, and three features no-op on an unnumbered tree -- `MenuScene::save_state`,
 		// `restore_state` and the shortcut-pad jump (`ui/scenes/registry.h`). `deluge_boot` calls this
-		// explicitly; in this binary `shellHostUI`'s own construction has already called it through
-		// `scene_registry()`, which is exactly why the boot call is spelled out rather than left to
-		// static-initialisation order.
+		// explicitly; in this binary the UI host's construction (`deluge::app::ui_host()`) may already have
+		// called it through `scene_registry()`, which is exactly why the boot call is spelled out rather than left to
+		// the order things are first used in.
 		const uint16_t assigned = deluge::ui::scenes::assigned_node_ids();
 		expect(assigned).to_be_greater_than(0);
 
@@ -177,7 +180,7 @@ describe boot_screensaver("ShellConfig::screensaver_idle_ms follows the two sett
 		const ScreensaverSettings guard;
 
 		// `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes * 60000`
-		// (`hid/display/screensaver.cpp`'s `arm()` and its three OFF early-outs). Both settings
+		// (`origin/main:src/deluge/hid/display/screensaver.cpp`'s `arm()` and its three OFF early-outs). Both settings
 		// varied, and each varied while the other is held, so "always 0" and "always the minutes"
 		// both fail -- and so does an implementation that reads only one of the two.
 		expect(idle_after(ScreensaverMode::OFF, 5)).to_equal(uint32_t(0));
@@ -192,23 +195,23 @@ describe boot_screensaver("ShellConfig::screensaver_idle_ms follows the two sett
 	it("without the re-supply the shell keeps the number it was built with", _ {
 		const ScreensaverSettings guard;
 		// The failure this wiring exists to stop: `ShellConfig::screensaver_idle_ms` defaults to 0
-		// and `shellHostUI` is a static-init global that cannot read flash, so a settings change
+		// and the shell is built before flash is read, so a settings change
 		// that nobody pushes in leaves the ported screensaver switched off for ever. Writing the
 		// globals *without* calling the notifier must therefore change nothing.
 		(void)idle_after(ScreensaverMode::DELUGE, 3);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(180000));
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t(180000));
 
 		FlashStorage::screensaverTimeoutMinutes = 30;
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(180000));
-		deluge::hid::display::Screensaver::settingsChanged();
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(1800000));
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t(180000));
+		deluge::gui::ui::pushShellScreensaver();
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t(1800000));
 	});
 });
 
 describe boot_services("the three services, installed into the guest's own Shell", $ {
 	it("fills all three slots with three distinct real services, not the null one", _ {
 		deluge::gui::ui::wireShellGuestServices();
-		const deluge::ui::shell::Services& slots = shellHostUI.shell().services();
+		const deluge::ui::shell::Services& slots = deluge::app::application().shell().services();
 
 		expect(slots.mod_knobs).not_().to_be_null();
 		expect(slots.global_controls).not_().to_be_null();
@@ -228,14 +231,13 @@ describe boot_services("the three services, installed into the guest's own Shell
 		// so a `Shell::set_services` that leaked a new set per call would show up here.
 		const deluge::ui::shell::Service* knobs = slots.mod_knobs;
 		deluge::gui::ui::wireShellGuestServices();
-		expect(shellHostUI.shell().services().mod_knobs).to_equal(knobs);
+		expect(deluge::app::application().shell().services().mod_knobs).to_equal(knobs);
 	});
 
 	it("installs them on the one runtime shell, which the guest drives and every other host shares", _ {
 		deluge::gui::ui::wireShellGuestServices();
-		deluge::ui::shell::Shell& runtime_shell = deluge::gui::ui::shellRuntime().shell();
-		expect(&shellHostUI.shell()).to_equal(&runtime_shell);
-		expect(&shellHostUI.surfaces()).to_equal(&deluge::gui::ui::shellRuntime().surfaces());
+		deluge::ui::shell::Shell& runtime_shell = deluge::app::ui_host().shell();
+		expect(&deluge::app::application().shell()).to_equal(&runtime_shell);
 		expect(runtime_shell.services().mod_knobs).not_().to_equal(&deluge::ui::shell::null_service());
 	});
 
@@ -247,12 +249,12 @@ describe boot_services("the three services, installed into the guest's own Shell
 		// latent because `MenuScene::next_timer()` is `std::nullopt`; installing services is the
 		// obvious way to make it live, so it is asserted rather than assumed.
 		deluge::gui::ui::wireShellGuestServices();
-		const deluge::ui::shell::Services& slots = shellHostUI.shell().services();
+		const deluge::ui::shell::Services& slots = deluge::app::application().shell().services();
 		expect(slots.mod_knobs->next_timer().has_value()).to_be_false();
 		expect(slots.global_controls->next_timer().has_value()).to_be_false();
 		expect(slots.midi_learn->next_timer().has_value()).to_be_false();
 		// And the shell itself is not pinned to now: nothing here arms a deadline at all.
-		expect(shellHostUI.shell().next_wake().has_value()).to_be_false();
+		expect(deluge::app::application().shell().next_wake().has_value()).to_be_false();
 	});
 
 	it("seeds ModKnobs from View's own active mod controllable, so its LEDs are not blank", _ {
@@ -264,10 +266,10 @@ describe boot_services("the three services, installed into the guest's own Shell
 		// (`InstrumentClipMinder::focusRegained`); the port has no way to read it, and an
 		// unseeded `ModKnobs` reports `mode() == -1`, which makes its `leds()` declare all eight mod
 		// LEDs off and its indicators declare level 0 on both rings -- every tick the guest runs.
-		deluge::gui::shell_host::focus_knobs_on(f.clip);
+		deluge::ports::focus_knobs_on(f.clip);
 		deluge::gui::ui::wireShellGuestServices();
 
-		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
+		auto* knobs = static_cast<services::ModKnobs*>(deluge::app::application().shell().services().mod_knobs);
 		// The focus is the synth on its clip: the owner legacy's stack resolved, as addresses.
 		const auto* sound = std::get_if<deluge::ui::scenes::bind::SoundFocus>(&knobs->focus().owner);
 		expect(sound).not_().to_be_null();
@@ -282,16 +284,16 @@ describe boot_services("the three services, installed into the guest's own Shell
 		to_be_at_least(expect(knobs->mode()), 0);
 
 		// The global controls take the app's ports and the song's record.
-		const auto* const controls = static_cast<services::GlobalControls*>(shellHostUI.shell().services().global_controls);
-		expect(controls->ports()).to_equal(&deluge::gui::shell_host::host_ports());
+		const auto* const controls = static_cast<services::GlobalControls*>(deluge::app::application().shell().services().global_controls);
+		expect(controls->ports()).to_equal(&deluge::ports::host_ports());
 		expect(controls->model()).to_equal(static_cast<const deluge::project::Song*>(&f.song->project));
 
 		// Vary it: with no timeline counter, legacy's view points at nothing, and so does the focus.
-		deluge::gui::shell_host::focus_knobs_on(nullptr);
+		deluge::ports::focus_knobs_on(nullptr);
 		deluge::gui::ui::wireShellGuestServices();
 		expect(std::holds_alternative<std::monostate>(knobs->focus().owner)).to_be_true();
 
-		deluge::gui::shell_host::focus_knobs_on(nullptr);
+		deluge::ports::focus_knobs_on(nullptr);
 		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});
@@ -307,7 +309,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(left).to_be_greater_than(uint32_t(0));
 
 		deluge::gui::ui::wireShellGuestServices();
-		const deluge::gui::ui::ShellHostUI::CloseHook hook = deluge::gui::ui::ShellHostUI::closeHook();
+		const deluge::app::Guest::CloseHook hook = deluge::app::Guest::close_hook();
 		expect(hook).not_().to_be_null();
 		if (hook != nullptr) {
 			hook(5'000'800, true);
@@ -329,7 +331,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 
 		// Through the hook the wiring installs, as the guest's close runs it.
 		deluge::gui::ui::wireShellGuestServices();
-		const deluge::gui::ui::ShellHostUI::CloseHook hook = deluge::gui::ui::ShellHostUI::closeHook();
+		const deluge::app::Guest::CloseHook hook = deluge::app::Guest::close_hook();
 		expect(hook).not_().to_be_null();
 		if (hook != nullptr) {
 			hook(5'000'800, false); // 800 ms after the show; the stack is emptied
@@ -345,23 +347,23 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{0});
 	});
 
-	it("tells the guest's knobs whether the UI mode lets a mod button act, as View answers it", _ {
+	it("gives the guest's knobs the ports that answer whether the UI mode lets a mod button act, as View answers it", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
 		deluge::test::make_current(f.song);
-		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
-		const uint32_t saved_mode = currentUIMode;
-
-		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // a mode outside View's list
 		deluge::gui::ui::wireShellGuestServices();
-		expect(deluge::gui::shell_host::mod_button_ui_mode_in_range()).to_be_false();
-		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_false();
+		const auto* knobs = static_cast<services::ModKnobs*>(deluge::app::application().shell().services().mod_knobs);
+		const deluge::ui::scenes::bind::UiFacts* const ui = knobs->ports()->ui;
+		expect(ui).not_().to_be_null();
+		const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
 
-		currentUIMode = UI_MODE_NONE;
-		deluge::gui::ui::wireShellGuestServices();
-		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_true();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::SaveHeld}); // a gesture outside View's list
+		expect(ui->mod_buttons_in_range()).to_equal(false);
 
-		currentUIMode = saved_mode;
+		deluge::ui::scenes::spec::stage({});
+		expect(ui->mod_buttons_in_range()).to_equal(true);
+
+		deluge::ui::scenes::spec::stage(saved_mode);
 		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});
@@ -371,28 +373,28 @@ describe boot_services("the three services, installed into the guest's own Shell
 		Song* const saved_song = currentSong;
 		deluge::test::make_current(f.song);
 		f.song->persistentView.affectEntire = true;
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::ports::focus_knobs_on(f.song, false);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		deluge::gui::ui::wireShellGuestServices();
-		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
-		expect(&knobs->focus()).to_equal(&deluge::gui::shell_host::knob_focus());
+		auto* knobs = static_cast<services::ModKnobs*>(deluge::app::application().shell().services().mod_knobs);
+		expect(&knobs->focus()).to_equal(&deluge::ports::knob_focus());
 
 		knobs->mod_button_action(1, true);
 		knobs->mod_button_action(1, false);
-		expect(deluge::gui::shell_host::knob_mode()).to_equal(1);
+		expect(deluge::ports::knob_mode()).to_equal(1);
 		knobs->mod_button_action(0, true);
 		knobs->mod_button_action(0, false);
 		knobs->mod_button_action(0, true);
 		knobs->mod_button_action(0, false);
-		expect(deluge::gui::shell_host::knob_mode()).to_equal(0);
-		expect(deluge::gui::shell_host::knob_focus().vu_meter).to_be_true();
+		expect(deluge::ports::knob_mode()).to_equal(0);
+		expect(deluge::ports::knob_focus().vu_meter).to_be_true();
 
-		deluge::gui::shell_host::set_mod_region(96, 48);
+		deluge::ports::set_mod_region(96, 48);
 		expect(knobs->focus().region).to_equal(deluge::ui::controls::ModRegion{.pos = 96, .length = 48});
 
-		deluge::gui::shell_host::set_mod_region();
+		deluge::ports::set_mod_region();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});

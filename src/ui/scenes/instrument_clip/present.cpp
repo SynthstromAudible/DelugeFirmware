@@ -5,7 +5,7 @@
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
-#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
@@ -267,7 +267,8 @@ views::grid::ClipSidebar InstrumentClipScene::present_sidebar(const widgets::gri
 		}
 	}
 	// The drum creator's pad row lights as an audition does, but only in the creator's mode alone, as legacy tests
-	// `currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW`: X's press and an audition add their own modes
+	// `currentUIMode == UI_MODE_ADDING_DRUM_NOTEROW` (`origin/main:src/deluge/gui/ui/ui.h`): X's press and an audition
+	// add their own modes
 	const services::NoteEditSession* session_now = session();
 	if (state_.new_kit_row.has_value() && !state_.x_mode && (session_now == nullptr || !session_now->auditioning())
 	    && out.rows.has_value()) {

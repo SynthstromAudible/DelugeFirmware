@@ -67,7 +67,8 @@ public:
 	/// @param st    The menu state.
 	/// @param event The event; anything but LEARN is ignored.
 	/// @param ui    The input context: Shift and the held pads.
-	/// @param host_allows The host's `!currentUIMode` at the press, when it has a mode the shell does not see.
+	/// @param host_allows The host's `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) at the press, when it has
+	///                    a mode the shell does not see.
 	/// @return True when the release restarts the shared normal blink (`blinkLed(LEARN)`, `SoundEditor::buttonAction`).
 	bool observe(const MenuContext& ctx, const MenuState& st, const deluge::ui::shell::UiEvent& event,
 	             const deluge::ui::shell::UiContext& ui, std::optional<bool> host_allows = std::nullopt);

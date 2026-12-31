@@ -431,8 +431,8 @@ describe grid_columns("ui::widgets::grid columns", $ {
 	});
 
 	// -----------------------------------------------------------------------------------------
-	// Tick squares -- the colour half of PadLEDs::setTickSquares as it reaches a pixel:
-	// `flashColours` and `prepareColour`
+	// Tick squares -- the colour half of PadLEDs::setTickSquares (`origin/main:src/deluge/hid/led/pad_leds.h`) as it
+	// reaches a pixel: `flashColours` and `prepareColour`
 	// -----------------------------------------------------------------------------------------
 
 	it("overlays the playhead on the rows that have one, leaving the rest of the grid alone", _ {
@@ -552,8 +552,9 @@ describe grid_columns("ui::widgets::grid columns", $ {
 	});
 
 	it("flashes, with the cursor fast, each row's square that moved, red for a red row, and paints none", _ {
-		// `PadLEDs::setTickSquares`' FLASH_CURSOR_FAST arm (hid/led/pad_leds.cpp): `squares[y] != slowFlashSquares[y]`
-		// and not 255 flashes; the latch moves in every mode.
+		// `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`)' FLASH_CURSOR_FAST arm
+		// (hid/led/pad_leds.cpp): `squares[y] != slowFlashSquares[y]` and not 255 flashes; the latch moves in every
+		// mode.
 		uitest::GridRig r;
 		std::array<uint8_t, 3> last{3, kNoTickSquare, 9};
 		const TickSquare per_row[] = {

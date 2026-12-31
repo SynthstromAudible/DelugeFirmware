@@ -1,0 +1,31 @@
+#pragma once
+
+/// @file
+/// @brief The host's velocity editor ports: `VelocityFacts` (a row's squares as the note editor reads them),
+///        `VelocityEdits` (velocities set, scaled and ramped as `SetNoteVelocities` edits in the hold's `NOTE_EDIT`
+///        step) and `NoteHolds` (the knobs, the sound and the undo step around a held pad, and a row's audition).
+///
+/// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
+/// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
+
+import std.compat;
+
+namespace deluge::ui::scenes::bind {
+class NoteHolds;
+class VelocityEdits;
+class VelocityFacts;
+} // namespace deluge::ui::scenes::bind
+
+namespace deluge::ports {
+
+/// @brief The velocity editor's reads of a row's squares (`deluge/ports/velocity_edits.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::VelocityFacts& velocity_facts();
+
+/// @brief The velocity editor's sets, scales and ramps, in the hold's `NOTE_EDIT` step
+/// (`deluge/ports/velocity_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::VelocityEdits& velocity_edits();
+
+/// @brief The model and the sound around a clip screen's held pads (`deluge/ports/velocity_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteHolds& note_holds();
+
+} // namespace deluge::ports

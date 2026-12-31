@@ -136,6 +136,10 @@ public:
 	[[nodiscard]] virtual std::optional<ShortcutPad> selected_shortcut(const LaneOwner& owner) const = 0;
 	/// @brief The clip's (or the song's) last selected param, which the scene opens on.
 	[[nodiscard]] virtual std::optional<project::ParamTarget> selected(const LaneOwner& owner) const = 0;
+	/// @brief Whether the view's param editor is what it shows: the current clip's selected param, or on the
+	///        arrangement the song's, names a param. The model's answer, which a select or a clear writes before the
+	///        scene follows it, so the knobs and mod LEDs those writes set read the editor they lead to.
+	[[nodiscard]] virtual bool param_editor_selected() const = 0;
 	[[nodiscard]] virtual ParamLabel label(const project::ParamAddress& address) const = 0;
 	/// @brief The value text for one knob position, or for a range's two, through the param's descriptor mapping. A
 	///        MIDI owner's number is its display position.
@@ -147,8 +151,10 @@ public:
 	[[nodiscard]] virtual std::string cc_label(const LaneOwner& owner, uint8_t cc) const = 0;
 };
 
-/// @brief The gold knobs' indicators as `indicator_leds::setKnobIndicatorLevel` takes them: each a level 0-128 (the
-///        knob position offset by 64; a cable's depth folded about its middle), drawn centred for a bipolar param.
+/// @brief The gold knobs' indicators as
+///        `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`) takes them: each
+/// a level 0-128 (the knob position offset by 64; a cable's depth folded about its middle), drawn centred for a bipolar
+/// param.
 struct KnobIndicators {
 	std::array<uint8_t, 2> levels{}; ///< the left (lower) knob's, then the right (upper) knob's
 	bool bipolar = false;
@@ -226,13 +232,10 @@ public:
 	/// @brief Whether the song's VU meter is on, whatever the knobs show: the tracks' sidebar takes no press then.
 	///
 	/// main's automation `padAction` refuses an arrangement sidebar press on `View::displayVUMeter` alone, the setting,
-	/// before it looks at the pad. `ArrangementRows::vu_meter()` asks more, whether the meter is drawn (the knobs on
+	/// before it looks at the pad. `VuMeter::shows()` asks more, whether the meter is drawn (the knobs on
 	/// level and pan, or a clip's knobs already showing it), which is what the sidebar's colours follow; a press
 	/// refused under a meter the knobs hide is legacy's, kept.
 	[[nodiscard]] virtual bool vu_meter_on() const = 0;
-	/// @brief A track's row auditioned (@p held) or let go: the UI mode the arranger's audition holds, which the
-	///        buttons, the knobs and the session's launches read.
-	virtual void row_audition_changed(bool held) { (void)held; }
 	/// @brief Whether a row's audition is held, the view's own or the arranger's on a row with no track: the UI mode
 	///        `main`'s leaves and pads wait for.
 	[[nodiscard]] virtual bool row_audition_held() const = 0;

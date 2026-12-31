@@ -8,15 +8,15 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_instrument.h"
+#include "support/root_input.h"
 
 #include "project/param_address.h"
 #include "project/while_recording.h"
@@ -33,7 +33,7 @@
 
 #include <cstdint>
 
-#include "gui/ui/shell_host/played_automation.h"
+#include "ports/played_automation.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -70,7 +70,7 @@ bool knob_write(spec::SongFixture& fx, int32_t value) {
 
 /// @brief The show of what played automation moved, outside the automation editor, its levels unmoved.
 void display_automation_fires() {
-	deluge::gui::shell_host::played_automation().show(false);
+	deluge::ports::played_automation().show(false);
 }
 
 /// @brief The guest over the clip view on the sound menu, at @p node (a leaf's full screen, or a page).
@@ -79,13 +79,13 @@ bool open_sound_menu_at(spec::SongFixture& fx, const menu::Node& node) {
 		return false;
 	}
 	menu_scene().enter_submenu(node);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::tick();
 	return menu_scene().focused() == &node;
 }
 
 /// @brief Did something ask the guest's shell for an OLED frame since the last drain?
 bool shell_asked_for_a_frame() {
-	(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+	(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 	return deluge::base::notify::dirty()
 	    .drain(deluge::base::notify::DirtyConsumer::Shell)
 	    .has(deluge::base::notify::Dirty::Oled);
@@ -130,7 +130,7 @@ describe menu_value_follow("played automation's show under the menu scene", $ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(spec::open_note_mode_over_clip_view(fx, menu::MenuContext::Root::Settings)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		(void)deluge::base::notify::dirty().drain();
 		display_automation_fires();
 		expect(shell_asked_for_a_frame()).to_be_true();
@@ -142,7 +142,7 @@ describe menu_value_follow("played automation's show under the menu scene", $ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_sound_menu_at(fx, nodes::lpf_freq)).to_be_true();
-		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
+		deluge::ports::focus_knobs_on(fx.clip, false);
 		spec::forget_played_automation();
 		expect(knob_write(fx, 0)).to_be_true();
 		expect(spec::played_automation_arms_show()).to_be_true();

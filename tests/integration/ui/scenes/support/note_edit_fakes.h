@@ -487,7 +487,6 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back(std::format("hold_scale_button {}", clip.clip_id));
 		return done;
 	}
-	void release_scale_button() override { calls.push_back("release_scale_button"); }
 	bind::ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) override {
 		calls.push_back(std::format("root_from_row {} {}", clip.clip_id, y));
 		return scale_outcome.value_or(bind::ScaleOutcome{.ran = done});
@@ -613,7 +612,6 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	bind::ArrangementNavigation nav{};
 	std::array<std::optional<project::TrackId>, bind::kArrangementRowsOnScreen> rows{};
 	bool soloing = false;
-	bool vu = false;
 
 	[[nodiscard]] std::vector<bind::ArrangementTrack> tracks() const override { return track_list; }
 	[[nodiscard]] std::optional<bind::ArrangementTrackStatus> track_status(project::TrackId track) const override {
@@ -644,7 +642,6 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 		return rows;
 	}
 	[[nodiscard]] bool any_soloing() const override { return soloing; }
-	[[nodiscard]] bool vu_meter() const override { return vu; }
 	[[nodiscard]] bind::PadColour muted_tick_colour() const override { return {}; }
 };
 
@@ -843,10 +840,6 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 	bool randomizable = true;
 	void delete_row(project::NoteRowAddress row, uint8_t y) override {
 		calls.push_back(std::format("delete_row {} y={}", describe(project::RowAddress{row}), y));
-	}
-	void hold_mode(bind::KitRowMode mode, bool held) override {
-		calls.push_back(
-		    std::format("{} {}", mode == bind::KitRowMode::AddingRow ? "adding" : "dragging", held ? "on" : "off"));
 	}
 };
 

@@ -19,7 +19,6 @@
 #include "base/notify/message.h"
 #include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
-#include "hid/hid_sysex.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -503,7 +502,9 @@ void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::mi
 		break;
 
 	case SysEx::SysexCommands::HID:
-		HIDSysex::sysexReceived(from, payloadStart, payloadLength);
+		if (hid_handler_ != nullptr) {
+			hid_handler_(from, payloadStart, payloadLength);
+		}
 		break;
 
 	case SysEx::SysexCommands::Debug:

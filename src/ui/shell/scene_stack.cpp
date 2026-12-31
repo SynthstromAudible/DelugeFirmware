@@ -80,8 +80,8 @@ bool SceneStack::push(SceneId id) {
 	n_++;
 	if (!scene->on_enter(id)) {
 		// Snapshotted with the refused scene still installed, because that is what it held while
-		// `on_enter` ran. `openUI`'s rollback resumes `getCurrentUI()` unconditionally
-		// (`gui/ui/ui.cpp`) and is right to for legacy, where every UI on
+		// `on_enter` ran. `openUI`'s rollback resumes `getCurrentUI()` (`origin/main:src/deluge/gui/ui/ui.h`)
+		// unconditionally (`origin/main:src/deluge/gui/ui/ui.cpp`) and is right to for legacy, where every UI on
 		// `uiNavigationHierarchy` takes input; here a refused `input_transparent()` push covered
 		// nobody, so it hands nothing back.
 		Scene* const before = &input_top();
@@ -134,8 +134,7 @@ void SceneStack::pop(SceneKind to) {
 		scene->on_exit();
 	}
 	// The *input* top, not `stack_[n_ - 1]`: popping the top of `[A, screensaver, B]` leaves the
-	// screensaver as the raw top and `A` as the scene that actually takes input again, so `A` is what legacy's
-	// `closeUI` -> `focusRegained` (`gui/ui/ui.cpp`) corresponds to here.
+	// screensaver as the raw top and `A` as the scene that actually takes input again, so `A` is the one that resumes.
 	resume_new_input_top(before);
 }
 
@@ -201,6 +200,8 @@ bool SceneStack::replace_root(SceneId id) {
 	for (size_t i = n_; i > 0; i--) {
 		Scene* scene = stack_[i - 1];
 		const SceneId scene_id = ids_[i - 1];
+		// Off the stack before its exit, as `pop` takes it: what the exit asks of the stack sees only what stays.
+		n_ = i - 1;
 		stack_[i - 1] = nullptr;
 		ids_[i - 1] = SceneId{};
 		if (on_popup_layer(*scene)) {
@@ -302,10 +303,13 @@ bool SceneStack::replace_top(SceneId id) {
 
 	Scene* previous = stack_[at];
 	const SceneId previous_id = ids_[at];
-	previous->on_exit();
+	const bool itself = previous == scene;
+	if (!itself) {
+		previous->on_exit();
+	}
 	stack_[at] = scene;
 	ids_[at] = id;
-	if (!scene->on_enter(id)) {
+	if (!(itself ? scene->on_reenter(id) : scene->on_enter(id))) {
 		// Put the previous scene back and resume it -- **unconditionally**, which is the one arm
 		// that does not wait for the input top to change hands.
 		//
@@ -315,7 +319,7 @@ bool SceneStack::replace_top(SceneId id) {
 		// claim about the top at all. Suppressing it for an `input_transparent()` `previous` would
 		// leave a scene that had been told it left the stack with no notice that it is back.
 		// `changeUIAtLevel`'s own failure path does the same thing for the same reason
-		// (`gui/ui/ui.cpp`, `oldUI->focusRegained()` after restoring the hierarchy).
+		// (`origin/main:src/deluge/gui/ui/ui.cpp`, `oldUI->focusRegained()` after restoring the hierarchy).
 		stack_[at] = previous;
 		ids_[at] = previous_id;
 		previous->on_resume();

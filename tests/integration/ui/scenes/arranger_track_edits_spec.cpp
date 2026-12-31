@@ -4,15 +4,9 @@
 ///        which the base's arranger's own gestures (before its arms called the host) left too. On
 ///        `tests/fixtures/card-preset-load.card`.
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
@@ -29,6 +23,12 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_edits.h"
+#include "ports/arrangement_rows.h"
+#include "ports/knob_focus.h"
+#include "ports/session_root.h"
+#include "ports/track_edits.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
@@ -38,6 +38,7 @@
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "support/held_gestures.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -124,15 +125,15 @@ struct FourTracks {
 		}
 		f.song->setCurrentClip(f.clip);
 		f.song->persistentView.arrangementYScroll = 0;
-		nullifyUIs();
-		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
-		currentUIMode = UI_MODE_NONE;
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 	}
 	FourTracks(const FourTracks&) = delete;
 	FourTracks& operator=(const FourTracks&) = delete;
 	~FourTracks() {
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 	}
 
@@ -234,7 +235,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 	it("refuses a kit with a note becoming a synth, as the arranger does, and changes an empty synth to MIDI as an undo "
 	   "step, the older step kept", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		expect(with_an_undo_step(song)).to_equal(1);
 		deluge::ui::scenes::spec::PopupCapture refused_popups;
 		expect(refusal_of(tracks.change_track_type(song.track(2), TrackKind::SYNTH)))
@@ -250,7 +251,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 
 	it("refuses an audio track's type change, and a type change to audio", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		expect(refusal_of(tracks.change_track_type(song.track(1), TrackKind::AUDIO)))
 		    .to_equal(static_cast<int>(EditRefusal::CantConvertType));
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(3)))).to_equal(kDone);
@@ -261,13 +262,13 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 
 	it("steps a MIDI track's channel", _ {
 		FourTracks song;
-		deluge::gui::shell_host::track_edits().step_track_preset(song.track(1), 1);
+		deluge::ports::track_edits().step_track_preset(song.track(1), 1);
 		expect(song.order()).to_equal(std::string{kMidiStepped});
 	});
 
 	it("turns an empty synth into an audio track, and refuses a kit with a note or a track already audio", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(2)))).to_equal(static_cast<int>(EditRefusal::NotEmpty));
 		expect(refusal_of(tracks.convert_track_to_audio(song.track(3)))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kConverted});
@@ -290,7 +291,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		const uint32_t id = synth->id().value_or(0);
 		const std::string state = spec::track_state_digest(*song.f.song, id);
 		const int32_t index = song.f.song->live.clips.session_clips.getIndexForClip(clip);
-		expect(refusal_of(deluge::gui::shell_host::track_edits().convert_track_to_audio(song.track(3)))).to_equal(kDone);
+		expect(refusal_of(deluge::ports::track_edits().convert_track_to_audio(song.track(3)))).to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kConverted});
 		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
@@ -321,7 +322,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		}
 		expect(sampler->getOutputRecordingFrom()).to_equal(synth);
 		actionLogger.deleteAllLogs();
-		expect(refusal_of(deluge::gui::shell_host::track_edits().convert_track_to_audio(song.track(3)))).to_equal(kDone);
+		expect(refusal_of(deluge::ports::track_edits().convert_track_to_audio(song.track(3)))).to_equal(kDone);
 		Output* const converted = song.at(3);
 		expect(converted->type).to_equal(OutputType::AUDIO);
 		expect(sampler->getOutputRecordingFrom()).to_equal(converted);
@@ -336,7 +337,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 
 	it("keeps the row scroll and every track's row when a track in the lower half of the rows converts to audio", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		// The empty synth moved to the second place, on row 1 at the scroll of 0: below the shown rows' middle.
 		const TrackId synth = song.track(3);
 		expect(tracks.move_track(synth, -1)).to_equal(true);
@@ -349,23 +350,23 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 
 	it("moves a track up the song's order with +1 and down with -1, and not past either end", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		const TrackId first = song.track(0);
 		expect(tracks.move_track(first, -1)).to_equal(false);
 		expect(tracks.move_track(first, 1)).to_equal(true);
 		expect(song.order()).to_equal(std::string{kFirstMovedUp});
 		FourTracks again;
 		expect(again.f.song->persistentView.arrangementYScroll).to_equal(0);
-		expect(deluge::gui::shell_host::track_edits().move_track(again.track(2), -1)).to_equal(true);
+		expect(deluge::ports::track_edits().move_track(again.track(2), -1)).to_equal(true);
 		expect(again.order()).to_equal(std::string{kKitMovedDown});
-		expect(deluge::gui::shell_host::track_edits().move_track(again.track(3), 1)).to_equal(false);
+		expect(deluge::ports::track_edits().move_track(again.track(3), 1)).to_equal(false);
 		// The move is the song's order alone: the arrangement's scroll is the vertical encoder's.
 		expect(again.f.song->persistentView.arrangementYScroll).to_equal(0);
 	});
 
 	it("deletes a track with no clips in a step of its own, the older step kept, and refuses one with a session clip", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		expect(with_an_undo_step(song)).to_equal(1);
 		expect(refusal_of(tracks.delete_track(song.track(3))))
 		    .to_equal(static_cast<int>(EditRefusal::TrackHasSessionClips));
@@ -379,23 +380,23 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 
 	it("makes a synth at place 2 once its preset lands, and first and last as the arranger's empty rows do", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
 		expect(refusal_of(tracks.create_track(2))).to_equal(static_cast<int>(EditRefusal::Pending));
 		expect(song.order()).to_equal(std::string{kFour});
 		run_out();
 		expect(song.order()).to_equal(std::string{kNewAtTwo});
 		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		FourTracks last;
-		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(4)))
+		expect(refusal_of(deluge::ports::track_edits().create_track(4)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
 		run_out();
 		expect(last.order()).to_equal(std::string{kNewAtEnd});
 		FourTracks first;
-		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(0)))
+		expect(refusal_of(deluge::ports::track_edits().create_track(0)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
 		run_out();
 		expect(first.order()).to_equal(std::string{kNewAtStart});
-		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(7)))
+		expect(refusal_of(deluge::ports::track_edits().create_track(7)))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 	});
 
@@ -404,7 +405,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		FourTracks song;
 		uitest::present_outcomes(); // what the examples before left
 		deluge::ui::scenes::spec::PopupCapture popups;
-		deluge::gui::shell_host::complete_new_track(
+		deluge::ports::complete_new_track(
 		    deluge::storage::PresetRequest{.track_place = 2},
 		    deluge::storage::AcquireResult{.error = Error::FILE_CORRUPTED});
 		uitest::present_outcomes();
@@ -416,23 +417,23 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 	it("changes and steps a track scrolled off the arranger's screen", _ {
 		FourTracks song;
 		scroll_to(song, -kDisplayHeight);
-		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(3), TrackKind::MIDI_OUT)))
+		expect(refusal_of(deluge::ports::track_edits().change_track_type(song.track(3), TrackKind::MIDI_OUT)))
 		    .to_equal(kDone);
 		expect(song.order()).to_equal(std::string{kSynthToMidi});
 		FourTracks again;
 		scroll_to(again, -kDisplayHeight);
-		deluge::gui::shell_host::track_edits().step_track_preset(again.track(1), 1);
+		deluge::ports::track_edits().step_track_preset(again.track(1), 1);
 		expect(again.order()).to_equal(std::string{kMidiStepped});
 	});
 
 	it("points the knobs at the new type's or preset's clip, at nothing for a track with none, as main's type and "
 	   "preset keys do", _ {
 		FourTracks song;
-		bind::TrackEdits& tracks = deluge::gui::shell_host::track_edits();
-		const auto owner = [] { return static_cast<int>(deluge::gui::shell_host::knob_focus().owner.index()); };
+		bind::TrackEdits& tracks = deluge::ports::track_edits();
+		const auto owner = [] { return static_cast<int>(deluge::ports::knob_focus().owner.index()); };
 		constexpr int kNothing = 0; // std::monostate
 		const auto on_the_kit = [&song, &owner] {
-			deluge::gui::shell_host::focus_knobs_on(song.at(2)->getActiveClip());
+			deluge::ports::focus_knobs_on(song.at(2)->getActiveClip());
 			return owner();
 		};
 		// The MIDI track with no clip steps its channel: the knobs leave the kit for nothing.
@@ -442,23 +443,23 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		// The synth with a clip becomes MIDI: the knobs go to that clip, now the MIDI track's.
 		expect(on_the_kit()).not_().to_equal(kNothing);
 		expect(refusal_of(tracks.change_track_type(song.track(3), TrackKind::MIDI_OUT))).to_equal(kDone);
-		const auto* const midi = std::get_if<deluge::ui::controls::MidiFocus>(&deluge::gui::shell_host::knob_focus().owner);
+		const auto* const midi = std::get_if<deluge::ui::controls::MidiFocus>(&deluge::ports::knob_focus().owner);
 		expect(midi).not_().to_be_null("the knobs on the MIDI track");
 		if (midi != nullptr) {
 			expect(midi->clip.has_value()).to_be_true("on its clip");
 		}
 		// A step landing with another view the root leaves the knobs to that view.
-		setRootUILowLevel(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		const int kit_focus = on_the_kit();
 		tracks.step_track_preset(song.track(0), 1);
 		expect(owner()).to_equal(kit_focus);
-		setRootUILowLevel(&arrangerView);
-		deluge::gui::shell_host::release_knobs();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
+		deluge::ports::release_knobs();
 	});
 
 	it("refuses a type change to audio before it looks at the kit's notes", _ {
 		FourTracks song;
-		expect(refusal_of(deluge::gui::shell_host::track_edits().change_track_type(song.track(2), TrackKind::AUDIO)))
+		expect(refusal_of(deluge::ports::track_edits().change_track_type(song.track(2), TrackKind::AUDIO)))
 		    .to_equal(static_cast<int>(EditRefusal::CantConvertType));
 		expect(song.order()).to_equal(std::string{kFour});
 	});
@@ -466,15 +467,15 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 	it("refuses a move of more than one place, keeping the undo log", _ {
 		FourTracks song;
 		expect(with_an_undo_step(song)).to_equal(1);
-		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 2)).to_equal(false);
-		expect(deluge::gui::shell_host::track_edits().move_track(song.track(1), 0)).to_equal(false);
+		expect(deluge::ports::track_edits().move_track(song.track(0), 2)).to_equal(false);
+		expect(deluge::ports::track_edits().move_track(song.track(1), 0)).to_equal(false);
 		expect(song.order()).to_equal(std::string{kFour});
 		expect(ss::undo_steps()).to_equal(1);
 	});
 
 	it("puts a new track at its place when the preset lands, after a scroll in between", _ {
 		FourTracks song;
-		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(4)))
+		expect(refusal_of(deluge::ports::track_edits().create_track(4)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
 		scroll_to(song, 2);
 		run_out();
@@ -482,7 +483,7 @@ describe arranger_track_edits("scenes/arranger TrackEdits' track members over th
 		expect(step_types()).to_equal(std::vector{ActionType::TRACK_EDIT});
 		FourTracks first;
 		scroll_to(first, -1);
-		expect(refusal_of(deluge::gui::shell_host::track_edits().create_track(0)))
+		expect(refusal_of(deluge::ports::track_edits().create_track(0)))
 		    .to_equal(static_cast<int>(EditRefusal::Pending));
 		scroll_to(first, -3);
 		run_out();
@@ -497,26 +498,26 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 
 	it("creates a synth at a place once its preset lands, pressing nothing", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		const auto r = deluge::gui::shell_host::track_edits().create_track(6);
+		const auto r = deluge::ports::track_edits().create_track(6);
 		expect(refusal_of(r)).to_equal(static_cast<int>(EditRefusal::Pending));
 		ar::settle_loads();
 		expect(currentSong->getNumOutputs()).to_equal(7);
-		expect(static_cast<int>(deluge::gui::shell_host::arrangement_rows().tracks()[6].kind))
+		expect(static_cast<int>(deluge::ports::arrangement_rows().tracks()[6].kind))
 		    .to_equal(static_cast<int>(TrackKind::SYNTH));
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("moves a track up the song's order with +1, keeping the history: the move a step above the older one", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const auto kit = ar::track(1);
-		const auto made = deluge::gui::shell_host::arrangement_edits().add_instance(
+		const auto made = deluge::ports::arrangement_edits().add_instance(
 		    deluge::ui::scenes::bind::InstancePlace{.track = ar::track(0), .pos = 6 * ar::bar()}, ar::session_clip(0),
 		    ar::bar());
 		expect(made.has_value()).to_equal(true);
 		expect(ar::undo_depth()).to_equal(1);
 		const Action* const older = actionLogger.firstAction[BEFORE];
-		expect(deluge::gui::shell_host::track_edits().move_track(kit, 1)).to_equal(true);
+		expect(deluge::ports::track_edits().move_track(kit, 1)).to_equal(true);
 		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
 		expect(ar::undo_depth()).to_equal(2);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -525,23 +526,23 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		}
 		expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::TRACK_EDIT);
 		expect(actionLogger.firstAction[BEFORE]->nextAction).to_equal(older);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("breaks the history of a held track's move while the arrangement records, the track still moved", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const auto kit = ar::track(1);
 		const RecordingMode outer = playbackHandler.recording;
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
-		const bool moved = deluge::gui::shell_host::track_edits().move_track(kit, 1);
-		deluge::gui::shell_host::track_edits().end_track_moves(kit);
+		const bool moved = deluge::ports::track_edits().move_track(kit, 1);
+		deluge::ports::track_edits().end_track_moves(kit);
 		playbackHandler.recording = outer;
 		expect(moved).to_equal(true);
 		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
 		expect(ar::undo_depth()).to_equal(0);
 		expect(actionLogger.history_broken()).to_be_true();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 });
@@ -549,7 +550,7 @@ describe arranger_track_feed("scenes/arranger a track move through the song's ch
 	it("delivers a move's undo to the feed once, and its redo once", _ {
 		FourTracks song;
 		const OrderChanges& changes = order_changes_of(*song.f.song);
-		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 1)).to_equal(true);
+		expect(deluge::ports::track_edits().move_track(song.track(0), 1)).to_equal(true);
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(changes.restores).to_equal(1);
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
@@ -559,14 +560,14 @@ describe arranger_track_feed("scenes/arranger a track move through the song's ch
 	it("delivers a move to the feed once, as a write", _ {
 		FourTracks song;
 		const OrderChanges& changes = order_changes_of(*song.f.song);
-		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 1)).to_equal(true);
+		expect(deluge::ports::track_edits().move_track(song.track(0), 1)).to_equal(true);
 		expect(changes.writes).to_equal(1);
 	});
 
 	it("delivers a refused move nothing", _ {
 		FourTracks song;
 		const OrderChanges& changes = order_changes_of(*song.f.song);
-		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), -1)).to_equal(false);
+		expect(deluge::ports::track_edits().move_track(song.track(0), -1)).to_equal(false);
 		expect(changes.writes).to_equal(0);
 	});
 });

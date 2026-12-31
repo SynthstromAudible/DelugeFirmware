@@ -18,16 +18,20 @@
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
+#include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
@@ -54,9 +58,8 @@ class NoteEditSession;
 
 namespace deluge::ui::scenes::instrument_clip {
 
-/// @brief The scene's kind: the registry's entry for the instrument clip view.
-inline constexpr shell::SceneKind kInstrumentClipSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 18);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kInstrumentClipSceneKind = deluge::ui::scenes::root_kind::kInstrumentClip;
 
 inline constexpr uint8_t kMainColumns = 16;
 inline constexpr uint8_t kRows = 8;
@@ -77,13 +80,13 @@ struct GridCells {
 };
 
 /// @brief The instrument clip view.
-class InstrumentClipScene final : public shell::Scene {
+class InstrumentClipScene final : public RootScene {
 public:
 	/// @brief Show @p clip of @p model, at the song's stored scroll and zoom.
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief The song's scroll and zoom were put back (an undo's): the scene takes them.
-	void navigation_restored();
+	void navigation_restored() override;
 	/// @name The menu's note and note-row editors (`note_editors.cpp`)
 	/// @{
 	/// @brief SELECT with notes held: the note editor opened on them, the held notes left undeleted; "Select Note"
@@ -99,6 +102,8 @@ public:
 	void note_row_editor_closed();
 	/// @}
 	void set_ports(const bind::Ports* ports);
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	void set_controls(services::GlobalControls* controls) {
 		controls_ = controls;
@@ -121,17 +126,30 @@ public:
 	void finish_slides() { slides_.finish(); }
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kInstrumentClipSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	/// @return The quantize turn, the held horizontal encoder, SCALE held for its chord and a kit row dragged or
+	///        being added.
+	[[nodiscard]] shell::Gestures gestures() const override;
+	[[nodiscard]] RootFacts root_facts() const override;
+	void root_opening() override;
+	void root_focus_regained() override;
+	void root_frame() override;
+	bool root_pad_claimed(int32_t x, int32_t y, int32_t velocity) override;
+	bool root_button_claimed(shell::ButtonId b, bool on) override;
+	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
+	void root_knob_turned() override { gold_knob_turned(); }
+	[[nodiscard]] bool root_takes_tempo_turn() const override { return takes_tempo_turn(); }
 	/// @brief The main pads (a note placed while recording lands at the press) and the audition column (a note
 	///        sounds and records at the press).
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
+	/// @brief True: the view auditions its rows from the column a browser or marker editor over it leaves.
+	[[nodiscard]] bool takes_audition_column() const override { return true; }
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where the clip's `renderOLED` draws the output's
 	///        name afresh and sets its side scrollers up again: they start over, their pause timed from the render.
 	/// @param now_ms The render's time.
 	/// @return Whether the display changed: a label went back to its start, or the name or the clip's line is not
 	///         what was last drawn (a preset load renames the output without a frame of its own).
-	bool whole_screen_rendered(uint32_t now_ms);
+	bool whole_screen_rendered(uint32_t now_ms) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	/// @brief A transition's image of the clip, as the pads slide it: row 0 the clip's rows below the screen, rows 1
 	///        to 8 the screen, row 9 those above; in each the main columns, then the mute and audition columns.
@@ -361,7 +379,8 @@ private:
 	// navigation.cpp
 	/// @brief Legacy's `isNoUIModeActive`: none of the scene's holds, presses, auditions, slides or gestures.
 	[[nodiscard]] bool navigation_idle(const shell::UiContext& ctx) const;
-	/// @brief No mode of the view's but an audition's: `!currentUIMode || currentUIMode == UI_MODE_AUDITIONING`.
+	/// @brief No mode of the view's but an audition's:
+	///        `!currentUIMode || currentUIMode == UI_MODE_AUDITIONING` (`origin/main:src/deluge/gui/ui/ui.h`).
 	/// @param now_ms The clock a row collapse is measured against.
 	[[nodiscard]] bool idle_but_auditions(uint32_t now_ms) const;
 	/// @brief The timeline written to the song, and the slide from @p before_scroll and @p before_zoom asked for.
@@ -381,15 +400,18 @@ private:
 	void shift_x_press(project::ClipAddress clip, const shell::UiContext& ctx);
 	/// @brief The event taken by the scene's arms, before its mode is published.
 	shell::Result handle_input(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief LEARN and a gold knob's press: the knob's automation over the shown window copied, or with SHIFT pasted.
+	/// @return The press taken, or none: a release or a push without LEARN, which the knobs take.
+	std::optional<shell::Result> learn_knob_push(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief A button or encoder button, by the scene's arms.
 	shell::Result button_input(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief A pad, by the scene's arms.
 	shell::Result pad_input(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief An encoder turn, by the scene's arms.
 	shell::Result encoder_input(const shell::UiEvent& event, const shell::UiContext& ctx);
-	/// @brief The scene's mode as the services after it read it: learn refused and the view's mode held while a pad
-	///        or one of the scene's holds is down.
-	void publish_mode(const shell::UiContext& ctx) const;
+	/// @brief The scene's mode as the services after it read it, at the event's clock: learn refused and the view's
+	///        mode held while a pad or one of the scene's holds is down.
+	void publish_mode(const shell::UiContext& ctx);
 	/// @brief SESSION, CLIP, KEYBOARD and SELECT's menu editors, then the clip screens' own arms.
 	/// @return Whether one took the button.
 	bool mode_button(shell::ButtonId b, bool on, const shell::UiContext& ctx);
@@ -434,6 +456,8 @@ private:
 		return ports_ != nullptr ? ports_->note_session : nullptr;
 	}
 
+	/// @return The host's half of the view's steps, none before the ports are set.
+	[[nodiscard]] bind::InstrumentClipRoot* host() const;
 	const bind::Ports* ports_ = nullptr;
 	const project::Song* model_ = nullptr;
 	std::optional<project::ClipAddress> clip_;
@@ -447,6 +471,8 @@ private:
 	services::ClipControls clip_controls_;
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;
+	/// The view's mode as its last event left it (`publish_mode`), which `root_facts` answers.
+	RootMode mode_{RootMode::None};
 	/// The clip's tick square as of the last draw, `widgets::grid::kNoTickSquare` for none.
 	uint8_t tick_square_ = widgets::grid::kNoTickSquare;
 	/// ms: the last tick's or event's clock, which `next_timer` measures from and a blink starts from.

@@ -4,9 +4,9 @@
 /// @brief Played automation's notice as the shell's knobs take it, for the specs that ask whether a change arms the
 ///        show of what it moved.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_runtime.h"
+#include "ports/shell_guest_knobs.h"
 #include "project/param_notices.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -27,7 +27,7 @@ inline bool played_automation_arms_show() {
 	base::notify::DirtySet played;
 	played.raise(base::notify::Dirty::PlayedAutomation);
 	knobs.on_model_changed(played);
-	const uint32_t now = gui::ui::shellRuntime().nowMs();
+	const uint32_t now = deluge::app::ui_host().now_ms();
 	knobs.tick(now, 0);
 	const bool armed = knobs.automation_display_pending();
 	knobs.tick(now + 25, 25);

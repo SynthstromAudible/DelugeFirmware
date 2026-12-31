@@ -1,11 +1,8 @@
 // The changes the render makes to a recording take, on the channel: noted in a fixed table, then recorded by id into
 // the take's RECORD step where no gesture holds one, as exact inverses; a note that waits for its row is made then.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -45,6 +42,9 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "ports/session_root.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/played_row.h"
 #include "processing/sound/sound_drum.h"
@@ -52,6 +52,7 @@
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
+#include "support/menu_over_root_up.h"
 #include "util/render_model_writes.h"
 
 #include "project/lane_write_scope.h"
@@ -74,6 +75,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -152,13 +155,6 @@ void finish_take(AudioClip& clip, const char* path, uint64_t start, uint64_t end
 	clip.sampleHolder.endPos = end;
 	deluge::channel::note_audio_take_finished(clip, pre_margin, record);
 }
-
-/// A menu over the root view: an undo step a gesture asks for under it is refused.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
 
 /// The render's extend of @p clip's take to @p length, as its loop end makes it: the render's own length, and the
 /// extend noted for the drain.
@@ -387,7 +383,7 @@ RowNotes ended_pingpong_take(bool ahead) {
 
 void fresh(const Song& song) {
 	deluge::channel::forget_recording_changes_of(song);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 
@@ -1177,8 +1173,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 	it("records a take's change with a menu up: a recording is no menu's edit", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
-		MenuStub menu;
-		expect(openUI(&menu)).to_be_true();
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		render_extend(*f.clip, f.clip->loopLength() * 2);
 		deluge::channel::record_recording_changes(*f.song);

@@ -3,9 +3,9 @@
 ///        its mailboxes in, that `owned_input` predicts exactly what the render claims, and that a new visit starts
 ///        from defaults.
 
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
@@ -191,7 +191,6 @@ describe menu_contract_drain("scenes::MenuScene::after_render -- the drain order
 		                             Band::PendingAction, Band::Repaint,     Band::PendingScene};
 		const std::span<const Band> got = menu_scene().drain_trace();
 		expect(std::vector<Band>(got.begin(), got.end())).to_equal(want);
-		(void)menu_scene().take_action(); // the drained request is not left for a later group to perform
 	});
 });
 
@@ -480,7 +479,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 		r.shell.tick(0);
 		const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 		const MenuContext ctx = r.menu_context();
-		deluge::ui::scenes::bind::LearnSink* const learns = deluge::gui::shell_host::host_ports().learn;
+		deluge::ui::scenes::bind::LearnSink* const learns = deluge::ports::host_ports().learn;
 		expect(target.has_value()).to_be_true();
 		expect(learns).not_().to_be_null();
 		if (!target || learns == nullptr) {
@@ -523,7 +522,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 			r.shell.tick(0);
 			const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 			const MenuContext ctx = r.menu_context();
-			deluge::ui::scenes::bind::LearnSink* const learns = deluge::gui::shell_host::host_ports().learn;
+			deluge::ui::scenes::bind::LearnSink* const learns = deluge::ports::host_ports().learn;
 			expect(target.has_value()).to_be_true();
 			expect(learns).not_().to_be_null();
 			if (!target || learns == nullptr) {

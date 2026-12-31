@@ -9,12 +9,12 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/cables.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
+#include "ports/menu_view_of.h"
 #include "project/arp_record.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"

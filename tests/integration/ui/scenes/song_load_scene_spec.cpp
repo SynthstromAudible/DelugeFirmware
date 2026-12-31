@@ -11,7 +11,7 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 
-#include "gui/ui/shell_host/lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -29,7 +29,6 @@
 #include "ui/shell/shell.h"
 
 #include "fakes.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -70,7 +69,7 @@ struct Opened {
 	explicit Opened(deluge::ui::scenes::bind::Favourites* favourites = nullptr) {
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.favourites = favourites;
-		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::ports::lister();
 		ctx.ports.song_load = &load;
 		ctx.ports.song_preview = &preview;
 		ctx.ports.song_save = &song;
@@ -204,6 +203,19 @@ describe song_load_scene("the song browser", $ {
 		expect(o.load.cancels).to_equal(1);
 		o.run(20);
 		expect(static_cast<int>(sl::song_load_scene().state())).to_equal(static_cast<int>(sl::SongLoadScene::State::Browsing));
+	});
+
+	it("puts BACK and LOAD out while the song stages", _ {
+		Opened o;
+		o.press(ButtonId::SelectEnc);
+		// A whole blink period or more, so a blink would show lit at some tick.
+		bool lit = false;
+		for (int i = 0; i < 60; i++) {
+			o.run(10);
+			lit = lit || o.fake.leds().desired_on[static_cast<size_t>(ButtonId::Back)];
+			lit = lit || o.fake.leds().desired_on[static_cast<size_t>(ButtonId::Load)];
+		}
+		expect(lit).to_be_false();
 	});
 
 	it("waits once the loader has begun: the load takes the UIs down", _ {

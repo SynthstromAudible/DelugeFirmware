@@ -109,9 +109,9 @@ describe shell_surfaces("shell::SurfaceSet", $ {
 	});
 	// `IndicatorId`'s *values* are the `which` index `SurfaceSet::set_indicator` takes, and `BoardSurfaceSet` passes
 	// that index straight to `deluge_control_set_indicator`, where it is legacy's `whichKnob` -- the mod encoder
-	// number. Mod encoder 0 is `mod0`, the LOWER gold encoder (src/deluge/hid/encoders.h's mod0/mod1, via
+	// number. Mod encoder 0 is `mod0`, the LOWER gold encoder (`origin/main:src/deluge/hid/encoders.h`'s mod0/mod1, via
 	// `View::setKnobIndicatorLevels` in `origin/main:src/deluge/gui/views/view.cpp` -> `actuallySetKnobIndicatorLevel` in
-	// `hid/led/indicator_leds.cpp`). So `Lower` must be 0. Numbered the other way, every knob indicator the shell
+	// `origin/main:src/deluge/hid/led/indicator_leds.cpp`). So `Lower` must be 0. Numbered the other way, every knob indicator the shell
 	// drives would land on the wrong knob on real hardware -- a swap no other spec here would notice, because both
 	// indices are in range and both accept the same data.
 	it("numbers IndicatorId to match the boundary's whichKnob: Lower is 0", _ {

@@ -5,11 +5,11 @@
 ///        card, the per-example reset of the process's listing globals, a `Shell` over the scene with a dispatcher
 ///        that parks the listing op, and one side's answer (the navigation numbers, the text and the panel).
 
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/lister.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "ports/host_ports.h"
+#include "ports/lister.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -26,10 +26,8 @@
 #include "ui/widgets/grid/keyboard.h"
 
 #include "base/notify/dirty_set.h"
-#include "hid/display/display.h"
 #include "model/sample/last_file_path_loaded.h"
 
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with every local named `it` in the project headers this
@@ -79,7 +77,7 @@ struct Deferred final : deluge::ui::scenes::bind::Lister {
 	static void reset() { lister().drop(); }
 
 	void request(const deluge::ui::scenes::bind::ListingSpec& spec) override {
-		deluge::gui::shell_host::lister().request(spec);
+		deluge::ports::lister().request(spec);
 		out_ = true;
 		held_ = true;
 	}
@@ -87,20 +85,18 @@ struct Deferred final : deluge::ui::scenes::bind::Lister {
 		if (out_ && held_) {
 			return deluge::ui::scenes::bind::ListerPoll::Waiting;
 		}
-		const deluge::ui::scenes::bind::ListerPoll p = deluge::gui::shell_host::lister().poll();
+		const deluge::ui::scenes::bind::ListerPoll p = deluge::ports::lister().poll();
 		if (p != deluge::ui::scenes::bind::ListerPoll::Waiting) {
 			out_ = false;
 		}
 		return p;
 	}
-	[[nodiscard]] deluge::ui::scenes::bind::FolderListing take() override {
-		return deluge::gui::shell_host::lister().take();
-	}
+	[[nodiscard]] deluge::ui::scenes::bind::FolderListing take() override { return deluge::ports::lister().take(); }
 	[[nodiscard]] deluge::ui::scenes::bind::ListingOutcome outcome() const override {
-		return deluge::gui::shell_host::lister().outcome();
+		return deluge::ports::lister().outcome();
 	}
 	void drop() override {
-		deluge::gui::shell_host::lister().drop();
+		deluge::ports::lister().drop();
 		out_ = false;
 		held_ = false;
 	}
@@ -120,18 +116,13 @@ private:
 /// that drives a listing does not fail, it segfaults (`support/card_access.h`).
 struct CleanBrowser {
 	QuietAudio quiet;
-	deluge::hid::Display* saved_display;
 	/// The host installed before the example, which `reset` replaces with the recording one.
 	deluge::ui::scenes::browser::BrowserHost* saved_host;
 
-	CleanBrowser() : saved_display(display), saved_host(browser_scene().installed_host()) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-		reset();
-	}
+	CleanBrowser() : saved_host(browser_scene().installed_host()) { reset(); }
 	~CleanBrowser() {
 		reset();
 		browser_scene().set_host(saved_host);
-		display = saved_display;
 	}
 	static void reset() {
 		// The scene's requests go to the recording host; an example reads them there and answers by hand.
@@ -150,7 +141,7 @@ struct CleanBrowser {
 		// Drop whatever ports the last example opened the scene with -- a fake on its stack among them -- for the
 		// host's, which live as long as the program.
 		MenuContext host{};
-		host.ports = deluge::gui::shell_host::host_ports();
+		host.ports = deluge::ports::host_ports();
 		browser_scene().open(host);
 	}
 	CleanBrowser(const CleanBrowser&) = delete;
@@ -244,7 +235,7 @@ struct Rig {
 	void open(const MenuContext& ctx, BrowserId id) {
 		MenuContext held = ctx;
 		// The host's lister is held so an example decides when it lands; a spec's own fake is its to drive.
-		if (held.ports.lister == nullptr || held.ports.lister == &deluge::gui::shell_host::lister()) {
+		if (held.ports.lister == nullptr || held.ports.lister == &deluge::ports::lister()) {
 			held.ports.lister = &Deferred::lister();
 		}
 		browser_scene().open(held);

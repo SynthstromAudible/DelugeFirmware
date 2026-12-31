@@ -3,7 +3,6 @@
 // can hold note tails. The kit clip's own arp is left alone.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
@@ -16,6 +15,7 @@
 #include "model/topology/track_plays.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"

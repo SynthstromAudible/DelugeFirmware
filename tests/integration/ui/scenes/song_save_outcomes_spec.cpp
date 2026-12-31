@@ -3,7 +3,7 @@
 ///        scenarios' to drive), and the outcomes the saver raises for it.
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/song_browser_ports.h"
+#include "ports/song_browser_ports.h"
 #include "storage/load/song_browser_seams.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -42,8 +42,8 @@ std::string shown_for(seams::SongSaveAnswer answer) {
 	SaverSeam seam;
 	g_answer = answer;
 	PopupCapture capture;
-	(void)deluge::gui::shell_host::song_save().save({.dir = "SONGS", .name = "PINSAVE"});
-	(void)deluge::gui::shell_host::song_save().take_outcome();
+	(void)deluge::ports::song_save().save({.dir = "SONGS", .name = "PINSAVE"});
+	(void)deluge::ports::song_save().take_outcome();
 	uitest::present_outcomes();
 	return capture.seen_text();
 }
@@ -64,8 +64,8 @@ describe song_save_outcomes("what a song save shows", $ {
 		SaverSeam seam;
 		g_answer = seams::SongSaveAnswer::Failed;
 		uitest::OutcomeCapture outcomes;
-		(void)deluge::gui::shell_host::song_save().save({.dir = "SONGS", .name = "OUTSAVE"});
-		(void)deluge::gui::shell_host::song_save().take_outcome();
+		(void)deluge::ports::song_save().save({.dir = "SONGS", .name = "OUTSAVE"});
+		(void)deluge::ports::song_save().take_outcome();
 		using deluge::base::notify::OutcomeKind;
 		expect(outcomes.kinds()).to_equal(std::vector{OutcomeKind::SaveBegan, OutcomeKind::SaveEnded});
 		const auto& ended = std::get<deluge::base::notify::DocumentOutcome>(outcomes.seen().back().payload);

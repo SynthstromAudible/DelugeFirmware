@@ -76,8 +76,6 @@ public:
 	bool is_grid_overlay() const override { return true; }
 	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::All; }
 	bool occludes_grid() const override { return false; }
-	/// `LoadSongUI` is a plain `UI`: the playhead stops under the browser.
-	bool stops_root_animation() const override { return true; }
 	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
 	/// it did while main's listing blocked.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }

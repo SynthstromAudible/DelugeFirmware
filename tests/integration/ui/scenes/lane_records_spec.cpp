@@ -1,13 +1,8 @@
 // A clip-wide edit's lanes through undo and redo: each lane it changed comes back node for node and in its clip value,
 // a run of the edit merged into one step comes back as one, and a lane changed behind the record refuses the undo,
 // left as it is.
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -54,6 +49,9 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/arrangement_edits.h"
+#include "ports/automation_edits.h"
+#include "ports/host_ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
@@ -97,6 +95,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -193,8 +193,8 @@ Error shift_clip(spec::SongFixture& f, int32_t amount) {
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
@@ -578,7 +578,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		const LaneSeen before = seen(*f.song, lanes[0]);
-		deluge::gui::shell_host::automation_edits().shift(lanes[0], 5);
+		deluge::ports::automation_edits().shift(lanes[0], 5);
 		const LaneSeen after = seen(*f.song, lanes[0]);
 		expect(after).not_().to_equal(before);
 		expect(undo()).to_equal(true);
@@ -1203,7 +1203,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*f.song, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*f.song, volume);
-		deluge::gui::shell_host::automation_edits().clear_all(
+		deluge::ports::automation_edits().clear_all(
 		    deluge::ui::scenes::bind::LaneOwner{.owner = project::OwnerId::song()});
 		const LaneSeen after = seen(*f.song, volume);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
@@ -1218,14 +1218,14 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 
 	it("restores the arrangement's instances and the song's lanes on undo of its clear", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const bool saved = FlashStorage::automationClear;
 		FlashStorage::automationClear = false;
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*currentSong, volume);
 		const std::size_t instances = ar::instances(0).size();
-		deluge::gui::shell_host::arrangement_edits().clear_arrangement();
+		deluge::ports::arrangement_edits().clear_arrangement();
 		const LaneSeen after = seen(*currentSong, volume);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
 		expect(ar::instances(0).size()).to_equal(std::size_t{0});
@@ -1390,7 +1390,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 	});
 	it("undoes an arrangement record's trim of the song's lanes after the take records over them", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*currentSong, volume);
@@ -1525,7 +1525,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		const LaneSeen mpe = mpe_seen(f, 60);
 		const int16_t colour = f.clip->colourOffset();
-		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = f.clip->id()}, 2)).to_be_true();
+		expect(deluge::ports::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = f.clip->id()}, 2)).to_be_true();
 		expect(move_notes(f, {{.from = 60, .pos = 0, .to = 62}, {.from = 64, .pos = 24, .to = 66}})).to_equal(Error::NONE);
 		expect(notes_on(f, 62)).to_equal(1UZ);
 		expect(undo()).to_equal(true);

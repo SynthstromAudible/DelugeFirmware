@@ -60,8 +60,6 @@ public:
 	virtual ~ClipScreen() = default;
 	/// @brief Which of SAVE and LOAD is held.
 	[[nodiscard]] virtual SaveLoadHold hold() const = 0;
-	/// @brief The held SAVE or LOAD has been used: it no longer waits, its LED off.
-	virtual void end_hold() = 0;
 	/// @brief SAVE + the button of the clip's own kind: the preset save browser.
 	virtual bool open_preset_save() = 0;
 	/// @brief SAVE + X: the pattern save browser.

@@ -62,8 +62,8 @@ struct FolderImportRequest {
 /// card. Sorting, the corrections' arithmetic and every model change happen on this tier; the finishes are the
 /// importers' own bodies.
 ///
-/// request() closes UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES with the "Working" animation; the import releases it, if
-/// it is still that mode, when it ends. A file whose load fails, finds nothing or stops moving aborts the import: every
+/// request() closes the load gate with the "Working" animation; the import opens it, if it still holds it, when it
+/// ends. A file whose load fails, finds nothing or stops moving aborts the import: every
 /// sample loaded so far loses its reason, the error is shown, and the completion is told. A cancel drops a detection in
 /// progress before it releases the samples.
 class FolderImport {

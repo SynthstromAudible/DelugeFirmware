@@ -34,27 +34,26 @@
 /// pass for a request path that stopped replying altogether, which is exactly the failure deferring a
 /// reply risks.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "scenarios/support/usb_midi_capture.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "libdeluge/file_directory.h"
 #include "libdeluge/file_io.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/browser_host.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/tier.h"
 #include "model/song/song.h"
+#include "ports/browser_host.h"
+#include "ports/host_ports.h"
+#include "ports/song_browsers.h"
 #include "storage/byte_channel.h"
 #include "storage/smsysex.h"
 #include "storage/storage_manager.h"
@@ -101,7 +100,7 @@ public:
 	/// Open the song save browser over the arranger, listing `dir`: a save browser lists the song's own folder, so the
 	/// song is pointed at `dir` first.
 	static bool openSaveBrowserOn(const char* dir) {
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		currentSong->project.metadata.dir_path = dir;
 		const bool opened = deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
 		deluge::harness::guestTick();
@@ -146,9 +145,7 @@ public:
 			if (at == target) {
 				return true;
 			}
-			shellHostUI.selectEncoderAction(
-			    static_cast<int8_t>(std::clamp<int32_t>(target - (at < 0 ? -1 : at), -63, 63)));
-			deluge::harness::guestTick();
+			deluge::harness::guestTurn(std::clamp<int32_t>(target - (at < 0 ? -1 : at), -63, 63));
 		}
 		return false;
 	}
@@ -157,9 +154,9 @@ public:
 	static bool openDeleteMenu() {
 		namespace cm = deluge::ui::scenes::context_menu;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports = deluge::gui::shell_host::host_ports();
+		ctx.ports = deluge::ports::host_ports();
 		cm::context_menu_scene().open(ctx);
-		(void)shellHostUI.shell().stack().push(
+		(void)deluge::harness::guestStack().push(
 		    deluge::ui::shell::SceneId{cm::kContextMenuSceneKind, std::to_underlying(cm::DescriptorId::DeleteFile)});
 		deluge::harness::guestTick();
 		return deleteMenuOpen();
@@ -357,7 +354,7 @@ struct DeleteCounts {
 };
 
 DeleteCounts deleteCountsNow() {
-	const deluge::gui::ui::FileDeleteTally tally = deluge::gui::ui::fileDeleteTally();
+	const deluge::ports::FileDeleteTally tally = deluge::ports::fileDeleteTally();
 	return {tally.removed, tally.missing, tally.failed, deluge::storage::bytes::channelServedOps()};
 }
 
@@ -658,14 +655,14 @@ void runTick() {
 	case Stage::DeleteRefuse:
 		// A step after the accept, the removal is still held: the delete is pending, and DELA still listed until the
 		// card answers.
-		g_sawPending = deluge::gui::ui::fileDeletePending();
+		g_sawPending = deluge::ports::fileDeletePending();
 		g_listedWhilePending = PathOperationsBrowserProbe::listed(kDeleteA);
 		g_wait = Wait{g_report, "the delete ending", kMaxDeleteTicks};
 		g_stage = Stage::DeleteWait;
 		break;
 
 	case Stage::DeleteWait:
-		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::ports::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		setChannelHold(0);
@@ -737,7 +734,7 @@ void runTick() {
 		break;
 
 	case Stage::AbsentWait:
-		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::ports::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		g_stage = Stage::AbsentCheck;
@@ -776,7 +773,7 @@ void runTick() {
 		break;
 
 	case Stage::StallWait:
-		if (g_wait.poll(!deluge::gui::ui::fileDeletePending()) == WaitState::Pending) {
+		if (g_wait.poll(!deluge::ports::fileDeletePending()) == WaitState::Pending) {
 			break;
 		}
 		setChannelHold(0);
@@ -785,7 +782,7 @@ void runTick() {
 
 	case Stage::StallCheck: {
 		const DeleteCounts d = deleteCountsSince(g_deleteBefore);
-		const bool pending = deluge::gui::ui::fileDeletePending();
+		const bool pending = deluge::ports::fileDeletePending();
 		const bool listed = PathOperationsBrowserProbe::listed(kDeleteC);
 		const bool open = PathOperationsBrowserProbe::deleteMenuOpen();
 		printf("PO-DELETE-STALL ticks=%d pending=%d removed=%d missing=%d failed=%d listed=%d open=%d holdMs=%u\n",

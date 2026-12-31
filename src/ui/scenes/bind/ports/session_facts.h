@@ -169,8 +169,9 @@ public:
 	[[nodiscard]] virtual bool arm_flash_on() const = 0;
 	/// @brief The song's current clip (`currentSong->getCurrentClip()`), which the grid's pulse follows, or none.
 	[[nodiscard]] virtual std::optional<project::ClipAddress> current_clip() const = 0;
-	/// @brief Whether the session view is the current UI (`getCurrentUI() == &sessionView`): the grid's pulse stops
-	///        under any other (`SessionView::gridCheckForPulseStop`).
+	/// @brief Whether the session view is the current UI
+	///        (`getCurrentUI() == &sessionView` (`origin/main:src/deluge/gui/ui/ui.h`)): the grid's pulse stops under
+	/// any other (`SessionView::gridCheckForPulseStop`).
 	[[nodiscard]] virtual bool frontmost() const = 0;
 };
 
