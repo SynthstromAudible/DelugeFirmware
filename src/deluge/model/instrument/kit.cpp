@@ -828,8 +828,10 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 			drumParamManager = soundDrum->clipless_params(); // the drum's own: no backup lookup on the render
 		}
 
+		auto* const rowStack =
+		    published ? modelStack->addKitSlot(noteRowIndex) : modelStack->addNoteRow(noteRowIndex, thisNoteRow);
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addNoteRow(noteRowIndex, thisNoteRow)->addOtherTwoThings(soundDrum, drumParamManager);
+		    rowStack->addOtherTwoThings(soundDrum, drumParamManager);
 
 		// According to our volume, we tell Drums to send less reverb
 		soundDrum->render(modelStackWithThreeMainThings, buffer, reverbBuffer, sideChainHitPending,
@@ -923,6 +925,12 @@ void playKitArpValues(ArpeggiatorBase& arp, const deluge::players::ParamReads& r
 	values.set(deluge::note_devices::arp::params::kSpreadOctave, kOff);
 	arp.play_by(values);
 }
+
+/// @return @p stack naming the kit row the arp's code @p code plays: its model row @p row where the tier walks the
+///         rows, else its slot alone, the render playing it as published.
+auto* kit_row_stack(auto& stack, int32_t code, NoteRow* row) {
+	return row != nullptr ? stack.addNoteRow(code, row) : stack.addKitSlot(code);
+}
 } // namespace
 
 void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
@@ -953,8 +961,8 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					drum->arpeggiator.invertReversedFromKitArp = false;
 					// Do row note off
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter
-					        ->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], arpRow->row)
+					    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0],
+						              arpRow->row)
 					        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
 					drum->noteOff(modelStackWithThreeMainThings);
 				}
@@ -968,7 +976,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					drum->arpeggiator.invertReversedFromKitArp = false;
 					// Do row note off
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], arpRow->row)
+					    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.noteCodeOffPostArp[0], arpRow->row)
 					        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
 					drum->noteOff(modelStackWithThreeMainThings);
 				}
@@ -982,8 +990,8 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
 					// Do row note on
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStackWithTimelineCounter
-					        ->addNoteRow(kitInstruction.arpNoteOn->noteCodeOnPostArp[0], arpRow->row)
+					    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.arpNoteOn->noteCodeOnPostArp[0],
+						              arpRow->row)
 					        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
 					drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
 					             kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn, 0, 0);
@@ -1369,7 +1377,8 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 				drum->arpeggiator.invertReversedFromKitArp = false;
 				// Do row note off
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-				    modelStackWithTimelineCounter->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], arpRow->row)
+				    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0],
+					              arpRow->row)
 				        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
 				drum->noteOff(modelStackWithThreeMainThings);
 			}
@@ -1383,7 +1392,7 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 				drum->arpeggiator.invertReversedFromKitArp = false;
 				// Do row note off
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-				    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], arpRow->row)
+				    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.noteCodeOffPostArp[0], arpRow->row)
 				        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
 				drum->noteOff(modelStackWithThreeMainThings);
 			}
@@ -1398,8 +1407,8 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 				drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
 				// Do row note on
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-				    modelStackWithTimelineCounter
-				        ->addNoteRow(kitInstruction.arpNoteOn->noteCodeOnPostArp[0], arpRow->row)
+				    kit_row_stack(*modelStackWithTimelineCounter, kitInstruction.arpNoteOn->noteCodeOnPostArp[0],
+					              arpRow->row)
 				        ->addOtherTwoThings(deluge::model::owner_of(*drum), arpRow->params);
 				drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
 				             kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn, 0, 0);
@@ -1416,7 +1425,7 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 	const auto tick_row = [&](int32_t code, Drum* drum, ParamManagerForTimeline& params, NoteRow* row) {
 		ArpReturnInstruction instruction;
 
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(code, row);
+		ModelStackWithNoteRow* modelStackWithNoteRow = kit_row_stack(*modelStackWithTimelineCounter, code, row);
 
 		int32_t currentPosThisRow = currentPos;
 		if (clipIsActive && row != nullptr && row->hasIndependentPlayPos()) {

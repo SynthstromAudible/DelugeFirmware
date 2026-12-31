@@ -516,6 +516,24 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
 	});
 
+	it("answers a kit row's own play only on a stack the render made for its slot", ${
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		const int32_t own = f.clip->loopLength() / 2;
+		f.clip->noteRows[0].setLoopLengthIfIndependent(own);
+		launched(f);
+		settled(f);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		deluge::memory::noteRenderBlock(true);
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const int32_t slot_length = stack->addKitSlot(0)->getLoopLength();
+		// The same memory as a stack of no row: the clip's, whatever stack it held before
+		const int32_t rowless_length = stack->addNoteRow(0, nullptr)->getLoopLength();
+		deluge::memory::noteRenderBlock(false);
+		expect(slot_length).to_equal(own);
+		expect(rowless_length).to_equal(f.clip->loopLength());
+	});
+
 	it("renders no sound drum whose row the taken table drops, its voice in release killed", ${
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);

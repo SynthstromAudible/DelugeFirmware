@@ -43,6 +43,8 @@ struct PlayedRow {
 	const project::DocNoteRow* record{};
 	/// The row's id in a model stack (ModelStackWithNoteRow::noteRowId): a kit row's index, a melodic row's y.
 	int32_t stack_id{};
+	/// Whether stack_id is a kit row's slot, the row played from its published record (its stack is addKitSlot()'s).
+	bool kit_slot{false};
 	/// Whether player is a scratch, which a pending note-on must not keep.
 	bool scratch{false};
 

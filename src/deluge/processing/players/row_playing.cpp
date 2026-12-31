@@ -72,7 +72,7 @@ namespace {
 /// @return @p clip_stack naming @p row as the render plays it: by its model row where the walk has one, else by its
 ///         stack id alone (its published place, or a kit row's slot).
 ModelStackWithNoteRow* row_stack_of(ModelStackWithTimelineCounter& clip_stack, const PlayedRow& row) {
-	return clip_stack.addNoteRow(row.stack_id, row.model);
+	return row.kit_slot ? clip_stack.addKitSlot(row.stack_id) : clip_stack.addNoteRow(row.stack_id, row.model);
 }
 } // namespace
 
@@ -118,7 +118,7 @@ bool ClipPlayer::seek_kit_params(ModelStackWithTimelineCounter& stack, uint32_t 
 		}
 		const model::LaneOwner owner =
 		    row.drum != nullptr ? model::owner_of(*row.drum) : model::owner_of(*clip_.output);
-		const PlayedRow played{.player = &row, .record = row.record, .stack_id = slot_of(row)};
+		const PlayedRow played{.player = &row, .record = row.record, .stack_id = slot_of(row), .kit_slot = true};
 		ModelStackWithThreeMainThings* rowStack = row_stack_of(stack, played)->addOtherTwoThings(owner, &manager);
 		manager.setPlayPos(pos, rowStack, rowStack->isCurrentlyPlayingReversed());
 	}
@@ -153,8 +153,10 @@ void ClipPlayer::for_each_row(Fn fn) {
 				player.missed_steps = true; // made since the table the render took: it plays from the next, sought
 				continue;
 			}
-			PlayedRow row{
-			    .player = &player, .record = player.record, .stack_id = kit ? slot_of(player) : player.record->y};
+			PlayedRow row{.player = &player,
+			              .record = player.record,
+			              .stack_id = kit ? slot_of(player) : player.record->y,
+			              .kit_slot = kit};
 			fn(row);
 		}
 		return;
@@ -1316,7 +1318,8 @@ void ClipPlayer::stop_dropped(::Song& song, RowPlayer& row) {
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, &song, &clip_);
-	PlayedRow played{.player = &row, .record = row.record, .stack_id = kit ? slot_of(row) : row.record->y};
+	PlayedRow played{
+	    .player = &row, .record = row.record, .stack_id = kit ? slot_of(row) : row.record->y, .kit_slot = kit};
 	stop_row(*row_stack_of(*clip_stack, played), played, true);
 }
 
