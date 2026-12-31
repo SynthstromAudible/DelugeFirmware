@@ -1,6 +1,8 @@
 #include "instruments/classic/audio/sources/sample/time_stretch_adjust.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <span>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -29,6 +31,8 @@ constexpr uint32_t kSineSmallFingerprint = 0x5b634410;
 constexpr uint32_t kDecaySmall4Fingerprint = 0x67b60de0;
 constexpr uint32_t kDecaySmall8Fingerprint = 0xfe5011a2;
 constexpr uint32_t kTimeStretchAdjustFingerprint = 0x35988bd8;
+// The manual time-stretch factors the sample source reads: amounts -48 to +48.
+constexpr uint32_t kManualStretchFingerprint = 0x0beafbd8;
 } // namespace
 
 static_assert(tables::kSineSmall[0] == 0 && tables::kSineSmall[64] == 32767); // a quarter turn is +1.0
@@ -42,6 +46,12 @@ describe dsp_tables("the DSP library's lookup tables", ${
 		expect(fingerprint(tables::kDecaySmall4)).to_equal(kDecaySmall4Fingerprint);
 		expect(fingerprint(tables::kDecaySmall8)).to_equal(kDecaySmall8Fingerprint);
 		expect(fingerprint(deluge::synth::kTimeStretchAdjust)).to_equal(kTimeStretchAdjustFingerprint);
+	});
+
+	it("hold the manual time-stretch factors the sample source was recorded with", _ {
+		const std::span<const int32_t> table{deluge::synth::kTimeStretchAdjust};
+		expect(fingerprint(table.first<97>())).to_equal(kManualStretchFingerprint);
+		expect(std::ranges::all_of(table.subspan<97>(), [](int32_t factor) { return factor == 0; })).to_be_true();
 	});
 
 	it("read sine through base's reader exactly as through kSineTable", _ {
