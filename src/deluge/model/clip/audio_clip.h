@@ -144,10 +144,8 @@ public:
 	                          // SampleRecorder itself will usually persist slightly longer
 	/// @brief Attack, which the record holds (`DocAudioClip::attack`).
 	///
-	/// A cold field, read only at note-on/per-render-block envelope setup (AudioOutput::resetEnvelope +
-	/// renderContent) and save, so the accessor reads the record directly rather than keeping a
-	/// derived cache.
-	/// @return The attack value held in the record.
+	/// Read at envelope setup (AudioOutput::resetEnvelope, renderContent) and at save.
+	/// @return On the render tier, the clip's view's (played_view()); elsewhere, the record's.
 	int32_t attack() const;
 	/// @brief Set the attack in the record.
 	/// @param value New attack value.
@@ -155,9 +153,8 @@ public:
 
 	/// @brief Voice priority, which the record holds (`DocAudioClip::voice_priority`).
 	///
-	/// A cold field, read only at voice-cull time (getCullImmunity) and save, so the accessor reads the record
-	/// directly rather than keeping a derived cache. Written by the menu via the priority.h by-value seam.
-	/// @return The voice priority held in the record.
+	/// Read at voice-cull time (getCullImmunity) and at save; written by the menu via the priority.h by-value seam.
+	/// @return On the render tier, the clip's view's (played_view()); elsewhere, the record's.
 	VoicePriority voicePriority() const;
 	/// @brief Set the voice priority in the record.
 	/// @param value New voice priority.

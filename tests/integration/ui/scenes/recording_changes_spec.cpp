@@ -30,6 +30,7 @@
 #include "model/note/ahead_repeat.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/setting_projection.h"
@@ -167,8 +168,10 @@ void render_extend(Clip& clip, int32_t length) {
 	deluge::memory::noteRenderBlock(false);
 }
 
-/// @return @p clip's loop length as the render reads it.
+/// @return @p clip's loop length as the render reads it, at the top of a block: the song's changes taken first, as
+///         the render takes them (its view of the clip with them).
 int32_t render_length(const Clip& clip) {
+	currentSong->live.rows.settle(*currentSong);
 	deluge::memory::noteRenderBlock(true);
 	const int32_t length = clip.loopLength();
 	deluge::memory::noteRenderBlock(false);
@@ -331,6 +334,8 @@ void render_loop_end(spec::SongFixture& f, InstrumentClip& take) {
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &take);
 	take.lastProcessedPos = take.loopLength();
+	f.song->live.rows.settle(
+	    *f.song); // the block's top: the render takes the song's changes, the take's view with them
 	deluge::memory::noteRenderBlock(true);
 	take.Clip::processCurrentPos(stack, 0); // the clip's own part: the loop end, no row played
 	deluge::memory::noteRenderBlock(false);

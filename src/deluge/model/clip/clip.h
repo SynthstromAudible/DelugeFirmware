@@ -191,17 +191,23 @@ public:
 	/// Clip colour offset lives in the DOM DocClip (see loopLength()).
 	[[nodiscard]] int16_t colourOffset() const { return fields().colour_offset; }
 	void setColourOffset(int32_t newOffset) {
-		if (fields().colour_offset != static_cast<int16_t>(newOffset)) {
+		if (fields_to_write().colour_offset != static_cast<int16_t>(newOffset)) {
 			write_fields().colour_offset = static_cast<int16_t>(newOffset);
 		}
 	}
 
 	const ClipType type;
 	/// Clip section lives in the DOM DocClip (see loopLength()). 255 = arrangement-only.
-	[[nodiscard]] uint8_t section() const { return fields().section; }
+	/// @return The clip's section: on the render tier, its view's (played_view()); elsewhere, the record's.
+	[[nodiscard]] uint8_t section() const {
+		return deluge::memory::onRenderTier() ? played_view_.section : fields().section;
+	}
 	void setSection(uint8_t newSection) {
-		if (fields().section != newSection) {
+		if (fields_to_write().section != newSection) {
 			write_fields().section = newSection;
+		}
+		if (deluge::memory::onRenderTier()) {
+			played_view_.section = newSection; // the render's own write: it plays what it wrote
 		}
 	}
 	/// @brief This new clip made an arrangement-only one: in no section, and never playing by itself (an instance plays
@@ -238,7 +244,7 @@ public:
 	/// @param newName The new name; uniqueness within the track is the caller's to check.
 	void setName(std::string_view newName) {
 		name = newName;
-		if (fields().name != name) {
+		if (fields_to_write().name != name) {
 			write_fields().name = name;
 		}
 	}
@@ -246,7 +252,7 @@ public:
 	/// @param mode The new direction.
 	void setSequenceDirectionModeRaw(SequenceDirection mode) {
 		sequenceDirectionMode = mode;
-		if (fields().sequence_direction != mode) {
+		if (fields_to_write().sequence_direction != mode) {
 			write_fields().sequence_direction = mode;
 		}
 	}
@@ -255,6 +261,9 @@ public:
 		deluge::note_clip_fields_record_read();
 		return docClip_->fields;
 	}
+	/// @brief The clip's own fields as a write reads them before it writes: on the render tier, a read its write makes
+	///        on purpose (the render's writes of a clip's fields are W4's to move off it), probed.
+	[[nodiscard]] const deluge::project::DocClipFields& fields_to_write() const;
 	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
 	///        note_clip_fields), except on the render tier, whose writes (a take lengthening its clip) no step holds.
 	[[nodiscard]] deluge::project::DocClipFields& write_fields();
@@ -262,7 +271,7 @@ public:
 	///        changes one: a write that changes nothing is noted nowhere.
 	template <std::invocable<deluge::project::DocClipFields&> Change>
 	void update_fields(Change&& change) {
-		const deluge::project::DocClipFields& current = fields();
+		const deluge::project::DocClipFields& current = fields_to_write();
 		deluge::project::DocClipFields changed = current;
 		std::forward<Change>(change)(changed);
 		if (!(changed == current)) {
@@ -270,17 +279,23 @@ public:
 		}
 	}
 	/// @return The clip's loop length: on the render tier, the length its take reached there while the drain has not
-	///         yet written it (extend_playback()); elsewhere, the record's.
+	///         yet written it (extend_playback()), else its view's (played_view()); elsewhere, the record's.
 	[[nodiscard]] int32_t loopLength() const {
+		if (!deluge::memory::onRenderTier()) {
+			return fields().loop_length;
+		}
 		const int32_t playing = playback_length();
-		return playing != 0 && deluge::memory::onRenderTier() ? playing : fields().loop_length;
+		return playing != 0 ? playing : played_view_.loop_length;
 	}
 	/// @brief Sets the record's loop length; the render plays it from now on (play_record_length()).
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
-		if (newLength != fields().loop_length) {
+		if (newLength != fields_to_write().loop_length) {
 			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 			write_fields().loop_length = newLength;
+		}
+		if (deluge::memory::onRenderTier()) {
+			played_view_.loop_length = newLength; // the render's own write: it plays what it wrote
 		}
 		play_record_length();
 	}
@@ -355,10 +370,16 @@ public:
 	[[nodiscard]] uint32_t id() const { return id_; }
 
 	/// Clip launch style lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] LaunchStyle launchStyle() const { return fields().launch_style; }
+	/// @return The clip's launch style: on the render tier, its view's (played_view()); elsewhere, the record's.
+	[[nodiscard]] LaunchStyle launchStyle() const {
+		return deluge::memory::onRenderTier() ? played_view_.launch_style : fields().launch_style;
+	}
 	void setLaunchStyle(LaunchStyle s) {
-		if (fields().launch_style != s) {
+		if (fields_to_write().launch_style != s) {
 			write_fields().launch_style = s;
+		}
+		if (deluge::memory::onRenderTier()) {
+			played_view_.launch_style = s; // the render's own write: it plays what it wrote
 		}
 	}
 	int64_t fillEventAtTickCount;

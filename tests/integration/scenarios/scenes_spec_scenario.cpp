@@ -113,6 +113,15 @@ void note_row_read() {
 	note_site(row_read_sites());
 }
 
+UnscopedWrites& clip_field_read_sites() {
+	static UnscopedWrites reads;
+	return reads;
+}
+
+void note_clip_field_read() {
+	note_site(clip_field_read_sites());
+}
+
 UnscopedWrites& settings_read_sites() {
 	static UnscopedWrites reads;
 	return reads;
@@ -189,6 +198,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
 	// Nor the song's settings: only as the song published them (model/song/settings_publication.h)
+	// Nor a clip's fields or audio record: it reads the clip's view (model/clip/clip_view.h)
+	const uint32_t render_clip_field_reads = deluge::render_clip_field_read_faults();
+	clip_field_read_sites().sites.clear();
+	deluge::set_clip_field_read_hook(note_clip_field_read);
 	const uint32_t render_settings_reads = deluge::render_settings_read_faults();
 	settings_read_sites().sites.clear();
 	deluge::set_settings_read_hook(note_settings_read);
@@ -283,6 +296,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	            static_cast<unsigned>(reads_after.clip_fields - render_reads.clip_fields),
 	            static_cast<unsigned>(reads_after.clip_lists - render_reads.clip_lists),
 	            static_cast<unsigned>(reads_after.outputs - render_reads.outputs));
+	deluge::set_clip_field_read_hook(nullptr);
+	const uint32_t clip_field_reads = deluge::render_clip_field_read_faults() - render_clip_field_reads;
+	std::printf("RENDER-CLIP-FIELD-FAULT %s n=%u\n", id, static_cast<unsigned>(clip_field_reads));
+	print_sites(clip_field_read_sites(), "RENDER-CLIP-FIELD-FAULT-SITE");
+	if (clip_field_reads != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
 	deluge::set_settings_read_hook(nullptr);
 	const uint32_t settings_reads = deluge::render_settings_read_faults() - render_settings_reads;
 	std::printf("RENDER-SETTINGS-READ %s n=%u\n", id, static_cast<unsigned>(settings_reads));

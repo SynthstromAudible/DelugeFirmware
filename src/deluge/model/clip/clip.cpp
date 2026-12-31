@@ -272,12 +272,24 @@ void Clip::copyMainKeysFrom(const Clip& other) {
 
 void Clip::copyBasicsFrom(Clip const* otherClip) {
 	deluge::note_model_write(deluge::ModelWriteSite::CLIP_BASICS);
+	if (deluge::memory::onRenderTier()) {
+		// A pending overdub made on the tick (Session::doLaunch): the render plays it from its source's view at once
+		played_view_ = otherClip->played_view_;
+	}
 	setLoopLength(otherClip->loopLength());
 	setColourOffset(otherClip->colourOffset());
 	// modKnobMode = otherClip->modKnobMode;
 	setSection(otherClip->section());
 	setLaunchStyle(otherClip->launchStyle());
 	onAutomationClipView = otherClip->onAutomationClipView;
+}
+
+const deluge::project::DocClipFields& Clip::fields_to_write() const {
+	if (deluge::memory::onRenderTier()) {
+		const deluge::RenderReadProbe probe;
+		return fields();
+	}
+	return fields();
 }
 
 void Clip::setupForRecordingAsAutoOverdub(Clip* existingClip, Song* song, OverDubType newOverdubNature) {

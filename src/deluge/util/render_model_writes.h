@@ -186,6 +186,10 @@ uint32_t render_clip_field_read_faults() noexcept;
 ///        scene audit notes its site); null for none.
 void set_clip_field_read_hook(void (*hook)()) noexcept;
 
+/// @brief [task] Takes @p faults off render_clip_field_read_faults(): faults a spec of the fault itself made on
+///        purpose, which no audit then judges.
+void excuse_clip_field_read_faults(uint32_t faults) noexcept;
+
 /// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (the host only).
 inline void note_clip_list_read() noexcept {
 #ifdef DELUGE_HOST

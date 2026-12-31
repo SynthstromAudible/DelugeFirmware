@@ -32,10 +32,12 @@
 #include "model/song/song.h"
 #include "plugin/types/voice_priority.h"
 #include "project/lane_write_scope.h"
+#include "project/launch_style.h"
 #include "project/topology/ids.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/root_kinds.h"
+#include "util/render_model_writes.h"
 
 #include <cstdint>
 #include <tuple>
@@ -89,6 +91,15 @@ Error set_length(Song& song, Clip& clip, uint32_t length) {
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::SetClipLength edit{{clip.id()}, length};
 	return deluge::edits::apply_clip_length(ctx, edit, deluge::project::ClipId{clip.id()}, length);
+}
+
+/// What the render reads of a clip through its accessors: its loop length, section and launch style.
+using Read = std::tuple<int32_t, uint8_t, deluge::project::LaunchStyle>;
+
+/// @return @p clip's values as the render reads them through its accessors.
+Read render_read(const Clip& clip) {
+	const deluge::memory::RenderBlock on_render;
+	return {clip.loopLength(), clip.section(), clip.launchStyle()};
 }
 
 /// @return @p clip's view as the render reads it.
@@ -179,6 +190,79 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 		s.f.song->live.rows.settle(*s.f.song);
 		expect(std::tuple{published, withdrawn, render_view(staying).loop_length})
 		    .to_equal(std::tuple{true, doubled / 2, doubled});
+	});
+
+	it("reads on the render a clip's loop length, section and launch style from its view, until the take", _ {
+		ViewsSong s;
+		Clip& clip = *s.f.song->live.clips.session_clips[0];
+		const Read listed = render_read(clip);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // a spec's own writes
+			clip.setLoopLength(clip.loopLength() * 2);
+			clip.setSection(static_cast<uint8_t>(clip.section() + 1));
+			clip.setLaunchStyle(deluge::project::LaunchStyle::ONCE);
+		}
+		const Read before_take = render_read(clip);
+		s.f.song->live.rows.settle(*s.f.song);
+		const Read taken = render_read(clip);
+		const Read records{clip.loopLength(), clip.section(), clip.launchStyle()};
+		expect(std::tuple{before_take == listed, taken == records}).to_equal(std::tuple{true, true});
+	});
+
+	it("reads on the render an audio clip's attack and voice priority from its view, until the take", _ {
+		ViewsSong s;
+		const auto read = [&] {
+			const deluge::memory::RenderBlock on_render;
+			return std::tuple{s.audio->attack(), s.audio->voicePriority()};
+		};
+		const auto listed = read();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // a spec's own writes
+			s.audio->setAttack(s.audio->attack() + 1000);
+			s.audio->setVoicePriority(deluge::plugin::VoicePriority::Low);
+		}
+		const auto before_take = read();
+		s.f.song->live.rows.settle(*s.f.song);
+		const auto taken = read();
+		const std::tuple records{s.audio->attack(), s.audio->voicePriority()};
+		expect(std::tuple{before_take == listed, taken == records}).to_equal(std::tuple{true, true});
+	});
+
+	it("reads a clip's five values on the render with no clip-field fault", _ {
+		ViewsSong s;
+		Clip& clip = *s.f.song->live.clips.session_clips[0];
+		const uint32_t before = deluge::render_clip_field_read_faults();
+		{
+			const deluge::memory::RenderBlock on_render;
+			(void)clip.loopLength();
+			(void)clip.section();
+			(void)clip.isArrangementOnlyClip();
+			(void)clip.launchStyle();
+			(void)s.audio->attack();
+			(void)s.audio->voicePriority();
+		}
+		expect(deluge::render_clip_field_read_faults() - before).to_equal(0u);
+	});
+
+	it("gives a pending overdub its source's view as the tick copies the source's basics onto it", _ {
+		ViewsSong s;
+		Clip& source = *s.f.song->live.clips.session_clips[0];
+		Clip& overdub = *s.f.song->live.clips.session_clips[1];
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // a spec's own writes
+			source.setLoopLength(overdub.loopLength() * 2);
+			source.setLaunchStyle(deluge::project::LaunchStyle::FILL);
+		}
+		s.f.song->live.rows.settle(*s.f.song);
+		const uint32_t before = deluge::render_clip_field_read_faults();
+		{
+			// As Session::doLaunch copies on the tick: its reads of the source's record are its write's own
+			const deluge::memory::RenderBlock on_render;
+			const deluge::RenderReadProbe probe;
+			overdub.copyBasicsFrom(&source);
+		}
+		expect(std::tuple{render_read(overdub) == render_read(source), deluge::render_clip_field_read_faults() - before})
+		    .to_equal(std::tuple{true, 0u});
 	});
 
 	it("leaves no clip's view stale once the song's changes are taken", _ {

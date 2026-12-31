@@ -102,6 +102,10 @@ void set_clip_field_read_hook(void (*hook)()) noexcept {
 	clip_field_read_hook_.store(hook, std::memory_order_relaxed);
 }
 
+void excuse_clip_field_read_faults(uint32_t faults) noexcept {
+	clip_field_read_faults_.fetch_sub(faults, std::memory_order_relaxed);
+}
+
 uint32_t render_settings_read_faults() {
 	return settings_read_faults_.load(std::memory_order_relaxed);
 }
