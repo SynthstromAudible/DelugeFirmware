@@ -699,37 +699,12 @@ def run(args: argparse.Namespace) -> int:
         res.levels = {n: None for n, _ in args.level}
         stream_running = False
         level_sent_at = 0.0
-        while time.time() < deadline and len(res.rtt) < args.max_lines:
-            if (
-                pending_levels
-                and stream_running
-                and time.time() - level_sent_at >= LEVEL_SPACING_S
-            ):
-                name_, level_ = pending_levels.pop(0)
-                rtt.sendall(deluge_events.level_line(name_, level_))
-                level_sent_at = time.time()
-            try:
-                chunk = rtt.recv(4096)
-            except TimeoutError:
-                continue
-            if not chunk:
-                # The server drops the connection until the control block is discoverable. Reconnect
-                # instead of treating it as end-of-stream, or a slow boot looks like a dead target. A
-                # decoding link keeps its decoder, and with it the stream's state, across the reconnect.
-                if not decoding:
-                    rtt.close()
-                time.sleep(0.5)
-                if time.time() >= deadline:
-                    break
-                try:
-                    sock = connect()
-                except OSError:
-                    break
-                if decoding:
-                    rtt.reattach(sock)
-                else:
-                    rtt = sock
-                continue
+
+        def take(chunk: bytes) -> tuple[int, str] | None:
+            """Applies @p chunk's whole lines (events, rtt lines, level answers, patterns); returns the outcome a line
+            decided, if any."""
+            nonlocal buf, stream_running
+            outcome = None
             buf += utf8.decode(chunk)
             while "\n" in buf:
                 line, buf = buf.split("\n", 1)
@@ -784,8 +759,45 @@ def run(args: argparse.Namespace) -> int:
                             break
                 if outcome:
                     break
+            return outcome
+
+        while time.time() < deadline and len(res.rtt) < args.max_lines:
+            if (
+                pending_levels
+                and stream_running
+                and time.time() - level_sent_at >= LEVEL_SPACING_S
+            ):
+                name_, level_ = pending_levels.pop(0)
+                rtt.sendall(deluge_events.level_line(name_, level_))
+                level_sent_at = time.time()
+            try:
+                chunk = rtt.recv(4096)
+            except TimeoutError:
+                continue
+            if not chunk:
+                # The server drops the connection until the control block is discoverable. Reconnect
+                # instead of treating it as end-of-stream, or a slow boot looks like a dead target. A
+                # decoding link keeps its decoder, and with it the stream's state, across the reconnect.
+                if not decoding:
+                    rtt.close()
+                time.sleep(0.5)
+                if time.time() >= deadline:
+                    break
+                try:
+                    sock = connect()
+                except OSError:
+                    break
+                if decoding:
+                    rtt.reattach(sock)
+                else:
+                    rtt = sock
+                continue
+            outcome = take(chunk)
             if outcome:
                 break
+        if outcome is None and decoding:
+            # The capture stops for good: what the decoder still had to say is the capture's too.
+            outcome = take(rtt.finish())
     except (OSError, subprocess.SubprocessError) as exc:
         outcome = (3, "probe-error")
         res.error = str(exc)

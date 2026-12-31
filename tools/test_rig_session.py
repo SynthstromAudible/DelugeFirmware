@@ -5,7 +5,8 @@ Gate rig-session:
     rig_session's reading of the rig harness's RTT stream: split lines and log lines between panel lines, each panel
     line kind into delugemu-shaped state (OLED rows, 18x8 pads, LEDs by name, gold rings, flashes, PIC settings), the
     clock counted from the attach after the app runs, a link dropped before attaching reopened without its partial line,
-    and a lost line, a dropped flash, a refused command, a closed link or a silent device raised
+    and a lost line, a dropped flash, a refused command, a closed link or a silent device raised; closing takes the
+    decoder's last output into the events and the device log
 """
 
 import base64
@@ -15,6 +16,7 @@ import time
 import unittest
 from pathlib import Path
 
+import deluge_events
 from rig_session import FULL_STATE, DeviceSession
 from testdata.device_events_fixtures import (
     log_event,
@@ -57,6 +59,24 @@ class FakeLink:
 
     def sendall(self, data):
         self.sent += data
+
+
+class FakeDecodingLink(deluge_events.DecodingLink, FakeLink):
+    """FakeLink as a decoding link with no decoder: finish() gives @p tail once."""
+
+    def __init__(self, tail: bytes = b""):
+        FakeLink.__init__(self)
+        self.tail, self.closed = tail, False
+
+    recv = FakeLink.recv
+    sendall = FakeLink.sendall
+
+    def finish(self):
+        tail, self.tail = self.tail, b""
+        return tail
+
+    def close(self):
+        self.closed = True
 
 
 def attached(link: FakeLink, origin_us=1_000_000) -> DeviceSession:
@@ -319,6 +339,21 @@ class ReviewFindings(unittest.TestCase):
             path = Path(tmp) / "shot.png"
             s.screenshot(str(path))
             self.assertTrue(path.read_bytes().startswith(b"\x89PNG"))
+
+
+class Closing(unittest.TestCase):
+    def test_close_takes_the_decoders_last_output(self):
+        link = FakeDecodingLink(
+            tail=jsonl(log_event("LAST-WORDS", t=9.0, channel="app"))
+        )
+        s = attached(link)
+        with tempfile.TemporaryDirectory() as tmp:
+            s._out, s._target = Path(tmp), type("T", (), {"close": lambda self: None})()
+            s.close(park=False)
+            logged = (Path(tmp) / "device.log").read_text()
+        self.assertTrue(link.closed)
+        self.assertIn("LAST-WORDS", [deluge_events.event_name(e) for e in s.events])
+        self.assertIn(s.events[-1]["display"], logged)
 
 
 if __name__ == "__main__":
