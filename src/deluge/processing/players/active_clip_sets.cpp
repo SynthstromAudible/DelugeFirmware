@@ -97,23 +97,38 @@ namespace {
 template <class Visit>
 void forEachRowSet(InstrumentClip& clip, Visit visit) {
 	if (!clip.noteRows.render_walks()) {
-		if (clip.output == nullptr || clip.output->type == OutputType::KIT) {
+		if (clip.output == nullptr) {
 			return;
 		}
+		const bool kit = clip.output->type == OutputType::KIT;
 		if (!memory::onRenderTier()) {
 			for (NoteRow& row : clip.noteRows) {
 				const std::optional<project::NoteRowId> id = row.heard_row_id();
+				if (!id) {
+					continue;
+				}
 				ParamCollection* set = row.params().getExpressionParamSet();
-				if (id && set != nullptr) {
+				if (set != nullptr && rowExpressionPlayed(clip, row)) {
 					visit(nullptr, id, *set, kRowExpression);
+				}
+				if (kit && row.drum != nullptr && row.drum->type != DrumType::SOUND) {
+					if (ParamCollection* arp = row.params().getArpParamSet()) {
+						visit(nullptr, id, *arp, kRowArp);
+					}
 				}
 			}
 			return;
 		}
 		for (const RowPlayer& player : clip.player().row_players()) {
-			if (player.record != nullptr && !player.pending && player.expression != nullptr
-			    && !player.expression->gone()) {
+			if (player.record == nullptr || player.pending) {
+				continue;
+			}
+			// A kit row's expression set is played where it has a drum, its receiver
+			if (player.expression != nullptr && !player.expression->gone() && (!kit || player.drum != nullptr)) {
 				visit(nullptr, std::optional{player.id}, *player.expression, kRowExpression);
+			}
+			if (kit && player.arp != nullptr && !player.arp->gone()) {
+				visit(nullptr, std::optional{player.id}, *player.arp, kRowArp);
 			}
 		}
 		return;
@@ -525,13 +540,24 @@ std::optional<int32_t> ActiveClipSets::row_value(const NoteRow& row, int32_t dim
 	return std::nullopt;
 }
 
+bool ActiveClipSets::steps_by_ticks(const Block& block) const {
+	const Drum* drum = nullptr;
+	if (block.row != nullptr) {
+		drum = block.row->drum;
+	}
+	else if (block.row_id && clip_ != nullptr) {
+		const RowPlayer* player = clip_->player().row_player(*block.row_id);
+		drum = player != nullptr ? player->drum : nullptr;
+	}
+	return drum != nullptr && drum->type != DrumType::SOUND;
+}
+
 void ActiveClipSets::tick_samples(int32_t samples) {
 	repoint(); // the row each row block is in now, if rows moved since
 	for_each_bound([&](Block& block) {
 		// A MIDI or gate drum's row steps by ticks (NoteRow::processCurrentPos does not let it interpolate by samples):
 		// its slots moved here as well would move twice
-		if (block.is_row && block.row != nullptr && block.row->drum != nullptr
-		    && block.row->drum->type != DrumType::SOUND) {
+		if (block.is_row && steps_by_ticks(block)) {
 			return;
 		}
 		PlayedSetCore* set = &block.set();
@@ -551,17 +577,36 @@ std::optional<note_devices::arp::params::Values> ActiveClipSets::arp_values() co
 	return values;
 }
 
+namespace {
+/// @return The arp values @p block's set plays.
+note_devices::arp::params::Values arp_values_of(const PlayedSetCore& set) {
+	note_devices::arp::params::Values values;
+	for (std::size_t p = 0; p < note_devices::arp::params::kParamCount; p++) {
+		const int32_t slot = set.slot_of(static_cast<int32_t>(p));
+		values.words[p] = slot >= 0 ? set.value(slot) : 0;
+	}
+	return values;
+}
+} // namespace
+
 std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(const NoteRow& row) const {
 	const_cast<ActiveClipSets*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		const Block& block = *rows_[i];
 		if (block.kind == &kRowArp && block.row == &row && block.set().bound()) {
-			note_devices::arp::params::Values values;
-			for (std::size_t p = 0; p < note_devices::arp::params::kParamCount; p++) {
-				const int32_t slot = block.set().slot_of(static_cast<int32_t>(p));
-				values.words[p] = slot >= 0 ? block.set().value(slot) : 0;
-			}
-			return values;
+			return arp_values_of(block.set());
+		}
+	}
+	// A list the render does not walk names its rows' blocks by id
+	const std::optional<project::NoteRowId> id = row.heard_row_id();
+	return id ? row_arp_values(*id) : std::nullopt;
+}
+
+std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(project::NoteRowId id) const {
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		const Block& block = *rows_[i];
+		if (block.kind == &kRowArp && block.row == nullptr && block.row_id == id && block.set().bound()) {
+			return arp_values_of(block.set());
 		}
 	}
 	return std::nullopt;

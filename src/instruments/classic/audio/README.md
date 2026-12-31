@@ -14,7 +14,8 @@ Its modules, each `<name>.cppm` with its partitions in `<name>/`:
 - `deluge.instruments.classic.audio.ports`: what the sources read the outside world through: sample playback, audio
   input and its ring, the DX7 voice, the live inputs and the pitch shifter.
 - `deluge.instruments.classic.audio.sources`: the sources a unison part's two slots hold: virtual analog (its shapes
-  in `sources/va/`), supersaw, wavetable, the DX7, the sample and the live input, and the source table and slot.
+  are the `:va_shapes` partition), supersaw, wavetable, the DX7, the sample and the live input, and the source table
+  and slot.
 - `deluge.instruments.classic.audio.voicing`: how a note is voiced: the param view a voice reads, unison and its
   parts, the sound's config.
 - `deluge.instruments.classic.audio.engines`: the engines over a voice's unison parts: dual-source, FM, ring

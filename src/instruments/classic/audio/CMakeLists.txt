@@ -16,6 +16,6 @@ deluge_library_target(deluge_instruments_classic_audio ARM)
 target_include_directories(deluge_instruments_classic_audio PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../../..)
 target_include_directories(deluge_instruments_classic_audio PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../../deluge)
 target_link_libraries(deluge_instruments_classic_audio
-    PUBLIC deluge_dsp deluge_plugin_types deluge_plugin deluge_base deluge_synth_source deluge_synth_engine
-           deluge_synth_voice deluge_instruments_classic_public
+    PUBLIC deluge_dsp deluge_plugin_types deluge_plugin deluge_base deluge_base_numeric deluge_synth_source
+           deluge_synth_engine deluge_synth_voice deluge_instruments_classic_public
     PRIVATE argon_module etl::etl)

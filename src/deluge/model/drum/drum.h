@@ -101,6 +101,10 @@ public:
 	/// use, so it can be stale or from another clip. The render and the UI both look rows up, so it is read and written
 	/// through a relaxed std::atomic_ref.
 	alignas(std::atomic_ref<int16_t>::required_alignment) int16_t noteRowIndexHint{-1};
+	/// Where ClipPlayer::row_player_of() last found this drum's row player: a hint, checked before use, so it can be
+	/// stale or from another clip. The render and the UI both look players up, so it goes through a relaxed
+	/// std::atomic_ref.
+	alignas(std::atomic_ref<uint16_t>::required_alignment) uint16_t rowPlayerHint{0};
 
 	std::optional<uint32_t> id_;            // Stable per-song identity; see id(). nullopt = standalone / unassigned.
 	deluge::project::Song* model_{nullptr}; // the song model the drum is bound to; see bindModel()

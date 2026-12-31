@@ -139,6 +139,9 @@ public:
 	Song* song;
 
 	ModelStackWithNoteRow* addNoteRow(int32_t noteRowId, NoteRow* noteRow) const;
+	/// [render] Names the kit row the render plays as published at @p slot, by its slot alone: no model row. The
+	/// row-position getters answer such a stack from the row's player; a stack addNoteRow() makes never is one.
+	ModelStackWithNoteRow* addKitSlot(int32_t slot) const;
 	ModelStackWithNoteRowId* addNoteRowId(int32_t noteRowId) const;
 	ModelStackWithThreeMainThings* addNoteRowAndExtraStuff(int32_t noteRowIndex, NoteRow* newNoteRow) const;
 	ModelStackWithThreeMainThings* addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner owner,
@@ -195,6 +198,7 @@ public:
 	inline void setNoteRow(NoteRow* newNoteRow, int32_t newNoteRowId) {
 		noteRow = newNoteRow;
 		noteRowId = newNoteRowId;
+		kitSlot = false;
 	}
 
 	inline NoteRow* getNoteRow() const {
@@ -204,7 +208,18 @@ public:
 
 	inline NoteRow* getNoteRowAllowNull() const { return noteRow; }
 
-	inline void setNoteRow(NoteRow* newNoteRow) { noteRow = newNoteRow; }
+	inline void setNoteRow(NoteRow* newNoteRow) {
+		noteRow = newNoteRow;
+		kitSlot = false;
+	}
+
+	/// Whether the stack names a kit row by its slot alone (ModelStackWithTimelineCounter::addKitSlot()).
+	[[nodiscard]] inline bool isKitSlot() const { return kitSlot; }
+	inline void setKitSlot(int32_t slot) {
+		noteRow = nullptr;
+		noteRowId = slot;
+		kitSlot = true;
+	}
 
 	ModelStackWithThreeMainThings* addOtherTwoThings(deluge::model::LaneOwner owner,
 	                                                 ParamManager* newParamManager) const;
@@ -220,6 +235,7 @@ public:
 
 protected:
 	NoteRow* noteRow; // Very often will be NULL
+	bool kitSlot;     // noteRowId is a kit row's slot, as the render plays it as published: noteRow is null
 };
 
 class ModelStackWithModControllable : public ModelStackWithNoteRow {
@@ -376,6 +392,12 @@ inline ModelStackWithNoteRow* ModelStackWithTimelineCounter::addNoteRow(int32_t 
 	ModelStackWithNoteRow* toReturn = (ModelStackWithNoteRow*)this;
 	toReturn->noteRowId = noteRowId;
 	toReturn->setNoteRow(noteRow);
+	return toReturn;
+}
+
+inline ModelStackWithNoteRow* ModelStackWithTimelineCounter::addKitSlot(int32_t slot) const {
+	ModelStackWithNoteRow* toReturn = (ModelStackWithNoteRow*)this;
+	toReturn->setKitSlot(slot);
 	return toReturn;
 }
 
