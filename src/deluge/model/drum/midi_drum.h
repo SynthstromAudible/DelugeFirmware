@@ -36,7 +36,7 @@ public:
 	            uint32_t samplesLate = 0) override;
 	void noteOff(ModelStackWithThreeMainThings* modelStack, int32_t velocity = kDefaultLiftValue) override;
 	void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) override;
-	void noteOffPostArp(int32_t noteCodePostArp) override;
+	void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn) override;
 	void writeToFile(Serializer& writer, bool savingSong, ParamManager* paramManager, Song* song) override;
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	std::string getDrumName() override;

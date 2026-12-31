@@ -25,6 +25,7 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/arp_record.h"
 #include "project/capture_stores.h"
@@ -186,6 +187,56 @@ MIDIInstrument* first_midi(Song& song) {
 	}
 	return nullptr;
 }
+
+/// @return For each MIDI channel among @p statuses (status bytes, as note_statuses() gives them) whose note-ons its
+///         note-offs don't match, "<channel nibble>:<ons less offs>".
+std::vector<std::string> unended(const std::vector<std::string>& statuses) {
+	std::array<int32_t, 16> open{};
+	for (const std::string& status : statuses) {
+		const int32_t channel = std::stoi(status.substr(1), nullptr, 16);
+		open[static_cast<std::size_t>(channel)] += status[0] == '9' ? 1 : -1;
+	}
+	std::vector<std::string> found;
+	for (std::size_t channel = 0; channel < open.size(); ++channel) {
+		if (open[channel] != 0) {
+			found.push_back(std::format("{:x}:{}", channel, open[channel]));
+		}
+	}
+	return found;
+}
+
+/// @brief A note on @p f's clip's row for @p pitch from tick 0 for @p length ticks, its row marked for the pass.
+void place_note(spec::SongFixture& f, int32_t pitch, int32_t length) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+	NoteRow* row = f.clip->getOrCreateNoteRowForYNote(pitch, stack)->getNoteRow();
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+		if (const auto at = row->write_notes().insert_sorted(0)) {
+			row->write_notes()[static_cast<std::size_t>(*at)] =
+			    deluge::project::new_note(0, length, static_cast<uint8_t>(90));
+		}
+	}
+	f.song->live.rows.mark(deluge::project::ClipId{f.clip->id()}, std::nullopt);
+}
+
+/// Restores the first two gate and CV channels as the case found them.
+struct KeepGates {
+	std::array<GateChannel, 2> gates{cvEngine.gateChannels[0], cvEngine.gateChannels[1]};
+	std::array<CVChannel, 2> cvs{cvEngine.cvChannels[0], cvEngine.cvChannels[1]};
+	KeepGates() {
+		for (GateChannel& gate : std::span{cvEngine.gateChannels, 2}) {
+			gate.on = false;
+			gate.mode = GateType::V_TRIG;
+		}
+	}
+	KeepGates(const KeepGates&) = delete;
+	KeepGates& operator=(const KeepGates&) = delete;
+	~KeepGates() {
+		std::ranges::copy(gates, cvEngine.gateChannels);
+		std::ranges::copy(cvs, cvEngine.cvChannels);
+	}
+};
 
 /// A MIDI song settled: its first table taken.
 spec::SongFixture settled_midi_song() {
@@ -493,7 +544,7 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		expect(std::tuple{before, mode()}).to_equal(std::tuple{old, deluge::project::CVMode::VELOCITY});
 	});
 
-	it("reads a MIDI and a CV track's plays once per post-arp note", _ {
+	it("reads a MIDI track's plays once per post-arp note-on and note-off, a CV track's once per note", _ {
 		spec::SongFixture midi_song = settled_midi_song();
 		auto& midi = static_cast<MIDIInstrument&>(*midi_song.instrument);
 		spec::SongFixture cv_song = spec::make_cv_song();
@@ -512,7 +563,8 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 			return made;
 		};
 		spec::midi_out::clear();
-		expect(std::tuple{checks(midi), checks(cv)}).to_equal(std::tuple{uint32_t{2}, uint32_t{2}});
+		// A CV note's gate goes off on the pitch channel its note-on stored, reading no plays
+		expect(std::tuple{checks(midi), checks(cv)}).to_equal(std::tuple{uint32_t{2}, uint32_t{1}});
 	});
 
 	it("switches an audio track's source and its monitoring in one take", _ {
@@ -567,7 +619,7 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		expect(std::tuple{before, note()}).to_equal(std::tuple{old, uint8_t{64}});
 	});
 
-	it("sends a channel change's note-off where next does", _ {
+	it("ends a MIDI track's note on the channel it went out on after a channel change", _ {
 		spec::SongFixture f = settled_midi_song();
 		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
@@ -591,10 +643,176 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		}
 		pass(*f.song);
 		play_until(60); // taken, then the note's end
-		// A known bug, kept as next has it: the off goes on the new channel, as the engine plays it at the note's end,
-		// and the first channel's note stays on. The fix sends it on the channel stored at the note-on (the arp note's
-		// outputMemberChannel); until then the take does as next does
-		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "81"});
+		// The off goes where the on went (the arp note's outputMemberChannel), not on the channel the track has now
+		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "80"});
+	});
+
+	it("ends a MIDI track's note as a plain note after the track moves to an MPE zone", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		place_note(f, 60, 48);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		play_until(24); // the note sounds on the first channel
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(MIDI_CHANNEL_MPE_LOWER_ZONE);
+		}
+		pass(*f.song);
+		play_until(60); // taken, then the note's end
+		// Sent as the zone's, the off would go only to a device with that zone on: DIN, with none, would keep the note
+		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "80"});
+	});
+
+	it("ends a MIDI track's note on its channel after the track moves to an internal destination", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		place_note(f, 60, 48);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		play_until(24);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(MIDI_CHANNEL_TRANSPOSE);
+		}
+		pass(*f.song);
+		play_until(60);
+		expect(note_statuses(60)).to_equal(std::vector<std::string>{"90", "80"});
+	});
+
+	it("ends each of an arpeggiated MIDI track's notes on its own channel across a channel change", _ {
+		spec::SongFixture f = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		f.clip->arpSettings.mode = ArpMode::ARP;
+		place_note(f, 60, 144);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		play_until(50); // the arp's steps on the first channel, one of them sounding
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			midi.setChannel(1);
+		}
+		pass(*f.song);
+		play_until(240); // taken, steps on the second channel, then the note's end
+		const std::vector<std::string> statuses = note_statuses(60);
+		expect(std::tuple{std::ranges::count(statuses, "90") > 1, std::ranges::count(statuses, "91") > 0})
+		    .to_equal(std::tuple{true, true});
+		expect(unended(statuses)).to_equal(std::vector<std::string>{});
+	});
+
+	it("ends each of an arpeggiated MIDI kit row's notes on its own channel across a channel change", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+			drum->setChannel(0);
+		}
+		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_text("arp")); // heard from the take
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		const int16_t mpe[kNumExpressionDimensions]{};
+		kit.note_on_pre_arp(*f.song, *f.clip, *drum->lane(), 90, mpe);
+		play_until(50);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setChannel(1);
+		}
+		pass(*f.song);
+		play_until(98);
+		kit.note_off_pre_arp(*f.song, *f.clip, *drum->lane());
+		play_until(144);
+		const std::vector<std::string> statuses = note_statuses(36);
+		expect(std::tuple{std::ranges::count(statuses, "90") > 1, std::ranges::count(statuses, "91") > 0})
+		    .to_equal(std::tuple{true, true});
+		expect(unended(statuses)).to_equal(std::vector<std::string>{});
+	});
+
+	it("ends a CV track's gate on the channel it went out on after a channel change", _ {
+		const KeepGates keep;
+		spec::SongFixture f = spec::make_cv_song();
+		auto& cv = static_cast<CVInstrument&>(*f.instrument);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			cv.setChannel(0);
+		}
+		pass(*f.song);
+		take(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		NoteRow* row = f.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			if (const auto at = row->write_notes().insert_sorted(0)) {
+				row->write_notes()[static_cast<std::size_t>(*at)] =
+				    deluge::project::new_note(0, 48, static_cast<uint8_t>(90));
+			}
+		}
+		f.song->live.rows.mark(deluge::project::ClipId{f.clip->id()}, std::nullopt);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		play_until(24); // the gate is on on the first channel
+		const bool sounding = cvEngine.gateChannels[0].on;
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			cv.setChannel(1);
+		}
+		pass(*f.song);
+		play_until(60); // taken, then the note's end
+		expect(std::tuple{sounding, cvEngine.gateChannels[0].on, cvEngine.gateChannels[1].on})
+		    .to_equal(std::tuple{true, false, false});
+	});
+
+	it("ends a MIDI kit row's note on the channel it went out on after the row's channel changes", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+			drum->setChannel(0);
+		}
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		const int16_t mpe[kNumExpressionDimensions]{};
+		kit.note_on_pre_arp(*f.song, *f.clip, *drum->lane(), 90, mpe);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setChannel(1);
+		}
+		kit.note_off_pre_arp(*f.song, *f.clip, *drum->lane());
+		expect(note_statuses(36)).to_equal(std::vector<std::string>{"90", "80"});
+	});
+
+	it("ends a gate kit row's gate on the channel it went out on after the row's channel changes", _ {
+		const KeepGates keep;
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* drum = spec::add_drum<GateDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setChannel(0);
+		}
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		pass(*f.song);
+		take(*f.song);
+		const Playing playing{f};
+		const int16_t mpe[kNumExpressionDimensions]{};
+		kit.note_on_pre_arp(*f.song, *f.clip, *drum->lane(), 90, mpe);
+		const bool sounding = cvEngine.gateChannels[0].on;
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setChannel(1);
+		}
+		kit.note_off_pre_arp(*f.song, *f.clip, *drum->lane());
+		expect(std::tuple{sounding, cvEngine.gateChannels[0].on, cvEngine.gateChannels[1].on})
+		    .to_equal(std::tuple{true, false, false});
 	});
 	it("plays a kit row's arp setting from the take", _ {
 		spec::SongFixture f = spec::make_kit_song();

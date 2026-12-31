@@ -1041,13 +1041,14 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n],
+				                             instruction.glideOutputMIDIChannelOff[n]);
 			}
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n], instruction.outputMIDIChannelOff[n]);
 			}
 			if (instruction.arpNoteOn != nullptr) {
 				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
@@ -1470,13 +1471,14 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n],
+				                             instruction.glideOutputMIDIChannelOff[n]);
 			}
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n], instruction.outputMIDIChannelOff[n]);
 			}
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.arpNoteOn == nullptr || instruction.arpNoteOn->noteCodeOnPostArp[n] == ARP_NOTE_NONE) {
