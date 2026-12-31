@@ -107,20 +107,24 @@ bool silent(std::span<const deluge::dsp::Q<31>> out) {
 constexpr int32_t kLeft = 0x1000'0000;
 constexpr int32_t kRight = 0x0800'0000;
 
-/// A live input whose ring holds frames of a steady left and right, with or without a stereo input plugged.
+/// A live input whose ring holds frames of a steady left and right, with or without a stereo input plugged, its clock
+/// and read position moving on a block at a time.
 class StereoPort final : public deluge::instruments::classic::audio::ports::AudioInputPort {
 public:
 	bool stereo = true;
-	[[nodiscard]] uint32_t sample_time() const override { return 0; }
+	[[nodiscard]] uint32_t sample_time() const override { return time_; }
 	[[nodiscard]] bool stereo_input_available() const override { return stereo; }
 	[[nodiscard]] const int32_t* ring_begin() const override { return ring_.data(); }
-	[[nodiscard]] const int32_t* ring_read_pos() const override { return ring_.data(); }
+	[[nodiscard]] const int32_t* ring_read_pos() const override { return ring_.data() + ((2 * time_) % ring_.size()); }
 	[[nodiscard]] const int32_t* ring_end() const override { return ring_.data() + ring_.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
 	void report_shifter_refusal() override { refusals++; }
 	int refusals = 0;
+	/// @brief Moves the clock and the read position on by @p frames.
+	void advance(uint32_t frames) { time_ += frames; }
 
 private:
+	uint32_t time_ = 0;
 	std::array<int32_t, 512> ring_ = [] {
 		std::array<int32_t, 512> ring{};
 		for (size_t i = 0; i < ring.size(); i += 2) {
@@ -172,6 +176,7 @@ struct Rig {
 		block.noise = &noise;
 		block.input.interpolation_buffer_size = 2;
 		std::ignore = source.render(block);
+		port.advance(kFrames);
 	}
 };
 
@@ -278,40 +283,62 @@ describe input_source("the classic live-input source", ${
 		}
 		expect(rig.memory.taken(pool)).to_equal(std::size_t{0});
 	});
-	it("pans a stereo input's stereo-unison part channel by channel (B2)", _ {
-		for (const uint32_t increment : {kUnity, kUnity * 2}) {
-			Rig rig{OscType::InputStereo};
-			rig.stereo_buffer = true;
-			rig.unison = true;
-			rig.pan_r = deluge::dsp::Q<30>::from_raw(0);
-			for (int block = 0; block < 4; block++) {
-				rig.render(increment);
-			}
-			bool right_silent = true;
-			bool left_sounds = false;
-			for (int32_t i = 0; i < kFrames; i++) {
-				right_silent = right_silent && rig.out[(2 * i) + 1].raw() == 0;
-				left_sounds = left_sounds || rig.out[(2 * i)].raw() != 0;
-			}
-			expect(right_silent).to_be_true();
-			expect(left_sounds).to_be_true();
+	it("pans a stereo input's stereo-unison part channel by channel", _ {
+		Rig rig{OscType::InputStereo};
+		rig.stereo_buffer = true;
+		rig.unison = true;
+		rig.render(kUnity);
+		for (int32_t i = 0; i < kFrames; i++) {
+			const deluge::dsp::StereoSample want =
+			    deluge::dsp::panned_stereo(levelled(kLeft, i), levelled(kRight, i), rig.pan_l, rig.pan_r);
+			expect(rig.out[(2 * i)].raw()).to_equal(want.l.raw());
+			expect(rig.out[(2 * i) + 1].raw()).to_equal(want.r.raw());
 		}
 	});
-	it("renders a pitched input with no history as silence, not at its natural rate (B3)", _ {
+	it("pans a pitch-shifted stereo input's stereo-unison part as the unpanned shift, channel by channel", _ {
+		Rig plain{OscType::InputStereo};
+		plain.stereo_buffer = true;
+		Rig rig{OscType::InputStereo};
+		rig.stereo_buffer = true;
+		rig.unison = true;
+		for (int block = 0; block < 4; block++) {
+			plain.out.fill(Q<31>{});
+			rig.out.fill(Q<31>{});
+			plain.render(kUnity * 2);
+			rig.render(kUnity * 2);
+		}
+		expect(silent(plain.out)).to_be_false();
+		for (int32_t i = 0; i < kFrames; i++) {
+			const deluge::dsp::StereoSample want =
+			    deluge::dsp::panned_stereo(plain.out[2 * i], plain.out[(2 * i) + 1], rig.pan_l, rig.pan_r);
+			expect(rig.out[(2 * i)].raw()).to_equal(want.l.raw());
+			expect(rig.out[(2 * i) + 1].raw()).to_equal(want.r.raw());
+		}
+	});
+	it("renders a pitched input with no history as silence, and counts no refusal", _ {
 		Rig rig{OscType::InputL, true, false};
 		rig.render(kUnity * 2);
 		expect(silent(rig.out)).to_be_true();
 		expect(rig.port.refusals).to_equal(0);
 	});
-	it("shifts a stereo input into a mono buffer within the buffer, condensed (B4)", _ {
+	it("shifts a stereo input into a mono buffer within the buffer, the mean of its sides", _ {
+		Rig wide{OscType::InputStereo};
+		wide.stereo_buffer = true;
 		Rig rig{OscType::InputStereo};
 		rig.out.fill(Q<31>::from_raw(0x5A5A'5A5A));
-		std::fill_n(rig.out.begin(), kFrames, Q<31>{});
 		for (int block = 0; block < 4; block++) {
+			wide.out.fill(Q<31>{});
+			std::fill_n(rig.out.begin(), kFrames, Q<31>{});
+			wide.render(kUnity * 2);
 			rig.render(kUnity * 2);
 		}
 		const std::span<const Q<31>> tail = std::span{rig.out}.subspan(kFrames);
 		expect(std::ranges::all_of(tail, [](Q<31> s) { return s.raw() == 0x5A5A'5A5A; })).to_be_true();
+		expect(silent(std::span{rig.out}.first(kFrames))).to_be_false();
+		for (int32_t i = 0; i < kFrames; i++) {
+			const Q<31> mean = add_wrap(halve_floor(wide.out[2 * i]), halve_floor(wide.out[(2 * i) + 1]));
+			expect(rig.out[i].raw()).to_equal(mean.raw());
+		}
 	});
 	it("plays a stereo input on a mono-mic host into both sides of a stereo buffer", _ {
 		Rig rig{OscType::InputStereo, false};
@@ -320,6 +347,22 @@ describe input_source("the classic live-input source", ${
 		for (int32_t i = 0; i < kFrames; i++) {
 			expect(rig.out[(2 * i)].raw()).to_equal(levelled(kLeft, i).raw());
 			expect(rig.out[(2 * i) + 1].raw()).to_equal(levelled(kLeft, i).raw());
+		}
+	});
+	it("shifts a stereo input on a mono-mic host into both sides of a stereo buffer", _ {
+		Rig narrow{OscType::InputStereo, false};
+		Rig rig{OscType::InputStereo, false};
+		rig.stereo_buffer = true;
+		for (int block = 0; block < 4; block++) {
+			narrow.out.fill(Q<31>{});
+			rig.out.fill(Q<31>{});
+			narrow.render(kUnity * 2);
+			rig.render(kUnity * 2);
+		}
+		expect(silent(std::span{narrow.out}.first(kFrames))).to_be_false();
+		for (int32_t i = 0; i < kFrames; i++) {
+			expect(rig.out[(2 * i)].raw()).to_equal(narrow.out[i].raw());
+			expect(rig.out[(2 * i) + 1].raw()).to_equal(narrow.out[i].raw());
 		}
 	});
 });

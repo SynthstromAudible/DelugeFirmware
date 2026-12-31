@@ -79,75 +79,105 @@ constexpr int32_t shifter_word(Increment increment) {
 	return static_cast<int32_t>(increment.raw());
 }
 
-/// @brief Adds a mono frame @p m into frame @p i of @p out in @p layout.
-[[gnu::always_inline]] inline void add_mono(std::span<Q<31>> out, size_t i, Layout layout, Q<31> m, Pans pans) {
-	switch (layout) {
-	case Layout::Mono:
-		backend::add_into(&out[i], m);
-		break;
-	case Layout::Stereo:
-		backend::add_frame(&out[2 * i], StereoSample{.l = m, .r = m});
-		break;
-	case Layout::Panned:
-		backend::add_panned(&out[2 * i], m, pans.l, pans.r);
-		break;
-	}
-}
-
-/// @brief Adds a stereo frame (@p l, @p r) into frame @p i of @p out in @p layout; a mono buffer takes their mean.
-[[gnu::always_inline]] inline void add_stereo(std::span<Q<31>> out, size_t i, Layout layout, Q<31> l, Q<31> r,
-                                              Pans pans) {
-	switch (layout) {
-	case Layout::Mono:
-		backend::add_into(&out[i], add_wrap(halve_floor(l), halve_floor(r)));
-		break;
-	case Layout::Stereo:
-		backend::add_frame(&out[2 * i], StereoSample{.l = l, .r = r});
-		break;
-	case Layout::Panned:
-		backend::add_panned(&out[2 * i], l, r, pans.l, pans.r);
-		break;
-	}
-}
-
-/// @brief Adds @p frames of the input from @p ring at its natural rate into @p out in @p layout.
-/// @param channel The ring word a mono read takes (0 left, 1 right); unused when @p stereo.
-/// @param stereo Read both sides of each frame.
-/// @param amplitude The source amplitude (Q31), stepped by @p step (Q31) before each frame.
+/// @brief Adds a mono frame @p m into frame @p i of @p out in layout @p L.
 template <Layout L>
-void add_natural(std::span<Q<31>> out, size_t frames, const InputRing& ring, bool stereo, size_t channel,
-                 Q<31> amplitude, Q<31> step, Pans pans) {
-	const int32_t* __restrict__ pos = ring.read_pos;
-	for (size_t i = 0; i < frames; i++) {
-		amplitude = add_wrap(amplitude, step);
-		if (stereo) {
-			if constexpr (L == Layout::Mono) {
+[[gnu::always_inline]] inline void add_mono(std::span<Q<31>> out, size_t i, Q<31> m, Pans pans) {
+	if constexpr (L == Layout::Mono) {
+		backend::add_into(&out[i], m);
+	}
+	else if constexpr (L == Layout::Stereo) {
+		backend::add_frame(&out[2 * i], StereoSample{.l = m, .r = m});
+	}
+	else {
+		backend::add_panned(&out[2 * i], m, pans.l, pans.r);
+	}
+}
+
+/// @brief Adds a stereo frame (@p l, @p r) into frame @p i of @p out in layout @p L; a mono buffer takes their mean.
+template <Layout L>
+[[gnu::always_inline]] inline void add_stereo(std::span<Q<31>> out, size_t i, Q<31> l, Q<31> r, Pans pans) {
+	if constexpr (L == Layout::Mono) {
+		backend::add_into(&out[i], add_wrap(halve_floor(l), halve_floor(r)));
+	}
+	else if constexpr (L == Layout::Stereo) {
+		backend::add_frame(&out[2 * i], StereoSample{.l = l, .r = r});
+	}
+	else {
+		backend::add_panned(&out[2 * i], l, r, pans.l, pans.r);
+	}
+}
+
+/// @brief Adds frames of the input from its ring at its natural rate, in layout @p L, both sides of each frame when
+/// @p Stereo.
+template <Layout L, bool Stereo>
+struct AddNatural {
+	/// @param channel The ring word a mono read takes (0 left, 1 right); unused when @p Stereo.
+	/// @param amplitude The source amplitude (Q31), stepped by @p step (Q31) before each frame.
+	static void run(std::span<Q<31>> out, size_t frames, const InputRing& ring, size_t channel, Q<31> amplitude,
+	                Q<31> step, Pans pans) {
+		const int32_t* __restrict__ pos = ring.read_pos;
+		for (size_t i = 0; i < frames; i++) {
+			amplitude = add_wrap(amplitude, step);
+			if constexpr (Stereo && L == Layout::Mono) {
 				// Condensed before levelling: the mean of the sides
 				const Q<31> mean = add_wrap(halve_floor(sample_at(&pos[0])), halve_floor(sample_at(&pos[1])));
 				backend::add_into(&out[i], levelled(mean, amplitude));
 			}
+			else if constexpr (Stereo) {
+				add_stereo<L>(out, i, levelled(sample_at(&pos[0]), amplitude), levelled(sample_at(&pos[1]), amplitude),
+				              pans);
+			}
 			else {
-				add_stereo(out, i, L, levelled(sample_at(&pos[0]), amplitude), levelled(sample_at(&pos[1]), amplitude),
-				           pans);
+				add_mono<L>(out, i, levelled(sample_at(&pos[channel]), amplitude), pans);
+			}
+			pos = ring.after(pos);
+		}
+	}
+};
+
+/// @brief Adds a shifter's rendered block (mono, or interleaved when @p Stereo) into a buffer in layout @p L.
+template <Layout L, bool Stereo>
+struct FoldShifted {
+	static void run(std::span<Q<31>> out, size_t frames, std::span<const Q<31>> rendered, Pans pans) {
+		for (size_t i = 0; i < frames; i++) {
+			if constexpr (Stereo) {
+				add_stereo<L>(out, i, rendered[2 * i], rendered[(2 * i) + 1], pans);
+			}
+			else {
+				add_mono<L>(out, i, rendered[i], pans);
 			}
 		}
-		else {
-			add_mono(out, i, L, levelled(sample_at(&pos[channel]), amplitude), pans);
-		}
-		pos = ring.after(pos);
 	}
-}
+};
 
-/// @brief Adds a shifter's @p rendered block (mono, or interleaved when @p stereo) into @p out in @p layout.
-void fold_shifted(std::span<Q<31>> out, size_t frames, std::span<const Q<31>> rendered, bool stereo, Layout layout,
-                  Pans pans) {
-	for (size_t i = 0; i < frames; i++) {
+/// @brief Runs @p Loop for @p layout and @p stereo, chosen once a block, so its frame loop branches on neither.
+template <template <Layout, bool> class Loop, class... Args>
+void run_for(Layout layout, bool stereo, const Args&... args) {
+	switch (layout) {
+	case Layout::Mono:
 		if (stereo) {
-			add_stereo(out, i, layout, rendered[2 * i], rendered[(2 * i) + 1], pans);
+			Loop<Layout::Mono, true>::run(args...);
 		}
 		else {
-			add_mono(out, i, layout, rendered[i], pans);
+			Loop<Layout::Mono, false>::run(args...);
 		}
+		break;
+	case Layout::Stereo:
+		if (stereo) {
+			Loop<Layout::Stereo, true>::run(args...);
+		}
+		else {
+			Loop<Layout::Stereo, false>::run(args...);
+		}
+		break;
+	case Layout::Panned:
+		if (stereo) {
+			Loop<Layout::Panned, true>::run(args...);
+		}
+		else {
+			Loop<Layout::Panned, false>::run(args...);
+		}
+		break;
 	}
 }
 } // namespace
@@ -209,7 +239,7 @@ synth::SourceRenderResult InputSource::render(const backend::SourceBlock& block)
 		                                 block.source_amplitude, block.amplitude_increment,
 		                                 block.input.interpolation_buffer_size, ring, *live_inputs_, *block.noise));
 		if (!direct) {
-			fold_shifted(out, frames, target, stereo, layout, pans);
+			run_for<FoldShifted>(layout, stereo, out, frames, std::span<const Q<31>>{target}, pans);
 		}
 		return synth::SourceRenderResult::Active;
 	}
@@ -218,20 +248,8 @@ synth::SourceRenderResult InputSource::render(const backend::SourceBlock& block)
 	const bool stereo_input = in_->stereo_input_available();
 	const bool stereo = channels_ == ChannelSelect::Both && stereo_input;
 	const size_t channel = channels_ == ChannelSelect::Right && stereo_input ? 1 : 0;
-	switch (layout) {
-	case Layout::Mono:
-		add_natural<Layout::Mono>(out, frames, ring, stereo, channel, block.source_amplitude, block.amplitude_increment,
-		                          pans);
-		break;
-	case Layout::Stereo:
-		add_natural<Layout::Stereo>(out, frames, ring, stereo, channel, block.source_amplitude,
-		                            block.amplitude_increment, pans);
-		break;
-	case Layout::Panned:
-		add_natural<Layout::Panned>(out, frames, ring, stereo, channel, block.source_amplitude,
-		                            block.amplitude_increment, pans);
-		break;
-	}
+	run_for<AddNatural>(layout, stereo, out, frames, ring, channel, block.source_amplitude, block.amplitude_increment,
+	                    pans);
 	return synth::SourceRenderResult::Active;
 }
 

@@ -48,7 +48,7 @@ describe stretch_ratio_spec_body("deluge::dsp::fixed::timestretch's ratios", ${
 	});
 
 	it("saturates a ratio past 2^32 instead of wrapping", _ {
-		// The legacy's 32-bit truncation gave 0 for both
+		// Past 32 bits the ratio holds at its largest rather than wrapping toward 0 and stalling the sample
 		expect(ratio_undoing_pitch(1u << 24, 65536)).to_equal(UINT32_MAX);
 		expect(ratio_undoing_pitch(1u << 24, 1)).to_equal(UINT32_MAX);
 		expect(deluge::dsp::fixed::timestretch::combined_increment(deluge::dsp::fixed::timestretch::Ratio::from_raw(UINT32_MAX),
@@ -74,7 +74,7 @@ describe stretch_ratio_spec_body("deluge::dsp::fixed::timestretch's ratios", ${
 
 	it("saturates a manual stretch of a saturated ratio", _ {
 		using deluge::dsp::fixed::timestretch::manual_stretch;
-		// The legacy's 32-bit truncation gave 2^32 - 2
+		// The product past 32 bits holds at the largest ratio
 		expect(manual_stretch(Ratio::from_raw(UINT32_MAX), 12).raw()).to_equal(UINT32_MAX);
 	});
 
@@ -91,10 +91,11 @@ describe stretch_ratio_spec_body("deluge::dsp::fixed::timestretch's ratios", ${
 
 	it("saturates the sync products instead of wrapping", _ {
 		using namespace deluge::dsp::fixed::timestretch;
-		// A sample 32 times its note, pitched 4 octaves down or up: the legacy's 32-bit truncation gave 0 for both
+		// A sample 32 times its note, pitched 4 octaves down or up, or fitted into a note of one frame
 		expect(undo_pitch(Ratio::from_raw(1u << 29), Increment::from_raw(1u << 24), Increment::from_raw(1u << 20)).raw())
 		    .to_equal(UINT32_MAX);
 		expect(sync_pitch(Increment::from_raw(1u << 28), 32000, 1000).raw()).to_equal(UINT32_MAX);
+		expect(sync_stretch(1000, 1).raw()).to_equal(UINT32_MAX);
 	});
 });
 // clang-format on

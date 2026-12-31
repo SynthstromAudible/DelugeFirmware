@@ -24,11 +24,8 @@ import :hop_tuning;
 
 /// @file
 /// @brief The stretch ratios a sample's playback derives from its pitch, its manual stretch and a sequence sync. Each
-/// quotient or product is the 64-bit one the playback always took, saturated at 2^32 - 1 where it would pass 32 bits
-/// (decision 3 of docs/dev/time_stretcher_design.md: the legacy's truncation wrapped such a ratio toward 0).
-///
-/// Raw: base's fixed point has no unsigned 64-bit product or quotient of UQ words, and these must match the playback's
-/// integer arithmetic bit for bit, so each kernel works on the words and returns a typed value.
+/// is a 64-bit quotient or product of the words, saturated at 2^32 - 1 rather than wrapped where it passes 32 bits: a
+/// wrapped ratio falls toward 0 and stalls the sample (decision 3 of docs/dev/time_stretcher_design.md).
 
 namespace deluge::dsp::fixed::timestretch::detail {
 /// @brief @p value, or 2^32 - 1 where it passes 32 bits.
@@ -51,6 +48,7 @@ export namespace deluge::dsp::fixed::timestretch {
 /// @param increment The increment it plays at, UQ8.24; not 0.
 /// @return The ratio, UQ8.24.
 [[nodiscard]] constexpr Ratio ratio_undoing_pitch(Increment neutral, Increment increment) noexcept {
+	// Raw: base's fixed point has no 64-bit quotient of UQ words, and the playback's integer quotient is the contract
 	return Ratio::from_raw(detail::saturate((uint64_t{neutral.raw()} << 24) / increment.raw()));
 }
 
@@ -88,6 +86,7 @@ static_assert(std::ranges::none_of(kManualStretch, [](Ratio factor) { return fac
 [[nodiscard]] constexpr Ratio manual_stretch(Ratio ratio, int32_t amount) noexcept {
 	const int32_t within = std::clamp(amount, -kManualStretchLimit, kManualStretchLimit);
 	const Ratio factor = kManualStretch[static_cast<size_t>(within + kManualStretchLimit)];
+	// Raw: base's fixed point has no 64-bit product of UQ words, and the playback's integer product is the contract
 	return Ratio::from_raw(detail::saturate((uint64_t{ratio.raw()} * factor.raw()) >> 24));
 }
 
@@ -96,6 +95,7 @@ static_assert(std::ranges::none_of(kManualStretch, [](Ratio factor) { return fac
 /// @param note_frames The note's length, frames; not 0.
 /// @return 2^24 * sample / note: the ratio, UQ8.24.
 [[nodiscard]] constexpr Ratio sync_stretch(uint32_t sample_frames, uint32_t note_frames) noexcept {
+	// Raw: a ratio of frame counts, made as the playback's integer quotient
 	return Ratio::from_raw(detail::saturate((uint64_t{1} << 24) * sample_frames / note_frames));
 }
 
@@ -105,6 +105,7 @@ static_assert(std::ranges::none_of(kManualStretch, [](Ratio factor) { return fac
 /// @param increment The increment it plays at, UQ8.24; not 0.
 /// @return @p ratio * @p neutral / @p increment, UQ8.24.
 [[nodiscard]] constexpr Ratio undo_pitch(Ratio ratio, Increment neutral, Increment increment) noexcept {
+	// Raw: base's fixed point has no 64-bit product and quotient of UQ words, and the playback's is the contract
 	return Ratio::from_raw(detail::saturate(uint64_t{ratio.raw()} * neutral.raw() / increment.raw()));
 }
 
@@ -115,6 +116,7 @@ static_assert(std::ranges::none_of(kManualStretch, [](Ratio factor) { return fac
 /// @return @p increment * sample / note, UQ8.24.
 [[nodiscard]] constexpr Increment sync_pitch(Increment increment, uint32_t sample_frames,
                                              uint32_t note_frames) noexcept {
+	// Raw: an increment scaled by a ratio of frame counts, as the playback's integer product and quotient
 	return Increment::from_raw(detail::saturate(uint64_t{increment.raw()} * sample_frames / note_frames));
 }
 

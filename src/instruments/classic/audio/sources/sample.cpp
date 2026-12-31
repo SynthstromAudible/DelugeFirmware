@@ -54,6 +54,9 @@ constexpr Increment increment_of(uint32_t word) {
 	return Increment::from_raw(word);
 }
 
+/// The largest increment the port's drift correction reads, its signed word's largest, UQ8.24.
+constexpr Increment kLargestDriftIncrement = increment_of(std::numeric_limits<int32_t>::max());
+
 /// @brief The word the port takes for @p value (UQ8.24).
 constexpr int32_t port_word(dsp::UQ<24> value) {
 	// Raw: the port's increments and ratios are UQ8.24 words
@@ -103,24 +106,21 @@ constexpr uint64_t scaled(uint64_t frames, dsp::UQ<24> factor) {
 	return (frames * factor.raw()) >> 24;
 }
 
-/// @brief Whether a looping sample's loop is long enough at @p rate to cache.
+/// @brief Whether a looping sample's loop is long enough to cache, played at @p per_frame.
 /// @param points The loop's bounds, frames.
-bool loop_long_enough(ports::SamplePlaybackPort::LoopPoints points, const detail::Rate& rate) {
+/// @param per_frame The sample frames a played frame moves, UQ.24; not 0.
+bool loop_long_enough(ports::SamplePlaybackPort::LoopPoints points, uint64_t per_frame) {
 	const auto loop_frames = static_cast<uint32_t>(std::abs(points.end - points.start));
-	const uint64_t per_frame = dsp::fixed::timestretch::combined_increment(rate.stretch, rate.increment);
-	// A rate too slow to move in a played frame plays any loop for ever
-	return per_frame == 0
-	       || static_cast<int32_t>((uint64_t{loop_frames} << 24) / per_frame)
-	              >= static_cast<int32_t>(kShortestCachedLoop);
+	return (uint64_t{loop_frames} << 24) / per_frame >= kShortestCachedLoop;
 }
 
-/// @brief Adds a stereo-unison part's @p rendered block (mono, or interleaved when @p channels is 2) across the
+/// @brief Adds a stereo-unison part's @p rendered block (mono, or interleaved for 2 @p Channels) across the
 /// interleaved @p frames, panned by @p amplitude_l and @p amplitude_r (Q1.30).
-void fold_unison(std::span<Q<31>> frames, std::span<const Q<31>> rendered, int32_t channels, Q<30> amplitude_l,
-                 Q<30> amplitude_r) {
+template <int32_t Channels>
+void fold_unison(std::span<Q<31>> frames, std::span<const Q<31>> rendered, Q<30> amplitude_l, Q<30> amplitude_r) {
 	const size_t count = frames.size() / 2;
 	for (size_t i = 0; i < count; i++) {
-		if (channels == 2) {
+		if constexpr (Channels == 2) {
 			backend::add_panned(&frames[2 * i], rendered[2 * i], rendered[(2 * i) + 1], amplitude_l, amplitude_r);
 		}
 		else {
@@ -170,8 +170,10 @@ std::optional<detail::Rate> SampleSource::rate(Increment increment) {
 		outcome.rate.stretch = kUnstretched;
 	}
 	if (outcome.correct_drift) {
-		outcome.rate.increment = increment_of(
-		    port_->adjust_pitch_to_correct_drift_from_sync(static_cast<uint32_t>(port_word(outcome.rate.increment))));
+		// The drift correction reads a signed word: a saturated pitch reaches it as the largest it can read
+		const Increment pitch = std::min(outcome.rate.increment, kLargestDriftIncrement);
+		outcome.rate.increment =
+		    increment_of(port_->adjust_pitch_to_correct_drift_from_sync(static_cast<uint32_t>(port_word(pitch))));
 	}
 	return outcome.rate;
 }
@@ -213,11 +215,13 @@ synth::SourceRenderResult SampleSource::render(const backend::SourceBlock& block
 	int32_t interpolation = dsp::fixed::kInterpolationMaxNumSamples;
 	if (rate->increment != kNaturalPitch) {
 		interpolation = port_->interpolation_buffer_size(static_cast<uint32_t>(port_word(rate->increment)));
-		// The cache is set up once, on the first block, where the rate is known: a short loop, a glide or a
-		// changeable source patched to pitch rules it out
-		const bool may_cache = !port_->done_first_render_yet() && !late
+		// The cache is set up once, on the first block, where the rate is known: a short loop, a glide, a
+		// changeable source patched to pitch or a rate too slow to move in a played frame (a cache's length is
+		// its frames over the rate) rules it out
+		const uint64_t per_frame = dsp::fixed::timestretch::combined_increment(rate->stretch, rate->increment);
+		const bool may_cache = !port_->done_first_render_yet() && !late && per_frame != 0
 		                       && block.sample.porta_envelope_pos == backend::kNoPorta
-		                       && (loop == LoopType::None || loop_long_enough(port_->loop_points(), *rate))
+		                       && (loop == LoopType::None || loop_long_enough(port_->loop_points(), per_frame))
 		                       && !block.sample.pitch_mod_disallows_cache;
 		if (may_cache
 		    && !port_->possibly_set_up_cache(port_word(rate->increment), port_word(rate->stretch),
@@ -241,8 +245,14 @@ synth::SourceRenderResult SampleSource::render(const backend::SourceBlock& block
 		              block.source_amplitude, block.amplitude_increment, interpolation, block.sample.priority_rating);
 
 	if (block.stereo_unison) {
-		fold_unison(std::span{block.osc_buffer, 2 * frames}, block.stereo_scratch.first(frames * 2), channels,
-		            block.amplitude_l, block.amplitude_r);
+		const std::span<Q<31>> out{block.osc_buffer, 2 * frames};
+		const std::span<const Q<31>> rendered = block.stereo_scratch.first(frames * 2);
+		if (channels == 2) {
+			fold_unison<2>(out, rendered, block.amplitude_l, block.amplitude_r);
+		}
+		else {
+			fold_unison<1>(out, rendered, block.amplitude_l, block.amplitude_r);
+		}
 	}
 	return still_active ? synth::SourceRenderResult::Active : synth::SourceRenderResult::Unassign;
 }

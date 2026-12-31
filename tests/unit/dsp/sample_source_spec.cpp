@@ -351,6 +351,7 @@ describe sample_source("the classic sample source", ${
 		Rig rig;
 		rig.unison = true;
 		rig.port.first_done = true;
+		rig.scratch.fill(Q<31>::from_raw(0x5A5A'5A5A)); // a previous block's leavings, cleared before the render adds
 		std::ignore = rig.render(kUnity);
 		for (int32_t i = 0; i < kFrames; i++) {
 			const deluge::dsp::StereoSample want = deluge::dsp::panned_mono(Q<31>::from_raw(1000 + i), rig.pan_l, rig.pan_r);
@@ -364,6 +365,7 @@ describe sample_source("the classic sample source", ${
 		rig.unison = true;
 		rig.port.channels = 2;
 		rig.port.first_done = true;
+		rig.scratch.fill(Q<31>::from_raw(0x5A5A'5A5A));
 		std::ignore = rig.render(kUnity);
 		for (int32_t i = 0; i < kFrames; i++) {
 			const deluge::dsp::StereoSample want = deluge::dsp::panned_stereo(
@@ -386,7 +388,7 @@ describe sample_source("the classic sample source", ${
 		expect(rig.source.port()).to_equal(static_cast<SamplePlaybackPort*>(&rig.port));
 	});
 
-	it("clamps a manual time-stretch amount outside -48..48 (B1)", _ {
+	it("clamps a manual time-stretch amount outside -48..48", _ {
 		Rig rig;
 		rig.port.amount = 60;
 		std::ignore = rig.render(kUnity);
@@ -396,7 +398,7 @@ describe sample_source("the classic sample source", ${
 		expect(rig.port.rendered->ratio).to_equal(1048576); // the -48 factor, 2^20
 	});
 
-	it("saturates a synced stretch that undoes a deep manual pitch instead of wrapping it (B5)", _ {
+	it("saturates a synced stretch that undoes a deep manual pitch instead of wrapping it", _ {
 		Rig rig;
 		rig.port.independent = true;
 		rig.sync(32000);
@@ -404,14 +406,14 @@ describe sample_source("the classic sample source", ${
 		expect(static_cast<uint32_t>(rig.port.rendered->ratio)).to_equal(UINT32_MAX);
 	});
 
-	it("saturates a synced pitch past 32 bits instead of wrapping it (B5)", _ {
+	it("saturates a synced pitch past 32 bits instead of wrapping it", _ {
 		Rig rig;
 		rig.sync(32000);
 		std::ignore = rig.render(1u << 28); // 2^28 * 32000 / 1000 = 2^33
 		expect(static_cast<uint32_t>(rig.port.rendered->increment)).to_equal(UINT32_MAX);
 	});
 
-	it("saturates a manual stretch of a saturated ratio instead of wrapping it (B5)", _ {
+	it("saturates a manual stretch of a saturated ratio instead of wrapping it", _ {
 		Rig rig;
 		rig.port.independent = true;
 		rig.port.amount = 12;
@@ -419,13 +421,23 @@ describe sample_source("the classic sample source", ${
 		expect(static_cast<uint32_t>(rig.port.rendered->ratio)).to_equal(UINT32_MAX);
 	});
 
-	it("checks a loop at a nearly stalled rate without dividing by zero (B1)", _ {
+	it("sets up no cache at a rate too slow to move in a played frame", _ {
+		for (const LoopType loop : {LoopType::LowLevel, LoopType::None}) {
+			Rig rig;
+			rig.port.amount = -48;
+			rig.port.loop = loop;
+			rig.port.points = {.start = 0, .end = 10000};
+			expect(rig.render(15)).to_equal(SourceRenderResult::Active); // 15 x 2^20 >> 24 = 0 frames a played frame
+			expect(rig.port.cached.has_value()).to_be_false();
+		}
+	});
+
+	it("corrects a saturated synced pitch's drift from the largest pitch the correction reads", _ {
 		Rig rig;
-		rig.port.amount = -48;
-		rig.port.loop = LoopType::LowLevel;
-		rig.port.points = {.start = 0, .end = 10000};
-		std::ignore = rig.render(15); // 15 x 2^20 >> 24 = 0 frames a played frame
-		expect(rig.port.cached.has_value()).to_be_true();
+		rig.port.neutral = 1 << 28;
+		rig.sync(32000);
+		std::ignore = rig.render(1u << 28); // 2^28 * 32000 / 1000 = 2^33, at the natural pitch: its drift corrected
+		expect(rig.port.rendered->increment).to_equal(INT32_MAX);
 	});
 });
 // clang-format on
