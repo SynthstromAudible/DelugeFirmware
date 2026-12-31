@@ -7,20 +7,19 @@
 ///
 /// Values are display positions, as `main`'s are knob positions with the offset added: 0..128 for a param, -128..128
 /// for a cable's depth (`bind::AutomationFacts`' knob position plus 64). A column shows the lane at its middle, dimly
-/// while the lane holds no automation, and a column past the lane's end is grey; the rings and the screen's value line
-/// show the lane's value now with nothing selected, a selected or held pad's value at its middle, or two pads' range
-/// from the left one's start to the right one's last node in the lane.
+/// while the lane holds no automation, and a column past the lane's end is grey; the knob indicators and the screen's
+/// value line show the lane's value now with nothing selected, a selected or held pad's value at its middle, or two
+/// pads' range from the left one's start to the right one's last node in the lane.
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
+#include "ports/automation_facts.h"
 #include "project/param_address.h"
 #include "support/automation_rig.h"
 #include "support/knob_indicators.h"
 #include "support/scene_steps.h"
+#include "support/shell_frame.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
@@ -32,16 +31,18 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
 
+import deluge.ui.gfx.oled.canvas;
 import deluge.ui.l10n;
 
 namespace deluge::ui::test::automation_view {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 
 /// @brief The knob positions at which a row lights, from the bottom row up, for a param and a cable's depth
 ///        (`main`'s editor_layout/mod_controllable.cpp tables).
@@ -77,7 +78,7 @@ struct ShownLane {
 	[[nodiscard]] bool cable() const { return facts.shape == bind::LaneShape::CableDepth; }
 	/// @brief The lane's value at @p pos.
 	[[nodiscard]] int32_t at(int32_t pos) const {
-		return gui::shell_host::automation_facts().knob_at(address, pos).value_or(-999) + kKnobPosOffset;
+		return deluge::ports::automation_facts().knob_at(address, pos).value_or(-999) + kKnobPosOffset;
 	}
 };
 
@@ -97,7 +98,7 @@ inline std::optional<ShownLane> shown_lane() {
 	              .x_zoom = static_cast<uint32_t>(currentSong->persistentView.xZoom[nav]),
 	              .triplets_on = !out.arrangement && currentSong->persistentView.tripletsOn,
 	              .triplets_level = currentSong->persistentView.tripletsLevel};
-	const std::optional<bind::LaneFacts> facts = gui::shell_host::automation_facts().lane(out.address, out.window);
+	const std::optional<bind::LaneFacts> facts = deluge::ports::automation_facts().lane(out.address, out.window);
 	if (!facts) {
 		return std::nullopt;
 	}
@@ -119,14 +120,14 @@ inline std::array<int32_t, 16> steps(const ShownLane& lane, int32_t first_column
 ///        the overview's white.
 enum class PadLook : uint8_t { Off, Grey, Dim, Bright, Cursor, White };
 
-inline PadLook look_of(diff::Frame::Rgb c) {
-	if (c == diff::Frame::Rgb{0, 0, 0}) {
+inline PadLook look_of(script::Frame::Rgb c) {
+	if (c == script::Frame::Rgb{0, 0, 0}) {
 		return PadLook::Off;
 	}
-	if (c == diff::Frame::Rgb{7, 7, 7}) {
+	if (c == script::Frame::Rgb{7, 7, 7}) {
 		return PadLook::Grey;
 	}
-	if (c == diff::Frame::Rgb{130, 120, 130}) {
+	if (c == script::Frame::Rgb{130, 120, 130}) {
 		return PadLook::White;
 	}
 	// The tail colours peak at 53, the cursor's at 111 and the bright ones at 146 or more.
@@ -171,7 +172,7 @@ inline PadLook expected_look(Row row, bool cursor, bool automated) {
 	return automated ? PadLook::Bright : PadLook::Dim;
 }
 
-inline std::string grid_misrendered(const ShownLane& lane, const diff::Frame& frame,
+inline std::string grid_misrendered(const ShownLane& lane, const script::Frame& frame,
                                     const std::vector<int32_t>& cursors) {
 	std::string wrong;
 	for (int32_t x = 0; x < 16; ++x) {
@@ -193,7 +194,7 @@ inline std::string grid_misrendered(const ShownLane& lane, const diff::Frame& fr
 inline std::array<int32_t, 2> shown_values(const ShownLane& lane, const std::vector<int32_t>& shown) {
 	if (shown.empty()) {
 		const int32_t now =
-		    gui::shell_host::automation_facts().followed_knob(lane.address).value_or(-999) + kKnobPosOffset;
+		    deluge::ports::automation_facts().followed_knob(lane.address).value_or(-999) + kKnobPosOffset;
 		return {now, now};
 	}
 	if (shown.size() == 1) {
@@ -216,14 +217,30 @@ inline std::string rings_misrendered(const ShownLane& lane, const std::array<int
 	return wrong;
 }
 
+/// @brief Whether the panel shows pixel (@p column, @p row) lit, in the frame the shell last drew.
+inline bool shown_pixel(int32_t column, int32_t row) {
+	const std::span<const uint8_t> frame = deluge::ui::scenes::spec::shell_oled();
+	const size_t at = static_cast<size_t>((row >> 3) * OLED_MAIN_WIDTH_PIXELS + column);
+	return at < frame.size() && (frame[at] & (1 << (row & 7))) != 0;
+}
+
+/// @brief A whole panel's expected screen, drawn as the screen's text lines are.
+using ExpectedScreen = gfx::oled::OwnedCanvas<gfx::oled::kDelugeOled>;
+/// @brief The font the screen's text lines are drawn in.
+inline constexpr gfx::oled::FontId kLineFont = gfx::oled::FontId::Apple7Padded;
+
+/// @brief Whether @p expected has pixel (@p column, @p row) lit.
+inline bool expected_pixel(const ExpectedScreen& expected, int32_t column, int32_t row) {
+	const std::span<const uint8_t> bytes = expected.bytes();
+	return (bytes[static_cast<size_t>((row >> 3) * OLED_MAIN_WIDTH_PIXELS + column)] & (1 << (row & 7))) != 0;
+}
+
 /// @brief Whether the screen from row @p from down is @p expected's.
-inline bool screen_matches(hid::display::oled_canvas::Canvas& expected, int32_t from) {
-	auto& actual_image = hid::display::OLED::main.hackGetImageStore();
-	auto& expected_image = expected.hackGetImageStore();
+inline bool screen_matches(const ExpectedScreen& expected, int32_t from) {
 	for (int32_t row = from; row < OLED_MAIN_HEIGHT_PIXELS; ++row) {
 		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
-			const uint8_t bit = 1 << (row & 7);
-			if ((actual_image[row >> 3][column] & bit) != (expected_image[row >> 3][column] & bit)) {
+			const bool want = expected_pixel(expected, column, row);
+			if (shown_pixel(column, row) != want) {
 				return false;
 			}
 		}
@@ -233,12 +250,12 @@ inline bool screen_matches(hid::display::oled_canvas::Canvas& expected, int32_t 
 
 /// @brief The one number the screen shows instead, centred under the status, if it is one from -200 to 200.
 inline std::string shown_instead(bool automated, int32_t status_y) {
-	static hid::display::oled_canvas::Canvas candidate;
+	static ExpectedScreen candidate;
 	for (int32_t n = -200; n <= 200; ++n) {
 		candidate.clear();
-		candidate.drawStringCentred(l10n::c_str(automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff),
-		                            status_y, kTextSpacingX, kTextSpacingY);
-		candidate.drawStringCentred(std::to_string(n).c_str(), status_y + 12, kTextSpacingX, kTextSpacingY);
+		candidate.draw_string_centred(l10n::c_str(automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff),
+		                              status_y, kLineFont);
+		candidate.draw_string_centred(std::to_string(n), status_y + 12, kLineFont);
 		if (screen_matches(candidate, status_y)) {
 			return std::format(" (it shows {})", n);
 		}
@@ -249,27 +266,26 @@ inline std::string shown_instead(bool automated, int32_t status_y) {
 /// @brief The screen's automation status and value lines, below the param's name (`main`'s
 ///        `renderAutomationEditorDisplayOLED`): a MIDI clip's CC as its knob position, else the menu's number.
 inline std::string screen_misrendered(const ShownLane& lane, const std::array<int32_t, 2>& values, bool two) {
-	static hid::display::oled_canvas::Canvas expected;
+	static ExpectedScreen expected;
 	expected.clear();
 	int32_t y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3) + 12;
 	const int32_t status_y = y;
-	expected.drawStringCentred(
-	    l10n::c_str(lane.facts.automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff), y, kTextSpacingX,
-	    kTextSpacingY);
+	expected.draw_string_centred(
+	    l10n::c_str(lane.facts.automated ? l10n::TextId::AutomationOn : l10n::TextId::AutomationOff), y, kLineFont);
 	y += 12;
 	// The numbers as the host formats a knob position for this lane (`main`'s `calculateKnobPosForDisplay`, a MIDI
 	// clip's position as it is); the legs pin the formatting on its own.
-	const bind::ValueText numbers = gui::shell_host::automation_facts().value_text(
+	const bind::ValueText numbers = deluge::ports::automation_facts().value_text(
 	    lane.address, values[0] - kKnobPosOffset, two ? std::optional{values[1] - kKnobPosOffset} : std::nullopt);
 	std::string text;
 	if (!two) {
 		text = numbers.left;
-		expected.drawStringCentred(text.c_str(), y, kTextSpacingX, kTextSpacingY);
+		expected.draw_string_centred(text, y, kLineFont);
 	}
 	else {
 		const std::string right = numbers.right.value_or(std::string{});
-		expected.drawString(numbers.left, 0, y, kTextSpacingX, kTextSpacingY);
-		expected.drawStringAlignRight(right.c_str(), y, kTextSpacingX, kTextSpacingY);
+		expected.draw_string(numbers.left, 0, y, kLineFont);
+		expected.draw_string_align_right(right, y, kLineFont);
 		text = numbers.left + "  " + right;
 	}
 	if (screen_matches(expected, status_y)) {
@@ -282,16 +298,14 @@ inline std::string screen_misrendered(const ShownLane& lane, const std::array<in
 /// @brief Whether the screen's name line fails to name @p name (`main`'s `nameMisrendered`): the line drawn centred,
 ///        shrunk if it must be, at the name's place, compared down to the automation status below it.
 inline std::string name_misrendered(const char* name) {
-	static hid::display::oled_canvas::Canvas expected;
+	static ExpectedScreen expected;
 	expected.clear();
 	const int32_t name_y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3);
-	expected.drawStringCentredShrinkIfNecessary(name, name_y, kTextSpacingX, kTextSpacingY);
-	auto& actual_image = hid::display::OLED::main.hackGetImageStore();
-	auto& expected_image = expected.hackGetImageStore();
+	expected.draw_string_centred_shrink_if_necessary(name, name_y, kLineFont);
 	for (int32_t row = name_y; row < name_y + 12; ++row) {
 		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
-			const uint8_t bit = 1 << (row & 7);
-			if ((actual_image[row >> 3][column] & bit) != (expected_image[row >> 3][column] & bit)) {
+			const bool want = expected_pixel(expected, column, row);
+			if (shown_pixel(column, row) != want) {
 				return std::string("display not naming ") + name + "; ";
 			}
 		}
@@ -302,7 +316,7 @@ inline std::string name_misrendered(const char* name) {
 /// @brief What the param editor shows wrongly of its lane in @p frame, the last frame read: empty if nothing. @p shown
 ///        the pads whose value the screen and the rings show (none for the value now, one at its middle, two as a
 ///        range); @p cursors the pads pad selection's cursor is on.
-inline std::string misrendered(const diff::Frame& frame, const std::vector<int32_t>& shown,
+inline std::string misrendered(const script::Frame& frame, const std::vector<int32_t>& shown,
                                const std::vector<int32_t>& cursors) {
 	const std::optional<ShownLane> lane = shown_lane();
 	if (!lane) {
@@ -315,7 +329,7 @@ inline std::string misrendered(const diff::Frame& frame, const std::vector<int32
 
 /// @brief What the overview shows wrongly of which params hold automation: each of @p automated's pads, and no other,
 ///        white (`main`'s `overviewMisrendered`).
-inline std::string overview_misrendered(const diff::Frame& frame,
+inline std::string overview_misrendered(const script::Frame& frame,
                                         const std::vector<std::array<int32_t, 2>>& automated) {
 	std::string wrong;
 	for (int32_t x = 0; x < 16; ++x) {

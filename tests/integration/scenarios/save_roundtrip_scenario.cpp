@@ -48,12 +48,12 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "app/hosts.h"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "model/song/song.h"
 #include "storage/document_format.h"
@@ -230,10 +230,10 @@ bool readWholeFile(const char* path, std::vector<uint8_t>& out) {
 	return true;
 }
 
-/// The song file embeds a hex dump of `PadLEDs::imageStore` as its `preview` attribute -- 144 pads x
-/// 3 colours, the artwork the browser draws (song.cpp writes it right after `previewNumPads`). That
-/// is live DISPLAY state, so it legitimately differs between two saves separated by a load, and a
-/// byte-identity check over the whole file is asserting something the format does not promise.
+/// The song file embeds a hex dump of `PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`) as its
+/// `preview` attribute -- 144 pads x 3 colours, the artwork the browser draws (song.cpp writes it right after
+/// `previewNumPads`). That is live DISPLAY state, so it legitimately differs between two saves separated by a load, and
+/// a byte-identity check over the whole file is asserting something the format does not promise.
 ///
 /// So the round trip compares everything EXCEPT that one attribute's value, and asserts separately
 /// that the attribute is still present and the right length -- skipping a region without checking it
@@ -341,7 +341,7 @@ void runTick() {
 		(void)deluge::io::mkdir(kSaveDir);
 		(void)deluge::io::unlink(kSavePath);
 		// The save's popups and the load back draw over a root UI, and this harness boots without one.
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SaveRoundtripProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
 		break;

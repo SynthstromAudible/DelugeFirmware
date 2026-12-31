@@ -52,7 +52,6 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 		rows.nav = {.x_scroll = 8, .x_zoom = 48, .y_scroll = 1};
 		rows.rows = {first, second};
 		rows.soloing = true;
-		rows.vu = true;
 
 		const std::vector<bind::ArrangementTrack> tracks = rows.tracks();
 		expect(tracks.size()).to_equal(size_t{2});
@@ -73,7 +72,6 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 		expect(std::to_underlying(*rows.rows_on_screen()[1])).to_equal(uint32_t{5});
 		expect(rows.rows_on_screen()[2].has_value()).to_be_false();
 		expect(rows.any_soloing()).to_be_true();
-		expect(rows.vu_meter()).to_be_true();
 	});
 
 	it("takes the arranger's playback start from FakeTransport, which the playback's end scrolls back by", _ {

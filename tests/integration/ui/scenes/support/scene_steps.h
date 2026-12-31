@@ -39,7 +39,7 @@
 #include <utility>
 #include <vector>
 
-namespace deluge::ui::test::differential {
+namespace deluge::ui::test::scene_steps {
 
 /// @brief The pad grid's columns, sidebar included, and rows.
 inline constexpr size_t kPadColumns = 18;
@@ -118,7 +118,8 @@ struct Frame {
 	std::string popups;                                        ///< the popups the step raised or cancelled, one a line
 };
 
-/// @brief The side of a run: a legacy view, or the scene that ports it.
+/// @brief The side of a run: a scene on a shell of its own over fake surfaces, or the app, its scenes on the app's
+///        shell.
 class Side {
 public:
 	virtual ~Side() = default;
@@ -189,4 +190,4 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 	return frames;
 }
 
-} // namespace deluge::ui::test::differential
+} // namespace deluge::ui::test::scene_steps

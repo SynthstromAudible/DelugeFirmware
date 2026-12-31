@@ -24,7 +24,7 @@ and build time, into the build tree; nothing generated is tracked. Ids are not s
 opened before the legacy strings were deleted runs after merging next, to respell their names as these.
 
 Rules (`scripts/layers.toml`, library `ui-l10n`, held `clean = true`):
-- Only the UI includes or imports it: `src/ui`, and the legacy UI under `src/deluge/gui` and `src/deluge/hid`
+- Only the UI includes or imports it: `src/ui`, and the legacy UI code under `src/deluge/ports` and `src/deluge/hid`
   (`scripts/layers.toml`'s `below-ui-no-l10n`, `scripts/check_layer_rules.py`'s `below-ui-no-l10n-import`). A layer
   below reports an outcome or a code, or names a domain value, and the UI picks the words.
 - Includes only `board_config.h`, for the tables' SDRAM placement; imports only the standard library.

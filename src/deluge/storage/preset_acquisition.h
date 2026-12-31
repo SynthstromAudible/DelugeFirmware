@@ -40,9 +40,9 @@ namespace deluge::storage {
 /// at all eleven dispatch sites and read nowhere, and implied the op dispatched on the query rather
 /// than on the consumer.
 enum class PresetConsumer : uint8_t {
-	ArrangerNewInstrument,  ///< a new track at a place in the song's order (`shell_host::create_track()`)
-	ArrangerChangeType,     ///< a track's type (`shell_host::change_track_type()`)
-	ArrangerNavigate,       ///< a track's preset (`shell_host::step_track_preset()`)
+	ArrangerNewInstrument,  ///< a new track at a place in the song's order (`deluge::ports::create_track()`)
+	ArrangerChangeType,     ///< a track's type (`deluge::ports::change_track_type()`)
+	ArrangerNavigate,       ///< a track's preset (`deluge::ports::step_track_preset()`)
 	SessionChangeType,      ///< SessionView's Grid-layout output-type button, inside buttonAction()
 	SessionNavigate,        ///< SessionView's Grid-layout preset-navigation gesture
 	                        ///< (commandChangeClipPreset()). The Rows-layout arm of the same gesture
@@ -57,22 +57,11 @@ enum class PresetConsumer : uint8_t {
 	SessionRowsChangeType,  ///< The session's rows layout's output-type gesture -- distinct from
 	                        ///< SessionChangeType, the grid layout's; the two reach the directory through
 	                        ///< different functions with different tails.
-	ViewChangeTypeMinder,   ///< deluge::model::output_swaps::change_output_type() reached via
-	                        ///< InstrumentClipMinder::changeOutputType(), with no clip screen tail. Runs
-	                        ///< InstrumentClipMinder's LEDs only.
-	MinderNewInstrument,    ///< InstrumentClipMinder::buttonAction()'s own SYNTH branch (FM/shift),
-	                        ///< reached DIRECTLY the same way ViewChangeTypeMinder is, with no clip view
-	                        ///< tail. No extra tail: the direct call sites this replaces discarded
-	                        ///< createNewInstrument()'s bool too.
-	ViewNewInstrument,      ///< The shift/FM new-instrument buttons on the instrument clip view and the
-	                        ///< automation view (the keyboard's own use KeyboardNewInstrument instead).
-	                        ///< Runs the clip view's full tail: recolour + repaint, plus
-	                        ///< the drum creator (shell_host::enter_drum_creator) for a new Kit.
-	KeyboardNewInstrument,  ///< A new instrument from KeyboardScreen's own shift/FM buttons.
-	                        ///< Runs ViewNewInstrument's exact tail, PLUS KeyboardScreen::selectLayout() --
-	                        ///< a shared ViewNewInstrument arm has no KeyboardScreen instance to call
-	                        ///< KeyboardScreen::selectLayout() on, so this exists to give the layout
-	                        ///< refresh somewhere correct to run.
+	ClipChangeType,         ///< A clip screen's type change with no tail of its own (`ports::change_output_type`):
+	                        ///< the view LEDs only.
+	KeyboardNewInstrument,  ///< A new instrument from a clip screen's SHIFT or FM type buttons
+	                        ///< (`ports::begin_new_instrument`): the clip view's tail (recolour, repaint, the drum
+	                        ///< creator for a new kit), and the keyboard's layout while the clip made is current.
 	BlankSongPreset,        ///< The song a Deluge boots with, and the one Create New Song makes: the first SYNTHS
 	                        ///< preset, asked for by InstrumentLoad::routine() when it sees
 	                        ///< Song::blankPresetPending. No gesture and no view -- the follow-up is the song's own
@@ -105,8 +94,6 @@ constexpr bool isCreationConsumer(PresetConsumer consumer) {
 	case PresetConsumer::SessionNewTrack:
 	case PresetConsumer::SessionNewTrackGrid:
 	case PresetConsumer::SessionNewTrackClone:
-	case PresetConsumer::MinderNewInstrument:
-	case PresetConsumer::ViewNewInstrument:
 	case PresetConsumer::KeyboardNewInstrument:
 		return true;
 	case PresetConsumer::ArrangerChangeType:
@@ -115,7 +102,7 @@ constexpr bool isCreationConsumer(PresetConsumer consumer) {
 	case PresetConsumer::SessionNavigate:
 	case PresetConsumer::ViewNavigateClipPreset:
 	case PresetConsumer::SessionRowsChangeType:
-	case PresetConsumer::ViewChangeTypeMinder:
+	case PresetConsumer::ClipChangeType:
 	case PresetConsumer::KeyboardChangeType:
 	case PresetConsumer::BlankSongPreset:
 		// Not a creation: the clip and its default synth exist already, and a gesture the user makes meanwhile is
@@ -167,11 +154,11 @@ struct PresetRequest {
 	int32_t clipIndex{};
 	/// @brief SessionNewTrack only: whether SHIFT was held when the pad went down.
 	/// @note Snapshotted like every other input. The completion uses it for `clipWasSelectedWithShift`
-	///       (a colour choice); reading Buttons::isShiftButtonPressed() live from there was faithful to
-	///       the old ordering only while the gap was zero, and the gap is now a storage round-trip.
+	///       (a colour choice); reading SHIFT live from there would read it after a storage round-trip, not as
+	///       the pad went down.
 	bool shiftHeld{};
 	uint32_t targetSection{}; ///< SessionNewTrackClone and SessionNewTrackGrid: the section the clip goes in.
-	/// @brief MinderNewInstrument/ViewNewInstrument/KeyboardNewInstrument only: whether the new Synth
+	/// @brief KeyboardNewInstrument only: whether the new Synth
 	///        should be FM (DX7).
 	bool isDx{};
 	/// @brief Whether the gesture was made in the song view (not the arranger, not a clip screen), where a preset

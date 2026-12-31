@@ -3,6 +3,7 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
+#include "libdeluge/signals.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/led_frame.h"
@@ -50,13 +51,14 @@ void BoardSurfaceSet::send_columns(uint8_t pair_index, const ColumnPair& pair) {
 void BoardSurfaceSet::flash_pad(uint8_t x, uint8_t y, ui::widgets::grid::FlashColour colour) {
 	// The PIC flashes main pads only: its SET_PAD_FLASHING command is `24 + y + 8 * x`, bytes 24..151
 	// for the 16x8 main grid, and a sidebar index would run into the commands after it and switch
-	// an indicator LED off. Legacy's `PadLEDs::flashMainPad` addresses the main grid alone too.
+	// an indicator LED off. Legacy's `PadLEDs::flashMainPad` (`origin/main:src/deluge/hid/led/pad_leds.h`) addresses
+	// the main grid alone too.
 	const ui::gfx::grid::GridDimensions d = grid().grid().dims();
 	if (x >= d.main_cols || y >= d.rows) {
 		return;
 	}
-	// Column-major, `y + x * rows` (`flashMainPad` in `hid/led/pad_leds.h`). Within the main grid this is at
-	// most 127 on the Deluge's 16x8, so it fits the boundary's `uint8_t` index.
+	// Column-major, `y + x * rows` (`flashMainPad` in `origin/main:src/deluge/hid/led/pad_leds.h`). Within the main
+	// grid this is at most 127 on the Deluge's 16x8, so it fits the boundary's `uint8_t` index.
 	const auto idx = static_cast<uint8_t>(y + x * d.rows);
 	if (colour == ui::widgets::grid::FlashColour::Default) {
 		deluge_control_flash_pad(idx);
@@ -67,6 +69,10 @@ void BoardSurfaceSet::flash_pad(uint8_t x, uint8_t y, ui::widgets::grid::FlashCo
 
 void BoardSurfaceSet::set_led(uint8_t board_led, bool on) {
 	deluge_control_set_led(board_led, on);
+}
+
+void BoardSurfaceSet::set_signal_led(uint8_t signal, bool on) {
+	deluge_signal_write(static_cast<DelugeSignal>(signal), on);
 }
 
 void BoardSurfaceSet::set_indicator(uint8_t which, const widgets::core::KnobIndicator& indicator) {

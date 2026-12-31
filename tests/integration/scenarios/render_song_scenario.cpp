@@ -125,6 +125,7 @@
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/launch_command.h"
+#include "ports/view.h"
 #include "processing/players/param_reads.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -137,14 +138,12 @@
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "support/root_view_is.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "effects/words.h"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "harness/streaming_underrun.h"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -186,6 +185,8 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "ports/session_root.h"
+#include "ports/shell_guest_follow.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
@@ -1447,7 +1448,9 @@ void stepLoading() {
 	}
 	const std::string want = expectedName(g_songPath);
 	const std::string got = currentSong->project.metadata.name.c_str();
-	const char* view = getRootUI() == &sessionView ? "session" : getRootUI() == &arrangerView ? "arranger" : "other";
+	const char* view = deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kSession)    ? "session"
+	                   : deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger) ? "arranger"
+	                                                                                                     : "other";
 	// The session clips set to play, and the notes they hold: a song whose clips hold nothing plays silence.
 	int32_t playingClips = 0;
 	int32_t notes = 0;

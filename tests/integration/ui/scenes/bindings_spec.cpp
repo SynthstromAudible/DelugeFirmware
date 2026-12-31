@@ -1,10 +1,10 @@
 /// @file
 /// @brief Spec for `menu::bindings`: read/write/range/names/learn against a REAL model.
 
-#include "gui/ui/menu_view_of.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "support/menu_engine.h"
 #include "ui/scenes/menu/bindings.h"
@@ -117,8 +117,8 @@ describe menu_bindings_notify("scenes::menu::bindings notify", $ {
 		expect(d.has(deluge::base::notify::Dirty::ParamAutomation)).to_be_true();
 		expect(d.has(deluge::base::notify::Dirty::ModTarget)).to_be_true();
 		// The pad half of `AutomationView::possiblyRefreshAutomationEditorGrid`'s
-		// `uiNeedsRendering(&automationView)`: `ParamAutomation`/`ModTarget` reach only `r.oled`
-		// (`legacy_redraw_for` in `notify_drain_mapping.cpp`), so without GridMain the automation grid would stop
+		// `uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation))`: `ParamAutomation`/`ModTarget` reach only `r.oled`
+		// (`ports_redraw_for` in `notify_drain_mapping.cpp`), so without GridMain the automation grid would stop
 		// repainting.
 		expect(d.has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 	});

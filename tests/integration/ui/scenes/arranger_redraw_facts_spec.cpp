@@ -3,8 +3,8 @@
 ///        the view was in, and the rows follow the arrangement's row scroll an undo puts back.
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "project/topology/ids.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
@@ -42,7 +42,7 @@ deluge::ui::scenes::arranger::ArrangerScene& scene() {
 /// @brief The host's ports with a recording track audition and a UI that says whether the arranger is the one on
 ///        screen, given to the arranger scene for the scope; the host's put back after.
 struct FakedPorts {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	spec::RecordingTrackAudition audition;
 	deluge::ui::scenes::bind::test::FakeUiFacts ui;
 	explicit FakedPorts(bool arranger_on_screen) {
@@ -51,7 +51,7 @@ struct FakedPorts {
 		ports.ui = &ui;
 		scene().set_ports(&ports);
 	}
-	~FakedPorts() { scene().set_ports(&deluge::gui::shell_host::host_ports()); }
+	~FakedPorts() { scene().set_ports(&deluge::ports::host_ports()); }
 	FakedPorts(const FakedPorts&) = delete;
 	FakedPorts& operator=(const FakedPorts&) = delete;
 	/// @return How many times the knobs' stutter was asked to end.
@@ -73,7 +73,7 @@ DirtySet only(Dirty fact) {
 describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 	it("ends the hold it was in when a take makes a new output", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -86,7 +86,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("ends the stutter the knobs hold, with the hold, when a take makes a new output", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -97,9 +97,30 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 		hand.up(kAudition, 1);
 	});
 
+	it("points the knobs at the held track again when its row may play another clip", _ {
+		for (const Dirty fact : {Dirty::ActiveClipChanged, Dirty::OutputChanged}) {
+			ar::Rig rig;
+			ar::AppSide side{rig};
+			side.enter();
+			Hand hand{side};
+			hand.down(kAudition, 1);
+			FakedPorts faked{true};
+			const auto pointed = [&] {
+				return std::ranges::count_if(faked.audition.calls,
+				                             [](const std::string& c) { return c.starts_with("point_knobs"); });
+			};
+			const std::ptrdiff_t before = pointed();
+			scene().on_model_changed(only(fact));
+			expect(pointed()).to_equal(before + 1);
+			scene().on_model_changed(only(Dirty::Oled));
+			expect(pointed()).to_equal(before + 1, "a redraw alone points nothing");
+			hand.up(kAudition, 1);
+		}
+	});
+
 	it("leaves the stutter alone when the change makes no new track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		FakedPorts faked{true};
 		scene().on_model_changed(only(Dirty::OutputChanged));
@@ -108,7 +129,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("leaves the hold and the stutter to the UI over the view", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -122,7 +143,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("keeps the hold through a change to the output that makes no new track", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(kAudition, 1);
@@ -133,7 +154,7 @@ describe arranger_redraw_facts("scenes/arranger: facts in place of calls", $ {
 
 	it("reads its rows again from the row scroll an undo puts back", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		currentSong->persistentView.arrangementYScroll = -2;
 		scene().on_model_changed(only(Dirty::GridMain));

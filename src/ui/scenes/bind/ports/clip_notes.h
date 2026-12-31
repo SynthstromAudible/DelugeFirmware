@@ -51,8 +51,6 @@ public:
 	/// @brief Make @p note's kit row the selected drum, as a fresh press on velocity drums does (the gold knobs and
 	///        the menus then edit it).
 	virtual void select_drum(PadNote note) = 0;
-	/// @brief Whether any note is held: legacy's auditioning UI mode, on with the first and off with the last.
-	virtual void set_auditioning(bool on) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

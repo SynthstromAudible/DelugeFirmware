@@ -1,30 +1,34 @@
 /// @file
 /// @brief `SoundEditor`'s UI-mode arms under the menu: the keyboard's horizontal turn while one of its notes is
-///        held (`SoundEditor::horizontalEncoderAction`), and the `currentUIMode` gates on LEARN, SELECT and BACK
+///        held (`SoundEditor::horizontalEncoderAction`), and the UI-mode gates on LEARN, SELECT and BACK
 ///        (`SoundEditor::buttonAction`).
 ///
 /// The menu is opened on the global guest over a real root, through the entry the firmware uses, and every input
-/// arrives through the `ShellHostUI` hook the firmware calls. `currentUIMode` is set as the forwarded pads would
-/// leave it.
+/// arrives through the `Guest` hook the firmware calls. The gestures are staged as the forwarded pads would
+/// leave them.
 
+#include "app/composition.h"
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_automation_glue.h"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/lane_owner.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/shell_automation_glue.h"
+#include "ports/shell_guest_services.h"
+#include "ports/view.h"
 #include "processing/sound/sound.h"
+#include "support/root_input.h"
+#include "support/root_view_is.h"
 
 #include "project/device_settings.h"
 #include "project/keyboard_state.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "support/held_gestures.h"
+#include "support/shell_drive.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -36,6 +40,7 @@
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
@@ -83,25 +88,25 @@ int32_t keyboard_scroll(InstrumentClip* clip) {
 }
 
 /// @brief The LPF page (SHIFT + its frequency's pad) over @p root, on the guest, ticked once.
-bool open_lpf_page_over(RootUI* root, InstrumentClip* clip) {
+bool open_lpf_page_over(deluge::ports::view::RootKind root, InstrumentClip* clip) {
 	if (!spec::open_shortcut_over(root, clip, 8, 7)) {
 		return false;
 	}
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::tick();
 	return true;
 }
 
 /// @brief The Settings node @p node on the guest over the clip view, ticked once.
 bool open_settings_node(spec::SongFixture& fx, const menu::Node& node) {
-	setRootUILowLevel(&instrumentClipRootView());
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::tick();
 	return true;
 }
 
@@ -111,12 +116,10 @@ bool open_follow_list(spec::SongFixture& fx) {
 	return open_settings_node(fx, nodes::midi_follow_channel);
 }
 
-/// @brief A press and release of @p b through the guest, and the ticks that act on them.
-void tap(deluge::hid::Button b) {
-	(void)shellHostUI.buttonAction(b, true);
-	(void)shellHostUI.buttonAction(b, false);
-	(void)shellHostUI.timerCallback();
-	(void)shellHostUI.timerCallback();
+/// @brief A press and release of @p b on the board, and the ticks that act on them.
+void tap(deluge::ui::shell::ButtonId b) {
+	deluge::ui::test::root_input::button(b, true);
+	deluge::ui::test::root_input::button(b, false);
 }
 
 uint8_t depth() {
@@ -124,7 +127,7 @@ uint8_t depth() {
 }
 
 bool menu_on_guest() {
-	for (const deluge::ui::shell::Scene* scene : shellHostUI.shell().stack().scenes()) {
+	for (const deluge::ui::shell::Scene* scene : deluge::app::application().shell().stack().scenes()) {
 		if (scene == &menu_scene()) {
 			return true;
 		}
@@ -135,7 +138,7 @@ bool menu_on_guest() {
 } // namespace
 
 // clang-format off
-describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderAction -- the keyboard's arm", $ {
+describe menu_mode_gates_horizontal("the guest's horizontal turn -- the keyboard's arm", $ {
 	it("with a keyboard note held, a turn on a horizontal page scrolls the keyboard", _ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;
@@ -143,10 +146,10 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::FeatureSetting horizontal(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
-		expect(open_lpf_page_over(&keyboardScreen, fx.clip)).to_be_true();
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kKeyboard, fx.clip)).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
-		currentUIMode = UI_MODE_AUDITIONING;
-		(void)shellHostUI.horizontalEncoderAction(1);
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
+		deluge::ui::test::root_input::horizontal(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(61);
 		// The forward answers with the keyboard's own result, so the guest returns it and does not feed the menu.
 		const std::optional<ActionResult> taken = deluge::gui::ui::forwardMenuHorizontal(1, 0);
@@ -162,23 +165,23 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::FeatureSetting horizontal(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
-		expect(open_lpf_page_over(&keyboardScreen, fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		(void)shellHostUI.horizontalEncoderAction(1);
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kKeyboard, fx.clip)).to_be_true();
+		deluge::ui::scenes::spec::stage({});
+		deluge::ui::test::root_input::horizontal(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
 	});
 
 	it("only the audition alone: with the horizontal encoder's button also held, the turn stays with the menu", _ {
-		// `currentUIMode == UI_MODE_AUDITIONING`, an equality.
+		// `currentUIMode == UI_MODE_AUDITIONING` (`origin/main:src/deluge/gui/ui/ui.h`), an equality.
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::FeatureSetting horizontal(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
-		expect(open_lpf_page_over(&keyboardScreen, fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
-		(void)shellHostUI.horizontalEncoderAction(1);
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kKeyboard, fx.clip)).to_be_true();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::XEncoderHeld});
+		deluge::ui::test::root_input::horizontal(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
 	});
 
@@ -189,14 +192,14 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::FeatureSetting horizontal(RuntimeFeatureSettingType::HorizontalMenus, RuntimeFeatureStateToggle::On);
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
-		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
-		(void)shellHostUI.horizontalEncoderAction(1);
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip)).to_be_true();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
+		deluge::ui::test::root_input::horizontal(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
 	});
 });
 
-describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction -- a Decimal keeps its horizontal turn", $ {
+describe menu_mode_gates_decimal("the guest's horizontal turn -- a Decimal keeps its horizontal turn", $ {
 	it("moves a transpose's cursor a place a detent, clamped at both ends, and a select turn then steps by that place", _ {
 		// `Transpose` takes `Decimal::horizontalEncoderAction`; only `Param::horizontalEncoderAction` hands the turn to
 		// the root, so the guest feeds this one to the menu.
@@ -204,18 +207,18 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
-		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
+		deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 		                                                       menu::node_id(nodes::source0_transpose)});
-		expect(openUI(&shellHostUI)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		expect(deluge::app::open_guest()).to_be_true();
+		deluge::ui::test::root_input::tick();
 		const auto pos = [] { return menu_scene().state().decimal_pos; };
 		const auto edit = [] { return menu_scene().state().edit_int; };
 		const auto horizontal = [](int32_t detents) {
-			(void)shellHostUI.horizontalEncoderAction(detents);
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::horizontal(detents);
+			deluge::ui::test::root_input::tick();
 		};
 		expect(static_cast<int>(pos())).to_equal(2); // the place a transpose opens on
 		for (int i = 0; i < 4; i++) {
@@ -223,8 +226,8 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		}
 		expect(static_cast<int>(pos())).to_equal(0);
 		const int32_t before = edit();
-		shellHostUI.selectEncoderAction(1);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1);
+		deluge::ui::test::root_input::tick();
 		expect(edit()).to_equal(before + 1);
 
 		int32_t top = 0; // the highest place the range reaches: 10^(place + 1) must not pass its top
@@ -239,8 +242,8 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		}
 		expect(static_cast<int>(pos())).to_equal(top);
 		const int32_t at_top = edit();
-		shellHostUI.selectEncoderAction(1);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1);
+		deluge::ui::test::root_input::tick();
 		expect(edit()).to_equal(at_top + step);
 	});
 
@@ -249,26 +252,26 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
-			shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
+			deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return openUI(&shellHostUI);
+			return deluge::app::open_guest();
 		};
 		expect(open_transpose()).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2);
 		// A turn, then the long-press close before any tick routes it.
-		(void)shellHostUI.horizontalEncoderAction(1);
-		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		deluge::ui::test::root_input::horizontal(1);
+		(void)deluge::app::guest().exit();
+		expect(deluge::app::guest().is_open()).to_be_false();
 
 		expect(open_transpose()).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2);
-		(void)shellHostUI.exitUI();
+		(void)deluge::app::guest().exit();
 	});
 
 	it("a select turn fed just before a long-BACK close is applied to the closing menu, as main applies it at once", _ {
@@ -276,19 +279,19 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
-		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
+		deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 		                                                       menu::node_id(nodes::source0_transpose)});
-		expect(openUI(&shellHostUI)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		expect(deluge::app::open_guest()).to_be_true();
+		deluge::ui::test::root_input::tick();
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2); // a turn steps one semitone
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*fx.instrument))->sound;
 		const int32_t before = sound->config().sources[0].transpose;
-		shellHostUI.selectEncoderAction(1);
-		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		deluge::ui::test::root_input::select(1);
+		(void)deluge::app::guest().exit();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(sound->config().sources[0].transpose).to_equal(before + 1);
 	});
 
@@ -303,9 +306,9 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		expect(open_settings_node(fx, nodes::shortcuts_version)).to_be_true();
 		const uint8_t before = FlashStorage::shortcutsVersion;
 		expect(static_cast<int>(before)).to_equal(FlashStorage::kShortcutsVersion3);
-		shellHostUI.selectEncoderAction(-1); // to V1
-		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		deluge::ui::test::root_input::select(-1); // to V1
+		(void)deluge::app::guest().exit();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		// The turn writes flash byte 60, which the menu tables select on and the close then saves.
 		expect(static_cast<int>(FlashStorage::shortcutsVersion)).to_equal(FlashStorage::kShortcutsVersion1);
 		expect(spec::shortcut_layout()).to_equal(deluge::project::ShortcutsVersion::V1);
@@ -317,27 +320,29 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sound_root, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
-		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, 0});
-		expect(openUI(&shellHostUI)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, 0});
+		expect(deluge::app::open_guest()).to_be_true();
+		deluge::ui::test::root_input::tick();
 		static int closes = 0;
 		closes = 0;
-		const deluge::gui::ui::ShellHostUI::CloseHook saved = deluge::gui::ui::ShellHostUI::closeHook();
-		deluge::gui::ui::ShellHostUI::setCloseHook([](uint32_t now_ms, bool popups_stay) {
+		const deluge::app::Guest::CloseHook saved = deluge::app::Guest::close_hook();
+		deluge::app::Guest::set_close_hook([](uint32_t now_ms, bool popups_stay) {
 			closes++;
 			deluge::gui::ui::handOffGuestOverlays(now_ms, popups_stay);
 		});
 		// The BACK at the root closes the menu when it is routed; the long press then has nothing left to close.
-		(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
-		expect(shellHostUI.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		(void)shellHostUI.buttonAction(deluge::hid::button::BACK, false);
-		deluge::gui::ui::ShellHostUI::setCloseHook(saved);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
+		{
+			deluge::test::ShellDrive::run(500); // past the shell's long-BACK hold
+		}
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
+		deluge::app::Guest::set_close_hook(saved);
 		expect(closes).to_equal(1);
-		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(getCurrentUI()).to_equal(&instrumentClipRootView());
+		expect(deluge::app::guest().is_open()).to_be_false();
+		expect(deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kInstrumentClip)).to_be_true();
 	});
 
 	it("a Shift + pad fed before a teardown that skips the close does not jump the next menu opened", _ {
@@ -345,31 +350,29 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
-			shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
+			deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return openUI(&shellHostUI);
+			return deluge::app::open_guest();
 		};
 		expect(open_transpose()).to_be_true();
-		(void)shellHostUI.timerCallback();
-		::Buttons::shiftCurrentlyPressed = true;
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.timerCallback();
-		(void)shellHostUI.padAction(9, 7, 64); // HPF frequency's shortcut, queued
-		nullifyUIs();                          // a song load takes every UI down with no close
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::pad(9, 7, 64); // HPF frequency's shortcut, queued
+		deluge::app::take_down_uis();                          // a song load takes every UI down with no close
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 
 		expect(open_transpose()).to_be_true();
-		(void)shellHostUI.timerCallback();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().focused_value()).to_equal(&nodes::source0_transpose);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
-		::Buttons::shiftCurrentlyPressed = false;
-		(void)shellHostUI.padAction(9, 7, 0);
-		(void)shellHostUI.exitUI();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
+		deluge::ui::test::root_input::pad(9, 7, 0);
+		(void)deluge::app::guest().exit();
 	});
 
 	it("nor does one fed before a teardown that skips the close: the next open starts with nothing pending", _ {
@@ -377,40 +380,40 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		const auto open_transpose = [&fx] {
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
-			shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
+			deluge::app::guest().set_initial_scene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return openUI(&shellHostUI);
+			return deluge::app::open_guest();
 		};
 		expect(open_transpose()).to_be_true();
-		(void)shellHostUI.timerCallback();
-		(void)shellHostUI.horizontalEncoderAction(1);
-		nullifyUIs(); // a song load takes every UI down with no close
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::horizontal(1);
+		deluge::app::take_down_uis(); // a song load takes every UI down with no close
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 
 		expect(open_transpose()).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2);
-		(void)shellHostUI.exitUI();
+		(void)deluge::app::guest().exit();
 	});
 });
 
-describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEditor::buttonAction's UI-mode gates", $ {
+describe menu_mode_gates_buttons("the board's buttons under the menu -- SoundEditor::buttonAction's UI-mode gates", $ {
 	it("LEARN with a note auditioning enters no learn mode", _ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip)).to_be_true();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_false();
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::tick();
 	});
 
 	it("LEARN with no UI mode enters learn mode", _ {
@@ -418,13 +421,13 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip)).to_be_true();
+		deluge::ui::scenes::spec::stage({});
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_true();
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::tick();
 	});
 
 	it("SHIFT + LEARN with a note auditioning forgets nothing", _ {
@@ -432,7 +435,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip)).to_be_true();
 		const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 		expect(target.has_value()).to_be_true();
 		if (!target) {
@@ -442,14 +445,14 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(ctx.ports.learn->learn(*target, deluge::project::MidiCommand{.channel_or_zone = 18, .note_or_cc = 20},
 		                              std::nullopt))
 		    .to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(ctx.model->mappings.find(*target)).not_().to_be_null();
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
+		deluge::ui::test::root_input::tick();
 	});
 
 	it("SHIFT + LEARN with a shortcut pad held still unlearns: a pad fed to the menu sets no UI mode on main", _ {
@@ -457,7 +460,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
+		expect(open_lpf_page_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip)).to_be_true();
 		const std::optional<deluge::project::OwnerParamTarget> target = menu_scene().learn_target();
 		expect(target.has_value()).to_be_true();
 		if (!target) {
@@ -467,23 +470,23 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(ctx.ports.learn->learn(*target, deluge::project::MidiCommand{.channel_or_zone = 18, .note_or_cc = 20},
 		                              std::nullopt))
 		    .to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		spec::ShiftHeld shift_held; // legacy's side of the Shift the shortcut pad's gate reads
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.padAction(8, 7, 127);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::scenes::spec::stage({});
+		spec::ShiftHeld shift_held; // the Shift the shortcut pad's gate reads
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::pad(8, 7, 127);
+		deluge::ui::test::root_input::tick();
 		// Precondition: the pad reached the shell, so the stand-in would see it held.
-		expect(std::ranges::any_of(shellHostUI.shell().lowering().held_pads().cols,
+		expect(std::ranges::any_of(deluge::app::application().shell().lowering().held_pads().cols,
 		                           [](uint32_t col) { return col != 0; }))
 		    .to_be_true();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		expect(deluge::ports::view::none_held()).to_be_true();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().menu_context().model->mappings.find(*target)).to_be_null();
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.padAction(8, 7, 0);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::pad(8, 7, 0);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
+		deluge::ui::test::root_input::tick();
 	});
 
 	it("SELECT with the horizontal encoder's button held does not enter the row", _ {
@@ -492,11 +495,11 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
-		tap(deluge::hid::button::SELECT_ENC);
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{0});
-		currentUIMode = UI_MODE_NONE;
-		tap(deluge::hid::button::SELECT_ENC);
+		deluge::ui::scenes::spec::stage({});
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{1});
 	});
 
@@ -506,13 +509,13 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{1});
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
-		tap(deluge::hid::button::BACK);
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{1});
-		currentUIMode = UI_MODE_NONE;
-		tap(deluge::hid::button::BACK);
+		deluge::ui::scenes::spec::stage({});
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{0});
 	});
 
@@ -522,24 +525,25 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
-		tap(deluge::hid::button::BACK);
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(menu_on_guest()).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		tap(deluge::hid::button::BACK);
+		deluge::ui::scenes::spec::stage({});
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(menu_on_guest()).to_be_false();
 	});
 
 	it("two listed modes at once are not one of them: BACK below the root stays", _ {
-		// Legacy compares `currentUIMode ==` each of the five; auditioning with notes pressed is neither.
+		// Legacy compares `currentUIMode ==` (`origin/main:src/deluge/gui/ui/ui.h`) each of the five; auditioning with
+		// notes pressed is neither.
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC);
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{1});
 	});
 
@@ -549,15 +553,15 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC); // CHANNEL A's own screen, which allows learn
+		tap(deluge::ui::shell::ButtonId::SelectEnc); // CHANNEL A's own screen, which allows learn
 		expect(depth()).to_equal(uint8_t{1});
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_true();
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{1});
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::tick();
 	});
 
 	it("a BACK the mode refuses is not the menu's below the root: it owns no BACK, and tapping it goes nowhere", _ {
@@ -568,16 +572,14 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{1});
 		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 		                                             .on = true,
 		                                             .button = deluge::ui::shell::ButtonId::Back};
-		currentUIMode = UI_MODE_NONE;
-		deluge::gui::ui::refreshMenuModeGates();
+		deluge::ui::scenes::spec::stage({});
 		expect(menu_scene().owns(back)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
-		deluge::gui::ui::refreshMenuModeGates();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
 		expect(menu_scene().owns(back)).to_be_false();
 	});
 
@@ -590,15 +592,14 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 		                                             .on = true,
 		                                             .button = deluge::ui::shell::ButtonId::Back};
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const CountIn count_in;
-		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_equal(false, "BACK");
 		const int32_t before = menu_scene().state().list[depth()].cursor;
-		shellHostUI.selectEncoderAction(1);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().state().list[depth()].cursor).to_equal(before, "the select turn");
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{0}, "SELECT's press");
 	});
 
@@ -609,11 +610,11 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
-		tap(deluge::hid::button::BACK); // refused; sets the menu's gates for this mode
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
+		tap(deluge::ui::shell::ButtonId::Back); // refused; sets the menu's gates for this mode
 		const int32_t before = menu_scene().state().list[depth()].cursor;
-		shellHostUI.selectEncoderAction(1);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().state().list[depth()].cursor).to_equal(before + 1);
 	});
 });

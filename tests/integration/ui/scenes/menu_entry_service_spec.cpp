@@ -5,12 +5,9 @@
 #include "ui/scenes/services/menu_entry.h"
 
 #include "board_layout.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/keyboard_root.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "util/menu_entry.h"
 
@@ -47,11 +44,10 @@ std::string overview_text(const svc::ShortcutOverview& o) {
 ///        root UI's greyout, keyboard and automation facts.
 deluge::ui::scenes::menu::MenuContext overview_context() {
 	deluge::ui::scenes::menu::MenuContext ctx = deluge::ui::scenes::menu::context_for(
-	    currentSong->project, &deluge::gui::shell_host::host_ports(), deluge::gui::menuViewOf(getCurrentClip()), 0,
-	    false, false, false, deluge::gui::ui::editKitAffectEntire());
+	    currentSong->project, &deluge::ports::host_ports(), deluge::gui::menuViewOf(getCurrentClip()), 0, false, false,
+	    false, deluge::gui::ui::editKitAffectEntire());
 	ctx.root_greyout = deluge::gui::menuRootGreyout();
-	ctx.root_is_keyboard = getRootUI() == &keyboardScreen;
-	ctx.root_is_automation = automation_is(getRootUI());
+	ctx.root_view = deluge::gui::menuRootView();
 	return ctx;
 }
 
@@ -67,7 +63,7 @@ describe menu_entry_service("services::shortcut_overview and services::shortcut_
 	it("paints each clip case's overview as the host's table did", _ {
 		for (const co::CaseInfo& info : co::kCases) {
 			co::RootGuard guard;
-			(void)co::set_up(info.id);
+			co::set_up(info.id);
 			expect_golden(self, std::format("ui/scenes/shortcut_overview/{}.state", co::name_of(info.id)),
 			              overview_text(svc::shortcut_overview(overview_context(), deluge::gui::ui::menuKitGlobalFx())));
 		}

@@ -62,8 +62,7 @@ void MenuWalk::retarget(MenuCore core, ValueSession& session, const Node& node) 
 	// The tick's observations and everything the walk chose -- a pending range, the selectors' choices, the patch-cable
 	// and MPE pages' selection, a custom item's scene or action request, the recorded opener -- belong to the path this
 	// re-rooting abandons. Cleared before `enter_leaf` below, which may file a fresh request (landing straight on an
-	// `EditNameItem` through `SceneId::arg`). `taken_action_` is not the walk's: a request already drained into the
-	// outbox has been accepted and must still reach `take_action()`'s caller.
+	// `EditNameItem` through `SceneId::arg`).
 	st.tick = {};
 	st.walk = {};
 	ctx.selected_note_row = false;

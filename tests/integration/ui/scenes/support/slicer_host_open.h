@@ -4,8 +4,8 @@
 /// @brief `SliceHeld`: a sample the browser's preview drum holds under a path, so the slicer's host opens on it as the
 ///        app's SLICE door does (`gui::ui::openShellSlice`), and the waveforms port's SLICE address resolves to it.
 
-#include "gui/ui/shell_slice_ops.h"
 #include "model/sample/sample.h"
+#include "ports/shell_slice_ops.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/multi_range/multisample_range.h"

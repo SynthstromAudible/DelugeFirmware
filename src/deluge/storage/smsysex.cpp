@@ -1,6 +1,5 @@
 #include "storage/smsysex.h"
 #include "board_config.h"
-#include "hid/hid_sysex.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"

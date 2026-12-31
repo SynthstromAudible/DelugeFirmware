@@ -74,7 +74,6 @@ DELUGE_SCENARIO_DECLARE(stale_ui);
 DELUGE_SCENARIO_DECLARE(startup_failsafe);
 DELUGE_SCENARIO_DECLARE(stem_export);
 DELUGE_SCENARIO_DECLARE(ui_script);
-DELUGE_SCENARIO_DECLARE(ui_timer_deadline);
 // The rows' onAppInit hooks.
 extern "C" void deluge_scenario_clip_lifetime_boot(void);
 extern "C" void deluge_scenario_scenes_spec_on_app_init(void);
@@ -351,10 +350,6 @@ constexpr DelugeScenario kScenarios[] = {
     {"startup_failsafe", nullptr, &deluge_scenario_startup_failsafe_begin, &deluge_scenario_startup_failsafe_complete,
 	 &deluge_scenario_startup_failsafe_dispatch_step, &deluge_scenario_startup_failsafe_step_done,
 	 &deluge_scenario_startup_failsafe_failures},
-    {"ui_timer_deadline", nullptr, &deluge_scenario_ui_timer_deadline_begin,
-	 &deluge_scenario_ui_timer_deadline_complete, &deluge_scenario_ui_timer_deadline_dispatch_step,
-	 &deluge_scenario_ui_timer_deadline_step_done, &deluge_scenario_ui_timer_deadline_failures,
-	 ScenarioPacing::DevicePeriod},
     {"xml_replay_diff", nullptr, &deluge_scenario_xml_replay_diff_begin, &deluge_scenario_xml_replay_diff_complete,
 	 &deluge_scenario_xml_replay_diff_dispatch_step, &deluge_scenario_xml_replay_diff_step_done,
 	 &deluge_scenario_xml_replay_diff_failures},

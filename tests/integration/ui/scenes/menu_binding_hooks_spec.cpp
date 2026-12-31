@@ -18,8 +18,8 @@
 /// `menu_horizontal_controls_spec.cpp` already covers.
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"

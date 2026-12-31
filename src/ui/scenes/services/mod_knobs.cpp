@@ -36,6 +36,7 @@
 #include "project/param_address.h"
 #include "project/param_notices.h"
 #include "project/song.h"
+#include "project/track_kind.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/follow.h"
@@ -50,19 +51,20 @@
 #include "ui/scenes/bind/page_sources.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "ui/scenes/bind/ports/knob_holds.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
@@ -140,9 +142,6 @@ bool ModKnobs::owner_stutter_quantized() const {
 
 void ModKnobs::release_centres() {
 	centre_holds_ = {};
-	if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
-		holds->release_centres();
-	}
 }
 
 void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) {
@@ -295,16 +294,22 @@ int32_t ModKnobs::mode() const {
 
 Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) {
 	now_ms_ = ctx.now_ms;
+	KnobPresentation& out = presentation_now();
+	const bool over_root = &out != &guest_;
+	// The root view's gestures run on its focus as it stands now; one on nothing is taken all the same.
+	const auto ready = [&] { return !over_root || out.begin_gesture(); };
 
-	// A mod button: `Buttons::buttonAction`'s mod-button loop ends in `goto dealtWith`, so it is always claimed.
+	// A mod button: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s mod-button loop ends in `goto
+	// dealtWith`, so it is always claimed.
 	if (event.kind == UiEvent::Kind::Button) {
 		const int32_t which = static_cast<int32_t>(event.button) - static_cast<int32_t>(ButtonId::Mod0);
 		if (which >= 0 && event.button <= ButtonId::Mod7) {
 			// Claimed even when the board has no such section: the button is a mod button all the same.
 			if (const std::optional<ui::controls::Logical> section =
 			        ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SectionButton,
-			                                         .index = static_cast<uint8_t>(which)})) {
-				section_button(section->index, event.on, guest_);
+			                                         .index = static_cast<uint8_t>(which)});
+			    section && ready()) {
+				section_button(section->index, event.on, out);
 			}
 			Result r = guest_.take_result();
 			r.handled = true;
@@ -313,7 +318,7 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		return Result::unhandled();
 	}
 
-	// A gold knob's push: `buttonAction`'s tail (`hid/buttons.cpp`'s `buttonAction`).
+	// A gold knob's push: `buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`'s `buttonAction`).
 	if (event.kind == UiEvent::Kind::EncoderButton) {
 		if (event.button == ButtonId::ModEnc0 || event.button == ButtonId::ModEnc1) {
 			const uint8_t physical = event.button == ButtonId::ModEnc0 ? 0 : 1;
@@ -321,9 +326,10 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 			const bool mode_held =
 			    current >= 0 && ctx.held.has(static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + current));
 			if (const std::optional<ui::controls::Logical> slot = ui::controls::map_input(
-			        board_, {.kind = ui::controls::Physical::Kind::SlotPress, .index = physical})) {
+			        board_, {.kind = ui::controls::Physical::Kind::SlotPress, .index = physical});
+			    slot && ready()) {
 				push(slot->index, event.on,
-				     {.shift = ctx.shift, .learn = ctx.held.has(ButtonId::Learn), .mode_held = mode_held}, guest_);
+				     {.shift = ctx.shift, .learn = ctx.held.has(ButtonId::Learn), .mode_held = mode_held}, out);
 			}
 			Result r = guest_.take_result();
 			r.handled = true;
@@ -351,7 +357,7 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 	const std::optional<ui::controls::Logical> slot =
 	    ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SlotEncoder, .index = physical});
 	int8_t delta = event.delta;
-	if (!event.lowered && slot && slot->index < centre_holds_.size() && centre_holds_[slot->index]) {
+	if (slot && slot->index < centre_holds_.size() && centre_holds_[slot->index]) {
 		// `ContinuousEncoder::take` (`origin/main:src/deluge/hid/encoders.h`): leaving a centre the knob was held at
 		// spends one physical edge, before acceleration, which starts again from rest.
 		centre_holds_[slot->index] = false;
@@ -359,17 +365,28 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		delta = static_cast<int8_t>(delta + (delta > 0 ? -1 : 1));
 	}
 	if (slot && delta != 0) {
-		// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`), truncated toward zero. A
-		// host's lowered turn is accelerated already.
-		const double speed =
-		    event.lowered ? 1.0 : lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
-		turning_raw_ = !event.lowered;
-		turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, guest_);
-		turning_raw_ = false;
+		// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`), truncated toward zero.
+		const double speed = lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
+		if (ready()) {
+			turning_raw_ = true;
+			turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, out);
+			turning_raw_ = false;
+			if (over_root) {
+				// `PerformanceView::modEncoderAction`'s tail and its kin: the view shows what the knobs wrote.
+				static_cast<RootScene*>(stack_.root())->root_knob_turned();
+			}
+		}
 	}
 	Result r = guest_.take_result();
 	r.handled = true;
 	return r;
+}
+
+KnobPresentation& ModKnobs::presentation_now() {
+	if (root_presentation_ != nullptr && root_takes_input(stack_)) {
+		return *root_presentation_;
+	}
+	return guest_;
 }
 
 void ModKnobs::turn(int32_t knob, int32_t offset, uint32_t now_ms, KnobPresentation& out) {
@@ -386,6 +403,9 @@ void ModKnobs::turn(int32_t knob, int32_t offset, uint32_t now_ms, KnobPresentat
 }
 
 void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms, KnobPresentation& out) {
+	if (which_encoder == kMeterKnob) {
+		hold_meter(); // the turn sets the knob's own level, which holds the meter off
+	}
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
 	const bind::KnobAssignment assignment =
@@ -399,7 +419,6 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 		if (fx != nullptr) {
 			const CompTurn turn = comp_turn(*comp, *fx, offset);
 			if (sink != nullptr && sink->write_effect(song_chain, turn.path, turn.value)) {
-				out.setting_indicator(which_encoder, turn.knob_pos);
 				out.notification(turn.title, turn.value_text);
 			}
 		}
@@ -455,7 +474,7 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	if (turn.note_tails_changed) {
 		out.note_tails_changed();
 	}
-	potentially_make_it_harder_to_turn_knob(which_encoder, turn, out);
+	potentially_make_it_harder_to_turn_knob(which_encoder, turn);
 }
 
 void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation& out) {
@@ -516,8 +535,7 @@ bool ModKnobs::show_value_popup_on_shell(const ModTurn& turn, deluge::instrument
 	return committed;
 }
 
-void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn,
-                                                       KnobPresentation& out) {
+void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn) {
 	// main's `View::potentiallyMakeItHarderToTurnKnob`.
 	if (which_encoder < 0 || which_encoder >= board_.slots) {
 		return;
@@ -526,30 +544,37 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 	const int32_t centre = ui::controls::centre_of(bind::is_cable(turn.param) ? ui::controls::KnobKind::Cable
 	                                                                          : ui::controls::KnobKind::Param);
 	if (turn.new_knob_pos == centre && turn.should_indicate_middle_value) {
-		// `indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar)`, and the knob held there: its next turn
-		// spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
-		out.blink_indicator(which_encoder, bind::is_bipolar(turn.param));
-		// A raw turn's hold is spent here; a lowered turn's by the board's encoder, held through the port below
+		// `blinkKnobIndicator(whichModEncoder, isBipolar)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), and the
+		// knob held there: its next turn spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
+		// Starting it ends the other knob's, which shows its level again.
+		blink_ = IndicatorBlink{.knob = which_encoder, .bipolar = bind::is_bipolar(turn.param), .start_ms = now_ms_};
+		// A knob turned by the board holds there; a turn from elsewhere (a learned MIDI knob) leaves no hold.
 		if (turning_raw_ && static_cast<size_t>(which_encoder) < centre_holds_.size()) {
 			centre_holds_[static_cast<size_t>(which_encoder)] = true;
 		}
-		if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
-			holds->hold_at_centre(which_encoder);
-		}
 	}
 	else {
-		out.stop_blink_indicator(which_encoder); // `stopBlinkingKnobIndicator`
+		// `stopBlinkingKnobIndicator`
+		if (blink_.has_value() && blink_->knob == which_encoder) {
+			blink_.reset();
+		}
 	}
 }
 
 // -- The buttons -------------------------------------------------------------------------------
+
+bool ModKnobs::mod_buttons_in_range() const {
+	const bind::UiFacts* const ui = port_of(ports_, &Ports::ui);
+	return ui == nullptr || ui->mod_buttons_in_range();
+}
 
 void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& out) {
 	// `View::modButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`).
 
 	// The automation editor ignores a mod button, except mod button 0 on the arranger's, which keeps
 	// the VU meter toggleable there.
-	if (view_.in_automation_editor && !(view_.automation_on_arranger && which_button == 0)) {
+	const RootFacts root = root_facts_of(stack_);
+	if (root.automation_editor && (!root.automation_on_arranger || which_button != 0)) {
 		return;
 	}
 	release_centres();
@@ -578,9 +603,9 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	// end, which the popup reads, and a press the rules ignore does nothing.
 	const ui::controls::SectionResult section = ui::controls::resolve_section(
 	    focus_, static_cast<uint8_t>(mode()), which_button, on,
-	    {.root_is_performance = view_.root_is_performance,
-		 .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
-		 .root_is_clip_minder = view_.root_is_clip_minder,
+	    {.root_is_performance = root.performance,
+		 .mod_button_ui_mode_in_range = mod_buttons_in_range(),
+		 .root_is_clip_minder = root.clip_minder,
 		 .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
 		                                                      facts != nullptr ? bind::app_page_sources(*facts, board_)
 		                                                                       : bind::app_turn_sources(board_))});
@@ -590,7 +615,7 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	if (section.toggle_vu_meter) {
 		focus_.vu_meter = !focus_.vu_meter;
 	}
-	if (on && section.taken && !view_.root_is_clip_minder) {
+	if (on && section.taken && !root.clip_minder) {
 		out.vu_sidebar_changed(); // the VU meter is offered only outside a clip minder
 	}
 	if (section.change_mode && sink != nullptr) {
@@ -609,6 +634,8 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 		out.popup_text(text);
 	}
 	rewrite_leds();
+	blink_.reset(); // both indicators re-level, which ends a blink and holds the meter off
+	hold_meter();
 	out.mode_changed();
 }
 
@@ -667,6 +694,11 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 	if (&stack_.input_top() == static_cast<const deluge::ui::shell::Scene*>(&menu_scene())) {
 		menu_scene().read_value_again();
 	}
+	// Both indicators re-level, which ends a blink
+	// (`indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)' `actuallySetKnobIndicatorLevel` stops it)
+	// and holds the meter off.
+	blink_.reset();
+	hold_meter();
 	out.indicators_changed();
 }
 
@@ -724,11 +756,11 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 		// **The `uint8_t` is legacy's, not a narrowing this port introduces**, and the argument is made here at the
 		// code rather than only on `IndicatorLevel::level`. `View::setKnobIndicatorLevel`
 		// (`origin/main:src/deluge/gui/views/view.cpp`) carries `int32_t knobPos` right to its last line and hands it
-		// to `indicator_leds::setKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool)`, so the value is truncated
-		// by an implicit conversion at exactly this point. The `>> 5` and `& 31` of
-		// `indicator_leds::actuallySetKnobIndicatorLevel` run on that already-truncated parameter, not on the `int32_t`
-		// -- there is no wider legacy arithmetic to be faithful to. An explicit cast where legacy has an implicit one
-		// is the same value and a visible one.
+		// to `setKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool)`
+		// (`origin/main:src/deluge/hid/led/indicator_leds.h`), so the value is truncated by an implicit conversion at
+		// exactly this point. The `>> 5` and `& 31` of `actuallySetKnobIndicatorLevel` run on that already-truncated
+		// parameter, not on the `int32_t` -- there is no wider legacy arithmetic to be faithful to. An explicit cast
+		// where legacy has an implicit one is the same value and a visible one.
 		out.level = static_cast<uint8_t>(knob_pos);
 		out.bipolar = info.bipolar;
 		return out;
@@ -754,20 +786,19 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 	//          shipping firmware".** `View::setKnobIndicatorLevel` (`origin/main:src/deluge/gui/views/view.cpp`)
 	//          declares `int32_t knobPos;` with no initialiser (`View::setKnobIndicatorLevel`) and assigns it on three
 	//          of its four paths -- an `autoParam`'s, a non-existent param's and a patch cable's default -- leaving it
-	//          **uninitialised** on this one. It is then passed to `indicator_leds::setKnobIndicatorLevel`, which
+	//          **uninitialised** on this one. It is then passed to
+	//          `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`), which
 	//          truncates it to `uint8_t` and lights the gold knob's four-segment column from it: undefined behaviour
 	//          with a visible symptom. There is no behaviour to preserve, so nothing is declared here and the knob
 	//          keeps whatever it was last showing -- the shell's own rule for an undeclared indicator (`Shell::flush`)
 	//          and the only defined thing to do. Not annotated in `origin/main:src/deluge/gui/views/view.cpp` itself;
-	//          see the sibling @warning above.
+	// see the sibling @warning above.
 	return out;
 }
 
 bool ModKnobs::indicator_blinking(int32_t which_encoder) const {
-	if (!guest_.blink_on(which_encoder)) {
-		return false;
-	}
-	return (now_ms_ - guest_.blink_start_ms(which_encoder)) < deluge::ui::widgets::core::kKnobIndicatorBlinkMs;
+	return blink_.has_value() && blink_->knob == which_encoder
+	       && (now_ms_ - blink_->start_ms) < deluge::ui::widgets::core::kKnobIndicatorBlinkMs;
 }
 
 ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
@@ -827,11 +858,12 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	if (stack_.depth() == 0) {
 		return;
 	}
-	if (view_.in_automation_editor) {
+	if (root_facts_of(stack_).automation_editor) {
 		return; // the automation editor's own display owns the columns
 	}
-	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound()) {
-		// `indicator_leds::clearKnobIndicatorLevels()`.
+	// A focus the model forgot (a song swap) points at nothing, as legacy's knobs on no current song do.
+	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound() || !focus_kept()) {
+		// `indicator_leds::clearKnobIndicatorLevels()` (`origin/main:src/deluge/hid/led/indicator_leds.h`).
 		for (int32_t k = 0; k < board_.slots; k++) {
 			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
 			                      deluge::ui::widgets::core::knob_indicator_levels(0, false));
@@ -841,11 +873,16 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	const bool stuttering = facts != nullptr && facts->stutter_active();
 	for (int32_t k = 0; k < board_.slots; k++) {
-		if (indicator_blinking(k)) {
-			// A blinking knob is driven by its blink's phase.
+		if (k == kMeterKnob && meter_.has_value() && metering()) {
 			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
-			                      deluge::ui::widgets::core::knob_indicator_blink(now_ms_ - guest_.blink_start_ms(k),
-			                                                                      guest_.blink_bipolar(k)));
+			                      deluge::ui::widgets::core::knob_indicator_levels(*meter_, false));
+			continue;
+		}
+		if (blink_.has_value() && blink_->knob == k && indicator_blinking(k)) {
+			// A blinking knob is driven by its blink's phase.
+			(void)frame.indicator(
+			    static_cast<deluge::ui::widgets::core::IndicatorId>(k),
+			    deluge::ui::widgets::core::knob_indicator_blink(now_ms_ - blink_->start_ms, blink_->bipolar));
 			continue;
 		}
 		const IndicatorLevel level = indicator_level(indicator_info(k), stuttering);
@@ -863,8 +900,8 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 	constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 	constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
-	// `indicator_leds::blinkLed(led)`'s defaults (`hid/led/indicator_leds.h`): `numBlinks` 255 (i.e. forever) on
-	// the normal blink every `blinkingType` 0 LED shares, MenuScene's BACK and LEARN among them.
+	// `indicator_leds::blinkLed(led)`'s defaults (`origin/main:src/deluge/hid/led/indicator_leds.h`): `numBlinks` 255
+	// (i.e. forever) on the normal blink every `blinkingType` 0 LED shares, MenuScene's BACK and LEARN among them.
 	constexpr deluge::ui::widgets::core::LedState kBlink =
 	    deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
 	bool normal_blinks = false; // a `blinkLed(led)` main's call makes
@@ -877,7 +914,7 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 			state = kBlink; // the volume mod LED blinks while the VU meter is up
 			normal_blinks = true;
 		}
-		else if (view_.in_automation_editor) {
+		else if (root_facts_of(stack_).automation_editor) {
 			state = kOff; // every mod LED off in the automation editor
 		}
 		else {
@@ -909,6 +946,25 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 			const deluge::ui::widgets::core::LedState blinking =
 			    f.session == bind::SessionLed::Blink ? kBlink : kFastBlink;
 			(void)frame.set(static_cast<LedId>(ButtonId::Session), f.session == bind::SessionLed::On ? kOn : blinking);
+		}
+	}
+
+	if (output_type_.has_value()) {
+		// The last type change's LEDs (`View::drawOutputNameFromDetails`); scenes over these declare their own.
+		using deluge::ui::widgets::core::LedId;
+		for (const auto& [kind, button] :
+		     {std::pair{project::TrackKind::SYNTH, ButtonId::Synth}, std::pair{project::TrackKind::KIT, ButtonId::Kit},
+		      std::pair{project::TrackKind::MIDI_OUT, ButtonId::Midi},
+		      std::pair{project::TrackKind::CV, ButtonId::Cv}}) {
+			const bool blinks = output_type_->blink == kind;
+			normal_blinks = normal_blinks || blinks;
+			(void)frame.set(static_cast<LedId>(button), blinks ? kBlink : kOff);
+		}
+		(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), output_type_->keyboard ? kOn : kOff);
+		(void)frame.set(static_cast<LedId>(ButtonId::Scale), output_type_->scale ? kOn : kOff);
+		(void)frame.set(static_cast<LedId>(ButtonId::CrossScreen), output_type_->cross_screen ? kOn : kOff);
+		if (std::exchange(output_type_restart_, false) && output_type_->blink.has_value()) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Normal, true);
 		}
 	}
 
@@ -953,6 +1009,7 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 
 void ModKnobs::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
+	read_meter();
 
 	// The fact that brought the write repaints this frame, which draws the popup.
 	if (const std::optional<project::FollowedWrite> write = std::exchange(followed_, std::nullopt)) {
@@ -1002,6 +1059,36 @@ void ModKnobs::take_played_automation(uint32_t now_ms) {
 	}
 }
 
+bool ModKnobs::metering() const {
+	return !is_clip_context(focus_) && focus_.comp.editing && mode() == kCompressorMode;
+}
+
+void ModKnobs::hold_meter() {
+	meter_held_until_ms_ = now_ms_ + kMeterHoldMs;
+	meter_.reset();
+}
+
+void ModKnobs::read_meter() {
+	// `SessionView::potentiallyUpdateCompressorLEDs`: every fifth graphics routine while the meter runs.
+	if (!metering()) {
+		meter_.reset();
+		meter_due_ms_.reset();
+		return;
+	}
+	if (meter_due_ms_.has_value() && static_cast<int32_t>(now_ms_ - *meter_due_ms_) < 0) {
+		return;
+	}
+	meter_due_ms_ = now_ms_ + kMeterReadMs;
+	if (meter_held_until_ms_.has_value() && static_cast<int32_t>(now_ms_ - *meter_held_until_ms_) < 0) {
+		return; // `setMeterLevel` writes nothing while the knob's own level holds
+	}
+	meter_held_until_ms_.reset();
+	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
+	if (const std::optional<uint8_t> level = facts != nullptr ? facts->compressor_meter() : std::nullopt) {
+		meter_ = *level;
+	}
+}
+
 std::optional<uint32_t> ModKnobs::next_timer() const {
 	std::optional<uint32_t> next;
 	const auto consider = [&](const std::optional<uint32_t>& deadline) {
@@ -1016,27 +1103,20 @@ std::optional<uint32_t> ModKnobs::next_timer() const {
 	};
 	consider(automation_display_ms_);
 	consider(automation_feedback_ms_);
+	consider(metering() ? std::optional{meter_due_ms_.value_or(now_ms_)} : std::nullopt);
 	// A blinking indicator needs a frame every half-period, and one more when the flash ends and
-	// the ordinary level comes back (`indicator_leds::blinkKnobIndicatorLevelTimeout`'s 20 ms re-arm).
-	for (int32_t k = 0; k < board_.slots; k++) {
-		if (indicator_blinking(k)) {
-			const uint32_t elapsed = now_ms_ - guest_.blink_start_ms(k);
-			const uint32_t to_next_half = deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs
-			                              - (elapsed % deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs);
-			if (!next.has_value() || to_next_half < *next) {
-				next = to_next_half;
-			}
+	// the ordinary level comes back
+	// (`indicator_leds::blinkKnobIndicatorLevelTimeout` (`origin/main:src/deluge/hid/led/indicator_leds.h`)'s 20 ms
+	// re-arm).
+	if (blink_.has_value() && indicator_blinking(blink_->knob)) {
+		const uint32_t elapsed = now_ms_ - blink_->start_ms;
+		const uint32_t to_next_half = deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs
+		                              - (elapsed % deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs);
+		if (!next.has_value() || to_next_half < *next) {
+			next = to_next_half;
 		}
 	}
 	return next;
-}
-
-bool ModKnobs::blink_indicator(int32_t which_encoder) const {
-	return guest_.blink_on(which_encoder);
-}
-
-bool ModKnobs::blink_indicator_bipolar(int32_t which_encoder) const {
-	return guest_.blink_bipolar(which_encoder);
 }
 
 } // namespace deluge::ui::scenes::services

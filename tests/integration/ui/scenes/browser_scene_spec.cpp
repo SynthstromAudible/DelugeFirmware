@@ -23,17 +23,18 @@
 /// @note The spec may include `gui/` (the legacy host it drives); the library may not. Same rule
 ///       `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under. String ids come from `deluge.ui.l10n`.
 
+#include "app/hosts.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/waveforms.h"
-#include "gui/ui/shell_slice_ops.h"
 #include "io/file.hpp"
 #include "libdeluge/board.h"
 #include "memory/heaps.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
+#include "ports/shell_slice_ops.h"
+#include "ports/waveforms.h"
 #include "project/lane_write_scope.h"
 #include "support/browser_host_fake.h"
 #include "support/peak_seed.h"
@@ -54,6 +55,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "ui/shell/notices.h"
@@ -70,10 +72,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -511,7 +509,8 @@ describe browser_descriptors("scenes::browser descriptor table", $ {
 	});
 
 	it("gives each browser its own row icon, and only the MIDI one a second piece", _ {
-		// `SampleBrowser`'s `fileIcon = OLED::waveIcon` (`SampleBrowser`'s constructor); `LoadMidiDeviceDefinitionUI`'s
+		// `SampleBrowser`'s `fileIcon = OLED::waveIcon` (`SampleBrowser`'s constructor in
+		// `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`); `LoadMidiDeviceDefinitionUI`'s
 		// `fileIcon = OLED::midiIcon` plus `fileIconPt2 = OLED::midiIconPt2` at width 1
 		// (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` in `origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 		const browser::Descriptor& sample = browser::descriptor(BrowserId::Sample);
@@ -522,27 +521,6 @@ describe browser_descriptors("scenes::browser descriptor table", $ {
 		expect(midi.file_icon_pt2).to_equal(&deluge::ui::gfx::oled::icons::browser_midi_edge);
 		expect(static_cast<int>(midi.file_icon_pt2->width)).to_equal(1);
 		expect(static_cast<int>(sample.file_icon->width)).to_equal(8);
-	});
-
-	it("ports the legacy icon bitmaps byte for byte", _ {
-		// The four `Icon`s added to `ui/gfx/oled/icons.cpp` are the legacy arrays (`OLED::folderIcon`, `OLED::waveIcon`,
-		// `OLED::midiIcon` and `OLED::midiIconPt2` in `hid/display/oled_icons.cpp`), and this compares them against
-		// those arrays rather than re-spelling the bits: a transcription typo would otherwise only show up as a golden
-		// nobody could read.
-		const deluge::ui::gfx::oled::Icon& folder = deluge::ui::gfx::oled::icons::browser_folder;
-		const deluge::ui::gfx::oled::Icon& wave = deluge::ui::gfx::oled::icons::browser_wave;
-		const deluge::ui::gfx::oled::Icon& midi = deluge::ui::gfx::oled::icons::browser_midi;
-		for (int i = 0; i < 8; i++) {
-			expect(static_cast<int>(folder.data[i]))
-			    .to_equal(static_cast<int>(deluge::hid::display::OLED::folderIcon[i]));
-			expect(static_cast<int>(wave.data[i]))
-			    .to_equal(static_cast<int>(deluge::hid::display::OLED::waveIcon[i]));
-			expect(static_cast<int>(midi.data[i]))
-			    .to_equal(static_cast<int>(deluge::hid::display::OLED::midiIcon[i]));
-		}
-		// Legacy blits only the first column of `midiIconPt2` (`fileIconPt2Width = 1`).
-		expect(static_cast<int>(deluge::ui::gfx::oled::icons::browser_midi_edge.data[0]))
-		    .to_equal(static_cast<int>(deluge::hid::display::OLED::midiIconPt2[0]));
 	});
 });
 
@@ -664,7 +642,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		spec::SongFixture f = spec::make_midi_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
 		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
@@ -687,7 +665,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		spec::SongFixture f = spec::make_midi_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
 		{
 			// A label and the hide flag DEVICE1.XML does not have: hideUnlabeledCC 0, no labels.
@@ -1092,7 +1070,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
 		MenuContext ctx = sound_context(f);
-		ctx.root_is_keyboard = true;
+		ctx.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		Rig r;
 		r.open_and_land(ctx, BrowserId::Sample);
 		expect(browser_scene().pads()).to_equal(BrowserPads::Root);
@@ -1170,7 +1148,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 		PreviewHeld held(sample);
 		Rig r;
 		r.open_and_land(sound_context(f), BrowserId::Sample);
-		using deluge::gui::shell_host::waveform_identity;
+		using deluge::ports::waveform_identity;
 		expect(browser_scene().shown_waveform(waveform_identity(*sample)).has_value()).to_be_false(); // nothing drawn
 		browser_scene().preview_settled(true);
 		run_until(r, r.clock + 50);
@@ -1181,7 +1159,7 @@ describe browser_pads("scenes::browser::BrowserScene pads, greyout and LEDs", $ 
 			expect(shown->view).to_equal(browser_scene().waveform_view());
 		}
 		// The columns the preview read are the waveforms port's, kept by file.
-		const deluge::ui::views::waveform::PeakRead read = deluge::gui::shell_host::host_ports().waveforms->peaks(
+		const deluge::ui::views::waveform::PeakRead read = deluge::ports::host_ports().waveforms->peaks(
 		    {.kind = deluge::ui::scenes::bind::WaveformAddress::Kind::PREVIEW}, browser_scene().waveform_view().window());
 		expect(read.column(0).state()).to_equal(deluge::ui::views::waveform::ColumnState::PEAK);
 		Sample* other = make_overview_sample();
@@ -1780,7 +1758,8 @@ describe browser_typing("scenes::browser::BrowserScene typed search", $ {
 	});
 
 	it("neither deletes nor holds backspace while Select is held, as QwertyUI::padAction's mode gate", _ {
-		// `QwertyUI::padAction`: `else if (!currentUIMode)` covers both `processBackspace` and the hold.
+		// `QwertyUI::padAction`: `else if (!currentUIMode)` (`origin/main:src/deluge/gui/ui/ui.h`) covers both
+		// `processBackspace` and the hold.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -2048,8 +2027,9 @@ describe browser_accept("scenes::browser::BrowserScene accepting a file", $ {
 
 		// `SampleBrowser::enterKeyPress`'s file arm is `claimCurrentFile()`, which loads with the browser up under the
 		// working animation and closes it once the file is in. The claim names `soundEditor`, `AudioEngine`, `slicer`,
-		// `PadLEDs` and `instrumentClipView`, behind the `scenes-includes-outside` wall, so the descriptor hands the
-		// path to the host and the browser waits for its answer.
+		// `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and `instrumentClipView`, behind the
+		// `scenes-includes-outside` wall, so the descriptor hands the path to the host and the browser waits for its
+		// answer.
 		Error unused = Error::NONE;
 		expect(static_cast<int>(
 		           browser::descriptor(BrowserId::Sample).accept(context_of(f), "SAMPLES/CLAP.WAV", unused)))
@@ -3134,7 +3114,8 @@ deluge::ui::gfx::grid::PadGrid land_waveform(Rig& r) {
 describe browser_scroll("scenes::browser::BrowserScene sliding its main pads sideways", $ {
 	it("slides a moved-to preview's waveform in from the right, a column every 7 ms, then shows it whole", _ {
 		// Main's `SampleBrowser::previewIfPossible` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) with a
-		// move: the waveform scrolls in (`PadLEDs::horizontal::setupScroll`), one column a refresh.
+		// move: the waveform scrolls in
+		// (`PadLEDs::horizontal::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`)), one column a refresh.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3490,7 +3471,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 
 	it("takes no BACK, SELECT, Select turn, key or mute-column press while an audition pad is held", _ {
 		// `Browser::buttonAction`, `Browser::selectEncoderAction`, `QwertyUI::padAction` and `SampleBrowser::padAction`
-		// each test `currentUIMode`, and a held audition pad is `UI_MODE_AUDITIONING`.
+		// each test `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`), and a held audition pad is
+		// `UI_MODE_AUDITIONING`.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();
@@ -3578,8 +3560,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		// `getNewAction` refuses unless the current UI is the root, so a root is set for the seed and taken down again.
 		{
 			struct RootGuard {
-				RootGuard() { setRootUILowLevel(&instrumentClipRootView()); }
-				~RootGuard() { nullifyUIs(); }
+				RootGuard() { deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); }
+				~RootGuard() { deluge::app::take_down_uis(); }
 				RootGuard(const RootGuard&) = delete;
 				RootGuard& operator=(const RootGuard&) = delete;
 			} root;
@@ -3615,7 +3597,8 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 	});
 
 	it("takes no BACK, RECORD or Shift+SAVE while Select is held, nor a Select press while X_ENC is", _ {
-		// `currentUIMode` gates all of them in `main`: a Select hold and a held X_ENC are UI modes.
+		// `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) gates all of them in `main`: a Select hold and a held
+		// X_ENC are UI modes.
 		CleanBrowser clean;
 		ScratchCard card;
 		spec::SongFixture f = spec::make_synth_song();

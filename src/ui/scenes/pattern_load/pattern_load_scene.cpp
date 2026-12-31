@@ -5,7 +5,6 @@
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -124,10 +123,6 @@ bool PatternLoadScene::on_enter(const SceneId& /*id*/) {
 		break;
 	case bind::PasteMode::Plain:
 		break;
-	}
-	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
-	if (bind::Indicators* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
 	}
 	favourites_.close();
 	favourites_.open(ctx_.ports.favourites, ctx_.ports.device, d().default_dir);

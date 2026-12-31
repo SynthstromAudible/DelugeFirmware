@@ -88,8 +88,9 @@ void FileBrowserItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	//
 	// Main's `keyboardScreen.exitAuditionMode()`, with the keyboard at the root and a note auditioning, is a root
 	// UI's: the view actions port ends it before the browser opens, as main's runs before its `openUI`.
-	// `uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK)`, which main runs only when the browser refuses to open,
-	// is the shortcut-pad flash, which `MenuScene` owns rather than an item.
+	// `uiTimerManager.unsetTimer(TimerName::SHORTCUT_BLINK)` (`origin/main:src/deluge/gui/ui_timer_manager.h`), which
+	// main runs only when the browser refuses to open, is the shortcut-pad flash, which `MenuScene` owns rather than an
+	// item.
 	//
 	// Nor is `sampleBrowser.menuItemHeadingTo`/`parentMenuHeadingTo`, which legacy writes not here but in
 	// `SoundEditor::maybeGetParentMenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), in its file-selector arm.
@@ -102,7 +103,7 @@ void FileBrowserItem::on_focus(const MenuContext& ctx, MenuState& state) const {
 	// and the same owner (`browser_scene.h`'s `Descriptor::accept`). This item's half of the pair is
 	// `MenuWalkState::scene_opener`, recorded by `MenuScene::after_render` where legacy's `maybeGetParentMenu` records
 	// its own; the page half is resolved from the tables and the re-rooting applied by
-	// `MenuScene::reroot_to_scene_opener_page()`, which `deluge::gui::ui::shellSampleClaimDone` calls on the claim's
+	// `MenuScene::reroot_to_scene_opener_page()`, which `deluge::ports::shellSampleClaimDone` calls on the claim's
 	// success.
 	if (auto* v = ctx.ports.view_actions) {
 		v->end_audition(bind::AuditionEnd::KeyboardWhenAuditioning);

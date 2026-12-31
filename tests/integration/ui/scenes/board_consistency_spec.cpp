@@ -73,7 +73,7 @@ describe board_consistency("the Deluge's controls board and the shell's profile"
 		expect(static_cast<int32_t>(kDelugeControls.pad_rows)).to_equal(kDisplayHeight);
 		expect(static_cast<int32_t>(kDelugeControls.sidebar_columns)).to_equal(kSideBarWidth);
 		expect(kDelugeControls.sidebar_columns).to_equal(profile.sidebar_cols);
-		expect(static_cast<size_t>(kDelugeControls.indicator_leds)).to_equal(kNumGoldKnobIndicatorLEDs);
+		expect(static_cast<size_t>(kDelugeControls.indicator_led_count)).to_equal(kNumGoldKnobIndicatorLEDs);
 	});
 });
 // clang-format on

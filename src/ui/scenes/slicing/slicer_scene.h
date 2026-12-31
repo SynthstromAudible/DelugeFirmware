@@ -9,11 +9,11 @@
 /// @par Everything this scene does to the audio, the model and the card goes through `SliceOps`
 ///
 /// `Slicer` reaches its work through four `gui/` globals -- `sampleBrowser`, `soundEditor`,
-/// `instrumentClipView` and `PadLEDs` -- every one of which `src/ui/scenes/**` may never name
-/// (`scripts/check_layer_rules.py`'s `scenes-no-root-ui` and `scripts/layers.toml`'s `scenes-includes-gui`). The calls
-/// that reach them are collected into `SliceOps` below, and the scene keeps everything else: the state, the guards, the
-/// snapshot at Select and the commit gate. The slice is asynchronous: the host answers `SliceOps::begin_commit` later
-/// with `commit_done`. See `SliceOps` for what a null `ops()` means.
+/// `instrumentClipView` and `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) -- every one of which
+/// `src/ui/scenes/**` may never name (`scripts/check_layer_rules.py`'s `scenes-no-root-ui` and `scripts/layers.toml`'s
+/// `scenes-includes-gui`). The calls that reach them are collected into `SliceOps` below, and the scene keeps
+/// everything else: the state, the guards, the snapshot at Select and the commit gate. The slice is asynchronous: the
+/// host answers `SliceOps::begin_commit` later with `commit_done`. See `SliceOps` for what a null `ops()` means.
 ///
 /// @par This is not a root scene
 ///
@@ -21,7 +21,7 @@
 /// `openUI(&slicer)`; the only `RootUI`s are `TimelineView` and `KeyboardScreen` (`ui/shell/scene.h`). So `is_root()`
 /// is false, and `services::GlobalControls` gates the `View::buttonAction` group of legacy's global button arms off it:
 /// with the slicer up, those arms are unreachable in legacy too, because `UI::buttonAction`'s base returns
-/// `NOT_DEALT_WITH` without forwarding to `view` (`gui/ui/ui.h`). It does not consume
+/// `NOT_DEALT_WITH` without forwarding to `view` (`origin/main:src/deluge/gui/ui/ui.h`). It does not consume
 /// `scenes::timeline::TimelineState` either: legacy's slicer navigates a *sample*, through `waveformBasicNavigator`,
 /// not a timeline.
 ///
@@ -33,10 +33,10 @@
 ///   * **`is_grid_overlay() -> true`.** `renderMainPads` returns true unconditionally, so this is drawn over whatever
 ///     root is beneath and is not the grid base.
 ///   * **`occludes_grid() -> false.`** `Slicer` overrides `renderMainPads` only. It has no `renderSidebar`, and
-///     `UI::renderSidebar`'s base returns false (`gui/ui/ui.h`), so legacy's top-down grid walk keeps going and
-///     the sidebar beneath paints -- `MarkerScene`'s situation. The predicate means "covers the grid completely, so
-///     scenes beneath need not render" (`ui/shell/scene.h`), and `Shell::tick_stack` stops advancing clocks beneath a
-///     scene that claims it; claiming it here would stop the clock of the scene that owns the sidebar.
+///     `UI::renderSidebar`'s base returns false (`origin/main:src/deluge/gui/ui/ui.h`), so legacy's top-down grid walk
+///     keeps going and the sidebar beneath paints -- `MarkerScene`'s situation. The predicate means "covers the grid
+///     completely, so scenes beneath need not render" (`ui/shell/scene.h`), and `Shell::tick_stack` stops advancing
+///     clocks beneath a scene that claims it; claiming it here would stop the clock of the scene that owns the sidebar.
 ///
 /// `Slicer::canSeeViewUnderneath()` returns false (`origin/main:src/deluge/gui/ui/slicer.h`), the one legacy predicate
 /// that points the other way. Neither of its consumers is about grid composition: `UI::graphicsRoutine` forwards the
@@ -61,7 +61,7 @@
 /// @par Its ports are installed, not given by a context
 ///
 /// The menu does not open this scene, so it has no `MenuContext`: it reads the set the host installs with `set_ports`
-/// (`gui::shell_host::install_scene_ports`), each port through `bind::port_of`. With no set installed it reads not
+/// (`deluge::ports::install_scene_ports`), each port through `bind::port_of`. With no set installed it reads not
 /// auditioning, a Slow play cursor and no waveform, wipes no logs, and its `next_timer` never reads live.
 ///
 /// @par The commit does not need `RecorderScene`'s settled-recorder wait
@@ -77,23 +77,25 @@
 ///      (`REMIND_ME_OUTSIDE_CARD_ROUTINE`), and that defer-and-retry gate is `InputLowering::set_sd_busy`, not a
 ///      scene's business -- as `RecorderScene::handle`, `MarkerScene` and `BrowserScene` also hold.
 ///   3. The hazard the slice does have is re-entry: a Back or a second Select while its load is out would close the
-///      slicer under it or slice twice. Legacy guards it with the `currentUIMode` gate; this scene carries it as
-///      `committing()`, held from Select until the host's `commit_done`.
+///      slicer under it or slice twice. Legacy guards it with the
+///      `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) gate; this scene carries it as `committing()`, held from
+/// Select until the host's `commit_done`.
 ///
 /// @par `on_resume()` and popups
 ///
 /// `on_resume()` is `Slicer::focusRegained` (`origin/main:src/deluge/gui/ui/slicer.cpp`), because `closeUI` calls
-/// `focusRegained()` on whatever it leaves on top (`gui/ui/ui.cpp`). A legacy popup is a display overlay, not a
-/// UI, while a shell popup is a `SceneKind::Popup` scene; `SceneStack` fires `on_resume()` only when `input_top()`
-/// changes hands, and an `input_transparent()` overlay never holds it, so a popup the scene raises coming and going
-/// does not reset its slice table (`ui/shell/scene_stack.h`'s contract table). Both directions are asserted in
-/// `tests/integration/ui/scenes/slicer_scene_spec.cpp`.
+/// `focusRegained()` on whatever it leaves on top (`origin/main:src/deluge/gui/ui/ui.cpp`). A legacy popup is a display
+/// overlay, not a UI, while a shell popup is a `SceneKind::Popup` scene; `SceneStack` fires `on_resume()` only when
+/// `input_top()` changes hands, and an `input_transparent()` overlay never holds it, so a popup the scene raises coming
+/// and going does not reset its slice table (`ui/shell/scene_stack.h`'s contract table). Both directions are asserted
+/// in `tests/integration/ui/scenes/slicer_scene_spec.cpp`.
 ///
 /// @par Two legacy hazards
 ///
-/// Legacy's `closeUI` quizzes `Slicer::renderMainPads` with the no-argument form (`gui/ui/ui.cpp`), which `UI`'s
-/// header requires every override to survive (`UI::renderMainPads`); `renderMainPads` returns early on `!image`. The
-/// port has no such call: `render_grid` is always handed a real frame.
+/// Legacy's `closeUI` quizzes `Slicer::renderMainPads` with the no-argument form
+/// (`origin/main:src/deluge/gui/ui/ui.cpp`), which `UI`'s header requires every override to survive
+/// (`UI::renderMainPads`); `renderMainPads` returns early on `!image`. The port has no such call: `render_grid` is
+/// always handed a real frame.
 ///
 /// **The MANUAL slice mark can land in the sidebar, and the port clips it rather than reproducing it.**
 /// `x = startPos / lengthInSamples * 16` is 16 once a slice has been clamped to the end of the sample, and column 16
@@ -199,9 +201,9 @@ struct SliceCommit {
 ///
 /// **This is a boundary, not a new feature.** Together the virtuals are what `Slicer::padAction`,
 /// `Slicer::buttonAction` and `Slicer::graphicsRoutine` do that reach `sampleBrowser`, `soundEditor`,
-/// `instrumentClipView` or `PadLEDs`. On the device the host's `SliceCore` does them
-/// (`gui/ui/shell_slice_ops.cpp`), as it does for the legacy `Slicer`. The scene keeps every part of
-/// those functions that is state, arithmetic or a guard, which is the part an oracle can compare
+/// `instrumentClipView` or `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`). On the device the host's
+/// `SliceCore` does them (`ports/shell_slice_ops.cpp`), as it does for the legacy `Slicer`. The scene keeps every part
+/// of those functions that is state, arithmetic or a guard, which is the part an oracle can compare
 /// against legacy.
 ///
 /// The same split the lister port (`bind::Lister`) makes for the card, and for the same reason: one named place that
@@ -294,7 +296,7 @@ public:
 	void set_ops(SliceOps* ops) { ops_ = ops; }
 
 	/// @brief Install the ports the scene reads: the app installs its own at boot
-	///        (`gui::shell_host::install_scene_ports`), a spec the app's or a copy with fakes in it.
+	///        (`deluge::ports::install_scene_ports`), a spec the app's or a copy with fakes in it.
 	///
 	/// With none, or a null port, the scene reads nothing auditioned, the SLOW play cursor and no waveform, and
 	/// wipes no undo log.
@@ -375,7 +377,7 @@ public:
 		                             : deluge::ui::shell::GridPadClaim::All;
 	}
 	/// @brief True: `Slicer()` sets `oledShowsUIUnderneath = true` (`origin/main:src/deluge/gui/ui/slicer.h`), so
-	///        `doAnyPendingOLEDRendering` (`gui/ui/ui.cpp`) walks past it to the UI below
+	///        `doAnyPendingOLEDRendering` (`origin/main:src/deluge/gui/ui/ui.cpp`) walks past it to the UI below
 	///        and this page composites over what that drew.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
 
@@ -397,8 +399,9 @@ public:
 	int64_t x_scroll() const { return view_.scroll(); }
 	/// @return Samples per waveform column.
 	int64_t x_zoom() const { return view_.zoom(); }
-	/// @return Is a slice commit out? Legacy's `currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` gate,
-	///         which refuses every button and pad until the host ends the commit (`commit_done`).
+	/// @return Is a slice commit out? Legacy's
+	///         `currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` (`origin/main:src/deluge/gui/ui/ui.h`) gate,
+	/// which refuses every button and pad until the host ends the commit (`commit_done`).
 	bool committing() const { return committing_; }
 	/// @return Whether `open` handed the scene a file to slice.
 	bool has_sample() const { return file_.has_value(); }
@@ -412,8 +415,9 @@ public:
 private:
 	/// @brief `Slicer::horizontalEncoderAction` (`origin/main:src/deluge/gui/ui/slicer.cpp`).
 	/// @param offset Signed detents.
-	/// @param shift  Is shift held? Legacy's `Buttons::isShiftButtonPressed()`, which
-	///               makes one detent 10 samples instead of 100.
+	/// @param shift  Is shift held? Legacy's
+	///               `Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`), which makes one detent
+	/// 10 samples instead of 100.
 	/// @return Always handled, in both modes, as legacy always returns `DEALT_WITH`.
 	deluge::ui::shell::Result horizontal_encoder(int32_t offset, bool shift);
 	/// @brief `Slicer::verticalEncoderAction` (`origin/main:src/deluge/gui/ui/slicer.cpp`).
@@ -484,8 +488,8 @@ private:
 	/// The gesture the commit out was begun with, snapshotted at Select.
 	SliceCommit pending_commit_{};
 
-	/// Legacy's `currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` gate, scoped to this scene: set while the
-	/// host's slice is out, until `commit_done`.
+	/// Legacy's `currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES` (`origin/main:src/deluge/gui/ui/ui.h`) gate,
+	/// scoped to this scene: set while the host's slice is out, until `commit_done`.
 	bool committing_ = false;
 	/// A landed commit, waiting for `after_render` to remove the slicer.
 	bool landed_ = false;

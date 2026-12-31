@@ -29,6 +29,9 @@ public:
 	/// @brief Start a stem export of the current kit clip's drums, one stem each, as RECORD with SAVE held starts it
 	///        in the clip view. Nothing while an export is in flight, a cancelled one's teardown included.
 	virtual void start_drum_stem_export() = 0;
+	/// @brief Start a stem export of the session's clips, one stem each, as the session's song menu starts it. Nothing
+	///        while an export is in flight, a cancelled one's teardown included.
+	virtual void start_clip_stem_export() = 0;
 	/// @brief Turn the session view's MIDI learn mode on.
 	/// @return Nothing when it is on; why not otherwise.
 	[[nodiscard]] virtual std::expected<void, Refusal> enter_midi_learn() = 0;

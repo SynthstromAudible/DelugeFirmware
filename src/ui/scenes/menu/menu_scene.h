@@ -48,6 +48,7 @@
 #include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/services/menu_entry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/encoder_acceleration.h"
@@ -59,6 +60,10 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+
+namespace deluge::ui::scenes::instrument_clip {
+class InstrumentClipScene;
+} // namespace deluge::ui::scenes::instrument_clip
 
 namespace deluge::ui::scenes::menu {
 
@@ -81,19 +86,17 @@ public:
 	/// so a push whose argument names a deeper node lands there instead.
 	///
 	/// @warning **`root` is dead weight for every caller that then pushes with `arg == 0`.**
-	///          `GlobalControls::handle_settings_menu` always does, and `openGuest` (`gui/ui/menu_entry.cpp`)
-	///          does when it is given no `arg` and arms no landing. `on_enter` re-roots unconditionally: from
-	///          `node_by_id(arg)` when `arg != 0`, and otherwise from `ctx_.root` -- the copy this
-	///          function just installed -- so whichever node was passed here is overwritten one
-	///          call later. Measured, not reasoned: mutating
-	///          `gui/ui/menu_entry.cpp`'s call to pass `roots[0]` instead of the resolved
-	///          root left **nothing in the suite noticing**. The parameter is kept because this is
-	///          the only entry point that installs a `MenuContext` at all, and because a scene left
-	///          pointing at the wrong root between this call and `on_enter` is a real (if brief)
-	///          inconsistency for anything that reads `focused()`. What it is not is a second
-	///          chance to get the root right. Splitting the context install from the re-root -- or
-	///          asserting here that `root` is the one `ctx.root` names -- is the fix, and it is a
-	///          `MenuScene` API change rather than a caller's.
+	///          `GlobalControls::handle_settings_menu` always does, and `deluge::app::open_guest`
+	///          (`ports/menu_entry.cpp`) does when it is given no `arg` and arms no landing. `on_enter` re-roots
+	///          unconditionally: from `node_by_id(arg)` when `arg != 0`, and otherwise from `ctx_.root` -- the copy
+	///          this function just installed -- so whichever node was passed here is overwritten one call later.
+	///          Measured, not reasoned: mutating `ports/menu_entry.cpp`'s call to pass `roots[0]` instead of the
+	///          resolved root left **nothing in the suite noticing**. The parameter is kept because this is the only
+	///          entry point that installs a `MenuContext` at all, and because a scene left pointing at the wrong root
+	///          between this call and `on_enter` is a real (if brief) inconsistency for anything that reads
+	///          `focused()`. What it is not is a second chance to get the root right. Splitting the context install
+	///          from the re-root -- or asserting here that `root` is the one `ctx.root` names -- is the fix, and it is
+	///          a `MenuScene` API change rather than a caller's.
 	///
 	/// @param root The node to show. See the warning: `on_enter` decides the final one.
 	/// @param ctx  What the menu edits.
@@ -110,6 +113,12 @@ public:
 	void reset_process_state();
 
 	deluge::ui::shell::SceneKind kind() const override;
+	/// @return AFFECT ENTIRE held over a kit row's menu.
+	[[nodiscard]] deluge::ui::shell::Gestures gestures() const override {
+		deluge::ui::shell::Gestures held;
+		held.set(deluge::ui::shell::Gesture::AffectEntireHeld, holding_affect_entire_);
+		return held;
+	}
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
 	void render_grid(deluge::ui::widgets::grid::GridFrame& frame) override;
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
@@ -126,8 +135,29 @@ public:
 	///        is refused.
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
 	void on_resume() override;
-	/// @brief Off the stack: the note surface the menu laid lifts.
+	/// @brief Off the stack: a note editor the menu showed closes on the clip (`SoundEditor::exitCompletely`'s note
+	///        arms), and the note surface the menu laid lifts.
 	void on_exit() override;
+	/// @brief Re-rooted or retargeted in place: the exit and the entry, but a note editor it shows stays open
+	///        (`setup()` on the open menu leaves the clip's note mode as it is).
+	bool on_reenter(const deluge::ui::shell::SceneId& id) override;
+	/// @brief While its note editor or note-row editor lies over the clip it edits (`ctx.ports.note_session`), the
+	///        menu leaves that clip its scroll turns and its buttons, but for those its own chain takes first: Select,
+	///        Back, Save, Learn, the views, the column focus (Synth, Kit, MIDI, CV), Play, Shift and the gold-knob
+	///        pushes, as `SoundEditor` hands the rest to the clip view. The clip scene opens on the song's current clip
+	///        first, which it already shows where it is the root. A vertical turn of the note editor over the
+	///        automation view scrolls the clip's rows, from which the automation view draws its audition column: its
+	///        next frame follows them.
+	///
+	///        A pad the menu claims no part of (`grid_pad_claim`) goes where `SoundEditor::padAction` sends it: the
+	///        keyboard's, the performance view's, the note editors' and the clip's audition column's to the root; the
+	///        automation view's sidebar to the root, and its main pads while the menu edits the param it shows; any
+	///        other press with no UI mode on is the menu's own (`handle_handed`), and the rest go nowhere.
+	deluge::ui::shell::Scene* hand_on(const deluge::ui::shell::UiEvent& event, deluge::ui::shell::Scene* root) override;
+	/// @brief A pad the menu kept for itself (`hand_on`): on the firmware version page, the diagnostic pads' notice;
+	///        any other closes the menu. Any other event as `handle` takes it.
+	deluge::ui::shell::Result handle_handed(const deluge::ui::shell::UiEvent& event,
+	                                        const deluge::ui::shell::UiContext& ctx) override;
 	/// @brief Select acts on its release, as `SoundEditor::buttonAction` does
 	/// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 	/// @return True.
@@ -136,7 +166,8 @@ public:
 	///        reports outside the five SELECT acts in (`set_host_mode_gates`).
 	bool select_release_blocked() const override { return !select_and_back_act(); }
 	/// @brief Whether LEARN holds the menu in learn mode, legacy's `UI_MODE_MIDI_LEARN`, which the menu keeps itself
-	///        rather than in `currentUIMode`; the guest refuses select turns in it.
+	///        rather than in `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`); the guest refuses select turns in
+	/// it.
 	bool learn_mode() const { return visit_.learn.mode(); }
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 
@@ -161,6 +192,12 @@ public:
 		           ? deluge::ui::shell::GridPadClaim::None
 				   : deluge::ui::shell::GridPadClaim::ShortcutsOnly;
 	}
+	/// @brief `SoundEditor::potentialShortcutPadAction`'s gate, at the press: SHIFT held, or an audition held over the
+	///        clip root, makes a main-grid press a shortcut, but not the automation root's (0,6) and (0,7); outside
+	///        its UI modes, or under an engine mode, the shortcut is swallowed. With an audition held on one row of
+	///        the clip root, the sequence direction's pad opens the note-row editor on it, at once.
+	deluge::ui::shell::ShortcutPress shortcut_press(const deluge::ui::shell::UiEvent& press,
+	                                                deluge::ui::shell::Scene* root) override;
 	/// @brief False for every role: a menu covers the Main panel.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
 	// `input_transparent()` stays at its default false: `MenuScene` IS the `input_top()`
@@ -200,11 +237,11 @@ public:
 	/// the same measure `shouldForwardButtons` names.
 	const Node* focused_value() const;
 
-	/// @brief Replace the facts about the root UI under the menu that the opener set: its greyout arm, and
-	///        whether it is the keyboard screen or the automation view. The host calls it whenever the root, or
+	/// @brief Replace the facts about the root UI under the menu that the opener set: its greyout arm and
+	///        which view it is. The host calls it whenever the root, or
 	///        the automation view's editor, changes while the menu is open; legacy re-reads them on every
 	///        greyout (`SoundEditor::getGreyoutColsAndRows` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-	void set_root_facts(MenuContext::RootGreyout greyout, bool root_is_keyboard, bool root_is_automation);
+	void set_root_facts(MenuContext::RootGreyout greyout, RootView root_view);
 	/// @brief Re-root the open menu at @p root on @p ctx, landed on @p column, which @p root lists: `setup()` and
 	///        `beginScreen` under the open sound editor (`enterNoteRowEditor` from inside it). The move is a `Replace`
 	///        at the next tick, as a shortcut's jump is.
@@ -228,12 +265,18 @@ public:
 	void set_affect_entire_hold(bool on);
 	/// @brief `SoundEditor::buttonAction`'s two UI-mode gates, as a host's own UI mode answers them at a button.
 	struct HostModeGates {
-		bool learn = true;           ///< `!currentUIMode`: a LEARN press may refuse, unlearn or start learn mode.
-		bool select_and_back = true; ///< `currentUIMode` is exactly one of the five modes SELECT and BACK act in.
+		bool learn = true; ///< `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`): a LEARN press may refuse,
+		                   ///< unlearn or start learn mode.
+		bool select_and_back = true; ///< `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is exactly one of the
+		                             ///< five modes SELECT and BACK act in.
 	};
-	/// @brief Set by a host that keeps a UI mode the shell does not see, before it feeds each button. Unset, the
-	///        menu's own learn mode alone gates SELECT and BACK, and held pads stand in for the mode at LEARN.
-	void set_host_mode_gates(const HostModeGates& gates) { host_gates_ = gates; }
+	/// @brief Where the gates come from: a host that keeps a UI mode the shell does not see answers them now, each
+	///        time the menu asks -- whether it owns a BACK, whether a press acts -- so every decision about one button
+	///        reads the same answer. Unset, the menu's own learn mode alone gates SELECT and BACK, and held pads stand
+	///        in for the mode at LEARN.
+	using HostModeGateSource = HostModeGates (*)();
+	void set_host_mode_gates(HostModeGateSource source) { host_gates_ = source; }
+	[[nodiscard]] HostModeGateSource host_mode_gates() const { return host_gates_; }
 	/// @brief The clip's affect-entire changed under the open menu (the clip minder's toggle):
 	/// `MenuContext::affect_entire`.
 	void set_clip_affect_entire(bool on) { ctx_.affect_entire = on; }
@@ -264,6 +307,8 @@ public:
 
 	/// @brief The automation view's identity of the param `focused_value()` edits, or nullopt where it edits none.
 	std::optional<AutomationParam> focused_automation_param() const;
+	/// @brief Whether the menu edits the param the automation view shows (`bind::UiFacts::automation_selected_param`).
+	[[nodiscard]] bool shows_automation_param() const;
 
 	/// @brief Where a horizontal turn under the menu goes (`route_horizontal_turn`).
 	enum class HorizontalTurn : uint8_t {
@@ -286,7 +331,7 @@ public:
 	///
 	/// An event that can move the menu (a select release or BACK, which the render consumes; a column button, a pad's
 	/// jump) notes the value node it found; the record is filed after the tick's navigation, from that node to the one
-	/// the menu is on then. One record per tick; the host drains it after `Shell::tick`, as it drains `take_action`.
+	/// the menu is on then. One record per tick; the host drains it after `Shell::tick`.
 	/// @return The record, or nullopt when no such event arrived since the last call.
 	std::optional<MenuTransition> take_transition();
 
@@ -376,7 +421,7 @@ public:
 	/// @brief What the menu is currently editing -- the `MenuContext` the last `open()` installed.
 	///
 	/// This exists for a real gap rather than convenience: the application's
-	/// entry points resolve this context themselves (`gui/ui/menu_entry.cpp`), and two of its
+	/// entry points resolve this context themselves (`ports/menu_entry.cpp`), and two of its
 	/// fields -- `is_session_view` and `is_performance` -- change nothing about which root is opened
 	/// and everything about which items are relevant inside it. Without this accessor a caller
 	/// passing the wrong one is invisible from outside the scene, so "the session and the arranger
@@ -388,34 +433,6 @@ public:
 	///       name is unusable from every spec in `tests/integration/ui/scenes` -- which is precisely where this
 	///       accessor is meant to be read.
 	const MenuContext& menu_context() const { return ctx_; }
-
-	/// @brief Collect the root-UI action a menu item asked for, if any, and clear it.
-	///
-	/// The application-facing half of the action seam (`ui/scenes/menu/action.h`). `after_render`
-	/// drains `MenuWalkState::pending_action` into a one-slot outbox here -- beside where it drains
-	/// `pending_scene` into a `Push`, and for the same reason: an item's hook has no `Result` to put
-	/// anything in. `gui::ui::dispatchShellActions` (`gui/ui/shell_action_dispatch.h`) polls this
-	/// after ticking the shell, and is where each verb's legacy statement lands.
-	///
-	/// @note **Every one of these actions is performed.** The consumer polls once per guest tick and
-	///       has a body for each: `OpenPerformanceView`, `StartStemExport` and the three one-line verbs
-	///       (`SetClipLengthToSampleLength`, `OpenSongMidiLearn`, `OpenSongMacros`). A settings write's
-	///       side effect is no action: its setter calls the host through a port (`ui/scenes/bind/ports/`).
-	///
-	/// @warning **This is a one-slot mailbox with a silent overwrite, not an exactly-once queue.**
-	///          Two requests filed between two polls lose the first, and a request nobody polls for
-	///          is delivered whenever someone finally does -- arbitrarily later, against whatever
-	///          state exists then. `after_render` returns no `Action` announcing that one is
-	///          waiting, so nothing enforces the polling: **poll after every tick, or requests are
-	///          dropped or stale.** One route fills it, a `CustomItem` writing `pending_action` from
-	///          `on_focus` or `render`; each runs at most once per `after_render`, and no shipped item
-	///          files from both, so no shipped item can lose a request. A queue would need an overflow
-	///          policy of its own, or an `Action` kind that carries a root-UI call into `ui/shell/scene.h`;
-	///          the mailbox and this warning are the smaller answer.
-	///
-	/// @return The request, or `MenuAction::None` when none was filed since the last poll. Reading
-	///         clears the slot.
-	MenuActionRequest take_action();
 
 	/// @brief Put the DX7 pages on @p dx: the param the parameter page shows and the two lists' cursors, which the next
 	///        `open` carries over. An entry that opens the parameter page on a param of its own sets it first, as
@@ -477,9 +494,9 @@ public:
 	///
 	/// @par Why an immediate mutator
 	///
-	/// Its caller is the application, between ticks (`gui::ui::shellSampleClaimDone`), and the shape
+	/// Its caller is the application, between ticks (`ports::shellSampleClaimDone`), and the shape
 	/// for that is `open()` -- which already installs a `MenuContext` and re-roots `path`/`depth`
-	/// from `gui/ui/menu_entry.cpp` with no mailbox in sight. A mailbox would also be wrong
+	/// from `ports/menu_entry.cpp` with no mailbox in sight. A mailbox would also be wrong
 	/// rather than merely heavier: a pending re-root would sit in the field until the next
 	/// `after_render`, one frame later, and `retarget` clears the mailboxes (see its body), so any
 	/// re-root filed across a re-root would be silently dropped.
@@ -540,7 +557,9 @@ public:
 
 	/// @brief Do SELECT and BACK act now? Legacy's five-mode test, of which learn mode (`UI_MODE_MIDI_LEARN`) is not
 	///        one.
-	bool select_and_back_act() const { return !learn_mode() && (!host_gates_ || host_gates_->select_and_back); }
+	[[nodiscard]] bool select_and_back_act() const {
+		return !learn_mode() && (host_gates_ == nullptr || host_gates_().select_and_back);
+	}
 	/// @brief The inputs `render_oled` claims for the page focused now: the claim sites of `render_oled` and the
 	///        `render_*` functions it dispatches to, answered before they run.
 	/// @return The claim set.
@@ -552,12 +571,23 @@ public:
 	std::string_view page_title(NodeText& scratch) const { return menu::page_title(ctx_, st_, scratch); }
 
 private:
+	/// @brief `hand_on`'s answer for a pad, with the menu's note editor (@p note_editor) or note-row editor
+	///        (@p note_row_editor) laid over the clip, or neither.
+	deluge::ui::shell::Scene* pad_taker(const deluge::ui::shell::UiEvent& event, deluge::ui::shell::Scene* root,
+	                                    bool note_editor, bool note_row_editor);
+	/// @brief The sequence direction's shortcut pad @p press, with one row auditioned on the clip root @p clip: the
+	///        note-row editor opens on that row, at its play direction. @return Whether it was that pad.
+	bool open_sequence_direction(const deluge::ui::shell::UiEvent& press, instrument_clip::InstrumentClipScene& clip);
 	/// @brief `on_enter`'s landing on @p id, with the note surface already laid.
 	bool enter(const deluge::ui::shell::SceneId& id);
 	/// @brief While stacked at the note editor's or note-row editor's root, that editor takes note edits over the root.
 	void lay_note_surface();
 	/// @brief The surface `lay_note_surface` laid for the context now installed gives note edits up.
 	void lift_note_surface();
+	/// @brief The clip's side of the note editor or note-row editor the menu leaves the stack showing: the note
+	///        editor's remembered notes and presses go, the note-row editor's silent audition and blink stop, and the
+	///        clip's pads and display are drawn again.
+	void close_note_editors() const;
 	/// @brief Whether the SHIFT shortcut overlay shows (`shortcut_overlay.h`).
 	bool overlay_up() const { return overlay_shown(ctx_, visit_.shift_held); }
 	/// @brief `after_render`'s navigation and its other arms, before the tick's transition is filed.
@@ -670,10 +700,12 @@ private:
 	void (*context_adopted_hook_)() = nullptr;
 	/// @brief On a scene stack: from an accepted `on_enter` (or a resume) to `on_exit`.
 	bool stacked_ = false;
+	/// @brief Inside `on_reenter`'s exit: the menu stays on the stack, so its note editors stay open.
+	bool reentering_ = false;
 	/// @brief The host's write after a jump from a scene over the menu (`set_reentry_hook`).
 	void (*reentry_hook_)() = nullptr;
 	/// @brief The host's UI-mode gates (`set_host_mode_gates`); unset, the menu's own learn mode alone gates.
-	std::optional<HostModeGates> host_gates_;
+	HostModeGateSource host_gates_ = nullptr;
 	/// @brief The cause an event of this tick noted, and the value node it found (`take_transition`).
 	std::optional<TransitionCause> pending_transition_;
 	const Node* transition_from_ = nullptr;
@@ -682,10 +714,22 @@ private:
 	/// @brief When a cable page's cursor, standing at an edge, starts passing horizontal turns on; 0 while it moves.
 	uint32_t cable_edge_until_ms_ = 0;
 
-	/// @brief The one-slot outbox `take_action()` empties. Not part of `MenuState`: `retarget`
-	///        clears the whole of that on a re-root, and an action already filed must still be
-	///        delivered even if the path moves in the same tick.
-	MenuActionRequest taken_action_{};
+	/// @brief Perform the action @p req a menu item filed (`ui/scenes/menu/action.h`), at the render that filed it.
+	///
+	/// Each verb is a statement of main's root view or menu item, performed here through the ports and the scenes
+	/// beneath:
+	///   * `OpenPerformanceView`: the menu leaves and the performance view, beneath it, takes the mode
+	///     (`EditingMode::selectButtonPress`). Main opened the view a second time over the menu; here leaving the mode
+	///     lands on the view.
+	///   * `StartStemExport`: the menu leaves (`exitCompletely`), and the export the root view picks starts
+	///     (`Start::selectButtonPress`): the arranger's tracks or mixdown, the session's clips, an instrument clip
+	///     view's kit's drums; any other root starts none.
+	///   * `SetClipLengthToSampleLength`: the audio clip's view makes the edit, or the automation view over it.
+	///   * `OpenSongMidiLearn`, `OpenSongMacros`: the song view's mode, then its window over the menu; MIDI learn can
+	///     refuse (`View::startMIDILearn` arms only from no UI mode or from itself), and then no window opens.
+	/// @param req The request.
+	/// @param r   The render's result, which takes the menu's leaving or the window's push.
+	void perform(const MenuActionRequest& req, deluge::ui::shell::Result& r);
 
 	/// The shortcut pads: their blinks, the jump and the landing it arms.
 	MenuPads pads_;
@@ -761,14 +805,16 @@ public:
 	/// `SoundEditor::toggleNoteEditorParamMenu`'s release arm). The step is `ascend()`, which is already this scene's
 	/// port of `SoundEditor::goUpOneLevel`'s permission loop and of its closing `beginScreen(oldItem)`.
 	///
-	/// @return **false where legacy exits completely instead**, having moved nothing in the first case:
-	///         the loop's `if (navigationDepth == 0) { exitCompletely(); return; }` fires either on the first
-	///         pass, at depth 0, or on a later pass, when the loop has stepped down to depth 0 and the permission
-	///         check refuses that level too. Closing the whole editor is the
-	///         application's act, not the scene's -- `gui::ui::closePortedMenu()` -- so the caller does it
-	///         on false. `ascend()` at depth 0 asks for the scene's own close instead, which these callers
-	///         do not want, so this takes that request back on false.
-	bool go_up_one_level();
+	/// At depth 0, and where the loop steps down to depth 0 and the permission check refuses that level too, legacy
+	/// exits completely (`if (navigationDepth == 0) { exitCompletely(); return; }`): `ascend()` files the menu's own
+	/// close then, and the menu leaves the stack at its next render.
+	void go_up_one_level();
+	/// @brief `SoundEditor::toggleNoteEditorParamMenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): a note pad
+	///        held under the note-row editor moves the menu from a row param to the same param of the note, and its
+	///        release moves it back.
+	/// @param on Whether a note is held now.
+	/// @param horizontal_menus The horizontal menus setting: with it on, the two editors' roots swap too.
+	void toggle_note_param_menu(bool on, bool horizontal_menus);
 	/// @brief Push @p node one level below the focused node -- `SoundEditor::enterSubmenu`
 	///        (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), for a caller outside the scene.
 	///

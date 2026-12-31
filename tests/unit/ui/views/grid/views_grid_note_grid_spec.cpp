@@ -28,8 +28,9 @@ namespace colors = deluge::ui::gfx::colors;
 namespace uitest = deluge::ui::test;
 
 // Expected pads are main's own expressions (`NoteRow::renderRow`, `Clip::drawUndefinedArea`,
-// `InstrumentClipView::render_selected_square_pulse`, `PadLEDs::prepareColour`) written out here, so the view is
-// never compared with itself.
+// `InstrumentClipView::render_selected_square_pulse`,
+// `PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`)) written out here, so the view is never
+// compared with itself.
 
 namespace {
 

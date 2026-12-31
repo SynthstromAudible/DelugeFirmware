@@ -234,7 +234,7 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("Error suppresses NONE and ABORTED_BY_USER, exactly as OLED::displayError does", _ {
-		// `OLED::displayError` (`oled.cpp`): `switch (error) { case Error::NONE: case Error::ABORTED_BY_USER:
+		// `OLED::displayError` (`origin/main:src/deluge/hid/display/oled.cpp`): `switch (error) { case Error::NONE: case Error::ABORTED_BY_USER:
 		// return; ... }` -- displayPopup is never reached for either code.
 		Rig r;
 		(void)r.queue.push(make_notice(Notice::Kind::Error, {}, /*popup_type=*/0, kErrorNone));
@@ -253,7 +253,7 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("a persistent text notice stays; a later notice replaces it and re-arms the timeout", _ {
-		// Legacy's persistent popup (`OLED::popupText` with `persistent`, `oled.cpp`) never sets TimerName::DISPLAY,
+		// Legacy's persistent popup (`OLED::popupText` with `persistent`, `origin/main:src/deluge/hid/display/oled.cpp`) never sets TimerName::DISPLAY,
 		// so it never expires on its own.
 		Rig r;
 		(void)r.queue.push(make_notice(Notice::Kind::Text, "WARNING", 0, 0, true));
@@ -268,7 +268,7 @@ describe shell_notices("shell::Notices", $ {
 
 		// A later, non-persistent notice replaces it and re-arms the ordinary timeout -- no
 		// special "cancel persistence" step, exactly as legacy's OLED::popupText unconditionally
-		// re-decides persistence on every call (`oled.cpp`).
+		// re-decides persistence on every call (`origin/main:src/deluge/hid/display/oled.cpp`).
 		(void)r.queue.push(make_notice(Notice::Kind::Text, "SAVED"));
 		r.notices.drain(r.queue, r.notices.timeout_for(1) * 100);
 		expect(r.stack.depth()).to_equal(size_t(1)); // still just the one popup
@@ -289,18 +289,6 @@ describe shell_notices("shell::Notices", $ {
 		(void)r.queue.push(make_notice(Notice::Kind::CancelPopup));
 		r.notices.drain(r.queue, 1'000'000);
 		expect(r.stack.top().kind()).not_().to_equal(SceneKind::Popup);
-	});
-
-	it("CancelPopup also runs the legacy popup cancel, once per cancel and never for a CancelNotification", _ {
-		static int cancels = 0;
-		cancels = 0;
-		deluge::ui::shell::set_legacy_popup_cancel([] { cancels++; });
-		Rig r;
-		(void)r.queue.push(make_notice(Notice::Kind::CancelPopup));
-		(void)r.queue.push(make_notice(Notice::Kind::CancelNotification));
-		r.notices.drain(r.queue, 0);
-		deluge::ui::shell::set_legacy_popup_cancel(nullptr);
-		expect(cancels).to_equal(1);
 	});
 
 	it("a null text/error lookup shows the id as digits, not an empty box", _ {
@@ -418,7 +406,7 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("a popup is drawn over what the scene beneath shows on the OLED, as legacy's is composited", _ {
-		// `OLED::sendMainImage` (`hid/display/oled.cpp`) draws a popup onto the image the UI beneath left, so
+		// `OLED::sendMainImage` (`origin/main:src/deluge/hid/display/oled.cpp`) draws a popup onto the image the UI beneath left, so
 		// around the popup's window the screen still shows that UI. Transparent on Main is what makes the shell's
 		// walk draw the scene beneath first.
 		Rig r;
@@ -430,7 +418,7 @@ describe shell_notices("shell::Notices", $ {
 		// The shell picks the grid base as the topmost scene that is *not* a grid overlay and
 		// clears the grid before drawing it, so a notice that claimed to be the base -- having no
 		// `render_grid` of its own -- would leave the pads black. Legacy's popups, console lines
-		// and working animation are OLED-only (`OLED::sendMainImage`, `oled.cpp`): the
+		// and working animation are OLED-only (`OLED::sendMainImage`, `origin/main:src/deluge/hid/display/oled.cpp`): the
 		// pads keep showing the view underneath.
 		Scene* const all[] = {&r.popup, &r.console, &r.working, &r.notification};
 		for (Scene* scene : all) {
@@ -518,7 +506,7 @@ describe shell_notices("shell::Notices", $ {
 		expect(std::string(notice_kind_name(Notice::Kind::CancelNotification)))
 		    .to_equal(std::string("CancelNotification"));
 
-		// Main composites the popup over the running UI's image (`OLED::sendMainImage` in `oled.cpp`) and routes
+		// Main composites the popup over the running UI's image (`OLED::sendMainImage` in `origin/main:src/deluge/hid/display/oled.cpp`) and routes
 		// it no input.
 		expect(r.notification.oled_transparent(SurfaceRole::Main)).to_be_true();
 		expect(r.notification.input_transparent()).to_be_true();
@@ -533,7 +521,7 @@ describe shell_notices("shell::Notices", $ {
 		expect(banner.pbm()).to_equal(widget.pbm());
 
 		// Top-pinned: legacy's band is `OLED_MAIN_TOPMOST_PIXEL` to `+ kTextSpacingY + 1`
-		// (`OLED::displayNotification` in `oled.cpp`), so nothing below that band is lit.
+		// (`OLED::displayNotification` in `origin/main:src/deluge/hid/display/oled.cpp`), so nothing below that band is lit.
 		const int32_t top = banner.frame.origin.y;
 		const int32_t end_y = deluge::ui::gfx::oled::font(banner.frame.style.row_font).line_height + 1;
 		bool lit_below = false;
@@ -546,8 +534,8 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("the banner lives legacy's 2000 ms DISPLAY timer, then tick() removes it", _ {
-		// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (`oled.cpp`); its expiry runs
-		// `OLED::timerRoutine` -> `removePopup()` (`hid/display/oled.cpp`, dispatched by `gui/ui_timer_manager.cpp`).
+		// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (`origin/main:src/deluge/hid/display/oled.cpp`); its expiry runs
+		// `OLED::timerRoutine` -> `removePopup()` (`origin/main:src/deluge/hid/display/oled.cpp`, dispatched by `origin/main:src/deluge/gui/ui_timer_manager.cpp`).
 		Rig r;
 		(void)r.queue.push(make_notification("Probability", "100%"));
 		r.notices.drain(r.queue, 100);
@@ -562,7 +550,7 @@ describe shell_notices("shell::Notices", $ {
 
 	it("a banner raised while the working animation runs outlives its 2000 ms until ClearWorking "
 	   "takes it down", _ {
-		// `OLED::timerRoutine` (`oled.cpp`): while a working animation runs, the `DISPLAY`
+		// `OLED::timerRoutine` (`origin/main:src/deluge/hid/display/oled.cpp`): while a working animation runs, the `DISPLAY`
 		// timer's expiry animates instead of calling `removePopup()`, and the banner stays until
 		// `removeWorkingAnimation` takes a `NOTIFICATION` popup down.
 		Rig r;
@@ -659,7 +647,7 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("a popup raised while the working animation runs outlives its timeout until the animation ends", _ {
-		// `OLED::timerRoutine` (`oled.cpp`): while a working animation runs, the `DISPLAY` timer animates
+		// `OLED::timerRoutine` (`origin/main:src/deluge/hid/display/oled.cpp`): while a working animation runs, the `DISPLAY` timer animates
 		// instead of calling `removePopup()`.
 		Rig r;
 		(void)r.queue.push(make_notice(Notice::Kind::Working, "Loading"));
@@ -677,7 +665,7 @@ describe shell_notices("shell::Notices", $ {
 	});
 
 	it("a second Notification replaces the banner and restarts its 2000 ms", _ {
-		// One popup slot: `setupPopup` overwrites it (`oled.cpp`) and `setTimer` re-arms
+		// One popup slot: `setupPopup` overwrites it (`origin/main:src/deluge/hid/display/oled.cpp`) and `setTimer` re-arms
 		// `DISPLAY` (`OLED::displayNotification`).
 		Rig r;
 		(void)r.queue.push(make_notification("Probability", "100%"));
@@ -708,7 +696,7 @@ describe shell_notices("shell::Notices", $ {
 	   "above all stay", _ {
 		// Main's cancel is guarded on the slot holding a NOTIFICATION (`HorizontalMenu::switchVisiblePage`,
 		// `switchHorizontalMenu` and `endSession` in `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`), and
-		// `removePopup` never touches the console (`oled.cpp`).
+		// `removePopup` never touches the console (`origin/main:src/deluge/hid/display/oled.cpp`).
 		Rig r;
 		(void)r.queue.push(make_notice(Notice::Kind::Text, "SAVED"));
 		r.notices.drain(r.queue, 0);
@@ -733,7 +721,7 @@ describe shell_notices("shell::Notices", $ {
 
 	it("the banner shares legacy's one popup slot: a popup replaces it, it replaces a popup, and "
 	   "CancelPopup and ClearWorking take it down", _ {
-		{ // `popupText` -> `setupPopup` overwrites the slot (`oled.cpp`).
+		{ // `popupText` -> `setupPopup` overwrites the slot (`origin/main:src/deluge/hid/display/oled.cpp`).
 			Rig r;
 			(void)r.queue.push(make_notification("Probability", "100%"));
 			(void)r.queue.push(make_notice(Notice::Kind::Text, "SAVED"));
@@ -741,7 +729,7 @@ describe shell_notices("shell::Notices", $ {
 			expect(stacked(r, SceneKind::Notification)).to_be_false();
 			expect(stacked(r, SceneKind::Popup)).to_be_true();
 		}
-		{ // `displayNotification` -> `setupPopup` overwrites it the other way (`oled.cpp`).
+		{ // `displayNotification` -> `setupPopup` overwrites it the other way (`origin/main:src/deluge/hid/display/oled.cpp`).
 			Rig r;
 			(void)r.queue.push(make_notice(Notice::Kind::Text, "SAVED"));
 			(void)r.queue.push(make_notification("Probability", "100%"));
@@ -749,14 +737,14 @@ describe shell_notices("shell::Notices", $ {
 			expect(stacked(r, SceneKind::Popup)).to_be_false();
 			expect(stacked(r, SceneKind::Notification)).to_be_true();
 		}
-		{ // `cancelPopup` -> `removePopup` has no type test (`oled.h`, `oled.cpp`).
+		{ // `cancelPopup` -> `removePopup` has no type test (`origin/main:src/deluge/hid/display/oled.h`, `origin/main:src/deluge/hid/display/oled.cpp`).
 			Rig r;
 			(void)r.queue.push(make_notification("Probability", "100%"));
 			(void)r.queue.push(make_notice(Notice::Kind::CancelPopup));
 			r.notices.drain(r.queue, 0);
 			expect(stacked(r, SceneKind::Notification)).to_be_false();
 		}
-		{ // `removeWorkingAnimation` removes a NOTIFICATION popup (`oled.cpp`).
+		{ // `removeWorkingAnimation` removes a NOTIFICATION popup (`origin/main:src/deluge/hid/display/oled.cpp`).
 			Rig r;
 			(void)r.queue.push(make_notice(Notice::Kind::Working, "Loading"));
 			(void)r.queue.push(make_notification("Probability", "100%"));

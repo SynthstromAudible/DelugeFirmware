@@ -5,27 +5,30 @@
 /// The arranged song (`support/arranger_rig.h`) shows a bar a column; the arrangement-only instance on its first track
 /// sits at bar 8.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/transport_actions.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/automation_root.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_view.h"
+#include "ports/root_views.h"
+#include "ports/transport_actions.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/play_request.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/held_gestures.h"
 #include "support/scene_steps.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <cstdint>
 #include <format>
 #include <string>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
@@ -33,7 +36,7 @@
 
 namespace ab = deluge::ui::test::arranger_behaviour;
 namespace ar = deluge::ui::test::arranger;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using ab::Hand;
 using deluge::ui::shell::ButtonId;
 
@@ -67,7 +70,7 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("starts from the arrangement's scroll with the restart shortcut held under the arranger's automation view", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.scroll(2);
@@ -84,53 +87,53 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("sends the arrangement as the play target when the arranger opens, and the session when the song view does", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"arrangement, arrangement screen"});
-		deluge::gui::shell_host::root_views().to_session();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().to_session();
+		deluge::ports::dispatchRootViewOpens();
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, clip screen"});
 	});
 
 	it("sends the arrangement's screen under the arranger's automation view, and the current clip from a clip entered "
 	   "from the arranger", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_equal(true, "the automation view over the arrangement");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, arrangement screen"});
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::AppSide::back_to_arranger();
 		const deluge::model::InstanceView white = ar::instances(0)[1];
-		deluge::gui::shell_host::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
+		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
-		(void)side.frame(diff::kFirstFrameMs + 400);
+		deluge::ports::dispatchRootViewOpens();
+		(void)side.frame(script::kFirstFrameMs + 400);
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"current clip, clip screen"});
 	});
 
 	it("sends the arrangement's screen under the arranger's automation view after a clip's own automation view", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const deluge::model::InstanceView white = ar::instances(0)[1];
-		deluge::gui::shell_host::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
+		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
-		(void)side.frame(diff::kFirstFrameMs + 400);
+		deluge::ports::dispatchRootViewOpens();
+		(void)side.frame(script::kFirstFrameMs + 400);
 		hand.tap(ButtonId::Clip);
-		expect(automation_is(getRootUI())).to_equal(true, "the clip's automation view");
+		expect(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)).to_equal(true, "the clip's automation view");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"current clip, clip screen"});
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::AppSide::back_to_arranger();
 		hand.tap(ButtonId::Clip);
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, arrangement screen"});
 	});
 
 	it("plays the arrangement from an external clock's start when the target names it, with no root open", _ {
 		ar::Rig rig;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		playbackHandler.set_play_target({.from = deluge::project::PlayFrom::Arrangement, .arrangement_screen = true});
 		playbackHandler.setupPlaybackUsingExternalClock();
 		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement");
@@ -143,7 +146,7 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("starts at the held arranger pad's position", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(8, 0, ab::kLongMs);
@@ -155,7 +158,7 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("starts from the arranger's scroll with the restart shortcut held, and from the beginning without it", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.scroll(2);
@@ -171,14 +174,14 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("switches a playing session into the arrangement at the held arranger pad's position", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
-		deluge::gui::shell_host::root_views().to_session();
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::root_views().to_session();
+		deluge::ports::dispatchRootViewOpens();
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		expect(currentPlaybackMode).to_equal(&::session, "the session plays");
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::AppSide::back_to_arranger();
 		hand.down(8, 0, ab::kLongMs);
 		hand.tap(ButtonId::Play);
 		hand.up(8, 0);
@@ -189,14 +192,14 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("counts in the arranger's PLAY only while no UI mode is set", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const CountIn count_in{1};
 		playbackHandler.recording = RecordingMode::NORMAL;
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		hand.tap(ButtonId::Play);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(playbackHandler.count_in_active()).to_equal(false, "a UI mode set");
 		playbackHandler.endPlayback();
 		playbackHandler.recording = RecordingMode::NORMAL;
@@ -207,21 +210,21 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("sends the session when the UIs are torn down between songs", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, clip screen"});
 	});
 
 	it("starts a clip entered from the arranger in the arrangement, at the instance it was entered at", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		const deluge::model::InstanceView white = ar::instances(0)[1];
-		deluge::gui::shell_host::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
+		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
-		deluge::gui::shell_host::dispatchRootViewOpens();
-		(void)side.frame(diff::kFirstFrameMs + 400);
+		deluge::ports::dispatchRootViewOpens();
+		(void)side.frame(script::kFirstFrameMs + 400);
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		expect(currentPlaybackMode).to_equal(&arrangement, "the arrangement plays");
 		expect(arrangement.playbackStartedAtPos).to_equal(white.pos);
@@ -230,14 +233,14 @@ describe play_target_spec_body("where a start plays from", $ {
 
 	it("starts at the held arranger pad's position from MIDI PLAY and from LOOP", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.down(8, 0, ab::kLongMs);
-		deluge::gui::shell_host::transport_actions().play_by_midi();
+		deluge::ports::transport_actions().play_by_midi();
 		expect(arrangement.playbackStartedAtPos).to_equal(8 * ar::bar());
 		playbackHandler.endPlayback();
-		deluge::gui::shell_host::transport_actions().loop(false);
+		deluge::ports::transport_actions().loop(false);
 		expect(arrangement.playbackStartedAtPos).to_equal(8 * ar::bar());
 		playbackHandler.endPlayback();
 		playbackHandler.recording = RecordingMode::OFF;

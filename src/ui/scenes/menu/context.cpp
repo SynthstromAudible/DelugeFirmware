@@ -22,9 +22,10 @@
 /// **What did NOT come across** (`setup()` is half context resolution, half UI
 /// choreography, and only the first half belongs in `src/ui/scenes`). UI side, not ported:
 ///
-///   * `SoundEditor::setup`'s `getCurrentUI()`, `rootUIIsClipMinderScreen()`, `setupKitGlobalFXMenu`, `currentUIMode`
-///     and `currentUI ==` comparisons, and `Buttons::isShiftButtonPressed()` -- reduced to `context_for`'s `bool`
-///     arguments; the clip, its kit's selected row and affect-entire to its `MenuView`.
+///   * `SoundEditor::setup`'s current UI, `rootUIIsClipMinderScreen()`, `setupKitGlobalFXMenu`,
+///     `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) and `currentUI ==` comparisons, and
+///     `Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`) -- reduced to `context_for`'s `bool`
+/// arguments; the clip, its kit's selected row and affect-entire to its `MenuView`.
 ///   * The "select a row or affect entire" popup, the "parameter not applicable" popup and `display->cancelPopup()` --
 ///     every `display->` call.
 ///   * Retitling the shared `soundEditorRootMenuMIDIOrCV` singleton -- an artefact of one menu object serving MIDI
@@ -181,8 +182,8 @@ MenuContext context_for(const project::Song& model, const bind::Ports* ports, co
 	// Legacy's `!rootUIIsClipMinderScreen()`: performance view is not a clip minder either, whatever its caller says of
 	// the session and arranger.
 	ctx.is_song_view = session_or_arranger_root || performance_view;
-	// The narrower root-UI fact, `getRootUI() == &sessionView`: it steers no branch here, only
-	// `relevance::is_session_view`.
+	// The narrower root-UI fact, `getRootUI() == &sessionView` (`origin/main:src/deluge/gui/ui/ui.h`): it steers no
+	// branch here, only `relevance::is_session_view`.
 	ctx.is_session_view = session_view_root;
 	ctx.is_performance = performance_view;
 	// What a target node binds through: exactly the ports the caller passes -- the app's, or a spec's fakes over its
@@ -440,9 +441,9 @@ Permission permission_for(const Node& node, const MenuContext& ctx) {
 	// A range is already selected for this source index (`ctx.source_index` is what
 	// `context_for` resolved `ctx.range_index` against, so the legacy
 	// `currentSourceIndex == whichThing` test holds by construction). Legacy's
-	// `getCurrentUI() == &soundEditor` guard is dropped as a UI read; it is redundant here because
-	// legacy already nulls the remembered range in `SoundEditor::setup` whenever the UI or source index
-	// changed, which is the same condition.
+	// `getCurrentUI() == &soundEditor` (`origin/main:src/deluge/gui/ui/ui.h`) guard is dropped as a UI read; it is
+	// redundant here because legacy already nulls the remembered range in `SoundEditor::setup` whenever the UI or
+	// source index changed, which is the same condition.
 	//
 	// Unreachable for a context straight out of `context_for`: the only cases that set `ctx.range_index`
 	// (kit row, single range) already returned `Yes` above. This is the entry point for a picker: once it

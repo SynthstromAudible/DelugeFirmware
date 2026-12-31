@@ -1,8 +1,7 @@
 // A kit clip's rows as records: which rows it has and their order, read and put back through the song's row access.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
@@ -32,6 +31,7 @@
 #include "support/note_expression.h"
 #include "support/row_playing.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -98,13 +98,14 @@ spec::SongFixture kit_of_three() {
 /// @brief The history a spec's steps go into, from the session view, emptied on the way in and out.
 struct History {
 	History() {
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the UI
 		actionLogger.deleteAllLogs();
 	}
 	History(const History&) = delete;
 	History& operator=(const History&) = delete;
 	~History() {
 		actionLogger.deleteAllLogs();
+		deluge::app::take_down_uis();
 		spec::make_current(nullptr);
 	}
 };

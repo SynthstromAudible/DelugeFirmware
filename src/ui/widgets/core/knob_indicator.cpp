@@ -11,7 +11,8 @@ namespace {
 /// layer's headers are the toolkit's own and `definitions_cxx.hpp` is the application's.
 constexpr int32_t kKnobPosOffset = 64;
 
-/// @brief `indicator_leds::getBrightnessOutputValue` (`indicator_leds.cpp`): segments below
+/// @brief `indicator_leds::getBrightnessOutputValue` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): segments
+/// below
 ///        the fully-on count are full, the one at the count carries the remainder, the rest are
 ///        dark.
 /// @param which_indicator     Segment index, counting from the bottom.
@@ -28,7 +29,7 @@ int32_t brightness_output_value(int32_t which_indicator, int32_t num_fully_on, i
 	return 0;
 }
 
-/// @brief `indicator_leds::getBipolarBrightnessOutputValue` (`indicator_leds.cpp`): the
+/// @brief `indicator_leds::getBipolarBrightnessOutputValue` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): the
 ///        column reads outward from the middle, upper two segments for a positive deflection and
 ///        lower two (mirrored) for a negative one.
 /// @param which_indicator Segment index, counting from the bottom.
@@ -52,7 +53,7 @@ int32_t bipolar_brightness_output_value(int32_t which_indicator, int32_t num_ful
 } // namespace
 
 KnobIndicator knob_indicator_levels(uint8_t level, bool bipolar) {
-	// `actuallySetKnobIndicatorLevel` (`indicator_leds.cpp`).
+	// `actuallySetKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 	const int32_t bipolar_level = static_cast<int32_t>(level) - kKnobPosOffset;
 	int32_t num_fully_on = 0;
 	int32_t brightness = 0;
@@ -78,7 +79,7 @@ KnobIndicator knob_indicator_levels(uint8_t level, bool bipolar) {
 
 KnobIndicator knob_indicator_blink(uint32_t elapsed_ms, bool bipolar) {
 	// `levelIndicatorBlinkOn` starts false and flips after each timeout, so half-period 0 is dark,
-	// 1 is lit, and so on (`blinkKnobIndicatorLevelTimeout`, `indicator_leds.cpp`).
+	// 1 is lit, and so on (`blinkKnobIndicatorLevelTimeout`, `origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 	const uint32_t half = elapsed_ms / kKnobIndicatorBlinkHalfMs;
 	if ((half % 2) == 0) {
 		// `setKnobIndicatorLevel(which, 0, false)` -- all dark, and deliberately *not* bipolar, so
@@ -90,8 +91,8 @@ KnobIndicator knob_indicator_blink(uint32_t elapsed_ms, bool bipolar) {
 	// kKnobIndicatorBlinkHalves - half`.
 	const uint32_t blinks_left = half < kKnobIndicatorBlinkHalves ? kKnobIndicatorBlinkHalves - half : 0;
 	if (bipolar && blinks_left > 1) {
-		// `actuallySetKnobIndicatorLevel`'s blink override (`indicator_leds.cpp`): the two middle segments
-		// full, the outer two dark. The `blinksLeft > 1` guard is legacy's own, and it bites: the
+		// `actuallySetKnobIndicatorLevel`'s blink override (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): the
+		// two middle segments full, the outer two dark. The `blinksLeft > 1` guard is legacy's own, and it bites: the
 		// **last** lit half-period falls through to the ordinary bipolar arm instead, where level
 		// 64 is a zero deflection and every segment comes out dark. So a bipolar blink ends dark
 		// rather than lit, and that is reproduced here rather than smoothed over.

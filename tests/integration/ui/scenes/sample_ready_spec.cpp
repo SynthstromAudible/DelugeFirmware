@@ -2,7 +2,7 @@
 // an untargeted fact on which the shell repaints the OLED, and the page then lists the rows a loaded sample makes
 // apply.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"

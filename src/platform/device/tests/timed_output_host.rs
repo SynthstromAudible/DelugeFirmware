@@ -260,7 +260,8 @@ fn usb_sends_whole_packets_until_the_queue_refuses() {
         STAMP_NOW
     ));
     assert!(push(&mut s, Port::Computer, &[msg(0x80, 60, 0)], STAMP_NOW));
-    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
+    // The one packet of room taken, the link is full: tried again a frame on
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(USB_FRAME_MICROS));
     assert_eq!(r.usb(), [[0x09, 0x90, 60, 100]]);
     r.usb_room(4);
     s.fire(&CFG, at(5, 100), &mut r);
@@ -274,6 +275,11 @@ fn a_fire_sends_at_most_its_usb_share_and_comes_back_for_the_rest() {
     assert!(push(&mut s, Port::Computer, &sysex_batch(1024), STAMP_NOW)); // 1,024 bytes, three a packet
     assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
     assert_eq!(r.usb().len(), USB_PACKETS_PER_FIRE);
+    assert_eq!(
+        s.stats().retries_computer_full,
+        0,
+        "the link had room: the share was spent"
+    );
     let mut fires = 1;
     loop {
         fires += 1;
@@ -930,9 +936,176 @@ fn a_hosted_device_short_of_room_retries_at_its_frame_rate() {
     let mut s = service(&r);
     r.hosted[1].0.borrow_mut().room = 0;
     assert!(push(&mut s, Port::Hosted(1), &[note(0)], STAMP_NOW));
-    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(HOSTED_RETRY_MICROS));
-    // The computer's own retry, when it is short too, comes first
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(USB_FRAME_MICROS));
+    // A computer link with no room waits a frame too: neither can take more before its host's next read
     r.usb_room(0);
     assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(USB_FRAME_MICROS));
+}
+
+#[test]
+fn every_fire_counts_and_one_with_nothing_queued_counts_as_idle() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), None);
+    assert!(push(&mut s, Port::Din, &[msg(0x90, 60, 100)], 1441));
+    s.fire(&CFG, at(1000, 0), &mut r);
+    let stats = s.stats();
+    assert_eq!(stats.fires, 2);
+    assert_eq!(stats.fires_idle, 1);
+    assert_eq!(stats.retries_cv, 0);
+}
+
+#[test]
+fn a_fire_that_retries_counts_each_cause() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    r.bus_busy = true;
+    s.push_cv(0, 7, STAMP_NOW);
+    s.push_cv(1, 8, STAMP_NOW);
+    s.push_gate(1, true, STAMP_NOW);
+    r.din_room(0);
+    push(&mut s, Port::Din, &[msg(0x90, 60, 100)], STAMP_NOW);
+    r.usb_room(0);
+    push(&mut s, Port::Computer, &[note(0)], STAMP_NOW);
+    r.hosted[3].0.borrow_mut().room = 0;
+    push(&mut s, Port::Hosted(3), &[note(0)], STAMP_NOW);
     assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
+    let stats = s.stats();
+    // Two busy CV channels make one fire's cause, not two
+    assert_eq!(
+        (
+            stats.retries_cv,
+            stats.retries_gate,
+            stats.retries_din,
+            stats.retries_computer,
+            stats.retries_hosted
+        ),
+        (1, 1, 1, 1, 1)
+    );
+    assert_eq!(stats.fires_idle, 0);
+}
+
+#[test]
+fn a_fire_waiting_only_on_a_stamp_counts_no_retry() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    // 441 frames ahead, within the service's reach
+    s.push_cv(0, 7, 1441);
+    s.push_gate(0, true, 1441);
+    push(&mut s, Port::Din, &[msg(0x90, 60, 100)], 1441);
+    assert!(s.fire(&CFG, at(1000, 0), &mut r).is_some());
+    let stats = s.stats();
+    assert_eq!(
+        (
+            stats.fires,
+            stats.fires_idle,
+            stats.retries_cv + stats.retries_gate + stats.retries_din
+        ),
+        (1, 0, 0)
+    );
+}
+
+#[test]
+fn a_full_computer_link_retries_a_frame_on() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    r.usb_room(0);
+    assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    assert_eq!(
+        s.fire(&CFG, at(0, 5_000), &mut r),
+        Some(5_000 + USB_FRAME_MICROS)
+    );
+    let stats = s.stats();
+    assert_eq!(
+        (stats.retries_computer, stats.retries_computer_full),
+        (1, 1)
+    );
+    // The host reads: what was queued goes out
+    r.usb_room(16);
+    assert_eq!(s.fire(&CFG, at(44, 6_000), &mut r), None);
+    assert_eq!(r.usb().len(), 1);
+}
+
+#[test]
+fn a_full_computer_link_does_not_delay_what_is_due_sooner() {
+    // 20 frames ahead, its lead taken off: due before a USB frame has passed
+    let due_soon = |s: &mut TestService| s.push_cv(0, 7, 1020);
+    let mut r = Rec::new();
+    let mut alone = service(&r);
+    due_soon(&mut alone);
+    let expected = alone.fire(&CFG, at(1000, 0), &mut r);
+    assert!(expected.is_some_and(|at| at < USB_FRAME_MICROS));
+    let mut s = service(&r);
+    due_soon(&mut s);
+    r.usb_room(0);
+    assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    assert_eq!(s.fire(&CFG, at(1000, 0), &mut r), expected);
+}
+
+#[test]
+fn a_host_that_catches_up_after_a_full_link_gets_everything_in_order() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    r.usb_room(0);
+    for i in 0..1000u32 {
+        assert!(push(
+            &mut s,
+            Port::Computer,
+            &[msg(0x90, (i % 128) as u8, 100)],
+            STAMP_NOW
+        ));
+    }
+    // The host reads 64 packets at each USB frame: between reads the link fills, and a fire waits for the next frame
+    let (mut micros, mut frame) = (0u64, 0u64);
+    let (mut waited_a_frame, mut came_back_soon) = (false, false);
+    for _ in 0..100_000 {
+        if micros / USB_FRAME_MICROS > frame {
+            frame = micros / USB_FRAME_MICROS;
+            r.usb_room(64);
+        }
+        let Some(next) = s.fire(&CFG, at(0, micros), &mut r) else {
+            break;
+        };
+        waited_a_frame |= next - micros == USB_FRAME_MICROS;
+        came_back_soon |= next - micros == RETRY_MICROS;
+        micros = next;
+    }
+    let notes: std::vec::Vec<u8> = r.usb().iter().map(|packet| packet[2]).collect();
+    let expected: std::vec::Vec<u8> = (0..1000u32).map(|i| (i % 128) as u8).collect();
+    assert_eq!(notes, expected);
+    assert_eq!(s.stats().dropped, 0);
+    assert!(waited_a_frame, "a fire on the full link waits a frame");
+    assert!(
+        came_back_soon,
+        "a fire whose share is spent with room left comes back soon"
+    );
+}
+
+#[test]
+fn held_messages_released_onto_a_full_computer_link_wait_a_frame() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    assert!(push(
+        &mut s,
+        Port::Computer,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        STAMP_NOW
+    ));
+    // Held behind the open SysEx of its group
+    assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    r.usb_room(0);
+    assert!(push(
+        &mut s,
+        Port::Computer,
+        &[sysex7(0, Sysex7Status::End, &[7])],
+        STAMP_NOW
+    ));
+    let before = s.stats().retries_computer_full;
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(USB_FRAME_MICROS));
+    assert_eq!(s.stats().retries_computer_full - before, 1);
+    r.usb_room(16);
+    drain(&mut s, &mut r);
+    assert_eq!(r.usb()[2..], [[0x07, 6, 7, 0xF7], [0x09, 0x90, 0x3C, 0x40]]);
 }

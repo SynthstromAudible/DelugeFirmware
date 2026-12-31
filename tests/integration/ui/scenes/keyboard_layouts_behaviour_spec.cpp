@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -94,12 +95,12 @@ describe keyboard_isomorphic("keyboard scene: the isomorphic layout", $ {
 		Harness h;
 		h.down(3, 3);
 		expect(text(h.w.held())).to_equal(std::string{"68"});
-		expect(h.w.auditioning).to_be_true();
+		expect(Harness::scene().gestures().has(deluge::ui::shell::Gesture::Auditioning)).to_be_true();
 		expect(h.w.events.size()).to_equal(size_t{1});
 		expect(h.w.events[0].velocity).to_equal(64);
 		h.up(3, 3);
 		expect(text(h.w.held())).to_equal(std::string{});
-		expect(h.w.auditioning).to_be_false();
+		expect(Harness::scene().gestures().has(deluge::ui::shell::Gesture::Auditioning)).to_be_false();
 		expect(h.w.events.size()).to_equal(size_t{2});
 		expect(h.w.events[1].on).to_be_false();
 	});

@@ -21,8 +21,8 @@ using namespace deluge::ui::widgets::grid;
 using deluge::ui::gfx::grid::Rect;
 namespace uitest = deluge::ui::test;
 
-// The greyout overlay (PadLEDs::prepareColour) and the tap/hold gesture helper (the clip-press FSM
-// in SessionView::padAction).
+// The greyout overlay (PadLEDs::prepareColour (`origin/main:src/deluge/hid/led/pad_leds.h`)) and the tap/hold gesture
+// helper (the clip-press FSM in SessionView::padAction).
 
 namespace {
 

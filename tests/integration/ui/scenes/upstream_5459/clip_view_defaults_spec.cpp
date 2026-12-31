@@ -16,7 +16,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "gui/ui/shell_host/automation_facts.h"
+#include "ports/automation_facts.h"
 
 #include "support/automation_steps.h"
 #include "upstream_5459/main_editor.h"
@@ -67,7 +67,7 @@ struct ClipViewWithAutomation {
 	[[nodiscard]] std::array<int32_t, 16> now() const {
 		std::array<int32_t, 16> out{};
 		for (int32_t x = 0; x < 16; ++x) {
-			out.at(x) = deluge::gui::shell_host::automation_facts().knob_at(lpf, x * 12).value_or(-999) + 64;
+			out.at(x) = deluge::ports::automation_facts().knob_at(lpf, x * 12).value_or(-999) + 64;
 		}
 		return out;
 	}

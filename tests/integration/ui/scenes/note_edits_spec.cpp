@@ -3,10 +3,8 @@
 ///        its id) and the guard that holds the engine's own note records off while an Edit
 ///        applies.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -39,6 +37,8 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
+#include "support/root_view_is.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/structural_edit_probe.h"
 
 #include "support/live_notes.h"
@@ -111,8 +111,8 @@ Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 /// Applies @p edit in a NOTE_EDIT step of its own, @p f's song current and the session view up, as a press does.
 Error stepped(spec::SongFixture& f, deluge::edits::ReversibleEdit& edit) {
 	spec::make_current(f.song);
-	if (getRootUI() != &sessionView) {
-		changeRootUI(&sessionView);
+	if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kSession)) {
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	}
 	Context ctx{*f.song, f.song->project};
 	return deluge::edits::apply(
@@ -528,7 +528,7 @@ describe note_edits("the note Edits and their inverses", ${
 	it("records a live note-on and its note-off as the take's row pair, with no own inverse", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(spec::record_live_note(*f.song, *f.clip, 60, 0)).not_().to_equal(0);
 		expect(notes_at(f, 60)).to_equal(std::size_t{2});
@@ -573,7 +573,7 @@ describe note_edits("the note Edits and their inverses", ${
 		const std::vector<Note> expected(direct.clip->getNoteRowForYNote(60)->notes().begin(), direct.clip->getNoteRowForYNote(60)->notes().end());
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(spec::record_live_note(*f.song, *f.clip, 60, 30, 90, true)).to_equal(direct_distance);
 		const std::vector<Note> recorded(f.clip->getNoteRowForYNote(60)->notes().begin(), f.clip->getNoteRowForYNote(60)->notes().end());

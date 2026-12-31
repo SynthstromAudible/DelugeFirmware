@@ -19,8 +19,9 @@ using deluge::ui::gfx::grid::PadGrid;
 using deluge::ui::gfx::grid::ZoomParams;
 namespace uitest = deluge::ui::test;
 
-// The slide `PadLEDs::renderZoom` draws from `imageStore` (`pad_leds.cpp`), as a component. The blend itself is
-// `gfx::grid::zoom`'s, pinned in tests/unit/ui/gfx/tween_spec.cpp; what is pinned here is the clock around it.
+// The slide `PadLEDs::renderZoom` draws from `imageStore` (`origin/main:src/deluge/hid/led/pad_leds.cpp`), as a
+// component. The blend itself is `gfx::grid::zoom`'s, pinned in tests/unit/ui/gfx/tween_spec.cpp; what is pinned here
+// is the clock around it.
 
 namespace {
 

@@ -36,8 +36,8 @@ std::string misrendered(RootRun& run) {
 }
 
 /// @brief RECORD's tap, as the transport's record action takes it (`TransportActions::record`): the host rig does not
-///        run `Buttons::buttonAction`'s tail, where RECORD's release toggles recording, for the root scene's button
-///        (the device does: emulator a01-record-arm matches main 2516a216c).
+///        run `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail, where RECORD's release toggles
+///        recording, for the root scene's button (the device does: emulator a01-record-arm matches main 2516a216c).
 void record(RootRun& run) {
 	playbackHandler.recordButtonPressed();
 	run.settle();

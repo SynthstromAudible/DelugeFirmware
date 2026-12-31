@@ -35,7 +35,7 @@ namespace {
 
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::shell::ButtonId;
-using deluge::ui::test::differential::Step;
+using deluge::ui::test::scene_steps::Step;
 
 /// Whether an undo step holds a copy of the song's scale mode.
 template <typename A>

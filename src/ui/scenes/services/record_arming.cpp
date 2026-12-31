@@ -3,16 +3,6 @@ import std.compat;
 
 namespace deluge::ui::scenes::services {
 
-void RecordArming::set_open(bool open) {
-	if (open == open_) {
-		return;
-	}
-	open_ = open;
-	if (hook_ != nullptr) {
-		hook_(open);
-	}
-}
-
 bool RecordArming::record_button(bool on, uint32_t now_ms) {
 	record_down_ = on;
 	if (on) {
