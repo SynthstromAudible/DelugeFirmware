@@ -30,6 +30,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -115,6 +116,7 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 		own.values = {};
 	});
 	fillEventAtTickCount = 0;
+	deluge::model::give_view(*this); // bound and unlisted: the render cannot reach the clip yet
 
 	// initialize automation clip view variables
 	onAutomationClipView = false;
@@ -380,6 +382,27 @@ Clip* Clip::getClipBeingRecordedFrom() {
 		return this;
 	}
 }
+
+namespace deluge::model {
+
+ClipView view_of(const Clip& clip) {
+	const project::DocClipFields& fields = clip.fields();
+	ClipView view{.loop_length = fields.loop_length, .section = fields.section, .launch_style = fields.launch_style};
+	if (clip.type == ClipType::AUDIO) {
+		// None while the audio clip's own ctor has yet to make it: that ctor gives the view again once it has
+		if (const project::DocAudioClip* record = static_cast<const AudioClip&>(clip).doc()) {
+			view.attack = record->attack;
+			view.voice_priority = record->voice_priority;
+		}
+	}
+	return view;
+}
+
+void give_view(Clip& clip) {
+	clip.take_view(view_of(clip));
+}
+
+} // namespace deluge::model
 
 bool Clip::isArrangementOnlyClip() const {
 	return (section() == 255);

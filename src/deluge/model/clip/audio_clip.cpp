@@ -26,6 +26,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/sample_writes.h"
@@ -124,6 +125,7 @@ AudioClip::AudioClip(Song& song, uint32_t loadedId) : Clip(ClipType::AUDIO, song
 	// runtime cache (sampleHolder / sampleControls / overdubs) from it. The defaults live in DocAudioClip's member
 	// initializers.
 	deriveEngineFromDoc();
+	deluge::model::give_view(*this); // with its record's attack and voice priority, still unlisted
 }
 
 AudioClip::~AudioClip() {

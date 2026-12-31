@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "memory/heaps.h"
+#include "model/clip/clip_view.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param_manager.h"
 #include "project/doc_clip.h"
@@ -296,6 +297,12 @@ public:
 	/// @brief [interaction] The render reads the record's loop length again: the record's length was written or put
 	///        back, which overrides an extend the drain has not written.
 	void play_record_length() { std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed); }
+	/// @return [render] The clip's view as the render reads it: given before the render could reach the clip
+	///         (model::give_view()), replaced by the take of each batch naming the clip (take_view()).
+	[[nodiscard]] const deluge::model::ClipView& played_view() const noexcept { return played_view_; }
+	/// @brief [render] The take's write of the view a batch carries; and model::give_view()'s, where the render cannot
+	///        reach the clip or is held off.
+	void take_view(const deluge::model::ClipView& view) noexcept { played_view_ = view; }
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
@@ -386,4 +393,6 @@ private:
 	/// record's. Written by the render, cleared by the interaction tier: one aligned word, read whole.
 	/// Both tiers read and write it: only through std::atomic_ref.
 	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t playback_length_{0};
+	/// The render's view of the clip: read and written on the render only, but for model::give_view().
+	deluge::model::ClipView played_view_{};
 };
