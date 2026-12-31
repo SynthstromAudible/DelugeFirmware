@@ -59,6 +59,7 @@ bool ClipPlayer::reserve_rows(int32_t rows) noexcept {
 void ClipPlayer::take_rows(::Song& song, const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept {
 	const std::span<const model::ClipRows::Entry> entries =
 	    rows != nullptr ? rows->entries() : std::span<const model::ClipRows::Entry>{};
+	kit_ = clip_.output != nullptr && clip_.output->type == OutputType::KIT;
 	std::size_t taken = 0;
 	for (const model::ClipRows::Entry& entry : entries) {
 		const std::size_t i = taken;

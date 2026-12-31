@@ -253,6 +253,9 @@ private:
 	InstrumentClip& clip_;
 	/// The rows played, in table order, then any pending ones; room (capacity) made off the render.
 	std::vector<RowPlayer> rows_;
+	/// Whether the taken table is a kit's (its rows' stack ids are their slots), as the clip's output was at the take:
+	/// a clip's output changes kind only with its rows, so with a table the render takes before it plays it.
+	bool kit_{false};
 	int32_t ticks_til_next_row_event_{0};
 	int32_t rows_ticks_behind_{0};
 	ProbabilityMemory probability_{};

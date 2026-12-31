@@ -2361,7 +2361,7 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 
 	// Or if kit...
 	NoteRow* noteRow = modelStack->getNoteRowAllowNull();
-	if (noteRow == nullptr && player_.plays_published()) {
+	if (modelStack->isKitSlot()) {
 		return player_.slot_allows_note_tails(*modelStack); // a row the render plays as published
 	}
 	if (!noteRow || !noteRow->drum) {

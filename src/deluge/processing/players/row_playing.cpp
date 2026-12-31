@@ -147,7 +147,7 @@ void ClipPlayer::for_each_row(Fn fn) {
 	if (plays_published()) {
 		const RowListOffLimits off_limits; // the rows play from their records: a model row read is a fault
 		// A kit row's stack id is its place in the rows (the published table's order), a melodic row's its y
-		const bool kit = clip_.output != nullptr && clip_.output->type == OutputType::KIT;
+		const bool kit = kit_;
 		for (RowPlayer& player : rows_) {
 			if (player.pending || player.record == nullptr) {
 				player.missed_steps = true; // made since the table the render took: it plays from the next, sought
@@ -262,7 +262,7 @@ OwnerPlayers ClipPlayer::players_of(const PlayedRow& row) {
 	ActiveClipSets& sets = instrument.active_sets();
 	OwnerPlayers players{.clip = sets.clip() == &clip_ ? &sets : nullptr, .row_id = row.player->id};
 	// A kit's sound drum row played as published: its drum's player, where it plays the row's params
-	if (clip_.output->type == OutputType::KIT) {
+	if (row.kit_slot) {
 		players.instance = static_cast<Kit&>(instrument).drum_player_of(*row.player);
 	}
 	return players;
