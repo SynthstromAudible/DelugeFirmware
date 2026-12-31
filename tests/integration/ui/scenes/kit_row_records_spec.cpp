@@ -8,15 +8,18 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/drum/gate_drum.h"
+#include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/row_mute.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
 #include "project/lane_write_scope.h"
@@ -26,6 +29,7 @@
 #include "project/topology/ids.h"
 
 #include "support/note_expression.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 
 #include <cstddef>
@@ -40,6 +44,7 @@
 import deluge.project.row_order;
 
 using namespace deluge::ui::scenes;
+using namespace spec::row_playing;
 using deluge::project::NoteRowId;
 
 namespace {
@@ -66,6 +71,18 @@ void seed_note(NoteRow& row, int32_t pos) {
 	if (const auto at = row.write_notes().insert_sorted(pos)) {
 		row.write_notes()[static_cast<std::size_t>(*at)] = deluge::project::new_note(pos, 6, static_cast<uint8_t>(90));
 	}
+}
+
+/// @return The note-ons and note-offs the MIDI out sent for @p pitch since the last call, as a pair.
+std::pair<int32_t, int32_t> sent(int32_t pitch) {
+	const NotesSent notes = notes_sent(pitch);
+	return {notes.ons, notes.offs};
+}
+
+/// @brief The service pass's end after an edit, its rows published, then the render on for @p ticks.
+void played_on(spec::SongFixture& f, int64_t ticks) {
+	static_cast<void>(end_pass(f));
+	play_until(playbackHandler.getActualSwungTickCount() + ticks);
 }
 
 /// @return A kit song whose clip has three gate drum rows.
@@ -444,6 +461,104 @@ describe kit_row_records("a kit clip's rows as records", ${
 		expect(in_a_step(f, make)).to_equal(Error::NONE);
 		expect(std::ssize(f.clip->noteRows)).to_equal(std::ptrdiff_t{4});
 		expect(newest_row_pairs()).to_equal(0UZ);
+	});
+
+	it("plays no note of a row muted while it plays", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 0, 12);
+		add_note(*row_of(f, *f.clip, 60), 48, 12);
+		settled(f);
+		const History history;
+		const Playing playing{f};
+		play_until(20);
+		expect(sent(60)).to_equal(std::pair{1, 1});
+		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
+		played_on(f, 40);
+		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_true();
+		expect(sent(60)).to_equal(std::pair{0, 0});
+	});
+
+	it("mutes a row again when an undo takes its unmute back", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 38, 96); // begun two ticks before the unmute: within the lateness a MIDI note may start
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			row->setMuted(true);
+		}
+		settled(f);
+		const History history;
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
+		expect(sent(60)).to_equal(std::pair{1, 0});
+		played_on(f, 10);
+		expect(sent(60)).to_equal(std::pair{0, 0});
+		expect(undo()).to_be_true();
+		played_on(f, 2);
+		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_true();
+	});
+
+	it("resumes a row when an undo unmutes it", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 38, 96);
+		settled(f);
+		const History history;
+		const Playing playing{f};
+		play_until(30);
+		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
+		played_on(f, 10); // the note's start passes while the row is muted
+		expect(sent(60)).to_equal(std::pair{0, 0});
+		expect(undo()).to_be_true();
+		played_on(f, 1);
+		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_false();
+		expect(sent(60)).to_equal(std::pair{1, 0});
+	});
+
+	it("stops nothing for a muted row an undo brings back", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* drum = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			drum->setNote(36);
+		}
+		(void)spec::add_drum<MIDIDrum>(f);
+		add_note(f.clip->noteRows[0], 0, 96);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			f.clip->noteRows[0].setMuted(true);
+		}
+		settled(f);
+		const History history;
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::RemoveNoteRow remove{deluge::project::ClipId{f.clip->id()}, *f.clip->noteRows[0].row_id()};
+		expect(in_a_step(f, remove)).to_equal(Error::NONE);
+		expect(undo()).to_be_true();
+		expect(f.clip->noteRows[0].muted()).to_be_true();
+		expect(sent(36)).to_equal(std::pair{0, 0});
+	});
+
+	it("keeps one step per mute", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 0, 12);
+		const History history;
+		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
+		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
+		const Action* newest = actionLogger.firstAction[BEFORE];
+		expect(newest).not_().to_be_null();
+		if (newest == nullptr) {
+			return;
+		}
+		expect(newest->nextAction).not_().to_be_null();
+		if (newest->nextAction == nullptr) {
+			return;
+		}
+		expect(newest->nextAction->nextAction).to_be_null();
+		expect(undo()).to_be_true();
+		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_false();
 	});
 });
 // clang-format on

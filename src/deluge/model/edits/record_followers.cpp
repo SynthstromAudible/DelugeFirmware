@@ -26,6 +26,7 @@
 #include "model/edits/reset_param_values.h"
 #include "model/edits/runtime_follow_ups.h"
 #include "model/fx/effects_owner.h"
+#include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_access.h"
 #include "model/project_bridge/lane_target.h"
@@ -36,6 +37,7 @@
 #include "model/project_bridge/song_settings_projection.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
+#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
@@ -43,6 +45,7 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
+#include "project/doc_note_row.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -141,6 +144,30 @@ void restored(::Song& song, const project::PairsOf<project::ClipFieldRecords>& r
 	}
 }
 
+/// Each row whose mute @p changed flips, its clip playing, plays as its mute leaves it: a muted row's note stopped, an
+/// unmuted row resumed from the play position (NoteRow::toggleMute's follow-up), in one MoveSection. A row made or
+/// erased flips nothing.
+void follow_mutes(::Song& song, const project::PairsOf<project::NoteRowRecords>& changed) {
+	for (const auto& pair : changed) {
+		if (!pair.before || !pair.after || pair.before->muted == pair.after->muted) {
+			continue;
+		}
+		::InstrumentClip* clip = bridge::instrument_clip_at(song, pair.key.clip);
+		::NoteRow* row = clip != nullptr ? bridge::row_at(song, pair.key) : nullptr;
+		if (row == nullptr || !playbackHandler.isEitherClockActive() || !song.isClipActive(clip)) {
+			continue;
+		}
+		const playback::MoveSection section{"follow_mutes"}; // the row's play state is the render's: held off
+		if (pair.after->muted) {
+			bridge::stop_row_note(song, *clip, *row);
+		}
+		else {
+			bridge::resume_row_note(song, *clip, *row);
+			clip->expectEvent();
+		}
+	}
+}
+
 /// Each clip a row went back in plays it from its next tick.
 void restored(::Song& song, const project::PairsOf<project::NoteRowRecords>& restored) {
 	for (const auto& pair : restored) {
@@ -235,6 +262,10 @@ void restored(::Song& song, const project::PairsOf<project::MappingRecords>& res
 
 template <class S>
 void RecordFollowers::Follower<S>::operator()(const project::Change& change) const {
+	// A row's note follows its mute on both causes: a mute's writer writes the record alone
+	if constexpr (std::is_same_v<S, project::NoteRowRecords>) {
+		follow_mutes(*song, change.pairs().template of<S>());
+	}
 	if (change.cause() == project::Cause::Restore) {
 		restored(*song, change.pairs().template of<S>());
 	}

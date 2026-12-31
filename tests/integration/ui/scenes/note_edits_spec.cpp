@@ -168,15 +168,16 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(rows_at(f, 62)).to_equal(std::size_t{1});
 	});
 
-	it("mutes and unmutes a melodic row and a kit row, its inverse the state before", _ {
+	it("mutes and unmutes a melodic row and a kit row", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
 		const NoteRowAddress address = row_address(f, 60);
 		Context ctx{*f.song, f.song->project};
 		SetRowMute mute{address, true};
-		Inverse unmute = applied(ctx, mute);
+		expect(deluge::edits::apply(ctx, mute)).to_equal(Error::NONE);
 		expect(f.clip->getNoteRowForYNote(60)->muted()).to_equal(true);
-		Inverse remute = applied(ctx, *unmute);
+		SetRowMute unmute{address, false};
+		expect(deluge::edits::apply(ctx, unmute)).to_equal(Error::NONE);
 		expect(f.clip->getNoteRowForYNote(60)->muted()).to_equal(false);
 
 		spec::SongFixture k = spec::make_kit_song();
@@ -193,9 +194,10 @@ describe note_edits("the note Edits and their inverses", ${
 		}
 		Context kit_ctx{*k.song, k.song->project};
 		SetRowMute kit_mute{*kit_address, true};
-		Inverse kit_unmute = applied(kit_ctx, kit_mute);
+		expect(deluge::edits::apply(kit_ctx, kit_mute)).to_equal(Error::NONE);
 		expect(k.clip->getNoteRowForDrum(drum)->muted()).to_equal(true);
-		Inverse kit_again = applied(kit_ctx, *kit_unmute);
+		SetRowMute kit_unmute{*kit_address, false};
+		expect(deluge::edits::apply(kit_ctx, kit_unmute)).to_equal(Error::NONE);
 		expect(k.clip->getNoteRowForDrum(drum)->muted()).to_equal(false);
 	});
 
