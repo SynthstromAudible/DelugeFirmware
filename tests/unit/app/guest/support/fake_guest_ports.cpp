@@ -3,6 +3,7 @@
 
 #include "app/hosts.h"
 #include "app/ui_host.h"
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -52,6 +53,7 @@ int menu_affect_entire_forwards = 0;
 std::optional<ActionResult> menu_affect_entire_answer{};
 bool settings_menu_closing = true;
 int settings_saves = 0;
+bool settings_save_saw_working = false;
 bool settings_save_saw_close = false;
 int drum_creator_discards = 0;
 bool drum_creator_discard_saw_close = false;
@@ -84,6 +86,7 @@ void reset() {
 	menu_affect_entire_answer = std::nullopt;
 	settings_menu_closing = true;
 	settings_saves = 0;
+	settings_save_saw_working = false;
 	settings_save_saw_close = false;
 	drum_creator_discards = 0;
 	drum_creator_discard_saw_close = false;
@@ -359,6 +362,7 @@ bool settingsMenuClosing() {
 
 void saveSettings() {
 	fake_guest_ports::settings_saves++;
+	fake_guest_ports::settings_save_saw_working = deluge::base::notify::working_up();
 	fake_guest_ports::settings_save_saw_close = fake_guest_ports::closed != 0;
 }
 

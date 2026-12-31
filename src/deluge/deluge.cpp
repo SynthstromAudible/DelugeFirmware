@@ -682,7 +682,8 @@ static void deluge_boot(const DelugeBoard* board) {
 	// Compose the application: its services read `currentSong`, which exists only after `setupBlankSong()` above.
 	// `Guest::opened()` wires them again on every open, to read the song again.
 	deluge::app::compose();
-	// The pads take the stored brightness from the app's pad timing, which exists from here.
+	// The pads take the stored brightness from the app's pad timing, which exists from here. Nothing has lit them yet:
+	// the graphics routine started above first runs from the main loop.
 	deluge::app::application().pad_timing().set_brightness_level(FlashStorage::defaultPadBrightness);
 
 	// The UI is up: the screensaver takes the card's timeout, and its idle countdown starts.

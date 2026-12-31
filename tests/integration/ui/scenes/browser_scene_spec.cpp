@@ -2800,6 +2800,22 @@ describe browser_slicer_doors("scenes::browser::BrowserScene the slicer's two do
 		expect(r.browser_on_stack()).to_be_true();
 	});
 
+	it("says the error that stopped a slice's open after the browser stopped waiting on it", _ {
+		CleanBrowser clean;
+		ScratchCard card;
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		Rig r;
+		r.open_and_land(sound_context(f), BrowserId::Sample);
+		(void)fake_browser_host().take_choice();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		browser_scene().slice_ready(false, deluge::ui::scenes::bind::ErrorCode{static_cast<int16_t>(Error::SD_CARD)});
+		expect(popups.events().empty() ? std::string{} : popups.events().back().text)
+		    .to_equal(std::to_string(static_cast<int>(Error::SD_CARD)));
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
+	});
+
 	it("says the error that stopped a slice's open", _ {
 		CleanBrowser clean;
 		ScratchCard card;

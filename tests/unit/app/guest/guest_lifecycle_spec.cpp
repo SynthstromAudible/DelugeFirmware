@@ -1,3 +1,4 @@
+#include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
 #include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
@@ -283,9 +284,20 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		Rig r;
 		expect(r.open(kBase)).to_be_true();
 		fake_guest_ports::settings_menu_closing = false;
+		const uint32_t raises = deluge::base::notify::working_raises();
 
 		expect(r.guest.exit()).to_be_true();
 		expect(fake_guest_ports::settings_saves).to_equal(0);
+		expect(deluge::base::notify::working_raises()).to_equal(raises);
+	});
+
+	it("shows the working animation while it saves the settings, and takes it down after", _ {
+		Rig r;
+		expect(r.open(kBase)).to_be_true();
+
+		expect(r.guest.exit()).to_be_true();
+		expect(fake_guest_ports::settings_save_saw_working).to_be_true();
+		expect(deluge::base::notify::working_up()).to_be_false();
 	});
 
 	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before the "

@@ -122,6 +122,8 @@ extern std::optional<ActionResult> menu_affect_entire_answer;
 extern bool settings_menu_closing;
 /// How many times `saveSettings()` was called.
 extern int settings_saves;
+/// Whether the working animation was up when `saveSettings()` was called.
+extern bool settings_save_saw_working;
 /// What `shellSliceOut()` answers: whether a slice is out. False by default.
 extern bool slice_out;
 /// How many times `releaseShellSlicerBeforeClose()` was called.
