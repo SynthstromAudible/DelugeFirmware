@@ -187,8 +187,8 @@ deluge::storage::Walk SoundInstrument::walkSampleDemands(deluge::storage::Sample
 }
 
 void SoundInstrument::resyncLFOs(bool reset_state) {
-	resyncGlobalLFOs(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
-	                             : deluge::instruments::classic::types::LfoResync::KeepState);
+	request_lfo_resync(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
+	                               : deluge::instruments::classic::types::LfoResync::KeepState);
 }
 
 void SoundInstrument::setupPatching(ModelStackWithTimelineCounter* modelStack) {

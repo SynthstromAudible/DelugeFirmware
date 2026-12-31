@@ -25,6 +25,7 @@
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/voice_pool.h"
+#include "memory/heaps.h"
 #include "model/edits/write_recorder.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
@@ -1748,6 +1749,7 @@ void Sound::process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundF
 void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> output,
                    deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending, int32_t reverbAmountAdjust,
                    bool shouldLimitDelayFeedback, deluge::dsp::Q<24> pitchAdjust, SampleRecorder* recorder) {
+	take_lfo_resync();
 
 	if (skippingRendering) {
 		core().compressor().dsp().clear_gain_reduction();
@@ -2082,6 +2084,7 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 }
 
 void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
+	take_lfo_resync(); // before the catch-up, which runs the LFOs on from the resync's time
 	if (skippingRendering) {
 
 		int32_t modFXTimeOff = AudioEngine::audioSampleTimer
@@ -2142,6 +2145,21 @@ deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments:
 	// The synced increment comes from the transport's integer tick maths
 	return deluge::instruments::classic::audio::modulation::synced_increment(
 	    config, deluge::dsp::UQ<32>::from_raw(playbackHandler.getTimePerInternalTickInverse()));
+}
+
+void Sound::request_lfo_resync(deluge::instruments::classic::types::LfoResync kind) {
+	if (deluge::memory::onRenderTier()) {
+		resyncGlobalLFOs(kind);
+	}
+	else {
+		lfo_resync_request_.request(kind);
+	}
+}
+
+void Sound::take_lfo_resync() {
+	if (const auto kind = lfo_resync_request_.take()) {
+		resyncGlobalLFOs(*kind);
+	}
 }
 
 void Sound::resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind) {
@@ -2558,7 +2576,7 @@ static_assert(deluge::instruments::classic::kMaxUnisonVoices == kMaxNumVoicesUni
 Error Sound::applyState(const deluge::instruments::classic::SoundState& state) {
 	// The config the rest of the read plays with, until the read's state is adopted
 	synth_.configure(state);
-	resyncGlobalLFOs();
+	request_lfo_resync();
 
 	// The mod-FX type first, on its own. A ring type whose ring cannot be allocated keeps its type and passes the audio
 	// through; the next effects edit on this sound retries.

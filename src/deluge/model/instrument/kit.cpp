@@ -1028,8 +1028,8 @@ void Kit::resyncLFOs(bool reset_state) {
 	for (Drum* thisDrum : drums()) {
 		if (thisDrum && thisDrum->type == DrumType::SOUND) {
 			((SoundDrum*)thisDrum)
-			    ->resyncGlobalLFOs(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
-				                               : deluge::instruments::classic::types::LfoResync::KeepState);
+			    ->request_lfo_resync(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
+				                                 : deluge::instruments::classic::types::LfoResync::KeepState);
 		}
 	}
 }

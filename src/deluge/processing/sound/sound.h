@@ -484,6 +484,8 @@ public:
 
 	uint32_t timeStartedSkippingRenderingModFX{0};
 	uint32_t timeStartedSkippingRenderingLFO{0};
+	/// A global LFO resync asked for off the render tier, taken at the next block.
+	deluge::instruments::classic::types::LfoResyncRequest lfo_resync_request_;
 	uint32_t timeStartedSkippingRenderingArp{0};
 	uint32_t startSkippingRenderingAtTime = 0; // Valid when not 0. Allows a wait-time before render skipping starts,
 	                                           // for if mod fx are on
@@ -515,8 +517,10 @@ public:
 
 	PatchCableAcceptance maySourcePatchToParam(PatchSource s, uint8_t p, ParamManager* paramManager);
 
-	void resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind =
-	                          deluge::instruments::classic::types::LfoResync::KeepState);
+	/// @brief Resyncs the global LFOs to the transport: at once on the render tier, otherwise at this sound's next
+	/// block, which the render runs (the render alone writes them).
+	void request_lfo_resync(deluge::instruments::classic::types::LfoResync kind =
+	                            deluge::instruments::classic::types::LfoResync::KeepState);
 
 	int8_t getKnobPos(uint8_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
 	int32_t getKnobPosBig(int32_t p, ParamManagerForTimeline* paramManager, uint32_t timePos, TimelineCounter* counter);
@@ -775,6 +779,9 @@ private:
 	void fillEngineViewExtra(deluge::plugin::EngineView& record, const SoundVoiceHost::List& voices);
 
 	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
+	void resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind);
+	/// Applies a resync requested off the render tier, if one waits.
+	void take_lfo_resync();
 	void resyncGlobalLFO(deluge::instruments::classic::audio::modulation::Lfo& lfo, LFO_ID lfoId,
 	                     deluge::instruments::classic::types::LfoResync kind);
 
