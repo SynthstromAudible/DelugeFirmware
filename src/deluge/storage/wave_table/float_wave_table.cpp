@@ -18,6 +18,7 @@
 #include "storage/wave_table/float_wave_table.h"
 
 #include "base/error.h"
+import deluge.instruments.classic.drawing;
 #include "io/file.hpp"
 #include "libdeluge/file_io.h"
 #include "memory/heaps.h"
@@ -31,7 +32,6 @@
 #include "storage/wave_table/float_table_cache_io.h"
 #include "storage/wave_table/indexed_block_reader.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
-#include "synth/engines/drawing/frame_cache.h"
 
 import std.compat;
 import deluge.dsp.fp.osc;
@@ -85,7 +85,7 @@ FloatWaveTable::FloatWaveTable(wt::Kind kind)
 }
 
 FloatWaveTable::~FloatWaveTable() {
-	synth::drawing::drop_frames(static_cast<const AudioFile*>(this));
+	instruments::classic::drawing::drop_frames(static_cast<const AudioFile*>(this));
 }
 
 Error FloatWaveTable::setupFromFile(FileByteSource& source, int32_t cycleSize, uint32_t audioDataStartPosBytes,
@@ -176,9 +176,10 @@ void FloatWaveTable::cache_drawing_frames() {
 	// Band 0, the fullest: each frame's row runs on into a guard sample the reads interpolate into
 	const wt::View& v = table_.view();
 	const auto stride = static_cast<uint32_t>(wt::row_samples(0));
-	synth::drawing::cache_frames(std::span<const int16_t>{v.samples, wt::stored_frames(v.frames) * stride}, v.frames,
-	                             static_cast<uint32_t>(dsp::fp::band_size(0)), stride, 0x1p-15F * v.gain[0],
-	                             synth::drawing::frames_for(static_cast<const AudioFile*>(this)));
+	instruments::classic::drawing::cache_frames(
+	    std::span<const int16_t>{v.samples, wt::stored_frames(v.frames) * stride}, v.frames,
+	    static_cast<uint32_t>(dsp::fp::band_size(0)), stride, 0x1p-15F * v.gain[0],
+	    instruments::classic::drawing::frames_for(static_cast<const AudioFile*>(this)));
 }
 
 } // namespace deluge::storage

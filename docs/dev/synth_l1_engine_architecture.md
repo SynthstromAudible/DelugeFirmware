@@ -4,9 +4,9 @@ The Deluge instrument's voice (`deluge::synth::Voice`, `src/synth/voice/`, see `
 envelopes, local LFOs, modulation, porta, filters, wavefold and output stage. What it sounds like is made below it by
 two tiers, in the synth library:
 
-- **Sources** (`src/synth/sources/`): one generator in one of a unison part's two slots — a virtual-analog wave, the
+- **Sources** (`src/instruments/classic/audio/sources/`): one generator in one of a unison part's two slots — a virtual-analog wave, the
   wavetable, the supersaw, a sample, the live input. (The DX7 is not a slot's: it is an engine of its own.)
-- **Engines** (`src/synth/engines/`): one voice's timbre generator over all its unison parts. An engine family
+- **Engines** (`src/instruments/classic/audio/engines/`): one voice's timbre generator over all its unison parts. An engine family
   decides how the two slots relate.
 
 Engines are loaded by the Deluge instrument, never by the host: what the host loads is a plugin
@@ -30,8 +30,8 @@ engine that owns both, not in a source.
 Both contracts are templates over a **numeric backend**, and name nothing of one: a backend supplies the sample,
 level, pan and phase types, its noise stream (`B::Noise`), the records a source starts and releases a note with
 (`B::SourceNote`, `B::SourceRelease`), its per-type source blocks, voice types and control structs. `Fixed`
-(`src/synth/sources/backend.h`) is the q31 Deluge instrument's and the only one instantiated; its per-type source
-blocks, note records and q31 mixing helpers are `src/synth/sources/source_blocks.h`. The templates are named
+(`src/instruments/classic/audio/backend/fixed.cppm`) is the q31 Deluge instrument's and the only one instantiated; its per-type source
+blocks, note records and q31 mixing helpers are `src/instruments/classic/audio/backend/source_blocks.cppm`. The templates are named
 `Basic*<B>`; the plain names (`Source`, `SourceBlock`, `Engine`, `EngineBlock`, …) are their `Fixed` instantiations,
 declared in `backend.h`. Neither contract names a Deluge param index: the voice derives each engine's controls from
 its param planes.
@@ -53,10 +53,10 @@ its param planes.
 optional `SyncMaster`, scratch, the noise stream) and a small block per source type (wavetable bands and morph, DX7
 patch state, a sample's porta and cache inputs, the live input's interpolation size).
 
-### Source slots (`src/synth/sources/source_slot.h`)
+### Source slots (`src/instruments/classic/audio/sources/slot.cppm`)
 
-A unison part (`UnisonPart`, `src/synth/voice/unison_part.h`) has two `SourceSlot`s. The kinds of source a slot plays
-are the rows of one table (`src/synth/sources/source_table.h`): each row names its source class, the `OscType`s it
+A unison part (`UnisonPart`, `src/instruments/classic/audio/voicing/unison_part.cppm`) has two `SourceSlot`s. The kinds of source a slot plays
+are the rows of one table (`src/instruments/classic/audio/sources/table.cppm`): each row names its source class, the `OscType`s it
 plays, whether the slot holds it per note or keeps it bound to a port, and its hooks (bind, note-on, build, release).
 The slot's variant and its ported members are generated from the rows, and its note-on, lookup, binding and release
 walk them. A slot holds:
@@ -84,10 +84,10 @@ oscillator, whatever its class; null when the slot holds none (a mode change und
 | `owns_envelope()` | declared: the engine shapes the amplitude itself (a physical model's decay); false everywhere, not read yet |
 | `sound_stage()` | declared: a `BasicSoundStage<B>` the instrument would run once per sound after its voices; null everywhere |
 
-`BasicEngineNote<B>` carries the sound's config (`synth::SoundConfig`, `src/synth/voice/sound_config.h`: its voicing
+`BasicEngineNote<B>` carries the sound's config (`voicing::SoundConfig`, `src/instruments/classic/audio/voicing/sound_config.cppm`: its voicing
 and unison layout, its engine settings and its LFOs, which the Deluge instrument derives from its state in one place,
 `DelugeSynth::derive`) beside the note's own values.
-Each block, the voice and its engine read that config beside `synth::BlockValues` (`src/synth/voice/block_values.h`):
+Each block, the voice and its engine read that config beside `backend::BlockValues` (`src/instruments/classic/audio/backend/block_values.cppm`):
 the host's facts, the transport's synced LFO rates, what the sound's params make of this block (read through
 `synth::param_view`), its expression, and the slot settings the runtime still holds.
 
@@ -111,17 +111,17 @@ The states are the instrument's public module `deluge.instruments.classic.state`
 - `:voicing`: `VoicingState` and `UnisonState`; `:envelope`: `EnvelopeState`, an envelope's mode, curve and follow.
 
 What a switch of engine or kind leaves behind is the instrument's `Recall`, not a component's; the derived render
-settings are `synth::SoundConfig` (`DelugeSynth::derive`).
+settings are `voicing::SoundConfig` (`DelugeSynth::derive`).
 
 ## The engines
 
 - **`SlotEngine`** (`slot_engine.h`): the per-source note-on every engine here shares — each source marked active in
   every part where it can sound, its phase increments worked out, its slot started — over the Deluge voice's slots.
-- **`DualSourceEngine`** (`dual_source_engine.h`): the per-source loop through the `Source` contract, the A→B osc-sync
+- **`DualSourceEngine`** (`engines/dual_source.cppm`): the per-source loop through the `Source` contract, the A→B osc-sync
   capture, the noise source, the level pre-roll helpers and the sample/DX7 releases.
   - **`SubtractiveEngine`**: the mono sources, then the stereo ones over a stereo copy, source 1 optionally synced to
     source 0, plus noise; the voice filters afterwards.
-- **`FMEngine`** (`fm_engine.h`): a whole-voice engine. It ignores the slots' sources: its carriers render over each
+- **`FMEngine`** (`engines/fm.cppm`): a whole-voice engine. It ignores the slots' sources: its carriers render over each
   slot's `osc_pos` and carrier feedback, and its modulator grid (phases, increments, feedback, level de-zipper) is its
   own. It seeds and randomizes the modulators and works out their increments.
 - **`Dx7Engine`** (`dx7_engine.h`): DX7 mode, a whole-voice engine of its own over no slot. Each unison part's DX7
@@ -144,7 +144,7 @@ and automation refuse a parked engine's params, the render skips its cables, and
 change keeps their values and cables in memory, so they come back when the engine plays again. Subtractive, ring
 modulation and FM share one list, so they are not exclusive of each other: splitting them changes every sound's file,
 which comes with save-format B's engine record. The voice holds **one of each** in
-an `EngineSet` (`engine_set.h`), whose `for_mode()` picks the mode's row. A sound's mode
+an `EngineSet` (`engines/engine_set.cppm`), whose `for_mode()` picks the mode's row. A sound's mode
 can change under a sounding voice (undo, a preset applied, a load — only a settings Edit's `bridge::applyChange` stops
 the voices for a new engine), so every engine keeps its state while another plays, and the unison parts and
 the source levels (`SourceLevels`, the de-zipper FM and the dual engines share) stay the voice's, lent per call.

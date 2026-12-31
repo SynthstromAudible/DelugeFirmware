@@ -23,13 +23,13 @@ for routing edges and summing buffers.
 | `GlobalEffectableForClip::renderOutput` | `TrackChannel::render` | done | |
 | `Kit::renderGlobalEffectableForClip`, `AudioOutput::renderGlobalEffectableForClip` | `renderContent` | done | the content a track's channel renders around |
 | `getThingWithMostReverb` | `Output::reverbCandidate` | done | |
-| `synth::SoundSnapshot` | `synth::SoundConfig` (`Voicing`, `EngineSettings`, `lfos`) | done | derived by `DelugeSynth::derive` |
-| `synth::VoiceConfig` | the sound's `SoundConfig` plus `synth::BlockValues` | done | the block values are what changes each block: host facts, the transport's, what the params make of it |
+| `synth::SoundSnapshot` | `voicing::SoundConfig` (`Voicing`, `EngineSettings`, `lfos`) | done | derived by `DelugeSynth::derive` |
+| `synth::VoiceConfig` | the sound's `SoundConfig` plus `backend::BlockValues` | done | the block values are what changes each block: host facts, the transport's, what the params make of it |
 | a sound render's param reads | `synth::param_view` (concept) over `ParamManagerView` | done | |
 | `instruments::classic::DelugeInstrument` | `instruments::classic::DelugeSynth` | done | the plugin id `kDelugeInstrument` is a file word and stays |
 | `PhaseIncrementFineTuner` | `dsp::fixed::FineTune` | the synth library: done; the app's sample holders: DelugeSynth state plan D | |
 | `instruments::classic::SoundState` | `DelugeSynth::State` | at the split (the float instrument's arrival) | composed of its components' states (`plays`) and `Recall` already; the directory and namespace rename with it |
-| app `Source` (`processing/source.h`) | `SourceResources`: an oscillator's files, patch and inputs; its settings in the state and the config | done | `synth::Source` keeps its name |
+| app `Source` (`processing/source.h`) | `SourceResources`: an oscillator's files, patch and inputs; its settings in the state and the config | done | `backend::Source` keeps its name |
 | `Sound::sources` | `Sound::sourceResources` | done | |
 | `LFOConfig` | `instruments::classic::state::LfoState` | done | an LFO's component state, from the record to the render |
 | `ModControllableSnapshot` | deleted | done | an effects binding's render copy is its own `renderEffects()` and `renderModFXParam()` |
@@ -49,6 +49,8 @@ for routing edges and summing buffers.
 | the sound's persistent records (`synth::SlotState` and its sources' states, the engines' states, `VoicingState`, `EnvelopeState`, `LfoState`) | `instruments::classic::state` (`deluge.instruments.classic.state`) | done | what the codec writes and the model reads |
 | `instruments::classic::param::kX` and the table (`params.h`) | `instruments::classic::params::kX` (`deluge.instruments.classic.params`) | done | the ids are pinned forever; the runtime's collection rows by kind and index are `host::params` (`host/params/rows.h`) |
 | `synth::PatchSource`, `CableTarget`, `CablePolarity`, `CableRecord`, `kMaxCables` | `instruments::classic::patch` (`deluge.instruments.classic.patch`) | done | `definitions_cxx.hpp` re-exports the source words to the app |
+| the synth library's classic code (`synth::` backend, engine table, controls, ports, sources, voicing, engines) | `instruments::classic::audio::{backend, engine_table, controls, ports, sources, voicing, engines}` (`deluge.instruments.classic.audio.*`) | done | classic's render tier, private to the instrument; `synth` keeps only the contracts (`deluge.synth.source`, `.engine`, `.voice`) |
+| `synth::drawing` (the waveform, cycle and FM-box drawing data) | `instruments::classic::drawing` (`deluge.instruments.classic.drawing`) | done | the instrument's glue, built Thumb |
 
 ## Slot
 

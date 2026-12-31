@@ -80,7 +80,8 @@ public:
 	[[nodiscard]] size_t allocatedSize() const override { return sizeof(FloatWaveTable); }
 
 private:
-	/// @brief [interaction] Hands the loaded table's drawing frames to its frame cache (synth/engines/drawing).
+	/// @brief [interaction] Hands the loaded table's drawing frames to its frame cache
+	/// (instruments/classic/drawing).
 	void cache_drawing_frames();
 
 	FloatTable table_;

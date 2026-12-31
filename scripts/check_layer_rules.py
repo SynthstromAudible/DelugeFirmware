@@ -233,7 +233,6 @@ PARAM_KIND_HOMES = (
     "src/deluge/processing/engines/fx_section_inputs.*",
     "src/deluge/model/fx/**",
     "src/deluge/model/mod_controllable/delay_type.*",
-    "src/synth/**",
     "src/plugin/types/param_kind.h",
 )
 

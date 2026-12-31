@@ -4,6 +4,7 @@ optimize = "size"
 sources = ["**/*.cpp"]
 public.include_dirs = ["../../..", "../../../deluge"]
 deps = [
+    "instruments_classic_audio",
     "containers",
     "project",
     "controls",

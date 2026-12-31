@@ -118,7 +118,7 @@ describe block_values("a block's values", ${
 		facts.expression_sources_changed.set(1);
 		facts.monophonic_expression_values = {5, 6, 7};
 		facts.global_source_values[2] = 99;
-		const deluge::synth::BlockValues values =
+		const deluge::instruments::classic::audio::backend::BlockValues values =
 		    DelugeSynth::begin_block({.cpu_direness = 4, .engine_in_stereo = true}, facts);
 		expect(values.cpu_direness).to_equal(4);
 		expect(values.engine_rendering_in_stereo).to_equal(true);

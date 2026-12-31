@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "synth/matrix/program.h"
-#include "synth/modulation/patch_routing.h"
+#include "instruments/classic/audio/matrix/program.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 import std.compat;
 
 namespace deluge::modulation {

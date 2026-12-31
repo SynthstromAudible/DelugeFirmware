@@ -10,7 +10,7 @@ support = [
     "../../../src/deluge/processing/metronome/metronome.cpp",
 ]
 include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
-deps = ["synth", "dsp_fp", "dsp_closure", "gfx_oled", "instruments_classic_public", "argon", "neon", "synth_engine", "synth_source", "synth_voice", "host_memory", "serialization"]
+deps = ["instruments_classic_audio", "dsp_fp", "dsp_closure", "gfx_oled", "instruments_classic_public", "argon", "neon", "synth_engine", "synth_source", "synth_voice", "host_memory", "serialization"]
 host_sources = [
     "triangle_distribution_spec.cpp",
     "reference_mi_drums_spec.cpp",
@@ -28,22 +28,22 @@ sources = ["triangle_distribution_spec.cpp"]
 include_dirs = ["../../../src/deluge", "../../../src"]
 shared_names = ["triangle_distribution_spec"]
 
-# The synth library's core needs nothing of the app.
+# Classic's render tier's core needs nothing of the app.
 deps = ["dsp_core"]
 
 [executable.synth_link_test]
 only = ["native"]
 sources = [
     "synth_link_main.cpp",
-    "../../../src/synth/matrix/compiler.cpp",
-    "../../../src/synth/matrix/evaluator.cpp",
-    "../../../src/synth/modulation/envelope.cpp",
-    "../../../src/synth/modulation/lfo.cpp",
-    "../../../src/synth/matrix/param_functions.cpp",
+    "../../../src/instruments/classic/audio/matrix/compiler.cpp",
+    "../../../src/instruments/classic/audio/matrix/evaluator.cpp",
+    "../../../src/instruments/classic/audio/modulation/envelope.cpp",
+    "../../../src/instruments/classic/audio/modulation/lfo.cpp",
+    "../../../src/instruments/classic/audio/matrix/param_functions.cpp",
     "../../../src/dsp/fixed/interpolation/table_interpolation.cpp",
     "../../../src/deluge/util/synth_noise.cpp",
     "../../../src/deluge/util/lookuptables/lookuptables.cpp",
-    "../../../src/synth/modulation/patch_routing.cpp",
+    "../../../src/instruments/classic/audio/modulation/patch_routing.cpp",
 ]
 include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
 deps = ["etl", "dsp_vector", "dsp_drivers", "dsp_fixed", "argon", "neon", "dsp_core", "instruments_classic_public"]

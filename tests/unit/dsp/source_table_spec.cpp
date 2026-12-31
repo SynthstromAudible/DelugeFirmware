@@ -14,11 +14,10 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "synth/engines/engine_table.h"
-#include "synth/sources/input/input_source.h"
-#include "synth/sources/sample/sample_source.h"
-#include "synth/sources/source_slot.h"
-#include "synth/sources/source_table.h"
+import deluge.instruments.classic.audio.engine_table;
+#include "instruments/classic/audio/sources/input/input_source.h"
+#include "instruments/classic/audio/sources/sample/sample_source.h"
+import deluge.instruments.classic.audio.sources;
 
 #include "fake_voice_ports.h"
 
@@ -32,11 +31,8 @@
 #include <utility>
 #include <variant>
 
-#include "synth/sources/supersaw/supersaw_source.h"
-#include "synth/sources/va/virtual_analog_source.h"
-#include "synth/sources/wavetable/wavetable_source.h"
-#include "synth/table_rows.h"
-#include "synth/voice/voice_inputs.h"
+import deluge.instruments.classic.audio.backend;
+#include "instruments/classic/audio/voice/voice_inputs.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -47,6 +43,9 @@ import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::backend;
+using namespace deluge::instruments::classic::audio::engine_table;
+using namespace deluge::instruments::classic::audio::sources;
 
 using namespace deluge::instruments::classic::types;
 

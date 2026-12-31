@@ -1,0 +1,24 @@
+# The Deluge instrument's render tier: ARM and the library flags on the device. Private to the instrument.
+[library.instruments_classic_audio]
+use = ["deluge_library", "dsp_code"]
+sources = ["**/*.cpp", "**/*.cppm"]
+public.include_dirs = ["../../.."]
+include_dirs = ["../../../deluge"]
+deps = [
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "plugin_types",
+    "plugin",
+    "synth_source",
+    "synth_engine",
+    "synth_voice",
+    "instruments_classic_public",
+    "base",
+    "contract",
+    "numeric",
+]
+private_deps = ["argon", "neon", "etl"]
+link_deps = ["effects", "dsp_closure"]

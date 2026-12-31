@@ -1,4 +1,4 @@
-#include "synth/sources/sample/time_stretch_adjust.h"
+#include "instruments/classic/audio/sources/sample/time_stretch_adjust.h"
 
 #include <cstdint>
 

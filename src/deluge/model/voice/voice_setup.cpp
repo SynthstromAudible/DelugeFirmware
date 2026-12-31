@@ -17,6 +17,8 @@
 
 #include "model/voice/voice_setup.h"
 #include "definitions_cxx.hpp"
+import deluge.instruments.classic.audio.voicing;
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/sample/sample_holder_for_voice.h"
@@ -28,8 +30,6 @@
 #include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "storage/multi_range/multi_range.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.fixed.sample_format;
 import deluge.instruments.classic.params;
@@ -129,7 +129,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		const auto* sampleHolder = sound.oscType(s) == OscType::Sample
 		                               ? static_cast<const SampleHolderForVoice*>(voice.part.guides[s].audioFileHolder)
 		                               : nullptr;
-		const deluge::synth::SourceConfig& settings = sound.config().sources[s];
+		const deluge::instruments::classic::audio::voicing::SourceConfig& settings = sound.config().sources[s];
 		out.transpose = sampleHolder != nullptr ? sampleHolder->transpose : settings.transpose;
 		out.fine_tuner =
 		    sampleHolder != nullptr ? deluge::dsp::fixed::FineTune::of_cents(sampleHolder->cents) : settings.tune;
@@ -138,7 +138,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 
 	if (synthMode == SynthMode::Dx7) {
 		// The DX7 is source 0 in DX7 mode, active by its own level
-		const deluge::synth::Dx7Config& dx7 = sound.config().dx7;
+		const deluge::instruments::classic::audio::voicing::Dx7Config& dx7 = sound.config().dx7;
 		setup.dx7 = {.patch = nullptr,
 		             .transpose = dx7.transpose,
 		             .fine_tuner = dx7.tune,

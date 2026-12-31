@@ -88,7 +88,7 @@ SCOPE: dict[str, tuple[str, ...] | None] = {
         "AudioEngine::setDireness(",
         "AudioEngine::cullVoices(",
     ),
-    "src/synth/sources/sample/sample_source.cpp": (
+    "src/instruments/classic/audio/sources/sample/sample_source.cpp": (
         "SampleSource::stretch_to_undo_pitch(",
     ),
 }

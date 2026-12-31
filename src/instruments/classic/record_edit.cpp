@@ -17,6 +17,7 @@
 
 #include "instruments/classic/record_edit.h"
 
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "instruments/classic/flat_layout.h"
@@ -24,7 +25,6 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 
 import std.compat;
 import deluge.instruments.classic.state;
@@ -42,7 +42,7 @@ void place_sync(SoundState& state, state::DualSourceState& dual, bool sync) {
 
 /// @p dual played as @p mode's engine.
 void play_dual(ComposedState& plays, SynthMode mode, state::DualSourceState dual) {
-	plays.engine = synth::dual_state_for(mode, std::move(dual));
+	plays.engine = audio::engine_table::dual_state_for(mode, std::move(dual));
 }
 
 /// Into FM: each slot's pitch becomes its carrier's and the rest of it parks; the sync goes with FM, and FM's

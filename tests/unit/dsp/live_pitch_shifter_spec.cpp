@@ -16,20 +16,20 @@
  */
 
 // The live pitch shifter (dsp/fixed/pitch_shift/live_shifter.cppm, through its handle
-// synth/sources/input/live/pitch_shifter.h) over every workload (pitch_shift_workloads.h): it must make its records
-// (pitch_shift_component_records.h), which differ from the legacy classes' (pitch_shift_workload_records.h) only on the
-// workloads its quirk fixes reach. `./dbt test --update unit` re-records them.
+// instruments/classic/audio/ports/pitch_shifter.cppm) over every workload (pitch_shift_workloads.h): it must
+// make its records (pitch_shift_component_records.h), which differ from the legacy classes'
+// (pitch_shift_workload_records.h) only on the workloads its quirk fixes reach. `./dbt test --update unit` re-records
+// them.
 
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"
 #include "pitch_shift_workloads.h"
 
 #include "host/memory/host_memory.h"
+import deluge.instruments.classic.audio.ports;
 #include "plugin/memory_service.h"
 #include "support/golden_update.h"
 #include "support/memory/test_platform.h"
-#include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/pitch_shifter.h"
 
 #include <algorithm>
 #include <array>
@@ -73,7 +73,8 @@ constexpr bool kRecordsHere = true;
 class WorkloadInput {
 public:
 	explicit WorkloadInput(ChannelSelect channel)
-	    : shifters_{memory_.pool(deluge::synth::kShifterBytes, deluge::synth::kShifterAlign)} {
+	    : shifters_{memory_.pool(deluge::instruments::classic::audio::ports::kShifterBytes,
+		                         deluge::instruments::classic::audio::ports::kShifterAlign)} {
 		if (channel == ChannelSelect::Both) {
 			stereo_ = std::make_unique<deluge::dsp::fixed::pitch_shift::StereoLiveInput>(channel);
 		}
@@ -86,7 +87,7 @@ public:
 		return {.begin = b.ring_begin, .end = b.ring_end, .read_pos = b.read_pos, .now = b.time};
 	}
 	/// @brief The history and the shifters' pool, as the oscillator's store hands them to its voices.
-	[[nodiscard]] deluge::synth::LiveInputs inputs() {
+	[[nodiscard]] deluge::instruments::classic::audio::ports::LiveInputs inputs() {
 		return {.mono = mono_.get(), .stereo = stereo_.get(), .memory = &memory_, .shifters = shifters_};
 	}
 
@@ -105,7 +106,7 @@ public:
 	ShifterSystem(const ShifterSystem&) = delete;
 	ShifterSystem& operator=(const ShifterSystem&) = delete;
 	~ShifterSystem() {
-		for (deluge::synth::PitchShifter& shifter : shifters_) {
+		for (deluge::instruments::classic::audio::ports::PitchShifter& shifter : shifters_) {
 			shifter.destroy();
 		}
 	}
@@ -126,7 +127,7 @@ public:
 
 private:
 	WorkloadInput input_;
-	std::array<deluge::synth::PitchShifter, 2> shifters_{};
+	std::array<deluge::instruments::classic::audio::ports::PitchShifter, 2> shifters_{};
 };
 
 } // namespace

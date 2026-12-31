@@ -17,13 +17,13 @@
 
 #pragma once
 
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/sound_state.h"
 #include "support/printers/effect_states_printer.h"
 #include "support/printers/fixed_point_printer.h"
 #include "support/printers/list_printer.h"
 #include "support/printers/optional_printer.h"
-#include "synth/engines/engine_table.h"
 
 #include <cstddef>
 #include <format>
@@ -140,7 +140,7 @@ inline std::ostream& operator<<(std::ostream& os, const FmState& s) {
 }
 
 /// @brief Prints whichever engine plays.
-inline std::ostream& operator<<(std::ostream& os, const synth::EngineState& s) {
+inline std::ostream& operator<<(std::ostream& os, const instruments::classic::audio::engine_table::EngineState& s) {
 	std::visit([&](const auto& engine) { os << engine; }, s);
 	return os;
 }

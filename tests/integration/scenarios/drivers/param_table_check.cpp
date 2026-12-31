@@ -36,6 +36,7 @@
 #include "effects/stutter.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
+#include "instruments/classic/audio/matrix/descriptors.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "model/fx/chain_params.h"
@@ -55,7 +56,6 @@
 #include "scenarios/drivers/param_defaults_reference.h"
 #include "scenarios/drivers/param_names_reference.h"
 #include "support/main_numbering.h"
-#include "synth/matrix/descriptors.h"
 #include "util/functions.h"
 #include "util/misc.h"
 

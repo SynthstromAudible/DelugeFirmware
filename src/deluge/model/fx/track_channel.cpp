@@ -22,6 +22,7 @@
 #include "effects/mod_fx.h"
 #include "effects/param_fragment.h"
 #include "effects/track_chain.h"
+#include "instruments/classic/audio/matrix/param_format.h" // param_neutral
 #include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/fx/chain_inputs.h"
@@ -38,7 +39,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
-#include "synth/matrix/param_format.h" // param_neutral
 #include "util/functions.h"
 import std.compat;
 import deluge.base.profile;
