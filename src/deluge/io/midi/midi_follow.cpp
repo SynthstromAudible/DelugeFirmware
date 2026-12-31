@@ -117,12 +117,12 @@ MidiFollow::MidiFollow() {
 	init();
 }
 
-void MidiFollow::init() {
+PLACE_SDRAM_TEXT void MidiFollow::init() {
 	initState();
 	initDefaultMappings();
 }
 
-void MidiFollow::factoryReset(bool showPopup) {
+PLACE_SDRAM_TEXT void MidiFollow::factoryReset(bool showPopup) {
 	if (showPopup) {
 		display->displayPopup(display->haveOLED() ? l10n::get(l10n::String::STRING_FOR_RESET_MIDI_FOLLOW)
 		                                          : l10n::get(l10n::String::STRING_FOR_FACTORY_RESET));
@@ -141,7 +141,7 @@ void MidiFollow::factoryReset(bool showPopup) {
 	readDefaultsFromFile();
 }
 
-void MidiFollow::initState() {
+PLACE_SDRAM_TEXT void MidiFollow::initState() {
 	successfullyReadDefaultsFromFile = false;
 	for (int32_t i = 0; i < (kMaxMIDIValue + 1); i++) {
 		timeLastCCSent[i] = 0;
@@ -151,7 +151,7 @@ void MidiFollow::initState() {
 	timeAutomationFeedbackLastSent = 0;
 }
 
-void MidiFollow::clearMappings() {
+PLACE_SDRAM_TEXT void MidiFollow::clearMappings() {
 	ccToSoundParam.fill(PARAM_ID_NONE);
 	ccToGlobalParam.fill(PARAM_ID_NONE);
 
@@ -159,7 +159,7 @@ void MidiFollow::clearMappings() {
 	globalParamToCC.fill(MIDI_CC_NONE);
 }
 
-void MidiFollow::initDefaultMappings() {
+PLACE_SDRAM_TEXT void MidiFollow::initDefaultMappings() {
 	clearMappings();
 
 	// SOUND PARAMS
@@ -1865,7 +1865,7 @@ void MidiFollow::writeDisplayParamSettingToFile(Serializer& writer) {
 /// on every boot and keep overwriting the <settings> block of MIDIFollow.XML. That same write zeroes the legacy bytes
 /// 126-145, so it must not happen until the recovered values are safely on the card: if the XML write failed (no card,
 /// card full, write-protected) we leave both the flash bytes and the pending flag alone and retry next boot.
-void MidiFollow::completeLegacyFlashMigration(bool defaultsWereWritten) {
+PLACE_SDRAM_TEXT void MidiFollow::completeLegacyFlashMigration(bool defaultsWereWritten) {
 	if (!FlashStorage::areLegacyMidiFollowSettingsPending() || !defaultsWereWritten) {
 		return;
 	}
