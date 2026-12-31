@@ -91,6 +91,7 @@ unnoticed.
 | `AClipDisarmedDuringASongWriteIsntEditedAgain` | A clip which recorded a CC isn't edited again by it, though disarmed by the time it's handled for a kit |
 | `AMidiFollowEchoIgnoredDuringASongWriteIsntTakenForAnEditLater` | A CC MIDI Follow ignored as its feedback's echo stays ignored once the echo's second has passed |
 | `AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite` | A count-in edit held by a song's write is made before the clip records, so the recording plays back as without a save |
+| `KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTrackLinkOffAndOn` | Knobs on ten parameters of a synth, a kit and an audio output, turned during a count-in and as their clips record while a song saves, play the same as without the save with Track Link off and on; the song saved holds the baselines and the clips which didn't record as the save began, and each recorded curve as it plays |
 | `AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited` | A take's first recorded edit isn't made again when the message is handled for a kit |
 | `AnInstrumentsOwnUseOfACCIsntRepeatedForAnEditWhichWaited` | A synth's use of the mod wheel on its own channel isn't repeated when the CC is handled again for a knob which waited |
 | `MidiFollowsPassToTheInstrumentIsntRepeated` | Nor is MIDI Follow's pass of a CC to the current clip's instrument |

@@ -13,6 +13,7 @@
 #include "processing/engines/audio_engine.h"
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,10 @@ extern UI* lastUIBeforeNullifying;
 } // namespace deluge::gui
 
 namespace firmware_host {
+
+// What the card routine runs (routineForSD(), unbuilt_card.cpp), which the firmware's writer runs every 256 bytes it
+// writes and which services MIDI input then: a test's own, as there's no card. None fails the test.
+extern std::function<void()> card_routine;
 
 // Turns an output's Track Link on or off as its menu does (Output::toggleTrackLink()), unless it already is
 inline void setTrackLink(Output& output, bool on) {
