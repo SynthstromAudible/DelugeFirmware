@@ -22,6 +22,7 @@ instrument tests, by file:
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
+| `midi_follow_tests.cpp` | MIDI Follow's default mappings |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -282,6 +283,15 @@ clip is a bar of 16ths, its arp going up over 2 octaves (a kit's over 1, its key
 | `AClipArmedToStopStaysArmed` | A playing clip armed to stop stays armed through the freeze, undo and redo |
 | `UndoAfterNewRowsMovedOthersLeavesNoFrozenNotes` | Undo after new rows moved others in memory leaves no frozen notes behind |
 | `AnUnsyncedLockedRandomizerStartsAgainEachPass` | An unsynced arp's locked randomizer starts its sequence again each pass of a ping-pong clip, and is reset once frozen |
+
+## MIDI Follow
+
+`midi_follow_tests.cpp` checks MIDI Follow's own state: its default mappings (`MidiFollow::initDefaultMappings()`).
+Its CCs reaching the current clip, its track channels and its echo filter are with the instrument input tests.
+
+| Test | Shows |
+| --- | --- |
+| `MidiFollowsDefaultMappingsAgreeEachWay` | Each CC's parameter has that CC, and each parameter's CC maps back to it, for the sound's parameters and the global ones |
 
 ## How it's built
 
