@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/sources/va/va_shapes.h"
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
@@ -54,7 +53,7 @@ int32_t word_of(std::span<const float> params, std::size_t id, int32_t otherwise
 
 /// Whether @p type has a cycle the drawing renders.
 bool drawn(instruments::classic::types::OscType type) {
-	return synth::va_shape::is_virtual_analog(type) || type == instruments::classic::types::OscType::Supersaw;
+	return audio::sources::va::wave_for(type).has_value() || type == instruments::classic::types::OscType::Supersaw;
 }
 
 /// @p type 's raw cycle at @p pulse_width, @p n samples long, handed to @p each a piece at a time as floats about
@@ -63,11 +62,15 @@ template <class F>
 void render(instruments::classic::types::OscType type, uint32_t pulse_width, std::size_t n, const F& each) {
 	const instruments::classic::types::OscType wave =
 	    type == instruments::classic::types::OscType::Supersaw ? instruments::classic::types::OscType::Saw : type;
-	// Words in, as the sources take them: one cycle in n samples is 2^32 / n a sample, and the wave's zero-crossing
-	// phase is the slot's word (initial_phase_for_zero)
+	// One cycle in n samples is 2^32 / n a sample (the increment's word); the cycle starts where the slot starts the
+	// wave, at its zero crossing
 	const auto increment = dsp::UQ<32>::from_raw(static_cast<uint32_t>(0x1p32 / static_cast<double>(n)));
-	const auto start = dsp::UQ<32>::from_raw(synth::va_shape::initial_phase_for_zero(wave));
-	audio::sources::VirtualAnalogSource source{synth::va_shape::wave_for(wave), dsp::Phasor{start, increment}};
+	const std::optional<audio::sources::va::Wave> shape = audio::sources::va::wave_for(wave);
+	if (!shape.has_value()) {
+		return; // only a drawn() type reaches here
+	}
+	const dsp::UQ<32> start = audio::sources::va::zero_crossing_phase(wave);
+	audio::sources::VirtualAnalogSource source{*shape, dsp::Phasor{start, increment}};
 	// The ring-mod engine's raw render: no amplitude, no sync, no retrigger
 	const audio::backend::BlockControls controls = audio::controls::make_block_controls(
 	    dsp::Q<31>{}, dsp::Q<31>{}, pulse_width,
