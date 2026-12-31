@@ -31,7 +31,6 @@
 #include "model/edits/set_kit_param_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
-#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
@@ -66,12 +65,6 @@ namespace deluge::model {
 
 namespace {
 
-/// What a cable menu's run is of: one cable of one owner's set, in one clip.
-struct CableRun {
-	project::ParamAddress address;
-	[[nodiscard]] bool operator==(const CableRun&) const = default;
-};
-
 /// @p value as the int32 lane value the existing edits take.
 int32_t narrowed(int64_t value) {
 	return static_cast<int32_t>(
@@ -83,7 +76,7 @@ int32_t narrowed(int64_t value) {
 /// menu's value turned over the automation view) rather than leaving the write to no step.
 edits::StepOpening param_change_step() {
 	const ActionType type = actionLogger.getParameterChangeActionType();
-	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED, .from_menu = true};
+	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED};
 	if (type == ActionType::RECORD) {
 		opening.owner = playback::current_pass();
 	}
@@ -224,7 +217,7 @@ Error write_lane(::Song& song, const ControlWrite& write, const ControlContext& 
 	case ControlSource::CableMenu: {
 		edits::SetPatchCable edit{write.address, value,
 		                          write.polarity.value_or(instruments::classic::Polarity::Bipolar), while_recording};
-		return edits::apply(ctx, edit, edits::setting_step(cable_run(write.address)));
+		return edits::apply(ctx, edit, param_change_step());
 	}
 	case ControlSource::Menu: {
 		edits::SetParamValue edit{write.address, value, while_recording};
@@ -285,8 +278,8 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 
 } // namespace
 
-uint64_t cable_run(const project::ParamAddress& address) {
-	return edits::setting_run(CableRun{address});
+edits::StepOpening cable_menu_step() {
+	return param_change_step();
 }
 
 Error control_write(::Song& song, const ControlWrite& write, const ControlContext& context,

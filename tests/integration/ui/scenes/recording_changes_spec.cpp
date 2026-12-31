@@ -1179,7 +1179,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 		MenuStub menu;
 		expect(openUI(&menu)).to_be_true();
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		render_extend(*f.clip, f.clip->loopLength() * 2);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

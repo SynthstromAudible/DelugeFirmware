@@ -12,8 +12,19 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/history.h"
+#include "model/clip/instrument_clip.h"
 #include "model/control_write.h"
+#include "model/edits/change_scale.h"
+#include "model/edits/edit.h"
+#include "model/edits/preview_scope.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/row_mute.h"
+#include "model/edits/scale_change_request.h"
+#include "model/edits/set_param_value.h"
+#include "model/edits/set_patch_cable.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/write_recorder.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -22,6 +33,7 @@
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -36,6 +48,7 @@
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/midi_device_fixtures.h"
+#include "support/pattern_card.h"
 #include "support/song_fixture.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -364,6 +377,117 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		expect(undo()).to_be_true();
 		expect(r.engine_cable()).to_be_null();
 		expect(newest()).to_equal(before);
+	});
+	context("a write under an overlay", _ {
+		it("records a tempo turn under a menu as a step of its own", _ {
+			Rig r;
+			r.older_step(150);
+			const std::optional<uint32_t> before = newest();
+			const float bpm = r.f.song->calculateBPM();
+			r.open_menu();
+			expect(deluge::edits::set_tempo_bpm(*r.f.song, bpm + 20.0f,
+			                                    {.type = ActionType::TEMPO_CHANGE, .addition = ActionAddition::ALLOWED}))
+			    .to_equal(Error::NONE);
+			r.leave_menu();
+			expect(newest()).not_().to_equal(before);
+			expect(undo()).to_be_true();
+			expect(static_cast<int32_t>(r.f.song->calculateBPM() + 0.5f)).to_equal(static_cast<int32_t>(bpm + 0.5f));
+			expect(newest()).to_equal(before);
+		});
+
+		it("records a kit row's mute under a menu as a step of its own", _ {
+			spec::SongFixture f = spec::make_kit_song();
+			Song* const saved = currentSong;
+			spec::make_current(f.song);
+			changeRootUI(&sessionView);
+			SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+			NoteRow* row = f.clip->getNoteRowForDrum(drum);
+			expect(row).not_().to_be_null();
+			actionLogger.deleteAllLogs();
+			if (row != nullptr) {
+				MenuStub menu;
+				(void)openUI(&menu);
+				deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
+				closeUI(&menu);
+				expect(row->muted()).to_be_true();
+				expect(newest().has_value()).to_be_true();
+				expect(undo()).to_be_true();
+				expect(row->muted()).to_be_false();
+			}
+			nullifyUIs();
+			actionLogger.deleteAllLogs();
+			spec::make_current(saved);
+		});
+
+		it("records a scale change under a menu as a step of its own", _ {
+			Rig r;
+			r.f.clip->set_in_scale_mode(true);
+			spec::add_note(r.f.clip, 65, 0, 12);
+			spec::add_note(r.f.clip, 66, 24, 12);
+			r.older_step(150);
+			const std::optional<uint32_t> before = newest();
+			r.open_menu();
+			// MIDI transpose's opening (kTransposeStep), as a transpose note received under the menu makes it
+			expect(deluge::edits::change_scale(*r.f.song,
+			                                   deluge::edits::scale::ChangeDegree{.y_visual_within_octave = 3, .by = 1},
+			                                   deluge::edits::StepOpening{.type = ActionType::MIDI_TRANSPOSE,
+			                                                              .addition = ActionAddition::ALLOWED}))
+			    .to_equal(Error::NONE);
+			r.leave_menu();
+			expect(actionLogger.history_broken()).to_equal(false);
+			expect(newest()).not_().to_equal(before);
+			expect(undo()).to_be_true();
+			expect(newest()).to_equal(before);
+		});
+
+		it("records an automation pad's write under the sound editor as a step of its own", _ {
+			Rig r;
+			r.older_step(150);
+			const std::optional<uint32_t> before = newest();
+			r.open_menu();
+			deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+			deluge::edits::SetParamValue edit{r.lpf(), 0x30000000, project::WhileRecording::Record, 0, 96,
+			                                  deluge::edits::SetParamValue::Resolve::EXACT};
+			expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
+			r.leave_menu();
+			expect(nodes_of(*r.f.song, r.lpf()).empty()).to_be_false();
+			expect(newest()).not_().to_equal(before);
+			expect(undo()).to_be_true();
+			expect(nodes_of(*r.f.song, r.lpf()).empty()).to_be_true();
+			expect(newest()).to_equal(before);
+		});
+
+		it("folds a knob turn under a preview into it", _ {
+			Rig r;
+			r.older_step(150);
+			const std::optional<int64_t> turned = r.lpf_value();
+			r.open_menu(); // the browser
+			deluge::edits::PreviewScope scope;
+			scope.open(ActionType::TRACK_EDIT);
+			deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+			deluge::edits::SetPatchCable land{r.route(), 0x20000000, Polarity::Bipolar, project::WhileRecording::Record};
+			expect(deluge::edits::apply(ctx, land, scope.step())).to_equal(Error::NONE);
+			const std::optional<uint32_t> preview = newest();
+			r.older_step(170); // a knob turned under it
+			expect(newest()).to_equal(preview);
+			expect(scope.cancel()).to_equal(deluge::edits::PreviewCancel::Restored);
+			expect(r.engine_cable()).to_be_null();
+			expect(r.lpf_value()).to_equal(turned);
+			r.leave_menu();
+		});
+
+		it("opens no step for a menu write while the arrangement records", _ {
+			Rig r;
+			r.older_step(150);
+			const std::optional<uint32_t> before = newest();
+			playbackHandler.recording = RecordingMode::ARRANGEMENT;
+			r.open_menu();
+			expect(r.cable(0x20000000)).to_be_true();
+			r.leave_menu();
+			playbackHandler.recording = RecordingMode::OFF;
+			expect(r.engine_cable()).not_().to_be_null();
+			expect(newest()).to_equal(before);
+		});
 	});
 });
 // clang-format on

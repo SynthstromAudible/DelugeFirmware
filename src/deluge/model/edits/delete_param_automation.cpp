@@ -34,8 +34,8 @@ Error DeleteLaneAutomation::apply(Context& ctx) {
 Error delete_param_automation(Context& ctx, project::ParamAddress address, ActionAddition addition,
                               SetParamValue::Resolve resolve) {
 	DeleteLaneAutomation edit{address, resolve};
-	const Error error = edits::apply(
-	    ctx, edit, StepOpening{.type = ActionType::AUTOMATION_DELETE, .addition = addition, .from_menu = true});
+	const Error error =
+	    edits::apply(ctx, edit, StepOpening{.type = ActionType::AUTOMATION_DELETE, .addition = addition});
 	if (error != Error::NONE) {
 		return error;
 	}

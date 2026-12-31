@@ -15,6 +15,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/control_write.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
@@ -24,6 +25,7 @@
 #include "model/edits/record_projection.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -37,21 +39,27 @@
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "modulation/params/param.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/note.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/while_recording.h"
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -264,14 +272,31 @@ struct Visit {
 	Visit(const Visit&) = delete;
 	Visit& operator=(const Visit&) = delete;
 
-	/// @brief Another gesture's step: an instance of the visit's track at @p pos.
+	/// @brief Another gesture's step: an instance of the visit's track at @p pos, in a step of a recording's kind,
+	///        the one kind besides the visit's own that opens a step while the visit is open.
 	Error other_step(int32_t pos) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const TrackId on{on_track()->id().value_or(0)};
 		deluge::edits::AddInstance add{on, {.clip = std::nullopt, .pos = pos, .length = 96}};
-		return deluge::edits::apply(ctx, add,
-		                            deluge::edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
-		                                                       .addition = ActionAddition::NOT_ALLOWED});
+		return deluge::edits::apply(
+		    ctx, add, deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::NOT_ALLOWED});
+	}
+
+	/// @return The address of the cutoff of the track the visit is on, in the visit's clip.
+	[[nodiscard]] deluge::project::ParamAddress lpf() const {
+		return {.owner = deluge::project::OwnerId::instrument(*on_track()->id()),
+		        .space = deluge::project::ParamSpace::ENGINE,
+		        .id = deluge::plugin::ParamId{deluge::modulation::params::LOCAL_LPF_FREQ},
+		        .clip_id = song.clip->id()};
+	}
+
+	/// @return The cutoff's value in the visit's clip, if it resolves.
+	[[nodiscard]] std::optional<int64_t> lpf_value() const {
+		const deluge::project::DocAutoParam* lane =
+		    currentSong->project.resolve_param(lpf(), deluge::edits::recorder());
+		return lane != nullptr ? std::optional{deluge::project::clip_value(
+		                             deluge::project::baseline_for(currentSong->project, lpf()), *lane)}
+		                       : std::nullopt;
 	}
 
 	/// @brief The visit opens on SYNTHS.
@@ -1219,6 +1244,26 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(undo()).to_be_true();
 		expect(visit.on_track()).to_equal(static_cast<Output*>(visit.song.instrument));
+	});
+
+	it("folds a knob turned after a landing into the visit's step, which Back takes back with it", _ {
+		Visit visit{true};
+		const int32_t steps = undo_steps();
+		visit.open();
+		visit.land("SYNT001");
+		expect(visit.on_track()->name).to_equal(std::string{"SYNT001"});
+		const std::optional<int64_t> landed = visit.lpf_value();
+		expect(landed.has_value()).to_be_true();
+		expect(deluge::model::control_write(
+		           *currentSong, {.address = visit.lpf(), .value = 40, .source = deluge::model::ControlSource::Knob},
+		           {}, deluge::project::WhileRecording::Record))
+		    .to_equal(Error::NONE);
+		expect(visit.lpf_value()).not_().to_equal(landed);
+		expect(undo_steps()).to_equal(steps + 1); // the visit's own step holds the turn
+		visit.port.revert(Visit::at("SYNT001"));
+		run_out();
+		expect(visit.on_track()->name).to_equal(std::string{"SYNT000"});
+		expect(undo_steps()).to_equal(steps);
 	});
 
 	it("a visit another gesture's step came after stands as its step on Back, on the preset it landed", _ {

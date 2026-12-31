@@ -125,25 +125,21 @@ void ActionLogger::note_clip_y_scroll_before(const Action& step, deluge::project
 	}
 }
 
-bool ActionLogger::may_open_step(ActionType type, bool from_menu) const {
+bool ActionLogger::may_open_step(ActionType type) const {
 	if (!currentSong) {
 		return false;
 	}
-	// If the UI is not on a View, not allowed (steps_allowed_: the UI sends it, and names the exceptions: the note
-	// editor, the note-row editor, the pattern load browser and the scale list, whose edits are undoable)
-	// Exception for a menu's Edit, made with the menu up: undoable as any Edit is
-	// Exception for a recording's step: a take is not a menu's edit, and records whatever is on the screen
-	// Exception for a browser's preview (a preset or definition browser over its view): what it lands is its step, and
-	// only that kind of step opens under it
-	const bool previews_step = preview_open() && type == preview_type();
-	if (!steps_allowed_ && type != ActionType::RECORD && !from_menu && !previews_step) {
+	// While a browser's preview is open (a preset or definition browser over its view), what it lands is its step:
+	// only that kind of step opens under it, and a recording's, which records whatever is on the screen. Any other
+	// write folds into the preview's step
+	if (preview_open() && type != preview_type() && type != ActionType::RECORD) {
 		return false;
 	}
 	// Recording the arrangement records no undo
 	return playbackHandler.recording != RecordingMode::ARRANGEMENT;
 }
 
-Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible, bool from_menu) {
+Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible) {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
 		++deluge::modulation::renderUndoCalls;
@@ -155,7 +151,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		return nullptr;
 	}
 	deleteLog(AFTER);
-	if (!may_open_step(newActionType, from_menu)) {
+	if (!may_open_step(newActionType)) {
 		return nullptr;
 	}
 

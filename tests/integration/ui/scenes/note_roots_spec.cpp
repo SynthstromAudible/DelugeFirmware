@@ -417,9 +417,7 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 	it("NoteMode::NoteEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 
-		// Seed a real logged action while SOME guest is open -- `ActionLogger::getNewAction` opens no step
-		// until the UI allows steps (`ActionLogger::set_steps_allowed`), exactly
-		// `menu_entry_spec.cpp`'s own undo-log examples note -- then close it again.
+		// Seed a real logged action while SOME guest is open (a step opens whatever UI is up), then close it again.
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);

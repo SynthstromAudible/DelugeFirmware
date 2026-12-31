@@ -112,7 +112,7 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		expect(undo_steps()).to_equal(undo_before);
 	});
 
-	it("enters and leaves scale mode through the scale edits (an empty clip moves no notes, so files no step)", _ {
+	it("enters scale mode through the scale edits as a step of its own, and leaves it", _ {
 		spec::SongFixture f = fresh();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -120,7 +120,7 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		}
 		expect(host::clip_edits().enter_scale_mode(address(f), deluge::ui::scenes::bind::ScaleEntry::scene_on(std::nullopt))).to_equal(deluge::ui::scenes::bind::ScaleOutcome{.ran = true});
 		expect(f.clip->in_scale_mode()).to_equal(true);
-		expect(undo_steps()).to_equal(0);
+		expect(undo_steps()).to_equal(1);
 		expect(host::clip_edits().exit_scale_mode(address(f), deluge::ui::scenes::bind::ScalePresentation::Scene)).to_equal(true);
 		expect(f.clip->in_scale_mode()).to_equal(false);
 	});

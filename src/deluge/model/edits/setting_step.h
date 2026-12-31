@@ -50,8 +50,7 @@ void end_setting_run();
 
 /// A learn's or unlearn's undo step: its own, never part of a run, wherever it was made (a pad's learn is the root
 /// view's, a knob's the menu's).
-inline constexpr StepOpening kLearnStep{
-    .type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED, .from_menu = true};
+inline constexpr StepOpening kLearnStep{.type = ActionType::SETTING_EDIT, .addition = ActionAddition::NOT_ALLOWED};
 
 /// @brief Applies @p edit in @p ctx as the step @p step opens, or, with none, as no gesture's write (apply(ctx, edit)).
 [[nodiscard]] Error apply(Context& ctx, Edit& edit, const std::optional<StepOpening>& step);

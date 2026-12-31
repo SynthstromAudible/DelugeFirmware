@@ -267,7 +267,7 @@ describe track_link("Track Link (the flag)", ${
 		actionLogger.deleteAllLogs();
 		// A knob's step, open for the turns after it
 		Action* const turned =
-		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::ALLOWED, true);
+		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::ALLOWED);
 		expect(turned).not_().to_be_null();
 		if (turned == nullptr) {
 			return;

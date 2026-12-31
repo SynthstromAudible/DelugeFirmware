@@ -569,8 +569,6 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
 		actionLogger.deleteAllLogs();
-		const bool allowed = actionLogger.steps_allowed();
-		actionLogger.set_steps_allowed(true);
 		const std::string old_name = f.clip->fields().name;
 		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
 		expect(step).not_().to_be_null();
@@ -583,7 +581,6 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 			expect(f.clip->name).to_equal(old_name);
 		}
 		actionLogger.deleteAllLogs();
-		actionLogger.set_steps_allowed(allowed);
 		spec::make_current(saved);
 	});
 });

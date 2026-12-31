@@ -299,7 +299,9 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 	// A polarity edit changes the clip's own cable, under Track Link too
 	if (request.polarity_only) {
 		edits::SetCablePolarity edit{*address, polarity};
-		counted_setting(edit, deluge::model::cable_run(*address));
+		if (!applied(edit, deluge::model::cable_menu_step())) {
+			refusals_++;
+		}
 		return;
 	}
 	// No MIDI-follow feedback: legacy's strength page sends none, and no CC follows a cable.

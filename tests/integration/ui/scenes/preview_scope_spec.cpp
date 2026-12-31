@@ -250,18 +250,21 @@ describe preview_scope("a preview scope", ${
 		expect(steps(AFTER)).to_equal(std::size_t{1});
 	});
 
-	it("stands as its steps when another gesture's step came between two of its landings", _ {
+	it("folds another gesture's write between two of its landings into its step, which a cancel takes back", _ {
 		const ViewUp view;
 		SynthRig r;
+		const DelayType before = r.delay();
+		const bool ping_pong = r.ping_pong();
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
 		expect(r.toggle_ping_pong()).to_be_true();
 		expect(r.land(scope, "digital")).to_equal(Error::NONE);
-		const DelayType landed = r.delay();
-		expect(scope.cancel()).to_equal(PreviewCancel::Stands);
-		expect(r.delay()).to_equal(landed);
-		expect(steps()).to_equal(std::size_t{3});
+		expect(steps()).to_equal(std::size_t{1});
+		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
+		expect(r.delay()).to_equal(before);
+		expect(r.ping_pong()).to_equal(ping_pong);
+		expect(steps()).to_equal(std::size_t{0});
 	});
 
 	it("puts back on cancel a write no gesture made while it was open", _ {
@@ -294,8 +297,8 @@ describe preview_scope("a preview scope", ${
 		expect(getCurrentUI()).to_equal(static_cast<UI*>(&browser.over));
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
-		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();
-		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_be_false();
+		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT)).to_be_true();
+		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT)).to_be_false();
 		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
 	});
 
@@ -323,14 +326,15 @@ describe preview_scope("a preview scope", ${
 		(void)scope.cancel();
 	});
 
-	it("stands as a step when another gesture's step came after it", _ {
+	it("stands as a step when a recording's step came after it", _ {
 		const ViewUp view;
 		SynthRig r;
 		r.history_with_redo();
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
-		expect(r.toggle_ping_pong()).to_be_true();
+		// A recording's step: the one kind besides the preview's own that opens while it is open
+		expect(actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		expect(scope.cancel()).to_equal(PreviewCancel::Stands);
 		expect(steps()).to_equal(std::size_t{3});
 		expect(steps(AFTER)).to_equal(std::size_t{0});
