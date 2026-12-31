@@ -342,10 +342,13 @@ public:
 	bool hasIndependentPlayPos();
 
 	/// @return The row's params: its sound's for a kit row, its expression's for a melodic row.
+	/// @pre The row is not one moved from: its box went with the move, and it has none.
 	[[nodiscard]] ParamManagerForTimeline& params() noexcept { return params_->manager; }
 	[[nodiscard]] const ParamManagerForTimeline& params() const noexcept { return params_->manager; }
-	/// @return The box the row's params live in: no row-list edit moves it (model::RowParams).
-	[[nodiscard]] deluge::model::RowParams& params_box() noexcept { return *params_.get(); }
+	/// @return The box the row's params live in: no row-list edit moves it (model::RowParams). The box is no part of
+	///         the row's value (a table names it, and it outlives the row), so a const row gives it whole.
+	/// @pre As params().
+	[[nodiscard]] deluge::model::RowParams& params_box() const noexcept { return *params_.get(); }
 
 private:
 	/// The row's params, in a box of their own: a move of the row hands the box over, and the box stays put.

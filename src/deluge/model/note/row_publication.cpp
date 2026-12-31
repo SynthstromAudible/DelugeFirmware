@@ -65,7 +65,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 			continue; // a row bound to no record is published by none
 		}
 		const project::NoteRowId id = *record->row_id;
-		const_cast<NoteRow*>(row)->params_box().tabled_by = &owner; // a table may hold the box: it outlives the row
+		row->params_box().tabled_by = &owner; // a table may hold the box: it outlives the row
 		project::Shared<project::DocNoteRow> version;
 		if (!all && previous != nullptr && !std::ranges::contains(changed, id)) {
 			for (const ClipRows::Entry& entry : previous->rows) {
@@ -81,7 +81,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 		// A row of a list the render plays only as published: its set rides the table, and outlives it (retire_set)
 		ParamCollection* expression = nullptr;
 		if (!clip.render_needs_row_list()) {
-			expression = const_cast<NoteRow*>(row)->params().getExpressionParamSet();
+			expression = row->params_box().manager.getExpressionParamSet();
 			if (expression != nullptr) {
 				expression->mark_row_tabled(owner);
 			}
@@ -89,7 +89,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 		// A MIDI or gate drum row's arp set rides the table whatever the walk flag; a sound drum's arp is its sound's
 		ParamCollection* arp = nullptr;
 		if (row->drum != nullptr && row->drum->type != DrumType::SOUND) {
-			const ParamCollectionSummary* summary = const_cast<NoteRow*>(row)->params().getArpParamSetSummary();
+			const ParamCollectionSummary* summary = row->params_box().manager.getArpParamSetSummary();
 			arp = summary != nullptr ? summary->paramCollection : nullptr;
 			if (arp != nullptr) {
 				arp->mark_row_tabled(owner);
@@ -99,7 +99,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 		                      .source = record,
 		                      .record = std::move(version),
 		                      .expression = expression,
-		                      .params = &const_cast<NoteRow*>(row)->params_box(),
+		                      .params = &row->params_box(),
 		                      .arp = arp});
 	}
 	return rows;
@@ -245,15 +245,15 @@ std::size_t RowPublishing::sets_retiring() const noexcept {
 }
 
 void RowPublishing::reclaim_sets() noexcept {
-	const RowBatch* current = batch_.current();
-	if (current == nullptr) {
+	if (batch_.current() == nullptr) {
 		return;
 	}
-	// A batch is taken at a block's top: once the interaction tier sees it taken, no block reads a table it displaced.
+	// A batch is taken at a block's top: once its take has ended, no block reads a table it displaced.
+	const uint32_t taken = taken_serial_.load(std::memory_order_acquire);
 	// The boxes go first: a box's expression set retires as its collections are destroyed, and waits for a later batch
 	for (RowParams** link = &retiring_params_; *link != nullptr;) {
 		RowParams* const box = *link;
-		if (current->serial < box->retire_after) {
+		if (taken < box->retire_after) {
 			link = &box->older_retired;
 			continue;
 		}
@@ -262,7 +262,7 @@ void RowPublishing::reclaim_sets() noexcept {
 	}
 	for (ParamCollection** link = &retiring_; *link != nullptr;) {
 		ParamCollection* const set = *link;
-		if (current->serial < set->retire_link().after) {
+		if (taken < set->retire_link().after) {
 			link = &set->retire_link().next;
 			continue;
 		}
@@ -341,7 +341,13 @@ void RowPublishing::mark_set_changes(::Song& song) {
 				continue; // a row the table has yet to hold: marked when made
 			}
 			at = static_cast<std::size_t>(it - entries.begin()) + 1;
-			if (it->expression != row.params().getExpressionParamSet()) {
+			// A MIDI or gate drum row's arp set rides the table too (ClipRows::build)
+			ParamCollection* arp = nullptr;
+			if (row.drum != nullptr && row.drum->type != DrumType::SOUND) {
+				const ParamCollectionSummary* summary = row.params().getArpParamSetSummary();
+				arp = summary != nullptr ? summary->paramCollection : nullptr;
+			}
+			if (it->expression != row.params().getExpressionParamSet() || it->arp != arp) {
 				mark(clip_id_of(clip), *id);
 			}
 		}

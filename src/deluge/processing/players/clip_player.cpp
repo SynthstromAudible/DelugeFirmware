@@ -24,6 +24,7 @@
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/topology/track_table.h"
@@ -99,7 +100,11 @@ void ClipPlayer::take_rows(::Song& song, const model::ClipRows* rows, const mode
 		player.made_after = nullptr;
 		player.drum = tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
 		player.expression = entry.expression;
-		player.params = entry.params;
+		// A box whose row was deleted since its table was built holds nothing: no set of it is played
+		player.params =
+		    entry.params != nullptr && entry.params->manager.containsAnyParamCollectionsIncludingExpression()
+		        ? entry.params
+		        : nullptr;
 		player.arp = entry.arp;
 		if (std::exchange(player.missed_steps, false)) {
 			reseek_row(player); // a seek or step passed it over while pending: it stands where the clip does
@@ -160,6 +165,15 @@ const RowPlayer* ClipPlayer::find(const NoteRow& row) const noexcept {
 		}
 	}
 	return row_player(*id);
+}
+
+void ClipPlayer::drop_row_sets(const NoteRow& row) noexcept {
+	if (RowPlayer* player = claim(row)) {
+		player->drum = nullptr;
+		player->params = nullptr;
+		player->expression = nullptr;
+		player->arp = nullptr;
+	}
 }
 
 RowPlayer* ClipPlayer::claim(const NoteRow& row) noexcept {
@@ -230,6 +244,11 @@ const RowPlayer* ClipPlayer::row_player(project::NoteRowId id) const noexcept {
 }
 
 RowPlayer* ClipPlayer::row_player_of(const Drum& drum) noexcept {
+#ifdef DELUGE_HOST
+	if (!memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && reachable()) {
+		note_unheld_row_play_read(); // the render may be rewriting the players, as for find()
+	}
+#endif
 	std::uint16_t& hint = const_cast<Drum&>(drum).rowPlayerHint;
 	const std::size_t at = std::atomic_ref{hint}.load(std::memory_order_relaxed);
 	if (at < rows_.size() && rows_[at].drum == &drum) {

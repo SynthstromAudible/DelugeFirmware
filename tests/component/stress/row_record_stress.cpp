@@ -247,6 +247,11 @@ void row_walker() {
 }
 
 /// A kit row's params box: no row-list edit moves it, and it outlives every table naming it (RowParams).
+///
+/// The kit leg models the protocol, not the code: the real row list (OrderedPosVector, unwalked) and the real
+/// Publication carry it, but the box, its retire after the render's take and the table stand in for model::RowParams,
+/// retire_row_params() and RowPublishing, which need a song. What it shows under TSan is that a row-list edit holding
+/// nothing races no render read of a box a taken table names; the real retire queue is covered by the scene specs.
 struct StressBox {
 	uint32_t magic = kMagic;
 	int32_t value = 0;

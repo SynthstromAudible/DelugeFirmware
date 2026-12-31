@@ -44,12 +44,14 @@ using namespace deluge::modulation::params;
 namespace {
 /// [render] Where the kit row @p stack names by its slot alone stands: the render plays the kit's rows as published, so
 /// its stacks name no model row (noteRowId is the row's slot). None for any other stack.
-std::optional<deluge::players::SlotPlay> slot_play_of(const ModelStackWithNoteRow& stack) {
+/// The stack's getters ask on every row's every step: what no kit row's stack can be is answered inline.
+[[gnu::always_inline]] inline std::optional<deluge::players::SlotPlay>
+slot_play_of(const ModelStackWithNoteRow& stack) {
 	if (stack.getNoteRowAllowNull() != nullptr || !stack.timelineCounterIsSet()) {
 		return std::nullopt;
 	}
-	const auto* clip = static_cast<const InstrumentClip*>(stack.getTimelineCounter());
-	if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::KIT
+	const auto* clip = static_cast<const InstrumentClip*>(stack.getTimelineCounterAllowNull());
+	if (clip->output == nullptr || clip->output->type != OutputType::KIT || clip->type != ClipType::INSTRUMENT
 	    || !clip->player().plays_published()) {
 		return std::nullopt;
 	}

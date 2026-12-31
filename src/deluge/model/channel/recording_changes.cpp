@@ -142,9 +142,10 @@ Added add_to_row(::Song& song, ::InstrumentClip& clip, NoteRow& row, Note note, 
 			   : Added::There;
 }
 
-/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or the clip's row at its y, made where a melodic
-/// clip lacks one, or a kit's row at index y (NOTE_DEFERRED), unrecorded: undo keeps a row a note made. The add is a
-/// frame of the take's in its pass's step when it is undone with the take.
+/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or (NOTE_DEFERRED) the clip's row at its y, made
+/// where a melodic clip lacks one, a kit's row of the drum of its kit row where it names one (none: the drum has no
+/// row now, and the note is dropped, as a drum with no row records nothing), else a kit's row at index y; unrecorded:
+/// undo keeps a row a note made. The add is a frame of the take's in its pass's step when it is undone with the take.
 void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainStep& steps) {
 	if (clip.type != ClipType::INSTRUMENT) {
 		return;
@@ -161,6 +162,9 @@ void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainS
 		// A kit row named by its drum's kit row: the clip's row of that drum
 		if (Drum* drum = static_cast<Kit*>(instrument_clip.output)->drumWithId(std::to_underlying(*change.kit_row))) {
 			row = instrument_clip.getNoteRowForDrum(drum);
+		}
+		if (row == nullptr) {
+			return; // the drum, or its row, went since its strike: no room was missed
 		}
 	}
 	else if (instrument_clip.output->type == OutputType::KIT) {

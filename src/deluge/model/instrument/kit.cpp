@@ -633,8 +633,9 @@ void Kit::rederive_arp() {
 			const deluge::players::RowPlayer* row = player.slot_player(code);
 			return row != nullptr && row->drum != nullptr ? row->drum->lane() : std::nullopt;
 		};
-		// A lane no row player plays yet (a row made since the taken table) is unplaced, not gone: the interaction
-		// tier, which knows the clip's rows, ends a note whose row went
+		// A lane no row player plays yet (a row made since the taken table, or a drum new since its track table) is
+		// unplaced, not gone: the interaction tier, which knows the clip's rows, ends a note whose row went
+		// (rederive_arp_after_rows())
 		const auto slot_of_lane = [&player](deluge::project::KitRowId lane) -> int32_t {
 			for (const deluge::players::RowPlayer& row : player.row_players()) {
 				if (!row.pending && row.record != nullptr && row.drum != nullptr && row.drum->lane() == lane) {
@@ -662,6 +663,14 @@ void Kit::rederive_arp() {
 	(void)arpeggiator.rederive(settings, lane_at, place_of);
 }
 
+void Kit::rederive_arp_after_rows(const InstrumentClip& clip) {
+	if (activeClip != &clip || getArpSettings() == nullptr) {
+		return;
+	}
+	const AudioExcludedSection held; // the render steps the arpeggiator
+	rederive_arp();
+}
+
 void Kit::removeDrum(Drum* drum) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the kit's records follow a drum leaving it
@@ -674,6 +683,9 @@ void Kit::removeDrum(Drum* drum) {
 			std::erase_if(rows.rows, [&](const deluge::project::KitRow& r) { return r.id == row; });
 		}
 		deluge::model::reconcile_kit(*currentSong, *this);
+		if (activeClip != nullptr) {
+			rederive_arp_after_rows(*static_cast<InstrumentClip*>(activeClip)); // a held note of the drum's ends
+		}
 		(void)currentSong->live.drum_hibernation.take(row);
 		drumRemoved(drum);
 		return;

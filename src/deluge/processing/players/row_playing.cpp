@@ -105,7 +105,7 @@ std::optional<SlotPlay> ClipPlayer::slot_play(int32_t slot) const {
 }
 
 bool ClipPlayer::seek_kit_params(ModelStackWithTimelineCounter& stack, uint32_t pos) {
-	if (!plays_published() || clip_.output == nullptr || clip_.output->type != OutputType::KIT) {
+	if (clip_.output == nullptr || clip_.output->type != OutputType::KIT || !plays_published()) {
 		return false;
 	}
 	for (RowPlayer& row : rows_) {
@@ -1307,8 +1307,10 @@ void ClipPlayer::stop_dropped(::Song& song, RowPlayer& row) {
 		return;
 	}
 	const bool kit = clip_.output->type == OutputType::KIT;
-	// A kit row's note ends on the drum it sounds on: freed only through the retire queue after the batch that
-	// drops the row, it outlives this take
+	// A kit row's note ends on its drum, with its params box: the box is freed only through the retire queue once
+	// this take has ended (RowPublishing::reclaim_sets()), and the drum through AudioEngine::retire. A row the take
+	// names no drum or box for (its drum gone from the track table, or its sets dropped at its deletion) has no note
+	// left to end
 	if (kit && (row.drum == nullptr || row.params == nullptr)) {
 		return;
 	}

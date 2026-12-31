@@ -62,7 +62,8 @@ struct ClipPlayView {
 ///
 ///        Tiers: the render writes the play state, and the identity (id, record, index, drum, expression, params,
 ///        arp, pending, made_after) at each take; off the render either is written only with the render held, through
-///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()), and read only with the render held
+///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()) or, for a kit row's drum alone,
+///        ClipPlayer::take_drums() (a track table published with the render held), and read only with the render held
 ///        (ClipPlayer::find() counts an unheld one: rowPlayReadsUnheld()). The play state's fields are relaxed
 ///        atomics, so the render's own reads never tear across a held write; a reader off the render with the render
 ///        live reads its clip's observation (row_play_view()).

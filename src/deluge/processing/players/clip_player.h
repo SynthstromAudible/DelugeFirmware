@@ -108,6 +108,9 @@ public:
 	///        row, with no room (counted: rowPlayerRoomMisses), or unheld for a clip the render reaches (counted:
 	///        rowPlayWritesUnheld()). On the render, find().
 	[[nodiscard]] RowPlayer* claim(const NoteRow& row) noexcept;
+	/// @brief [interaction], the render held off: @p row is about to lose its drum and its params (a deletion parks
+	///        them): its player, until the take that drops it, plays and renders nothing of the row's sets.
+	void drop_row_sets(const NoteRow& row) noexcept;
 	/// @brief [interaction] Each of @p source's rows' play state, for the row at the same place in this clip's row
 	///        list: a clone starts where its source stands, read with the render held. This clip must be one the
 	///        render cannot reach yet.

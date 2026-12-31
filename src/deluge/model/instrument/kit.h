@@ -282,6 +282,10 @@ public:
 	///        (ArpeggiatorForKit::rederive), reading the rows' own drums, as the render does. Every use of the
 	///        arpeggiator (a note-on or note-off, the render's and the tick's step) does this first.
 	void rederive_arp();
+	/// @brief [interaction] @p clip's rows changed (a row deleted, or its drum changed): where it is the active clip,
+	///        its held arp notes are derived again from the rows, the render held off, so a note whose row went ends
+	///        (the render, which plays the rows as published, cannot tell a row gone from one it has yet to take).
+	void rederive_arp_after_rows(const InstrumentClip& clip);
 
 	/// @return The code the kit arpeggiator plays @p drum's row by: on the render, playing the active clip's rows as
 	///         published, the row's slot in the clip's player; else its place in the clip's row list. -1: the active

@@ -196,6 +196,10 @@ private:
 	RowPublishing* older_live_{nullptr};
 	/// The batches handed over so far (RowBatch::serial).
 	uint32_t published_{0};
+	/// [render writes] The serial of the batch whose take ended last: a retired set or box goes once its batch's take
+	/// has ended, not only begun (a take reads the tables and boxes the batch displaces, a dropped row's note ending on
+	/// its drum).
+	std::atomic<uint32_t> taken_serial_{0};
 	/// @return The clips whose newest table (@p staged's, else the played one) differs from their records; clips
 	///         still marked are skipped.
 	[[nodiscard]] int32_t stale_clips(::Song& song, const RowBatch* staged) const;

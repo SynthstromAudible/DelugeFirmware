@@ -414,11 +414,13 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row_stack = bridge::row_stack_at(memory, ctx.song, {.clip = clip_, .row = id_});
 	clip->player().stop_row(*row_stack, row);
+	clip->player().drop_row_sets(row); // the render plays nothing of the sets parked now, until its take drops the row
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
 	// The held row takes its notes back, and the record comes out of the pool holding none: nothing is copied
 	std::optional<project::DocNoteRow> record = clip->unbindNoteRowStructure(*held);
 	clip->noteRows.deleteNoteRowAtIndex(*index);
+	kit.rederive_arp_after_rows(*clip); // a held note of the row's ends
 	if (colour_offset_) {
 		clip->setColourOffset(*colour_offset_);
 	}
@@ -456,6 +458,7 @@ std::expected<Inverse, Error> SetNoteRowKitRow::apply(Context& ctx) {
 	if (const Error error = writes::set_note_row_kit_row(ctx, *clip, id_, kit_row_); error != Error::NONE) {
 		return std::unexpected(error);
 	}
+	static_cast<::Kit&>(*clip->output).rederive_arp_after_rows(*clip); // a held note of the row's old drum ends
 	return inverse;
 }
 

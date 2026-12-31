@@ -2289,11 +2289,15 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 	{
 		const AudioExcludedSection section; // the render may be playing the row's player: its stop writes it
 		player_.stop_row(*modelStackWithNoteRow, *noteRow);
+		player_.drop_row_sets(*noteRow); // the render plays nothing of the sets parked below, until its take
+		noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	}
 
-	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
 	noteRows.deleteNoteRowAtIndex(noteRowIndex);
+	if (output != nullptr && output->type == OutputType::KIT) {
+		static_cast<Kit*>(output)->rederive_arp_after_rows(*this); // a held note of the row's ends
+	}
 }
 
 void InstrumentClip::stopAllNotesForMIDIOrCV(ModelStackWithTimelineCounter* modelStack) {
