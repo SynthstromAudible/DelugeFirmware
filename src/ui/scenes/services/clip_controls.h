@@ -15,9 +15,9 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::services {
 

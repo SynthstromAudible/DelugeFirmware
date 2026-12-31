@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
-
+export module deluge.ui.widgets.core.frame_context;
 import std.compat;
+export import deluge.ui.widgets.core.input;
+export import deluge.ui.widgets.core.repaint_gate;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief What the widgets consumed this tick, one flag per widget-owned input.
 ///
@@ -51,7 +50,9 @@ struct InputClaims {
 	///
 	/// For a shell that only asks "is there anything left for the scene".
 	/// @return True if any input flag is set.
-	bool any() const { return turn || edit0 || edit1 || horizontal || vertical || select || back; }
+	[[nodiscard]] constexpr bool any() const {
+		return turn || edit0 || edit1 || horizontal || vertical || select || back;
+	}
 
 	/// @brief Field-wise equality, so a spec can pin a whole claim set in one expectation instead
 	///        of one per flag.
@@ -236,7 +237,7 @@ struct FrameContext {
 	///          each tick starts at `tick == 0` with empty claims and does not need the call at
 	///          all, but the counters then never advance.
 	/// @param now_ms The current tick's clock, stored as `tick_ms`.
-	void begin_tick(uint32_t now_ms) {
+	constexpr void begin_tick(uint32_t now_ms) {
 		claims = InputClaims{};
 		++tick;
 		tick_ms = now_ms;
@@ -281,7 +282,7 @@ struct FrameInput {
 	/// For a widget or a spec that asks the coarse question; the accessors below each consult
 	/// their own bit.
 	/// @return True if `mask` grants every input.
-	bool focused() const { return mask.is_all(); }
+	constexpr bool focused() const { return mask.is_all(); }
 
 	/// @{
 	/// @name Navigational input
@@ -295,14 +296,14 @@ struct FrameInput {
 	///       claim on `ctx` through `set_claim` before it returns, so there is no way to read a
 	///       masked-in input through a frame without also owning it for the tick.
 	/// @return The detent count, or 0 if this frame's mask does not grant `turn`.
-	int8_t turn() const {
+	constexpr int8_t turn() const {
 		set_claim(mask.turn, &InputClaims::turn);
 		return mask.turn ? ctx.input.turn : int8_t{0};
 	}
 	/// @brief This tick's Select-encoder turns, each with the time the board decoded it (`InputSnapshot::turns`).
 	/// @note Claims as `turn()` does.
 	/// @return The turns, or none if this frame's mask does not grant `turn`.
-	std::span<const TimedTurn> turns() const {
+	constexpr std::span<const TimedTurn> turns() const {
 		set_claim(mask.turn, &InputClaims::turn);
 		return mask.turn ? ctx.input.turns : std::span<const TimedTurn>{};
 	}
@@ -313,7 +314,7 @@ struct FrameInput {
 	///       `InputMask::edit`, but each has its own claim flag (`edit0`/`edit1`).
 	/// @param i Which gold knob: 0 (coarse) or 1 (fine).
 	/// @return The detent count, or 0 if masked off or \p i is out of range.
-	int8_t edit(int i) const {
+	constexpr int8_t edit(int i) const {
 		if (i == 0) {
 			set_claim(mask.edit, &InputClaims::edit0);
 		}
@@ -324,27 +325,27 @@ struct FrameInput {
 	}
 	/// @brief This tick's horizontal-nudge detent count.
 	/// @return The detent count, or 0 if this frame's mask does not grant `horizontal`.
-	int8_t horizontal() const {
+	constexpr int8_t horizontal() const {
 		set_claim(mask.horizontal, &InputClaims::horizontal);
 		return mask.horizontal ? ctx.input.horizontal : int8_t{0};
 	}
 	/// @brief This tick's vertical-nudge detent count.
 	/// @return The detent count, or 0 if this frame's mask does not grant `vertical`.
-	int8_t vertical() const {
+	constexpr int8_t vertical() const {
 		set_claim(mask.vertical, &InputClaims::vertical);
 		return mask.vertical ? ctx.input.vertical : int8_t{0};
 	}
 	/// @brief Did the Select button go down this tick?
 	/// @return True only on the tick the press edge arrived, and only if this frame's mask grants
 	///         `select`.
-	bool select_pressed() const {
+	constexpr bool select_pressed() const {
 		set_claim(mask.select, &InputClaims::select);
 		return mask.select && ctx.input.select_pressed;
 	}
 	/// @brief Did the Back button go down this tick?
 	/// @return True only on the tick the press edge arrived, and only if this frame's mask grants
 	///         `back`.
-	bool back_pressed() const {
+	constexpr bool back_pressed() const {
 		set_claim(mask.back, &InputClaims::back);
 		return mask.back && ctx.input.back_pressed;
 	}
@@ -358,21 +359,21 @@ struct FrameInput {
 	/// @note Not masked: an unfocused region still animates, still times its gestures, and still
 	///       arms the gate with a real deadline.
 	/// @return The current tick's clock, in milliseconds.
-	uint32_t now_ms() const { return ctx.input.now_ms; }
+	constexpr uint32_t now_ms() const { return ctx.input.now_ms; }
 	/// @brief The clock an encoder's acceleration is timed on (`UiContext::acceleration_clock_ms`).
 	/// @note Not masked, as `now_ms()`.
 	/// @return Its reading this tick, in milliseconds.
-	uint32_t acceleration_clock_ms() const { return ctx.input.acceleration_clock_ms; }
+	constexpr uint32_t acceleration_clock_ms() const { return ctx.input.acceleration_clock_ms; }
 	/// @brief The shift level.
 	///
 	/// @note Not masked: it modifies another gesture rather than being one, and focus arbitrates
 	///       the gesture.
 	/// @return True while shift is held.
-	bool shift() const { return !covered && ctx.input.shift; }
+	constexpr bool shift() const { return !covered && ctx.input.shift; }
 	/// @brief Is the Select button down?
 	/// @note Not masked, for the same reason as `shift`.
 	/// @return True while Select is held.
-	bool select_held() const { return !covered && ctx.input.select_held; }
+	constexpr bool select_held() const { return !covered && ctx.input.select_held; }
 	/// @}
 
 	/// @{
@@ -386,10 +387,10 @@ struct FrameInput {
 	/// consume it does not own it.
 
 	/// @brief Record ownership of the turn without reading it.
-	void claim_turn() const { set_claim(mask.turn, &InputClaims::turn); }
+	constexpr void claim_turn() const { set_claim(mask.turn, &InputClaims::turn); }
 	/// @brief Record ownership of gold knob \p i without reading it.
 	/// @param i Which gold knob: 0 (coarse) or 1 (fine); any other value claims nothing.
-	void claim_edit(int i) const {
+	constexpr void claim_edit(int i) const {
 		if (i == 0) {
 			set_claim(mask.edit, &InputClaims::edit0);
 		}
@@ -398,13 +399,13 @@ struct FrameInput {
 		}
 	}
 	/// @brief Record ownership of horizontal without reading it.
-	void claim_horizontal() const { set_claim(mask.horizontal, &InputClaims::horizontal); }
+	constexpr void claim_horizontal() const { set_claim(mask.horizontal, &InputClaims::horizontal); }
 	/// @brief Record ownership of vertical without reading it.
-	void claim_vertical() const { set_claim(mask.vertical, &InputClaims::vertical); }
+	constexpr void claim_vertical() const { set_claim(mask.vertical, &InputClaims::vertical); }
 	/// @brief Record ownership of select without reading it.
-	void claim_select() const { set_claim(mask.select, &InputClaims::select); }
+	constexpr void claim_select() const { set_claim(mask.select, &InputClaims::select); }
 	/// @brief Record ownership of back without reading it.
-	void claim_back() const { set_claim(mask.back, &InputClaims::back); }
+	constexpr void claim_back() const { set_claim(mask.back, &InputClaims::back); }
 
 	/// @brief Set one claim flag if \p granted -- idempotently for *this* frame instance.
 	///
@@ -422,7 +423,7 @@ struct FrameInput {
 	///          private section.
 	/// @param granted Whether this frame's mask grants the input being claimed.
 	/// @param flag    Pointer to the `InputClaims` member for this input.
-	void set_claim(bool granted, bool InputClaims::* flag) const {
+	constexpr void set_claim(bool granted, bool InputClaims::* flag) const {
 		if (!granted || claimed_.*flag) {
 			return;
 		}
@@ -439,23 +440,27 @@ struct FrameInput {
 	/// @note A widget with motion schedules its next frame through this; focus does not mask it,
 	///       because an unfocused widget still has to be redrawn.
 	/// @return Reference to the shared `RepaintGate`.
-	RepaintGate& gate() const { return ctx.gate; }
+	constexpr RepaintGate& gate() const { return ctx.gate; }
 
 	/// @brief The mask a child asking for \p m may have: the intersection with this frame's own.
 	///
 	/// @note The one place a child mask is built, so narrowing-only holds by construction.
 	/// @param m The mask requested by the child.
 	/// @return The narrower of this frame's mask and \p m.
-	InputMask child_mask(InputMask m) const { return mask & m; }
+	constexpr InputMask child_mask(InputMask m) const { return mask & m; }
 	/// @brief The `bool` spelling of child_mask(InputMask): `true` is "inherit everything I have",
 	///        `false` is "draw only".
 	/// @param granted Whether to grant everything this frame has, or nothing.
 	/// @return `mask` unchanged if \p granted, else `InputMask::none()` intersected with `mask`.
-	InputMask child_mask(bool granted) const { return mask & (granted ? InputMask::all() : InputMask::none()); }
+	constexpr InputMask child_mask(bool granted) const {
+		return mask & (granted ? InputMask::all() : InputMask::none());
+	}
 	/// @brief The input a child region asking for \p m has: `child_mask(m)`, and this frame's `covered`.
 	/// @param m The mask requested by the child.
 	/// @return The child's `FrameInput`.
-	FrameInput child_input(InputMask m) const { return FrameInput{ctx, child_mask(m), {}, covered}; }
+	[[nodiscard]] constexpr FrameInput child_input(InputMask m) const {
+		return FrameInput{.ctx = ctx, .mask = child_mask(m), .claimed_ = {}, .covered = covered};
+	}
 };
 
 } // namespace deluge::ui::widgets::core

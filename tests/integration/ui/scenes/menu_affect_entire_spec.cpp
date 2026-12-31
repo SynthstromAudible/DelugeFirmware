@@ -23,7 +23,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "support/song_fixture.h"
 
@@ -34,6 +33,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

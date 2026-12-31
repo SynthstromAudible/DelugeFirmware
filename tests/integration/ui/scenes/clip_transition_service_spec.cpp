@@ -14,8 +14,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
 
 #include <cstdint>
@@ -23,6 +21,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 namespace bind = deluge::ui::scenes::bind;
 namespace shell = deluge::ui::shell;

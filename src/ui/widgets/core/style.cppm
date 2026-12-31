@@ -1,10 +1,9 @@
-#pragma once
-#include "ui/widgets/core/metrics.h"
+export module deluge.ui.widgets.core.style;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
+export import deluge.ui.widgets.core.metrics;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief Mirrors legacy `MenuHighlighting` (`definitions_cxx.hpp`): the focused-column/row
 ///        highlight a board profile draws, read from `FlashStorage::accessibilityMenuHighlighting`
@@ -27,7 +26,7 @@ enum class Highlighting : uint8_t { FullInversion, PartialInversion, NoInversion
 ///
 /// Every field is read by at least one widget, so a board profile cannot fill in a number that
 /// quietly does nothing. Where a field's value coincides with a legacy metric from
-/// `core/metrics.h`, the widget that reads it carries a `static_assert` tying the two together,
+/// `core/metrics.cppm`, the widget that reads it carries a `static_assert` tying the two together,
 /// so a profile edit that would move pixels fails to compile rather than failing a golden.
 ///
 /// A profile is really a `(Style, Geometry)` *pair*: the geometry decides how many rows exist and
@@ -54,7 +53,7 @@ struct Style {
 	/// The `list`/`menu_rect` base row, `MenuItem::drawItemsForOled`'s
 	/// `(OLED_MAIN_HEIGHT_PIXELS == 64) ? 15 : 14` (`origin/main:src/deluge/gui/menu_item/menu_item.cpp`) as a profile
 	/// value. Deliberately *not* `kHorizontalMenuBaseY`, which `columns` uses and which is 14 on every panel -- see the
-	/// note on that constant in `core/metrics.h`.
+	/// note on that constant in `core/metrics.cppm`.
 	int32_t menu_base_y;
 	bool rounded;
 	Highlighting highlighting;

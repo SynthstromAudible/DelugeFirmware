@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.response;
 
 /// @file
 /// @brief The sample browser's favourites row, and the bank row beneath it, with the current ones flashing.

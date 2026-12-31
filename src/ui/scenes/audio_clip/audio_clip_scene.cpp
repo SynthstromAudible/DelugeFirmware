@@ -51,8 +51,6 @@
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
@@ -79,6 +77,8 @@ import deluge.base.numeric.bits;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::audio_clip {
 

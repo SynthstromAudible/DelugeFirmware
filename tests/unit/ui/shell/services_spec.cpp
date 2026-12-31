@@ -16,11 +16,10 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 using namespace deluge::ui::shell;
 
 namespace {

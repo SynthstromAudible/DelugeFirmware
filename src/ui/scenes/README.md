@@ -221,7 +221,7 @@ per-`Submenu` `current_item_` does (`origin/main:src/deluge/gui/menu_item/submen
 `reset_process_state()` forgets them, as a boot does.
 
 **Where things happen.** The toolkit's rule is that a widget draws and consumes its input in the same
-call (`ui/widgets/core/frame_context.h`, rule 2: *reading is claiming*), so `render_oled` is where input is
+call (`ui/widgets/core/frame_context.cppm`, rule 2: *reading is claiming*), so `render_oled` is where input is
 observed, and it may not touch the model. `after_render()` turns a widget's `Response` into
 navigation or a write; `handle()` gets what no widget can claim — a pad (positional, never masked)
 and a button nothing owned. `owns(event)` tells the shell, before the render, which widget-owned

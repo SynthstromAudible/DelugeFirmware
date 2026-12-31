@@ -73,8 +73,6 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 #include "util/menu_entry.h"
 
 #include "support/host_flash.h"
@@ -113,6 +111,8 @@
 
 import deluge.midi.device_id;
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
@@ -1728,7 +1728,7 @@ describe tables_3_pixels("scenes::menu settings and other roots tables: pixels",
 	//
 	// The rows land on legacy's literal *canvas* rows 20 / 29 / 38 on both panels, which the port
 	// reaches through two corrections rather than one literal (`nodes/midi_command.cpp`'s
-	// `command_row0_y`, and `ui/widgets/core/metrics.h`): the frame origin already carries the panel's own
+	// `command_row0_y`, and `ui/widgets/core/metrics.cppm`): the frame origin already carries the panel's own
 	// `visible_top`, which is 5 on the 48-row board and **0** on the 64-row one -- hence
 	// `kMidiCommandRowY48` = 15 and `kMidiCommandRowY64` = 20, a pair, not a constant -- drawn in
 	// `FontId::Apple7`, the Apple face in legacy's own 7-row line. A single 48-row-derived

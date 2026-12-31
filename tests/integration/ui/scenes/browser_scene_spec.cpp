@@ -66,8 +66,6 @@
 #include "ui/views/oled/browser.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
@@ -146,6 +144,8 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.l10n;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 
 using deluge::ui::gfx::Color;
 

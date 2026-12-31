@@ -21,8 +21,6 @@
 #include "project/param_address.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h" // CustomItem::owned_input
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"           // CustomItem::source_blink
 #include "ui/widgets/oled/column_drawings.h" // DrawColumn
 #include "ui/widgets/oled/columns.h"         // ArtColumn
@@ -37,10 +35,9 @@ import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
-
-namespace deluge::ui::widgets::core {
-class LedFrame;
-} // namespace deluge::ui::widgets::core
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::widgets::oled {
 struct OledFrame;

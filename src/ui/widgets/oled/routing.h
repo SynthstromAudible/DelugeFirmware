@@ -16,17 +16,17 @@
 ///       offset from the left edge, and a frame's origin already carries `visible_top` -- so the
 ///       `n`s are what survive and both widgets are geometry-independent. There is no 48/64
 ///       constant pair here and there must not be one: a caller wanting legacy's absolute canvas
-///       row passes a rect derived from `ui/widgets/core/metrics.h`, as `src/ui/scenes/menu/nodes/midi_command.cpp`
+///       row passes a rect derived from `ui/widgets/core/metrics.cppm`, as `src/ui/scenes/menu/nodes/midi_command.cpp`
 ///       does.
 
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::widgets::oled {
 

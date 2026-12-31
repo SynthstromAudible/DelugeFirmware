@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
 
 /// @file
 /// @brief The menu's MIDI command page: which device, channel or MPE zone and message a global command is learned to.

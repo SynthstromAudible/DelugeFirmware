@@ -1,5 +1,4 @@
 #include "ui/views/oled/engines.h"
-#include "ui/widgets/core/peaks.h"
 #include "ui/widgets/oled/fields.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/graphs.h"
@@ -17,6 +16,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.peaks;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

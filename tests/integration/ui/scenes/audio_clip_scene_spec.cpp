@@ -70,7 +70,6 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/scroll_transition.h"
 #include "ui/widgets/grid/zoom_transition.h"
 #include "util/menu_entry.h"
@@ -92,6 +91,7 @@
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.project.transaction;
+import deluge.ui.widgets.core.input;
 
 using deluge::ui::gfx::Color;
 

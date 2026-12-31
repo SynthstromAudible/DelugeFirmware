@@ -60,7 +60,6 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/views/waveform/peaks.h"
-#include "ui/widgets/core/input.h"
 
 #include <array>
 #include <bitset>
@@ -83,6 +82,7 @@ import deluge.midi.device_id;
 import deluge.music.core;
 import deluge.instruments.classic.state;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::bind::test {
 

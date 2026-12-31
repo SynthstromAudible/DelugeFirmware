@@ -1,7 +1,5 @@
 #include "ui/views/oled/browser.h"
 
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/misc.h"
 #include "ui/widgets/oled/scroll_text.h"
@@ -12,6 +10,8 @@ import std.compat;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::views::oled {
 

@@ -14,16 +14,16 @@
 #include "ui/shell/screensaver.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.containers.fixed_vector;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::shell {
 
@@ -132,7 +132,7 @@ const char* scene_kind_name(SceneKind k);
 /// # What a scene may read, and where
 ///
 /// **A scene reads any one input in at most one render pass per tick.** Reading through a frame
-/// *is* claiming it (`ui/widgets/core/frame_context.h`, rule 2), and a scene drawn on two surfaces builds
+/// *is* claiming it (`ui/widgets/core/frame_context.cppm`, rule 2), and a scene drawn on two surfaces builds
 /// two independent `FrameInput`s in the same tick -- so reading `f.turn()` in both `render_oled`
 /// and `render_grid` claims the same detent twice and trips `InputClaims::double_claim`. A scene
 /// that wants one input to affect both surfaces reads it in the pass that owns it and lets the

@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.core.peaks;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief One column's vertical extent, in 8.24 fixed point, as a waveform widget draws it.
 ///

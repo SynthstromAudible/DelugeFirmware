@@ -22,9 +22,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
@@ -35,6 +32,9 @@
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::scenes::pattern_load {
 

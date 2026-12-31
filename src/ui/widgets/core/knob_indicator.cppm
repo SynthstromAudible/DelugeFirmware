@@ -1,14 +1,13 @@
-#pragma once
-
+module;
 /// @file
 /// @brief The gold knobs' 4-LED indicator column: one knob position in, four segment brightnesses
 ///        out.
 
-#include "ui/widgets/core/led_frame.h"
-
+export module deluge.ui.widgets.core.knob_indicator;
 import std.compat;
+export import deluge.ui.widgets.core.led_frame;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief Turn one knob's level into the four segment brightnesses its indicator column shows.
 ///
@@ -40,12 +39,12 @@ KnobIndicator knob_indicator_levels(uint8_t level, bool bipolar);
 /// `blinkKnobIndicator` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`) sets `levelIndicatorBlinksLeft = 26` and
 /// `blinkKnobIndicatorLevelTimeout` re-arms a 20 ms timer until the counter runs out,
 /// so the blink lasts 26 half-periods of 20 ms.
-constexpr uint32_t kKnobIndicatorBlinkHalfMs = 20;
+inline constexpr uint32_t kKnobIndicatorBlinkHalfMs = 20;
 /// @brief The number of half-periods `blinkKnobIndicator` runs for
 /// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
-constexpr uint32_t kKnobIndicatorBlinkHalves = 26;
+inline constexpr uint32_t kKnobIndicatorBlinkHalves = 26;
 /// @brief Total blink duration, `kKnobIndicatorBlinkHalves * kKnobIndicatorBlinkHalfMs`.
-constexpr uint32_t kKnobIndicatorBlinkMs = kKnobIndicatorBlinkHalves * kKnobIndicatorBlinkHalfMs;
+inline constexpr uint32_t kKnobIndicatorBlinkMs = kKnobIndicatorBlinkHalves * kKnobIndicatorBlinkHalfMs;
 
 /// @brief One frame of `blinkKnobIndicator`'s flash, as a pure function of elapsed time.
 ///

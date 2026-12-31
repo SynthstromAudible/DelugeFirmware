@@ -79,7 +79,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
@@ -87,6 +86,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::site::literals;
 

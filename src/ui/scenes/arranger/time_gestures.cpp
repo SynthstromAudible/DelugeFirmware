@@ -26,7 +26,6 @@
 #include "ui/views/grid/arrangement.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
@@ -39,6 +38,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.numeric.divide;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::scenes::arranger {
 

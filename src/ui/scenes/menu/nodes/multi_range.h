@@ -59,8 +59,6 @@
 #include "ui/scenes/menu/nodes/sound_osc.h" // the ten `range_specific` nodes this page chains to
 
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/value_steps.h"
 
@@ -68,6 +66,8 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

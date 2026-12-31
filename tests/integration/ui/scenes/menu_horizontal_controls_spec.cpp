@@ -74,7 +74,6 @@
 #include "plugin/types/arp_rhythm.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
-#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/meters.h"
@@ -120,6 +119,7 @@ import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n;
 import deluge.instruments.classic.patch;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

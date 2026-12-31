@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.core.state;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 // POD state the scene owns and passes by reference.
 /// State a scrolling list widget owns.
@@ -60,16 +60,16 @@ struct Blink {
 
 	/// @brief Has a cursor-style blinker armed this blink yet? A reset blink has not.
 	/// @return `started`.
-	bool armed() const { return started; }
+	[[nodiscard]] constexpr bool armed() const { return started; }
 	/// @brief Restart the phase lit at @p now_ms, for one `period_ms`.
 	/// @param now_ms The clock now.
-	void restart_lit(uint32_t now_ms) {
+	constexpr void restart_lit(uint32_t now_ms) {
 		started = true;
 		until_ms = now_ms - period_ms;
 	}
 	/// @brief Restart the phase dark at @p now_ms, for one `period_ms`.
 	/// @param now_ms The clock now.
-	void restart_dark(uint32_t now_ms) {
+	constexpr void restart_dark(uint32_t now_ms) {
 		started = true;
 		until_ms = now_ms;
 	}

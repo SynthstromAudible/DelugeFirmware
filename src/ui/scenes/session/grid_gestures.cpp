@@ -15,12 +15,12 @@ import std.compat;
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/grid_cell.h"
 #include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "base/notify/notice_queue.h"
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::session {
 

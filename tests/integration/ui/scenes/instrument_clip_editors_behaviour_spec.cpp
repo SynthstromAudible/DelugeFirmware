@@ -21,7 +21,6 @@
 
 #include "support/instrument_clip_rig.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -32,6 +31,7 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace ib = deluge::ui::test::ic_behaviour;
 namespace ic = deluge::ui::test::instrument_clip;

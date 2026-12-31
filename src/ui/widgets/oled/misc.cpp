@@ -1,6 +1,5 @@
 #include "ui/widgets/oled/misc.h"
 
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
@@ -9,6 +8,7 @@ import std.compat;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::widgets::oled {
 

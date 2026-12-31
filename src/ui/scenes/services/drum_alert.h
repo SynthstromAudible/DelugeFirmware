@@ -7,10 +7,10 @@
 
 #include "project/drum_type.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::scenes::services {
 

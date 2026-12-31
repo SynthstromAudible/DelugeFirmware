@@ -25,7 +25,6 @@
 
 #include "support/fake_host_rig.h"
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/input.h"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +33,7 @@
 #include <string>
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::spec {
 

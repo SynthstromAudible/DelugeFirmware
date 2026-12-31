@@ -45,10 +45,10 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
-#include "ui/widgets/core/input.h"
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::automation {
 

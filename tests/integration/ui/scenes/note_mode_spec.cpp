@@ -32,7 +32,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include "support/global_guest_menu.h"
 #include "support/root_input.h"
@@ -47,6 +46,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 // `origin/main:src/deluge/gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which
 // its header does not export, declared here.

@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.core.response;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief What one widget or component has to say about the tick it was just called for.
 ///
@@ -43,7 +43,7 @@ struct Response {
 	///
 	/// On the tick of a press this is *also* set, because `GridFrame::pad` answers `held` from the
 	/// held-pad mask, which already includes the event being delivered
-	/// (`ui/widgets/core/input.h`'s `PadMask`: "down right now, this event included"). So a caller never
+	/// (`ui/widgets/core/input.cppm`'s `PadMask`: "down right now, this event included"). So a caller never
 	/// has to special-case the first tick of a hold.
 	int16_t held_index = -1;
 };

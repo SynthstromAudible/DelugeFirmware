@@ -35,6 +35,7 @@ deps = [
     "note_devices_arp",
     "host_midi",
     "serialization",
+    "widgets_core",
 ]
 
 # What Cargo links the simulator with.

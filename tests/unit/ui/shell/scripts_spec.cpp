@@ -3,8 +3,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
@@ -31,6 +29,8 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;
@@ -124,7 +124,7 @@ public:
 			return r;
 		case UiEvent::Kind::Pad:
 			// Read in `handle()`, never through a frame: reading an input while rendering claims it
-			// (`ui/widgets/core/frame_context.h` rule 2), and this scene draws on both surfaces in a tick,
+			// (`ui/widgets/core/frame_context.cppm` rule 2), and this scene draws on both surfaces in a tick,
 			// so a frame read would claim the same press twice. No `Repaint` needed -- an ordinary
 			// pad event is routed by `pump_input` *before* the frame is built, so this tick's grid
 			// already shows the change.

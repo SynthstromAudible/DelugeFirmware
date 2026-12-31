@@ -1,6 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 
@@ -13,6 +11,8 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.state;
 
 using deluge::ui::gfx::Color;
 

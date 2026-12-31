@@ -10,9 +10,9 @@
 #include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::menu {
 

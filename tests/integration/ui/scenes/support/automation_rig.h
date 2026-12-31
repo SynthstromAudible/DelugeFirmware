@@ -38,7 +38,6 @@
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include "board_config.h"
 #include "model/action/action.h"
@@ -93,6 +92,7 @@
 #include <vector>
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::test::automation {
 

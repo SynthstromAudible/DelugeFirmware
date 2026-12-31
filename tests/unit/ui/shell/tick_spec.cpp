@@ -10,9 +10,6 @@
 #include "ui/shell/shell.h"
 
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
@@ -32,6 +29,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

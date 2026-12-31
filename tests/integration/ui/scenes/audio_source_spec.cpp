@@ -45,7 +45,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/style.h"
 
 #include <array>
 #include <cstddef>
@@ -68,6 +67,7 @@
 
 import deluge.ui.l10n.id;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.style;
 
 /// `defaultAudioOutputInputChannel`, defined in `model/song/song.cpp`. Both sides write it
 /// (`AudioInputSelector::selectEncoderAction`), so an example that drives either half has to put it back.

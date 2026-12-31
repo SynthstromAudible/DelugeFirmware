@@ -54,7 +54,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/style.h"
 
 #include "support/plugin_param.h"
 
@@ -69,6 +68,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kParamPopupSceneKind;

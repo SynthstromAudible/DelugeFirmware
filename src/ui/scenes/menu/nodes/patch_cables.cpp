@@ -46,8 +46,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_cables.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
@@ -67,6 +65,8 @@ import deluge.base.text.number_format;
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

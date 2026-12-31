@@ -31,8 +31,6 @@
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/mode_column.h"
@@ -41,6 +39,8 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::project {
 class Song;

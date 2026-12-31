@@ -29,7 +29,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
@@ -37,6 +36,7 @@
 
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

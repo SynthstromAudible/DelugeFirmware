@@ -1,7 +1,7 @@
 [specs.ui_widgets_specs]
 only = ["native", "mac"]
 sources = ["**/*_spec.cpp"]
-deps = ["app_for_specs", "midi", "gfx_grid", "gfx_oled"]
+deps = ["app_for_specs", "midi", "gfx_grid", "gfx_oled", "widgets_core"]
 
 [executable.StarfieldPreview]
 only = ["native", "mac"]

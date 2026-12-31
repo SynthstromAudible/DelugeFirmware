@@ -83,7 +83,6 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "base/error.h"
@@ -107,6 +106,7 @@
 #include <vector>
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
 
 /// @brief The input a new audio track takes, which the last input chosen sets (`model/song/song.cpp`, no header).
 extern AudioInputChannel defaultAudioOutputInputChannel;

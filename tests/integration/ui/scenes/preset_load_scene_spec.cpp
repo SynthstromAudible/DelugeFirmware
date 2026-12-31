@@ -12,7 +12,6 @@
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/notice_queue.h"
@@ -23,7 +22,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -42,6 +40,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 using deluge::ui::gfx::Color;
 

@@ -14,10 +14,9 @@
 #include <string>
 #include <vector>
 
-#include "ui/widgets/core/style.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.style;
 using namespace deluge::ui::shell;
 using deluge::base::notify::OutcomeKind;
 

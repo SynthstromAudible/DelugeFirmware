@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
 import std;
+import deluge.ui.widgets.core.response;
 
 /// @file
 /// @brief The menu's readout page: a title and one line of text, centred in the big face. The firmware version

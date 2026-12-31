@@ -1,7 +1,5 @@
-#include "ui/widgets/core/text_wrap.h"
-
+module deluge.ui.widgets.core.text_wrap;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 
 namespace deluge::ui::widgets::core {

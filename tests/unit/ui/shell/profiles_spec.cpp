@@ -1,7 +1,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/profiles/test_board.h"
-#include "ui/widgets/core/input.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +8,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 using namespace deluge::ui::shell;
 using namespace deluge::ui;
 

@@ -1,5 +1,4 @@
 #include "ui/views/oled/browser.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 #include "unit/ui/views/oled/support/fixtures.h" // IWYU pragma: keep — declares namespace deluge::ui::views::oled::test, which a using-directive names
@@ -19,6 +18,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.state;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

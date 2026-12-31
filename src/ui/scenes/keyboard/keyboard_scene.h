@@ -27,13 +27,13 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_keyboard.h"
 #include "ui/views/grid/playhead.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::project {
 class Song;

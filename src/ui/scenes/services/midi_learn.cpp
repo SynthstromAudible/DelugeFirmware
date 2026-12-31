@@ -31,10 +31,10 @@
 #include "ui/scenes/services/view_state.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::services {
 

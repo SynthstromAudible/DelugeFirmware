@@ -71,7 +71,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/param_id_printer.h"
-#include "ui/widgets/core/style.h"
 
 #include "support/matchers/address_of.h"
 
@@ -93,6 +92,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

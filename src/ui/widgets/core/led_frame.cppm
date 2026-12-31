@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.core.led_frame;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 // LED declarations (surface-agnostic data; composed by the shell).
 /// Defined by the board profile.
@@ -78,7 +78,7 @@ public:
 	/// @param r Indicator to set.
 	/// @param k Levels to store.
 	/// @return false when @p r is out of range and the indicator was not stored.
-	[[nodiscard]] bool indicator(IndicatorId r, KnobIndicator k) {
+	[[nodiscard]] constexpr bool indicator(IndicatorId r, KnobIndicator k) {
 		// IndicatorId has a fixed underlying type, so an out-of-range value (IndicatorId{2}) is
 		// constructible; guard rather than index indicators_/has_indicator_ unchecked (same house style as
 		// ui::gfx::grid::PadGrid::set's in_range guard for caller-supplied coordinates).
@@ -91,24 +91,24 @@ public:
 	}
 	/// @brief All LED declarations made so far this frame.
 	/// @return A view over the (id, state) pairs declared via set().
-	std::span<const std::pair<LedId, LedState>> entries() const { return {entries_, count_}; }
+	[[nodiscard]] constexpr std::span<const std::pair<LedId, LedState>> entries() const { return {entries_, count_}; }
 	/// @brief Indicator @p r's declared levels.
 	/// @param r Indicator to look up.
 	/// @return Pointer to the stored levels, or nullptr if @p r is out of range or was not
 	///         declared this frame.
-	const KnobIndicator* indicator_or_null(IndicatorId r) const {
+	[[nodiscard]] constexpr const KnobIndicator* indicator_or_null(IndicatorId r) const {
 		return indicator_in_range(r) && has_indicator_[std::to_underlying(r)] ? &indicators_[std::to_underlying(r)]
 		                                                                      : nullptr;
 	}
 	/// @brief Start a frame for the tick at @p now_ms: empty, with no restarts asked for.
 	/// @param now_ms The tick's clock, which `now_ms()` reports to the declarers.
-	void begin(uint32_t now_ms) {
+	constexpr void begin(uint32_t now_ms) {
 		clear();
 		now_ms_ = now_ms;
 	}
 	/// @brief The tick's clock.
 	/// @return What `begin` was given.
-	uint32_t now_ms() const { return now_ms_; }
+	[[nodiscard]] constexpr uint32_t now_ms() const { return now_ms_; }
 	/// @brief Restart @p rate's shared phase, as
 	///        `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) does wherever it is
 	/// called.
@@ -116,21 +116,23 @@ public:
 	/// @param initially_on Whether the blink starts lit (`blinkLed`'s `initialState`).
 	/// @param at_ms        When the restart was asked for, on the shell's clock, if before this tick (a `blinkLed`
 	///                     between ticks); none for this tick's clock.
-	void restart(BlinkRate rate, bool initially_on = true, std::optional<uint32_t> at_ms = std::nullopt) {
+	constexpr void restart(BlinkRate rate, bool initially_on = true, std::optional<uint32_t> at_ms = std::nullopt) {
 		restarts_[std::to_underlying(rate)] = initially_on;
 		restart_at_[std::to_underlying(rate)] = at_ms;
 	}
 	/// @brief The restart asked for @p rate this frame, if any.
 	/// @param rate The phase.
 	/// @return Its `initially_on`, or nothing.
-	std::optional<bool> restart_requested(BlinkRate rate) const { return restarts_[std::to_underlying(rate)]; }
+	[[nodiscard]] constexpr std::optional<bool> restart_requested(BlinkRate rate) const {
+		return restarts_[std::to_underlying(rate)];
+	}
 	/// @brief When the restart asked for @p rate this frame begins: its `at_ms`, else the tick's clock.
 	/// @param rate The phase.
-	[[nodiscard]] uint32_t restart_at(BlinkRate rate) const {
+	[[nodiscard]] constexpr uint32_t restart_at(BlinkRate rate) const {
 		return restart_at_[std::to_underlying(rate)].value_or(now_ms_);
 	}
 	/// @brief Reset the frame to empty (no LED or indicator declarations).
-	void clear() {
+	constexpr void clear() {
 		restarts_[0] = restarts_[1] = std::nullopt;
 		restart_at_.fill(std::nullopt);
 		count_ = 0;

@@ -38,5 +38,6 @@ deps = [
     "host_params",
     "note_devices_arp",
     "host_midi",
+    "widgets_core",
 ]
 private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

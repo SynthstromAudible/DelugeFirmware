@@ -30,10 +30,10 @@
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

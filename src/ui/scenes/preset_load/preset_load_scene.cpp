@@ -14,10 +14,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/browser.h"
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
@@ -29,6 +25,10 @@ import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::scenes::preset_load {
 

@@ -46,8 +46,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_id_printer.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <array>
@@ -67,6 +65,8 @@
 
 import deluge.midi.device_id;
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

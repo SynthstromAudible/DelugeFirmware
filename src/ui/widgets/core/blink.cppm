@@ -1,9 +1,8 @@
-#pragma once
-#include "ui/widgets/core/state.h"
-
+export module deluge.ui.widgets.core.blink;
 import std.compat;
+export import deluge.ui.widgets.core.state;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief Is a free-running blink lit at @p now_ms?
 ///

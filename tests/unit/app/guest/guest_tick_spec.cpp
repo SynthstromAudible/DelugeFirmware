@@ -8,7 +8,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -16,6 +15,7 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.led_frame;
 
 using namespace guest_rig;
 

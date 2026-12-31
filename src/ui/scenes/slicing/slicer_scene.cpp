@@ -18,7 +18,6 @@
 #include "ui/views/grid/waveform.h"
 #include "ui/views/oled/slicer_count.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
@@ -30,6 +29,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::slicing {
 

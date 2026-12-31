@@ -1,6 +1,5 @@
 #include "ui/views/grid/keyboard.h"
 
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 
@@ -8,6 +7,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::views::grid {
 

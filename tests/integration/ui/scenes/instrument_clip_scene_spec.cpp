@@ -22,7 +22,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/note_edit_fakes.h"
@@ -57,6 +56,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.l10n;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
 
 using deluge::ui::gfx::Color;
 

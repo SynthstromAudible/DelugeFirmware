@@ -48,7 +48,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -67,7 +66,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/project_address_printer.h"
-#include "ui/widgets/core/style.h"
 
 #include <charconv>
 #include <cstdint>
@@ -91,6 +89,8 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.dsp.fixed.sample_format;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at

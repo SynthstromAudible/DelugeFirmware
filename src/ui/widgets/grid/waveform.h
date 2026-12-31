@@ -1,10 +1,10 @@
 #pragma once
-#include "ui/widgets/core/peaks.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.peaks;
 
 namespace deluge::ui::widgets::grid {
 

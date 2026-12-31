@@ -31,7 +31,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
@@ -40,6 +39,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

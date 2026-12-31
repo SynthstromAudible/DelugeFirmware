@@ -2,12 +2,12 @@
 // Hand-written engine data for the engine view specs: the shapes an engine's drawing function would hand a view,
 // computed here so the views are tested without any engine. Each mirrors a sketch on the canvas's engine boards.
 
-#include "ui/widgets/core/peaks.h"
 #include "ui/widgets/oled/fields.h"
 
 #include <cmath>
 #include <cstdint>
 #include <vector>
+import deluge.ui.widgets.core.peaks;
 
 namespace deluge::ui::views::oled::test {
 

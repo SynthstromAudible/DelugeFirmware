@@ -1,8 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
-#include "ui/widgets/core/text_wrap.h"
 #include "ui/widgets/oled/popup.h"
 
 #include <algorithm>
@@ -17,6 +13,10 @@
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
+import deluge.ui.widgets.core.text_wrap;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

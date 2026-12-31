@@ -110,9 +110,6 @@
 #include "fakes.h"
 #include "ports/song_actions.h"
 #include "support/menu_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 
 #include "app/pad_timing.h"
 
@@ -122,6 +119,9 @@
 import deluge.dsp.fixed.sample_format;
 import deluge.ui.gfx.color;
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 

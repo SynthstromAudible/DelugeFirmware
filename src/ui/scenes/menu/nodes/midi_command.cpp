@@ -40,12 +40,12 @@
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

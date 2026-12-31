@@ -40,11 +40,11 @@
 #include "ui/views/oled/menu_midi.h"
 
 #include "project/device_settings.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
 
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -27,7 +27,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
@@ -40,6 +39,7 @@ import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.oled.icons;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

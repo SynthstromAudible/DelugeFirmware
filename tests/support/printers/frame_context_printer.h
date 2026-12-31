@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "ui/widgets/core/frame_context.h"
-
 #include <format>
 #include <ostream>
+import deluge.ui.widgets.core.frame_context;
 
 /// @file
 /// @brief Prints an input mask and an input claim set in a failed CppSpec comparison, alone or as container elements.

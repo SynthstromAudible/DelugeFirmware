@@ -30,10 +30,10 @@
 #include "support/session_song.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ss = deluge::ui::test::session;

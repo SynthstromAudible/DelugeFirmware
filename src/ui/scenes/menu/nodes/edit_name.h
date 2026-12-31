@@ -23,9 +23,9 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/response.h"
 
 import std.compat;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

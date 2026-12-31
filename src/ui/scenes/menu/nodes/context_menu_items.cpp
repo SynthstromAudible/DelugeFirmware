@@ -27,9 +27,9 @@
 #include "ui/scenes/context_menu/context_menu_scene.h" // on_focus opens this
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 import std.compat;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

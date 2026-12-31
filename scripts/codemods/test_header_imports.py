@@ -83,6 +83,14 @@ class RewriteTest(unittest.TestCase):
         )
         self.assertEqual(refused, [])
 
+    def test_a_global_fragment_left_empty_goes(self) -> None:
+        text = 'module;\n#include "ui/widgets/oled/text.h"\n\nmodule deluge.ui.widgets.oled.list;\nimport std.compat;\n'
+        out, _ = header_imports.rewrite(text, resolve)
+        self.assertEqual(
+            out,
+            "module deluge.ui.widgets.oled.list;\nimport std.compat;\nimport deluge.ui.widgets.oled.text;\n",
+        )
+
     def test_a_module_unit_with_nothing_converted_is_unchanged(self) -> None:
         text = 'module;\n#include "libdeluge/board.h"\nexport module deluge.ui.shell.leds;\nimport std.compat;\n'
         out, refused = header_imports.rewrite(text, resolve)

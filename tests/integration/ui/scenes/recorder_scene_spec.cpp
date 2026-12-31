@@ -67,7 +67,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/threshold_meter.h"
@@ -77,7 +76,6 @@
 #include "ui/shell/leds.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "base/notify/dirty_set.h"
 #include "integration/scenarios/slot_coherence.h"
@@ -142,6 +140,8 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

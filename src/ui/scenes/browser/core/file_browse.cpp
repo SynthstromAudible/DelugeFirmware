@@ -3,7 +3,6 @@
 #include "base/notify/notice_queue.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/views/oled/browser.h"
-#include "ui/widgets/core/style.h"
 
 import std.compat;
 import deluge.base.text.ascii;
@@ -11,6 +10,7 @@ import deluge.base.text.ascii;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::scenes::browser {
 

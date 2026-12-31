@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::widgets::grid {
 

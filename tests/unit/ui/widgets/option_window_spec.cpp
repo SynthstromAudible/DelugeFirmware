@@ -1,7 +1,4 @@
 #include "support/frames.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
@@ -18,6 +15,9 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

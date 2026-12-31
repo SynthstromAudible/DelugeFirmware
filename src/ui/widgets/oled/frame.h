@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/style.h"
 import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::widgets::oled {
 

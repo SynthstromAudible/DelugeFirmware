@@ -1,12 +1,12 @@
 #include "ui/scenes/bind/ports/engine_view.h"
 #include "ui/scenes/services/engine_pacing.h"
-#include "ui/widgets/core/repaint_gate.h"
 
 #include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.repaint_gate;
 
 using deluge::ui::scenes::bind::EngineLive;
 using deluge::ui::scenes::services::pace_engine_drawing;

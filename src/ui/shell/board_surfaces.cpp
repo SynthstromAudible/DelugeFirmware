@@ -6,13 +6,13 @@
 #include "libdeluge/signals.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
 
 #include <cstddef>
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::shell {
 
@@ -78,7 +78,7 @@ void BoardSurfaceSet::set_signal_led(uint8_t signal, bool on) {
 void BoardSurfaceSet::set_indicator(uint8_t which, const widgets::core::KnobIndicator& indicator) {
 	// `which` passes straight through: it is an `IndicatorId` value, and that enum is numbered
 	// `{Lower = 0, Upper = 1}` precisely so it matches the `whichKnob` (= mod encoder number) the
-	// boundary expects. See the ordering note on `IndicatorId` (`ui/widgets/core/led_frame.h`).
+	// boundary expects. See the ordering note on `IndicatorId` (`ui/widgets/core/led_frame.cppm`).
 	deluge_control_set_indicator(which, indicator.levels, 4);
 }
 

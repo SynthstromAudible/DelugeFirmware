@@ -1,9 +1,8 @@
-#pragma once
+export module deluge.ui.widgets.core.text_wrap;
 import std.compat;
-
 import deluge.ui.gfx.oled.font;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// The most lines `wrap_lines` will ever produce: legacy's `TEXT_MAX_NUM_LINES`, the fixed array
 /// size of `TextLineBreakdown`.

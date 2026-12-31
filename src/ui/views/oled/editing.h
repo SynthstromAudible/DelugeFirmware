@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/core/peaks.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/timeline_strips.h"
 
 import std.compat;
+import deluge.ui.widgets.core.peaks;
 
 /// @file
 /// @brief The editing moments: zoom, quantize, a held step, the automation lane, the slicer, moving a kit row,

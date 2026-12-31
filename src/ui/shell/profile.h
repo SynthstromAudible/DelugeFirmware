@@ -1,7 +1,7 @@
 #pragma once
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 import std.compat;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::shell {
 

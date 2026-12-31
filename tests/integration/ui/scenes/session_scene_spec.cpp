@@ -21,9 +21,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/playhead.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
@@ -43,6 +40,9 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.repaint_gate;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackKind;

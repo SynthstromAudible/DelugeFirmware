@@ -25,10 +25,10 @@
 #include "support/printers/doc_output_printer.h"
 #include "support/session_song.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace sb = deluge::ui::test::session_behaviour;
 namespace ss = deluge::ui::test::session;

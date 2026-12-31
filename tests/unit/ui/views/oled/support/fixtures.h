@@ -1,5 +1,4 @@
 #pragma once
-#include "ui/widgets/core/peaks.h"
 #include "ui/widgets/oled/timeline_strips.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -8,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+import deluge.ui.widgets.core.peaks;
 
 /// @file
 /// @brief What the views' specs share: pixel probes over the 48- and 64-row rigs, and the canvas sketches' data.

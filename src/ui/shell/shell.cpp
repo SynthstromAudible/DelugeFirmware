@@ -13,10 +13,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
@@ -25,6 +21,10 @@ import std.compat;
 
 import deluge.ui.gfx.grid.tween;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::shell {
 
@@ -132,7 +132,7 @@ bool same_indicator(const widgets::core::KnobIndicator& a, const widgets::core::
 
 /// @brief How many knob indicators the board has: `IndicatorId::Lower` and `::Upper`.
 ///
-/// `IndicatorId` (`ui/widgets/core/led_frame.h`) declares no `Count`, and `LedFrame::indicator_in_range`
+/// `IndicatorId` (`ui/widgets/core/led_frame.cppm`) declares no `Count`, and `LedFrame::indicator_in_range`
 /// hardcodes this same "2" privately -- this is the shell's own name for that same fact, not a
 /// duplicate source of truth to keep in sync with a differently-spelled one.
 constexpr uint8_t kIndicatorCount = 2;

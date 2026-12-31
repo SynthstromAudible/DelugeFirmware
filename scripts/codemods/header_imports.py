@@ -8,8 +8,8 @@ A header became a module when it is gone and the `.cppm` beside where it was dec
 top-level include of one is dropped, and its `import NAME;` joins the file's imports, sorted and without repeats: in a module
 unit, after its module declaration and the imports that follow it (an import may not sit in the global module
 fragment); elsewhere after the file's last top-level `#include` or `import` (a header included after an import whose
-global fragment holds it meets clang's redefinition errors). An include under `#if` is refused, printed and left for a
-hand edit.
+global fragment holds it meets clang's redefinition errors). A global module fragment left empty goes. An include under
+`#if` is refused, printed and left for a hand edit.
 
 Usage:
     python3 scripts/codemods/header_imports.py [--src src] FILE...
@@ -82,10 +82,23 @@ def rewrite(text: str, resolve: Callable[[str], str | None]) -> tuple[str, list[
     if first_removed < 0:
         return text, refused
     if not wanted:
-        return "\n".join(out), refused
+        return "\n".join(drop_empty_fragment(out)), refused
     block = [f"import {name};" for name in sorted(wanted)]
     at = anchor + 1 if anchor >= 0 else first_removed
-    return "\n".join(out[:at] + block + out[at:]), refused
+    return "\n".join(drop_empty_fragment(out[:at] + block + out[at:])), refused
+
+
+def drop_empty_fragment(lines: list[str]) -> list[str]:
+    """@p lines without a global module fragment (`module;`) that holds nothing but blank lines."""
+    for i, line in enumerate(lines):
+        if line.strip() == "module;":
+            j = i + 1
+            while j < len(lines) and lines[j].strip() == "":
+                j += 1
+            if j < len(lines) and MODULE_DECLARATION.match(lines[j]):
+                return lines[:i] + lines[j:]
+            return lines
+    return lines
 
 
 def main() -> int:

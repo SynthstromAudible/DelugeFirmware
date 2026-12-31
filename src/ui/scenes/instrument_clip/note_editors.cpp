@@ -43,13 +43,13 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_grid.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::instrument_clip {
 

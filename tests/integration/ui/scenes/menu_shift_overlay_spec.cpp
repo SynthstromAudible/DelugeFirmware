@@ -40,7 +40,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/color_printer.h"
 #include "ui/views/grid/pad_image.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -56,6 +55,7 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.input;
 
 using deluge::ui::gfx::Color;
 

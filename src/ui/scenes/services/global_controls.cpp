@@ -52,14 +52,14 @@
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 import deluge.ui.l10n;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::services {
 

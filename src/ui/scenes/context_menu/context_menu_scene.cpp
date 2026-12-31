@@ -46,9 +46,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/oled/context_menu.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
@@ -65,6 +62,9 @@ import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::scenes::context_menu {
 
@@ -986,8 +986,8 @@ void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// `indicator_leds::blinkLed(IndicatorLED::BACK)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), then the
 	// descriptor's own LEDs (`ContextMenuForSaving::focusRegained` blinks SAVE and turns LOAD off).
 	//
-	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.h`), imported rather than re-spelled as a literal 110:
-	// `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) runs at exactly that constant
+	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.cppm`), imported rather than re-spelled as a literal
+	// 110: `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) runs at exactly that constant
 	// (`ledBlinkTimeout` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `kFlashTime` in
 	// `definitions_cxx.hpp`), and `rename_scene.cpp` imports it the same way. `blinkLed`'s default blink on the phase
 	// every normal blink shares, restarted at the open (`ContextMenu::focusRegained` in

@@ -140,7 +140,6 @@
 
 #include "support/real_services.h"
 #include "support/slicer_host_open.h"
-#include "ui/widgets/core/style.h"
 
 #include <cstdint>
 #include <cstring>
@@ -156,6 +155,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.dsp.fixed.sample_format;
+import deluge.ui.widgets.core.style;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 

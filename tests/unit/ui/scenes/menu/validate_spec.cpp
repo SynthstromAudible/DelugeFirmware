@@ -28,12 +28,12 @@
 #include <span>
 #include <vector>
 
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/value_steps.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.base.containers.fixed_vector;
+import deluge.ui.widgets.core.response;
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;

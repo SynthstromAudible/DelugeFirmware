@@ -2,12 +2,12 @@
 #include "libdeluge/control_surface.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/encoder_acceleration.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
 
 import std;
 import deluge.base.numeric.int_limits;
+import deluge.ui.widgets.core.encoder_acceleration;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::shell {
 

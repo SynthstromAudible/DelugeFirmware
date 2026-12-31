@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
 import std;
+import deluge.ui.widgets.core.response;
 
 /// @file
 /// @brief The audio track's record-source page: the track it records from, as its type over its name, or the empty

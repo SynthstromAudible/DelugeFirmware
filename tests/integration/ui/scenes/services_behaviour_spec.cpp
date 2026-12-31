@@ -23,7 +23,6 @@
 #include "ui/scenes/services/track_notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include <cstdint>
 #include <expected>
@@ -36,6 +35,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace {
 

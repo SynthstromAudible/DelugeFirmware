@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 
 import std;
+import deluge.ui.widgets.core.state;
 
 /// @file
 /// @brief A clip screen's name: its output's type and name, and the clip's line under it (the audio clip view's screen,

@@ -17,7 +17,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include <cstdint>
@@ -31,6 +30,7 @@
 #include "support/spec_main.h"
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.core.input;
 
 namespace {
 

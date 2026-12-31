@@ -34,7 +34,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_output_source.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
@@ -48,6 +47,7 @@ import std.compat;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::menu::nodes {
 

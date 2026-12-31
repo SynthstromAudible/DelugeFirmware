@@ -29,8 +29,6 @@
 #include "ui/views/oled/marker.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
@@ -44,6 +42,8 @@ import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::marker {
 

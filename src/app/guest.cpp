@@ -25,12 +25,12 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 #include "util/shell_slice_out.h"
 
 import std.compat;
 
 import deluge.base.contract;
+import deluge.ui.widgets.core.input;
 
 using namespace deluge::site::literals;
 

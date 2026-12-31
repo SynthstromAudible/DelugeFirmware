@@ -50,7 +50,6 @@
 #include "storage/load/randomize_drums.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/widgets/core/input.h"
 #include "util/notify.h"
 
 #include "processing/stem_export/stem_export.h"
@@ -60,6 +59,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
 
 using deluge::ui::gfx::Color;
 

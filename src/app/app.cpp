@@ -23,7 +23,7 @@
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
+import deluge.ui.widgets.core.input;
 
 namespace deluge::app {
 

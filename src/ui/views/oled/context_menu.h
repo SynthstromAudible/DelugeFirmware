@@ -1,9 +1,9 @@
 #pragma once
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 import std.compat;
+import deluge.ui.widgets.core.state;
 
 /// @file
 /// @brief A context menu's window: its heading, its options with one selected, and an optional line under them.

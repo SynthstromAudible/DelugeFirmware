@@ -60,12 +60,12 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include "ports/note_row_edits.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace note_edit = deluge::ports::note_edit;
 namespace services = deluge::ui::scenes::services;

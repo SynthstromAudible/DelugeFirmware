@@ -1,6 +1,4 @@
 #pragma once
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
@@ -9,6 +7,8 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
 
 /// @file
 /// @brief The menu's screens, one view per page kind: the vertical list and each value editor.

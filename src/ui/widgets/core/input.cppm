@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.core.input;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief The hardware's encoder-role enumeration.
 ///

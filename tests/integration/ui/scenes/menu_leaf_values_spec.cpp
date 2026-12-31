@@ -59,7 +59,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/list.h"
@@ -100,6 +99,7 @@
 
 import deluge.ui.l10n;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.state;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

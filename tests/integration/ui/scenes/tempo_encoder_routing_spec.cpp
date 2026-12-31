@@ -19,11 +19,11 @@
 
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace ne = deluge::ui::test::note_edit;
 namespace script = deluge::ui::test::scene_steps;

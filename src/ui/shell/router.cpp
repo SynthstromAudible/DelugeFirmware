@@ -1,8 +1,8 @@
 #include "ui/shell/router.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 import std.compat;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::shell {
 

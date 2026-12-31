@@ -19,12 +19,12 @@
 
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace {
 

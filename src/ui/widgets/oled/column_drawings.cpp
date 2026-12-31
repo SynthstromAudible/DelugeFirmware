@@ -1,8 +1,4 @@
 #include "ui/widgets/oled/column_drawings.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/meters.h"
@@ -13,6 +9,10 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::widgets::oled {
 

@@ -63,7 +63,6 @@
 #include "support/card_access.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>
 #include <array>
@@ -87,6 +86,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.gfx.oled.icons;
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::outputitems;

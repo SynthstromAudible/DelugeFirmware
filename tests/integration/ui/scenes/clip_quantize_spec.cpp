@@ -41,7 +41,6 @@
 #include <vector>
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
@@ -50,6 +49,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;

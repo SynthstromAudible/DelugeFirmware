@@ -8,6 +8,22 @@ add_library(deluge_ui_widgets_core STATIC
   core/knob_indicator.cpp
   core/text_wrap.cpp
 )
+target_sources(deluge_ui_widgets_core PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    core/blink.cppm
+    core/encoder_acceleration.cppm
+    core/frame_context.cppm
+    core/input.cppm
+    core/knob_indicator.cppm
+    core/led_frame.cppm
+    core/metrics.cppm
+    core/peaks.cppm
+    core/repaint_gate.cppm
+    core/response.cppm
+    core/state.cppm
+    core/style.cppm
+    core/text_wrap.cppm
+)
+target_compile_features(deluge_ui_widgets_core PUBLIC cxx_std_23)
 target_include_directories(deluge_ui_widgets_core PUBLIC ${SHARED_INCLUDE})
 # See src/ui/gfx/CMakeLists.txt for what DELUGE_COMMON_COMPILE_OPTIONS carries and why it is PRIVATE.
 target_compile_options(deluge_ui_widgets_core PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})

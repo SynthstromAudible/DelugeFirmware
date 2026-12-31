@@ -1,8 +1,6 @@
 #include "ui/views/oled/session_main.h"
 
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
@@ -11,6 +9,8 @@ import std.compat;
 
 import deluge.ui.gfx.oled.font;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::views::oled {
 

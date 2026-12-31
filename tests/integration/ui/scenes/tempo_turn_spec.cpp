@@ -36,10 +36,9 @@
 #include <string>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;

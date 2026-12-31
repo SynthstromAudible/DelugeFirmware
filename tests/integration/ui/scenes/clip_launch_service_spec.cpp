@@ -20,12 +20,11 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
 
 using deluge::project::ClipAddress;
 using deluge::project::TrackId;

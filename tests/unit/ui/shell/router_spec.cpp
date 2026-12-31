@@ -15,11 +15,11 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::EncoderRole;
 using deluge::ui::widgets::core::InputClaims;

@@ -82,10 +82,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/value_steps.h"
@@ -112,6 +108,10 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.l10n;
 import deluge.serialization.version;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.style;
 
 using deluge::ui::gfx::Color;
 
@@ -3241,7 +3241,7 @@ describe menu_scene_grid("scenes::menu::MenuScene grid overlay", $ {
 		//   * `MenuScene::render_grid`'s OWN tighter blink arm (`ms_to_next_step`, the previous
 		//     test's own subject) shares `FrameInput::gate()` with the OLED widgets -- `OledFrame`
 		//     and `GridFrame` both resolve `gate()` to the same `FrameContext::gate`
-		//     (`ui/widgets/core/frame_context.h`) -- so it also fires an OLED render at every blink-counter
+		//     (`ui/widgets/core/frame_context.cppm`) -- so it also fires an OLED render at every blink-counter
 		//     STEP edge (`kSourceBlinkMs`/`kBlinkCycleMs` apart), independent of `timer_repaints()`
 		//     entirely: that hook governs `Shell::tick` step 8b alone, not a scene's own `render_*`
 		//     arms. It fires only AT a step edge, not on every tick inside a step, so the window

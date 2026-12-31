@@ -8,10 +8,10 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.led_frame;
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::LedFrame;
 using deluge::ui::widgets::core::LedId;

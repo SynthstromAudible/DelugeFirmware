@@ -52,8 +52,6 @@
 #include "support/popup_capture.h"
 #include "support/reset_witness.h"
 #include "support/song_fixture.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
@@ -87,6 +85,8 @@
 
 import deluge.music.core;
 import deluge.ui.l10n;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

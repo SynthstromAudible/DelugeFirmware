@@ -1,9 +1,9 @@
 #pragma once
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::views::oled {
 

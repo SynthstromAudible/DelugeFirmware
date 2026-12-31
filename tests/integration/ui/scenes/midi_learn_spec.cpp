@@ -138,7 +138,6 @@
 #include "project/param_automation.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
-#include "ui/widgets/core/led_frame.h"
 #include "util/misc.h"
 
 #include "ui/controls/sink.h"
@@ -160,6 +159,7 @@ import deluge.midi.protocol;
 import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 import deluge.project.transaction;
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

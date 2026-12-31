@@ -315,9 +315,9 @@ src/ui/views/oled/session.cpp	modernize-avoid-c-arrays	1
 src/ui/views/oled/session_main.cpp	modernize-avoid-c-arrays	1
 src/ui/views/waveform/peaks.h	house-enumerator-case	2
 src/ui/views/waveform/peaks.h	readability-identifier-naming	1
-src/ui/widgets/core/input.h	modernize-avoid-c-arrays	2
-src/ui/widgets/core/led_frame.h	modernize-avoid-c-arrays	5
-src/ui/widgets/core/text_wrap.h	modernize-avoid-c-arrays	2
+src/ui/widgets/core/input.cppm	modernize-avoid-c-arrays	2
+src/ui/widgets/core/led_frame.cppm	modernize-avoid-c-arrays	5
+src/ui/widgets/core/text_wrap.cppm	modernize-avoid-c-arrays	2
 src/ui/widgets/grid/columns.cpp	readability-identifier-naming	3
 src/ui/widgets/grid/frame.h	modernize-avoid-c-arrays	1
 src/ui/widgets/grid/keyboard.cpp	modernize-avoid-c-arrays	1

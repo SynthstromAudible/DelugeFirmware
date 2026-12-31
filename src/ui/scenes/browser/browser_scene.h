@@ -77,11 +77,6 @@
 #include "ui/views/oled/browser.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
@@ -94,6 +89,11 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.base.numeric.int_limits;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::scenes::browser {
 

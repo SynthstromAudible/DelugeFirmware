@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::widgets::grid {
 

@@ -11,10 +11,10 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::EncoderRole;
 

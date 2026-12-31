@@ -1,15 +1,15 @@
 #pragma once
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/repaint_gate.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.canvas;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.repaint_gate;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::shell {
 

@@ -20,8 +20,6 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +37,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 namespace {
 

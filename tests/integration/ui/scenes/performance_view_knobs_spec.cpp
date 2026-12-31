@@ -27,7 +27,6 @@
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "support/popup_capture.h"
 #include "support/printers/optional_printer.h"
@@ -47,6 +46,7 @@
 #include <string>
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.core.led_frame;
 
 namespace {
 

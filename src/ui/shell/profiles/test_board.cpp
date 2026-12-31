@@ -2,7 +2,7 @@
 #include "deluge.h"
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/style.h"
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::shell {
 

@@ -1,10 +1,10 @@
 #include "ui/widgets/grid/effects.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/frame.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::widgets::grid {
 

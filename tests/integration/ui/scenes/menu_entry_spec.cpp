@@ -102,7 +102,6 @@
 #include "ports/root_views.h"
 #include "ports/shell_drum_creator.h"
 #include "ports/shell_guest_services.h"
-#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 #include "util/misc.h"
 #include "util/played_automation.h"
@@ -175,6 +174,7 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;

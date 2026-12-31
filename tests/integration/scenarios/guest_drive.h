@@ -40,12 +40,12 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
+import deluge.ui.widgets.core.input;
 
 namespace deluge::harness {
 

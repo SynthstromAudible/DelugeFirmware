@@ -31,12 +31,12 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/views/grid/pad_image.h"
-#include "ui/widgets/core/input.h"
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
 import deluge.instruments.classic.params;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::menu {
 

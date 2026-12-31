@@ -1,11 +1,11 @@
 #include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::widgets::grid {
 
@@ -212,14 +212,14 @@ core::Response text_keyboard(GridFrame& f, TextKeyboardState& state, KeyboardLay
 	state.shift = shift_held;
 	state.backspace_held = text_keyboard_backspace_held(f, home_row);
 	if (pressed_x >= 0) {
-		// The typed character travels in `index` (ui/widgets/core/response.h); `velocity` stays the key
+		// The typed character travels in `index` (ui/widgets/core/response.cppm); `velocity` stays the key
 		// pad's own press velocity, so a caller can have both without decoding one from the other.
 		out.index = static_cast<int16_t>(text_keyboard_char_at(layout, pressed_x, pressed_y, home_row, state.shift));
 		out.velocity = pressed_velocity;
 	}
 	if (held_x >= 0) {
 		// `held_index` is the level under `index` -- what a press-and-hold repeat re-reads every
-		// tick (`ui/widgets/core/response.h`). Resolved with the same `state.shift` the press is, so a key
+		// tick (`ui/widgets/core/response.cppm`). Resolved with the same `state.shift` the press is, so a key
 		// held down while shift is pressed and released reports the shifted and unshifted character
 		// on the ticks the player would expect.
 		out.held_index = static_cast<int16_t>(text_keyboard_char_at(layout, held_x, held_y, home_row, state.shift));

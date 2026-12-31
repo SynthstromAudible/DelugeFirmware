@@ -67,8 +67,6 @@
 #include "ui/views/oled/marker.h"
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
@@ -137,6 +135,8 @@ import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
 import deluge.ui.gfx.palette;
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 
 using deluge::ui::gfx::Color;
 

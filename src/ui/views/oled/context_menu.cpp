@@ -1,8 +1,8 @@
 #include "ui/views/oled/context_menu.h"
 
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::views::oled {
 

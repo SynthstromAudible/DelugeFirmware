@@ -31,11 +31,6 @@
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/rename.h"
 
-#include "ui/widgets/core/blink.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
-
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 #include "project/setting_group.h"
@@ -48,6 +43,10 @@ import std.compat;
 import deluge.base.text.ascii;
 import deluge.ui.l10n.id;
 import deluge.serialization.value;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
 
 namespace deluge::ui::scenes::rename {
 

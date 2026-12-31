@@ -1,5 +1,4 @@
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
@@ -9,6 +8,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.state;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

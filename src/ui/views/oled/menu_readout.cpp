@@ -1,19 +1,19 @@
 #include "ui/views/oled/menu_readout.h"
 
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::views::oled {
 
 widgets::core::Response menu_readout(widgets::oled::OledFrame& f, const MenuReadout& m) {
 	widgets::oled::title(f, m.title);
 	// `firmware::Version`/`battery::Level::drawPixelsForOled`'s shared `drawStringCentredShrinkIfNecessary(str, 22, 18,
-	// 20)`: `ui/widgets/core/metrics.h`'s `kReadoutValueY` doc comment has the full derivation.
+	// 20)`: `ui/widgets/core/metrics.cppm`'s `kReadoutValueY` doc comment has the full derivation.
 	const gfx::oled::Rect band{f.bounds().x, f.bounds().y + widgets::core::kReadoutValueY, f.bounds().w,
 	                           gfx::oled::font(f.style.big_font).line_height};
 	widgets::oled::text(f, band, m.text,

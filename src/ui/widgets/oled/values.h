@@ -1,12 +1,12 @@
 #pragma once
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/value_steps.h"
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
 
 /// @file
 /// @brief The value screens: a number, a decimal, an option list, a toggle and a range, each drawn for a value from
@@ -92,7 +92,7 @@ struct IntLook {
 /// `IntLook::label` says.
 /// @param focused Whether the press is this widget's to read: @p focused is "am I the current control in my pane",
 ///                `OledFrame::focused` is "is my pane live", and the press is read only when both hold
-///                (`ui/widgets/core/frame_context.h`, rules 2 and 3).
+///                (`ui/widgets/core/frame_context.cppm`, rules 2 and 3).
 /// @return `entered` on a select press while @p focused; `focused` echoes it.
 core::Response show_int(OledFrame& f, gfx::oled::Rect rect, int32_t value, Range range, const IntLook& look,
                         bool focused = true);

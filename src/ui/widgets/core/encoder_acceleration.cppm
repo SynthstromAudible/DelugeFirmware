@@ -1,13 +1,13 @@
-#pragma once
-
+module;
 /// @file
 /// @brief Encoder acceleration: how fast a turn moves a value, from how quickly the turns come. One curve,
 ///        shared by the shell's knobs and the menu's horizontal pages, as main's encoders shared it
 ///        (`origin/main:src/deluge/hid/encoders.h`).
 
+export module deluge.ui.widgets.core.encoder_acceleration;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 class EncoderAcceleration {
 public:
@@ -26,8 +26,8 @@ public:
 		double reset_after = 0.3;
 	};
 
-	double advance(int32_t offset, double time) { return advance(offset, time, Tuning{}); }
-	double advance(int32_t offset, double time, Tuning tuning) {
+	constexpr double advance(int32_t offset, double time) { return advance(offset, time, Tuning{}); }
+	constexpr double advance(int32_t offset, double time, Tuning tuning) {
 		const double elapsed = time - last_time_;
 		if (elapsed >= tuning.reset_after || elapsed < 0.0 || (offset > 0) != (last_offset_ > 0)) {
 			// too much time passed, or the knob direction changed, reset the speed
@@ -48,7 +48,7 @@ public:
 	/// number the hundredths left over carry to the next turn (1.50x alternates one step and two); below the cap the
 	/// product is truncated, as `advance`'s users truncate it.
 	/// @param tuning The profile; its `max_multiplier` is the cap's.
-	int32_t scaled_offset(int32_t offset, double time, Tuning tuning, uint16_t cap_hundredths) {
+	constexpr int32_t scaled_offset(int32_t offset, double time, Tuning tuning, uint16_t cap_hundredths) {
 		tuning.max_multiplier = cap_hundredths / 100.0;
 		const double multiplier = advance(offset, time, tuning);
 		if (multiplier == tuning.max_multiplier) {
@@ -59,7 +59,7 @@ public:
 		carried_hundredths_ = 0;
 		return static_cast<int32_t>(offset * multiplier);
 	}
-	void reset() { *this = {}; }
+	constexpr void reset() { *this = {}; }
 
 private:
 	double speed_ = 0.0;

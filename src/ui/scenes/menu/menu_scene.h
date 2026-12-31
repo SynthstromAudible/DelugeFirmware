@@ -51,15 +51,15 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/encoder_acceleration.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.widgets.core.encoder_acceleration;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::scenes::instrument_clip {
 class InstrumentClipScene;

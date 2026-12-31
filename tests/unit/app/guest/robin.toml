@@ -2,4 +2,4 @@
 only = ["native", "mac"]
 use = ["app_warnings"]
 sources = ["**/*_spec.cpp"]
-deps = ["app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "deluge_ui_l10n", "instruments_classic_public", "instruments_classic_audio", "serialization"]
+deps = ["app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "widgets_core", "deluge_ui_l10n", "instruments_classic_public", "instruments_classic_audio", "serialization"]

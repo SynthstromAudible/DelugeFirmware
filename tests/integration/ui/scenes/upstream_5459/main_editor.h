@@ -29,7 +29,6 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -41,6 +40,7 @@
 #include "support/automation_steps.h"
 
 import deluge.instruments.classic.params;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::test::upstream_5459 {
 

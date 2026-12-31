@@ -30,7 +30,6 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
@@ -54,6 +53,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::test::automation_steps {
 

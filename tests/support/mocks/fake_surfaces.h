@@ -2,9 +2,6 @@
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
@@ -18,6 +15,9 @@
 #include <vector>
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 /// Test doubles for the shell's hardware seam: a `SurfaceSet` whose sinks record instead of
 /// touching libdeluge, plus the board descriptor and board profile the shell specs run against.

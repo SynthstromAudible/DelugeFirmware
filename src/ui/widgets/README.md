@@ -47,19 +47,19 @@ against drift, not a proof.
 
 | type / function | file |
 |---|---|
-| `EncoderRole`, `PadEvent`, `PadMask`, `InputSnapshot` | `input.h` |
-| `InputClaims`, `InputMask`, `FrameContext`, `FrameInput` (the accessors and claims both frames inherit, and the input-consumption contract) | `frame_context.h` |
-| `LedId`, `IndicatorId`, `BlinkRate`, `BlinkPhase`, `LedState`, `KnobIndicator`, `LedFrame` | `led_frame.h` |
-| `knob_indicator_levels`, `knob_indicator_blink` (a gold knob's 4-segment column) | `knob_indicator.h` |
-| `blink_lit`, `blink_next_flip_in` | `core/blink.h` |
-| `EncoderAcceleration`, `kGoldEncoderAcceleration`, `kHorizontalMenuAcceleration` (one acceleration curve shared with legacy's encoders) | `core/encoder_acceleration.h` |
-| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...) | `metrics.h` |
-| `RepaintGate` | `repaint_gate.h` |
-| `Response` | `response.h` |
-| `ListState`, `ColumnsState`, `ScrollText`, `Blink`, `Hold`, `Timer`, `WaveformState` | `core/state.h` |
-| `Style` (every field a widget reads; `menu_base_y` is the panel-height value), `kDelugeStyle48`, `kDelugeStyle64` | `style.h` |
-| `WrappedLines`, `wrap_lines` | `text_wrap.h` |
-| `PeakCol` | `core/peaks.h` |
+| `EncoderRole`, `PadEvent`, `PadMask`, `InputSnapshot` | `input.cppm` |
+| `InputClaims`, `InputMask`, `FrameContext`, `FrameInput` (the accessors and claims both frames inherit, and the input-consumption contract) | `frame_context.cppm` |
+| `LedId`, `IndicatorId`, `BlinkRate`, `BlinkPhase`, `LedState`, `KnobIndicator`, `LedFrame` | `led_frame.cppm` |
+| `knob_indicator_levels`, `knob_indicator_blink` (a gold knob's 4-segment column) | `knob_indicator.cppm` |
+| `blink_lit`, `blink_next_flip_in` | `core/blink.cppm` |
+| `EncoderAcceleration`, `kGoldEncoderAcceleration`, `kHorizontalMenuAcceleration` (one acceleration curve shared with legacy's encoders) | `core/encoder_acceleration.cppm` |
+| text and layout constants (`kMenuBaseY48/64`, `kHorizontalMenuBaseY`, `kScrollTime`, ...) | `metrics.cppm` |
+| `RepaintGate` | `repaint_gate.cppm` |
+| `Response` | `response.cppm` |
+| `ListState`, `ColumnsState`, `ScrollText`, `Blink`, `Hold`, `Timer`, `WaveformState` | `core/state.cppm` |
+| `Style` (every field a widget reads; `menu_base_y` is the panel-height value), `kDelugeStyle48`, `kDelugeStyle64` | `style.cppm` |
+| `WrappedLines`, `wrap_lines` | `text_wrap.cppm` |
+| `PeakCol` | `core/peaks.cppm` |
 
 ### OLED (`oled/`)
 
@@ -165,7 +165,7 @@ f.region(pane, InputMask{.turn = false}, [](OledFrame& p) { ... }); // all but t
 
 ## The input-consumption contract
 
-The authoritative text is on `FrameContext` in `core/frame_context.h`; these are its five rules.
+The authoritative text is on `FrameContext` in `core/frame_context.cppm`; these are its five rules.
 `tests/unit/ui/widgets/frame_context_spec.cpp` pins all of them.
 
 1. **Widgets read input only through the frame.** `turn()`, `edit(0)`/`edit(1)`, `horizontal()`,
@@ -207,7 +207,7 @@ The authoritative text is on `FrameContext` in `core/frame_context.h`; these are
    `first_press_in()`, `interact()` and `held_pads()` report presses in an unfocused region exactly
    as in a focused one: a press names its target by where it landed. Only `covered` hides them.
 5. **`select_pressed`/`back_pressed` are edges** the caller supplies once per press
-   (`core/input.h`). A claim is not a latch: it lasts the tick and `begin_tick()` clears it.
+   (`core/input.cppm`). A claim is not a latch: it lasts the tick and `begin_tick()` clears it.
 
 ## Geometry and clipping
 
@@ -249,9 +249,9 @@ CI.
 |---|---|---|---|---|
 | 1 | Popups centre on the full 48-row panel, bezel-hidden rows included, so they sit visibly above the true visible centre (and would centre correctly, so inconsistently, on a 64-row panel) | `popup_rect_for` (`panel_of`) in `oled/popup.cpp` | `popup_spec.cpp` "centres the popup box on the panel, at both geometries"; `popup_*_48.pbm` | a `Style` flag (default on for parity) choosing `f.bounds()` instead |
 | 2 | `show_decimal`'s default layout draws at canvas-absolute rows, ignoring `rect`'s `y` and `h`, so it cannot be placed in its frame and sits differently from `show_int` on a 64-row panel | `show_decimal` in `oled/values.h` | `values_spec.cpp` "draws the legacy decimal at its canvas-absolute rows on both panels"; `decimal_value_12_34_48.pbm` | offset from `rect.y`, as `show_int` does |
-| 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.h`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
+| 3 | `kHorizontalMenuBaseY` is `14` on every panel while the vertical menu's is 14/15, from a 64-row arm of `HorizontalMenu::renderMenuItems` that is dead in `main` (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`) | `kHorizontalMenuBaseY` in `core/metrics.cppm`; `columns` in `oled/columns.cpp` | `columns_spec.cpp` "puts the label row at the legacy base_y + box_height - label_height"; `columns_four_64.pbm` | a 64-row arm of `15`, keyed off the canvas height |
 | 4 | `GreyoutMask::cols` bits run right to left (bit 0 is the rightmost column, bit 17 is column 0), legacy `PadLEDs::prepareColour` (`origin/main:src/deluge/hid/led/pad_leds.h`)'s numbering | `GreyoutMask` in `grid/effects.h` | `effects_spec.cpp` "greys the column a cols bit selects, counting from the right", "greys column 0 from the top cols bit" | natural order, mirrored once in the bridge that builds the mask from `greyoutCols` |
-| 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.h` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |
+| 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.cppm` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |
 | 6 | `length_slider`'s `min_pos` defaults to `true`, because `main`'s `menu_item::Number::drawLengthSlider` defaults `bool min_slider_pos = 3` (truthy; `origin/main:src/deluge/gui/menu_item/number.h`); every new call site inherits it | `length_slider` in `oled/meters.h` | `meters_spec.cpp` "puts the thumb one pixel right when min_pos, and defaults it on"; `meter_length_slider_48/64.pbm` | default `false`, re-record the two goldens |
 
 Five more are in the tweens `ui/gfx/grid/tween.cpp` ports from `origin/main:src/deluge/hid/led/pad_leds.cpp` (detail in
@@ -269,7 +269,7 @@ main's byte for byte, pin each, so a fix re-records them.
 ## How to add
 
 - **An OLED widget:** a free function in `oled/` taking `OledFrame&`, a `Rect`, the value or data
-  by reference, and any POD state (add it to `core/state.h` if it is shared). Read input only
+  by reference, and any POD state (add it to `core/state.cppm` if it is shared). Read input only
   through the frame's accessors, claim what you own even on an empty model, schedule motion through
   `f.gate()`, and lay out against legacy's nominal geometry. Add the `.cpp` to `deluge_ui_widgets_oled` in
   `src/ui/CMakeLists.txt`, a row to the catalogue above, and a spec in `tests/unit/ui/` built on

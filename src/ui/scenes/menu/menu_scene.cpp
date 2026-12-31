@@ -20,7 +20,7 @@
 ///        ports.
 ///
 /// **Where each thing happens, and why.** The toolkit's rule is that a widget draws and consumes
-/// its inputs in the same call (`ui/widgets/core/frame_context.h`, rule 2: *reading is claiming*), so
+/// its inputs in the same call (`ui/widgets/core/frame_context.cppm`, rule 2: *reading is claiming*), so
 /// `render_oled` is where input is observed -- but it may not touch the model. `after_render()`
 /// is therefore where a `Response` becomes navigation or a `bindings::write`, and `handle()` is
 /// left with only the two things a widget can never claim: a pad press (positional, never masked
@@ -87,9 +87,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/encoder_acceleration.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
@@ -100,6 +97,9 @@ import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.encoder_acceleration;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::menu {
 

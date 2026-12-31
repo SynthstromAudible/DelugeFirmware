@@ -26,7 +26,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <array>
@@ -40,6 +39,7 @@
 #include <vector>
 
 import deluge.music.core;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::test::kbd {
 

@@ -40,7 +40,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/style.h"
 
 #include <algorithm>
 #include <bit>
@@ -60,6 +59,7 @@
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.music.core;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

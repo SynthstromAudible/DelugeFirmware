@@ -158,9 +158,6 @@
 #include "support/current_song.h"
 #include "support/menu_context.h"
 #include "ui/shell/service.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/knob_indicator.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -170,6 +167,9 @@ import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.knob_indicator;
+import deluge.ui.widgets.core.led_frame;
 
 using deluge::effects::LpfMode;
 

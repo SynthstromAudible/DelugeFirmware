@@ -3,9 +3,9 @@
 #include "base/notify/outcome.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::shell {
 

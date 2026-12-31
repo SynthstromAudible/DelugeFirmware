@@ -24,13 +24,13 @@
 #include "support/session_song.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::test::session_behaviour {
 

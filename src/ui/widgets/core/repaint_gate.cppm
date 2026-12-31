@@ -1,7 +1,7 @@
-#pragma once
+export module deluge.ui.widgets.core.repaint_gate;
 import std.compat;
 
-namespace deluge::ui::widgets::core {
+export namespace deluge::ui::widgets::core {
 
 /// @brief One per surface: decides whether it needs to render another frame.
 ///
@@ -9,7 +9,7 @@ namespace deluge::ui::widgets::core {
 class RepaintGate {
 public:
 	/// @brief Ask for a frame as soon as possible (e.g. in response to input this tick).
-	void request_repaint() { requested_ = true; }
+	constexpr void request_repaint() { requested_ = true; }
 	/// @brief Ask for a frame no later than \p ms milliseconds from \p now_ms.
 	///
 	/// @note If a deadline is already armed for sooner, the earlier one wins.
@@ -30,7 +30,7 @@ public:
 	bool needs_frame(uint32_t now_ms, bool had_input, bool model_dirty); // consumes the request
 	/// @brief The currently armed repaint deadline, if any.
 	/// @return The deadline in milliseconds, or `std::nullopt` if none is armed.
-	std::optional<uint32_t> next_deadline() const { return deadline_; }
+	[[nodiscard]] constexpr std::optional<uint32_t> next_deadline() const { return deadline_; }
 
 private:
 	bool first_ = true;

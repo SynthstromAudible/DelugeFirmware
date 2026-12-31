@@ -1,11 +1,5 @@
 #include "ui/widgets/oled/values.h"
 
-#include "ui/widgets/core/blink.h"
-
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/scroll_text.h"
@@ -17,6 +11,11 @@ import std.compat;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.blink;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.response;
+import deluge.ui.widgets.core.state;
+import deluge.ui.widgets.core.style;
 
 namespace deluge::ui::widgets::oled {
 
@@ -65,7 +64,7 @@ void render_unfocused(OledFrame& f, F&& body) {
 }
 
 /// `MidiFollowChannel`'s three Apple rows, laid out as `MidiCommandItem` lays the same rows: legacy's canvas rows 20 /
-/// 29 / 38 in the Apple face's 7-row line (`ui/widgets/core/metrics.h`).
+/// 29 / 38 in the Apple face's 7-row line (`ui/widgets/core/metrics.cppm`).
 void int_lines_impl(OledFrame& f, const IntLines& lines, core::ScrollText& scroll) {
 	constexpr gfx::oled::FontId kRowFont = gfx::oled::FontId::Apple7;
 	const bool tall = f.style.menu_base_y == core::kMenuBaseY64;

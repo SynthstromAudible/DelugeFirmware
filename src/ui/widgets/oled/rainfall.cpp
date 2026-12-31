@@ -17,12 +17,12 @@
 
 #include "ui/widgets/oled/rainfall.h"
 
-#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.frame_context;
 
 namespace deluge::ui::widgets::oled {
 

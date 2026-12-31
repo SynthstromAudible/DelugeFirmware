@@ -3,13 +3,13 @@
 ///        and a press reported as `entered`.
 
 #include "ui/views/oled/menu.h"
-#include "ui/widgets/core/response.h"
 
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.response;
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

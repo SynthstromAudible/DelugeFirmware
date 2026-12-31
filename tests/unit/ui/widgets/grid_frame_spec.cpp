@@ -1,7 +1,5 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
 #include <cstddef>
@@ -16,6 +14,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.response;
 
 using deluge::ui::gfx::Color;
 

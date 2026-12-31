@@ -159,7 +159,7 @@
 /// The flash does not touch the Play LED: it toggles the phase armed clips blink at on the *pads* (the session's
 /// clip and status pads, the clip views' status pad and the macros column). The time-driven thing that does set
 /// the Play LED is the learn flash, which is `services::MidiLearn`'s (`services/midi_learn.h`). So what this service
-/// owns is the clip-arm phase and its 60 ms (`widgets::core::kFastFlashTime`, `ui/widgets/core/metrics.h`) deadline;
+/// owns is the clip-arm phase and its 60 ms (`widgets::core::kFastFlashTime`, `ui/widgets/core/metrics.cppm`) deadline;
 /// `clip_arm_flash_on()` is the fact, and every root that paints armed clips reads it.
 ///
 /// @par What runs the flash
@@ -191,9 +191,9 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::shell {
 class InputLowering;
@@ -443,7 +443,7 @@ public:
 	/// SAVE and LOAD arms measure against their own press clock (`View::buttonAction`) rather
 	/// than through `InputLowering::was_short_press`, which only knows the button's own press.
 	static constexpr uint32_t kShortPressMs = 500;
-	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the clip-arm flash's half-period.
+	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.cppm`) -- the clip-arm flash's half-period.
 	static constexpr uint32_t kClipArmFlashMs = 60;
 	/// @brief How long `indicator_leds::indicateAlertOnLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) blinks
 	///        for.

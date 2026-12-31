@@ -19,8 +19,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "fakes.h"
 
@@ -39,6 +37,8 @@
 #include "support/spec_main.h"
 
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 using deluge::project::GlobalCommand;
 using deluge::project::MidiCommand;

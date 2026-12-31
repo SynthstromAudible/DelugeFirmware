@@ -7,7 +7,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <array>
 #include <cstddef>
@@ -19,6 +18,7 @@ extern "C" const uint8_t* host_script_led_shadow(void);
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::scenes::spec {
 

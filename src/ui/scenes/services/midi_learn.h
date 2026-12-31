@@ -132,7 +132,6 @@
 #include "project/midi_command.h"
 
 #include "ui/shell/gesture.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -140,6 +139,7 @@
 
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::project {
 class Song;
@@ -230,7 +230,7 @@ struct LearnTarget {
 /// @brief MIDI learn: the mode, the pressed thing, the commit, and the flash phase.
 class MidiLearn final : public deluge::ui::shell::Service, public LearnMode {
 public:
-	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the MIDI-learn flash's half-period.
+	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.cppm`) -- the MIDI-learn flash's half-period.
 	///
 	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
 	/// with it (`origin/main:src/deluge/gui/views/view.cpp`), and `indicator_leds::blinkLed(IndicatorLED::LEARN, 255,

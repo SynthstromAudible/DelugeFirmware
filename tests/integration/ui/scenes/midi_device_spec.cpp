@@ -69,7 +69,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
-#include "ui/widgets/core/style.h"
 #include "util/sound_menu_open.h"
 
 #include "support/global_guest_menu.h"
@@ -105,6 +104,7 @@ import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.protocol;
 import deluge.instruments.classic.patch;
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

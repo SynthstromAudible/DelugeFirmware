@@ -37,9 +37,6 @@
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/views/oled/clip_name.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/rows.h"
@@ -49,6 +46,9 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.metrics;
+import deluge.ui.widgets.core.state;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

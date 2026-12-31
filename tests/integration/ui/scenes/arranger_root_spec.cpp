@@ -38,7 +38,6 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
-#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <array>
@@ -61,6 +60,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 /// @brief The global MIDI command waiting for the playback's slow routine (`playback/playback_handler.cpp`, no header).
 extern GlobalMIDICommand pendingGlobalMIDICommand;

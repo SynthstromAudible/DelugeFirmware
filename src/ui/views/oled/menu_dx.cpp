@@ -3,7 +3,6 @@
 
 #include "ui/views/oled/menu_dx.h"
 
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
@@ -13,6 +12,7 @@ import std.compat;
 import deluge.ui.gfx.oled.font;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.text.number_format;
+import deluge.ui.widgets.core.response;
 
 namespace deluge::ui::views::oled {
 

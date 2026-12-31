@@ -15,11 +15,10 @@
 #include <span>
 #include <string_view>
 
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/style.h"
-
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.style;
 using namespace deluge::ui::shell;
 using deluge::base::notify::Dirty;
 

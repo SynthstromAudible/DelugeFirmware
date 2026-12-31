@@ -2,13 +2,13 @@
 #include "libdeluge/control_surface.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/encoder_acceleration.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
 
 import std.compat;
 import deluge.base.containers.fixed_vector;
+import deluge.ui.widgets.core.encoder_acceleration;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.repaint_gate;
 
 namespace deluge::ui::shell {
 

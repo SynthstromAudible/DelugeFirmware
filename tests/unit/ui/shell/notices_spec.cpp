@@ -3,9 +3,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/popup.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -28,6 +25,9 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.repaint_gate;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

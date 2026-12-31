@@ -2,9 +2,9 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.widgets.core.led_frame;
 
 namespace deluge::ui::shell {
 

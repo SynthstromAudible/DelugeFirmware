@@ -4,8 +4,6 @@
 
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -13,6 +11,8 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.widgets.core.led_frame;
+import deluge.ui.widgets.core.style;
 
 using deluge::ui::gfx::Color;
 using namespace deluge::ui::shell;

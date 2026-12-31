@@ -21,8 +21,6 @@
 #include "ui/views/grid/blink.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/track_sidebar.h"
-#include "ui/widgets/core/frame_context.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
@@ -33,6 +31,8 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.ui.widgets.core.frame_context;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::scenes::automation {
 

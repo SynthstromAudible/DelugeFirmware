@@ -109,15 +109,14 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
-
 #include "support/current_song.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

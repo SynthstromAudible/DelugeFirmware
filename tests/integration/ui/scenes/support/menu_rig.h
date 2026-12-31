@@ -8,7 +8,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/frame_context.h"
+import deluge.ui.widgets.core.frame_context;
 
 namespace deluge::ui::scenes::spec {
 

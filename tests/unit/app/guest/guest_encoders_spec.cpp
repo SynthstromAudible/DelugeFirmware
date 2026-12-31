@@ -6,12 +6,12 @@
 #include "ui/shell/profiles/deluge.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
 #include "ui/shell/router.h" // IWYU pragma: keep — host: no previous prototype for function 'guest_encoders_spec' [-Werror,-Wmissing-prototypes]
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/input.h"
 #include <cstddef>
 #include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.widgets.core.input;
 
 using namespace guest_rig;
 

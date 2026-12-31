@@ -22,7 +22,6 @@
 #include "storage/flash_storage.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/rainfall.h"
 #include "ui/widgets/oled/starfield.h"
 
@@ -33,6 +32,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+import deluge.ui.widgets.core.style;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kFrameIntervalMs;

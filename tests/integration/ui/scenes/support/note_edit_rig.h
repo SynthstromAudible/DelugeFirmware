@@ -94,7 +94,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
@@ -121,6 +120,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.grid.clip_transition;
 import deluge.dsp.fixed.sample_format;
+import deluge.ui.widgets.core.input;
 
 namespace deluge::ui::test::note_edit {
 

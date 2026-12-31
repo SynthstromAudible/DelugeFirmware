@@ -32,7 +32,7 @@ sources = [
     "../../../src/deluge/model/project_bridge/model_hooks.cpp",
 ]
 include_dirs = ["stubs", "../../../src", "../../../src/deluge", "../../../include"]
-deps = ["etl", "contract", "numeric", "containers", "concurrency", "serialization"]
+deps = ["etl", "contract", "numeric", "containers", "concurrency", "serialization", "widgets_core"]
 
 [executable.row_record_stress]
 only = ["stress"]

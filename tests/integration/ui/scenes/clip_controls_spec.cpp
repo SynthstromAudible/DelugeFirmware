@@ -23,8 +23,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
-#include "ui/widgets/core/input.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <array>
 #include <cstdint>
@@ -40,6 +38,8 @@
 import deluge.music.core;
 
 #include "cppspec.hpp"
+import deluge.ui.widgets.core.input;
+import deluge.ui.widgets.core.led_frame;
 
 using deluge::ui::scenes::deluge_profile;
 using deluge::ui::shell::ButtonId;
