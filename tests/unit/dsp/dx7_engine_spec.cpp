@@ -30,6 +30,7 @@ import deluge.instruments.classic.audio.voicing;
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -207,6 +208,41 @@ constexpr std::string_view kRetriggered = "c6f3b030c9df7c01";
 constexpr std::string_view kFirstBlockRamp = "e74f0772b9e50cb3";
 constexpr std::string_view kPatchChange = "12d9f0478b0ad262";
 
+/// The DX7 engine's paths as they render, recorded on the code before its rewrite: name and fingerprint.
+struct Pinned {
+	std::string_view name;
+	std::string_view fingerprint;
+};
+constexpr std::array kDx7Pins{
+    Pinned{"not ever active", "f0f56886e8629e46"},      Pinned{"too high at its note-on", "f0f56886e8629e46"},
+    Pinned{"through the filters", "8496367c2bea6f7a"},  Pinned{"in stereo, three spread parts", "835eab3b2cf23ce5"},
+    Pinned{"not active currently", "b2766cffb13e4424"}, Pinned{"pitched too high to render", "144e1dd85f5a946e"},
+};
+
+/// Each pinned path's fingerprint, in kDx7Pins' order.
+std::vector<std::string> dx7_fingerprints() {
+	NoteSetup silent = dx7_setup();
+	silent.dx7.ever_active = false;
+	NoteSetup too_high = dx7_setup();
+	too_high.dx7.transpose = 80;
+	NoteSetup pitched = dx7_setup();
+	pitched.initial_patching.preset_values[params::LOCAL_DX7_PITCH_ADJUST] = deluge::dsp::Q<31>::from_raw(kMax);
+	return {
+	    fingerprint(play(SynthMode::Dx7, silent, as_is)),
+	    fingerprint(play(SynthMode::Dx7, too_high, as_is)),
+	    fingerprint(play(SynthMode::Dx7, dx7_setup(), [](RenderConfig& cfg) { cfg.values.has_filters = true; })),
+	    fingerprint(play(SynthMode::Dx7, dx7_setup(),
+		                 [](RenderConfig& cfg) {
+		                     cfg.sound.voicing.unison = derive_unison(3, 20, 50);
+		                     cfg.sound.voicing.unison_spread = 50;
+		                     cfg.stereo = true;
+	                     })),
+	    fingerprint(play(SynthMode::Dx7, dx7_setup(),
+		                 [](RenderConfig& cfg) { cfg.values.source_active_currently = {false, false}; })),
+	    fingerprint(play(SynthMode::Dx7, pitched, as_is)),
+	};
+}
+
 } // namespace
 
 // clang-format off
@@ -270,6 +306,14 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 		};
 		const Played dx7 = play(SynthMode::Dx7, with_osc2, osc2_on);
 		expect(fingerprint(dx7)).to_equal(std::string{kFreeRunning});
+	});
+
+	it("plays its other paths as recorded before its rewrite", _{
+		const std::vector<std::string> prints = dx7_fingerprints();
+		for (size_t i = 0; i < kDx7Pins.size(); i++) {
+			expect(std::pair{kDx7Pins[i].name, prints[i]})
+			    .to_equal(std::pair{kDx7Pins[i].name, std::string{kDx7Pins[i].fingerprint}});
+		}
 	});
 });
 // clang-format on

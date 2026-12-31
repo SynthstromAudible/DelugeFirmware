@@ -19,8 +19,11 @@ import deluge.instruments.classic.audio.sources;
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
+#include <string_view>
+#include <utility>
 
 #include "support/printers/fixed_point_printer.h"
 
@@ -126,6 +129,99 @@ bool any_sound(const std::array<deluge::dsp::Q<31>, kBlock * 2>& out) {
 	return false;
 }
 
+/// FNV-1a over every part's slots: each one's stored increment and whether it is active, all eight parts (so parts at
+/// or above the count are pinned as left alone too).
+uint64_t parts_digest(std::span<const UnisonPart> parts) {
+	uint64_t hash = 0xcbf29ce484222325;
+	const auto mix = [&hash](uint32_t word) {
+		for (int32_t i = 0; i < 4; i++) {
+			hash = (hash ^ ((word >> (8 * i)) & 0xff)) * 0x100000001b3;
+		}
+	};
+	for (const UnisonPart& part : parts) {
+		for (const SourceSlot& slot : part.slots) {
+			mix(slot.phase_increment_stored_value.raw());
+			mix(slot.active ? 1 : 0);
+		}
+	}
+	return hash;
+}
+
+/// A note-on of @p setup at @p code through a slot engine, and the parts it left; then, given @p retune, the parts a
+/// recalculation after it left.
+uint64_t slot_note(const NoteSetup& setup, const SoundConfig& snap, int32_t code,
+                   const std::function<void(NoteSetup&, SoundConfig&)>& retune = {}) {
+	auto rig = std::make_unique<Rig>();
+	DroneEngine engine;
+	const EngineNote on{.parts = rig->voice.unison_parts,
+	                    .setup = &setup,
+	                    .config = &snap,
+	                    .note_code = code,
+	                    .velocity = 100,
+	                    .reset = true,
+	                    .noise = &rig->noise};
+	(void)engine.note_on(on);
+	if (!retune) {
+		return parts_digest(rig->voice.unison_parts);
+	}
+	NoteSetup changed_setup = setup;
+	SoundConfig changed = snap;
+	retune(changed_setup, changed);
+	engine.calculate_phase_increments({.parts = rig->voice.unison_parts,
+	                                   .setup = &changed_setup,
+	                                   .config = &changed,
+	                                   .note_code = code,
+	                                   .noise = &rig->noise});
+	return parts_digest(rig->voice.unison_parts);
+}
+
+/// A source 0 that plays at its own rate: a sample at its root's increment (2^24), transposed by @p transpose.
+NoteSetup own_rate(int32_t transpose, OscType type = OscType::Sample) {
+	NoteSetup setup = note_setup(type);
+	setup.sources[0].transpose = transpose;
+	setup.sources[0].neutral_phase_increment = 1 << 24;
+	return setup;
+}
+
+/// The slot engine's paths as they render, recorded on the code before its rewrite: name and digest.
+struct Pinned {
+	std::string_view name;
+	uint64_t digest;
+};
+constexpr std::array kSlotPins{
+    Pinned{"own rate, shifted right (code 30)", 0x10e8c2e946213d7a},
+    Pinned{"own rate, shifted left (code 60)", 0xabb3fd75e2064193},
+    Pinned{"own rate, at the top semitone's limit (code 150)", 0x8421ae126c7ced25},
+    Pinned{"live input at its own rate (code 50)", 0x0d54292d1917f173},
+    Pinned{"a sample that cannot play (not playable)", 0x721e718444cd5b22},
+    Pinned{"three detuned unison parts", 0x18bc25020674b384},
+    Pinned{"recalculated after a transpose on a held note", 0x607b7f41b9b11702},
+    Pinned{"recalculated at a lower unison count", 0x9c52be08d0d89032},
+    Pinned{"a wave too high to render", 0x8421ae126c7ced25},
+};
+
+/// The digest of each pinned slot path, in kSlotPins' order.
+std::array<uint64_t, kSlotPins.size()> slot_digests() {
+	SoundConfig unison = snapshot(SynthMode::Subtractive);
+	unison.voicing.unison = derive_unison(3, 30, 0);
+	NoteSetup not_playable = own_rate(0);
+	not_playable.sources[0].playable = false;
+	NoteSetup too_high = note_setup(OscType::Saw);
+	too_high.sources[0].transpose = 60;
+	return {
+	    slot_note(own_rate(-30), snapshot(SynthMode::Subtractive), 60),
+	    slot_note(own_rate(0), snapshot(SynthMode::Subtractive), 60),
+	    slot_note(own_rate(90), snapshot(SynthMode::Subtractive), 60),
+	    slot_note(own_rate(-10, OscType::InputL), snapshot(SynthMode::Subtractive), 60),
+	    slot_note(not_playable, snapshot(SynthMode::Subtractive), 60),
+	    slot_note(note_setup(OscType::Saw), unison, 60),
+	    slot_note(note_setup(OscType::Saw), unison, 60, [](NoteSetup& s, SoundConfig&) { s.sources[0].transpose = 7; }),
+	    slot_note(note_setup(OscType::Saw), unison, 60,
+		          [](NoteSetup&, SoundConfig& c) { c.voicing.unison = derive_unison(2, 30, 0); }),
+	    slot_note(too_high, snapshot(SynthMode::Subtractive), 127),
+	};
+}
+
 } // namespace
 
 // clang-format off
@@ -172,6 +268,15 @@ describe synth_engine_spec_body("synth engines", ${
 			expect(engine.owns_envelope()).to_be_false();
 			expect(engine.sound_stage()).to_be_null();
 			expect(source.takes_input()).to_be_false();
+		});
+	});
+
+	context("the slot engine's paths, as recorded before its rewrite", _{
+		it("leave each part's increments and activity as they did", _{
+			const auto digests = slot_digests();
+			for (size_t i = 0; i < kSlotPins.size(); i++) {
+				expect(std::pair{kSlotPins[i].name, digests[i]}).to_equal(std::pair{kSlotPins[i].name, kSlotPins[i].digest});
+			}
 		});
 	});
 
