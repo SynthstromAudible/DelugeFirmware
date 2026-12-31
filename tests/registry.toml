@@ -3158,7 +3158,7 @@ paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/h
 paths = ["src/deluge/storage/browse/**", "src/deluge/ports/browser_host.*", "src/deluge/storage/load/**",
          "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
-paths = ["src/ui/**", "src/app/**", "src/deluge/ports/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/unit/app/**",
+paths = ["src/ui/**", "src/app/**", "src/deluge/ports/**", "tests/unit/ui/**", "tests/unit/app/**",
          "tests/integration/ui/**", "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
          "tests/fixtures/*.card"]
 # The render gates' sources and records: songs, presets, wavetable pins, the stem export's hash.
