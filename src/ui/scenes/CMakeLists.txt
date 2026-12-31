@@ -68,7 +68,7 @@ add_library(deluge_ui_scenes STATIC
     menu/nodes/sound_sidechain.cpp
     menu/nodes/sound_unison.cpp
     menu/nodes/sound_voice.cpp
-    # the one scene that replaces legacy's five-class `gui/ui/rename/` directory.
+    # the one scene that replaces legacy's five-class `origin/main:src/deluge/gui/ui/rename/` directory.
     rename/present.cpp
     rename/rename_scene.cpp
     # the one scene that replaces legacy's `gui::ContextMenu` hierarchy.
@@ -106,6 +106,7 @@ add_library(deluge_ui_scenes STATIC
     # kind of the SHELL's own (`SceneKind::Screensaver`), because `shell::Screensaver` pushes it by
     # name. The two animations it draws moved out of `hid/display/` to `ui/widgets/oled/` in the same task.
     overlay/screensaver_scene.cpp
+    overlay/stem_export_scene.cpp
     # the gold-knob half of legacy's `View`, as a `shell::Service` that lives here
     # (not in `src/ui/shell`) because it is entirely about the model. See `services/mod_knobs.h`.
     services/mod_knobs.cpp
@@ -177,7 +178,7 @@ add_library(deluge_ui_scenes STATIC
     # A sample's full-screen waveform on the main pads, for the marker editor, the slicer and the sample browser.
     services/waveform_paint.cpp
     # the transport-and-global half of legacy's `View`, plus the tail of
-    # `Buttons::buttonAction`. Here for the same reason `mod_knobs.cpp` is. See
+    # `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`). Here for the same reason `mod_knobs.cpp` is. See
     # `services/global_controls.h`.
     services/global_controls.cpp
     # the MIDI-learn half of legacy's `View` -- the mode, the held thing, the learn
@@ -187,7 +188,7 @@ add_library(deluge_ui_scenes STATIC
     # the horizontal scroll and zoom every clip view shares -- the state and pure
     # arithmetic half of legacy's `TimelineView` -> `ClipNavigationTimelineView` -> `ClipView`
     # chain. Not a scene: a plain struct the root scenes own. See `timeline/timeline.h` for the
-    # symbol-by-symbol split between this file, the scene, and the dropped `PadLEDs` animation.
+    # symbol-by-symbol split between this file, the scene, and the dropped `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) animation.
     timeline/timeline.cpp
     # the slicer -- state, render and the three encoder arms. NOT a root scene: legacy's
     # `Slicer` is a plain `UI` opened over the sample browser. See `slicing/slicer_scene.h`.

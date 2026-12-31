@@ -194,6 +194,47 @@ describe shell_router("shell::Router", $ {
 		expect(r.scene_a.calls).to_equal(0);
 	});
 
+	it("gives a select turn with CLIP or RECORD held to the global controls alone, ahead of the scene", _ {
+		Rig r;
+		r.scene_a.next_result = handled_no_actions();
+		const UiEvent turn{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Select, .delta = 1};
+		for (const ButtonId held_button : {ButtonId::Record, ButtonId::Clip}) {
+			r.log.clear();
+			ButtonSet held{};
+			held.set(held_button, true);
+			const UiContext ctx{held,
+			                    r.lowering.held_pads(),
+			                    r.lowering.shift(),
+			                    r.lowering.sticky(),
+			                    r.lowering.snapshot().now_ms,
+			                    r.lowering.profile(),
+			                    &r.lowering};
+			expect(r.router.route(turn, ctx)).to_be_true();
+			expect(r.log).to_equal(std::vector<std::string>{"global"});
+		}
+		expect(r.scene_a.calls).to_equal(0);
+	});
+
+	it("gives a vertical turn with SHIFT and LEARN held to the global controls alone, and one with SHIFT alone to the "
+	   "scene", _ {
+		Rig r;
+		r.scene_a.next_result = handled_no_actions();
+		const UiEvent turn{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Vertical, .delta = -1};
+		ButtonSet learn{};
+		learn.set(ButtonId::Learn, true);
+		const ButtonSet none{};
+		// `UiContext::held` is a reference: each set outlives the context made over it.
+		const auto ctx_with = [&r](const ButtonSet& held) {
+			return UiContext{held, r.lowering.held_pads(), true, r.lowering.sticky(), r.lowering.snapshot().now_ms,
+			                 r.lowering.profile(), &r.lowering};
+		};
+		expect(r.router.route(turn, ctx_with(learn))).to_be_true();
+		expect(r.log).to_equal(std::vector<std::string>{"global"});
+		r.log.clear();
+		expect(r.router.route(turn, ctx_with(none))).to_be_true();
+		expect(r.log).to_equal(std::vector<std::string>{"scene"});
+	});
+
 	it("routes in the legacy order and stops at the first handler", _ {
 		Rig r;
 		r.scene_a.next_result = handled_no_actions();
@@ -212,16 +253,19 @@ describe shell_router("shell::Router", $ {
 
 	// The two examples below prove the chain consults the top scene BEFORE `mod_knobs`. Legacy is
 	// unambiguous about the order.
-	// `interpretEncoders` calls `getCurrentUI()->modEncoderAction(e, offset_accelerated)`
-	// (`deluge::hid::encoders::interpretEncoders`, `hid/encoder_input.cpp`) and `Buttons::buttonAction`'s
-	// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`hid/buttons.cpp`);
-	// `UI::modEncoderAction` and `UI::modButtonAction` (`gui/ui/ui.cpp`) are the BASE-class
+	// `interpretEncoders` calls
+	// `getCurrentUI()->modEncoderAction(e, offset_accelerated)` (`origin/main:src/deluge/gui/ui/ui.h`)
+	// (`origin/main:src/deluge/hid/encoder_input.cpp`) and `Buttons::buttonAction`'s
+	// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`origin/main:src/deluge/hid/buttons.cpp`);
+	// `UI::modEncoderAction` and `UI::modButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) are the BASE-class
 	// implementations, whose whole body is a forward to `view`. So the current UI gets first
 	// refusal and `View` -- which is what `services.mod_knobs` ports -- is the fallback. Six UIs
 	// override the first (`SoundEditor`, `origin/main:src/deluge/gui/views/arranger_view.h`,
 	// `origin/main:src/deluge/gui/views/automation_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
-	// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/instrument_clip_view.h`) and two override the
-	// second (`origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`).
+	// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/instrument_clip_view.h`)
+	// and two override the
+	// second (`origin/main:src/deluge/gui/views/session_view.h`,
+	// `origin/main:src/deluge/gui/views/performance_view.h`).
 	//
 	// It has to be proved BOTH ways round, because either half alone passes on a broken chain: a
 	// service-first router still lets a declining service fall through to the scene, and a router
@@ -274,15 +318,15 @@ describe shell_router("shell::Router", $ {
 		expect(r.log[0]).to_equal("scene");
 		expect(r.log[1]).to_equal("mod");
 
-		// And when nothing claims it, `global_controls` is still last and the event still drops.
+		// And when nothing claims it, the chain ends at mod_knobs and the event drops: main's dispatch reaches nothing
+		// past the current UI's hook for a gold turn, a mod button or a gold push.
 		r.log.clear();
 		r.mod_knobs.next_result = Result::unhandled();
 		r.router.route(turn, make_ctx(r.lowering));
-		expect(r.log.size()).to_equal(size_t(3));
-		expect(r.log[0]).to_equal("scene");
-		expect(r.log[1]).to_equal("mod");
-		expect(r.log[2]).to_equal("global");
-		expect(r.router.dropped_events()).to_equal(uint32_t(1));
+		r.router.route(button_event(ButtonId::Mod7, true), make_ctx(r.lowering));
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "mod", "scene", "mod"});
+		expect(r.global_controls.calls).to_equal(0);
+		expect(r.router.dropped_events()).to_equal(uint32_t(2));
 	});
 
 	it("midi_learn is the LAST step, after global_controls, and only for events nothing else took", _ {
@@ -493,14 +537,15 @@ describe shell_router("shell::Router", $ {
 
 	it("ButtonId::ModEnc0/ModEnc1 presses reach the scene first and mod_knobs second, "
 	   "like every other View fallback", _ {
-		// The gold-knob PUSH is the third hook with this shape. `Buttons::buttonAction` handles
-		// `MOD_ENCODER_0`/`MOD_ENCODER_1` in its TAIL (`hid/buttons.cpp`), i.e. after
-		// `getCurrentUI()->buttonAction` -- and what it runs there is
-		// `getCurrentUI()->modEncoderButtonAction(n, on)`, whose base implementation (`UI::modEncoderButtonAction`,
-		// `gui/ui/ui.cpp`) is another bare forward to `view`, overridden by five UIs
-		// (`origin/main:src/deluge/gui/views/instrument_clip_view.h`, `SoundEditor::modEncoderButtonAction` in
-		// `origin/main:src/deluge/gui/ui/sound_editor.h`, `origin/main:src/deluge/gui/views/session_view.h`,
-		// `origin/main:src/deluge/gui/views/performance_view.h`, `origin/main:src/deluge/gui/views/automation_view.h`).
+		// The gold-knob PUSH is the third hook with this shape.
+		// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in
+		// its TAIL (`origin/main:src/deluge/hid/buttons.cpp`), i.e. after `getCurrentUI()->buttonAction` -- and what it
+		// runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`), whose
+		// base implementation (`UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`) is another bare
+		// forward to `view`, overridden by five UIs (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
+		// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,
+		// `origin/main:src/deluge/gui/views/session_view.h`, `origin/main:src/deluge/gui/views/performance_view.h`,
+		// `origin/main:src/deluge/gui/views/automation_view.h`).
 		//
 		// `mod_knobs` must not exclude these two on the observation that legacy reaches them only after the current UI:
 		// with the scene first, "after the UI" and "not a `mod_knobs` event" are different statements, and excluding
@@ -514,10 +559,9 @@ describe shell_router("shell::Router", $ {
 
 		r.router.route(mod_enc_event, make_ctx(r.lowering));
 
-		expect(r.log.size()).to_equal(size_t(3));
-		expect(r.log[0]).to_equal("scene");       // the scene sees it first
-		expect(r.log[1]).to_equal("mod");         // then View's port
-		expect(r.log[2]).to_equal("global");      // and, unhandled by both, the tail
+		// The scene sees it first, then View's port; unhandled by both, it goes no further: the tail's arm for it is
+		// the hook itself.
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "mod"});
 
 		// A scene that claims it -- one of the five overriding UIs -- ends the chain there.
 		r.log.clear();
@@ -535,9 +579,7 @@ describe shell_router("shell::Router", $ {
 		mod_enc1_event.button = ButtonId::ModEnc1;
 		mod_enc1_event.on = true;
 		r.router.route(mod_enc1_event, make_ctx(r.lowering));
-		expect(r.log.size()).to_equal(size_t(3));
-		expect(r.log[0]).to_equal("scene");
-		expect(r.log[1]).to_equal("mod");
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "mod"});
 
 		// `EncoderButton{SelectEnc}` is NOT one of these: legacy's tail handles it itself, and its
 		// hook has no `view` fallback at all. It must still go scene -> global_controls.

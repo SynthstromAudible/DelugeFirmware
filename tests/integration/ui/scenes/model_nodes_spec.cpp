@@ -4,7 +4,7 @@
 // descriptor's, and a voice priority or pitch/speed menu edits an audio clip's own row there.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -209,7 +209,7 @@ describe model_nodes("the model groups' menus edit their records by descriptor",
 			expect(row->docNoteRow_.get()).not_().to_be_null();
 		}
 		row->docNoteRow_->bend_range.reset();
-		ExpressionParamSet* expression = row->paramManager.getOrCreateExpressionParamSet(true);
+		ExpressionParamSet* expression = row->params().getOrCreateExpressionParamSet(true);
 		expect(expression).not_().to_be_null();
 		expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 17);
 		expect(menu::bindings::read(nodes::drum_bend_range, ctx)).to_equal(17);

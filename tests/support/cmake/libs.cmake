@@ -24,9 +24,9 @@ if(NOT DEFINED DELUGE_CXX_STANDARD)
 endif()
 
 # The standalone engine libraries, which the host and the ARM tree both test: serialization, music, the plugin
-# contract and its types, the effects, the host chains' table, the classic instrument, the project model and the
-# host's waveform cache; the controls and the waveform view are added here only off the host tree, which gets them
-# through src/ui. Each is built with only the standalone libraries' include roots, so a hidden dependency on the app
+# contract and its types, the effects, the host chains' table, the classic instrument, the project model, the
+# history's API and the host's waveform cache; the controls and the waveform view are added here only off the host
+# tree, which gets them through src/ui. Each is built with only the standalone libraries' include roots, so a hidden dependency on the app
 # fails the tree's build.
 add_subdirectory(${_deluge_src}/serialization ${_deluge_libs}/serialization EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/music ${_deluge_libs}/music EXCLUDE_FROM_ALL)
@@ -39,6 +39,7 @@ add_subdirectory(${_deluge_src}/host/params ${_deluge_libs}/host-params EXCLUDE_
 add_subdirectory(${_deluge_src}/host/memory ${_deluge_libs}/host-memory EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/instruments/classic ${_deluge_libs}/instruments-classic EXCLUDE_FROM_ALL)
 add_subdirectory(${_deluge_src}/project ${_deluge_libs}/project EXCLUDE_FROM_ALL)
+add_subdirectory(${_deluge_src}/commands ${_deluge_libs}/commands EXCLUDE_FROM_ALL)
 # The host tree gets the controls, the waveform view and gfx through src/ui below. Off it, gfx is here for its OLED
 # modules: definitions_cxx.hpp imports deluge.ui.gfx.oled.font, so a spec of app code links deluge_ui_gfx_oled.
 if(NOT DELUGE_TEST_TREE STREQUAL "host")

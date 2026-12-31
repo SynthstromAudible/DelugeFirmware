@@ -19,8 +19,8 @@ using deluge::ui::gfx::grid::GridDimensions;
 using deluge::ui::gfx::grid::PadGrid;
 namespace uitest = deluge::ui::test;
 
-// The scroll `PadLEDs::horizontal::renderScroll` draws, as a component: each step is checked against that function
-// transcribed over an image, step for step, in both directions.
+// The scroll `PadLEDs::horizontal::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`) draws, as a component:
+// each step is checked against that function transcribed over an image, step for step, in both directions.
 
 namespace {
 

@@ -1,11 +1,13 @@
+#include "app/composition.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "playback/mode/playback_mode.h"
 #include "plugin/types/setting.h"
 #include "port_contracts.h"
+#include "ports/host_ports.h"
+#include "ports/shell_action_dispatch.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/features.h"
@@ -35,14 +37,6 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 
-#include "gui/colour/pad_colour.h"
-#include "gui/ui/shell_host/audio_facts.h"
-#include "gui/ui/shell_host/take_actions.h"
-#include "gui/ui/shell_host/waveforms.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_slice_ops.h"
-#include "hid/display/screensaver.h"
-#include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -51,6 +45,11 @@
 #include "io/usb/usb_audio.h"
 #include "model/action/action_logger.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/audio_facts.h"
+#include "ports/device_actions.h"
+#include "ports/shell_slice_ops.h"
+#include "ports/take_actions.h"
+#include "ports/waveforms.h"
 #include "project/device_settings.h"
 #include "storage/flash_storage.h"
 
@@ -123,10 +122,11 @@
 #include <cstdint>
 #include <span>
 
-#include "unit/ui/gfx/support/golden.h"
+#include "hid/led/pad_timing.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 import deluge.midi.device_id;
 import deluge.music.core;
@@ -258,7 +258,7 @@ struct PreviewSound {
 
 /// @brief The app's waveforms port, as the app's ports hold it.
 const bind::Waveforms& app_waveforms() {
-	return *deluge::gui::shell_host::host_ports().waveforms;
+	return *deluge::ports::host_ports().waveforms;
 }
 } // namespace
 
@@ -280,7 +280,7 @@ std::string main_pads_text(At at) {
 // clang-format off
 describe ports_contract_host("the app's ports keep the contract their fakes keep", ${
 	it("holds every contract case on the app's ports", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.audio).not_().to_be_null();
 		expect(p.card).not_().to_be_null();
 		expect(p.ui).not_().to_be_null();
@@ -335,9 +335,6 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			expect(bind::contract::audio_clock_is_monotonic(*p.audio)).to_be_true();
 			expect(p.audio->audio_sample_timer()).to_equal(AudioEngine::audioSampleTimer);
 			expect(bind::contract::take_calls_without_a_take_do_nothing(*p.take_actions, *p.audio)).to_be_true();
-		}
-		if (p.indicators != nullptr && p.transport != nullptr) {
-			expect(bind::contract::clearing_ticks_keeps_the_transport(*p.indicators, *p.transport)).to_be_true();
 		}
 		if (p.view_actions != nullptr && p.ui != nullptr) {
 			// Nothing auditions between cases.
@@ -468,7 +465,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		}
 	});
 	it("holds the lister contract on the app's lister, over a listing of the card's SETTINGS folder", _ {
-		bind::Lister* lister = deluge::gui::shell_host::host_ports().lister;
+		bind::Lister* lister = deluge::ports::host_ports().lister;
 		expect(lister).not_().to_be_null();
 		if (lister == nullptr) {
 			return;
@@ -479,7 +476,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("answers the song's clip navigation, the arrangement's mode, and a tempo grab off an audio clip as nothing", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		Song* const saved_song = currentSong;
 		PlaybackMode* const saved_mode = currentPlaybackMode;
 		spec::SongFixture synth = spec::make_synth_song(); // made current
@@ -514,7 +511,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		spec::make_current(saved_song);
 	});
 	it("keeps the device's settings where the device keeps them, and puts back what it wrote", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -573,14 +570,14 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 
 		// The legacy sources themselves, each put back.
 		const uint8_t cursor = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(0);
 		// A flash byte past the choices reads clamped to the last, and the page shows it as Slow, as a choice item's
 		// widget clamps it.
 		FlashStorage::flashCursor = 5;
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(2);
 		menu::MenuContext on_device{};
-		on_device.ports = deluge::gui::shell_host::host_ports();
+		on_device.ports = deluge::ports::host_ports();
 		const int32_t shown = menu::bindings::read(menu::nodes::flash_status, on_device);
 		expect(shown).to_equal(2);
 		std::array<std::string_view, menu::kMaxDynamicNames> names{};
@@ -627,7 +624,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("does what each defaults write implies, as the defaults page's own items do", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -736,7 +733,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("does what each pads-and-screen write implies, as the settings pages' own items do", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -790,16 +787,16 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		(void)p.device->write(device_path::kScreensaverTimeout, 7);
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::DELUGE);
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(7);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t{7 * 60000});
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t{7 * 60000});
 		(void)p.device->write(device_path::kScreensaverMode, 0);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t{0});
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
 
 		// The plain rows land where the device keeps them.
 		(void)p.device->write(device_path::kTextKeyboardLayout, 2);
 		expect(static_cast<int>(FlashStorage::keyboardLayout)).to_equal(static_cast<int>(KeyboardLayout::QWERTZ));
 		(void)p.device->write(device_path::kPadColourStopped, 8);
 		expect(static_cast<int>(FlashStorage::padColours[FlashStorage::PAD_COLOUR_STOPPED]))
-		    .to_equal(static_cast<int>(deluge::gui::PINK));
+		    .to_equal(static_cast<int>(FlashStorage::PINK));
 		(void)p.device->write(device_path::kSamplePreview, 2);
 		expect(static_cast<int>(FlashStorage::sampleBrowserPreviewMode)).to_equal(PREVIEW_ON);
 		(void)p.device->write(device_path::kFavouritesLayout, 1);
@@ -810,10 +807,10 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		FlashStorage::keyboardFunctionsVelocityGlide = velocity_glide;
 		FlashStorage::keyboardFunctionsModwheelGlide = modwheel_glide;
 		FlashStorage::defaultPadBrightness = brightness;
-		PadLEDs::setBrightnessLevel(brightness);
+		deluge::hid::pad_timing::set_brightness_level(brightness);
 		FlashStorage::screensaverMode = screensaver;
 		FlashStorage::screensaverTimeoutMinutes = timeout;
-		deluge::hid::display::Screensaver::settingsChanged();
+		deluge::gui::ui::pushShellScreensaver();
 		FlashStorage::keyboardLayout = text_keyboard;
 		FlashStorage::padColours[FlashStorage::PAD_COLOUR_STOPPED] = stopped;
 		FlashStorage::sampleBrowserPreviewMode = preview;
@@ -821,7 +818,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("does what each audio, clock and stem-export write implies, as the settings pages' own items do", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -921,7 +918,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("switches the USB port's role at once on a role write, and keeps it for the next start", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -941,7 +938,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("does what each CV and gate write implies, as the CV and gate pages' own items do", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -999,7 +996,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(p.device->read(first).value_or(-1)).to_equal(int32_t{std::to_underlying(GateType::S_TRIG)});
 		{
 			menu::MenuContext on_device{};
-			on_device.ports = deluge::gui::shell_host::host_ports();
+			on_device.ports = deluge::ports::host_ports();
 			on_device.source_index = 0;
 			const int32_t shown = menu::bindings::read(menu::nodes::gate_mode, on_device);
 			std::array<std::string_view, menu::kMaxDynamicNames> names{};
@@ -1027,7 +1024,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 	});
 
 	it("keeps the MIDI settings where the MIDI engine keeps them, each write one plain store", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.device).not_().to_be_null();
 		if (p.device == nullptr) {
 			return;
@@ -1076,7 +1073,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(p.device->read(device_path::kMidiTranspose).value_or(-1)).to_equal(1);
 		{
 			menu::MenuContext on_device{};
-			on_device.ports = deluge::gui::shell_host::host_ports();
+			on_device.ports = deluge::ports::host_ports();
 			const int32_t shown = menu::bindings::read(menu::nodes::midi_transpose_method, on_device);
 			std::array<std::string_view, menu::kMaxDynamicNames> names{};
 			std::array<deluge::ui::shell::TextScratch, menu::kMaxDynamicNames> scratch{};
@@ -1395,7 +1392,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		const std::optional<bind::WaveformInfo> info = waveforms.info(slice);
 		expect(info.has_value()).to_be_true();
 		if (info) {
-			expect(info->identity).to_equal(deluge::gui::shell_host::waveform_identity(*sample));
+			expect(info->identity).to_equal(deluge::ports::waveform_identity(*sample));
 		}
 		expect(waveforms.peaks(slice, window)).to_equal(read);
 		deluge::gui::ui::releaseShellSlicerBeforeClose();
@@ -1404,7 +1401,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	});
 
 	it("holds the engine-view contract on the app's port", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.engine_view).not_().to_be_null();
 		if (p.engine_view == nullptr) {
 			return;
@@ -1416,7 +1413,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	});
 
 	it("holds the waveforms contract on the app's port: a loaded range, and a range at a slot no sound holds", _ {
-		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		const bind::Ports& p = deluge::ports::host_ports();
 		expect(p.waveforms).not_().to_be_null();
 		if (p.waveforms == nullptr) {
 			return;
@@ -1438,7 +1435,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		const std::optional<bind::WaveformInfo> range = waveforms.info(held.address);
 		expect(range.has_value()).to_be_true();
 		if (range.has_value()) {
-			expect(range->identity).to_equal(deluge::gui::shell_host::waveform_identity(*in_range));
+			expect(range->identity).to_equal(deluge::ports::waveform_identity(*in_range));
 		}
 
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
@@ -1449,7 +1446,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		    {.kind = WaveformAddress::Kind::AUDIO_CLIP, .clip = deluge::project::ClipAddress{audio.clip->id()}});
 		expect(clip.has_value()).to_be_true();
 		if (clip.has_value()) {
-			expect(clip->identity).to_equal(deluge::gui::shell_host::waveform_identity(*in_clip));
+			expect(clip->identity).to_equal(deluge::ports::waveform_identity(*in_clip));
 			expect(clip->recording).to_be_false();
 		}
 		audio.clip->sampleHolder.audioFile = nullptr;
@@ -1461,7 +1458,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		const std::optional<bind::WaveformInfo> preview = waveforms.info({.kind = WaveformAddress::Kind::PREVIEW});
 		expect(preview.has_value()).to_be_true();
 		if (preview.has_value()) {
-			expect(preview->identity).to_equal(deluge::gui::shell_host::waveform_identity(*in_preview));
+			expect(preview->identity).to_equal(deluge::ports::waveform_identity(*in_preview));
 		}
 		sound.hold(nullptr);
 	});
@@ -1481,11 +1478,45 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		expect(info.has_value()).to_be_true();
 		if (info.has_value()) {
 			expect(info->recording).to_be_true();
-			expect(info->identity).to_equal(deluge::gui::shell_host::waveform_identity(*take));
+			expect(info->identity).to_equal(deluge::ports::waveform_identity(*take));
 		}
 		audio.clip->recorder = nullptr;
 		audio.clip->sampleHolder.audioFile = nullptr;
 		deluge::test::make_current(saved);
+	});
+});
+
+describe pad_timing_host("the app's pad-timing steps, as main's pad LEDs stepped them", ${
+	it("steps the refresh time within 1 to 255 and the dimmer within its range, answering what it left", _ {
+		bind::DeviceActions& device = deluge::ports::device_actions();
+		namespace pad_timing = deluge::hid::pad_timing;
+		const int32_t saved_interval = pad_timing::dimmer_interval();
+		const int32_t saved_refresh = pad_timing::refresh_time();
+
+		pad_timing::set_refresh_time(254);
+		expect(device.step_pad_refresh_time(1)).to_equal(std::optional<int32_t>{255});
+		expect(device.step_pad_refresh_time(1)).to_equal(std::optional<int32_t>{});
+		expect(pad_timing::refresh_time()).to_equal(255); // refused: left as it was
+		pad_timing::set_refresh_time(2);
+		expect(device.step_pad_refresh_time(-2)).to_equal(std::optional<int32_t>{});
+		expect(pad_timing::refresh_time()).to_equal(2);
+
+		// Positive brightens: the interval falls. At either end the step is held and the brightness still answered.
+		pad_timing::set_dimmer_interval(1);
+		expect(device.step_pad_dimmer(1)).to_equal(100);
+		expect(pad_timing::dimmer_interval()).to_equal(0);
+		expect(device.step_pad_dimmer(1)).to_equal(100);
+		expect(device.step_pad_dimmer(-3)).to_equal(88);
+		expect(pad_timing::dimmer_interval()).to_equal(3);
+		// The dimmer sets the refresh time it implies: 23 less the interval, held at 8 past an interval of 15.
+		expect(pad_timing::refresh_time()).to_equal(20);
+		pad_timing::set_dimmer_interval(kMaxLedBrightness);
+		expect(pad_timing::refresh_time()).to_equal(8);
+		expect(device.step_pad_dimmer(-1)).to_equal(0);
+		expect(pad_timing::dimmer_interval()).to_equal(kMaxLedBrightness);
+
+		pad_timing::set_dimmer_interval(saved_interval);
+		pad_timing::set_refresh_time(saved_refresh);
 	});
 });
 
@@ -1494,11 +1525,11 @@ describe take_host("the app's take port, over the sim's inputs", ${
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
 		deluge::test::make_current(synth.song);
-		bind::TakeActions& takes = deluge::gui::shell_host::take_actions();
-		const bind::AudioFacts& audio = deluge::gui::shell_host::audio_facts();
+		bind::TakeActions& takes = deluge::ports::take_actions();
+		const bind::AudioFacts& audio = deluge::ports::audio_facts();
 		const bool stereo = audio.audio_inputs_present();
 		expect(takes.begin(stereo ? bind::TakeChannels::STEREO : bind::TakeChannels::MONO)).to_be_true();
-		SampleRecorder* const held = deluge::gui::shell_host::input_take();
+		SampleRecorder* const held = deluge::ports::input_take();
 		expect(held).not_().to_be_null();
 		expect(AudioEngine::foregroundRecorder()).to_equal(held);
 		// Input monitoring follows the published channel.
@@ -1506,7 +1537,7 @@ describe take_host("the app's take port, over the sim's inputs", ${
 		    .to_equal(stereo ? AudioInputChannel::STEREO : AudioInputChannel::LEFT);
 		// One take at a time: a second begin is refused and leaves the first held.
 		expect(takes.begin(bind::TakeChannels::MONO)).to_be_false();
-		expect(deluge::gui::shell_host::input_take()).to_equal(held);
+		expect(deluge::ports::input_take()).to_equal(held);
 		const std::optional<bind::InputTake> take = audio.input_take();
 		expect(take.has_value()).to_be_true();
 		if (take.has_value()) {
@@ -1517,7 +1548,7 @@ describe take_host("the app's take port, over the sim's inputs", ${
 		// The take's sample exists from the begin; its file, and so the path's text, comes with the card routine.
 		expect(audio.input_take_path().has_value()).to_be_true();
 		takes.orphan();
-		expect(deluge::gui::shell_host::input_take()).to_be_null();
+		expect(deluge::ports::input_take()).to_be_null();
 		expect(bind::contract::no_take_reads_nothing(audio)).to_be_true();
 		// The orphaned take stays published until it settles; settle and free it, as the card routine would.
 		spec::settle_torn_down_take();
@@ -1529,4 +1560,4 @@ describe take_host("the app's take port, over the sim's inputs", ${
 
 // clang-format on
 
-DELUGE_SPEC(ports_contract_spec, ports_contract_host, waveforms_host, take_host)
+DELUGE_SPEC(ports_contract_spec, ports_contract_host, waveforms_host, pad_timing_host, take_host)

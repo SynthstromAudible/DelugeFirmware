@@ -233,7 +233,7 @@ void forEachPlayer(::Song& song, Visit visit) {
 						continue;
 					}
 					auto& sound = *static_cast<SoundDrum*>(row.drum);
-					visit(sound.player(), &row.paramManager, clip, &row, [&] { kit.bindDrum(sound); });
+					visit(sound.player(), &row.params(), clip, &row, [&] { kit.bindDrum(sound); });
 				}
 			}
 			else {

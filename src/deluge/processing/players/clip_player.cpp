@@ -372,3 +372,11 @@ RowPlayer* row_player_to_write(InstrumentClip& clip, const NoteRow& row) noexcep
 }
 
 } // namespace deluge::players
+
+extern "C" uint32_t deluge_row_play_writes_unheld(void) {
+	return deluge::players::rowPlayWritesUnheld();
+}
+
+extern "C" uint32_t deluge_row_play_reads_unheld(void) {
+	return deluge::players::rowPlayReadsUnheld();
+}

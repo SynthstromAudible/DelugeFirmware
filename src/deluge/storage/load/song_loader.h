@@ -113,6 +113,11 @@ public:
 	/// @brief The load has no swap waiting: @ref arm_engaged is false again.
 	void clear_arm_state() { arm_.reset(); }
 
+	/// @return How long, in µs, the last arm's publish of the loaded song's lanes took.
+	[[nodiscard]] uint64_t armPublishUs() const noexcept { return armPublishUs_; }
+	/// @return How many collections the last arm's publish visited.
+	[[nodiscard]] uint32_t armPublishes() const noexcept { return armPublishes_; }
+
 	/// @brief The error the last load's stage ended with, once: the song could not be read or parsed, and nothing was
 	///        torn down. Nothing when the last load did not fail there, or the error was already taken.
 	[[nodiscard]] std::optional<Error> takeStageFailure();
@@ -138,15 +143,15 @@ public:
 	/// @brief The LOAD or Select button as the load in flight answers it: released while the swap waits on it, it arms
 	///        the swap.
 	///
-	/// A load takes every UI down for its whole length, so while uiStackEmpty() the button dispatcher sends those two
-	/// buttons here. A load started by holding LOAD in the browser waits on that release; so does a MIDI NEXT_SONG that
-	/// arrives with LOAD held.
+	/// A load takes every UI down for its whole length, so while `deluge::ports::view::between_songs()` the button
+	/// dispatcher sends those two buttons here. A load started by holding LOAD in the browser waits on that release; so
+	/// does a MIDI NEXT_SONG that arrives with LOAD held.
 	/// @param on Pressed, or released.
 	void loadButtonAction(bool on);
 
 	/// @brief The select encoder as the load in flight answers it: while the swap is armed, it sets how many more
 	///        times the playing song loops before the swap. Does nothing otherwise. Sent here by the encoder dispatcher
-	///        while uiStackEmpty(), for the reason loadButtonAction() is.
+	///        while `between_songs()`, for the reason loadButtonAction() is.
 	void armedSelectEncoderAction(int8_t offset);
 
 	/// @brief Load the song @p offset away from the current one in its folder, while a clock runs: the MIDI
@@ -245,6 +250,11 @@ private:
 
 	/// @brief Whether @ref essentialLoad_ is the crucial-only walk, which the load trace brackets.
 	bool essentialIsCrucial_{false};
+
+	/// @brief What @ref armPublishUs returns.
+	uint64_t armPublishUs_{0};
+	/// @brief What @ref armPublishes returns.
+	uint32_t armPublishes_{0};
 
 	/// @brief The samples the swap did NOT need, loading on the interaction tier.
 	///

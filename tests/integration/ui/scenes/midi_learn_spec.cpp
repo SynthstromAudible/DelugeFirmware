@@ -31,21 +31,11 @@
 ///     service guards it on `!AudioEngine::audioBusy()` (through `bind::AudioFacts::audio_busy`, before
 ///     `bind::DeviceActions::save_settings`), and `spec::QuietAudio` holds the audio tick for the whole
 ///     process -- so the call is skipped. (Driving it would put a spec process's settings on the fixture card.)
-///   * **The grid repaint** main's `midiLearnFlash` asks for (`getRootUI()->midiLearnFlash()`). This layer has no
-///     `Shell`; what is asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's
-///     claim is `tests/unit/ui/shell/flush_spec.cpp`'s.
-///
-/// @par Why a stub ROOT view, and why it must really be a `RootUI`
-///
-/// `getRootUI()` is a **C-style cast** of `uiNavigationHierarchy[0]` (`gui/ui/ui.cpp`), and the app's grid repaint
-/// calls `RootUI::midiLearnFlash()` through it. `global_controls_spec.cpp`'s `StubUI` derives from `UI` because
-/// nothing on its paths calls a `RootUI` virtual; here that would be a virtual call through a wrong-type pointer.
-/// `StubRootUI` below derives from `RootUI`, whose `midiLearnFlash()` is an empty virtual (`gui/ui/root_ui.h`), so
-/// the call is real and does nothing -- which is exactly what a root view that renders no pads does. It claims no
-/// button, so `UI::buttonAction`'s base (`NOT_DEALT_WITH`) hands every press on to the services.
+///   * **The grid repaint** main's `midiLearnFlash` asks for
+///     (`getRootUI()->midiLearnFlash()` (`origin/main:src/deluge/gui/ui/ui.h`)). This layer has no `Shell`; what is
+///     asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's claim is
+/// `tests/unit/ui/shell/flush_spec.cpp`'s.
 
-#include "gui/ui/menu_view_of.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -56,6 +46,7 @@
 #include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/menu_view_of.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
@@ -65,6 +56,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -73,10 +65,12 @@
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
 #include "ui/shell/profile.h"
@@ -85,14 +79,8 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
+#include "app/guest.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/learn_sink.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -113,6 +101,9 @@
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
+#include "ports/learn_sink.h"
+#include "ports/shell_guest_knobs.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"
@@ -121,7 +112,6 @@
 
 #include "fakes.h"
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
-#include "support/popup_capture.h"
 #include "support/printers/learn_input_printer.h"
 #include "support/printers/mapping_printer.h"
 #include "support/song_fixture.h"
@@ -195,12 +185,6 @@ using deluge::ui::shell::SceneStack;
 using deluge::ui::shell::Services;
 using deluge::ui::shell::UiContext;
 using deluge::ui::shell::UiEvent;
-
-namespace indicator_leds {
-/// The LED shadow array (`ledStates` in `hid/led/indicator_leds.cpp`), which `setLedState` writes.
-/// `indicator_leds.h` declares `ledBlinkState` but not this one, so a bare `extern` is the only spelling available.
-extern bool ledStates[];
-} // namespace indicator_leds
 
 namespace {
 
@@ -289,21 +273,6 @@ private:
 	}
 };
 
-/// @brief A real `RootUI` that claims nothing of its own.
-///
-/// See the file docstring: it must be a `RootUI` and not merely a `UI`, because `getRootUI()`
-/// C-casts and the app's grid repaint calls `midiLearnFlash()` through the result.
-class StubRootUI final : public RootUI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-StubRootUI& stub_root_ui() {
-	static StubRootUI instance;
-	return instance;
-}
-
 /// @brief `spec::QuietAudio`, held for the whole process.
 ///
 /// Ending a learn writes the settings to flash unless `AudioEngine::audioBusy()`, which is a real card write; the
@@ -328,23 +297,22 @@ std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief A scene that declares itself a root and claims nothing -- the scene-side counterpart of
-///        `StubRootUI`, and the thing `MidiLearn`'s reachability gate reads.
+/// @brief A scene that declares itself a root and claims nothing: the thing `MidiLearn`'s reachability gate reads.
 ///
-/// Spec-local rather than a registry scene for the reason `Scene::is_root()` is a virtual at all:
-/// the registry's scenes are process singletons, so pushing one to satisfy a stack-position rule
-/// would leak it into the next example. `root` is a plain member so one example
-/// can flip it.
-class RootScene final : public Scene {
+/// Spec-local rather than a registry scene: the registry's scenes are process singletons, so pushing one would leak it
+/// into the next example.
+class SpecRoot final : public deluge::ui::scenes::RootScene {
 public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
-	bool is_root() const override { return root; }
+	[[nodiscard]] deluge::ui::scenes::RootFacts root_facts() const override { return {}; }
+	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return std::nullopt; }
 	Result handle(const UiEvent& e, const UiContext&) override {
 		// `claim_midi` is the port-side stand-in for a UI that overrides
 		// `noteOnReceivedForMidiLearn` and answers true -- `SoundEditor` is the one that does
 		// (`SoundEditor::noteOnReceivedForMidiLearn`), and the scenes that will answer
 		// `learnable_at(pad)`. Off by default, so every other example in this file routes
-		// through a scene that declines exactly as `StubRootUI` does.
+		// through a scene that declines, as a root view that claims nothing does.
 		if (claim_midi && (e.kind == UiEvent::Kind::MidiNoteOn || e.kind == UiEvent::Kind::MidiCc)) {
 			midi_seen++;
 			return Result{.handled = true};
@@ -352,16 +320,22 @@ public:
 		return Result::unhandled();
 	}
 
-	bool root = true;
 	bool claim_midi = false;
 	int midi_seen = 0;
+};
+
+/// @brief A scene that is no root and claims nothing: a menu over the root, as the root gate sees one.
+class SpecCover final : public Scene {
+public:
+	SceneKind kind() const override { return static_cast<SceneKind>(std::to_underlying(SceneKind::FirstApp) + 1); }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 };
 
 /// @brief The `channelOrZone` the dispatchers compute before they call either learn function
 ///        (`PlaybackHandler::noteMessageReceived`, `PlaybackHandler::midiCCReceived`).
 ///
 /// The service is driven with this value rather than the raw channel, because that is what its
-/// producer is handed: `ShellHostUI::noteOnReceivedForMidiLearn`'s `channel` argument IS
+/// producer is handed: `UiHost::route_midi_learn`'s `channel` argument IS
 /// `channelOrZone`, already mapped by the dispatcher one line above the call. Computing it here
 /// rather than assuming it equals the channel is what keeps the expectations right on an MPE
 /// port, where they would differ.
@@ -369,7 +343,7 @@ uint8_t zone_of(deluge::midi::Device& cable, uint8_t channel) {
 	return static_cast<uint8_t>(::channelOrZone(cable.expression_config().zones(deluge::midi::Direction::In), channel));
 }
 
-/// @brief The `UiEvent` `ShellHostUI::noteOnReceivedForMidiLearn` builds (`gui/ui/shell_host_ui.cpp`).
+/// @brief The `UiEvent` `UiHost::route_midi_learn` builds (`app/ui_host.cpp`).
 UiEvent midi_note_on(deluge::midi::Device& cable, uint8_t channel, uint8_t note, uint8_t velocity) {
 	return UiEvent{.kind = UiEvent::Kind::MidiNoteOn,
 	               .channel = zone_of(cable, channel),
@@ -390,7 +364,7 @@ UiEvent midi_cc(deluge::midi::Device& cable, uint8_t channel, uint8_t cc, uint8_
 
 /// @brief The app's learn sink, with the two calls a learn hands the host counted on the way through.
 struct CountingLearnSink final : deluge::ui::scenes::bind::LearnSink {
-	deluge::ui::scenes::bind::LearnSink& app = deluge::gui::shell_host::learn_sink();
+	deluge::ui::scenes::bind::LearnSink& app = deluge::ports::learn_sink();
 	uint32_t press_sessions_ended = 0;
 	std::vector<uint32_t> expressions_cleared; ///< each instrument whose held expression was let go, in order
 
@@ -429,8 +403,9 @@ struct CountingLearnSink final : deluge::ui::scenes::bind::LearnSink {
 /// really proving that `GlobalControls` abstained and `MidiLearn` picked the event up -- not that
 /// a lone service was handed it.
 struct LearnRig {
-	RootScene root;
-	std::array<Scene*, 17> table{};
+	SpecRoot root;
+	SpecCover cover;
+	std::array<Scene*, 18> table{};
 	SceneRegistry reg{};
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
@@ -439,13 +414,14 @@ struct LearnRig {
 	Router router{stack, Services{.global_controls = &gc, .midi_learn = &ml}, lowering};
 	uint32_t now_ms = 0;
 	CountingLearnSink learns;
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 
 	LearnRig() {
 		ports.learn = &learns;
 		ml.set_ports(&ports);
-		gc.set_ports(&deluge::gui::shell_host::host_ports());
+		gc.set_ports(&deluge::ports::host_ports());
 		table[16] = &root;
+		table[17] = &cover;
 		reg.by_kind = std::span<Scene* const>{table};
 		(void)stack.push({SceneKind::FirstApp});
 	}
@@ -568,8 +544,6 @@ struct CableDefaults {
 // clang-format off
 describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	before_each([] {
-		setRootUILowLevel(&stub_root_ui());
-		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 		(void)cables();
 	});
@@ -993,8 +967,9 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	});
 
 	it("the LEARN LED blinks at kFastFlashTime while learn is on, and is declared off when it is not", _ {
-		// Main blinks the LEARN LED with `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` on entering learn --
-		// forever, at `blinkingType` 1's period -- and sets it off on leaving
+		// Main blinks the LEARN LED with
+		// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
+		// on entering learn -- forever, at `blinkingType` 1's period -- and sets it off on leaving
 		// (`origin/main:src/deluge/gui/views/view.cpp`).
 		LearnRig rig;
 		deluge::ui::widgets::core::LedFrame off_frame;
@@ -1011,7 +986,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(on->kind).to_equal(deluge::ui::widgets::core::LedState::Kind::Shared);
 		expect(on->rate).to_equal(deluge::ui::widgets::core::BlinkRate::Fast);
 		// A blink with no deadline: `numBlinks == 255` never folds back
-		// (`blinkLed` in `hid/led/indicator_leds.cpp`, `updateBlinkingLedStates`).
+		// (`blinkLed` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `updateBlinkingLedStates`).
 		expect(on->until_ms).to_equal(0);
 		// And it really does change on its own at the fast period, which is what makes the declaration a blink rather
 		// than a name for one.
@@ -1048,7 +1023,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), which is `MenuScene`'s to port -- so an ungated
 		// `MidiLearn` would put a second, wrong owner on the button.
 		LearnRig rig;
-		rig.root.root = false;
+		(void)rig.stack.push({rig.cover.kind()});
 
 		rig.press(ButtonId::Learn, true, 6'000);
 		expect(rig.ml.active()).to_be_false();
@@ -1057,7 +1032,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(rig.router.dropped_events()).to_be_greater_than(0);
 
 		// And the gate is the only thing refusing: flip it back and the same press works.
-		rig.root.root = true;
+		rig.stack.pop(rig.cover.kind());
 		rig.press(ButtonId::Learn, true, 6'010);
 		expect(rig.ml.active()).to_be_true();
 	});
@@ -1161,7 +1136,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		// The dispatcher's learn gate is the global UI mode, which the app mirrors from the service once per tick;
 		// the spec sets it directly. Without it the dispatcher falls through to `offerNoteToLearnedThings` and this
 		// example would assert two untouched slots.
-		currentUIMode = UI_MODE_MIDI_LEARN;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		learn.thing_pressed(LearnTarget::section(5), true);
 		bool thru = false;
 		deluge::test::received::note(deluge::test::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
@@ -1170,7 +1145,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(Learned::of(slot).note_or_cc).to_equal(64);
 		learn.thing_pressed(LearnTarget::section(5), false);
 		learn.end();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		// --- Poison ---------------------------------------------------------------------------
 		expect(poison(slot)).to_be_true();
@@ -1183,7 +1158,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		const uint32_t dropped_before = rig.router.dropped_events();
 		const bool handled = rig.router.route(midi_note_on(cables().a, 3, 64, 127), rig.ctx());
 
-		// The bool `ShellHostUI::noteOnReceivedForMidiLearn` returns to `PlaybackHandler`, so the note does not also
+		// The bool `UiHost::route_midi_learn` returns to `PlaybackHandler`, so the note does not also
 		// play, nor reach the learn a second time.
 		expect(handled).to_be_true();
 		expect(rig.router.dropped_events()).to_equal(dropped_before);
@@ -1196,7 +1171,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	it("MidiCc: the CC DISPATCHER and the Router both write the learned CC", _ {
 		// The dispatcher side is `PlaybackHandler::midiCCReceived` with a plain root UI current, whose base
 		// `UI::ccReceivedForMidiLearn` reaches the shared learn; the Router side is the event
-		// `ShellHostUI::ccReceivedForMidiLearn` routes. Both must land the same model write.
+		// `UiHost::route_midi_learn` routes. Both must land the same model write.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 6};
 
@@ -1206,10 +1181,10 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		learn.begin();
 		// The base answer reaches the shared learn only in learn mode, which the app mirrors from the service once
 		// per tick; the spec sets the global UI mode directly.
-		currentUIMode = UI_MODE_MIDI_LEARN;
-		// The current UI is `StubRootUI`, not the menu, so the base answer is the branch this example is about.
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
+		// The current UI is not the menu, so the base answer is the branch this example is about.
 		// Asserted, because under the menu this would assert nothing.
-		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
+		expect(deluge::app::guest().is_open()).to_be_false();
 		learn.thing_pressed(LearnTarget::section(6), true);
 		bool thru = false;
 		deluge::test::received::cc(deluge::test::group_of(cables().a), 2, 74, 100, &thru);
@@ -1220,7 +1195,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(Learned::of(slot).note_or_cc).to_equal(74);
 		learn.thing_pressed(LearnTarget::section(6), false);
 		learn.end();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		expect(poison(slot)).to_be_true();
 
@@ -1291,9 +1266,9 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	// -- `startMIDILearn`'s guard ------------------------------------------------------------------
 
 	it("begin() refuses while another UI mode is active", _ {
-		// Main's guard is `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`.
-		// The mode lives on the root scene, so the service takes it through `set_other_mode_active`
-		// -- the `ViewState` injection pattern, reduced to its one field.
+		// Main's guard is
+		// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`).
+		// The mode lives on the root scene, which tells the service through `set_other_mode_active`.
 		LearnRig rig;
 		rig.ml.set_other_mode_active(true);
 		rig.ml.begin();
@@ -1323,7 +1298,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.begin();
 		expect(rig.ml.active()).to_equal(false, "during the count-in");
 		transport.count_in = 0;
-		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 2, .mixdown = false};
+		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 2};
 		rig.ml.begin();
 		expect(rig.ml.active()).to_equal(false, "during the export");
 		audio.export_progress.reset();
@@ -1365,8 +1340,6 @@ describe midi_learn_reference("bridge::command_of: the device a learned command 
 
 describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 	before_each([] {
-		setRootUILowLevel(&stub_root_ui());
-		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 		(void)cables();
 	});
@@ -1483,7 +1456,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		deluge::ui::scenes::bind::test::RecordingLearnSink recording;
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
-		bind::Ports ports = deluge::gui::shell_host::host_ports();
+		bind::Ports ports = deluge::ports::host_ports();
 		ports.learn = &recording;
 		rig.ml.set_ports(&ports);
 		rig.ml.begin();
@@ -1504,7 +1477,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		expect(fixture.song->project.mappings.find(deluge::project::TrackInputTarget{*fixture.instrument->id()}))
 		    .to_be_null(); // only the request: nothing else wrote
-		rig.ml.set_ports(&deluge::gui::shell_host::host_ports());
+		rig.ml.set_ports(&deluge::ports::host_ports());
 	});
 
 	it("a release that deletes hands the learn port an unlearn", _ {
@@ -1512,7 +1485,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		deluge::ui::scenes::bind::test::RecordingLearnSink recording;
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
-		bind::Ports ports = deluge::gui::shell_host::host_ports();
+		bind::Ports ports = deluge::ports::host_ports();
 		ports.learn = &recording;
 		rig.ml.set_ports(&ports);
 		rig.ml.begin();
@@ -1524,7 +1497,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 			    .to_equal(deluge::project::MappingTarget{deluge::project::ClipMuteTarget{fixture.clip->id()}});
 			expect(recording.calls[0].command.has_value()).to_be_false();
 		}
-		rig.ml.set_ports(&deluge::gui::shell_host::host_ports());
+		rig.ml.set_ports(&deluge::ports::host_ports());
 	});
 
 	it("an input learn on a synth records the velocity-to-level cable and the bend range", _ {
@@ -1835,7 +1808,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, fixture.song, fixture.clip);
 			row->setDrum(nullptr, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
 			row->setDrum(drum, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
-			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
+			const ExpressionParamSet* expression = row->params().getExpressionParamSet();
 			const int32_t finger =
 			    expression != nullptr ? static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)) : -1;
 			expect(finger).not_().to_equal(9);
@@ -1939,12 +1912,12 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		NoteRow* row = fixture.clip->getNoteRowForDrum(drum);
 		expect(row).not_().to_be_null();
-		(void)row->paramManager.getOrCreateExpressionParamSet(true); // a played bend made it, as a note would
+		(void)row->params().getOrCreateExpressionParamSet(true); // a played bend made it, as a note would
 		const deluge::project::ParamAddress bend{.owner = deluge::project::OwnerId::drum(*drum->id()),
 		                                         .space = deluge::project::ParamSpace::EXPRESSION,
 		                                         .id = deluge::plugin::ParamId{0},
 		                                         .clip_id = fixture.clip->id()};
-		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(bend, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
+		expect(deluge::ports::host_ports().controls_sink->write_param(bend, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 		const deluge::ui::scenes::menu::MenuContext ctx =
 		    deluge::ui::scenes::spec::ctx_of(*fixture.song, deluge::gui::menuViewOf(fixture.clip), 0, false, false, false, false);
 		const std::string before =
@@ -1982,7 +1955,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                                         .id = deluge::plugin::ParamId{0},
 		                                         .clip_id = fixture.clip->id()};
 		(void)fixture.clip->paramManager.getOrCreateExpressionParamSet(); // a played bend made it, as a note would
-		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(bend, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
+		expect(deluge::ports::host_ports().controls_sink->write_param(bend, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 		const std::string before = recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                                        deluge::project::ClipAddress{fixture.clip->id()}, "bendRange");
 		const CableDefaults defaults{cables().a, 6, 0, 9};

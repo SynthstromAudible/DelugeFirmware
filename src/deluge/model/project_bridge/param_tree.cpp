@@ -212,14 +212,14 @@ void unbind_from_tree(ParamManager& manager) {
 } // namespace
 
 void bind_row_to_tree(project::Song& project, Clip& clip, NoteRow& row) {
-	if (memory::onRenderTier() || row.drum == nullptr || row.paramManager.summaries[0].paramCollection == nullptr) {
+	if (memory::onRenderTier() || row.drum == nullptr || row.params().summaries[0].paramCollection == nullptr) {
 		return;
 	}
 	if (const std::optional<ParamOwnerKey> key = tree_key_for(row.drum, &clip)) {
-		bind_to_tree(project, *key, row.paramManager);
+		bind_to_tree(project, *key, row.params());
 	}
 	else {
-		unbind_from_tree(row.paramManager);
+		unbind_from_tree(row.params());
 	}
 }
 
@@ -270,8 +270,8 @@ void release_owner_lanes(::Song& song, const project::OwnerId& owner) {
 			continue;
 		}
 		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-			if (row.drum != nullptr && row.paramManager.summaries[0].paramCollection != nullptr) {
-				rebind_away_from(song.project, tree_key_for(row.drum, clip), owner, row.paramManager);
+			if (row.drum != nullptr && row.params().summaries[0].paramCollection != nullptr) {
+				rebind_away_from(song.project, tree_key_for(row.drum, clip), owner, row.params());
 			}
 		}
 	}

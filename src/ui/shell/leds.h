@@ -10,20 +10,21 @@ namespace deluge::ui::shell {
 
 /// @brief Is a declared LED lit at \p now_ms?
 ///
-/// The whole of the legacy `indicator_leds` blinker machinery, reduced to a pure function of the
-/// declaration and the clock. Legacy kept a `LedBlinker` table (`hid/led/indicator_leds.h`)
-/// whose phase was advanced by a `TimerName::LED_BLINK`/`LED_BLINK_TYPE_1` callback
-/// (`blinkLed` and `ledBlinkTimeout` in `indicator_leds.cpp`, at `kFlashTime` 110 ms / `kFastFlashTime` 60 ms,
-/// `definitions_cxx.hpp`) and whose "blink N times then go back" case counted
-/// `blinksLeft` down before calling `setLedState(..., returnToState)`
-/// (`indicator_leds.cpp`). Here the phase is `now_ms / period_ms` -- so two LEDs declared
-/// with the same period blink *together* whatever tick they were first declared on, which the
-/// per-blinker timers could not guarantee -- and the countdown is an absolute deadline,
-/// `until_ms`, after which the LED is simply on. That is the "blink N times, then an alert folds
-/// back to On" shape without any per-LED state for the shell to keep.
+/// The whole of the legacy `indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`) blinker machinery,
+/// reduced to a pure function of the declaration and the clock. Legacy kept a `LedBlinker` table
+/// (`origin/main:src/deluge/hid/led/indicator_leds.h`) whose phase was advanced by a
+/// `TimerName::LED_BLINK` (`origin/main:src/deluge/gui/ui_timer_manager.h`)/`LED_BLINK_TYPE_1` callback (`blinkLed` and
+/// `ledBlinkTimeout` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`, at `kFlashTime` 110 ms / `kFastFlashTime`
+/// 60 ms, `definitions_cxx.hpp`) and whose "blink N times then go back" case counted `blinksLeft` down before calling
+/// `setLedState(..., returnToState)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Here the phase is `now_ms /
+/// period_ms` -- so two LEDs declared with the same period blink *together* whatever tick they were first declared on,
+/// which the per-blinker timers could not guarantee -- and the countdown is an absolute deadline, `until_ms`, after
+/// which the LED is simply on. That is the "blink N times, then an alert folds back to On" shape without any per-LED
+/// state for the shell to keep.
 ///
 /// A `Shared` blink reads the phase its rate last restarted at (\p phases): lit for its first
-/// stretch, then toggling, as `indicator_leds::blinkLed` and `ledBlinkTimeout` run one.
+/// stretch, then toggling, as `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) and
+/// `ledBlinkTimeout` run one.
 ///
 /// @param s      The declared state.
 /// @param now_ms The tick's wall clock.
@@ -61,8 +62,8 @@ std::optional<uint32_t> led_next_change(const widgets::core::LedState& s, uint32
 /// `Scene::leds`/`Service::leds` on the same frame. `LedFrame::set` overwrites an already-declared
 /// id, so the *last* writer wins -- which makes the top scene the authority for every LED it
 /// mentions while the scenes and services beneath it supply the rest. That is the legacy
-/// arrangement (`indicator_leds::setLedState` was called from whichever UI last ran) turned into a
-/// rule rather than an accident of call order.
+/// arrangement (`indicator_leds::setLedState` (`origin/main:src/deluge/hid/led/indicator_leds.h`) was called from
+/// whichever UI last ran) turned into a rule rather than an accident of call order.
 struct LedCompose {
 	/// @brief Declare every participant's LEDs into \p out.
 	///
@@ -80,8 +81,8 @@ struct LedCompose {
 /// @brief Does board LED \p board_led's desired state differ from what was last sent?
 ///
 /// The predicate `Shell::flush` drives `SurfaceSet::set_led` from, factored out so
-/// specs can pin the diff without a flush to run. An LED nothing declared this tick is
-/// never sent: the shell drives the LEDs the stack asked for, not every LED the board has.
+/// specs can pin the diff without a flush to run. An LED nothing declares is off, and one never
+/// sent is taken as off, as the board starts them.
 /// @param s         The LED surface, with `desired_*` filled in by `Shell::derive_leds`.
 /// @param board_led The board LED index (`LedId`'s underlying value).
 /// @return True when \p board_led was declared this tick and either has never been sent or has

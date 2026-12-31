@@ -96,6 +96,7 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	[[nodiscard]] std::optional<project::ParamTarget> selected(const bind::LaneOwner& /*owner*/) const override {
 		return selection;
 	}
+	[[nodiscard]] bool param_editor_selected() const override { return selection.has_value(); }
 	[[nodiscard]] bind::ParamLabel label(const project::ParamAddress& address) const override {
 		return {.name = find(labels, address).value_or(std::string{})};
 	}
@@ -189,8 +190,6 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 		calls.push_back(std::format("write_at_knobs {} knob={}", text(address), knob));
 	}
 	void make_lane(const project::ParamAddress& address) override { calls.push_back("make_lane " + text(address)); }
-	// The UI's mode is the host's, no edit: not recorded.
-	void begin_hold() override {}
 	void end_hold() override { calls.emplace_back("end_hold"); }
 	void shift(const project::ParamAddress& address, int32_t ticks) override {
 		calls.push_back(std::format("shift {} {}", text(address), ticks));

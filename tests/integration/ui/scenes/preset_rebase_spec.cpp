@@ -22,9 +22,8 @@
 /// APresetRecordsADepthRouteOfARouteWithoutStrengthAtZero): the saved clip keeps its values, every other clip keeps its
 /// offsets and moves, through the save job's own write and after-write.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
@@ -47,6 +46,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
@@ -73,6 +73,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -193,7 +195,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(set_lpf(song, loaded.owner, loaded.clips[1], kOtherValue + 0x08000000)).to_equal(Error::NONE);
 		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
@@ -203,7 +205,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(value_of(song, loaded.owner, loaded.clips[1], ip::kLpfFrequency)).to_equal(int64_t{kOtherValue} + moved);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoing the saved clip's earlier edit gives back the value it had", _ {
@@ -212,7 +214,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(set_lpf(song, loaded.owner, loaded.clips[0], kSavedValue + 0x08000000)).to_equal(Error::NONE);
 		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
@@ -220,7 +222,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(int64_t{kSavedValue});
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoing the saved clip's earlier reset gives back the value it had", _ {
@@ -229,7 +231,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{song, song.project};
 		const project::OwnerKey key{.owner = loaded.owner, .clip_id = loaded.clips[0]->id()};
@@ -243,7 +245,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(value_of(song, loaded.owner, loaded.clips[0], ip::kLpfFrequency)).to_equal(int64_t{kSavedValue});
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("a route a full clip lacks refuses with nothing changed, the file saved", _ {
@@ -467,7 +469,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		save::DocumentJob job{.kind = save::DocumentKind::KitRow,
 		                      .output_type = OutputType::SYNTH,
 		                      .drum = saved,
-		                      .params = &clip->getNoteRowForDrum(saved)->paramManager};
+		                      .params = &clip->getNoteRowForDrum(saved)->params()};
 		(void)write(job);
 		written(job);
 		expect(std::pair{song->project.baselines.param(drum, ip::kLpfFrequency),

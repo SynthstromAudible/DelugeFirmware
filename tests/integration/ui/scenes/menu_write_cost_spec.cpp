@@ -3,12 +3,13 @@
 // MENU-WRITE-COST lines; the budget is judged from them (a wall-clock assertion would be as flaky as the machine
 // running it).
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
 #include "model/lane_owner.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
 #include "ui/controls/sink.h"
@@ -18,8 +19,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -46,6 +45,8 @@
 #include <string_view>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -71,7 +72,7 @@ struct Cost {
 
 /// Times @p kWrites writes of @p path through the app's sink, alternating two menu values.
 Cost time_writes(const MenuContext& ctx, std::string_view path, int32_t a, int32_t b) {
-	bind::WriteSink& sink = *deluge::gui::shell_host::host_ports().writes;
+	bind::WriteSink& sink = *deluge::ports::host_ports().writes;
 	// The runner checks every write against the old decode; a probe times the write alone.
 	deluge::bridge::TypedWriteAudit& audit = deluge::bridge::typedWriteAudit();
 	const bool audited = audit.enabled;
@@ -93,7 +94,7 @@ Cost time_writes(const MenuContext& ctx, std::string_view path, int32_t a, int32
 
 /// Times @p kWrites writes of @p param through the app's sink, alternating two stored words.
 Cost time_param_writes(const MenuContext& ctx, deluge::plugin::ParamId param, int32_t a, int32_t b) {
-	bind::WriteSink& sink = *deluge::gui::shell_host::host_ports().writes;
+	bind::WriteSink& sink = *deluge::ports::host_ports().writes;
 	deluge::bridge::TypedWriteAudit& audit = deluge::bridge::typedWriteAudit();
 	const bool audited = audit.enabled;
 	audit.enabled = false;
@@ -187,7 +188,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 
 	it("measures a param detent on a synth and on a full kit under affect-entire", _ {
 		const deluge::plugin::ParamId lpf = deluge::instruments::classic::params::kLpfFrequency;
-		changeRootUI(&sessionView); // each write logs its undo step, as on the device
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
 		{
 			spec::SongFixture f = spec::make_synth_song();
 			f.song->setCurrentClip(f.clip);
@@ -211,21 +212,21 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 			                                            .space = deluge::project::ParamSpace::ENGINE,
 			                                            .id = lpf,
 			                                            .clip_id = f.clip->id()};
-			expect(deluge::gui::shell_host::host_ports().controls->param_value(on_last)).to_equal(std::optional<int32_t>{0x40000000});
+			expect(deluge::ports::host_ports().controls->param_value(on_last)).to_equal(std::optional<int32_t>{0x40000000});
 		}
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("measures a cable strength detent and a gold knob's region detent on a synth", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		changeRootUI(&sessionView); // each write logs its undo step, as on the device
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
 		deluge::instruments::classic::patch::CableTarget pitch = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
 		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
 		report("synth", 0, "cable", time_requests([&](int32_t i) {
-			       (void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
+			       (void)deluge::ports::host_ports().writes->write({.target = cable,
 			                                            .where = ctx.addresses,
 			                                            .param_value = (i % 2) != 0 ? 0x08000000 : 0x10000000,
 			                                            .polarity = deluge::instruments::classic::Polarity::Bipolar});
@@ -236,9 +237,9 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		    .id = deluge::instruments::classic::params::kLpfFrequency,
 		    .clip_id = f.clip->id()};
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
-			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
+			       (void)deluge::ports::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
 		       }));
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("measures a marker detent on a synth's sample source", _ {
@@ -257,7 +258,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		                               .marker = deluge::project::SampleMarker::START};
 		report("synth", 0, "marker", time_requests([&](int32_t i) {
 			       ranges[0].zone.start = (i % 2) != 0 ? 1000 : 2000;
-			       (void)deluge::gui::shell_host::host_ports().sound_writes->write_ranges(slot, 0, ranges, marker);
+			       (void)deluge::ports::host_ports().sound_writes->write_ranges(slot, 0, ranges, marker);
 		       }));
 		expect(deluge::ui::scenes::spec::first_ranges(slot)[0].zone.end).to_equal(uint64_t{100000});
 		deluge::ui::scenes::spec::make_current(saved);

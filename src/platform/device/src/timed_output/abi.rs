@@ -34,12 +34,18 @@ fn port_of(port: DelugeMidiPort) -> Option<Port> {
 }
 
 #[cfg(target_os = "none")]
-use super::device::display_stats;
+use super::device::{display_stats, timer_fires};
 
 /// The host has no display bus to share.
 #[cfg(not(target_os = "none"))]
 fn display_stats() -> (u32, u32) {
     (0, 0)
+}
+
+/// The host fires after submits and render blocks, never from a timer.
+#[cfg(not(target_os = "none"))]
+fn timer_fires() -> u32 {
+    0
 }
 
 // The app's packets are read as `Ump`s in place.
@@ -102,6 +108,15 @@ pub extern "C" fn deluge_out_stats(out: *mut DelugeOutStats) {
             cv_late: stats.cv_late,
             display_deferred,
             display_forced,
+            fires: stats.fires,
+            timer_fires: timer_fires(),
+            fires_idle: stats.fires_idle,
+            retries_cv: stats.retries_cv,
+            retries_gate: stats.retries_gate,
+            retries_din: stats.retries_din,
+            retries_computer: stats.retries_computer,
+            retries_computer_full: stats.retries_computer_full,
+            retries_hosted: stats.retries_hosted,
         };
     }
 }

@@ -11,6 +11,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -24,8 +25,10 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/follow_current_clip.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_notices.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/global_controls.h"
@@ -36,6 +39,7 @@
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -517,6 +521,9 @@ void AutomationScene::on_exit() {
 
 void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	using base::notify::Dirty;
+	if (dirty.has(Dirty::CurrentClip)) {
+		(void)follow_current_clip(*this, ports_, model_);
+	}
 	// The squares go at once when the pad driver's are cleared (a keyboard or a waveform over the view), and when
 	// playback stops, as `PlaybackHandler::endPlayback` clears them.
 	if (dirty.has(Dirty::TickSquares)
@@ -536,10 +543,11 @@ bool AutomationScene::keeps_held_screen(const base::notify::DirtySet& dirty) {
 	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
 	// was through a write, through the redraws a write asks for, through the knobs' notice of it, and through the
-	// play cursor's start of an arrangement clip instance (which `main` answers only for the arranger's held row).
-	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar,      Dirty::Oled,
-	                                Dirty::ParamAutomation, Dirty::ModTarget,        Dirty::PlayedAutomation,
-	                                Dirty::TickSquares,     Dirty::ActiveClipChanged};
+	// play cursor's start of an arrangement clip instance (which `main` answers only for the arranger's held row). The
+	// battery's level moving draws nothing either.
+	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar,       Dirty::Oled,
+	                                Dirty::ParamAutomation, Dirty::ModTarget,         Dirty::PlayedAutomation,
+	                                Dirty::TickSquares,     Dirty::ActiveClipChanged, Dirty::BatteryLed};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
@@ -674,7 +682,7 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// The note editor's screen names its selected row, and main makes a pitch's row to name it each time the view
 	// draws the screen: after the input, here, never in the frame.
 	make_selected_row();
-	// What the services after the scene read of its mode, the event having been taken.
+	// What MIDI learn reads of the view's mode, the event having been taken.
 	publish_mode();
 	return r;
 }
@@ -686,16 +694,67 @@ void AutomationScene::publish_mode() const {
 	if (learn_ != nullptr) {
 		learn_->set_other_mode_active(mode_held && !learn_->active());
 	}
-	if (controls_ == nullptr) {
-		return;
+}
+
+RootFacts AutomationScene::root_facts() const {
+	const bool arrangement = context_.kind == ContextKind::Arrangement;
+	const bind::AutomationFacts* const f = facts();
+	RootContext context = RootContext::InstrumentClip;
+	if (arrangement) {
+		context = RootContext::Arranger;
 	}
-	services::GlobalControls::ViewState state = controls_->view_state();
-	state.ui_mode = mode_held ? services::GlobalControls::UiMode::Other : services::GlobalControls::UiMode::None;
-	// The settings menu SHIFT + SELECT opens greys the view as `main`'s sound editor does over it
-	// (`SoundEditor::getGreyoutColsAndRows`): nothing while the editor shows a param, all but the sidebar otherwise.
-	state.root_greyout =
-	    mode() == Mode::Param ? menu::MenuContext::RootGreyout::Nothing : menu::MenuContext::RootGreyout::SpareSidebar;
-	controls_->set_view_state(state);
+	else if (context_.kind == ContextKind::AudioClip) {
+		context = RootContext::AudioClip;
+	}
+	return {
+	    // `main`'s view holds a mode while a pad or audition is held or the record-arming view is open.
+	    .mode = !idle() || arming() ? RootMode::Other : RootMode::None,
+	    .view = context,
+	    .knobs = arrangement ? KnobsOn::Song : KnobsOn::Clip,
+	    .affect_entire = arrangement ? AffectEntireFrom::Always : AffectEntireFrom::KitMenuOrClip,
+	    .clip_minder = !arrangement,
+	    .timeline = true,
+	    .automation_editor = f != nullptr && f->param_editor_selected(),
+	    .automation_on_arranger = arrangement,
+	    // The settings menu SHIFT + SELECT opens greys the view as `main`'s sound editor does over it
+	    // (`SoundEditor::getGreyoutColsAndRows`): nothing while the editor shows a param, all but the sidebar
+	    // otherwise.
+	    .greyout = mode() == Mode::Param ? menu::MenuContext::RootGreyout::Nothing
+		                                 : menu::MenuContext::RootGreyout::SpareSidebar,
+	};
+}
+
+bind::AutomationRoot* AutomationScene::host() const {
+	return ports_ != nullptr ? ports_->automation_root : nullptr;
+}
+
+void AutomationScene::root_opening() {
+	if (bind::AutomationRoot* const h = host()) {
+		h->opening(next_from() == bind::AutomationEntry::From::ARRANGEMENT);
+	}
+}
+
+void AutomationScene::root_focus_regained() {
+	if (bind::AutomationRoot* const h = host()) {
+		h->focus();
+	}
+}
+
+void AutomationScene::root_frame() {
+	if (bind::AutomationRoot* const h = host(); h == nullptr || h->frame()) {
+		frame_ticks();
+	}
+}
+
+bool AutomationScene::root_knob_turn_claimed(int32_t which, int32_t offset) {
+	bind::AutomationRoot* const h = host();
+	return mode() == Mode::Param && h != nullptr && h->param_knob_turned(which, offset);
+}
+
+bool AutomationScene::root_pad_claimed(int32_t x, int32_t y, int32_t velocity) {
+	// The arrangement overview's audition column: a row with no track is the arranger's.
+	bind::AutomationRoot* const h = host();
+	return x == kMainColumns + 1 && h != nullptr && h->audition_pad(y, velocity, mode() == Mode::Overview && !arming());
 }
 
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
@@ -938,7 +997,6 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 
 void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
-	scale.release_scale_button();
 	root_flash_.stop();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
@@ -1015,8 +1073,10 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		return x_holding_ ? clear_button(on) : Result::unhandled();
 	case ButtonId::ModEnc0:
 	case ButtonId::ModEnc1:
-		// The gold knobs' pushes are the param editor's; the overview leaves them to the knobs.
-		return mode() == Mode::Param ? knob_push(on, ctx) : Result::unhandled();
+		// The gold knobs' pushes are the param editor's; elsewhere LEARN's press copies or pastes the knob's
+		// automation, and every other push is the knobs'.
+		return mode() == Mode::Param ? knob_push(on, ctx)
+		                             : learn_knob_push(event.button == ButtonId::ModEnc0 ? 0 : 1, on, ctx);
 	case ButtonId::AffectEntire:
 		if (!on) {
 			return Result::unhandled();
@@ -1170,6 +1230,16 @@ Result AutomationScene::cross_screen(bool on, const UiContext& /*ctx*/) {
 		scroll->set_follow_mode(!scroll->follow_mode());
 	}
 	return handled();
+}
+
+shell::Gestures AutomationScene::gestures() const {
+	shell::Gestures held;
+	held.set(shell::Gesture::Quantizing, quantize_.running());
+	held.set(shell::Gesture::XEncoderHeld, x_holding_);
+	held.set(shell::Gesture::ScaleButtonHeld, root_flash_.blinking());
+	held.set(shell::Gesture::ArrangementRowHeld, track_audition_.has_value());
+	held.set(shell::Gesture::ViewingRecordArming, launch_.arming_view());
+	return held;
 }
 
 } // namespace deluge::ui::scenes::automation

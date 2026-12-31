@@ -15,7 +15,6 @@ support = [
     "../../../../../tests/support/mocks/mock_hal.cpp",
     "../../../../../tests/support/mocks/mock_critical_section.cpp",
     "../../../../../tests/support/mocks/printf_sink.cpp",
-    "../../../../../tests/support/mocks/mock_display.cpp",
 ]
 include_dirs = [
     "../../../../../src",

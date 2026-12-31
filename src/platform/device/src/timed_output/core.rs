@@ -10,6 +10,11 @@
 //! Each MIDI port's [`Sender`] keeps its queue, its encoder and the messages held behind an open SysEx, and drops them
 //! when its link's identity changes (another computer connection, another device in a hosted slot): nothing queued
 //! for one connection reaches the next.
+//!
+//! What could not go out is tried again soon: [`RETRY_MICROS`] on, or a USB frame ([`USB_FRAME_MICROS`]) for a hosted
+//! device, and for the computer when its link has no room at all. A host that reads its MIDI frees room within a frame;
+//! one that reads nothing (a computer with the cable in and no MIDI input open) leaves the link full for as long as a
+//! song sends to it, and at [`RETRY_MICROS`] the output timer's interrupt then ran 5,000–9,000 times a second.
 
 use deluge_midi::connection::{EntryQueue, Link, Next, PacketQueue, SendError, Sender, When};
 use deluge_midi::wire::Ump;
@@ -30,9 +35,12 @@ pub const USB_PACKETS_PER_FIRE: usize = 32;
 pub const HOSTED_PORTS: usize = 6;
 /// The most packets one fire sends a hosted device: with every port busy, a fire stays short.
 pub const HOSTED_PACKETS_PER_FIRE: usize = 8;
-/// How soon to try a hosted port again when it could not take everything due: a USB frame, the most often a hosted
-/// device's queue drains, so a slow or stuck device does not fire the service every [`RETRY_MICROS`].
-pub const HOSTED_RETRY_MICROS: u64 = 1_000;
+/// A USB frame. A hosted port that could not take everything due is tried again a frame on, the most often a hosted
+/// device's queue drains, so a slow or stuck device does not fire the service every [`RETRY_MICROS`]. So is the
+/// computer's port when its link has no room: a host reading it frees room for the next fire within a frame, and one
+/// that reads nothing (a computer with the cable in and no MIDI input open) would otherwise fire the service every
+/// [`RETRY_MICROS`] for as long as a song sends to it.
+pub const USB_FRAME_MICROS: u64 = 1_000;
 /// CV channels; CV channel `n` gates gate channel `n`.
 pub const NUM_CV: usize = 2;
 pub const NUM_GATES: usize = 4;
@@ -114,6 +122,25 @@ pub struct Stats {
     pub dropped: u32,
     /// CV words among `late`.
     pub cv_late: u32,
+    /// Fires: after every submit (a stats read too) and at every output timer interrupt. This and the counts below
+    /// wrap.
+    pub fires: u32,
+    /// Fires that left nothing scheduled (messages held behind an open SysEx wait on its end, not on a fire).
+    pub fires_idle: u32,
+    /// Fires that left a retry pending because a due CV word found the bus busy. The fire may come back sooner, for
+    /// something due before the retry; so for the counts below.
+    pub retries_cv: u32,
+    /// Fires that left a retry pending because a due gate edge waits for its CV word.
+    pub retries_gate: u32,
+    /// Fires that left a retry pending for DIN: its link short of room, its share of the fire spent, or held messages
+    /// released.
+    pub retries_din: u32,
+    /// The same for the computer's port.
+    pub retries_computer: u32,
+    /// Those of `retries_computer` whose link had no room, its retry a USB frame on.
+    pub retries_computer_full: u32,
+    /// The same for any hosted port.
+    pub retries_hosted: u32,
 }
 
 /// Frames from `play_now` until `stamp`: 0 for [`STAMP_NOW`], a stamp at or behind the play
@@ -226,11 +253,7 @@ where
             ],
             cv: [const { Vec::new() }; NUM_CV],
             gates: [const { Vec::new() }; NUM_GATES],
-            stats: Stats {
-                late: 0,
-                dropped: 0,
-                cv_late: 0,
-            },
+            stats: Stats::default(),
         }
     }
 
@@ -330,10 +353,13 @@ where
 
     /// Send everything due at `now`. Returns when to fire again, on `now.micros`'s clock: the earliest event still
     /// queued, or a retry from now if something due couldn't go out or was past a port's share of a fire
-    /// ([`RETRY_MICROS`]; [`HOSTED_RETRY_MICROS`] for a hosted device); `None` when nothing is queued.
+    /// ([`RETRY_MICROS`]; [`USB_FRAME_MICROS`] for a hosted device, and for the computer's port when its link has no
+    /// room); `None` when nothing is queued.
     pub fn fire(&mut self, config: &Config, now: Clock, out: &mut impl Outputs) -> Option<u64> {
         let tolerance = config.tolerance_micros;
-        let mut blocked = false;
+        self.stats.fires = self.stats.fires.wrapping_add(1);
+        let mut cv_blocked = false;
+        let mut gate_waits = false;
         let mut next = u64::MAX;
         for ch in 0..NUM_CV {
             while let Some(&(stamp, value)) = self.cv[ch].first() {
@@ -343,7 +369,7 @@ where
                     break;
                 }
                 if !out.cv_write(ch as u8, value) {
-                    blocked = true;
+                    cv_blocked = true;
                     break;
                 }
                 if is_late(stamp, now.frame) {
@@ -369,7 +395,7 @@ where
                         .and_then(|cv| cv.first())
                         .is_some_and(|&(cv_stamp, _)| no_later(cv_stamp, stamp));
                 if cv_pending {
-                    blocked = true;
+                    gate_waits = true;
                     break;
                 }
                 out.gate_set(ch as u8, edge.level);
@@ -381,26 +407,51 @@ where
         }
 
         let timeline = Timeline { config, now };
+        // Which kinds of port asked to be tried again, by these indices
+        const DIN: usize = 0;
+        const COMPUTER: usize = 1;
+        const HOSTED: usize = 2;
+        let mut room = [false; 3];
+        let mut computer_full = false;
         let pumped = [
-            (self.din.pump(&timeline), RETRY_MICROS),
-            (self.computer.pump(&timeline), RETRY_MICROS),
+            (self.din.pump(&timeline), RETRY_MICROS, DIN),
+            (self.computer.pump(&timeline), RETRY_MICROS, COMPUTER),
         ]
         .into_iter()
         .chain(
             self.hosted
                 .iter_mut()
-                .map(|h| (h.pump(&timeline), HOSTED_RETRY_MICROS)),
+                .map(|h| (h.pump(&timeline), USB_FRAME_MICROS, HOSTED)),
         );
-        for (pump, retry) in pumped {
+        for (pump, retry, kind) in pumped {
             match pump {
                 Next::Idle => {}
                 Next::In(wait) => next = next.min(wait),
                 // Room is short, a port's share of the fire is spent, or held messages were released
-                Next::Room(wait) => next = next.min(wait.map_or(retry, |wait| wait.min(retry))),
+                Next::Room(wait) => {
+                    room[kind] = true;
+                    // Room is all a full computer link lacks, and its host frees none before its next read
+                    let full = kind == COMPUTER && self.computer.link().free() == 0;
+                    computer_full |= full;
+                    let retry = if full { USB_FRAME_MICROS } else { retry };
+                    next = next.min(wait.map_or(retry, |wait| wait.min(retry)));
+                }
             }
         }
-        if blocked {
+        if cv_blocked || gate_waits {
             next = next.min(RETRY_MICROS);
+        }
+        let counts = [
+            (cv_blocked, &mut self.stats.retries_cv),
+            (gate_waits, &mut self.stats.retries_gate),
+            (room[DIN], &mut self.stats.retries_din),
+            (room[COMPUTER], &mut self.stats.retries_computer),
+            (computer_full, &mut self.stats.retries_computer_full),
+            (room[HOSTED], &mut self.stats.retries_hosted),
+            (next == u64::MAX, &mut self.stats.fires_idle),
+        ];
+        for (hit, count) in counts {
+            *count = count.wrapping_add(u32::from(hit));
         }
         (next != u64::MAX).then(|| now.micros + next)
     }

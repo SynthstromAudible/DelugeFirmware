@@ -258,7 +258,7 @@ hands out its data read-only) are not ported: they pin `AutoParam`'s roles, a cl
 | Upstream test | Where (for a ported one, its leg) |
 |---|---|
 | LinkedEditCreatesTheRouteInEveryClip | ported (`track_link_routes_spec`, in "#5425's route tests"): "LinkedEditCreatesTheRouteInEveryClip" |
-| AnEditCreatingARouteInAFullClipShowsTooManyPatchCables | ported (`automation_differential_spec`): "opens no step and keeps the redo for a write whose cable the full mod matrix refuses"; (`cable_edits_spec`): "refuses a cable on a full set, leaving the set as it was" |
+| AnEditCreatingARouteInAFullClipShowsTooManyPatchCables | ported (`automation_scene_spec`): "opens no step and keeps the redo for a write whose cable the full mod matrix refuses"; (`cable_edits_spec`): "refuses a cable on a full set, leaving the set as it was" |
 | ALinkedEditWithoutASharedStrengthSlotIsTooManyPatchCables | ported by its effect (no baseline table here: a track's nonzero routes count in every set lacking them), (`baselines_spec`): "fits a route while every set of the owner has a slot for it"; (`track_link_routes_spec`): "refuses a route a full clip has no slot for; a clear needs none" |
 | AControlOfAMissingRouteLeavesItToTheLinkedEdit | ported (`track_link_routes_spec`): "reading a route the clip lacks under link makes no cable"; "a linked strength edit moves the route in every clip, creating nothing"; its region half, (`control_layer_spec`): "a region length is Region even linked" |
 | AnOwnerWithoutKnobParametersLeavesNoCollection | not ported: a model-stack lookup's leftover collection, an engine mechanism |

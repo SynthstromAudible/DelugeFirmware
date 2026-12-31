@@ -40,16 +40,14 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/song_browser_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "libdeluge/clock.h"
 #include "libdeluge/file_bytes.h"
@@ -57,6 +55,8 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/song_browser_ports.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
@@ -376,7 +376,7 @@ void runTick() {
 	}
 	case Stage::Fixture: {
 		// The save's popups and the loads back draw over a root UI, and this harness boots without one.
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
 		break;
@@ -398,7 +398,7 @@ void runTick() {
 		// (the browser's own refusal is its scene spec's). The machine side, here: mid-save the port must still
 		// report the save in flight (back), and must refuse a second save rather than start one over it (exit).
 		const bool inFlight = songSaver.collectInFlight() || songSaver.docInFlight() || documentSaver.inFlight();
-		auto& port = deluge::gui::shell_host::song_save();
+		auto& port = deluge::ports::song_save();
 		const bool backBlocked = port.in_flight();
 		printf("SS-BACKMIDSAVE inFlight=%d back=%d\n", (int)inFlight, (int)backBlocked);
 		if (!inFlight) {
@@ -499,7 +499,7 @@ void runTick() {
 	}
 	case Stage::Reopen: {
 		// The save browser again, as the user reaches it for a second save; the name is typed on the next tick.
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::SaveSecond;
 		break;
@@ -597,7 +597,7 @@ void runTick() {
 		// SS-HELD's reference: the song as it stands now, saved without a hold. The earlier legs load songs back,
 		// so the first save's bytes are not this song's.
 		(void)deluge::io::unlink(kReferencePath);
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::ReferenceSave;
 		break;
@@ -639,7 +639,7 @@ void runTick() {
 		// SS-HELD. A write the channel is still running cannot be cancelled, so a save must wait it out however
 		// long the card takes: giving up releases the serialiser the write is still copying from.
 		(void)deluge::io::unlink(kHeldPath);
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::HeldSave;
 		break;
@@ -730,7 +730,7 @@ void runTick() {
 		g_startupModeBefore = FlashStorage::defaultStartupSongMode;
 		FlashStorage::defaultStartupSongMode = StartupSongMode::LASTOPENED;
 		(void)deluge::io::unlink(kSettingsPath);
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SongSaveChannelProbe::openOn(kSaveDir);
 		g_stage = Stage::UpgradeSave;
 		break;

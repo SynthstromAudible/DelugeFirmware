@@ -66,7 +66,7 @@ struct ClaimRequest {
 /// is a PitchScan ticked here, which never waits for the card. A wavetable's lookup still reads the card synchronously:
 /// a blocking lookup on this tier, as song load's. Every model and UI change happens on the interaction tier.
 ///
-/// An explicit claim closes the browser's gate (UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) until it ends. An auto-load
+/// An explicit claim closes the browser's gate (the load gate) until it ends. An auto-load
 /// claim does not, and the next cursor move cancels it. A cancelled claim ends at once: nothing of it is out anywhere
 /// else.
 class SampleClaim {

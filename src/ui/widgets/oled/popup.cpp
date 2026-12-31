@@ -372,7 +372,8 @@ void working(OledFrame& f, Rect rect, std::string_view word, core::Blink& blink)
 }
 
 namespace {
-/// `etl::string<25>` -- `OLED::displayNotification`'s own `titleBuf` capacity (`oled.cpp`).
+/// `etl::string<25>` -- `OLED::displayNotification`'s own `titleBuf` capacity
+/// (`origin/main:src/deluge/hid/display/oled.cpp`).
 constexpr size_t kNotificationTitleCap = 25;
 } // namespace
 

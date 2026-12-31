@@ -125,6 +125,7 @@
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/launch_command.h"
+#include "ports/view.h"
 #include "processing/players/param_reads.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -137,14 +138,12 @@
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "support/root_view_is.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "effects/words.h"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "harness/streaming_underrun.h"
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -186,6 +185,8 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "ports/session_root.h"
+#include "ports/shell_guest_follow.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
@@ -1043,7 +1044,7 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->params())
 	        ->getPatchedAutoParamFromId(id);
 	deluge::edits::Context context{*currentSong, currentSong->project};
 	deluge::edits::SetParamValue edit{
@@ -1052,7 +1053,7 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	const bool applied = deluge::edits::apply(context, edit) == Error::NONE;
 	g_knobsApplied += applied ? 1 : 0;
 	// The turn reaches the row's player at once: what it plays now
-	const std::optional<int32_t> played = deluge::players::playingValue(*row->paramManager.getPatchedParamSet(), id);
+	const std::optional<int32_t> played = deluge::players::playingValue(*row->params().getPatchedParamSet(), id);
 	printf("RS-KNOB block=%llu param=%d value=%d row=1 applied=%d played=%d\n", static_cast<unsigned long long>(block),
 	       id, turn.value, applied ? 1 : 0, played.value_or(-1));
 }
@@ -1102,7 +1103,7 @@ void editSource(uint64_t block) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->params())
 	        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 	const int32_t eighth = clip->loopLength() / 8;
 	deluge::edits::Context context{*currentSong, currentSong->project};
@@ -1128,7 +1129,7 @@ void forEachCollection(Clip& clip, Visit visit) {
 		auto& instrumentClip = static_cast<InstrumentClip&>(clip);
 		int32_t r = 0;
 		for (NoteRow& row : instrumentClip.noteRows) {
-			visitManager(row.paramManager, r++);
+			visitManager(row.params(), r++);
 		}
 	}
 }
@@ -1174,7 +1175,7 @@ void forEachPairedManager(InstrumentClip& take, InstrumentClip& source, Visit vi
 		for (int32_t t = 0; t < std::ssize(take.noteRows); t++) {
 			NoteRow& takeRow = take.noteRows[t];
 			if (kit ? t == r : takeRow.heard_y() == sourceRow.heard_y()) {
-				visit(takeRow.paramManager, sourceRow.paramManager, r);
+				visit(takeRow.params(), sourceRow.params(), r);
 				break;
 			}
 		}
@@ -1244,7 +1245,7 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 	NoteRow& sourceRow = source->noteRows[r]; // a kit's: the take's rows are its source's, by index
 	const int32_t newLength = row->heard_loop_length();
 	const int32_t sourceLength = sourceRow.heard_loop_length();
-	checkRepeatPlayed(row->paramManager, sourceRow.paramManager, newLength - sourceLength, newLength, t,
+	checkRepeatPlayed(row->params(), sourceRow.params(), newLength - sourceLength, newLength, t,
 	                  newLength / sourceLength - 1, r);
 }
 
@@ -1447,7 +1448,9 @@ void stepLoading() {
 	}
 	const std::string want = expectedName(g_songPath);
 	const std::string got = currentSong->project.metadata.name.c_str();
-	const char* view = getRootUI() == &sessionView ? "session" : getRootUI() == &arrangerView ? "arranger" : "other";
+	const char* view = deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kSession)    ? "session"
+	                   : deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger) ? "arranger"
+	                                                                                                     : "other";
 	// The session clips set to play, and the notes they hold: a song whose clips hold nothing plays silence.
 	int32_t playingClips = 0;
 	int32_t notes = 0;

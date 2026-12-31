@@ -7,9 +7,7 @@
 #include "project/sample_marker.h"
 #include "ui/scenes/marker/marker_scene.h"
 
-#include "hid/display/display.h"
 #include "support/marker_scene_fixtures.h"
-#include "support/popup_capture.h"
 
 #include <cstdint>
 #include <random>
@@ -30,12 +28,6 @@ using deluge::ui::scenes::spec::marker_fx::Rig;
 
 // clang-format off
 describe marker_behaviour("the sample marker editor, through the board", $ {
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	it("never moves START onto END's column, however long the select encoder turns", _ {
 		Rig r;
 		r.range->sampleHolder.startPos = 2 * kZoomMax;

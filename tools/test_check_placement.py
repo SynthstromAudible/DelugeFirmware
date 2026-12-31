@@ -195,6 +195,40 @@ class VtableTests(unittest.TestCase):
         )
 
 
+VT_OBJDUMP = """
+20090100 <render_tick>:
+20090100:      \tldr\tr0, [pc, #0x4]
+20090102:      \tbx\tlr
+20090104:      \t.word\t0x20300008
+
+20090200 <Edit::apply>:
+20090200:      \tbl\t0x0c200200 <record_pairs> @ imm = #0x0
+
+Disassembly of section .sdram_init:
+
+0c200200 <record_pairs>:
+0c200200:      \tbx\tlr
+"""
+
+
+class VirtualReachTests(unittest.TestCase):
+    def test_a_vtable_hot_code_loads_makes_its_entries_hot(self):
+        fns = cp.parse_functions(VT_OBJDUMP)
+        graph = cp.call_graph(fns)
+        edges = cp.vtable_edges(fns, [(0x20300000, 0x20300010, {"Edit::apply"})])
+        for name, extra in edges.items():
+            graph[name] |= extra
+        found = cp.sdram_reached(fns, graph, ["render_tick"], 0x0C000000, 0x10000000)
+        self.assertEqual([v.function for v in found], ["record_pairs"])
+        self.assertEqual(found[0].chain, ["render_tick", "Edit::apply", "record_pairs"])
+
+    def test_a_constant_outside_every_vtable_adds_no_edge(self):
+        fns = cp.parse_functions(VT_OBJDUMP)
+        self.assertEqual(
+            cp.vtable_edges(fns, [(0x20400000, 0x20400010, {"Edit::apply"})]), {}
+        )
+
+
 class RootTests(unittest.TestCase):
     def test_the_boot_prefix_is_cut_once_sdram_has_been_restarted(self):
         config = tomllib.loads(

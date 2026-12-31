@@ -22,11 +22,11 @@
 #include "session_clips.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/views/session_root.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "storage/audio/audio_file_holder.h"

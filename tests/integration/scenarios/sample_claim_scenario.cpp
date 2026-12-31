@@ -25,6 +25,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
@@ -32,6 +34,8 @@
 #include "io/midi/midi_settings_app.h"
 #include "memory/heaps.h"
 #include "model/project_bridge/param_held.h"
+#include "ports/engine_host.h"
+#include "ports/view.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
 #include "project/instrument_slot.h"
@@ -44,23 +48,13 @@
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
+#include "support/root_view_is.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/browser_host.h"
-#include "gui/ui/sample_visit.h"
-#include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/waveforms.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
-import deluge.instruments.classic.audio.voicing;
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
@@ -91,6 +85,12 @@ import deluge.instruments.classic.audio.voicing;
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "ports/browser_host.h"
+#include "ports/drum_selection.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/sample_visit.h"
+#include "ports/session_root.h"
+#include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -112,14 +112,15 @@ import deluge.instruments.classic.audio.voicing;
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/shell/profile.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_slice_ops.h"
 #include "instruments/classic/state_access.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
+#include "ports/shell_slice_ops.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -151,6 +152,7 @@ import deluge.instruments.classic.audio.voicing;
 #include <utility>
 #include <vector>
 
+import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.patch;
 
 import deluge.serialization.value;
@@ -896,25 +898,25 @@ void finishScroll() {
 
 /// Make @p clip current under @p rootUI alone, with @p drum selected when one is given; a guest a leg before left open
 /// is closed first, as its user would close it.
-void frontClip(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum) {
+void frontClip(const char* leg, Clip* clip, deluge::ports::view::RootKind rootUI, SoundDrum* drum) {
 	guestClose();
 	currentSong->setCurrentClip(clip);
-	changeRootUI(rootUI);
+	deluge::app::change_root(rootUI);
 	if (drum != nullptr) {
 		// Selecting a drum is refused while the sound editor or the browser is the current UI, so it happens here, with
 		// only the clip view open, as a user auditions a row before opening its file selector.
 		auto* kit = static_cast<Kit*>(clip->output);
 		static_cast<InstrumentClip*>(clip)->affectEntire = false;
-		deluge::gui::shell_host::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
-		printf("SC-PROBE leg=%s rootOnTop=%d selected=%d\n", leg, getCurrentUI() == rootUI ? 1 : 0,
-		       kit->selected_drum() == drum ? 1 : 0);
+		deluge::ports::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
+		printf("SC-PROBE leg=%s rootOnTop=%d selected=%d\n", leg,
+		       deluge::ui::scenes::spec::app_current_is(rootUI) ? 1 : 0, kit->selected_drum() == drum ? 1 : 0);
 	}
 }
 
 /// Make @p clip current under @p rootUI and open the menu on its first source's file selector, whose hook pushes the
 /// browser: the gesture a user makes to pick a sample. The browser opens beside the file the source holds, or the
 /// last one loaded; the leg's Select step brings it to the leg's item from there.
-bool openBrowser(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum = nullptr) {
+bool openBrowser(const char* leg, Clip* clip, deluge::ports::view::RootKind rootUI, SoundDrum* drum = nullptr) {
 	frontClip(leg, clip, rootUI, drum);
 	const bool opened = deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
@@ -937,7 +939,7 @@ bool openBrowser(const char* leg, Clip* clip, UI* rootUI, SoundDrum* drum = null
 
 /// The sample the browser's preview holds once its load has landed, or null while it loads or holds none.
 Sample* previewedSample() {
-	if (deluge::gui::ui::shellPreviewer().pending()) {
+	if (deluge::ports::shellPreviewer().pending()) {
 		return nullptr;
 	}
 	SourceResources& source = AudioEngine::sampleForPreview->sourceResources[0];
@@ -1009,7 +1011,7 @@ void checkKitRowUndoLeases(SoundDrum& drum, const std::string path) { // a copy:
 	// From the clip view, where a kit-row gesture opens its step
 	guestClose();
 	currentSong->setCurrentClip(g_kitClip);
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	auto& kit = *static_cast<Kit*>(g_kitClip->output);
 	auto& clip = *static_cast<InstrumentClip*>(g_kitClip);
 	const deluge::project::KitRowId row{*drum.id()};
@@ -1131,7 +1133,7 @@ void checkTakeUndo(Sound& sound, deluge::project::SlotAddress slot, SoundDrum* d
 	Error error = Error::NONE;
 	AudioFile* take = audioFileManager.getAudioFileFromFilename(take_path, true, &error, AudioFileType::SAMPLE);
 	const bool attached =
-	    take != nullptr && deluge::gui::shell_host::host_ports().sound_writes->attach_recording(slot, 0, 0, take_path);
+	    take != nullptr && deluge::ports::host_ports().sound_writes->attach_recording(slot, 0, 0, take_path);
 	const bool took = attached && takeBound(sound, take_path);
 	(void)actionLogger.revert(BEFORE, false, false);
 	holder = firstHolder(sound, 0);
@@ -1225,15 +1227,16 @@ bool openRandomizeLeg(const char* leg, SoundDrum* drum) {
 	}
 	guestClose();
 	currentSong->setCurrentClip(g_kitClip);
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	auto* kit = static_cast<Kit*>(g_kitClip->output);
 	static_cast<InstrumentClip*>(g_kitClip)->affectEntire = false;
 	if (drum != nullptr) {
-		deluge::gui::shell_host::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
+		deluge::ports::select_drum(drum, /*shouldRedrawStuff=*/false, kit, /*shouldSendMidiFeedback=*/false);
 	}
-	const bool onTop = getCurrentUI() == &instrumentClipRootView();
+	const bool onTop = deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 	printf("SC-SETUP leg=%s clipViewOnTop=%d selected=%d mode=%d\n", leg, onTop ? 1 : 0,
-	       (drum != nullptr && kit->selected_drum() == drum) ? 1 : 0, (int)currentUIMode);
+	       (drum != nullptr && kit->selected_drum() == drum) ? 1 : 0,
+	       static_cast<int>(deluge::ports::view::gestures().bits()));
 	return onTop || setupFailed(leg, "the clip view could not be made current");
 }
 
@@ -1243,7 +1246,7 @@ bool openBrowserOnKitDrum(const char* leg) {
 	if (drum == nullptr) {
 		return setupFailed(leg, "the kit clip has no sound drum");
 	}
-	return openBrowser(leg, g_kitClip, &instrumentClipRootView(), drum);
+	return openBrowser(leg, g_kitClip, deluge::ui::scenes::root_kind::kInstrumentClip, drum);
 }
 
 /// The boot song's synth clip current, its first oscillator set to @p osc, and the browser opened on it.
@@ -1259,7 +1262,7 @@ bool openBrowserOnSynth(const char* leg, OscType osc) {
 		return setupFailed(leg, "the boot song has no synth clip");
 	}
 	deluge::test::setOscType(*g_synth, 0, osc);
-	return openBrowser(leg, clip, &instrumentClipRootView());
+	return openBrowser(leg, clip, deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 /// Oscillator 2's type before its legs, put back after them so the legs after see the boot synth as it was.
@@ -1276,7 +1279,7 @@ deluge::model::SoundTarget osc2Target(Clip& clip) {
 	        .rangeIndex = 0,
 	        .sourceIndex = 1,
 	        .source = &source,
-	        .clip_screen = rootUIIsClipMinderScreen()};
+	        .clip_screen = deluge::ports::view::root().clip_minder};
 }
 
 /// The boot synth's clip current under the clip view; for the wavetable leg, oscillator 2 a sample oscillator first,
@@ -1286,7 +1289,7 @@ bool openOsc2Claim() {
 	if (clip == nullptr) {
 		return setupFailed(legName(g_leg), "the boot song has no synth clip");
 	}
-	frontClip(legName(g_leg), clip, &instrumentClipRootView(), nullptr);
+	frontClip(legName(g_leg), clip, deluge::ui::scenes::root_kind::kInstrumentClip, nullptr);
 	if (g_leg == Leg::WaveTableOsc2) {
 		g_osc2TypeBefore = std::string{deluge::instruments::classic::to_string(g_synth->oscType(1))};
 		deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::make_text("sample"));
@@ -1655,13 +1658,13 @@ void openSliceVisit() {
 	Action* older = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 	g_sliceOlderStep = older != nullptr ? older->serial : 0;
 	actionLogger.closeAction(ActionType::MISC);
-	(void)deluge::gui::ui::open_sample_visit(ActionType::KIT_ROW_EDIT);
+	(void)deluge::ports::open_sample_visit(ActionType::KIT_ROW_EDIT);
 }
 
 /// The landed region slice is the browser's one step after the older one, which stays; one undo gives the kit its
 /// drums and rows as they were.
 void checkSliceStep() {
-	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Chosen);
+	(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::Chosen);
 	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
 	(void)actionLogger.revert(BEFORE, false, false);
 	const bool undone =
@@ -1678,7 +1681,7 @@ void checkSliceStep() {
 
 /// The slicer backed out of: the browser's visit, left, leaves no step.
 void checkSliceBack() {
-	(void)deluge::gui::ui::close_sample_visit(deluge::gui::ui::SampleVisitEnd::Left);
+	(void)deluge::ports::close_sample_visit(deluge::ports::SampleVisitEnd::Left);
 	const auto [steps, olderKept] = stepsSince(g_sliceOlderStep);
 	printf("SC-SLICE-BACK zone=%d steps=%d olderKept=%d\n", g_shellBackKept ? 1 : 0, steps, olderKept ? 1 : 0);
 	if (g_sliceOlderStep == 0 || steps != 0 || !olderKept) {
@@ -1742,7 +1745,7 @@ bool openLeg() {
 		if (drum == nullptr) {
 			return setupFailed(legName(g_leg), "the kit clip has no sound drum");
 		}
-		frontClip(legName(g_leg), g_kitClip, &instrumentClipRootView(), drum);
+		frontClip(legName(g_leg), g_kitClip, deluge::ui::scenes::root_kind::kInstrumentClip, drum);
 		if (g_leg == Leg::ShellSlice || g_leg == Leg::ShellSliceBack) {
 			openSliceVisit();
 		}
@@ -1772,7 +1775,8 @@ bool openLeg() {
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-kit", "the import kit has no sound drum");
 		}
-		return openBrowser("import-kit", g_importKitClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
+		return openBrowser("import-kit", g_importKitClip, deluge::ui::scenes::root_kind::kInstrumentClip,
+		                   static_cast<SoundDrum*>(drum));
 	}
 	case Leg::ImportGate: {
 		if (g_importGateClip == nullptr || g_importGateClip->output == nullptr
@@ -1783,7 +1787,8 @@ bool openLeg() {
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-gate", "the import gate kit has no sound drum");
 		}
-		return openBrowser("import-gate", g_importGateClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
+		return openBrowser("import-gate", g_importGateClip, deluge::ui::scenes::root_kind::kInstrumentClip,
+		                   static_cast<SoundDrum*>(drum));
 	}
 	case Leg::ImportEmpty: {
 		if (g_importEmptyClip == nullptr || g_importEmptyClip->output == nullptr
@@ -1794,18 +1799,19 @@ bool openLeg() {
 		if (drum == nullptr || drum->type != DrumType::SOUND) {
 			return setupFailed("import-empty", "the empty import kit has no sound drum");
 		}
-		return openBrowser("import-empty", g_importEmptyClip, &instrumentClipRootView(), static_cast<SoundDrum*>(drum));
+		return openBrowser("import-empty", g_importEmptyClip, deluge::ui::scenes::root_kind::kInstrumentClip,
+		                   static_cast<SoundDrum*>(drum));
 	}
 	case Leg::ImportSkips:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
 			return setupFailed("import-skips", "the multisample leg's synth clip is missing");
 		}
-		return openBrowser("import-skips", g_importSynthClip, &instrumentClipView);
+		return openBrowser("import-skips", g_importSynthClip, deluge::ui::scenes::root_kind::kInstrumentClip);
 	case Leg::ImportStall:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr) {
 			return setupFailed("import-stall", "the multisample leg's synth clip is missing");
 		}
-		return openBrowser("import-stall", g_importSynthClip, &instrumentClipRootView());
+		return openBrowser("import-stall", g_importSynthClip, deluge::ui::scenes::root_kind::kInstrumentClip);
 	case Leg::ImportMulti:
 		if (g_importSynthClip == nullptr || g_importSynthClip->output == nullptr
 		    || g_importSynthClip->output->type != OutputType::SYNTH) {
@@ -1813,7 +1819,7 @@ bool openLeg() {
 		}
 		// A wavetable oscillator: the import makes it a sample one, and finds the range it fills again.
 		deluge::test::setOscType(*static_cast<SoundInstrument*>(g_importSynthClip->output), 0, OscType::Wavetable);
-		return openBrowser("import-multi", g_importSynthClip, &instrumentClipRootView());
+		return openBrowser("import-multi", g_importSynthClip, deluge::ui::scenes::root_kind::kInstrumentClip);
 	case Leg::AudioClip: {
 		if (g_audioClip == nullptr || g_audioClip->type != ClipType::AUDIO) {
 			return setupFailed("audioclip", "no audio clip could be created");
@@ -1825,7 +1831,7 @@ bool openLeg() {
 		auto* clip = static_cast<AudioClip*>(g_audioClip);
 		clip->setSampleFilePath(kStereoSample);
 		g_audioLengthBefore = clip->loopLength();
-		return openBrowser("audioclip", g_audioClip, &audioClipView);
+		return openBrowser("audioclip", g_audioClip, deluge::ui::scenes::root_kind::kAudioClip);
 	}
 	case Leg::Done:
 		break;
@@ -1967,22 +1973,15 @@ int32_t selectedDrumY() {
 	return -1;
 }
 
-/// The clip root's shell ticked: its scene takes what is fed to it on that tick, which the device's UI routine runs and
-/// the harness does not.
-void tickClipRoot() {
-	(void)instrumentClipRootView().timerCallback();
-}
-
-/// A pad on the clip root, ticked.
+/// A pad on the board, and the clip root's tick that delivers it: its scene takes what is fed to it on that tick, which
+/// the device's UI routine runs and the harness's frozen clock does not.
 void clipRootPad(int32_t x, int32_t y, int32_t velocity) {
-	(void)instrumentClipRootView().padAction(x, y, velocity);
-	tickClipRoot();
+	deluge::harness::guestPad(static_cast<uint8_t>(x), static_cast<uint8_t>(y), static_cast<uint8_t>(velocity), 1);
 }
 
-/// A button through the hardware's dispatch (which holds it for `Buttons::isButtonPressed`), the clip root ticked.
-void clipRootButton(deluge::hid::Button b, bool on) {
-	(void)Buttons::buttonAction(b, on);
-	tickClipRoot();
+/// A button on the board, and the clip root's tick that delivers it.
+void clipRootButton(deluge::ui::shell::ButtonId b, bool on) {
+	deluge::harness::guestButton(b, on, 1);
 }
 
 /// One press and release of the gate leg's edit pad; whether it changed the clip's notes.
@@ -2003,18 +2002,17 @@ void tickRandomizeGate() {
 		return;
 	}
 	g_rdGateTried = true;
-	g_rdGateWhileRunning = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	g_rdGateWhileRunning = deluge::ports::load_gate_closed();
 	if (!g_rdGateWhileRunning) {
 		return;
 	}
-	using namespace deluge::hid::button;
 	// Requests that reached the randomizer: what the gate stops. (A scan count cannot tell -- a second walk would not
 	// have scanned yet in this window.)
 	const int32_t requestsBefore = deluge::storage::load::randomizeDrums.requestsReceived();
-	clipRootButton(LOAD, true);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, true);
 	clipRootPad(15, 2, 1);
 	clipRootPad(15, 2, 0);
-	clipRootButton(LOAD, false);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, false);
 	g_rdGateSecondWalkRefused = deluge::storage::load::randomizeDrums.requestsReceived() == requestsBefore;
 	g_rdGateEditRefused = !pressGateEditPad();
 }
@@ -2031,7 +2029,7 @@ void tickImportGate() {
 		return;
 	}
 	g_imGateTried = true;
-	g_imGateWhileRunning = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	g_imGateWhileRunning = deluge::ports::load_gate_closed();
 	if (!g_imGateWhileRunning) {
 		return;
 	}
@@ -2044,20 +2042,18 @@ void tickImportGate() {
 	g_imGateSecondRefused = deluge::storage::browse::folderImport.requestsReceived() == requestsBefore;
 }
 
-/// The randomizer's gesture: LOAD held (which the randomizer reads through Buttons::isButtonPressed), AFFECT_ENTIRE
-/// held too when @p affectEntire, then the pad. Buttons::buttonAction is what sets the held state a press reads.
+/// The randomizer's gesture on the board: LOAD held, AFFECT_ENTIRE held too when @p affectEntire, then the pad.
 void pressRandomize(bool affectEntire) {
-	using namespace deluge::hid::button;
-	clipRootButton(LOAD, true);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, true);
 	if (affectEntire) {
-		clipRootButton(AFFECT_ENTIRE, true);
+		clipRootButton(deluge::ui::shell::ButtonId::AffectEntire, true);
 	}
 	clipRootPad(15, 2, 1);
 	clipRootPad(15, 2, 0);
 	if (affectEntire) {
-		clipRootButton(AFFECT_ENTIRE, false);
+		clipRootButton(deluge::ui::shell::ButtonId::AffectEntire, false);
 	}
-	clipRootButton(LOAD, false);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, false);
 }
 
 /// The completion the empty import leg's request came with, which the leg's own completion passes the end on to.
@@ -2091,8 +2087,8 @@ void actShellSlice() {
 	g_nextHeldThrough = true;
 	// What the menu edits: the kit's drum, as the clip view selected it, in the song the app's ports act on.
 	const deluge::ui::scenes::menu::MenuContext ctx = deluge::ui::scenes::menu::context_for(
-	    currentSong->project, &deluge::gui::shell_host::host_ports(), deluge::gui::menuViewOf(g_kitClip), 0, false,
-	    false, false, /*kit_global_fx=*/false);
+	    currentSong->project, &deluge::ports::host_ports(), deluge::gui::menuViewOf(g_kitClip), 0, false, false, false,
+	    /*kit_global_fx=*/false);
 	deluge::ui::scenes::menu_scene().open(deluge::ui::scenes::menu::nodes::sound_root, ctx);
 	auto& scene = deluge::ui::scenes::slicing::slicer_scene();
 	scene.open(std::nullopt);
@@ -2116,9 +2112,11 @@ void actShellSlice() {
 		}
 		// A commit with the menu's context forgotten, as a teardown leaves it: refused, with nothing cut or loaded.
 		if (scene.ops() != nullptr) {
-			UI* const root = getRootUI();
-			nullifyUIs();
-			setRootUILowLevel(root);
+			const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
+			deluge::app::take_down_uis();
+			if (root) {
+				deluge::app::seat_root(*root);
+			}
 			deluge::gui::ui::openShellSlice(legFile());
 			const bool accepted = scene.ops()->begin_commit({.is_manual = false, .slice_count = 4});
 			g_shellBackNoContextRefused = !accepted && !deluge::gui::ui::shellSliceOut();
@@ -2164,13 +2162,13 @@ void checkTeardownDropsAudition(deluge::ui::scenes::slicing::SlicerScene& scene)
 	}
 	scene.ops()->audition({.start_point = 0, .end_point = -1, .transpose = 0, .on = 64});
 	g_teardownHeld = deluge::gui::ui::shellSlicerBusy();
-	UI* const root = getRootUI();
-	g_teardownRootKept = getCurrentUI() == root;
+	const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
+	g_teardownRootKept = root && deluge::ui::scenes::spec::app_current_is(*root);
 	const deluge::ui::scenes::menu::MenuContext ctx = deluge::ui::scenes::menu_scene().menu_context();
-	nullifyUIs();
+	deluge::app::take_down_uis();
 	g_teardownDropped = !deluge::gui::ui::shellSlicerBusy();
 	if (g_teardownRootKept) {
-		setRootUILowLevel(root);
+		deluge::app::seat_root(*root);
 	}
 	deluge::ui::scenes::menu_scene().open(deluge::ui::scenes::menu::nodes::sound_root, ctx);
 }
@@ -2253,7 +2251,7 @@ void tickShellSlice() {
 			const ::Sample* bound = deluge::gui::ui::shellSlicedSample();
 			const std::optional<deluge::ui::scenes::slicing::SliceFile>& file = scene.file();
 			if (bound == nullptr || !file || file->path != bound->filePath
-			    || file->identity != deluge::gui::shell_host::waveform_identity(*bound)) {
+			    || file->identity != deluge::ports::waveform_identity(*bound)) {
 				g_report.fail("leg=%s the slicer's file is not the sample the host bound", legName(g_leg));
 			}
 			printf("SC-PROBE leg=%s sliceFileBound path=%s\n", legName(g_leg), file ? file->path.c_str() : "");
@@ -2369,11 +2367,10 @@ void actLeg() {
 	g_cancelsBefore = deluge::storage::browse::sampleClaim.cancels();
 	g_finishesBefore = deluge::storage::browse::sampleClaim.finishes();
 	if (isSupersede()) {
-		using namespace deluge::hid::button;
 		// Auto-load on (the Load button toggles it as it is released), then the cursor brought onto the file again by
 		// its favourite: the preview of it that lands asks for the auto-load claim.
 		g_supersedeFired = false;
-		deluge::harness::guestPress(LOAD);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Load);
 		const bool recalled = deluge::harness::guestRecallFavourite(legFile());
 		printf("SC-PROBE leg=%s autoLoad=%d recalled=%d\n", legName(g_leg),
 		       deluge::ui::scenes::browser::browser_scene().auto_load() ? 1 : 0, recalled ? 1 : 0);
@@ -2391,15 +2388,14 @@ void actLeg() {
 		// the sound its menu resolved, no completion.
 		deluge::storage::browse::sampleClaim.request({.path = legFile(),
 		                                              .origin = deluge::storage::browse::ClaimOrigin::AutoLoad,
-		                                              .target = deluge::gui::ui::menuTarget()});
+		                                              .target = deluge::ports::menuTarget()});
 		return;
 	}
 	if (g_leg == Leg::Gate) {
 		const std::string before = guestSelectedName();
 		guestSelect();
 		// Browser input while the claim is in flight: the select encoder, turned back one file.
-		shellHostUI.selectEncoderAction(-1);
-		guestTick();
+		deluge::harness::guestTurn(-1);
 		const std::string after = guestSelectedName();
 		g_gateMoved = (after != before);
 		g_gateClaimOut = deluge::storage::browse::sampleClaim.explicitInFlight();
@@ -2412,11 +2408,11 @@ void actLeg() {
 		// through the scenario, which hears how it ended.
 		g_imEmptyTold = false;
 		g_imEmptySucceeded = false;
-		deluge::gui::ui::setFolderImportDispatch(&observeEmptyImport);
+		deluge::ports::setFolderImportDispatch(&observeEmptyImport);
 		guestLongPressSelect();
 		const bool menuOnTop = guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		const bool picked = guestPickOption(kImportOption);
-		deluge::gui::ui::setFolderImportDispatch(nullptr);
+		deluge::ports::setFolderImportDispatch(nullptr);
 		printf("SC-SETUP leg=import-empty menuOnTop=%d picked=%d inFlight=%d\n", menuOnTop ? 1 : 0, picked ? 1 : 0,
 		       deluge::storage::browse::folderImport.inFlight() ? 1 : 0);
 		return;
@@ -2468,29 +2464,28 @@ bool legEnded() {
 		return g_cancelLoadingFired && !deluge::storage::browse::sampleClaim.inFlight();
 	}
 	if (g_leg == Leg::ImportGate) {
-		return g_imGateTried && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		return g_imGateTried && !deluge::ports::load_gate_closed();
 	}
 	if (g_leg == Leg::ImportEmpty) {
 		// Told either way: an abort tells the completion too, and leaves the browser open. A success closes the guest
 		// onto the clip view.
-		return g_imEmptyTold && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
-		       && (!g_imEmptySucceeded || !isUIOpen(&shellHostUI));
+		return g_imEmptyTold && !deluge::ports::load_gate_closed()
+		       && (!g_imEmptySucceeded || !deluge::harness::guestOpen());
 	}
 	if (g_leg == Leg::ImportStall) {
 		// An import that aborts closes just the menu and releases the gate; one that finishes closes the browser too.
-		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
-		       && !guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
+		return !deluge::ports::load_gate_closed() && !guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 	}
 	if (g_leg == Leg::RandomizeCancelScan) {
 		// Every round releases the gate as it cancels, so the mode says nothing until the ordinary randomize the
 		// rounds are there to set up: the leg ends when THAT one has ended.
-		return g_rdCancelFinalPressed && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		return g_rdCancelFinalPressed && !deluge::ports::load_gate_closed();
 	}
 	if (isRandomize()) {
 		// The gesture closes the gate and the walk releases it: the leg ends when the mode is gone -- for the gate leg,
 		// once its presses have been tried. The stall leg's walk gives up on a load the loader still holds under the
 		// leg's latency; the loader is single-flight, so that load has to finish before the next leg's own can start.
-		return (g_leg != Leg::RandomizeGate || g_rdGateTried) && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
+		return (g_leg != Leg::RandomizeGate || g_rdGateTried) && !deluge::ports::load_gate_closed()
 		       && (g_leg != Leg::RandomizeStall || deluge_audio_load_can_progress(randomizeStallHeldPath().c_str()));
 	}
 	if (isSupersede()) {
@@ -2506,7 +2501,7 @@ bool legEnded() {
 	}
 	if (g_leg == Leg::Stall) {
 		// A claim that gives up leaves the browser open and releases the gate; one that binds closes the browser.
-		return !browserOnTop() || currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		return !browserOnTop() || !deluge::ports::load_gate_closed();
 	}
 	return !browserOnTop();
 }
@@ -2647,7 +2642,7 @@ void checkLeg() {
 	case Leg::Gate: {
 		deluge_audio_load_set_latency_ms(0);
 		// Released is the gate's own mode gone: a preview's scroll may hold a mode of its own.
-		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("SC-GATE input=selectEncoder claimOut=%d refused=%d released=%d ticks=%d\n", g_gateClaimOut ? 1 : 0,
 		       g_gateMoved ? 0 : 1, released ? 1 : 0, g_wait.ticks());
 		if (!g_gateClaimOut) {
@@ -2667,7 +2662,7 @@ void checkLeg() {
 		AudioFileHolder* holder = firstHolder(*g_synth, 0);
 		const bool bound = holder != nullptr && holder->audioFile != nullptr;
 		const bool browserOpen = browserOnTop();
-		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+		const bool released = !deluge::ports::load_gate_closed();
 		const int32_t giveUps = deluge::storage::browse::sampleClaim.giveUps() - g_giveUpsBefore;
 		printf("SC-STALL bound=%d browserOpen=%d released=%d giveUps=%d ticks=%d\n", bound ? 1 : 0, browserOpen ? 1 : 0,
 		       released ? 1 : 0, giveUps, g_wait.ticks());
@@ -2755,7 +2750,7 @@ void checkLeg() {
 		// Auto-load off again, and out of the browser, which auto-load leaves open.
 		deluge::harness::guestHideKeyboard();
 		if (browserOnTop()) {
-			deluge::harness::guestPress(deluge::hid::button::LOAD);
+			deluge::harness::guestPress(deluge::ui::shell::ButtonId::Load);
 		}
 		guestClose();
 		break;
@@ -2831,7 +2826,7 @@ void checkLeg() {
 		const int32_t transpose = holder != nullptr ? static_cast<SampleHolderForVoice*>(holder)->transpose : 0;
 		const int32_t giveUps = deluge::storage::browse::sampleClaim.pitchGiveUps() - g_pitchGiveUpsBefore;
 		const bool inFlight = deluge::storage::browse::sampleClaim.inFlight();
-		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("SC-PITCH-STALL bound=%d noteError=%d transpose=%d giveUps=%d inFlight=%d released=%d ticks=%d\n",
 		       bound ? 1 : 0, noteError ? 1 : 0, transpose, giveUps, inFlight ? 1 : 0, released ? 1 : 0,
 		       g_wait.ticks());
@@ -2937,7 +2932,7 @@ void checkLeg() {
 	}
 	case Leg::ImportGate: {
 		deluge_audio_load_set_latency_ms(0);
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		int32_t drums = 0;
 		for (Drum* drum : static_cast<Kit*>(g_importGateClip->output)->drums()) {
 			drums++;
@@ -2966,8 +2961,9 @@ void checkLeg() {
 			drums++;
 		}
 		const bool browserClosed = !browserOnTop();
-		const bool onClipView = getCurrentUI() == &instrumentClipRootView();
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool onClipView =
+		    deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kInstrumentClip);
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("IM-EMPTY succeeded=%d drums=%d browserClosed=%d onClipView=%d released=%d listings=%d\n",
 		       g_imEmptySucceeded ? 1 : 0, drums, browserClosed ? 1 : 0, onClipView ? 1 : 0, released ? 1 : 0,
 		       deluge::storage::browse::folderImport.listingsRun());
@@ -2992,7 +2988,7 @@ void checkLeg() {
 		}
 		const bool menuClosed = !guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		const bool browserOpen = browserOnTop();
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		// How the import ended: on the async sample load's stall bound, not on some other failure.
 		printf("SC-PROBE leg=import-stall giveUps=%d\n", deluge::storage::browse::folderImport.giveUps());
 		printf("IM-STALL rangesKept=%d reasonsKept=%d menuClosed=%d browserOpen=%d released=%d\n", rangesKept ? 1 : 0,
@@ -3142,7 +3138,7 @@ void checkLeg() {
 	}
 	case Leg::RandomizeGate: {
 		deluge_audio_load_set_latency_ms(0);
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		if (released && g_rdGateWhileRunning) {
 			// The same pad, now the gate is open: taken, then taken away again so the clip is as it was.
 			g_rdGateEditTakenAfter = pressGateEditPad();
@@ -3176,7 +3172,7 @@ void checkLeg() {
 		const bool secondUnbound = held != nullptr && held->audioFile == nullptr;
 		// Untouched: still named as the preset named it, which a randomize would have replaced with its file's name.
 		const bool thirdUntouched = third->name() == kRandomizeDrums[2].name;
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		// How the walk ended: on the async sample load's stall bound, not on some other failure.
 		printf("SC-PROBE leg=randomize-stall giveUps=%d\n", deluge::storage::load::randomizeDrums.giveUps());
 		printf("RD-STALL keptFirst=%d secondUnbound=%d thirdUntouched=%d released=%d\n", keptFirst ? 1 : 0,
@@ -3200,7 +3196,7 @@ void checkLeg() {
 		// collects and drops one looks identical from the outside until the slots run out.
 		const bool landed =
 		    holder != nullptr && holder->audioFile != nullptr && holder->filePath.rfind(kRandomizeFolder, 0) == 0;
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("RD-CANCELSCAN rounds=%d entered=%d collected=%d drained=%d rowUntouched=%d landed=%d released=%d "
 		       "ticks=%d\n",
 		       g_rdCancelRound, entered, collected, g_rdCancelDrained, g_rdCancelRowUntouched ? 1 : 0, landed ? 1 : 0,
@@ -3338,7 +3334,7 @@ void tickRandomizeCancel() {
 		if (++g_rdCancelPasses < kRandomizeCancelPasses) {
 			return; // this round's open has not reached the channel yet
 		}
-		instrumentClipRootView().focusRegained();
+		deluge::app::root_focus_regained();
 		g_rdCancelCancelled = true;
 		return;
 	}
@@ -3421,7 +3417,7 @@ void nextLeg() {
 	g_report.count(deluge::harness::expectSongCoherent(*currentSong, legName(g_leg)));
 	// SC-NOTICE: what the leg's claims and imports showed. A "Working" the leg raised is down by its end. What the leg
 	// reported reaches the presenters first, as the shell's next tick would take it.
-	deluge::gui::ui::shellRuntime().shell().drain_outcomes();
+	deluge::app::ui_host().shell().drain_outcomes();
 	printf("SC-NOTICE leg=%s seq=%s\n", legName(g_leg), g_noticeSeq.c_str());
 	if (const size_t working = g_noticeSeq.rfind('W');
 	    working != std::string::npos && g_noticeSeq.find('C', working) == std::string::npos) {
@@ -3585,7 +3581,7 @@ void runTick() {
 	case Step::Wait:
 		// The guest's own clock: a scene files what its load's end asks for (a browser closing) from its render, which
 		// a frozen clock never asks for.
-		if (isUIOpen(&shellHostUI)) {
+		if (deluge::harness::guestOpen()) {
 			guestTick();
 		}
 		if (isSupersede()) {
@@ -3597,10 +3593,10 @@ void runTick() {
 		if (g_leg == Leg::ImportGate) {
 			tickImportGate();
 		}
-		if (isRandomize() && getCurrentUI() == &instrumentClipRootView()) {
+		if (isRandomize() && deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			// A randomize may walk on the clip view's graphics routine: ticked here, as the slice legs tick the
 			// slicer's.
-			instrumentClipRootView().graphicsRoutine();
+			deluge::app::root_frame();
 			if (g_leg == Leg::RandomizeGate) {
 				tickRandomizeGate();
 			}

@@ -20,6 +20,8 @@ public:
 	/// @brief The file the sample browser last started to preview or load, which a sample browser opens beside when
 	///        its holder names no file in SAMPLES/; empty when there is none.
 	[[nodiscard]] virtual std::string last_sample_path() const = 0;
+	/// @brief Whether a song is being read: the tempo popup waits for it.
+	[[nodiscard]] virtual bool song_loading() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

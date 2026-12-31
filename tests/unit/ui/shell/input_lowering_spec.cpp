@@ -2,6 +2,7 @@
 #include "support/mocks/fake_surfaces.h"
 #include "ui/shell/input_lowering.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -100,8 +101,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.shift()).to_be_true();
 		in.on_board_event(button_ev(8, 0, false), 50);    // released inside hold_time_ms (100)
 		expect(in.sticky()).to_be_true();
-		expect(in.shift()).to_be_true();                  // `commandToggleShift` (`buttons.cpp`): stays on while stuck
-		// A second short press clears it (`commandToggleShift` in `buttons.cpp`).
+		expect(in.shift()).to_be_true();                  // `commandToggleShift` (`origin/main:src/deluge/hid/buttons.cpp`): stays on while stuck
+		// A second short press clears it (`commandToggleShift` in `origin/main:src/deluge/hid/buttons.cpp`).
 		in.on_board_event(button_ev(8, 0, true), 200);
 		in.on_board_event(button_ev(8, 0, false), 220);
 		expect(in.sticky()).to_be_false();
@@ -127,7 +128,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.sticky()).to_be_false();
 		expect(in.shift()).to_be_false();
 
-		// Another button pressed while shift was held disarms the toggle (`buttonAction` in `buttons.cpp`).
+		// Another button pressed while shift was held disarms the toggle (`buttonAction` in
+		// `origin/main:src/deluge/hid/buttons.cpp`).
 		InputLowering armed(uitest::test_profile_input(), LoweringConfig{.shift_is_sticky = true});
 		armed.begin_tick(0);
 		armed.on_board_event(button_ev(8, 0, true), 0);
@@ -183,7 +185,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(e.delta).to_equal(int8_t(1));
 		expect(in.snapshot().turn).to_equal(int8_t(1));
 
-		// Index 4 is mod1, the upper gold knob (`encoders.h`'s `modEncoderAt`, `encoder_input.cpp`'s `interpretEncoders`).
+		// Index 4 is mod1, the upper gold knob (`origin/main:src/deluge/hid/encoders.h`'s `modEncoderAt`,
+		// `origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`).
 		in.begin_tick(6);
 		in.on_encoder_edges(4, 3, 6);                     // gold knob: raw edges through
 		in.end_tick(6);
@@ -201,23 +204,35 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.snapshot().edit[1]).to_equal(int8_t(-2));
 	});
 
-	it("carries a partial detent across ticks", _ {
-		InputLowering in(uitest::test_profile_input(), {});
-		in.begin_tick(1);
-		in.on_encoder_edges(3, 3, 1);                     // 3 edges -> 1 detent, 1 carried
-		in.end_tick(1);
-		expect(in.snapshot().turn).to_equal(int8_t(1));
-		expect(drain_count(in)).to_equal(size_t(1));
+	it("clicks as the board confirms edges: one fewer first, a whole cycle on, half a cycle back", _ {
+		InputLowering in(uitest::test_profile_input(), {.edges_per_detent = 4});
+		const auto turn = [&](uint32_t t, int8_t edges) {
+			in.begin_tick(t);
+			in.on_encoder_edges(3, edges, t);
+			in.end_tick(t);
+			return in.snapshot().turn;
+		};
+		expect(turn(1, 2)).to_equal(int8_t(0)); // a partial first click is carried
+		expect(turn(2, 1)).to_equal(int8_t(1)); // the third edge clicks
+		expect(turn(3, 3)).to_equal(int8_t(0)); // continuing takes four
+		expect(turn(4, 1)).to_equal(int8_t(1));
+		expect(turn(5, -2)).to_equal(int8_t(-1)); // reversing takes two
+		expect(turn(6, -3)).to_equal(int8_t(0)); // partial travel back ...
+		expect(turn(7, 3)).to_equal(int8_t(0)); // ... cancels on returning to the detent
+		expect(turn(8, -4)).to_equal(int8_t(-1));
+	});
 
-		in.begin_tick(2);
-		in.end_tick(2);
-		expect(in.snapshot().turn).to_equal(int8_t(0));
-		expect(drain_count(in)).to_equal(size_t(0));
-
-		in.begin_tick(3);
-		in.on_encoder_edges(3, 1, 3);                     // the carried edge completes a detent
-		in.end_tick(3);
-		expect(in.snapshot().turn).to_equal(int8_t(1));
+	it("makes each whole cycle one detent, whichever way the last click went", _ {
+		InputLowering in(uitest::test_profile_input(), {.edges_per_detent = 4});
+		const std::array<int8_t, 6> cycles{1, 2, -1, -3, 1, 1};
+		uint32_t t = 1;
+		for (const int8_t n : cycles) {
+			in.begin_tick(t);
+			in.on_encoder_edges(3, static_cast<int8_t>(n * 4), t);
+			in.end_tick(t);
+			expect(in.snapshot().turn).to_equal(n);
+			++t;
+		}
 	});
 
 	it("keeps a tick's select turns apart, each with the time the board decoded it", _ {
@@ -421,6 +436,57 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.held().has(ButtonId::Record)).to_be_false();
 	});
 
+	it("releases every held pad through a release event, and leaves the buttons held", _ {
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(1);
+		in.on_board_event(button_ev(8, 3, true), 1);      // Play
+		in.on_board_event(pad_ev(3, 5, 90), 1);
+		in.on_board_event(pad_ev(6, 1, 90), 1);
+		UiEvent e;
+		while (in.next(e)) {}                             // drain the presses
+
+		in.release_held_pads(2);
+		bool released_3_5 = false;
+		bool released_6_1 = false;
+		int events = 0;
+		while (in.next(e)) {
+			++events;
+			expect(e.kind).to_equal(UiEvent::Kind::Pad);
+			expect(e.velocity).to_equal(uint8_t(0));
+			released_3_5 = released_3_5 || (e.x == 3 && e.y == 5);
+			released_6_1 = released_6_1 || (e.x == 6 && e.y == 1);
+		}
+		expect(events).to_equal(2);
+		expect(released_3_5).to_be_true();
+		expect(released_6_1).to_be_true();
+		expect(in.held_pads().test(3, 5)).to_be_false();
+		expect(in.held_pads().test(6, 1)).to_be_false();
+		expect(in.held().has(ButtonId::Play)).to_be_true();
+	});
+
+	it("drops pads and encoders while a stem export runs, and lets buttons through", _ {
+		// `origin/main:src/deluge/hid/matrix/matrix_driver.cpp` and `origin/main:src/deluge/hid/encoder_input.cpp` act
+		// on no pad and no
+		// encoder while `stemExport.processStarted`; buttons still reach the UI, BACK to cancel the export.
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(1);
+		in.set_exporting(true);
+		in.on_board_event(pad_ev(3, 5, 90), 1);
+		in.on_encoder_edges(3, 2, 1);                     // a select detent
+		in.on_board_event(button_ev(7, 1, true), 1);      // Back
+		UiEvent e;
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Button);
+		expect(e.button).to_equal(ButtonId::Back);
+		expect(in.next(e)).to_be_false();
+		expect(in.held_pads().test(3, 5)).to_be_false();
+
+		in.set_exporting(false);
+		in.on_board_event(pad_ev(3, 5, 90), 2);
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Pad);
+	});
+
 	it("builds the toolkit InputSnapshot from this tick's events", _ {
 		InputLowering in(uitest::test_profile_input(), {});
 		in.begin_tick(4242);
@@ -521,7 +587,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		in.mark_press_used_up(ButtonId::Record);
 		expect(in.press_used_up(ButtonId::Record)).to_be_true();
 		in.on_board_event(button_ev(8, 2, false), 2);
-		expect(in.press_used_up(ButtonId::Record)).to_be_true();  // `buttonAction` (`buttons.cpp`): cleared on press
+		// `buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`): cleared on press
+		expect(in.press_used_up(ButtonId::Record)).to_be_true();
 		in.on_board_event(button_ev(8, 2, true), 3);
 		expect(in.press_used_up(ButtonId::Record)).to_be_false();
 	});
@@ -530,7 +597,7 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		InputLowering in(uitest::test_profile_input(), LoweringConfig{.shift_is_sticky = true});
 		in.begin_tick(0);
 		in.on_board_event(button_ev(8, 0, true), 0);      // shift down
-		in.on_board_event(pad_ev(3, 5, 90), 10);          // `dispatchInputEvent`, `src/deluge/deluge.cpp`
+		in.on_board_event(pad_ev(3, 5, 90), 10);          // main's `sendPadOrButton`
 		in.on_board_event(button_ev(8, 0, false), 20);    // released well inside hold_time_ms
 		expect(in.sticky()).to_be_false();
 		expect(in.shift()).to_be_false();
@@ -550,7 +617,7 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		in.on_board_event(button_ev(8, 0, true), 0);
 		in.on_board_event(button_ev(8, 0, false), 20);
 		expect(in.sticky()).to_be_true();
-		in.clear_shift_sticky();                          // `clearShiftSticky` (`buttons.cpp`)
+		in.clear_shift_sticky();                          // `clearShiftSticky` (`origin/main:src/deluge/hid/buttons.cpp`)
 		expect(in.sticky()).to_be_false();
 		expect(in.shift()).to_be_false();
 
@@ -576,8 +643,9 @@ describe shell_input_lowering("shell::InputLowering", $ {
 	});
 
 	it("adopts a sticky setting without touching the latch, as main's reset leaves Buttons' latch", _ {
-		// `RuntimeFeatureSettings::factoryReset` changes the setting under `Buttons::commandToggleShift` and calls no
-		// `clearShiftSticky()`: a SHIFT latched before it stays latched, and with sticky off no tap unlatches it.
+		// `RuntimeFeatureSettings::factoryReset` changes the setting under
+		// `Buttons::commandToggleShift` (`origin/main:src/deluge/hid/buttons.h`) and calls no `clearShiftSticky()`: a
+		// SHIFT latched before it stays latched, and with sticky off no tap unlatches it.
 		InputLowering in(uitest::test_profile_input(), LoweringConfig{.shift_is_sticky = true});
 		in.begin_tick(0);
 		in.on_board_event(button_ev(8, 0, true), 0);
@@ -587,7 +655,7 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.shift_is_sticky()).to_be_false();
 		expect(in.sticky()).to_be_true();
 		expect(in.shift()).to_be_true();
-		// A tap that would have unlatched it under sticky leaves it latched now (`buttons.cpp`'s release skips the
+		// A tap that would have unlatched it under sticky leaves it latched now (`origin/main:src/deluge/hid/buttons.cpp`'s release skips the
 		// latch arithmetic with sticky off and keeps the pressed flag while stuck).
 		in.on_board_event(button_ev(8, 0, true), 100);
 		in.on_board_event(button_ev(8, 0, false), 120);

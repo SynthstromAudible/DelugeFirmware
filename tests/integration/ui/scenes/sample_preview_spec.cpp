@@ -61,7 +61,7 @@ int32_t song_stage(const deluge::ui::scenes::spec::SongFixture& f) {
 } // namespace
 
 // clang-format off
-describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
+describe sample_preview_spec_body("the sample previewer", ${
 	it("records only the file whose load starts, so a later request replaces an earlier one", _ {
 		deluge::ui::scenes::spec::SdRoot card(kCard);
 		std::string last;
@@ -140,7 +140,7 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 	it("folds a kit's output stage in after the song's", _ {
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
-		ParamManagerForTimeline* manager = &fx.clip->getNoteRowForDrum(drum)->paramManager;
+		ParamManagerForTimeline* manager = &fx.clip->getNoteRowForDrum(drum)->params();
 		const int32_t local =
 		    deluge::players::shownValue(*manager->getPatchedParamSet(), deluge::modulation::params::LOCAL_VOLUME);
 		const int32_t kitVolume =

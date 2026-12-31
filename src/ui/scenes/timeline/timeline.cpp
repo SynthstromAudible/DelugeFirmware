@@ -383,7 +383,7 @@ bool TimelineState::scroll(int32_t offset, uint32_t max_length) {
 bool TimelineState::zoom_to_max(uint32_t max_zoom, bool in_only) {
 	// `TimelineView::zoomToMax` (`origin/main:src/deluge/gui/views/timeline_view.cpp`), with `initiateXZoom`'s scroll
 	// store folded in and its animation dropped. `howMuchMoreMagnitude` is not transcribed: its only consumer is
-	// `PadLEDs::zoomMagnitude`, which is the animation.
+	// `PadLEDs::zoomMagnitude` (`origin/main:src/deluge/hid/led/pad_leds.h`), which is the animation.
 	uint32_t maxZoom = max_zoom;
 	uint32_t oldZoom = x_zoom;
 	if (maxZoom != oldZoom && (!in_only || maxZoom < oldZoom)) {

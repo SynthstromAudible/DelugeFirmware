@@ -44,13 +44,15 @@
 /// **What did NOT come across.**
 ///
 ///   * The UI-mode half of the affect-entire condition. Legacy asks
-///     `currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()`
-///     (`UnpatchedParam::writeCurrentValue`). The first half is a `currentUIMode` read, which this layer may not do, so
+///     for the UI mode `UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR`
+///     (`origin/main:src/deluge/gui/ui/ui.h`) and `soundEditor.editingKitRow()` (`UnpatchedParam::writeCurrentValue`).
+///     The first half is a `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) read, which this layer may not do, so
 ///     it arrives as `MenuContext::affect_entire_held` -- a field the caller sets and `context_for` never does. It is
-///     deliberately NOT `MenuContext::affect_entire`: that is the *clip's*
-///     `InstrumentClip::affectEntire` setting, which is true on the kit-row grid-shortcut path
-///     (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) where legacy edits one row only.
-///   * `getRootUI() == &automationView` and the `selectedParam` matches inside
+///     deliberately NOT `MenuContext::affect_entire`: that is the *clip's* `InstrumentClip::affectEntire` setting,
+///     which is true on the kit-row grid-shortcut path (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) where legacy
+///     edits one row
+/// only.
+///   * `getRootUI() == &automationView` (`origin/main:src/deluge/gui/ui/ui.h`) and the `selectedParam` matches inside
 ///     `possiblyRefreshAutomationEditorGrid` (`Integer::writeCurrentValue` in
 ///     `origin/main:src/deluge/gui/menu_item/patched_param/integer.cpp`,
 ///     `origin/main:src/deluge/gui/views/automation_view.cpp`). The notify design replaces "am I in the automation
@@ -359,13 +361,13 @@ bool write(const Node& asked, const MenuContext& ctx, int32_t value) {
 			//    and the knob-indicator refresh `setCurrentValueInResponseToUserInput` triggers through
 			//    `ParamManager::notifyParamModifiedInSomeWay` -> main's `View::notifyParamAutomationOccurred`,
 			//    whose deferred `View::displayAutomation` calls `setKnobIndicatorLevels()`.
-			//    `legacy_redraw_for` lists both enumerators under `r.oled` (`gui/ui/notify_drain_mapping.cpp`).
+			//    `ports_redraw_for` lists both enumerators under `r.oled` (`ports/notify_drain_mapping.cpp`).
 			//
 			//  * `Dirty::GridMain` -- the PAD half, and the reason the pair above is not enough.
 			//    `possiblyRefreshAutomationEditorGrid` ends in `uiNeedsRendering(&automationView)`
 			//    (main's `possiblyRefreshAutomationEditorGrid`), i.e. a main-pad re-render
 			//    (main's automation `renderMainPads`) -- and `ParamAutomation`/`ModTarget` appear *only* in `r.oled`,
-			//    never in `r.main_rows` (`legacy_redraw_for` in `notify_drain_mapping.cpp`). Without this third
+			//    never in `r.main_rows` (`ports_redraw_for` in `notify_drain_mapping.cpp`). Without this third
 			//    raise, editing the param the automation view is showing would stop repainting its grid the moment
 			//    `MenuScene` replaces the legacy items. `Dirty::GridMain` is the enumerator `r.main_rows` carries
 			//    for exactly this; the mapping file itself is left alone.

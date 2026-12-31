@@ -3,6 +3,8 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_LIST_DIR}/*.S
   ${CMAKE_CURRENT_LIST_DIR}/*.c
   ${CMAKE_CURRENT_LIST_DIR}/*.cpp
+  # The application object and its composition (src/app): the shell's host, built with the app.
+  ${CMAKE_CURRENT_LIST_DIR}/../app/*.cpp
 )
 
 # The DSP benchmark (bench/) is in the app only on a device build with DELUGE_DSP_BENCH. Its boot hook,
@@ -144,6 +146,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_base
     deluge_midi
     deluge_project   # the project model (deluge::project::Song)
+    deluge_commands  # the history's API (deluge::commands::History)
     deluge_host_midi # the host's MIDI runtime: the dispatcher (deluge.host.midi.control)
     deluge_ui_controls # the gold knobs' focus
     deluge_plugin_types # the host–plugin contract's data-only types

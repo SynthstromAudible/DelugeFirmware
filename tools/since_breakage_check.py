@@ -47,7 +47,7 @@ BREAKS: list[Break] = [
         "\tif (y < 4) {\n\t\treturn kVuGreen;",
     ),
     Break(
-        "src/deluge/gui/ui/shell_host/mpe_capture.cpp",
+        "src/deluge/ports/mpe_capture.cpp",
         "\tif (slot >= note_edit::kSlots) {\n\t\treturn;\n\t}\n\tcaptures[slot]",
         "\tif (slot < note_edit::kSlots) {\n\t\treturn;\n\t}\n\tcaptures[slot]",
     ),

@@ -3,19 +3,21 @@
 ///        through its temp file, and the counters gates read; then what each job kind does once its document lands.
 ///        On `tests/fixtures/card-preset-browsers.card`, with the card written for real.
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
 #include "model/project_bridge/param_held.h"
+#include "ports/view.h"
 #include "storage/save_dispatch.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
+#include "support/root_view_is.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
@@ -27,6 +29,8 @@
 #include <vector>
 
 #include "storage/save/document_jobs.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -206,7 +210,7 @@ describe document_saver("the document saver", $ {
 		const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                         .output_type = OutputType::SYNTH,
 		                                         .drum = drum,
-		                                         .params = row != nullptr ? &row->paramManager : nullptr};
+		                                         .params = row != nullptr ? &row->params() : nullptr};
 		expect(documentSaver.beginSave(request_for("ROWSOUND", false), job, &heard)).to_be_true();
 		run_out();
 		expect(g_events.size()).to_equal(std::size_t{1});
@@ -352,8 +356,8 @@ describe document_saver("the document saver", $ {
 
 	it("writes a pattern of the clip's notes and says PATTERN SAVED, with no read-back", _ {
 		Scope scope;
-		UI* const root = getRootUI();
-		setRootUILowLevel(&instrumentClipRootView());
+		std::optional<deluge::ports::view::RootKind> const root = deluge::ui::scenes::spec::app_root_kind();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const int32_t verified = documentSaver.savesVerified();
 		PopupCapture popups;
 		expect(documentSaver.beginSave(request_for("PATTERN1", false),
@@ -372,8 +376,8 @@ describe document_saver("the document saver", $ {
 			said = said || e.text == deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::PatternSaved);
 		}
 		expect(said).to_be_true();
-		if (root != nullptr) {
-			setRootUILowLevel(root);
+		if (root) {
+			deluge::app::seat_root(*root);
 		}
 	});
 
@@ -407,7 +411,7 @@ describe document_saver("the document saver", $ {
 		const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                         .output_type = OutputType::SYNTH,
 		                                         .drum = drum,
-		                                         .params = row != nullptr ? &row->paramManager : nullptr};
+		                                         .params = row != nullptr ? &row->params() : nullptr};
 		expect(documentSaver.beginSave(request_for("TAKEN", false), job, &heard)).to_be_true();
 		expect(g_events.size()).to_equal(std::size_t{1});
 		expect(static_cast<int>(g_events.at(0))).to_equal(static_cast<int>(DocumentSaveEvent::Refused));

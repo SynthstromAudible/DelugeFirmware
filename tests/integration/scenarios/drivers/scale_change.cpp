@@ -715,7 +715,7 @@ void a_merged_rows_expression_params_come_back() {
 	actionLogger.deleteAllLogs();
 	ClipStack at{song};
 	at.clip->noteRows[1].write_notes()[0].pos = 48;
-	ExpressionParamSet* expression = at.clip->noteRows[1].paramManager.getOrCreateExpressionParamSet();
+	ExpressionParamSet* expression = at.clip->noteRows[1].params().getOrCreateExpressionParamSet();
 	check(expression != nullptr, "the F# row has expression params");
 	if (expression == nullptr) {
 		return;
@@ -728,7 +728,7 @@ void a_merged_rows_expression_params_come_back() {
 	for (int32_t r = 0; r < std::ssize(at.clip->noteRows); r++) {
 		NoteRow& row = at.clip->noteRows[r];
 		if (row.y() == 66) {
-			ExpressionParamSet* restored = row.paramManager.getExpressionParamSet();
+			ExpressionParamSet* restored = row.params().getExpressionParamSet();
 			back = restored != nullptr && restored->bendRange(BEND_RANGE_FINGER_LEVEL) == 7;
 		}
 	}

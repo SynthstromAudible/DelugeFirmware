@@ -3,15 +3,9 @@
 ///        one undo step once it commits and nothing once it is cancelled, every clip row on the row's drum follows it,
 ///        and the undo gives the row its old sound back, rebuilt from its records.
 
+#include "app/composition.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/guest_scenes.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/preset_load_port.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
@@ -26,6 +20,12 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/clip_edits.h"
+#include "ports/guest_scenes.h"
+#include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/lister.h"
+#include "ports/preset_load.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
@@ -47,6 +47,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -87,7 +89,7 @@ struct RowVisit {
 	spec::SongFixture song = spec::make_kit_song();
 	Song* const saved = currentSong;
 	inline static bind::FolderListing listing; ///< SYNTHS, as the browser holds it
-	bind::PresetLoad& port = deluge::gui::shell_host::preset_load();
+	bind::PresetLoad& port = deluge::ports::preset_load();
 	project::NoteRowId row{}; ///< The clip row the visit loads into.
 	uint32_t old_id{};        ///< Its drum's id when the visit began.
 
@@ -97,7 +99,8 @@ struct RowVisit {
 		(void)spec::add_drum<SoundDrum>(song);
 		spec::activate(song);
 		spec::make_current(song.song);
-		setRootUILowLevel(&instrumentClipRootView()); // an undo step opens only on a root view
+		deluge::app::seat_root(
+		    deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
 		if (second_clip) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			deluge::edits::AddClip copy{project::TrackId{song.instrument->id().value_or(0)},
@@ -110,13 +113,13 @@ struct RowVisit {
 		row = on != nullptr ? on->row_id().value_or(project::NoteRowId{}) : project::NoteRowId{};
 		old_id = drum->id().value_or(0);
 		if (on != nullptr) {
-			deluge::gui::shell_host::bind_preset_load_kit_row(song.instrument, song.clip, drum, *on);
+			deluge::ports::bind_preset_load_kit_row(song.instrument, song.clip, drum, *on);
 		}
 	}
 	~RowVisit() {
 		run_out();
 		port.show_listing(nullptr);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	}
 	RowVisit(const RowVisit&) = delete;
@@ -125,7 +128,7 @@ struct RowVisit {
 	/// @brief The visit opens on SYNTHS.
 	void open() {
 		port.begin();
-		bind::Lister& lister = deluge::gui::shell_host::lister();
+		bind::Lister& lister = deluge::ports::lister();
 		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::NONE});
 		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
 		port.show_listing(&listing);
@@ -133,7 +136,7 @@ struct RowVisit {
 
 	/// @brief The browser's listing of SYNTHS, for a visit the clip view's port opened.
 	void list() {
-		bind::Lister& lister = deluge::gui::shell_host::lister();
+		bind::Lister& lister = deluge::ports::lister();
 		lister.request(bind::ListingSpec{.path = "SYNTHS", .song_instruments = bind::SongInstruments::NONE});
 		listing = lister.poll() == bind::ListerPoll::Landed ? lister.take() : bind::FolderListing{};
 	}
@@ -177,8 +180,8 @@ struct RowVisit {
 
 	/// @brief The browser, when the clip view's port opened it, closes onto the clip view, where a step undoes.
 	static void to_clip_view() {
-		nullifyUIs();
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::take_down_uis();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	}
 
 	/// @brief The visit is cancelled, the browser on @p name.
@@ -356,7 +359,7 @@ describe kit_row_sound("a kit row's sound", ${
 		const Action* const newest = actionLogger.firstAction[BEFORE];
 		const int32_t steps = undo_steps();
 		const int64_t rows = visit.clip_rows();
-		const auto made = deluge::gui::shell_host::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
+		const auto made = deluge::ports::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
 		expect(made.value_or(std::nullopt).has_value()).to_be_true();
 		expect(visit.clip_rows()).to_equal(rows + 1);
 		visit.list();
@@ -373,16 +376,16 @@ describe kit_row_sound("a kit row's sound", ${
 		const int64_t rows = visit.clip_rows();
 		// The guest up with its stack full: the browser's scene cannot go on it
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports = deluge::gui::shell_host::host_ports();
+		ctx.ports = deluge::ports::host_ports();
 		deluge::ui::scenes::preset_load::preset_load_scene().open(ctx);
-		expect(deluge::gui::shell_host::open_guest_scene({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})).to_be_true();
-		while (shellHostUI.shell().stack().push({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})) {}
-		const auto made = deluge::gui::shell_host::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
+		expect(deluge::ports::open_guest_scene({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})).to_be_true();
+		while (deluge::app::application().shell().stack().push({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})) {}
+		const auto made = deluge::ports::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
 		expect(made.has_value()).to_be_false();
 		expect(actionLogger.preview_open()).to_be_false();
 		expect(visit.clip_rows()).to_equal(rows);
 		expect(undo_steps()).to_equal(steps);
-		shellHostUI.shell().stack().pop_to_root();
+		deluge::app::application().shell().stack().pop_to_root();
 		RowVisit::to_clip_view();
 	});
 
@@ -391,7 +394,7 @@ describe kit_row_sound("a kit row's sound", ${
 		currentSong->setCurrentClip(visit.song.clip);
 		const int32_t steps = undo_steps();
 		const int64_t rows = visit.clip_rows();
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
+		(void)deluge::ports::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
 		visit.list();
 		visit.land("SYNT001");
 		visit.commit("SYNT001");
@@ -406,7 +409,7 @@ describe kit_row_sound("a kit row's sound", ${
 		currentSong->setCurrentClip(visit.song.clip);
 		expect(visit.other_step()).to_equal(Error::NONE);
 		const project::NoteRowAddress at{.clip = project::ClipId{visit.song.clip->id()}, .row = visit.row};
-		expect(deluge::gui::shell_host::clip_edits().create_drum(at, project::DrumType::SOUND).value_or(false)).to_be_true();
+		expect(deluge::ports::clip_edits().create_drum(at, project::DrumType::SOUND).value_or(false)).to_be_true();
 		visit.list();
 		visit.land("SYNT001");
 		visit.commit("SYNT001");

@@ -47,7 +47,7 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
               bool steal) {
 	NoteRow& row = *stack.getNoteRow();
 	const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, clip, row);
-	if (row.paramManager.getExpressionParamSet() == nullptr || !owner) {
+	if (row.params().getExpressionParamSet() == nullptr || !owner) {
 		return false;
 	}
 	const int32_t distance = row.getDistanceToNextNote(pos, &stack);
@@ -88,7 +88,7 @@ public:
 			*expression_ = {};
 			return Inverse{};
 		}
-		target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
+		target->row->params().ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
 		if (!move_mpe(ctx, *target->clip, *stack, pos_, *expression_, false)) {
 			*expression_ = {};
 		}
@@ -241,7 +241,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		}
 		result.landed = true;
 		if (!taken.stolen.empty()) {
-			to->paramManager.ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
+			to->params().ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
 		}
 		if (!move_mpe(ctx, *clip, *stack, note.pos, taken.stolen, false)) {
 			taken.stolen = {}; // all of it put down

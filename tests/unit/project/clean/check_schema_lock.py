@@ -13,8 +13,10 @@ Gate schema-lock:
 import fcntl
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "scripts" / "tasks"))
@@ -30,26 +32,32 @@ NODES = "src/project/schema/plugin_nodes.h"
 
 
 def dump() -> dict:
-    # The gates run side by side and build this one tree: the build holds the tree's build lock, as dbt's ctest
-    # gates' builds do (scripts/tasks/task-test.py's tree_build).
-    with open(TREE / ".build.lock", "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        subprocess.run(
-            [
-                "cmake",
-                "--build",
-                str(TREE),
-                "--target",
-                "schema_lock",
-                "--config",
-                "Debug",
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
+    # The gates run side by side and build and read this one tree: the tool is built and copied out in one hold of the
+    # tree's build lock, as dbt's builds hold it (scripts/tasks/test_builds.py), and the copy runs without it, so no
+    # build relinks what runs and nothing waits for the run.
+    with tempfile.TemporaryDirectory() as scratch:
+        tool = pathlib.Path(scratch) / TOOL.name
+        with open(TREE / ".build.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            subprocess.run(
+                [
+                    "cmake",
+                    "--build",
+                    str(TREE),
+                    "--target",
+                    "schema_lock",
+                    "--config",
+                    "Debug",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            shutil.copy2(TOOL, tool)
+        return json.loads(
+            subprocess.run(
+                [str(tool)], check=True, capture_output=True, text=True
+            ).stdout
         )
-    return json.loads(
-        subprocess.run([str(TOOL)], check=True, capture_output=True, text=True).stdout
-    )
 
 
 def first_change(now: dict, recorded: dict) -> str:

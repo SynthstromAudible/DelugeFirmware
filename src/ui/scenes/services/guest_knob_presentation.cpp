@@ -27,6 +27,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -49,9 +50,9 @@ using deluge::ui::shell::SceneId;
 bool GuestKnobPresentation::suppress_value_popup(const ModTurn& turn) {
 	// "let's see if we're editing the same param in the menu, if so, don't show pop-up", in
 	// `View::modEncoderAction_existentParam` (`origin/main:src/deluge/gui/views/view.cpp`). `SoundEditor`'s port is
-	// `MenuScene`, so legacy's `getCurrentUI() == &soundEditor` is this identity test against the one menu interpreter
-	// (`ui/scenes/registry.h`'s `menu_scene()`) -- not a `kind()` comparison, which would only *infer* that the scene
-	// on top is that object.
+	// `MenuScene`, so legacy's `getCurrentUI() == &soundEditor` (`origin/main:src/deluge/gui/ui/ui.h`) is this identity
+	// test against the one menu interpreter (`ui/scenes/registry.h`'s `menu_scene()`) -- not a `kind()` comparison,
+	// which would only *infer* that the scene on top is that object.
 	//
 	// The other two arms (performance view, the song browser) are the root views', whose presentation answers them.
 	if (&stack_.input_top() != static_cast<const deluge::ui::shell::Scene*>(&menu_scene())) {
@@ -94,32 +95,8 @@ void GuestKnobPresentation::show_value_popup(const ModTurn& turn, PatchSource so
 	}
 }
 
-void GuestKnobPresentation::blink_indicator(int32_t knob, bool bipolar) {
-	if (!in_range(knob)) {
-		return;
-	}
-	// One indicator blinks at a time (`indicator_leds.cpp`'s `whichLevelIndicatorBlinking`): starting this knob's
-	// blink ends the other's, which then shows its level again.
-	blink_.fill(false);
-	blink_start_ms_.fill(0);
-	blink_[knob] = true;
-	blink_bipolar_[knob] = bipolar;
-	// `blinkKnobIndicator` restarts the flash from the top on every qualifying turn
-	// (`indicator_leds::blinkKnobIndicator` re-seeds `levelIndicatorBlinksLeft`), so the phase origin moves with it.
-	// `ModKnobs::leds` declares it.
-	blink_start_ms_[knob] = now_ms_;
-}
-
-void GuestKnobPresentation::stop_blink_indicator(int32_t knob) {
-	if (!in_range(knob)) {
-		return;
-	}
-	blink_[knob] = false; // `stopBlinkingKnobIndicator`
-	blink_start_ms_[knob] = 0;
-}
-
 void GuestKnobPresentation::note_tails_changed() {
-	if (root_is_timeline_view_) {
+	if (root_facts_of(stack_).timeline) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 	}
 	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::RepaintAll});

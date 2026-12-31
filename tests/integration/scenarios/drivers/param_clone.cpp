@@ -246,8 +246,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	//     the owned drum-name list is NOT shared (reset to empty). This guards the highest-risk conversion.
 	{
 		NoteRow src(5);
-		check(src.paramManager.setupWithPatching() == Error::NONE, "noterow copy: pm setup");
-		setNodeIn(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 16, 321, false);
+		check(src.params().setupWithPatching() == Error::NONE, "noterow copy: pm setup");
+		setNodeIn(*src.params().getUnpatchedParamSet()->docForParam(2), 16, 321, false);
 
 		(void)src.write_notes().insert_at(0);
 		src.write_notes()[0].pos = 10;
@@ -260,14 +260,14 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.drum == fakeDrum, "noterow copy: drum pointer shared");
 		check(static_cast<DrumName*>(dst.firstOldDrumName) == nullptr, "noterow copy: drum-name list reset");
 		check(dst.notes().size() == 1 && dst.notes()[0].pos == 10, "noterow copy: notes copied");
-		check(dst.paramManager.getUnpatchedParamSet()->docForParam(2)->nodes().size() == 1,
+		check(dst.params().getUnpatchedParamSet()->docForParam(2)->nodes().size() == 1,
 		      "noterow copy: param automation copied");
 
 		// Mutate the source; the copy must not move.
 		src.write_notes()[0].pos = 20;
-		deluge::test::set_value_of_node(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 0, 999);
+		deluge::test::set_value_of_node(*src.params().getUnpatchedParamSet()->docForParam(2), 0, 999);
 		check(dst.notes()[0].pos == 10, "noterow copy: notes independent");
-		check(deluge::test::value_of_node(*dst.paramManager.getUnpatchedParamSet()->docForParam(2), 0) == 321,
+		check(deluge::test::value_of_node(*dst.params().getUnpatchedParamSet()->docForParam(2), 0) == 321,
 		      "noterow copy: param automation independent");
 	}
 

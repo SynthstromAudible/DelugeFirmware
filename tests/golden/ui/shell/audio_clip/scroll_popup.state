@@ -104,6 +104,5 @@ pad 9 4 7 7 7
 pad 9 5 7 7 7
 pad 9 6 7 7 7
 pad 9 7 7 7 7
-indicator lower 0 0 0 0
 indicator upper 255 255 0 0
 notice Text 1 : 1 : 1

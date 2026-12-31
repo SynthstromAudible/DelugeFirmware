@@ -80,5 +80,4 @@ pad 9 3 141 26 141
 pad 9 4 141 26 141
 pad 9 5 141 26 141
 pad 9 6 12 2 12
-indicator lower 0 0 0 0
 indicator upper 255 255 1 0

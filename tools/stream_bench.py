@@ -133,6 +133,7 @@ def parse_capture(events: list[dict]) -> dict:
         "done": None,
         "songs": None,
         "armed_ms": None,
+        "armed": {},
         "load_phases": [],
         "logs": {},
     }
@@ -219,6 +220,11 @@ def parse_capture(events: list[dict]) -> dict:
             run["done"] = f["failures"]
         elif name == "STREAM-BENCH-ARMED":
             run["armed_ms"] = f["ms"]
+            run["armed"] = {
+                k: v
+                for k, v in f.items()
+                if k != "ms" and isinstance(v, int | float) and not isinstance(v, bool)
+            }
         elif name == "STREAM-BENCH-PHASE-START":
             pass  # A bound for tools/audio_timing.py's stats; it has no numbers.
         elif name and name.startswith("STREAM-BENCH-") and "phase" in f:

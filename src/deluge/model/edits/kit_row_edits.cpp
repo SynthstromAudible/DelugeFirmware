@@ -179,7 +179,7 @@ namespace {
 /// The heap a held row's notes and expression set hold: the notes, the set and its lanes' nodes.
 [[nodiscard]] std::size_t held_row_bytes(NoteRow& row) noexcept {
 	std::size_t bytes = sizeof(NoteRow) + row.notes().memory_bytes();
-	if (ExpressionParamSet* set = row.paramManager.getExpressionParamSet(); set != nullptr) {
+	if (ExpressionParamSet* set = row.params().getExpressionParamSet(); set != nullptr) {
 		bytes += sizeof(ExpressionParamSet) + kNumExpressionDimensions * sizeof(AutoParam);
 		if (const project::DocParamSet* store = set->domStore(); store != nullptr) {
 			for (const project::DocAutoParam& lane : store->params) {

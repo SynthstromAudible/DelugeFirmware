@@ -78,6 +78,7 @@
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_play_hold.h"
 #include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -137,6 +138,16 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
+/// @brief Tells @p row's player to pass over its note-ons before @p pos (0: none): a note recorded there sounded from
+///        its strike. The row's play state is the render's, so it is written with the render held; a claim unheld
+///        while the render plays the clip goes nowhere (players::ClipPlayer::claim()).
+void ignore_note_ons_before(InstrumentClip& clip, const NoteRow& row, uint32_t pos) {
+	const deluge::players::RowPlayHold held;
+	if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
+		player->set_ignore_note_ons_before(pos);
+	}
+}
+
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
 ///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
 ///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
@@ -144,9 +155,7 @@ void note_early_note(InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velo
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
-		if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
-			player->set_ignore_note_ons_before(1);
-		}
+		ignore_note_ons_before(clip, row, 1);
 	}
 	Note early;
 	early.pos = 0;
@@ -389,7 +398,7 @@ deleteClipAndGetOut:
 		for (int32_t i = 0; i < std::ssize(newClip->noteRows); i++) {
 			NoteRow& noteRow = newClip->noteRows[i];
 			if (noteRow.drum != nullptr && noteRow.drum->type == DrumType::SOUND) {
-				noteRow.paramManager.bindMainParamSetDomStores();
+				noteRow.params().bindMainParamSetDomStores();
 			}
 		}
 	}
@@ -615,11 +624,11 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 
 		// This function is "supposed" to call setPosForParamManagers() on this InstrumentClip, but instead, we'll do
 		// our own thing here, so we only have to iterate through NoteRows once.
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(posForParamManagers, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(posForParamManagers, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 	player_.seek_rows(
@@ -697,11 +706,11 @@ void InstrumentClip::setPosForParamManagers(ModelStackWithTimelineCounter* model
 	const bool published = seek_published_row_sets();
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(pos, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(pos, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 
@@ -722,11 +731,11 @@ void InstrumentClip::reGetParameterAutomation(ModelStackWithTimelineCounter* mod
 	const bool published = seek_published_row_sets();
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(actualPos, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(actualPos, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 }
@@ -886,9 +895,9 @@ void InstrumentClip::forEachRepeatedManager(
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
 		                   [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
 		                       NoteRow* otherNoteRow = otherRow->getNoteRow();
-		                       if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
-		                           && otherNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-			                       visit(row.paramManager, otherNoteRow->paramManager,
+		                       if (row.params().containsAnyParamCollectionsIncludingExpression()
+		                           && otherNoteRow->params().containsAnyParamCollectionsIncludingExpression()) {
+			                       visit(row.params(), otherNoteRow->params(),
 								         NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
 		                       }
 		                       return Error::NONE;
@@ -1078,7 +1087,7 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrumName(ModelStackWithTimel
 
 	for (i = 0; i < std::ssize(noteRows); i++) {
 		thisNoteRow = &noteRows[i];
-		if (thisNoteRow->drum && thisNoteRow->paramManager.containsAnyMainParamCollections()
+		if (thisNoteRow->drum && thisNoteRow->params().containsAnyMainParamCollections()
 		    && thisNoteRow->drum->type == DrumType::SOUND) {
 			SoundDrum* thisDrum = (SoundDrum*)thisNoteRow->drum;
 
@@ -1151,8 +1160,6 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 // Stops currently-playing notes by actually sending a note-off right now.
 // Check that we're allowed to make sound before you call this (nowhere does, is that bad?)
 void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange) {
-	// The rows' play state is the render's: a stop off it holds the render while it ends their notes
-	const AudioExcludedSection held;
 	player_.stop_rows(*modelStack, actuallySoundChange);
 }
 
@@ -1846,7 +1853,7 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
 			if (shouldRetainLinksToSounds) {
-				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->paramManager);
+				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->params());
 			}
 
 			// Or, the more normal thing...
@@ -1870,7 +1877,7 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 		NoteRow* noteRow = &noteRows[i];
 		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
 
-			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->paramManager);
+			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->params());
 
 			if (!success) {
 				if (ALPHA_OR_BETA_VERSION) {
@@ -2225,10 +2232,7 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, noteRowIndex), noteRow);
 
-	{
-		const AudioExcludedSection section; // the render may be playing the row's player: its stop writes it
-		player_.stop_row(*modelStackWithNoteRow, *noteRow);
-	}
+	player_.stop_row(*modelStackWithNoteRow, *noteRow);
 
 	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
@@ -2300,7 +2304,7 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 		return true;
 	}
 	ModelStackWithSoundFlags* modelStackWithSoundFlags =
-	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->paramManager)->addSoundFlags();
+	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->params())->addSoundFlags();
 	return noteRow->drum->allowNoteTails(
 	    modelStackWithSoundFlags); // Needs to survive a NULL noteRow, even if this generally wouldn't happen (it might
 		                           // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
@@ -2327,7 +2331,7 @@ void InstrumentClip::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Mode
 				if (thisNoteRow->drum == soundDrum) {
 
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStack->addNoteRow(i, thisNoteRow)->addOtherTwoThings(sound, &thisNoteRow->paramManager);
+					    modelStack->addNoteRow(i, thisNoteRow)->addOtherTwoThings(sound, &thisNoteRow->params());
 
 					sound->ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(modelStackWithThreeMainThings);
 				}
@@ -2446,11 +2450,11 @@ void InstrumentClip::shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* mode
 		deluge::playback::MoveSection section{"InstrumentClip::shiftOnlyOneNoteRowHorizontally"};
 		expectEvent();
 
-		if (noteRow->paramManager.mightContainAutomation()) {
+		if (noteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-			noteRow->paramManager.setPlayPos(getLivePos(), modelStackWithThreeMainThings,
-			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			noteRow->params().setPlayPos(getLivePos(), modelStackWithThreeMainThings,
+			                             modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 }
@@ -2632,13 +2636,8 @@ bool InstrumentClip::refusedForNotes(InstrumentClip* clip, Output* output) {
 }
 
 bool InstrumentClip::containsAnyNotes() {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		if (!thisNoteRow->hasNoNotes()) {
-			return true;
-		}
-	}
-	return false;
+	// On the render (a launch beginning a recording asks it there) the rows as it plays them, off it the model's
+	return player_.plays_any_notes();
 }
 
 int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
@@ -2749,7 +2748,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 	auto* const clip = static_cast<InstrumentClip*>(deluge::edits::clip_at(song, place));
 	if (error != Error::NONE || clip == nullptr) {
 		deluge::outcome::failed(error != Error::NONE ? error : Error::BUG, deluge::outcome::Where::OutputSwap);
-		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 		return nullptr;
 	}
 	modelStack->setTimelineCounter(clip); // the copy, when a kit swap made one
@@ -2766,9 +2765,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 	clip->outputChanged(modelStack, newInstrument);
 	song.ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E062", "H062");
 
-	// NOTIFY-DEFERRED: the working animation has no notice mapping yet, so it stays a direct
-	// display call.
-	deluge::base::notify::notice_clear_working();
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 
 	return newInstrument;
 }
@@ -2783,7 +2780,7 @@ void InstrumentClip::getSuggestedParamManager(Clip* newClip, ParamManagerForTime
 		for (int32_t i = 0; i < std::ssize(newInstrumentClip->noteRows); i++) {
 			NoteRow* noteRow = &newInstrumentClip->noteRows[i];
 			if (noteRow->drum && noteRow->drum->type == DrumType::SOUND && (SoundDrum*)noteRow->drum == sound) {
-				*suggestedParamManager = &noteRow->paramManager;
+				*suggestedParamManager = &noteRow->params();
 				break;
 			}
 		}
@@ -2801,7 +2798,7 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 			if (selectedDrum->type == DrumType::SOUND) {
 				NoteRow* noteRow = getNoteRowForDrum(selectedDrum);
 				if (noteRow != nullptr) {
-					currentParamManager = &noteRow->paramManager;
+					currentParamManager = &noteRow->params();
 				}
 			}
 		}
@@ -2835,10 +2832,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
-		deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
-		if (player != nullptr) {
-			player->set_ignore_note_ons_before(0); // all notes should be recorded
-		}
+		ignore_note_ons_before(*this, row, 0); // all notes should be recorded
 		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
 		row.mark_lengthen_at_finish(held);
 		if (held && std::ssize(row.heard_notes()) == 1 && row.heard_notes()[0].pos < length) {
@@ -2846,7 +2840,8 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
-				if (player != nullptr) {
+				const deluge::players::RowPlayHold hold; // the row's play state is the render's
+				if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row)) {
 					player->set_sounding(true);
 				}
 			}
@@ -3058,11 +3053,8 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	int32_t effectiveLength = modelStack->getLoopLength();
 
-	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, *noteRow);
 	if (forcePos0) {
-		if (player != nullptr) {
-			player->set_ignore_note_ons_before(1);
-		}
+		ignore_note_ons_before(*this, *noteRow, 1);
 	}
 	else {
 		uint32_t unquantizedPos = modelStack->getLivePos();
@@ -3184,9 +3176,7 @@ doNormal: // Wrap it back to the start.
 
 		// If we quantized later, make sure that that note doesn't get played really soon when the play-pos reaches it
 		if (quantizedLater || playbackHandler.ticksLeftInCountIn) {
-			if (player != nullptr) {
-				player->set_ignore_note_ons_before(static_cast<uint32_t>(quantizedPos + 1));
-			}
+			ignore_note_ons_before(*this, *noteRow, static_cast<uint32_t>(quantizedPos + 1));
 			expectEvent();
 		}
 	}
@@ -3205,7 +3195,7 @@ doNormal: // Wrap it back to the start.
 
 	// If we've been supplied MPE values, we definitely want to record these.
 	if (mpeValuesOrNull) {
-		noteRow->paramManager.ensureExpressionParamSetExists(); // If that fails, we'll return below.
+		noteRow->params().ensureExpressionParamSetExists(); // If that fails, we'll return below.
 	}
 
 	// Or if we haven't been supplied MPE values, just check if this NoteRow already has MPE data, and only
@@ -3214,7 +3204,7 @@ doNormal: // Wrap it back to the start.
 		mpeValuesOrNull = zeroMPEValues;
 	}
 
-	ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* mpeParamsSummary = noteRow->params().getExpressionParamSetSummary();
 	ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
 	if (!mpeParams) {
 		return;
@@ -3295,19 +3285,15 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	NoteRow& row = *modelStack->getNoteRow();
 	const uint32_t off = getLivePos();
-	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
-	// Just about to pass the recorded note itself, or nothing to end: not ended here
-	if ((player != nullptr && off < player->ignore_note_ons_before()) || row.notes().empty()) {
+	// Just about to pass the recorded note itself, or nothing to end: not ended here. Read and cleared under separate
+	// holds: the render only ever clears it, to the same 0
+	if (off < deluge::players::row_ignore_note_ons_before(*this, row) || row.notes().empty()) {
 		return;
 	}
-	{
-		if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
-			deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
-		}
-		if (player != nullptr) {
-			player->set_ignore_note_ons_before(0);
-		}
+	if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
+		deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
 	}
+	ignore_note_ons_before(*this, row, 0);
 	expectEvent();
 }
 
@@ -3349,7 +3335,7 @@ int32_t InstrumentClip::getMaxLength() {
 bool InstrumentClip::hasAnyPitchExpressionAutomationOnNoteRows() {
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		ExpressionParamSet* expressionParams = thisNoteRow->paramManager.getExpressionParamSet();
+		ExpressionParamSet* expressionParams = thisNoteRow->params().getExpressionParamSet();
 		if (expressionParams && expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 			return true;
 		}

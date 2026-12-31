@@ -5,6 +5,7 @@
 ///        the view takes no press, as `main`'s allowed modes leave the transition's out.
 
 #include "support/automation_fakes.h"
+#include "support/note_edit_fakes.h"
 #include "support/transitioning_session.h"
 
 #include "project/clip_address.h"
@@ -24,6 +25,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <format>
+#include <initializer_list>
+#include <string>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -75,6 +80,20 @@ struct RecordingAudioClip {
 		}
 		return n;
 	}
+	/// @brief Push (@p on) or let go of gold knob @p which with @p held down and @p shift.
+	/// @return Whether the view took it from the knobs.
+	bool gold_push(uint8_t which, bool on, std::initializer_list<ButtonId> held, bool shift = false) {
+		deluge::ui::shell::ButtonSet buttons;
+		for (const ButtonId b : held) {
+			buttons.set(b, true);
+		}
+		return scene
+		    .handle(UiEvent{.kind = UiEvent::Kind::EncoderButton,
+		                    .on = on,
+		                    .button = which == 0 ? ButtonId::ModEnc0 : ButtonId::ModEnc1},
+		            UiContext{buttons, {}, shift, false, 0, deluge::ui::shell::deluge_profile()})
+		    .handled;
+	}
 	/// @brief Press (@p on) or release the horizontal encoder's button.
 	void x_button(bool on) {
 		(void)scene.handle(UiEvent{.kind = UiEvent::Kind::Button, .on = on, .button = ButtonId::XEnc},
@@ -95,6 +114,20 @@ describe automation_on_fakes_group("scenes/automation an audio clip's view on th
 		r.x_button(false);
 		(void)r.scene.present_ticks();
 		expect(r.navigation_writes()).to_equal(size_t{1});
+	});
+
+	it("copies a gold knob's automation over the shown window on LEARN's push off the param editor, SHIFT pasting", _ {
+		RecordingAudioClip r;
+		deluge::ui::scenes::spec::RecordingNoteClipboard clipboard;
+		r.ports.note_clipboard = &clipboard;
+		expect(r.gold_push(1, true, {ButtonId::Learn})).to_be_true();
+		expect(r.gold_push(0, true, {ButtonId::Learn, ButtonId::Shift}, true)).to_be_true();
+		// The release, and a push without LEARN, are the knobs'.
+		expect(r.gold_push(0, false, {ButtonId::Learn})).to_be_false();
+		expect(r.gold_push(1, true, {})).to_be_false();
+		expect(clipboard.calls)
+		    .to_equal(std::vector<std::string>{std::format("copy_automation {}[0,{}) knob 1", kClipId, 16 * kZoom),
+		                                       std::format("paste_automation {}[0,{}) knob 0", kClipId, 16 * kZoom)});
 	});
 
 	it("takes no press while a clip transition plays", _ {

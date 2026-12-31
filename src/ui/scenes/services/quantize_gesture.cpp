@@ -1,6 +1,7 @@
 #include "ui/scenes/services/quantize_gesture.h"
 
 #include "base/notify/notice_queue.h"
+#include "base/notify/popup_type.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -18,8 +19,7 @@ namespace deluge::ui::scenes::services {
 
 namespace {
 
-/// Legacy's `PopupType::QUANTIZE` (`shell/notices.h` numbers them).
-constexpr uint8_t kPopupTypeQuantize = 8;
+constexpr uint8_t kPopupTypeQuantize = std::to_underlying(base::notify::PopupType::Quantize);
 
 std::string_view text(l10n::TextId id) {
 	return text_lookup(std::to_underlying(id));

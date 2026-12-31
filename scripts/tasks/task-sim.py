@@ -102,17 +102,21 @@ def build(root: Path) -> int:
     try:
         # cargo does not see C++ changes: touching the build script makes it archive the freshly built objects again.
         (root / RUST_BSP_DIR / "build" / "main.rs").touch()
+        # Its build script archives the host app's objects: held shared, so no build of the tree rewrites them under it.
         return subprocess.run(
-            [
-                "cargo",
-                "build",
-                "-p",
-                "deluge_platform_device",
-                "--release",
-                "--features",
-                "sim",
-                *config,
-            ],
+            test_builds.tree_hold(
+                root / test_builds.HOST_APP_TREE,
+                [
+                    "cargo",
+                    "build",
+                    "-p",
+                    "deluge_platform_device",
+                    "--release",
+                    "--features",
+                    "sim",
+                    *config,
+                ],
+            ),
             cwd=root,
             env=dict(
                 os.environ,

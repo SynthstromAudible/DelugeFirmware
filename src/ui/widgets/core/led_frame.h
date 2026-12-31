@@ -10,19 +10,19 @@ enum class LedId : uint8_t;
 ///
 /// `Lower` is 0 and `Upper` is 1, deliberately: these values ARE the `which` index the board's
 /// `set_indicator` takes, and the board passes it straight through to
-/// `deluge_control_set_indicator` (`ui/shell/board_surfaces.cpp`). On the wire that index is legacy's
-/// `whichKnob`, which is the *mod encoder* number -- main's `View::setKnobIndicatorLevel(whichModEncoder)`
-/// (`origin/main:src/deluge/gui/views/view.cpp`) -> `indicator_leds::setKnobIndicatorLevel` ->
-/// `deluge_control_set_indicator(whichKnob, …)` (`src/deluge/hid/led/indicator_leds.cpp`) --
-/// and mod encoder 0 is `mod0`, the LOWER gold encoder (`src/deluge/hid/encoders.h`'s `mod0`/`mod1`).
+/// `deluge_control_set_indicator` (`ui/shell/board_surfaces.cpp`). On the wire that index is the *mod encoder*
+/// number, as main's `View::setKnobIndicatorLevel(whichModEncoder)` (`origin/main:src/deluge/gui/views/view.cpp`)
+/// passes it down, and mod encoder 0 is the LOWER gold encoder (`origin/main:src/deluge/hid/encoders.h`'s
+/// `mod0`/`mod1`).
 /// Numbering these the other way round would make the pass-through silently swap the two knobs.
 enum class IndicatorId : uint8_t { Lower, Upper };
-/// @brief The two blink rates every blinking LED shares a phase with, as `indicator_leds::blinkLed`'s
-///        `blinkingType` 0 and 1.
+/// @brief The two blink rates every blinking LED shares a phase with, as
+///        `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`)'s `blinkingType` 0 and 1.
 enum class BlinkRate : uint8_t { Normal, Fast };
 
-/// @brief Where one rate's shared blink last (re)started: `indicator_leds::blinkLed`'s
-///        `ledBlinkState[blinkingType]` and its timer.
+/// @brief Where one rate's shared blink last (re)started:
+///        `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`)'s
+/// `ledBlinkState[blinkingType]` and its timer.
 struct BlinkPhase {
 	/// The restart, on the shell's clock.
 	uint32_t origin_ms = 0;
@@ -40,8 +40,8 @@ struct LedState {
 	/// A blink's start, on the shell's clock; read only when `first_ms` is set.
 	uint32_t origin_ms = 0;
 	/// When set, a blink lit from `origin_ms` for this long and then toggling every `period_ms`, as
-	/// `indicator_leds::blinkLed` runs one (`kInitialFlashTime`, then `kFlashTime`). Zero: the phase is the absolute
-	/// clock's.
+	/// `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) runs one (`kInitialFlashTime`,
+	/// then `kFlashTime`). Zero: the phase is the absolute clock's.
 	uint16_t first_ms = 0;
 	/// For `Kind::Shared`: whose phase.
 	BlinkRate rate = BlinkRate::Normal;
@@ -109,7 +109,9 @@ public:
 	/// @brief The tick's clock.
 	/// @return What `begin` was given.
 	uint32_t now_ms() const { return now_ms_; }
-	/// @brief Restart @p rate's shared phase, as `indicator_leds::blinkLed` does wherever it is called.
+	/// @brief Restart @p rate's shared phase, as
+	///        `indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) does wherever it is
+	/// called.
 	/// @param rate         The phase to restart.
 	/// @param initially_on Whether the blink starts lit (`blinkLed`'s `initialState`).
 	/// @param at_ms        When the restart was asked for, on the shell's clock, if before this tick (a `blinkLed`

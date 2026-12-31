@@ -48,9 +48,10 @@ inline constexpr uint32_t kMinDisplayOwnershipMs = 1000; // kSampleRate -> 1s
 inline constexpr uint32_t kDisplayTimeoutMs = 250;       // kSampleRate / 4
 inline constexpr uint32_t kMinUpdateIntervalMs = 45;     // kSampleRate / 22, ~45ms
 
-/// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` -- `View::displayModEncoderValuePopup`'s
-/// refresh-only arm (`origin/main:src/deluge/gui/views/view.cpp`) and `OLED::displayNotification`'s own arm
-/// (`oled.cpp`, reached whenever this scene's arbitration actually commits a redraw).
+/// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (`origin/main:src/deluge/gui/ui_timer_manager.h`) --
+/// `View::displayModEncoderValuePopup`'s refresh-only arm (`origin/main:src/deluge/gui/views/view.cpp`) and
+/// `OLED::displayNotification`'s own arm (`origin/main:src/deluge/hid/display/oled.cpp`, reached whenever this scene's
+/// arbitration actually commits a redraw).
 inline constexpr uint32_t kPopupLifetimeMs = 2000;
 
 /// @brief A bounded, no-allocation append target -- `etl::string<40>`'s append-and-truncate
@@ -273,7 +274,7 @@ bool ParamPopupScene::attempt_display(const PluginParam& param, int32_t knob_pos
 	const int32_t display_value = format_value(param, knob_pos, context, value);
 
 	// `displayModEncoderValuePopup`'s arbitration half (`origin/main:src/deluge/gui/views/view.cpp`), against this
-	// scene's own `remaining_ms_ > 0` standing in for `display->hasPopupOfType(PopupType::NOTIFICATION)`.
+	// scene's own `remaining_ms_ > 0` standing in for `display->hasPopupOfType(PopupType::Notification)`.
 	const bool notification_active = remaining_ms_ > 0;
 
 	bool has_param_info_changed = true;

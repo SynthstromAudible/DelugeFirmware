@@ -21,7 +21,7 @@
 #include "storage/load/song_actions.h"
 #include "base/notify/outcome.h"
 #include "memory/heaps.h"
-#include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -77,7 +77,7 @@ void clearSong() {
 	    && (playbackHandler.isInternalClockActive() || currentPlaybackMode == &arrangement)) {
 		playbackHandler.endPlayback();
 	}
-	actionLogger.deleteAllLogs();
+	deluge::model::history().clear();
 	playbackHandler.dropHeldNextSong();
 	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ReleaseUis);
 	if (!playbackHandler.isEitherClockActive()) {

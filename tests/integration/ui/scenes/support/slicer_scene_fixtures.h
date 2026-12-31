@@ -9,10 +9,10 @@
 /// The sample never touches the card: its peak index is seeded (`peak_seed.h`), so every column on block boundaries is
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
-#include "gui/ui/shell_host/host_ports.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "peak_seed.h"
+#include "ports/host_ports.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
@@ -23,8 +23,8 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/buttons.h"
-#include "hid/matrix/matrix_driver.h"
+#include "app/app.h"
+#include "app/composition.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "storage/cluster/cluster.h"
@@ -112,14 +112,13 @@ struct Rig {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
-		Buttons::clearShiftSticky();
+		deluge::app::application().shell().lowering().clear_shift_sticky();
 		// The scene is a process singleton and `FakeOps` is an example-scoped local, so leaving it
 		// wired would hand the next example a dangling boundary. Unwired is also the state
 		// `SliceOps`'s docstring calls the honest default.
 		slicer_scene().set_ops(nullptr);
 		slicer_scene().set_ports(nullptr);
 		held.reset();
-		std::memset(matrixDriver.padStates, 0, sizeof(matrixDriver.padStates));
 	}
 
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())
@@ -127,7 +126,7 @@ struct Rig {
 		// The app's boot wires the host's ops; an example starts unwired and installs its own.
 		slicer_scene().set_ops(nullptr);
 		// The app's ports, as its boot installs them; an example that needs a fake copies them and replaces one.
-		slicer_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		slicer_scene().set_ports(&deluge::ports::host_ports());
 	}
 
 	/// @brief Put the fixture's sample in the preview drum and open the slicer's host on it, as the browser's SLICE

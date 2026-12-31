@@ -2,8 +2,8 @@
 
 /// @file
 /// @brief A MIDI or gate drum named by an audition or the drum creator lights its LED for one fast flash, then gives
-///        it back: `indicator_leds::blinkLed(led, 1, 1)`, whose one blink is lit for `kFastFlashTime` and then returns
-///        the LED to its state from before.
+///        it back: `indicator_leds::blinkLed(led, 1, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), whose one
+///        blink is lit for `kFastFlashTime` and then returns the LED to its state from before.
 
 #include "project/drum_type.h"
 #include "ui/shell/profile.h"

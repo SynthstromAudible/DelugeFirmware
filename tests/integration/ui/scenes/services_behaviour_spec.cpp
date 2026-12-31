@@ -133,12 +133,6 @@ struct LaunchRig {
 	}
 };
 
-/// A change hook's record of what the arming view did.
-std::vector<bool>& hook_log() {
-	static std::vector<bool> log;
-	return log;
-}
-
 } // namespace
 
 // clang-format off
@@ -259,16 +253,18 @@ describe services_behaviour("the scenes' shared services", $ {
 			expect(a.tick(5000, true)).to_be_false();
 		});
 
-		it("tells its hook each time the view opens and each time it ends, and ends on reset", _ {
-			hook_log().clear();
+		it("opens, ends, opens again and ends on reset", _ {
 			RecordArming a;
-			a.set_change_hook([](bool arming) { hook_log().push_back(arming); });
+			std::vector<bool> seen;
 			a.open(100);
+			seen.push_back(a.open_now());
 			a.end();
+			seen.push_back(a.open_now());
 			a.open(200);
+			seen.push_back(a.open_now());
 			a.reset();
-			expect(hook_log()).to_equal(std::vector<bool>{true, false, true, false});
-			expect(a.open_now()).to_be_false();
+			seen.push_back(a.open_now());
+			expect(seen).to_equal(std::vector<bool>{true, false, true, false});
 		});
 	});
 

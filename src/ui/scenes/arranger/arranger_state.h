@@ -5,14 +5,15 @@
 ///        pad holds, and what the next new instance takes its clip from.
 
 #include "project/topology/ids.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/scene.h"
 
 import std.compat;
 
 namespace deluge::ui::scenes::arranger {
 
-inline constexpr shell::SceneKind kArrangerSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 17);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kArrangerSceneKind = deluge::ui::scenes::root_kind::kArranger;
 
 /// @brief The section an arrangement-only clip is in, as an instance's facts give it: no section's clip.
 inline constexpr uint8_t kNoSection = 255;

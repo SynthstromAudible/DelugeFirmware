@@ -83,8 +83,6 @@ public:
 	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::Main; }
 	deluge::ui::shell::GridPadClaim grid_pad_claim() const override { return deluge::ui::shell::GridPadClaim::All; }
 	bool occludes_grid() const override { return false; }
-	/// `LoadPatternUI` is a plain `UI`: the playhead stops under the browser.
-	bool stops_root_animation() const override { return true; }
 	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
 	/// it did while main's listing blocked.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }

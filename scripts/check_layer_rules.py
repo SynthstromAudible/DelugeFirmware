@@ -47,7 +47,7 @@ NON_UI = (
 
 # The `scenes-no-root-ui` row's alternatives, named rather than inlined so `--audit-symbols` can
 # check that each one is a symbol the source actually has. Every entry below was taken from an
-# `extern <T> <name>;` declaration in `src/deluge/gui/views/*.h` or `src/deluge/gui/ui/**/*.h`
+# `extern <T> <name>;` declaration in `origin/main:src/deluge/gui/views/*.h` or `origin/main:src/deluge/gui/ui/**/*.h`
 # whose type is a `UI` subclass -- i.e. from the declarations,
 # not from memory.
 #
@@ -70,9 +70,7 @@ ROOT_UI_GLOBALS = (
 # Why this needs a row of its own, and why it is the only arm of `dispatchShellActions` that does.
 # Every other verb's legacy target is already unreachable from `src/ui/scenes`: `performanceView`,
 # and `audioClipView` are `ROOT_UI_GLOBALS`
-# above, and `Screensaver::settingsChanged` lives in `hid/display/screensaver.h`, which
-# `scenes-includes-gui` and `scenes-includes-outside` BOTH refuse (probed: adding that include to
-# `menu/nodes/settings.cpp` raises two regressions). `stemExport` is the exception --
+# above, and the screensaver's settings go through the device port's rows. `stemExport` is the exception --
 # `processing/**` is on `scenes-includes-outside`' allow-list on purpose, so
 # `MenuAction::StartStemExport` is the one verb whose target the scenes layer could reach through an
 # allowed include. The export's seven options are DEVICE rows the host stores on `stemExport`, so the
@@ -102,21 +100,17 @@ STEM_EXPORT_PROCESS_CALLS = (
 # `ui/widgets/grid/`. It is a SYMBOL row for the same reason `scenes-no-root-ui` is: the way a regression
 # would be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
 LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
-# The legacy HID OUTPUT DRIVERS the `scenes-no-legacy-hid-drivers` row forbids -- the five
-# spellings by which legacy code lights an LED, arms a UI timer, or asks for a redraw. Named
-# here, like `ROOT_UI_GLOBALS`, so `--audit-symbols` can check each is a real symbol.
+# The legacy redraw requests the `scenes-no-legacy-hid-drivers` row forbids -- the two spellings by which legacy
+# code asks for a redraw. Named here, like `ROOT_UI_GLOBALS`, so `--audit-symbols` can check each is a real symbol.
+# The LED and UI timer drivers this row also named are deleted, so nothing can call them.
 #
 # This is `model-calls-ui`'s alternative list minus everything another row already holds the
 # scenes layer to: `display->` is `scenes-no-display`, and `getRootUI(`/`getCurrentUI(`/
-# `openUI(`/`changeRootUI(` are `scenes-no-root-ui`'s `UI_STACK_CALLS`. What was left over was
-# what this row covers for the scenes layer, and it matters because the three services here are the port of main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which is main's
-# caller of all five -- `indicator_leds::setLedState`/`blinkLed`/`setKnobIndicatorLevel`/
-# `indicateAlertOnLed` for the transport and gold-knob LEDs, `uiTimerManager.setTimer` for the
-# MIDI-learn flash and the two 25 ms automation timers, `uiNeedsRendering`/`renderUIsForOled`
-# for every repaint. The port declares LEDs through `shell::Leds`, files `Action::Kind::Repaint`
-# and returns a deadline from `Service::next_timer()`; reaching for these instead is the exact
-# regression this row exists to catch, and it is spelled as a bare call because
-# `scenes-includes-gui` already forbids the header.
+# `openUI(`/`changeRootUI(` are `scenes-no-root-ui`'s `UI_STACK_CALLS`. The three services here are the port of
+# main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which asks for every repaint with
+# `uiNeedsRendering`/`renderUIsForOled`. The port files `Action::Kind::Repaint` instead; reaching for these is the
+# exact regression this row exists to catch, and it is spelled as a bare call because `scenes-includes-gui` already
+# forbids the header.
 #
 # `currentUIMode` and `isUIModeActive(` are deliberately NOT here, and the reason is measured
 # rather than assumed: `is_comment_line` does not strip a TRAILING comment, so the three
@@ -127,17 +121,11 @@ LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 LEGACY_HID_DRIVERS = (
     "uiNeedsRendering",
     "renderUIsForOled",
-    "indicator_leds",
-    "PadLEDs",
-    "uiTimerManager",
 )
 # ...and the matching regex, which is not mechanically derivable from the names above because
 # each is spelled with a different suffix (a call, a namespace qualifier, a member access).
-LEGACY_HID_DRIVER_RE = (
-    r"\b(uiNeedsRendering\(|renderUIsForOled\(|indicator_leds::|"
-    r"PadLEDs::|uiTimerManager\.)"
-)
-# The UI-stack entry points (declared in `gui/ui/ui.h`), matched with a following `(`.
+LEGACY_HID_DRIVER_RE = r"\b(uiNeedsRendering\(|renderUIsForOled\()"
+# The UI-stack entry points (declared in `origin/main:src/deluge/gui/ui/ui.h`), matched with a following `(`.
 UI_STACK_CALLS = (
     "openUI",
     "closeUI",
@@ -151,51 +139,35 @@ UI_STACK_CALLS = (
 # `legacy-names-port` rows' exclusion list, one entry per argued seam. Everything else under
 # `src/deluge/**` is held to zero.
 #
-# Why the list is spelled out file by file rather than as `gui/ui/shell_*`: a glob would silently
-# exempt the next `shell_`-prefixed file somebody drops into `gui/ui/`, and the whole value of
+# Why the list is spelled out file by file rather than as `ports/shell_*`: a glob would silently
+# exempt the next `shell_`-prefixed file somebody drops into `ports/`, and the whole value of
 # these two rows is that adding a legacy->port edge is a decision somebody has to write down here.
 #
 # * `src/deluge/deluge.cpp` -- the three boot calls: `scenes::assigned_node_ids()` and the service
 #   install. `src/ui/scenes/registry.h`'s own note is the boot author's copy of this.
-# * `gui/ui/shell_host_ui.{h,cpp}` -- the guest itself, `ShellHostUI : UI`.
-# * `gui/ui/shell_guest_surfaces.{h,cpp}` -- `GuestSurfaceSet`, the `SurfaceSet` that copies into
-#   legacy's `OLED::main` and `PadLEDs::image`.
-# * `gui/ui/shell_guest_services.cpp` -- where the three `scenes::services::` singletons are built
+# * `ports/shell_guest_services.cpp` -- where the three `scenes::services::` singletons are built
 #   and handed to `Shell::set_services`. Its HEADER is deliberately NOT excluded: it
 #   names none of this, and leaving it in scope is what keeps that true.
-# * `gui/ui/shell_action_dispatch.cpp` -- `dispatchShellActions`, the poll of
-#   `MenuScene::take_action()` that `ShellHostUI::timerCallback` runs once per tick. Its
+# * `ports/shell_action_dispatch.cpp` -- `dispatchShellActions`, the poll of
+#   `MenuScene::take_action()` that the guest's tick (`app/guest.cpp`) runs once per tick. Its
 #   HEADER is deliberately NOT excluded, on `shell_guest_services.h`'s terms: it declares one
 #   no-arguments free function and names no port type, and leaving it in scope is what keeps that
 #   true.
-# * `gui/ui/menu_entry.cpp` -- `openMenu`, the one door the fourteen entry points use.
-#   Its DECLARATION (`util/menu_entry.h`) is likewise not excluded, and must stay includable
-#   from `model/clip/instrument_clip_minder.cpp`, which is why it names no port type.
+# * `ports/menu_entry.cpp` -- `openMenu`, the one door the fourteen entry points use.
+#   Its DECLARATION (`util/menu_entry.h`) is likewise not excluded, and names no port type, so
+#   any port may include it.
 LEGACY_PORT_SEAMS = (
     "src/deluge/deluge.cpp",
-    "src/deluge/gui/ui/shell_host_ui.h",
-    "src/deluge/gui/ui/shell_host_ui.cpp",
-    "src/deluge/gui/ui/shell_runtime.h",
-    "src/deluge/gui/ui/shell_runtime.cpp",
-    "src/deluge/gui/ui/shell_root_view.h",
-    "src/deluge/gui/ui/shell_guest_surfaces.h",
-    "src/deluge/gui/ui/shell_guest_surfaces.cpp",
-    "src/deluge/gui/ui/shell_guest_services.cpp",
-    "src/deluge/gui/ui/shell_action_dispatch.cpp",
-    # The noun half of the same seam. It names
-    # `deluge::ui::scenes::browser::browser_scene()` for exactly the reason the row above does -- the
-    # scene hands a chosen file it may not load to its host, and this is the side of the wall that gets
-    # to name `AudioEngine`, `PadLEDs` and `instrumentClipView`. Its HEADER
-    # (`browser_host.h`) is deliberately NOT listed: it names no `ui/scenes/` type, taking
-    # `std::string_view` where the choice's path would go, so the seam is one translation unit wide.
-    "src/deluge/gui/ui/browser_host.cpp",
+    "src/deluge/ports/shell_guest_services.cpp",
+    # The guest's forwards take the shell's input as it is: a button by its `ButtonId`.
+    "src/deluge/ports/shell_guest_services.h",
+    "src/deluge/ports/shell_automation_glue.h",
+    "src/deluge/ports/shell_action_dispatch.cpp",
     # The pad half of the same seam. It names `keyboardScreen`,
-    # `instrumentClipView` and `performanceView` -- the legacy views the pad grid forwards to --
-    # for the same reason the row above names
-    # `AudioEngine`/`PadLEDs`/`instrumentClipView`: this is the side of the
-    # wall that gets to name them. Its HEADER (`shell_pad_forward.h`) is deliberately NOT listed: it
+    # `instrumentClipView` and `performanceView` -- the legacy views the pad grid forwards to: this is the side of
+    # the wall that gets to name them. Its HEADER (`shell_pad_forward.h`) is deliberately NOT listed: it
     # names no `ui/scenes/` or `ui/shell/` type, taking plain `int32_t` coordinates, so this seam is one
-    # translation unit wide -- exactly the line `browser_host.h` draws above.
+    # translation unit wide.
     #
     # The sixth arm, `automationView`, is the one arm that cannot be a bare
     # forward: whether the menu is editing an automation-view param is state no legacy object
@@ -203,68 +175,43 @@ LEGACY_PORT_SEAMS = (
     # This `.cpp` also names `deluge::ui::scenes::menu_scene()`
     # (`ui/scenes/registry.h`) and reads a focused node's `deluge::ui::scenes::menu::ParamRef`
     # (`ui/scenes/menu/node.h`) -- both `ui/scenes/` names, both covered by this same entry.
-    "src/deluge/gui/ui/shell_pad_forward.cpp",
+    "src/deluge/ports/shell_pad_forward.cpp",
     # The automation view's half of the menu's seam: the poll of `MenuScene::take_transition()` that
-    # `ShellHostUI::timerCallback` runs once per tick, and what legacy's sound editor does to `automationView` for each
+    # the guest's tick (`app/guest.cpp`) runs once per tick, and what legacy's sound editor does to `automationView` for each
     # change of the menu's param (`ui/scenes/menu/transition.h`). It names `deluge::ui::scenes::menu_scene()` and the
     # menu's `AutomationParam` and `MenuTransition` because it reads them, and `automationView` because this is the
     # side of the wall that may. Its HEADER (`shell_automation_glue.h`) is deliberately NOT listed: it declares free
     # functions over legacy types and integers and names no port type.
-    "src/deluge/gui/ui/shell_automation_glue.cpp",
+    "src/deluge/ports/shell_automation_glue.cpp",
     # The slicer scene's host: performs `SlicerScene`'s `SliceOps` with `SliceCore`. Its HEADER (`shell_slice_ops.h`)
     # names no port type, so it is not listed.
-    "src/deluge/gui/ui/shell_slice_ops.cpp",
+    "src/deluge/ports/shell_slice_ops.cpp",
     # And the menu's: what a menu opens over (the clip, its track and kind, the kit row selected, affect-entire), from
     # the clip a legacy view has open, until the views keep it.
-    "src/deluge/gui/ui/menu_view_of.h",
-    "src/deluge/gui/ui/menu_view_of.cpp",
-    "src/deluge/gui/ui/menu_entry.cpp",
-    # The note modes' routing through the guest. It names
-    # `deluge::ui::scenes::menu_scene()` (`ui/scenes/registry.h`) and reads its `menu_context().root`
-    # (`ui/scenes/menu/menu_scene.h`), and walks `shellHostUI`'s `deluge::ui::shell::SceneStack` for the
-    # menu's identity -- whether the note editor or a note-row editor is open.
-    # And it names `instrumentClipView`, whose note handlers the buttons, the two
-    # encoder hooks and the exit forward to. That is the same pair of names
-    # `shell_pad_forward.cpp` above is listed for, and the same side of the wall.
-    #
-    # What it names on each side. Legacy side:
-    # `closePortedMenu()` (`gui/ui/shell_action_dispatch.h`) and `runtimeFeatureSettings` (the toggle's `HorizontalMenus`
-    # read). Port side: the `deluge::ui::scenes::menu::nodes::*` note and row nodes plus
-    # `sequence_direction` (`ui/scenes/menu/nodes/note.h`), and `MenuScene::focused`, `read_value_again`,
-    # `go_up_one_level` and `enter_submenu` -- the ports of the note-mode handlers' own
-    # `readValueAgain` / `goUpOneLevel` / `toggleNoteEditorParamMenu` calls. Its HEADER
-    # (`shell_note_mode.h`) is deliberately NOT listed: it names no `ui/scenes/` or `ui/shell/` type --
-    # `NoteModeKind` is its own enum, and every call takes `hid::Button`, integers and bools -- so
-    # `shell_host_ui.cpp` and the host spec suite's fake reach it without the `deluge_ui_scenes`
-    # closure, and this seam too is one translation unit wide.
-    "src/deluge/gui/ui/shell_note_mode.cpp",
+    "src/deluge/ports/menu_view_of.h",
+    "src/deluge/ports/menu_view_of.cpp",
+    "src/deluge/ports/menu_entry.cpp",
     # The root views' gold knobs: the root's `KnobPresentation` over the legacy display, `indicator_leds` and `view`,
     # and the three `UI` hooks' forward into the shell's `ModKnobs`. It names the knobs and their port because it
     # implements the port on this side of the wall. Its HEADER (`root_knobs.h`) is deliberately NOT listed: it names no
-    # port type, so `ui.cpp` and the views reach it as they reach any legacy function.
-    "src/deluge/gui/ui/root_knobs.cpp",
+    # port type, so the app and the views reach it as they reach any legacy function.
+    "src/deluge/ports/root_knobs.cpp",
     # The one declaration of the shared `ModKnobs` (`sharedModKnobs()`), defined in `shell_guest_services.cpp`. Its
     # own header because it names the port's type, which `shell_guest_services.h` must not.
-    "src/deluge/gui/ui/shell_guest_knobs.h",
+    "src/deluge/ports/shell_guest_knobs.h",
     # The one declaration of the shared `NoteEditSession` (`shared_note_edit_session()`), defined in
     # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
-    "src/deluge/gui/ui/shell_guest_note_session.h",
+    "src/deluge/ports/shell_guest_note_session.h",
     # The one declaration of the shared `Follow` (`shared_arrangement_follow()`), defined in `shell_guest_services.cpp`,
     # on `shell_guest_knobs.h`'s terms. It includes the service's header whole: the arranger's root, the LED driver
     # and the shell host read and write the follow itself, and a pure value with no seam of its own needs none.
-    "src/deluge/gui/ui/shell_guest_follow.h",
-    # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`
-    # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
-    # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
-    # and `Axis` are its own, held equal to the session's by `static_assert`s here -- so the legacy views include it
-    # without an exclusion, and this seam too is one translation unit wide.
-    "src/deluge/gui/ui/note_edit_seam.cpp",
+    "src/deluge/ports/shell_guest_follow.h",
     # The ports' host half: one file per port the scenes read or write through (`ui/scenes/bind/ports/`), and the one
     # `host_ports()` built from them. They name the port types because they ARE their implementations on this side of
     # the wall, and the legacy runtime objects the ports answer from (the audio engine, the card's loads, the UI
     # modes) because this is the only side that may. The whole directory is the seam, so a port's host file needs no
     # entry of its own.
-    "src/deluge/gui/ui/shell_host/*",
+    "src/deluge/ports/*",
 )
 
 # A param named by the runtime's numbering: a collection kind, a runtime enum value, a runtime index, or the
@@ -321,7 +268,7 @@ ENGINES = "src/deluge/{storage/load,storage/save,storage/browse,model/session}/*
 
 ENGINE_UI_RE = (
     r"\b(uiNeedsRendering\(|renderUIsForOled\(|renderingNeededRegardlessOfUI\(|display->|currentUIMode|"
-    r"isUIModeActive\(|enterUIMode\(|exitUIMode\(|indicator_leds::|PadLEDs::|uiTimerManager\.|nullifyUIs\(|"
+    r"isUIModeActive\(|enterUIMode\(|exitUIMode\(|indicator_leds::|PadLEDs::|uiTimerManager\.|deluge::app::take_down_uis\(|"
     r"uiStackEmpty\(|setUIForLoadedSong\(|setUIForNewSong\(|setupBlankSong\(|rootUIIsClipMinderScreen\(|"
     r"toClipMinder\(|" + "|".join(rf"{name}\(" for name in UI_STACK_CALLS) + r")"
 )
@@ -332,20 +279,26 @@ NOTICE_RAISE_RE = r"\bnotify::notice(?:_\w+)?\("
 # step A deletes (its root views, guest opens, composition root, the engine host), named file by file so that a new
 # file is counted; a file leaves the list when step A deletes it.
 SHELL_HOST_GLUE = (
-    "src/deluge/gui/ui/shell_host/engine_host.cpp",
-    "src/deluge/gui/ui/shell_host/engine_host.h",
-    "src/deluge/gui/ui/shell_host/guest_scenes.cpp",
-    "src/deluge/gui/ui/shell_host/host_ports.h",
+    # The automation view's steps on the host's state: its focus's LEDs, as the view's own.
+    "src/deluge/ports/automation_root.cpp",
+    "src/deluge/ports/engine_host.cpp",
+    "src/deluge/ports/engine_host.h",
+    "src/deluge/ports/guest_scenes.cpp",
+    "src/deluge/ports/host_ports.h",
     # The Indicators port's presenter: the one place the shell host writes the LEDs and the pads' indicators.
-    "src/deluge/gui/ui/shell_host/indicators.cpp",
-    "src/deluge/gui/ui/shell_host/load_browsers.cpp",
-    "src/deluge/gui/ui/shell_host/performance_root.cpp",
-    "src/deluge/gui/ui/shell_host/ports.cpp",
-    "src/deluge/gui/ui/shell_host/root_views.cpp",
-    "src/deluge/gui/ui/shell_host/save_browsers.cpp",
-    "src/deluge/gui/ui/shell_host/song_browsers.cpp",
-    "src/deluge/gui/ui/shell_host/song_menus.cpp",
-    "src/deluge/gui/ui/shell_host/view_actions.cpp",
+    "src/deluge/ports/indicators.cpp",
+    # The instrument clip view's steps on the host's state: its focus's LEDs and the explode fade's store.
+    "src/deluge/ports/instrument_clip_root.cpp",
+    "src/deluge/ports/load_browsers.cpp",
+    "src/deluge/ports/performance_root.cpp",
+    "src/deluge/ports/ports.cpp",
+    "src/deluge/ports/root_views.cpp",
+    # The root views' steps on the host's state: their focus's LEDs and the knobs' focus, as the views' own.
+    "src/deluge/ports/root_steps.cpp",
+    "src/deluge/ports/save_browsers.cpp",
+    "src/deluge/ports/song_browsers.cpp",
+    "src/deluge/ports/song_menus.cpp",
+    "src/deluge/ports/view_actions.cpp",
 )
 # A notice raised, the display or the OLED driven, an LED, the pads, a UI timer, a redraw asked for.
 ADAPTER_PRESENTATION_RX = (
@@ -376,7 +329,7 @@ RULES = [
     (
         # Notices raised in src/deluge outside the UI and the engines: new code raises outcomes.
         "notices-outside-ui",
-        ("src/deluge/**", "src/deluge/gui/**", ENGINES),
+        ("src/deluge/**", "src/deluge/{gui,ports}/**", ENGINES),
         "symbol",
         NOTICE_RAISE_RE,
         "2026-12-16-gui-lane-c-engines-design.md",
@@ -413,7 +366,6 @@ RULES = [
     ),
     (
         # No count in the baseline: a hit anywhere in NON_UI fails. `model-calls-ui` is the same for every file but
-        # `instrument_clip_minder.cpp` (the clip screen's own minder, which moves with the clip screens) and
         # `playback_handler.cpp`'s `setLedStates` (the transport LEDs the legacy panel and the MIDI learn flow still
         # read back).
         "model-calls-display",
@@ -428,7 +380,7 @@ RULES = [
         # something raises an outcome (`ViewFollowUp` for a step on a view); one that needs a UI fact is handed it by
         # the UI.
         "engines-no-view-names",
-        (NON_UI, "src/deluge/model/clip/instrument_clip_minder.{h,cpp}"),
+        NON_UI,
         "symbol",
         (
             r"\b(UI_MODE_\w+|isUIModeWithinRange\(|isNoUIModeActive\(|enterUIMode\(|exitUIMode\(|"
@@ -558,7 +510,7 @@ RULES = [
         # (row_stack, lane_target) and the type itself (model_stack) are left out; the render trees (processing/**) are outside it. What is left at
         # P5-4a2c3b1's exit is clip-wide edits, patching and the render's binding (a2c3c), and Consequence::revert.
         "interaction-model-stacks",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         INTERACTION_STACKS_RX,
         "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
@@ -617,7 +569,7 @@ RULES = [
         # cables": default patching and the load (sound.cpp, cable_bridge.cpp), the build and bind code, the publish's
         # follow and the reads that run only after a publish.
         "interaction-cable-set-writes",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         CABLE_SET_WRITES_RX,
         "2026-12-09-p5-4a2c3b2-cable-work-design.md",
@@ -669,7 +621,7 @@ RULES = [
         # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
         # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
         "interaction-cc-set-writes",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         CC_SET_WRITES_RX,
         "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
@@ -936,8 +888,8 @@ RULES = [
         # (`src/deluge/CMakeLists.txt`), so a bare `extern SessionView sessionView;` in `src/ui/shell`
         # resolves, and `shell-includes-outside` is an INCLUDE row that a bare `extern` walks
         # straight past -- the same gap `scenes-no-root-ui` closes one layer up. The shell runs
-        # inside the shipping firmware as `ShellHostUI`'s guest, so a shell file naming
-        # `sessionView` would be naming the very object the guest replaces, in the same image.
+        # inside the shipping firmware, so a shell file naming `sessionView` would be naming the
+        # very object the session scene replaces, in the same image.
         "scenes-no-root-ui",
         "src/ui/shell/**",
         "symbol",
@@ -1002,8 +954,7 @@ RULES = [
     ),
     (
         # The services' boundary, stated as a rule. See `LEGACY_HID_DRIVERS` above for what the
-        # five spellings are, and why the other seven of `model-calls-ui`'s alternatives are not
-        # repeated here.
+        # two spellings are, and why the rest of `model-calls-ui`'s alternatives are not repeated here.
         #
         # Same ratchet-not-proof caveat as every symbol row: it sees these spellings, not every
         # possible one, and `is_comment_line` skips only whole-line comments.
@@ -1016,8 +967,7 @@ RULES = [
     (
         # Same rule, `src/ui/widgets/**` side -- one glob per row, as `shell-no-clock` is three rows and
         # `scenes-no-legacy-waveform` is two. The toolkit half matters because `Rainfall` and
-        # `Starfield` (`src/ui/widgets/oled/`) are ports of code from `hid/display/`, the directory
-        # `indicator_leds` and `PadLEDs` live in, where those calls were allowed.
+        # `Starfield` (`src/ui/widgets/oled/`) are ports of legacy display code, where those calls were allowed.
         "scenes-no-legacy-hid-drivers",
         "src/ui/widgets/**",
         "symbol",
@@ -1113,7 +1063,7 @@ RULES = [
         "arranger-view-members",
         (
             "src/**",
-            "src/deluge/gui/views/arranger_root.*",
+            "src/deluge/ports/arranger_root.*",
         ),
         "symbol",
         r"\barrangerView\.",
@@ -1124,7 +1074,7 @@ RULES = [
         # call into the clip root (its scroll, zoom, note editors' entries, the drum creator's preview) is counted per
         # file and may only fall, to none once the scene drives the screen.
         "host-drives-clip-root",
-        ("src/deluge/gui/ui/shell_host/**",),
+        ("src/deluge/ports/**",),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",
@@ -1145,9 +1095,9 @@ RULES = [
     ),
     (
         # The automation root draws its instrument clip's tick squares, quantizes in its note editor and blinks without
-        # the instrument clip view: it names the clip's root (`instrument_clip_root.h`), never the legacy view.
+        # the instrument clip view: it names the clip's root (`deluge/ports/instrument_clip_view.h`), never the legacy view.
         "automation-root-no-clip-view",
-        ("src/deluge/gui/views/automation_root.cpp",),
+        ("src/deluge/ports/automation_view.cpp",),
         "symbol-or-include",
         INSTRUMENT_CLIP_VIEW_NAMES,
         "2026-12-13-instrument-clip-port.md",
@@ -1164,28 +1114,14 @@ RULES = [
     ),
     (
         "adapters-no-presentation",
-        ("src/deluge/gui/ui/shell_host/**", *SHELL_HOST_GLUE),
-        "symbol",
-        ADAPTER_PRESENTATION_RX,
-        "2026-12-16-gui-lane-b-adapters-design.md",
-    ),
-    (
-        "adapters-no-presentation",
-        ("src/deluge/gui/ui/browser_host.*",),
+        ("src/deluge/ports/**", *SHELL_HOST_GLUE),
         "symbol",
         ADAPTER_PRESENTATION_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
     ),
     (
         "adapters-no-ui-stack",
-        ("src/deluge/gui/ui/shell_host/**", *SHELL_HOST_GLUE),
-        "symbol",
-        ADAPTER_UI_STACK_RX,
-        "2026-12-16-gui-lane-b-adapters-design.md",
-    ),
-    (
-        "adapters-no-ui-stack",
-        ("src/deluge/gui/ui/browser_host.*",),
+        ("src/deluge/ports/**", *SHELL_HOST_GLUE),
         "symbol",
         ADAPTER_UI_STACK_RX,
         "2026-12-16-gui-lane-b-adapters-design.md",
@@ -1246,7 +1182,7 @@ RULES = [
     ),
     (
         "gui-gaps-drain-alerts",
-        ("src/deluge/gui/ui/notify_drain.cpp",),
+        ("src/deluge/ports/notify_drain.cpp",),
         "symbol",
         r"\b(notifyPlaybackBegun|playbackEnded|indicateAlertOnLed|notice_popup|StemExportFinished)\b",
         "2026-12-16-gui-lane-a-gaps-design.md",
@@ -1283,19 +1219,24 @@ RULES = [
         # The arranger's and the automation view's playheads are their scenes' frames: no root sends tick squares to
         # the pad driver.
         "gui-gaps-tick-squares",
-        ("src/deluge/gui/**",),
+        ("src/deluge/{gui,ports}/**",),
         "symbol",
         r"\b(send_tick_squares|setTickSquares|audio_clip_cursor|instrument_clip_cursor)\b",
         "2026-12-16-gui-lane-a-gaps-design.md",
     ),
     (
-        # Nothing below the UI (src/ui, and the legacy UI under gui/ and hid/) imports the strings the UI shows: a
+        # Nothing below the UI (src/ui, the legacy UI's glue under ports/, and hid/) imports the strings the UI shows: a
         # lower layer raises an outcome or a code, or names a domain value, and the UI picks the words. The include
         # half, and the imports of the modules a scanned root declares, are scripts/layers.toml's
         # `below-ui-no-l10n`; this row also sees `deluge.ui.l10n.id`, which the build generates and no scanned root
         # declares, so the include checker cannot tell where it lives.
         "below-ui-no-l10n-import",
-        ("src/**", "src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**"),
+        (
+            "src/**",
+            "src/ui/**",
+            "src/deluge/ports/**",
+            "src/deluge/hid/**",
+        ),
         "symbol",
         r"^\s*(?:export\s+)?import\s+deluge\.ui\.l10n\b",
         "2026-12-21-l10n-ui-text-design.md",
@@ -1435,22 +1376,56 @@ def load_baseline() -> dict[tuple[str, str], int]:
     return out
 
 
+# The `main` commit legacy names are cited at (`scripts/main_citation_ref`): the legacy UI's names were copied from
+# there, and the tree no longer declares most of them.
+MAIN_REF = (REPO / "scripts" / "main_citation_ref").read_text().strip()
+
 # Every named-identifier row, as (rule name, names, the directory whose declarations they came
-# from). `--audit-symbols` reads each directory and checks each name really appears there.
+# from, and the commit that directory is read at: None for the working tree). `--audit-symbols` reads each directory
+# and checks each name really appears there.
 AUDITED_SYMBOLS = (
-    ("scenes-no-root-ui", (*ROOT_UI_GLOBALS, *UI_STACK_CALLS), "src/deluge/gui"),
+    (
+        "scenes-no-root-ui",
+        (*ROOT_UI_GLOBALS, *UI_STACK_CALLS),
+        "src/deluge/gui",
+        MAIN_REF,
+    ),
     (
         "scenes-no-stem-export-process",
         STEM_EXPORT_PROCESS_CALLS,
         "src/deluge/processing",
+        None,
     ),
-    # `src/deluge` rather than a narrower root, and deliberately: the five span three legacy
-    # directories -- `indicator_leds`/`PadLEDs` are `hid/led/`, `uiTimerManager` is
-    # `gui/ui_timer_manager.h` but is used throughout `hid/display/`, and `uiNeedsRendering`/
-    # `renderUIsForOled` are `gui/ui/ui.h`. No single directory declares all five, and a root
-    # that covered only some of them would report the rest as "declared nowhere".
-    ("scenes-no-legacy-hid-drivers", LEGACY_HID_DRIVERS, "src/deluge"),
+    # `uiNeedsRendering`/`renderUIsForOled` are `origin/main:src/deluge/gui/ui/ui.h`'s.
+    ("scenes-no-legacy-hid-drivers", LEGACY_HID_DRIVERS, "src/deluge", MAIN_REF),
 )
+
+
+def _sources_at(root: str, ref: str | None, vendored) -> str:
+    """The text of every source file under @p root, in the working tree or at commit @p ref."""
+    if ref is None:
+        return "\n".join(
+            p.read_text(encoding="utf-8", errors="replace")
+            for p in sorted((REPO / root).rglob("*"))
+            if p.suffix in SUFFIXES and p.is_file() and not vendored(p)
+        )
+    names = subprocess.run(
+        ["git", "-C", str(REPO), "ls-tree", "-r", "--name-only", ref, "--", root],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    return "\n".join(
+        subprocess.run(
+            ["git", "-C", str(REPO), "show", f"{ref}:{name}"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=True,
+        ).stdout
+        for name in names
+        if Path(name).suffix in SUFFIXES
+    )
 
 
 def audit_symbols() -> int:
@@ -1464,16 +1439,13 @@ def audit_symbols() -> int:
     bad = 0
     total = 0
     vendored = fetched_vendor(REPO)
-    for rule, names, root in AUDITED_SYMBOLS:
-        haystack = "\n".join(
-            p.read_text(encoding="utf-8", errors="replace")
-            for p in sorted((REPO / root).rglob("*"))
-            if p.suffix in SUFFIXES and p.is_file() and not vendored(p)
-        )
+    for rule, names, root, ref in AUDITED_SYMBOLS:
+        haystack = _sources_at(root, ref, vendored)
+        where = root if ref is None else f"{root} at {ref[:10]}"
         for sym in names:
             total += 1
             if not re.search(rf"\b{re.escape(sym)}\b", haystack):
-                print(f"{rule} lists '{sym}', which {root} declares nowhere")
+                print(f"{rule} lists '{sym}', which {where} declares nowhere")
                 bad += 1
     print(f"audited {total} named ratchet symbols, {bad} not found")
     return 1 if bad else 0
@@ -1547,6 +1519,21 @@ def audit_scenes_link() -> int:
     return 1 if bad else 0
 
 
+def audit_no_gui_dir() -> int:
+    """`no-gui-dir`: fail on any file under src/deluge/gui.
+
+    The shell is the UI's root: the legacy GUI's directory is gone, its glue lives in `src/app` (house style) and
+    `src/deluge/ports` (legacy), and its strings in `src/ui/l10n`.
+    """
+    bad = 0
+    gui = REPO / "src/deluge/gui"
+    for p in sorted(gui.rglob("*")) if gui.exists() else ():
+        if p.is_file():
+            print(f"{p.relative_to(REPO)}: no-gui-dir: src/deluge/gui is gone")
+            bad += 1
+    return 1 if bad else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--update", action="store_true")
@@ -1555,7 +1542,11 @@ def main() -> int:
     a = ap.parse_args()
     if a.audit_symbols:
         return audit_symbols() or audit_service_scope() or audit_scenes_link()
-    if not a.list and (audit_service_scope() != 0 or audit_scenes_link() != 0):
+    if not a.list and (
+        audit_service_scope() != 0
+        or audit_scenes_link() != 0
+        or audit_no_gui_dir() != 0
+    ):
         return 1
     cur = current()
     if a.list:

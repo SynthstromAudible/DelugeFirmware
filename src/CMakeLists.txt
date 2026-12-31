@@ -22,6 +22,7 @@ add_subdirectory(host/memory) # deluge_host_memory: the host's render-tier memor
 add_subdirectory(music) # deluge_music: note sets, scales, keys and scale mapping
 add_subdirectory(midi)       # deluge_midi: pure MIDI protocol library (app + tests)
 add_subdirectory(project) # deluge_project: the project model (deluge::project::Song)
+add_subdirectory(commands) # deluge_commands: the undo history's API (deluge.commands.history)
 add_subdirectory(host/midi) # deluge_host_midi: the host's MIDI runtime (deluge.host.midi.control, the dispatcher)
 add_subdirectory(synth)      # deluge_synth_*: the contracts every instrument implements
 add_subdirectory(instruments/modern) # the modern instrument: its state, its render tier and its glue

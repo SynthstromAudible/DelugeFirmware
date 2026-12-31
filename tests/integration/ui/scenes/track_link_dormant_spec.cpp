@@ -3,10 +3,8 @@
 // curves wait dormant in the clip (saved as a1's absent route), duplicating, doubling and shifting the clip keep them,
 // and restoring the route plays them. A copy of a clip (an arrangement take's spare is one) holds its whole clip value.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -28,6 +26,8 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
@@ -51,6 +51,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -90,7 +92,7 @@ deluge::plugin::ParamId controller() {
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -110,8 +112,7 @@ void end_step() {
 bool turn_route(const Loaded& loaded, const Clip* clip, int32_t value) {
 	const project::ParamAddress address{
 	    .owner = loaded.owner, .space = project::ParamSpace::ENGINE, .id = route(), .clip_id = clip->id()};
-	const bool done =
-	    deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	const bool done = deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 	end_step();
 	return done;
 }
@@ -319,7 +320,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 			                                  .id = ip::kLpfFrequency,
 			                                  .clip_id = loaded.clips[1]->id()};
 			const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, ip::kLpfFrequency);
-			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(other, baseline + kStrength, 0, 0,
+			expect(deluge::ports::host_ports().controls_sink->write_param(other, baseline + kStrength, 0, 0,
 			                                                                        Resolution::Knob))
 			    .to_be_true();
 			end_step();
@@ -344,7 +345,7 @@ describe track_link_dormant("Track Link (dormant depth curves, copies of whole v
 			                                  .id = ip::kLpfFrequency,
 			                                  .clip_id = loaded.clips[1]->id()};
 			const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, ip::kLpfFrequency);
-			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(other, baseline + kStrength, 0, 0,
+			expect(deluge::ports::host_ports().controls_sink->write_param(other, baseline + kStrength, 0, 0,
 			                                                                        Resolution::Knob))
 			    .to_be_true();
 			end_step();
