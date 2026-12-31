@@ -504,7 +504,9 @@ void step() {
 		// While playing, a load that has its essential samples arms a song swap for the end of the current loop and
 		// loads the rest meanwhile; it completes only once the swap happens. The arm is the end of the load proper.
 		if (songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
-			sb_log::info("STREAM-BENCH-ARMED ms={ms}"_f, u32((nowUs() - g.stage_start) / 1000));
+			sb_log::info("STREAM-BENCH-ARMED ms={ms} arm_publish_us={arm_publish_us} arm_publishes={arm_publishes}"_f,
+			             u32((nowUs() - g.stage_start) / 1000), u32(songLoader.armPublishUs()),
+			             u32(songLoader.armPublishes()));
 			printLoadPhases();
 			enter(Stage::AfterLoad);
 			return;
