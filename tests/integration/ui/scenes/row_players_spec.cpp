@@ -402,6 +402,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			drum->setNote(36);
 		}
 		add_note(f.clip->noteRows[0], 0, 96);
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		launched(f);
 		settled(f);
 		const Playing playing{f};
@@ -429,6 +430,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			drum->setNote(36);
 		}
 		add_note(f.clip->noteRows[0], 0, 96);
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		launched(f);
 		settled(f);
 		const Playing playing{f};
@@ -514,6 +516,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		}
 		f.clip->arpSettings.mode = ArpMode::ARP;
 		auto& kit = *static_cast<Kit*>(f.clip->output);
+		deluge::bridge::refresh_topology_if_dirty(*f.song); // the pass's track table, which the drums' notes ride
 		launched(f);
 		settled(f);
 		const Playing playing{f};
