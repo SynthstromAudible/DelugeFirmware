@@ -34,6 +34,31 @@ app_roots = [
   'TaskStorage<deluge_platform_device::storage::streaming_loader::__streaming_fill_task_task::.*>>::poll$',
 ]
 
+[isa]
+# The functions only the ARM libraries (deluge_library_target ARM: the classic and modern render tiers) define: none
+# of them may be linked as Thumb. A Thumb library (the instruments' glue, the app) that instantiates one of their inline
+# members emits a weak copy of its own, and the link may keep it over the tier's ARM copy. Each pattern is matched
+# against a function's qualified name (tools/check_placement.py's qualified_name: no return type, no parameters), so a
+# type that only appears among a function's parameters never makes it the tier's.
+# - the render tiers' namespaces;
+# - the synth contracts instantiated over classic's backend;
+# - the families classic's tier defines that still carry deluge::synth or global names (the voice, its engines and
+#   sources, the virtual-analog shapes, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of
+#   deluge::synth (the voice seam's host-side types) is the app's and may be Thumb;
+# - the standard library instantiated over the tier's types (the variant dispatch of a source's shapes).
+# src/dsp is ARM too, but legacy code defines deluge::dsp names and the app instantiates its templates with its own
+# types, so its namespace cannot be named here.
+arm = [
+  '^deluge::instruments::classic::audio::',
+  '^deluge::instruments::modern::(audio|matrix)::',
+  '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
+  '^deluge::synth::(Voice|SlotEngine|Dx7Engine|SampleSource|InputSource)(::|<)',
+  '^deluge::synth::(va_shape|matrix)::',
+  '^deluge::synth::synced_(phase_increment|period_ticks)$',
+  '^(Envelope|LFO)::',
+  '^std::.*<.*deluge::(instruments::classic::audio|synth::va_shape)::',
+]
+
 [frame]
 # The most stack one function may reserve. The program stack is 32 KB (PROGRAM_STACK_SIZE, linker/memory.x); start's
 # frame (about 0.4 KB) stays at its base for the whole run and the interrupt executors nest on what is left, so a frame
@@ -108,3 +133,50 @@ reason = "AudioEngine::renderSamplePreview asks whether the sample preview UI is
 rule = "vtable"
 function = '^deluge::midi::\(anonymous namespace\)::KnobHitsOf$'
 reason = "MIDI learn's knob-hit query (any, of, the destructors), asked while handling MIDI input on the interaction tier"
+
+# Thumb copies of render-tier functions the tier never emits out of line: it inlines every use, and only Thumb code
+# (the glue, the app) calls them as functions, so the Thumb copy is the only one.
+[[known]]
+rule = "isa"
+function = '^deluge::instruments::classic::audio::engine_table::(dual_state_for|mode_of)\('
+reason = "the engine table's state helpers, called out of line by the glue's state rules only"
+
+[[known]]
+rule = "isa"
+function = '^(auto )?(void|bool) deluge::instruments::classic::audio::backend::(find_row|for_each_row)<.*(engine_table::(dual_state_for|mode_of)\(|classic::param_is_live\()'
+reason = "the row walks instantiated with the lambdas of the glue's out-of-line copies (dual_state_for, mode_of, param_is_live)"
+
+[[known]]
+rule = "isa"
+function = '^deluge::instruments::classic::audio::backend::interpolation_buffer_size\('
+reason = "called out of line by the app's sample playback adapter only; the tier inlines it"
+
+[[known]]
+rule = "isa"
+function = '^deluge::instruments::classic::audio::ports::(DxVoice|AudioInput|SamplePlayback)Port::~(DxVoice|AudioInput|SamplePlayback)Port\(\)$'
+reason = "the ports' empty virtual destructors, folded by identical-code folding into one copy with a Thumb twin"
+
+[[known]]
+rule = "isa"
+function = '^deluge::synth::(synced_phase_increment|synced_period_ticks)\('
+reason = "the LFO sync helpers, called out of line only by the app's Sound (Thumb: its LFO phase increment and resync)"
+
+[[known]]
+rule = "isa"
+function = '^LFO::select_wave\('
+reason = "called out of line only by the app's Sound::render (Thumb)"
+
+[[known]]
+rule = "isa"
+function = '^deluge::synth::Voice::(unassign_sources\(|~Voice\(\))'
+reason = "called only by the app's voice lifecycle (Thumb: Sound's note-on and unassign, SoundVoiceHost::renew, the voice pool)"
+
+[[known]]
+rule = "isa"
+function = '^std::__2::array<deluge::instruments::classic::audio::voicing::UnisonPart, 8u>::~array\(\)$'
+reason = "called by ~Voice (Thumb, above) and by Voice::Voice's unwind cleanup only, never on the render path"
+
+[[known]]
+rule = "isa"
+function = '^std::__2::__invoke(_result_impl)?\b.*deluge::instruments::classic::VoicePool<SoundVoiceHost>::erase_if<'
+reason = "the voice pool's erase_if callback, instantiated and called by the app's Sound::render (Thumb) only"

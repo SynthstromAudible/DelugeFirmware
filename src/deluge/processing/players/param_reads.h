@@ -18,8 +18,8 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "plugin/types/param.h"
-#include "synth/modulation/patch_routing.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;

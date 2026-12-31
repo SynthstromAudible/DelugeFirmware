@@ -19,8 +19,8 @@
 // ParamManager/engine context. The exact-value cases pin each waveform's q31 outputs bit for bit. Runs on
 // x86 (SIMDe) and ARM/QEMU via CTest.
 
+#include "instruments/classic/audio/modulation/lfo.h"
 #include "plugin/types/sync.h"
-#include "synth/modulation/lfo.h"
 #include "util/synth_noise.h" // the noise stream the S&H, random-walk and warbler draw from
 #include <cstdint>
 

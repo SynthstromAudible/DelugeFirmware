@@ -18,13 +18,13 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/modulation/envelope.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"
 #include "model/output.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
-#include "synth/modulation/envelope.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;

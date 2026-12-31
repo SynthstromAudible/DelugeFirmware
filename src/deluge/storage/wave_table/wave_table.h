@@ -84,6 +84,7 @@ private:
 	/// @param sourceLengthSamples The source's length in samples.
 	/// @return Error::NONE on success; on any error the table keeps no bands.
 	Error setup(WaveTableCycleReader& reader, int32_t sourceCycleSize, uint32_t sourceLengthSamples);
-	/// @brief [interaction] Hands the built table's drawing frames to its frame cache (synth/engines/drawing).
+	/// @brief [interaction] Hands the built table's drawing frames to its frame cache
+	/// (instruments/classic/drawing).
 	void cacheDrawingFrames();
 };

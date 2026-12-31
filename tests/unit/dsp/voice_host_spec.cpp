@@ -8,8 +8,8 @@
 // The voice seam's concepts: what a kernel and a host must offer, checked at compile time against a minimal fake and
 // against synth::Voice itself.
 
+#include "instruments/classic/audio/voice/voice.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/voice/voice.h"
 
 #include <cstddef>
 #include <cstdint>

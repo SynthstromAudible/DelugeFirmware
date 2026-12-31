@@ -15,10 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live histories an input oscillator owns (synth/sources/input/live/live_inputs.h): what each type holds, kept or
-// remade on a type change, handed over by swap, and allocated and freed through the memory the store was made from.
+// The live histories an input oscillator owns (instruments/classic/audio/ports/live_inputs.cppm): what each
+// type holds, kept or remade on a type change, handed over by swap, and allocated and freed through the memory the
+// store was made from.
 
-#include "synth/sources/input/live/live_inputs.h"
+import deluge.instruments.classic.audio.ports;
 
 #include <optional>
 #include <utility>
@@ -35,7 +36,7 @@ import deluge.instruments.classic.types;
 
 namespace {
 using deluge::dsp::ChannelSelect;
-using deluge::synth::LiveInputStore;
+using deluge::instruments::classic::audio::ports::LiveInputStore;
 
 /// The channel of the store's mono history, or nothing
 std::optional<ChannelSelect> mono_channel(const LiveInputStore& store) {
@@ -50,7 +51,7 @@ struct TestMemory {
 } // namespace
 
 // clang-format off
-describe live_inputs("deluge::synth::LiveInputStore", ${
+describe live_inputs("deluge::instruments::classic::audio::ports::LiveInputStore", ${
 	it("holds the left history for the left input", _ {
 		TestMemory memory;
 		const LiveInputStore store = LiveInputStore::for_type(deluge::instruments::classic::types::OscType::InputL, memory.service);

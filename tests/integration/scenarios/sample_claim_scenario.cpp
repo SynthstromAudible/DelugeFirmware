@@ -111,7 +111,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
-#include "synth/voice/sound_config.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/shell/profile.h"
 #include "unit/dsp/wavetable_band_crc.h"
@@ -153,6 +152,7 @@
 #include <utility>
 #include <vector>
 
+import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.patch;
 
 import deluge.serialization.value;
@@ -956,7 +956,7 @@ void checkPreviewPlays() {
 	const Sound& preview = *AudioEngine::sampleForPreview;
 	const deluge::instruments::classic::SoundState& state = preview.state();
 	const bool derived = preview.config() == deluge::instruments::classic::DelugeSynth::derive(state);
-	const deluge::synth::SourceConfig& osc = preview.config().sources[0];
+	const deluge::instruments::classic::audio::voicing::SourceConfig& osc = preview.config().sources[0];
 	if (!derived
 	    || deluge::instruments::classic::source_type(state, deluge::instruments::classic::SourceId::A)
 	           != OscType::Sample

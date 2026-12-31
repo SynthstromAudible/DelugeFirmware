@@ -1926,7 +1926,7 @@ inline constexpr FmConfig kFmUnison4AllFbStereo{.modulators = 2,
                                                 .stereo = true,
                                                 .ramp = false};
 
-/// @brief An FM voice's block as the voice renders it: `synth::FMEngine::render` over a held note (60) at the case's
+/// @brief An FM voice's block as the voice renders it: `engines::FMEngine::render` over a held note (60) at the case's
 /// operators, feedback and unison, then the modulator levels stored for the next block as the voice stores them.
 /// @details Setup works out the note's phase increments through the engine (as a note-on does, without starting the
 /// sources, which FM does not render) and clears the levels' de-zipper. A ramping case swaps every level between two
@@ -3182,9 +3182,9 @@ enum class CaseList : uint8_t {
 	/// The calibration loop, a DX7 voice's block through the voice adapter in each engine, then the feedback chain's
 	/// two cases from the chain list, as in the delay list.
 	DX7,
-	/// The calibration loop, the 4-op FM engine's block (`synth::FMEngine::render`) over each mix of its kernel paths:
-	/// plain carriers, modulators beside each other and chained, feedback on the carriers and on every operator, and
-	/// four unison parts in stereo, then the feedback chain's two cases from the chain list, as in the delay list.
+	/// The calibration loop, the 4-op FM engine's block (`engines::FMEngine::render`) over each mix of its kernel
+	/// paths: plain carriers, modulators beside each other and chained, feedback on the carriers and on every operator,
+	/// and four unison parts in stereo, then the feedback chain's two cases from the chain list, as in the delay list.
 	FM,
 	/// The calibration loop, each home's effect chain runtime beside its sequence written out over the same
 	/// components, then the feedback chain's two cases from the chain list, as in the delay list.

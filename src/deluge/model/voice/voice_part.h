@@ -17,25 +17,28 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/voice/voice.h"
 #include "instruments/classic/voice_pool.h"
 #include "model/voice/sample_playback_adapter.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "processing/dx7/dx_voice_adapter.h"
 #include "processing/live/audio_input_adapter.h"
-#include "synth/voice/voice.h"
 import std.compat;
 
 /// @brief The firmware side of one unison part's source: the ports its sources play through.
 struct UnisonPartPorts {
-	SamplePlaybackAdapter sample; ///< the VoiceSample pool and reader behind synth::SamplePlaybackPort
-	AudioInputAdapter input;      ///< the AudioEngine-backed live input behind synth::AudioInputPort
+	SamplePlaybackAdapter
+	    sample; ///< the VoiceSample pool and reader behind instruments::classic::audio::ports::SamplePlaybackPort
+	AudioInputAdapter
+	    input; ///< the AudioEngine-backed live input behind instruments::classic::audio::ports::AudioInputPort
 };
 
 /// @brief The host's part of a sound's voice: the ports its sources play through and the playback guides of the files
 /// its note plays. Declared ahead of the kernel in the slot, whose sources point into the ports.
 struct VoicePart {
 	std::array<std::array<UnisonPartPorts, kNumSources>, kMaxNumVoicesUnison> ports_;
-	/// Each unison part's DX7: the pooled dx7::Voice behind synth::DxVoicePort, which the DX7 engine plays.
+	/// Each unison part's DX7: the pooled dx7::Voice behind instruments::classic::audio::ports::DxVoicePort, which the
+	/// DX7 engine plays.
 	std::array<deluge::dsp::DxVoiceAdapter, kMaxNumVoicesUnison> dx7_ports_;
 	/// Each source's playback bounds and file for the note playing (basically sample memory bounds).
 	std::array<VoiceSamplePlaybackGuide, kNumSources> guides{};

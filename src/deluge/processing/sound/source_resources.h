@@ -18,10 +18,10 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+import deluge.instruments.classic.audio.ports;
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_range_array.h"
-#include "synth/sources/input/live/live_inputs.h"
 
 import std.compat;
 import deluge.instruments.classic.state;
@@ -47,7 +47,7 @@ public:
 	MultiRangeArray ranges;
 
 	/// @brief The live histories this oscillator's voices read while its type is an input type; empty otherwise.
-	deluge::synth::LiveInputStore liveInputs;
+	deluge::instruments::classic::audio::ports::LiveInputStore liveInputs;
 
 	int16_t defaultRangeI{-1}; ///< -1 means none yet
 
