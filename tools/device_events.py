@@ -92,6 +92,11 @@ DECLARED: tuple[Event, ...] = (
         "phase osc_cpb sample_cpb fm_cpb ringmod_cpb osc_vf sample_vf fm_vf ringmod_vf note_on_cyc",
     ),
     _event("STREAM-BENCH-LOADPHASE", "phase steps step_ms span_ms"),
+    _event(
+        "STREAM-BENCH-OUTPUT",
+        "phase fires fires_per_s timer_fires fires_idle retries_cv retries_gate retries_din retries_computer "
+        "retries_computer_full retries_hosted",
+    ),
     _event("STREAM-BENCH-LOADED", "song ok"),
     _event("STREAM-BENCH-BEGIN", "first second"),
     _event("STREAM-BENCH-ARMED", "ms arm_publish_us arm_publishes"),
