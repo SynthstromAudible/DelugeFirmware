@@ -78,6 +78,7 @@
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_play_hold.h"
 #include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -137,6 +138,16 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
+/// @brief Tells @p row's player to pass over its note-ons before @p pos (0: none): a note recorded there sounded from
+///        its strike. The row's play state is the render's, so it is written with the render held; a claim unheld
+///        while the render plays the clip goes nowhere (players::ClipPlayer::claim()).
+void ignore_note_ons_before(InstrumentClip& clip, const NoteRow& row, uint32_t pos) {
+	const deluge::players::RowPlayHold held;
+	if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
+		player->set_ignore_note_ons_before(pos);
+	}
+}
+
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
 ///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
 ///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
@@ -144,9 +155,7 @@ void note_early_note(InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velo
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
-		if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
-			player->set_ignore_note_ons_before(1);
-		}
+		ignore_note_ons_before(clip, row, 1);
 	}
 	Note early;
 	early.pos = 0;
@@ -1151,8 +1160,6 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 // Stops currently-playing notes by actually sending a note-off right now.
 // Check that we're allowed to make sound before you call this (nowhere does, is that bad?)
 void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange) {
-	// The rows' play state is the render's: a stop off it holds the render while it ends their notes
-	const AudioExcludedSection held;
 	player_.stop_rows(*modelStack, actuallySoundChange);
 }
 
@@ -2225,10 +2232,7 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, noteRowIndex), noteRow);
 
-	{
-		const AudioExcludedSection section; // the render may be playing the row's player: its stop writes it
-		player_.stop_row(*modelStackWithNoteRow, *noteRow);
-	}
+	player_.stop_row(*modelStackWithNoteRow, *noteRow);
 
 	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
@@ -2632,13 +2636,8 @@ bool InstrumentClip::refusedForNotes(InstrumentClip* clip, Output* output) {
 }
 
 bool InstrumentClip::containsAnyNotes() {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		if (!thisNoteRow->hasNoNotes()) {
-			return true;
-		}
-	}
-	return false;
+	// On the render (a launch beginning a recording asks it there) the rows as it plays them, off it the model's
+	return player_.plays_any_notes();
 }
 
 int32_t InstrumentClip::getYNoteFromYDisplay(int32_t yDisplay, Song* song) {
@@ -2833,10 +2832,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
-		deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
-		if (player != nullptr) {
-			player->set_ignore_note_ons_before(0); // all notes should be recorded
-		}
+		ignore_note_ons_before(*this, row, 0); // all notes should be recorded
 		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
 		row.mark_lengthen_at_finish(held);
 		if (held && std::ssize(row.heard_notes()) == 1 && row.heard_notes()[0].pos < length) {
@@ -2844,7 +2840,8 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
-				if (player != nullptr) {
+				const deluge::players::RowPlayHold hold; // the row's play state is the render's
+				if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row)) {
 					player->set_sounding(true);
 				}
 			}
@@ -3056,11 +3053,8 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	int32_t effectiveLength = modelStack->getLoopLength();
 
-	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, *noteRow);
 	if (forcePos0) {
-		if (player != nullptr) {
-			player->set_ignore_note_ons_before(1);
-		}
+		ignore_note_ons_before(*this, *noteRow, 1);
 	}
 	else {
 		uint32_t unquantizedPos = modelStack->getLivePos();
@@ -3182,9 +3176,7 @@ doNormal: // Wrap it back to the start.
 
 		// If we quantized later, make sure that that note doesn't get played really soon when the play-pos reaches it
 		if (quantizedLater || playbackHandler.ticksLeftInCountIn) {
-			if (player != nullptr) {
-				player->set_ignore_note_ons_before(static_cast<uint32_t>(quantizedPos + 1));
-			}
+			ignore_note_ons_before(*this, *noteRow, static_cast<uint32_t>(quantizedPos + 1));
 			expectEvent();
 		}
 	}
@@ -3293,19 +3285,15 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	NoteRow& row = *modelStack->getNoteRow();
 	const uint32_t off = getLivePos();
-	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
-	// Just about to pass the recorded note itself, or nothing to end: not ended here
-	if ((player != nullptr && off < player->ignore_note_ons_before()) || row.notes().empty()) {
+	// Just about to pass the recorded note itself, or nothing to end: not ended here. Read and cleared under separate
+	// holds: the render only ever clears it, to the same 0
+	if (off < deluge::players::row_ignore_note_ons_before(*this, row) || row.notes().empty()) {
 		return;
 	}
-	{
-		if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
-			deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
-		}
-		if (player != nullptr) {
-			player->set_ignore_note_ons_before(0);
-		}
+	if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
+		deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
 	}
+	ignore_note_ons_before(*this, row, 0);
 	expectEvent();
 }
 

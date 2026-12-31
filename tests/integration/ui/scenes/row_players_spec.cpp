@@ -4,6 +4,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -11,18 +12,26 @@
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/row_mute.h"
+#include "model/edits/runtime_follow_ups.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/live_note.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "playback/move_section.h"
+#include "playback/playback_handler.h"
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/row_play_hold.h"
 #include "processing/players/row_player.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "storage/flash_storage.h"
 #include "util/render_model_writes.h"
 
 #include "support/row_playing.h"
@@ -31,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -83,6 +93,114 @@ InstrumentClip& second_clip(spec::SongFixture& f) {
 		}
 	}
 	return *f.clip;
+}
+
+/// @brief @p f's clip active on its instrument and armed, live notes quantized at @p level, for the scope; the song
+///        records for the scope of the guard record() returns.
+class RecordingLive {
+public:
+	/// @brief The song recording, as RECORD pressed while it plays has it, for the scope. Declared after the scope that
+	///        plays, so it ends before playback does.
+	class Recording {
+	public:
+		Recording() : saved_{playbackHandler.recording} { playbackHandler.recording = RecordingMode::NORMAL; }
+		Recording(const Recording&) = delete;
+		Recording& operator=(const Recording&) = delete;
+		~Recording() { playbackHandler.recording = saved_; }
+
+	private:
+		RecordingMode saved_;
+	};
+
+	RecordingLive(spec::SongFixture& f, uint8_t level) : f_{f}, saved_{FlashStorage::recordQuantizeLevel} {
+		FlashStorage::recordQuantizeLevel = level;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		static_cast<void>(f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+		                                              PgmChangeSend::NEVER));
+		f.clip->armedForRecording = true;
+	}
+	RecordingLive(const RecordingLive&) = delete;
+	RecordingLive& operator=(const RecordingLive&) = delete;
+	~RecordingLive() {
+		f_.clip->armedForRecording = false;
+		FlashStorage::recordQuantizeLevel = saved_;
+	}
+
+	/// @return The song recording until it ends (playback's start sets recording off, so begin it after).
+	[[nodiscard]] static Recording record() { return {}; }
+
+	/// @return The ticks between the quantize grid's lines, as recording a note reckons them.
+	[[nodiscard]] int32_t grid() const {
+		const int32_t triplets = f_.song->persistentView.tripletsOn ? 4 : 3;
+		return triplets << (8 + f_.song->getInputTickMagnitude() - FlashStorage::recordQuantizeLevel);
+	}
+
+private:
+	spec::SongFixture& f_;
+	uint8_t saved_;
+};
+
+/// @brief CatchNotes on, for the scope.
+class CatchingNotes {
+public:
+	CatchingNotes() : saved_{runtimeFeatureSettings.get(RuntimeFeatureSettingType::CatchNotes)} {
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::CatchNotes, RuntimeFeatureStateToggle::On);
+	}
+	CatchingNotes(const CatchingNotes&) = delete;
+	CatchingNotes& operator=(const CatchingNotes&) = delete;
+	~CatchingNotes() { runtimeFeatureSettings.set(RuntimeFeatureSettingType::CatchNotes, saved_); }
+
+private:
+	uint32_t saved_;
+};
+
+/// The "row-player hold" spans timed since boot.
+uint32_t row_player_holds() {
+	static uint32_t count = 0;
+	count = 0;
+	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& site) {
+		if (std::string_view{site.name} == "row-player hold") {
+			count += site.count;
+		}
+	});
+	return count;
+}
+
+/// @brief Whether @p f's clip, armed, would begin a linear recording at a launch on the render (where the session
+///        asks it), and the render's row-record read faults the asking made.
+std::tuple<bool, uint32_t> launch_wants_recording(spec::SongFixture& f) {
+	f.clip->armedForRecording = true;
+	const uint32_t faults = deluge::render_row_read_faults();
+	bool wants = false;
+	{
+		const AudioExcludedSection section;
+		const deluge::memory::RenderBlock render;
+		wants = static_cast<Clip&>(*f.clip).wantsToBeginLinearRecording(f.song); // the launch asks it as a Clip
+	}
+	f.clip->armedForRecording = false;
+	return {wants, deluge::render_row_read_faults() - faults};
+}
+
+/// Whether @p row's player sounds a note, read held: the render may be rewriting it, and the observation it leaves
+/// for an unheld reader lags until its next block.
+bool sounding_held(InstrumentClip& clip, const NoteRow& row) {
+	const AudioExcludedSection held;
+	const deluge::players::RowPlayer* player = deluge::players::row_player_of(clip, row);
+	return player != nullptr && player->sounding();
+}
+
+/// Presses (@p on) or lifts @p y on @p f's instrument as a MIDI keyboard does, recorded where the instrument records.
+void live_note(spec::SongFixture& f, int32_t y, bool on) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+	auto& instrument = *static_cast<MelodicInstrument*>(f.instrument);
+	if (on) {
+		static_cast<void>(deluge::model::live_note::melodic_on(*stack, instrument, y,
+		                                                       deluge::model::live_note::NoteOn{.velocity = 90}, true));
+	}
+	else {
+		deluge::model::live_note::melodic_off(*stack, instrument, y, 64, true);
+	}
 }
 
 } // namespace
@@ -249,7 +367,8 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t faults = deluge::render_row_list_read_faults();
 		const Playing playing{f};
 		play_until(2 * static_cast<int64_t>(f.clip->loopLength()));
-		expect(std::tuple{deluge::render_row_list_read_faults() - faults, note_ons_sent(60)}).to_equal(std::tuple{0u, 2});
+		expect(std::tuple{deluge::render_row_list_read_faults() - faults, note_ons_sent(60)})
+		    .to_equal(std::tuple{0u, 2});
 	});
 
 	it("late-starts the note under the play position at an unmute, before the batch is taken", ${
@@ -265,6 +384,104 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		play_until(40);
 		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
 		expect(note_ons_sent(60)).to_equal(1);
+	});
+
+	it("ends the note a row sounds when it is muted while its clip plays", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 96);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		static_cast<void>(notes_sent(60)); // its note-on
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
+		const NotesSent sent = notes_sent(60);
+		const bool sounding = sounding_held(*f.clip, *row);
+		expect(std::tuple{sent.ons, sent.offs, sounding, deluge::players::rowPlayWritesUnheld() - unheld})
+		    .to_equal(std::tuple{0, 1, false, 0u});
+	});
+
+	it("times one row-player hold for a held stop inside an outer hold", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 96);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		ModelStackWithNoteRow* stack = f.clip->getNoteRowForYNote(60, clip_stack);
+		const uint32_t before = row_player_holds();
+		{
+			const deluge::players::RowPlayHold outer;
+			f.clip->player().stop_row(*stack, *row);
+		}
+		expect(row_player_holds() - before).to_equal(1u);
+	});
+
+	it("answers a launch on the render that a melodic clip with notes begins no recording, from its published rows", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 24);
+		settled(f);
+		expect(launch_wants_recording(f)).to_equal(std::tuple{false, 0u});
+	});
+
+	it("answers a launch on the render that a kit clip holding notes begins no recording, from its published rows", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<GateDrum>(f));
+		add_note(f.clip->noteRows[0], 24);
+		settled(f);
+		expect(launch_wants_recording(f)).to_equal(std::tuple{false, 0u});
+	});
+
+	it("answers a launch on the render that a clip whose rows hold no notes begins a recording, reading no record", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		static_cast<void>(row_of(f, *f.clip, 60)); // a row, with no notes
+		settled(f);
+		expect(launch_wants_recording(f)).to_equal(std::tuple{true, 0u});
+	});
+
+	it("answers on the render that a melodic clip whose rows it has not taken plays no notes, reaching no row list", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 24); // not settled: the render has taken no table of the clip's rows
+		const bool untaken = f.clip->played_rows.load(std::memory_order_relaxed) == nullptr;
+		const uint32_t faults = deluge::render_row_list_read_faults();
+		bool any = true;
+		{
+			const AudioExcludedSection section;
+			const deluge::memory::RenderBlock render;
+			const deluge::RowListOffLimits off_limits; // the render walks no melodic clip's row list
+			any = f.clip->player().plays_any_notes();
+		}
+		expect(std::tuple{untaken, any, deluge::render_row_list_read_faults() - faults})
+		    .to_equal(std::tuple{true, false, 0u});
+	});
+
+	it("allocates nothing under a row-player hold inside an outer section", _ {
+		bool no_allocation = false;
+		{
+			const AudioExcludedSection outer;
+			const deluge::players::RowPlayHold hold;
+			no_allocation = deluge::memory::inNoAllocationScope();
+		}
+		expect(no_allocation).to_equal(true);
+	});
+
+	it("late-starts a note placed under the play position, its row sounding it, with CatchNotes on", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 200);
+		settled(f);
+		const CatchingNotes catching;
+		const Playing playing{f};
+		play_until(40);
+		add_note(*row, 38, 96); // begun two ticks before: within the lateness a MIDI note may start
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		deluge::edits::runtime::note_placed(*f.song, *f.clip, *row, 38);
+		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
+		expect(std::tuple{note_ons_sent(60), sounding_held(*f.clip, *row), writes_unheld})
+		    .to_equal(std::tuple{1, true, 0u});
 	});
 
 	it("ends a kit row's note on its own drum after the row moves", ${
@@ -421,6 +638,25 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const AudioExcludedSection held; // the players are read held: the render may be rewriting them
 		const deluge::players::RowPlayer* player = f.clip->player().find(*made);
 		expect(player != nullptr ? player->id : NoteRowId{}).to_equal(*made->heard_row_id());
+	});
+
+	it("tells a playing row to pass over a note recorded live at the next grid line, writing its player held", ${
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(384);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24);
+		settled(f);
+		const RecordingLive recording{f, 5};
+		const int32_t grid = recording.grid();
+		const Playing playing{f};
+		const RecordingLive::Recording recorded = RecordingLive::record();
+		play_until(2 * grid + (3 * grid / 4)); // past the grid's middle: the note is placed at the next line
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		live_note(f, 60, true);
+		live_note(f, 60, false); // lifted before the line: the note's end is not recorded there
+		const uint32_t ignored = deluge::players::row_ignore_note_ons_before(*f.clip, *row);
+		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
+		expect(std::tuple{ignored, writes_unheld}).to_equal(std::tuple{static_cast<uint32_t>(3 * grid + 1), 0u});
 	});
 
 	it("knows a publishing gone with its song from one that lives", _ {
