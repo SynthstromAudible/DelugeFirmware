@@ -19,7 +19,9 @@
 #include "project/topology/ids.h"
 #include "project/unrecorded.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include <cppspec.hpp>
@@ -48,6 +50,18 @@ struct Noted {
 	std::vector<ClipId> clips;
 	static void note(const ClipId& clip, const Shared<ClipPlace>& /*before*/, void* into) {
 		static_cast<Noted*>(into)->clips.push_back(clip);
+	}
+	[[nodiscard]] ClipPlaces::Noted sink() { return {.note = &note, .context = this}; }
+};
+
+/// Each clip a run of writes noted, with the version it held before the first, as a step's transaction keeps them.
+struct NotedBefore {
+	std::vector<std::pair<ClipId, Shared<ClipPlace>>> before;
+	static void note(const ClipId& clip, const Shared<ClipPlace>& was, void* into) {
+		auto& held = static_cast<NotedBefore*>(into)->before;
+		if (std::ranges::find(held, clip, &std::pair<ClipId, Shared<ClipPlace>>::first) == held.end()) {
+			held.emplace_back(clip, was);
+		}
 	}
 	[[nodiscard]] ClipPlaces::Noted sink() { return {.note = &note, .context = this}; }
 };
@@ -106,6 +120,23 @@ describe clip_places("a clip's place as a record of its own", ${
 		expect(places.respaced()).to_be_greater_than(0U);
 		// a respace notes each clip it moves besides the one placed
 		expect(noted.clips.size()).to_be_greater_than(40UZ);
+	});
+
+	it("puts a respacing run of writes back by the versions it noted", _ {
+		ClipPlaces places;
+		places.place(clip(1), ClipList::Session, 0, kTrack, kUnrecorded);
+		places.place(clip(2), ClipList::Session, 1, kTrack, kUnrecorded);
+		NotedBefore noted;
+		for (uint32_t id = 3; id <= 42; ++id) {
+			places.place(clip(id), ClipList::Session, 1, kTrack, noted.sink());
+		}
+		expect(places.respaced()).to_be_greater_than(0U);
+		// the respace's moves of the two clips there before are noted, so their versions put the order back
+		expect(std::ranges::contains(noted.before, clip(2), &std::pair<ClipId, Shared<ClipPlace>>::first)).to_be_true();
+		for (const auto& [id, was] : noted.before) {
+			places.restore(id, was, kUnrecorded);
+		}
+		expect(ids(places.session())).to_equal(std::vector{clip(1), clip(2)});
 	});
 
 	it("restores a place erased", _ {

@@ -103,6 +103,9 @@ public:
 	///        takes away and then changes (a kit swap's copy, moved to the replace's track) goes back with this record
 	///        alone, undo and redo alike (lead_newest_pairs).
 	void take_clips_of(RecordPairs& newer);
+	/// @return Whether it holds a pair of @p clip in a store keyed by a clip (its place, mode, audio, fields, rows or
+	///         clip params).
+	[[nodiscard]] bool holds_pairs_of(project::ClipId clip) const;
 	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.
 	void files_needed(std::vector<std::string>& into) const;
 	/// @return The run its pairs are of (StepOpening::run), or none.

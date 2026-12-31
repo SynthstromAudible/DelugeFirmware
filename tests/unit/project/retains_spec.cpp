@@ -180,6 +180,19 @@ describe retains("store retains that keep a step's drums, outputs and clips aliv
 		expect(released).to_equal(std::vector{ClipId{3}});
 	});
 
+	it("keeps a clip both retains name across a fold", _ {
+		StoreRetains song;
+		std::vector<ClipId> released;
+		const auto follower = [&](ClipId key) { released.push_back(key); };
+		song.clips.on_released(follower);
+		CapturedVersions pairs;
+		pairs.of<ClipPlaceRecords>().push_back(
+		    {.key = ClipId{3}, .before = Shared<ClipPlace>::make(ClipPlace{}), .after = {}});
+		StepRetain step{song, pairs};
+		step.take(StepRetain{song, pairs});
+		expect(std::pair{released.size(), song.clips.retained(ClipId{3})}).to_equal(std::pair{std::size_t{0}, true});
+	});
+
 	it("keeps a drum both retains name across a fold", _ {
 		StoreRetains song;
 		Releases releases;

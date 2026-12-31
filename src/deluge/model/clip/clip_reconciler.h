@@ -47,8 +47,10 @@ struct ClipStagePending {
 	std::vector<std::pair<project::ClipId, project::ClipId>> clone_sources;
 	/// The clips Edits moved to another track: the stage moves each runtime clip its records' track no longer matches.
 	std::vector<ClipMove> moved;
-	/// Clips placed whose kept clip's output is not listed yet: one revert's pairs put a clip back before the next puts
-	/// its track back (a kit swap's copy, redone). The stage lists them once the output is.
+	/// Clips placed, in a revert, whose kept clip cannot go back yet: its output is not listed or adopted yet, or holds
+	/// no params for it to take (bridge::can_take_parked). One revert's pairs put a clip back before the next puts its
+	/// track or lanes back (a kit swap's copy, redone); the stage lists them once they are. None outlives the revert
+	/// (ActionLogger::revert settles them).
 	std::vector<project::ClipId> waiting;
 };
 
@@ -68,5 +70,11 @@ void clone_source(::Song& song, project::ClipId clip, project::ClipId source);
 ///        moved onto that track's output.
 /// @param song The song.
 void reconcile_clips(::Song& song);
+
+/// @brief [interaction] Ends a revert's waits: each clip still waiting (ClipStagePending::waiting) is taken back, or
+///        left unmade as a clip there is nothing to make from, by a reconcile outside the revert. Called once a revert
+///        is whole.
+/// @param song The song.
+void settle_waiting_clips(::Song& song);
 
 } // namespace deluge::model

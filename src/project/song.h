@@ -255,7 +255,7 @@ public:
 	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 	/// The song's tracks, their devices and arrangement instances, in order.
 	Topology topology;
-	/// Each clip's list, place, track and launch slots: the model holds a clip exactly while it has a place.
+	/// Each clip's list, place and track: the model holds a clip exactly while it has a place.
 	ClipPlaces clip_places; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
 	/// @brief The track a clip belongs to (ClipPlaces::track_of).

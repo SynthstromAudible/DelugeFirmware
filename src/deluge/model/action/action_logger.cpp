@@ -27,6 +27,7 @@
 #include "model/action/step_views.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_reconciler.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/record_pairs.h"
@@ -459,7 +460,8 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 			reverting_ = outer;
 		}
 		if (currentSong != nullptr) {
-			deluge::edits::settle_kept_drums(*currentSong); // the step that went across holds its rows now
+			deluge::edits::settle_kept_drums(*currentSong);    // the step that went across holds its rows now
+			deluge::model::settle_waiting_clips(*currentSong); // a clip its pairs listed is back, or left unmade
 		}
 		revertGeneration_++;
 

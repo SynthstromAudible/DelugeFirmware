@@ -40,8 +40,9 @@ namespace deluge::bridge {
 /// @return The topology.
 [[nodiscard]] project::Topology read_topology(::Song& song, project::Topology& ids);
 
-/// @brief The clip places @p song's runtime lists make: each listed clip in its list's order, on its output's track,
-///        launched by the session macro slots that name it. Unnoted.
+/// @brief The clip places @p song's runtime lists make: each listed clip in its list's order, on its output's track.
+///        Unnoted. The firmware reads the places it keeps; this is the runtime's side for the specs and the
+///        edit-undo-redo driver to compare them with.
 [[nodiscard]] project::ClipPlaces read_clip_places(::Song& song);
 
 /// @brief Refreshes @p song's topology records from its runtime: each listed track's device (its kind, and a kit's

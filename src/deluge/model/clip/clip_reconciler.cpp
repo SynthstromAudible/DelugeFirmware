@@ -38,6 +38,7 @@
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
+#include "model/topology/track_table.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/arp_record.h"
@@ -195,13 +196,16 @@ void match_lists(::Song& song, ClipStagePending& pending, std::span<const ClipId
 	std::vector<::Clip*> brought;
 
 	const auto make = [&](ClipId id) -> ::Clip* {
-		// Detached from an output not listed yet, or with no params there to take yet: the pairs that list it, or hold
-		// its lanes there, come next in the same revert (a kit swap's copy, redone), and then this. A made clip holds
-		// its own params and goes back as its maker left it.
+		// In a revert, detached from an output not listed or adopted yet, or with no params there to take yet: the
+		// pairs that list it, or hold its lanes there, come later in the same revert (a kit swap's copy, redone), and
+		// then this. Outside a revert nothing more is coming: it is taken back, or left unmade, now. A made clip holds
+		// its own params and goes back as its maker left it; a MIDI or CV clip takes no parked lanes.
 		if (const UnlistedClip* kept = song.live.unlisted_clips.find(id);
-		    kept != nullptr && kept->detached && kept->clip->output != nullptr
+		    project::current_lane_write() == project::LaneWrite::Undo && kept != nullptr && kept->detached
+		    && kept->clip->output != nullptr
 		    && (song.getOutputIndex(kept->clip->output) < 0 || kept->clip->output->doc() == nullptr
-		        || !bridge::can_take_parked(song, bridge::ParamOwner{kept->clip->output}, *kept->clip))) {
+		        || (kept->clip->output->type != OutputType::MIDI_OUT && kept->clip->output->type != OutputType::CV
+		            && !bridge::can_take_parked(song, bridge::ParamOwner{kept->clip->output}, *kept->clip)))) {
 			pending.waiting.push_back(id);
 			return nullptr;
 		}
@@ -288,9 +292,11 @@ void match_lists(::Song& song, ClipStagePending& pending, std::span<const ClipId
 }
 
 /// Moves each of @p moved whose runtime output is not its records' track onto that track's output: its params go with
-/// it, and the output it left picks another active clip.
+/// it, and the output it left picks another active clip. An instrument a restore moved clips back onto then takes up
+/// the play: an arrangement instance playing one of them resumes, or its session clip is the active one, positioned.
 void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 	std::vector<std::pair<Output*, InstrumentClip*>> favoured; // the first clip moved onto each output
+	std::vector<Instrument*> restored;                         // each instrument a restore moved clips back onto
 	for (const ClipMove& move : moved) {
 		const ClipId id = move.clip;
 		::Clip* clip = song.clipForId(std::to_underlying(id));
@@ -333,6 +339,9 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 		}
 		if (move.keeps_arp && clip->type == ClipType::INSTRUMENT) {
 			bridge::put_clip_arp(song, *clip, arp); // the restore's, which the move to a synth replaced
+			if (auto* instrument = static_cast<Instrument*>(target); !std::ranges::contains(restored, instrument)) {
+				restored.push_back(instrument);
+			}
 		}
 		if (song.live.parked.has(*left)) {
 			continue; // a pooled output plays no clip (an undone run's later track, its clips moved back)
@@ -346,6 +355,9 @@ void move_clips(::Song& song, const std::vector<ClipMove>& moved) {
 				left->setActiveClip(stack->addTimelineCounter(own));
 			}
 		}
+	}
+	for (Instrument* instrument : restored) {
+		song.instrumentSwapped(instrument);
 	}
 }
 
@@ -376,13 +388,29 @@ void follow_restored_tracks(::Song& song, std::span<const ClipId> written, std::
 void reconcile_clips(::Song& song) {
 	ClipStagePending& pending = song.live.clip_stage;
 	std::vector<ClipMove> moved = std::exchange(pending.moved, {});
-	const bool waited = !std::exchange(pending.waiting, {}).empty(); // listed now, or waiting again
+	const std::vector<ClipId> waited = std::exchange(pending.waiting, {}); // listed now, or waiting again
 	if (const project::model_vector<ClipId> written = song.project.clip_places.take_written();
-	    !written.empty() || waited) {
+	    !written.empty() || !waited.empty()) {
 		match_lists(song, pending, written, moved);
-		follow_restored_tracks(song, written, moved);
+		// A clip that waited follows its restored track as the written ones do
+		std::vector<ClipId> restored{written.begin(), written.end()};
+		for (const ClipId id : waited) {
+			if (!std::ranges::contains(restored, id)) {
+				restored.push_back(id);
+			}
+		}
+		follow_restored_tracks(song, restored, moved);
 	}
 	move_clips(song, moved);
+}
+
+void settle_waiting_clips(::Song& song) {
+	if (song.live.clip_stage.waiting.empty()) {
+		return;
+	}
+	// Its end reconciles (or an outer operation's, which ends later), outside the revert: nothing waits there, so the
+	// topology, which publishes only once every placed clip is listed, publishes again
+	const RecordOperation operation{song};
 }
 
 } // namespace deluge::model

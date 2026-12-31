@@ -427,6 +427,41 @@ void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
 	count();
 }
 
+namespace {
+
+/// @return The clip a clip-keyed store's @p key is of.
+template <class Key>
+[[nodiscard]] project::ClipId clip_of(const Key& key) {
+	if constexpr (std::is_same_v<Key, project::NoteRowAddress>) {
+		return key.clip;
+	}
+	else {
+		return project::ClipId{key};
+	}
+}
+
+/// Calls @p visit with each store keyed by a clip: its place, mode, audio, fields, rows and clip params.
+template <class Visit>
+void for_each_clip_store(Visit&& visit) {
+	visit(project::ClipPlaceRecords{});
+	visit(project::ClipModeRecords{});
+	visit(project::AudioClipRecords{});
+	visit(project::ClipFieldRecords{});
+	visit(project::NoteRowRecords{});
+	visit(project::ClipParamRecords{});
+}
+
+} // namespace
+
+bool RecordPairs::holds_pairs_of(project::ClipId clip) const {
+	bool holds = false;
+	for_each_clip_store([&]<class S>(S /*store*/) {
+		holds =
+		    holds || std::ranges::any_of(pairs_.of<S>(), [&](const auto& pair) { return clip_of(pair.key) == clip; });
+	});
+	return holds;
+}
+
 void RecordPairs::take_clips_of(RecordPairs& newer) {
 	std::vector<project::ClipId> clips;
 	for (const auto& pair : pairs_.of<project::ClipPlaceRecords>()) {
@@ -435,16 +470,8 @@ void RecordPairs::take_clips_of(RecordPairs& newer) {
 	if (clips.empty()) {
 		return;
 	}
-	const auto clip_of = []<class Key>(const Key& key) {
-		if constexpr (std::is_same_v<Key, project::NoteRowAddress>) {
-			return key.clip;
-		}
-		else {
-			return project::ClipId{key};
-		}
-	};
 	bool taken = false;
-	const auto take = [&]<class S>(S /*store*/) {
+	for_each_clip_store([&]<class S>(S /*store*/) {
 		auto& theirs = newer.pairs_.of<S>();
 		project::PairsOf<S> moving;
 		for (auto& pair : theirs) {
@@ -456,16 +483,10 @@ void RecordPairs::take_clips_of(RecordPairs& newer) {
 			return;
 		}
 		std::erase_if(theirs, [&](const auto& pair) { return std::ranges::contains(clips, clip_of(pair.key)); });
-		project::PairsOf<S> rest;
-		fold_into<S>(pairs_.of<S>(), moving, FoldRule::Always, rest);
+		project::PairsOf<S> unused; // FoldRule::Always takes every pair: none is left over
+		fold_into<S>(pairs_.of<S>(), moving, FoldRule::Always, unused);
 		taken = true;
-	};
-	take(project::ClipPlaceRecords{});
-	take(project::ClipModeRecords{});
-	take(project::AudioClipRecords{});
-	take(project::ClipFieldRecords{});
-	take(project::NoteRowRecords{});
-	take(project::ClipParamRecords{});
+	});
 	if (!taken) {
 		return;
 	}

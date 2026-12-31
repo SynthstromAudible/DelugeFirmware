@@ -23,6 +23,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_owner.h"
+#include "model/clip/clip_reconciler.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
@@ -185,13 +186,16 @@ std::expected<commands::StepId, Error> LoggerSteps::commit(project::Song& model,
 	case commands::NoStep::Refuse: {
 		// What the write changed goes back, as an undo of a step holding only it would put it back
 		modulation::LaneOperation operation; // its lanes published for the render once it is whole
-		const project::LaneWriteScope scope{project::LaneWrite::Undo};
-		// Asking for the step already ended the redo history and closed the newest step, as a gesture's ask does
-		edits::RecordPairs back{std::move(pairs), &song};
-		edits::Context ctx{song, song.project};
-		if (!back.apply(ctx)) {
-			actionLogger.note_record_failed(); // put back only in part: older steps must not replay onto it
+		{
+			const project::LaneWriteScope scope{project::LaneWrite::Undo};
+			// Asking for the step already ended the redo history and closed the newest step, as a gesture's ask does
+			edits::RecordPairs back{std::move(pairs), &song};
+			edits::Context ctx{song, song.project};
+			if (!back.apply(ctx)) {
+				actionLogger.note_record_failed(); // put back only in part: older steps must not replay onto it
+			}
 		}
+		model::settle_waiting_clips(song); // a clip the put-back listed is back, or left unmade
 		return std::unexpected{Error::INSUFFICIENT_RAM};
 	}
 	}

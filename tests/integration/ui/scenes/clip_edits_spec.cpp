@@ -102,7 +102,7 @@ private:
 };
 
 /// Applies @p edit, expecting success, and hands back what undoes it: a versioned edit as a step of its own, undone by
-/// the history (its pairs); any other by its inverse.
+/// the history (its pairs); any other (the spec's own HistoryRevert, or a seed) by what its apply returns.
 Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 	if (dynamic_cast<HistoryRevert*>(&edit) != nullptr) {
 		auto back = edit.apply(ctx);
@@ -122,7 +122,7 @@ Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 	return deluge::edits::make_inverse<HistoryRevert>(BEFORE);
 }
 
-/// Adds a clone of @p f's clip, which holds three notes, at the end of the session list; its inverse is dropped.
+/// Adds a clone of @p f's clip, which holds three notes, at the end of the session list; its undo is dropped.
 Clip* add_clone(spec::SongFixture& f) {
 	for (int32_t pos : {0, 24, 48}) {
 		spec::add_note(f.clip, 60, pos, 12);
@@ -182,7 +182,7 @@ describe clip_edits("the clip Edits and their undo", ${
 	before_each([] { actionLogger.deleteAllLogs(); }); // each example's song starts with no steps
 	after_each([] { actionLogger.deleteAllLogs(); });
 
-	it("adds a clone of a clip, and its inverse removes it", _ {
+	it("adds a clone of a clip, and its undo removes it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->setLoopLength(f.clip->loopLength() * 2);
 		spec::add_note(f.clip, 60, 0, 12);
@@ -206,7 +206,7 @@ describe clip_edits("the clip Edits and their undo", ${
 		expect(f.song->live.clips.session_clips[0]).to_equal(clone);
 	});
 
-	it("removes a clip, and its inverse brings the same clip back at its place on its track", _ {
+	it("removes a clip, and its undo brings the same clip back at its place on its track", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
 		const ClipId id{clip->id()};
@@ -224,7 +224,7 @@ describe clip_edits("the clip Edits and their undo", ${
 		    .to_equal(std::to_underlying(track_of(f)));
 	});
 
-	it("moves a clip with arrangement instances to the arrangement-only list, and its inverse back to its place", _ {
+	it("moves a clip with arrangement instances to the arrangement-only list, and its undo back to its place", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
 		const ClipId id{clip->id()};
@@ -257,7 +257,7 @@ describe clip_edits("the clip Edits and their undo", ${
 		expect(macro().clip_id.value_or(0)).to_equal(clip->id());
 	});
 
-	it("moves a clip within the session list, and its inverse moves it back", _ {
+	it("moves a clip within the session list, and its undo moves it back", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clip = add_clone(f);
 		Context ctx{*f.song, f.song->project};
@@ -268,7 +268,7 @@ describe clip_edits("the clip Edits and their undo", ${
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id(), clip->id()});
 	});
 
-	it("moves an arrangement-only clip into the session, and its inverse back to its place in that list", _ {
+	it("moves an arrangement-only clip into the session, and its undo back to its place in that list", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* first = add_clone(f);
 		Clip* second = add_clone(f);
@@ -292,7 +292,7 @@ describe clip_edits("the clip Edits and their undo", ${
 		expect(static_cast<int32_t>(first->section())).to_equal(int32_t{RemoveClip::kNoSection});
 	});
 
-	it("removes an arrangement-only clip, and its inverse brings the same clip back at its place", _ {
+	it("removes an arrangement-only clip, and its undo brings the same clip back at its place", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* first = add_clone(f);
 		Clip* second = add_clone(f);
@@ -393,7 +393,7 @@ describe clip_edits("the clip Edits and their undo", ${
 		actionLogger.deleteAllLogs(); // the step goes unapplied
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 	});
-	it("moves an audio clip to another audio track, its params with it, and its inverse moves it back", _ {
+	it("moves an audio clip to another audio track, its params with it, and its undo moves it back", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		AudioOutput* other = second_audio_output(f);
 		Context ctx{*f.song, f.song->project};

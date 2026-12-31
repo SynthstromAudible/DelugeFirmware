@@ -263,6 +263,8 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		g_exit = 1;
 	}
 	print_sites(unheld_record_edit_sites(), "RECORD-EDIT-SITE");
+	// The clip lists respaced: each a place write behind the records, which older steps holding a moved place refuse
+	std::printf("CLIP-RANKS-AUDIT %s respaced=%u\n", id, static_cast<unsigned>(deluge::project::clip_ranks_respaced()));
 	// The render writes no note row: a take's notes are the drain's (model/channel/recording_changes.h)
 	const uint32_t note_rows = deluge_render_note_row_faults() - render_note_row_faults;
 	std::printf("RENDER-WRITE-AUDIT %s note_rows=%u\n", id, static_cast<unsigned>(note_rows));

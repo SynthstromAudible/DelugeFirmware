@@ -135,10 +135,13 @@ describe clip_place_records("clip place records", ${
 
 	it("a load leaves no step and nothing for the clips stage", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		(void)add_clone(f, 1);
+		const ClipId clone{add_clone(f, 1)->id()};
 		actionLogger.deleteAllLogs();
 		deluge::model::clip_writes::adopt_all(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		// No clip kept aside, and none a step retains
+		expect(std::pair{f.song->live.unlisted_clips.holds(clone), f.song->live.retains.clips.retained(clone)})
+		    .to_equal(std::pair{false, false});
 		expect(f.song->project.clip_places.take_written().empty()).to_be_true();
 		expect(f.song->live.clip_stage.clone_sources.empty()).to_be_true();
 		expect(f.song->live.clip_stage.moved.empty()).to_be_true();
@@ -205,6 +208,11 @@ describe clip_place_records("clip place records", ${
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(0UZ);
 		expect(static_cast<int32_t>(clone->section())).to_equal(static_cast<int32_t>(section));
 		expect(macro_kind(*f.song, 4)).to_equal(SessionMacroKind::CLIP_LAUNCH);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true(); // and redoes
+		expect(ids_of(f.song->live.clips.arrangement_only_clips)).to_equal(std::vector<uint32_t>{clone->id()});
+		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
+		expect(static_cast<int32_t>(clone->section())).to_equal(static_cast<int32_t>(section + 1));
+		expect(macro_kind(*f.song, 4)).to_equal(SessionMacroKind::NO_MACRO);
 		actionLogger.deleteAllLogs();
 	});
 
@@ -234,6 +242,9 @@ describe clip_place_records("clip place records", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(ids_of(f.song->live.clips.session_clips))
 		    .to_equal(std::vector<uint32_t>{made->id(), f.clip->id(), clone->id()});
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true(); // and redoes, the made clip still in front
+		expect(ids_of(f.song->live.clips.session_clips))
+		    .to_equal(std::vector<uint32_t>{made->id(), clone->id(), f.clip->id()});
 		actionLogger.deleteAllLogs();
 	});
 

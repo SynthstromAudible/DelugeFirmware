@@ -100,7 +100,7 @@ struct TrackOrderRecord {
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 };
 
-/// @brief Each clip's place (its list, order, track and launch slots), by clip id. A clip a version brings back is
+/// @brief Each clip's place (its list, order and track), by clip id. A clip a version brings back is
 ///        made by the engine's clips stage, at the restore's operation end; one with no version is taken out there.
 struct ClipPlaceRecords {
 	using Key = ClipId;
@@ -249,12 +249,12 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// clips' places after the tracks they name and before every record of a clip, the session macros after the clips'
-/// places and tracks their slots name, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
-/// lanes, so a row a step brings back is there when its lanes are, the lanes after the managers that hold them, a
-/// clip's mode before its records, a clip's fields before its rows (a length put back after them would trim what they
-/// put back), and the song's settings after the clips their sync scaling names.
+///        clips' places after the tracks they name and before every record of a clip, the session macros after the
+///        clips' places and tracks their slots name, the param managers after the drums, so a kit row's drum is there
+///        when its managers follow, the note rows before the lanes, so a row a step brings back is there when its
+///        lanes are, the lanes after the managers that hold them, a clip's mode before its records, a clip's fields
+///        before its rows (a length put back after them would trim what they put back), and the song's settings after
+///        the clips their sync scaling names.
 using CapturedStores =
     StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, ClipPlaceRecords, SessionMacrosRecord,
 	          DrumRecords, ClipModeRecords, AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords,

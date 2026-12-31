@@ -5832,7 +5832,10 @@ mergedAll:
 			         const deluge::model::RecordOperation operation{*this};
 			         removed = deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value();
 		         }
-		         if (removed) { // callers run outside any record write: the operation above was the outermost
+		         if (removed) {
+			         // Callers run outside any record write: the operation above was the outermost, so the stage has
+			         // taken the clip out of the list and kept it
+			         deluge::contract::check(live.clips.session_clips.getIndexForClip(clip) < 0, "E495"_f);
 			         live.unlisted_clips.let_go_unheld(*this);
 		         }
 		         return removed;
@@ -5860,7 +5863,11 @@ void Song::removeSessionClipLowLevel(Clip* clip, int32_t clipIndex) {
 		clip->activeIfNoSolo = false;
 	}
 
-	deluge::edits::clear_launch_macros(*this, deluge::project::ClipId{clip->id()}); // into the step open, as adopt
+	{
+		// Into the step open; where no scope says otherwise no step holds it, as adopt's place write below
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+		deluge::edits::clear_launch_macros(*this, deluge::project::ClipId{clip->id()});
+	}
 
 	live.clips.session_clips.erase(live.clips.session_clips.begin() + clipIndex);
 	deluge::model::clip_writes::adopt(*this, *clip);

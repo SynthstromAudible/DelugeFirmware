@@ -85,6 +85,7 @@ uint32_t incoming_generation = 0;
 	return Device{.kind = device_kind(output.type)};
 }
 
+/// The track @p clip is on: its output's, or track 0 for a clip with no output or an output with no id yet.
 [[nodiscard]] TrackId track_of_clip(const Clip& clip) {
 	const std::optional<uint32_t> output = clip.output != nullptr ? clip.output->id() : std::nullopt;
 	return TrackId{output.value_or(0)};

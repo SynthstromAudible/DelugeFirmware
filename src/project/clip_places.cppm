@@ -31,7 +31,20 @@ export module deluge.project.clip_places;
 import std.compat;
 import deluge.base.contract;
 
+namespace deluge::project {
+
+/// Respaces of every song's lists since the program began (clip_ranks_respaced).
+std::uint32_t g_ranks_respaced = 0; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): a diagnostic count
+
+} // namespace deluge::project
+
 export namespace deluge::project {
+
+/// @brief [interaction] How many times any song's clip list was respaced: each is a place write behind the records that
+///        an older step holding a moved clip's place then refuses to undo. A diagnostic, read by the scenes' audit.
+[[nodiscard]] inline std::uint32_t clip_ranks_respaced() noexcept {
+	return g_ranks_respaced;
+}
 
 /// @brief Which of the song's clip lists.
 enum class ClipList : std::uint8_t {
@@ -96,8 +109,8 @@ public:
 	[[nodiscard]] std::size_t size() const { return places_.size(); }
 
 	/// @brief Places @p clip at @p index (clamped) of @p list, on @p track: made where the model lacks it, moved where
-	/// it has it. Where no rank is free at @p index the list is respaced first.
-	///        Noted by @p by: the clip, and each clip a respace moves.
+	///        it has it. Where no rank is free at @p index the list is respaced first. Noted by @p by: the clip, and
+	///        each clip a respace moves.
 	void place(ClipId clip, ClipList list, std::int32_t index, TrackId track, const Noted& by) {
 		std::optional<ClipRank> at = free_rank(list, clip, index);
 		if (!at) {
@@ -211,6 +224,7 @@ private:
 			}
 		}
 		++respaced_;
+		++g_ranks_respaced;
 		rebuild_lists();
 	}
 
