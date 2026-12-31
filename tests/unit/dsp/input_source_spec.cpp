@@ -18,7 +18,6 @@
 // gives it back, and renders silence while the pool has no block free), and the channels it routes into the voice's
 // buffer, mono, stereo and panned for a stereo-unison part.
 
-#include "instruments/classic/audio/sources/input/input_source.h"
 #include "plugin/memory_service.h"
 
 #include <array>
@@ -30,6 +29,7 @@
 #include "host/memory/host_memory.h"
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.ports;
+import deluge.instruments.classic.audio.sources;
 #include "support/memory/test_platform.h"
 
 #include "support/spec_main.h"
@@ -39,7 +39,7 @@ import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.types;
 
 namespace {
-using Input = deluge::synth::InputSource;
+using Input = deluge::instruments::classic::audio::sources::InputSource;
 using deluge::dsp::Q;
 using deluge::instruments::classic::audio::ports::LiveInputStore;
 using deluge::instruments::classic::types::OscType;
@@ -183,7 +183,7 @@ Q<31> levelled(int32_t word, int32_t frame) {
 } // namespace
 
 // clang-format off
-describe input_source("deluge::synth::InputSource", ${
+describe input_source("the classic live-input source", ${
 	it("takes its shifter's block from the host's pool and gives it back", _ {
 		Voice voice;
 		const deluge::plugin::BlockPoolId pool = voice.store.inputs().shifters;
@@ -277,6 +277,50 @@ describe input_source("deluge::synth::InputSource", ${
 			rig.render(kUnity);
 		}
 		expect(rig.memory.taken(pool)).to_equal(std::size_t{0});
+	});
+	it("pans a stereo input's stereo-unison part channel by channel (B2)", _ {
+		for (const uint32_t increment : {kUnity, kUnity * 2}) {
+			Rig rig{OscType::InputStereo};
+			rig.stereo_buffer = true;
+			rig.unison = true;
+			rig.pan_r = deluge::dsp::Q<30>::from_raw(0);
+			for (int block = 0; block < 4; block++) {
+				rig.render(increment);
+			}
+			bool right_silent = true;
+			bool left_sounds = false;
+			for (int32_t i = 0; i < kFrames; i++) {
+				right_silent = right_silent && rig.out[(2 * i) + 1].raw() == 0;
+				left_sounds = left_sounds || rig.out[(2 * i)].raw() != 0;
+			}
+			expect(right_silent).to_be_true();
+			expect(left_sounds).to_be_true();
+		}
+	});
+	it("renders a pitched input with no history as silence, not at its natural rate (B3)", _ {
+		Rig rig{OscType::InputL, true, false};
+		rig.render(kUnity * 2);
+		expect(silent(rig.out)).to_be_true();
+		expect(rig.port.refusals).to_equal(0);
+	});
+	it("shifts a stereo input into a mono buffer within the buffer, condensed (B4)", _ {
+		Rig rig{OscType::InputStereo};
+		rig.out.fill(Q<31>::from_raw(0x5A5A'5A5A));
+		std::fill_n(rig.out.begin(), kFrames, Q<31>{});
+		for (int block = 0; block < 4; block++) {
+			rig.render(kUnity * 2);
+		}
+		const std::span<const Q<31>> tail = std::span{rig.out}.subspan(kFrames);
+		expect(std::ranges::all_of(tail, [](Q<31> s) { return s.raw() == 0x5A5A'5A5A; })).to_be_true();
+	});
+	it("plays a stereo input on a mono-mic host into both sides of a stereo buffer", _ {
+		Rig rig{OscType::InputStereo, false};
+		rig.stereo_buffer = true;
+		rig.render(kUnity);
+		for (int32_t i = 0; i < kFrames; i++) {
+			expect(rig.out[(2 * i)].raw()).to_equal(levelled(kLeft, i).raw());
+			expect(rig.out[(2 * i) + 1].raw()).to_equal(levelled(kLeft, i).raw());
+		}
 	});
 });
 // clang-format on

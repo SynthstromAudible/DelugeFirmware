@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 import deluge.instruments.classic.audio.engine_table;
-#include "instruments/classic/audio/sources/input/input_source.h"
 import deluge.instruments.classic.audio.sources;
 
 #include "fake_voice_ports.h"

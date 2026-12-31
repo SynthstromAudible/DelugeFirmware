@@ -52,7 +52,7 @@ arm = [
   '^deluge::instruments::classic::audio::',
   '^deluge::instruments::modern::(audio|matrix)::',
   '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
-  '^deluge::synth::(Voice|SlotEngine|Dx7Engine|InputSource)(::|<)',
+  '^deluge::synth::(Voice|SlotEngine|Dx7Engine)(::|<)',
   '^deluge::synth::(va_shape|matrix)::',
   '^deluge::synth::synced_(phase_increment|period_ticks)$',
   '^(Envelope|LFO)::',

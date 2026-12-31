@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/sources/input/input_source.h"
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 
 /// @file
@@ -37,6 +36,7 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.engine_table;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.types;
+import :input;
 import :sample;
 import :supersaw;
 import :virtual_analog;
@@ -87,7 +87,7 @@ struct SampleKind {
 
 /// @brief The live-input row: the audio input played through its port, at its own rate.
 struct InputKind {
-	using Source = synth::InputSource;
+	using Source = InputSource;
 	static constexpr bool kHeld = false;
 	static constexpr bool kOwnsNote = false;
 	static constexpr bool kOwnRate = true;

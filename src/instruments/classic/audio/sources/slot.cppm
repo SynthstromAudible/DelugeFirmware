@@ -17,7 +17,6 @@
 
 module;
 
-#include "instruments/classic/audio/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "instruments/classic/audio/voice/voice_inputs.h"
 
 export module deluge.instruments.classic.audio.sources:slot;
@@ -27,6 +26,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.types;
+import :input;
 import :sample;
 import :supersaw;
 import :table;
