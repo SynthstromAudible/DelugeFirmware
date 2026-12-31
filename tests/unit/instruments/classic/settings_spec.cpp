@@ -242,12 +242,15 @@ describe settings("the Deluge instrument's settings schema", ${
 	});
 
 	it("holds a written time-stretch amount to the range its speed table covers", _ {
-		SoundState s = sampleState();
-		(void)write_setting(s, "osc1/timeStretchAmount", Value::make_integer(60));
-		(void)write_setting(s, "osc2/timeStretchAmount", Value::make_integer(-60));
-		constexpr int32_t limit = deluge::instruments::classic::state::kTimeStretchAmountLimit;
-		expect(static_cast<int32_t>(sample_playback(s, SourceId::A).time_stretch_amount)).to_equal(limit);
-		expect(static_cast<int32_t>(sample_playback(s, SourceId::B).time_stretch_amount)).to_equal(-limit);
+		constexpr int32_t limit = state::kTimeStretchAmountLimit;
+		// 200 and -200 are past int8 too: a write that narrowed before clamping would wrap them to the other side
+		for (const auto [above, below] : {std::pair{60, -60}, std::pair{200, -200}}) {
+			SoundState s = sampleState();
+			(void)write_setting(s, "osc1/timeStretchAmount", Value::make_integer(above));
+			(void)write_setting(s, "osc2/timeStretchAmount", Value::make_integer(below));
+			expect(static_cast<int32_t>(sample_playback(s, SourceId::A).time_stretch_amount)).to_equal(limit);
+			expect(static_cast<int32_t>(sample_playback(s, SourceId::B).time_stretch_amount)).to_equal(-limit);
+		}
 	});
 
 	it("offers every oscillator type as an oscillator's type", _ {
