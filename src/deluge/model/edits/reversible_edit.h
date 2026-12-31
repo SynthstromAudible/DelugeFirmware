@@ -6,6 +6,7 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "modulation/action/action_type.h"
+#include "project/param_address.h"
 #include "util/exceptions.h"
 import std.compat;
 
@@ -24,6 +25,7 @@ enum class ActionAddition;
 namespace deluge::edits {
 
 class ReversibleEdit;
+struct BaselineOverflow;
 
 /// @brief Frees an inverse made by make_inverse(): destroys it and returns its SDRAM, like every undo record.
 struct InverseDelete {
@@ -45,9 +47,6 @@ enum class MergeKey : uint8_t {
 	CLIP_LENGTH,  ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
 	CLIP_SECTION, ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
-	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
-	                   ///< baseline).
-	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
 	LANE_SHIFT,        ///< A run of one lane's shifts in the automation editor: one inverse holding each shift's
 	                   ///< record, the newest first (scoped by the lane).
 	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
@@ -126,17 +125,6 @@ public:
 	/// @return Whether @p other, of this one's merge key and scope, edits what this one does: a scope packing an
 	/// address into 64 bits may share it with another address, which must not merge.
 	[[nodiscard]] virtual bool same_target(const ReversibleEdit& /*other*/) const noexcept { return true; }
-	/// @brief A preset save moved the baselines of @p set's owner from @p before to @p after and kept @p set's values:
-	///        the offsets this edit holds of @p set take the same difference, so applying it gives back the values it
-	///        held. The default holds none.
-	virtual void keep_values(const project::OwnerKey& /*set*/, const project::DocBaselines& /*before*/,
-	                         const project::DocBaselines& /*after*/) {}
-	/// @brief A preset save moved @p owner's baselines from @p before to @p after, once per owner whatever sets it
-	/// kept:
-	///        the baselines this edit holds of @p owner take the same difference, so applying it moves values by what
-	///        it did. The default holds none.
-	virtual void keep_baselines(const project::OwnerId& /*owner*/, const project::DocBaselines& /*before*/,
-	                            const project::DocBaselines& /*after*/) {}
 };
 
 /// @brief Makes an inverse in SDRAM.
@@ -193,6 +181,12 @@ enum class FoldRule : uint8_t {
 	Continues, ///< a pair whose before is the after the step holds (a take's frame): a record a write no step holds
 	           ///< changed between keeps a pair of its own, newer, so undo leaves that write standing
 };
+
+/// @brief A preset save moved a baseline @p step gives back past what an int32 holds (@p overflow): each lane of it
+///        the step holds gives back its clip offset moved by the rest, and each it does not hold is held so (its
+///        before the lane as it stands, so moved; its after the lane as it stands), so the undo gives back the values
+///        the step left. A write since to such a lane refuses that undo.
+void hold_baseline_overflow(Action& step, ::Song& song, const BaselineOverflow& overflow);
 
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
 ///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, by
@@ -259,5 +253,11 @@ struct StepOpening {
 /// @param step    Set to the step the edit recorded into (null when none opened).
 /// @return The edit's error, with nothing changed; or Error::NONE.
 [[nodiscard]] Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step = nullptr);
+
+/// @brief [interaction] Whether the open step the plain Edit being applied (apply(Context&, Edit&, StepOpening, …))
+///        joins holds @p address's lane already: the version noted now is one the step's fold drops, which no undo
+///        puts back, so what plays while the lane holds it is no undo's to play again (a knob's run of turns noting
+///        one version per turn would push every other lane's played value out).
+[[nodiscard]] bool joined_step_holds_lane(const project::ParamAddress& address) noexcept;
 
 } // namespace deluge::edits
