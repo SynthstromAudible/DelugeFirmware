@@ -38,9 +38,10 @@ std::atomic<uint32_t> g_targetStackBuilds{0};
 
 /// The lane's song, timeline and row: enough for where it plays, without its params.
 ::ModelStackWithNoteRow* row_stack_of(const LaneTarget& target, void* memory) {
-	return setupModelStackWithSong(memory, target.song)
-	    ->addTimelineCounter(target.timeline)
-	    ->addNoteRow(target.note_row_id, target.note_row);
+	::ModelStackWithTimelineCounter* stack =
+	    setupModelStackWithSong(memory, target.song)->addTimelineCounter(target.timeline);
+	return target.kit_slot ? stack->addKitSlot(target.note_row_id)
+	                       : stack->addNoteRow(target.note_row_id, target.note_row);
 }
 } // namespace
 
@@ -65,6 +66,7 @@ LaneTarget target_of(const ::ModelStackWithAutoParam& stack, std::optional<proje
 	    .timeline = stack.getTimelineCounterAllowNull(),
 	    .note_row_id = stack.noteRowId,
 	    .note_row = stack.getNoteRowAllowNull(),
+	    .kit_slot = stack.isKitSlot(),
 	    .owner = stack.owner,
 	    .engine_manager = stack.paramManager,
 	    .collection = stack.paramCollection,

@@ -2180,13 +2180,15 @@ private:
 enum class LongRow : uint8_t {
 	Walk,        ///< the render's walk of the row: each note found from the play position and read, once round
 	InsertErase, ///< one note inserted in the row's middle and erased again
-	Undo, ///< an undo of a one-note insert in the row record's middle, a note at its start changed since: per note
-	Play, ///< the row played once round in a CV clip, as the render plays it: each note's start and end processed
+	Undo,    ///< an undo of a one-note insert in the row record's middle, a note at its start changed since: per note
+	Play,    ///< the row played once round in a CV clip, as the render plays it: each note's start and end processed
+	KitPlay, ///< the same notes across eight gate drum rows of a kit clip, played once round as the render plays them
 };
 
 /// @brief The long-row cases: a row of 2,000 notes, walked as the render walks it, or edited in its middle; or its
 ///        record's pair for a one-note insert put back, note by note (restore3); or played in a clip by the clip's
-///        own sequencing (InstrumentClip::processCurrentPos), at each note's start and end.
+///        own sequencing (InstrumentClip::processCurrentPos), at each note's start and end; or spread across a kit
+///        clip's eight rows and played the same way.
 /// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work. The undo
 ///          case makes its pair in the block too (the record's versions either side of the insert, and the later
 ///          write).

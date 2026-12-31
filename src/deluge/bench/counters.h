@@ -51,6 +51,10 @@ public:
 	/// @brief Reads every counter.
 	/// @return The current reading.
 	[[nodiscard]] virtual Sample read() = 0;
+
+	/// @brief Whether any counter has counted 2^32 or more since start(), so a delta taken since then may be short by
+	/// a multiple of 2^32.
+	[[nodiscard]] virtual bool wrapped() const = 0;
 };
 
 } // namespace deluge::bench
