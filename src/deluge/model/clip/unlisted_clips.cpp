@@ -32,6 +32,11 @@ import std.compat;
 
 namespace deluge::model {
 
+void UnlistedClips::follow_retains(::Song& song) {
+	released_.song = &song;
+	song.live.retains.clips.on_released(released_);
+}
+
 void UnlistedClips::keep(project::ClipId id, ::Clip* clip, std::optional<ClipLaunch> launch_at_removal) {
 	clips_.push_back({.id = id, .kept = {.clip = clip, .detached = true}, .launch_at_removal = launch_at_removal});
 }
@@ -93,6 +98,7 @@ void UnlistedClips::let_go_all(::Song& song) {
 		clips_.pop_back();
 		song.deleteClipObject(clip, true, InstrumentRemoval::NONE);
 	}
+	song.live.retains.clips.clear(); // no step outlives the song to release them
 }
 
 std::size_t UnlistedClips::memory_bytes(project::ClipId id) const noexcept {

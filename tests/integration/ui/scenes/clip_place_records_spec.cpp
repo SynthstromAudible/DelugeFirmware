@@ -13,6 +13,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/recording.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/write_recorder.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
@@ -25,6 +26,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <utility>
@@ -98,10 +100,13 @@ describe clip_place_records("clip place records", ${
 		    {.key = id, .before = {}, .after = f.song->project.clip_places.version(id)});
 		deluge::edits::RecordPairs undo_of{std::move(pairs)};
 		Context ctx{*f.song, f.song->project};
+		// Held as a step would hold it: its pairs make the clip's place again, so it keeps the clip
+		std::expected<deluge::edits::Inverse, Error> redo = std::unexpected(Error::BUG);
 		{
 			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			expect(undo_of.apply(ctx).has_value()).to_be_true();
+			redo = undo_of.apply(ctx);
 		}
+		expect(redo.has_value()).to_be_true();
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(f.song->live.unlisted_clips.holds(id)).to_be_true();
 		expect(clone->activeIfNoSolo).to_be_false();

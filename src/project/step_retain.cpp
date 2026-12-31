@@ -69,16 +69,30 @@ model_vector<TrackId> tracks_made_or_erased(const CapturedVersions& pairs) {
 	return tracks;
 }
 
+/// @return The clips whose place @p pairs make or erase (one side empty), once each.
+model_vector<ClipId> clips_made_or_erased(const CapturedVersions& pairs) {
+	model_vector<ClipId> clips;
+	for (const auto& pair : pairs.of<ClipPlaceRecords>()) {
+		if (!pair.before != !pair.after && !std::ranges::contains(clips, pair.key)) {
+			clips.push_back(pair.key);
+		}
+	}
+	return clips;
+}
+
 } // namespace
 
 StepRetain::StepRetain(StoreRetains& retains, const CapturedVersions& pairs)
-    : retains_{&retains}, drums_{drums_named(pairs)}, tracks_{tracks_made_or_erased(pairs)} {
-	// Both tables' room first: past it, nothing throws, so neither is retained without the other. A throw here leaves
+    : retains_{&retains}, drums_{drums_named(pairs)}, tracks_{tracks_made_or_erased(pairs)},
+      clips_{clips_made_or_erased(pairs)} {
+	// Every table's room first: past it, nothing throws, so none is retained without the others. A throw here leaves
 	// the constructor, so no destructor releases what was never retained
 	retains.drums.reserve(drums_.size());
 	retains.tracks.reserve(tracks_.size());
+	retains.clips.reserve(clips_.size());
 	retains.drums.retain(drums_);
 	retains.tracks.retain(tracks_);
+	retains.clips.retain(clips_);
 }
 
 void StepRetain::release() {
@@ -88,13 +102,18 @@ void StepRetain::release() {
 	}
 	const model_vector<KitRowId> drums = std::move(drums_);
 	const model_vector<TrackId> tracks = std::move(tracks_);
+	const model_vector<ClipId> clips = std::move(clips_);
 	drums_.clear();
 	tracks_.clear();
+	clips_.clear();
 	for (const KitRowId id : drums) {
 		retains->drums.release(id);
 	}
 	for (const TrackId id : tracks) {
 		retains->tracks.release(id);
+	}
+	for (const ClipId id : clips) {
+		retains->clips.release(id);
 	}
 }
 

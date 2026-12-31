@@ -37,7 +37,8 @@ struct UnlistedClip {
 ///        clips an Edit removed (their notes, params and automation kept, detached from their output with their links
 ///        kept), waiting for an undo; and clips made with their own recipe (a unique clone, a new clip, a take's),
 ///        still on their output, waiting to be handed in. One per song; a clip is let go of when nothing can add it
-///        any more, or with the song.
+///        any more (an AddClip dropped unapplied, or the last step whose places name it: follow_retains()), or with
+///        the song.
 class UnlistedClips {
 public:
 	UnlistedClips() = default;
@@ -67,6 +68,9 @@ public:
 	void let_go_all(::Song& song);
 	/// @brief The memory the clip kept for @p id holds, for the undo budget; 0 when none is kept.
 	[[nodiscard]] std::size_t memory_bytes(project::ClipId id) const noexcept;
+	/// @brief A clip of @p song's out of the lists stays kept while a version retains it (the clip store's retains);
+	///        the last retain going lets go of it.
+	void follow_retains(::Song& song);
 
 private:
 	struct Entry {
@@ -75,6 +79,13 @@ private:
 		std::optional<ClipLaunch> launch_at_removal;
 	};
 	std::vector<Entry> clips_;
+	/// @brief The clip store's released follower, bound to its song by follow_retains().
+	struct Released {
+		UnlistedClips* clips;
+		::Song* song;
+		void operator()(project::ClipId id) const { clips->let_go(*song, id); }
+	};
+	Released released_{.clips = this, .song = nullptr};
 };
 
 } // namespace deluge::model

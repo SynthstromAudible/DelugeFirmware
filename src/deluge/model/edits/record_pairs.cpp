@@ -540,6 +540,10 @@ std::size_t RecordPairs::memory_bytes() const noexcept {
 	for (const project::TrackId id : retain_.tracks()) {
 		bytes += sizeof(id) + song_->live.parked.memory_bytes(id);
 	}
+	// A clip a place it makes or erases names: kept unlisted while this does
+	for (const project::ClipId id : retain_.clips()) {
+		bytes += sizeof(id) + song_->live.unlisted_clips.memory_bytes(id);
+	}
 	return bytes;
 }
 
