@@ -568,10 +568,11 @@ public:
 	[[nodiscard]] bool awaiting_deferred_load() const { return awaiting_deferred_; }
 	/// @brief The host's answer to an `Op::Slice`, once it has loaded the file and opened `SlicerScene` on it (or
 	///        could not): the next `after_render` pushes `SlicerScene`, with main's `"SLICER"` popup on the
-	///        Shift+Select door. A slice that did not open pushes nothing (the host showed why). Ignored unless a slice
-	///        is out.
+	///        Shift+Select door. A slice that did not open pushes nothing, and says the error that stopped it. Ignored
+	///        unless a slice is out.
 	/// @param opened Whether `slicing::slicer_scene()` holds the file now.
-	void slice_ready(bool opened);
+	/// @param error What stopped an open that failed; none for one that says nothing (a stale or cancelled load).
+	void slice_ready(bool opened, std::optional<bind::ErrorCode> error = std::nullopt);
 	/// @brief The card ended the deletion of @p path as @p outcome says: a removed file that is still the selected one
 	///        leaves the list, the selection moving on as `Browser::currentFileDeleted` moves it, and the new
 	///        selection is previewed.
