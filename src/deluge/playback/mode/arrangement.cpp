@@ -19,7 +19,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -265,12 +264,10 @@ notRecording:
 							// Rohan: used to call assertActiveness(), but that's actually
 							// unnecessary - because we're playing in arrangement,
 							// setActiveClip() is actually the only relevant bit
-							bool activeClipChanged = output->setActiveClip(modelStackWithTimelineCounter);
-							if (activeClipChanged) {
-								// the play cursor has selected a new active clip for the current output
-								// send updated feedback so that midi controller has the latest values for
-								// the current clip selected for midi follow control
-								deluge::midi::follow::send_feedback();
+							// A new active clip for the output: MIDI follow's controller takes its values, sent by
+							// the interaction tier (the feedback is no render work)
+							if (output->setActiveClip(modelStackWithTimelineCounter)) {
+								deluge::base::notify::raise(deluge::base::notify::Dirty::FollowFeedback);
 							}
 						}
 

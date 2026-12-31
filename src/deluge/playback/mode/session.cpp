@@ -20,7 +20,6 @@
 #include "base/notify/outcome.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -658,13 +657,10 @@ doNormalLaunch:
 
 					// Must be after giveClipOpportunityToBeginLinearRecording(),
 					// cos this call clears any recorded-early notes
-					bool activeClipChanged = output->setActiveClip(modelStackWithTimelineCounter);
-					if (activeClipChanged) {
-						// a new clip has been launched in song view for the current output selected
-						// that new clip is now the active clip for that output
-						// send updated feedback so that midi controller has the latest values for
-						// the current clip selected for midi follow control
-						deluge::midi::follow::send_feedback();
+					// A launched clip now its output's active one: MIDI follow's controller takes its values, sent
+					// by the interaction tier (a launch runs on the render)
+					if (output->setActiveClip(modelStackWithTimelineCounter)) {
+						deluge::base::notify::raise(deluge::base::notify::Dirty::FollowFeedback);
 					}
 
 					if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
