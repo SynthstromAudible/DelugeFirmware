@@ -192,6 +192,40 @@ song's synth, kit and audio output rows, and undoes and redoes its edits with th
 | `ShiftAndAnInstancePressedChangeOnlyThatInstance` | Shift and an instance pressed make it white, and its release deletes nothing, though the last tap deleted an instance |
 | `UndoingADragPastTheStartScrollsToTheStart` | An instance dragged left past the arrangement's start, undone and redone, leaves the arranger at the start, where a pad makes an instance at the start, not before it |
 
+The arranger loop's tests (`ArrangerLoopTests`) also play the arrangement, on the clock's ticks, and read which pad the
+play-head is on and whose instance plays there:
+
+| Test | Shows |
+| --- | --- |
+| `WithTheSettingOffTheresNoLoop` | With the community setting off there's no lane and no looping, and a loop saved with the song stays as it was |
+| `AnUntouchedLoopIsAsLongAsTheArrangement` | An untouched loop ends with the arrangement, and the lane shows it as instances are added, lengthened, dragged or deleted, and after an undo |
+| `AnUntouchedLoopFollowsEditsWhilePlaying` | An instance added or deleted while playing counts the same round |
+| `ATappedMarkerBlinksUntilItsPlaced` | A tapped marker blinks, the next tap places it, and a tap on it leaves it where it is |
+| `AMarkerPutPastTheOtherTakesItAlong` | A past B, or B before A, moves both, the loop keeping its length where there's room |
+| `MarkersSharingAPadTakeTurns` | Zoomed out until A and B share a pad, taps on it choose A, then B, then neither |
+| `PlaybackGoesRoundTheLoop` | Playback goes round from B to A, what's there playing each time, and the clock counts on |
+| `GoingRoundLeavesTheViewAlone` | A tap on an instance as playback goes round still deletes it, and the view's scroll position stays |
+| `AClipFromBeforeAPlaysInItsPlace` | A clip coming in from before A plays from where it would be at A |
+| `ANoteSoundingAtBEnds` | A note sounding at B ends there, though its clip doesn't play at A |
+| `BMayBePastTheLastInstance` | Playback goes on through the silence up to B, and the arranger scrolls that far |
+| `ATapInAnEmptyArrangementPlacesB` | In an empty arrangement a tap places B |
+| `PlaybackStartedPastBRunsToTheEnd` | Started past B, playback runs on to the arrangement's end |
+| `MarkersMoveWhilePlaying` | Markers moved while playing count at once; a B put behind the play-head isn't reached |
+| `BPutOnThePadPlayingIsReached` | A B put a tick ahead of the play-head is reached |
+| `TheMutePadSwitchesLoopingOffAndOn` | The lane's mute pad switches looping off and on, also while playing |
+| `TheMutePadWorksInTheViewsOnTopOfTheArranger` | It does in performance view and arranger automation view too |
+| `PlayWithTheLoopHeldStartsFromA` | Play with a pad inside the loop held starts, or restarts, from A |
+| `PlayWithTheLoopHeldSwitchesFromTheSessionToA` | While session clips play, it switches to the arrangement at A |
+| `NoLoopingWhileRecordingOrExporting` | Recording the arrangement and exporting stems run past B |
+| `RecordingAnArrangementResetsTheMarkers`, `ClearingTheArrangementResetsTheMarkers` | A new or cleared arrangement isn't looped by the old one's markers |
+| `TheLoopGoesTogetherWithLoopSong` | With Loop Song on too, B goes back to A and the arrangement's end to its start |
+| `TheSongsAutomationGoesRoundWithTheLoop` | The song's own automation plays from A again each time |
+| `PlaybackFollowingAnExternalClockGoesRoundTheLoop` | Playback following a MIDI clock goes round too |
+| `TheLanesAuditionPadMakesNoOutput` | The lane's audition pad makes no output, as an empty row's would |
+| `TheLaneIgnoresPadsWhileAnInstanceIsHeld` | With an instance held the lane's pads do nothing |
+| `TheLaneScrollsWithTheOutputs` | The lane stays below the bottom-most output as they scroll |
+| `TheLoopIsSavedWithTheSong`, `AnUntouchedLoopIsntSaved`, `ADamagedLoopLoads` | The loop is saved and loaded, adds nothing to the file while untouched, and loads from a damaged one |
+
 ## Values
 
 The value tests read a parameter as the sound engine reads it, not as an edit stores it (`render_values.h`): a

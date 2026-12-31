@@ -21,6 +21,7 @@
 #include "gui/colour/rgb.h"
 #include "gui/menu_item/reverb/model.h"
 #include "io/midi/learned_midi.h"
+#include "model/arranger_loop.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/global_effectable/global_effectable_for_song.h"
@@ -275,6 +276,7 @@ public:
 
 	SessionLayoutType sessionLayout = FlashStorage::defaultSessionLayout;
 	bool loopSong = false;
+	ArrangerLoop arrangerLoop;
 	int32_t songGridScrollX = 0;
 	int32_t songGridScrollY = 0;
 	int32_t songViewYScroll;

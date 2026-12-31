@@ -147,6 +147,7 @@ add_executable(UnitTests
         unipolar_cable_tests.cpp
         warble_compat_tests.cpp
         arrangement_meter_tests.cpp
+        arranger_loop_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
