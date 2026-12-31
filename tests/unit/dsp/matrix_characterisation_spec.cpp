@@ -95,7 +95,6 @@ uint64_t compile_digest(uint32_t n) {
 		const RoutingBuild& b = compiled->build;
 		f.add(b.num_cables);
 		f.add(b.num_usable);
-		f.add(b.missing_range_link ? 1u : 0u);
 		for (uint32_t i = 0; i < b.num_cables; ++i) {
 			f.add(b.order[i]);
 			f.add(std::to_underlying(b.cables[i].source));
@@ -188,8 +187,8 @@ constexpr std::array<uint64_t, 58> kCurveDigests{
     0xb307cedea7230d5cull, 0x1876e11aa5cf76b9ull, 0x640377f538ba483aull, 0xe872db1eea536625ull, 0x6b169cf86cfa4699ull,
     0x6b169cf86cfa4699ull, 0x6b169cf86cfa4699ull, 0xe872db1eea536625ull,
 };
-constexpr uint64_t kCompileDigest = 0xccfea8c7eac211b4ull;
-constexpr uint64_t kEvaluatorDigest = 0x7b9896fca397dda2ull;
+constexpr uint64_t kCompileDigest = 0xae3e46f3a72e355cull;
+constexpr uint64_t kEvaluatorDigest = 0xffc4d37b95d65aa6ull;
 
 } // namespace
 

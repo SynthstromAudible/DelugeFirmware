@@ -62,8 +62,6 @@ struct RoutingBuild {
 	std::array<uint32_t, 2> sources_patched{};
 	/// In the new order.
 	std::array<RoutedCable, instruments::classic::patch::kMaxCables> cables{};
-	/// A depth destination whose modulated destination is not routed: a state the runtime treats as a fault.
-	bool missing_range_link{};
 };
 
 /// @brief One clip's compiled routing as the matrix compiler reads it: storage the instrument fits and keeps, viewed.

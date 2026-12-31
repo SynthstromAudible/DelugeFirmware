@@ -17,7 +17,6 @@
 
 #include "modulation/patch/patch_cable_set.h"
 #include "base/function_ref.h"
-#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/audio/modulation/patch_routing.h"
 #include "io/midi/midi_device.h"
@@ -797,9 +796,6 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	// The compile is the main thread's alone, and never nests.
 	static deluge::synth::RoutingBuild build;
 	deluge::synth::compile_routing(records_.records(), usable, build);
-	if constexpr (ALPHA_OR_BETA_VERSION) {
-		deluge::contract::check(!build.missing_range_link, "E434"_f);
-	}
 	if (compiled_ == nullptr || !compiled_->routes_as(build, numPatchCables)) {
 		// A new routing, which the set's snapshot takes at the next publish; one that routes the same is kept, so a
 		// recompile that changes nothing republishes nothing

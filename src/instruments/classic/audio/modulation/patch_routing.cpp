@@ -43,8 +43,10 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		at[c] = static_cast<uint8_t>(c);
 	}
 	auto cable = [&](int32_t c) -> const instruments::classic::patch::CableRecord& { return cables[at[c]]; };
-	const auto index_of = [&](instruments::classic::patch::PatchSource s, instruments::classic::patch::CableTarget t) {
-		for (int32_t c = 0; c < n; ++c) {
+	// The routed cable from s to t among the first `end` cables, or -1
+	const auto index_of = [&](instruments::classic::patch::PatchSource s, instruments::classic::patch::CableTarget t,
+	                          int32_t end) {
+		for (int32_t c = 0; c < end; ++c) {
 			if (cable(c).source == s && cable(c).target == t) {
 				return c;
 			}
@@ -52,16 +54,20 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		return int32_t{-1};
 	};
 
-	// Usable cables first: an unusable one swaps with the last usable cable after it.
+	// A cable onto the depth of a cable onto a depth cannot sound: the matrix scales no cable onto a depth by a range.
+	// It is left out, like an unusable cable.
+	const auto routable = [&](uint8_t record) { return usable[record] && !cables[record].target.has_second_source(); };
+
+	// Routable cables first: any other swaps with the last routable cable after it.
 	int32_t potentially = n;
 	int32_t num_usable = 0;
 	for (; num_usable < potentially; ++num_usable) {
-		if (usable[at[num_usable]]) {
+		if (routable(at[num_usable])) {
 			continue;
 		}
 		bool found = false;
 		while (--potentially > num_usable) {
-			if (usable[at[potentially]]) {
+			if (routable(at[potentially])) {
 				std::swap(at[potentially], at[num_usable]);
 				found = true;
 				break;
@@ -72,10 +78,12 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		}
 	}
 
-	// A depth cable whose modulated cable does not exist is unusable: it swaps with the last usable cable.
+	// A depth cable whose modulated cable is not routed is not routed either: it swaps with the last routed cable. The
+	// modulated cable is a cable onto a param, which this pass never demotes, so one pass leaves every routed depth
+	// cable's modulated cable routed.
 	for (int32_t c = 0; c < num_usable;) {
 		const instruments::classic::patch::CableTarget t = cable(c).target;
-		if (!t.is_param() && index_of(t.bottom_source(), t.modulated()) < 0) {
+		if (!t.is_param() && index_of(t.bottom_source(), t.modulated(), num_usable) < 0) {
 			--num_usable;
 			if (num_usable == c) {
 				break;
@@ -131,17 +139,15 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		for (size_t k = 0; k < list.size() && list[k].target.word < 0xFFFF'FF00u; ++k) {
 			RoutedDestination& d = list[k];
 			const instruments::classic::patch::CableTarget modulated = d.target.modulated();
-			if (const int32_t c = index_of(d.target.bottom_source(), modulated); c >= 0) {
+			if (const int32_t c = index_of(d.target.bottom_source(), modulated, num_usable); c >= 0) {
 				out.cables[c].range_index = i;
 			}
+			// The modulated cable's param is routed in this scope and sorts after every depth: it reads these sources
 			size_t m = k + 1;
 			while (m < list.size() && list[m].target != modulated) {
 				++m;
 			}
-			if (m >= list.size()) {
-				out.missing_range_link = true;
-			}
-			else {
+			if (m < list.size()) {
 				list[m].sources |= d.sources;
 			}
 			d.sources |= source_bit(d.target.bottom_source());
