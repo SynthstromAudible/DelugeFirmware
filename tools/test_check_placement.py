@@ -586,7 +586,7 @@ class IsaTests(unittest.TestCase):
             "deluge::synth::BasicSource<deluge::instruments::classic::audio::backend::Fixed>::render(int)",
             "deluge::synth::BasicEngine<deluge::instruments::classic::audio::backend::Fixed>::~BasicEngine()",
             "deluge::synth::Voice::render(int)",
-            "deluge::synth::va_shape::Saw::render_block(int)",
+            "deluge::instruments::classic::audio::sources::va::Shape<(deluge::instruments::classic::audio::sources::va::Wave)3>::render_block(int)",
             "deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run()",
             "deluge::synth::SlotEngine::render(int)",
             "deluge::synth::Dx7Engine::render(int)",
@@ -600,7 +600,7 @@ class IsaTests(unittest.TestCase):
                 "<std::__2::__variant_detail::__visitation::__variant::__value_visitor<deluge::instruments::classic::audio::"
                 "sources::VirtualAnalogSource::render_block(int)::$_0>&&>(int)"
             ),
-            "void std::__2::__throw_if_valueless[abi:nqe230100]<std::__2::variant<deluge::synth::va_shape::Sine>&>(int)",
+            "void std::__2::__throw_if_valueless[abi:nqe230100]<std::__2::variant<deluge::instruments::classic::audio::sources::va::Shape<(deluge::instruments::classic::audio::sources::va::Wave)0>>&>(int)",
             "std::__2::array<deluge::instruments::classic::audio::voicing::UnisonPart, 8u>::~array()",
         ]
         thumb = [
@@ -611,7 +611,7 @@ class IsaTests(unittest.TestCase):
             "std::__2::vector<int>::push_back(deluge::instruments::classic::audio::voicing::UnisonPart const&)",
             "deluge::modulation::CompiledRouting::make(deluge::synth::RoutingBuild const&, unsigned char)",
             "deluge::synth::VoiceClock::tick()",
-            "deluge::synth::va_shapes_drawn()",
+            "deluge::instruments::classic::audiofoo()",
             "EnvelopeEditor::draw()",
         ]
         self.assertEqual([n for n in arm if not hit(n)], [])

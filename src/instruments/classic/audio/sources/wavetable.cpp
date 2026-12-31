@@ -15,10 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "instruments/classic/audio/sources/va/va_shapes.h" // multiply_pulse_rewrite
-
 module deluge.instruments.classic.audio.sources;
 
 import std.compat;
@@ -33,29 +29,20 @@ namespace deluge::instruments::classic::audio::sources {
 
 void WavetableSource::render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
                                    std::span<dsp::Q<31>> scratch) {
-	// Raw: the pulse rewrite works on the phases' words
-	const uint32_t orig_phase = phasor_.phase().raw();
-	const uint32_t orig_inc = phasor_.increment().raw();
-
-	// Pulse-width-as-sync preamble (relocated verbatim from the legacy renderOsc WAVETABLE body). Wavetable is
-	// never SINE/SAW/SQUARE, so it takes none of the per-wave retrigger/resetter tweaks — only the plain multiply
-	// rewrite — and a real osc sync wins over pulse.
+	// Pulse-width-as-sync: the wavetable takes none of the virtual-analog waves' retrigger or resetter tweaks, only the
+	// plain multiply rewrite, and a real osc sync wins over a pulse.
 	const bool real_sync = controls.sync.has_value();
-	bool do_osc_sync = real_sync;
-	const bool do_pulse_wave = (controls.pulse_width != 0 && !real_sync);
-	uint32_t render_phase = orig_phase;
-	uint32_t render_inc = orig_inc;
-	uint32_t resetter_phase = real_sync ? controls.sync->phase().raw() : 0;
-	uint32_t resetter_inc = real_sync ? controls.sync->increment().raw() : 0;
-
+	const bool do_pulse_wave = controls.pulse_width != 0 && !real_sync;
+	const bool do_osc_sync = real_sync || do_pulse_wave;
+	const auto retrigger = dsp::UQ<32>::from_raw(controls.retrigger_phase); // the controls' retrigger phase is a word
+	dsp::Phasor render = phasor_;
+	dsp::Phasor resetter = real_sync ? *controls.sync : dsp::Phasor{dsp::UQ<32>{}, dsp::UQ<32>{}};
 	if (do_pulse_wave) {
-		do_osc_sync = true;
-		resetter_phase = orig_phase;
-		resetter_inc = orig_inc;
-		const synth::va_shape::PulseRewrite rewrite =
-		    synth::va_shape::multiply_pulse_rewrite(controls.pulse_width, resetter_phase, resetter_inc);
-		render_phase = rewrite.phase + controls.retrigger_phase;
-		render_inc = rewrite.increment;
+		resetter = phasor_;
+		// The controls' width is a two's complement Q0.31 word, read as the virtual-analog shapes read it
+		const dsp::Phasor rewrite =
+		    va::multiply_pulse_rewrite(dsp::Q<31>::from_raw(std::bit_cast<int32_t>(controls.pulse_width)), resetter);
+		render = dsp::Phasor{add_wrap(rewrite.phase(), retrigger), rewrite.increment()};
 	}
 
 	const int32_t wave_index = wave_index_last_ + 1073741824;
@@ -65,8 +52,7 @@ void WavetableSource::render_block(const backend::BlockControls& controls, std::
 	// now driven directly over our band-data view (no storage reach).
 	dsp::UQ<32> rendered_phase{};
 	if (!do_osc_sync) {
-		deluge::dsp::fixed::WavetableOscillator osc{table_, dsp::UQ<32>::from_raw(render_phase),
-		                                            dsp::UQ<32>::from_raw(render_inc), wave_index,
+		deluge::dsp::fixed::WavetableOscillator osc{table_, render.phase(), render.increment(), wave_index,
 		                                            wave_index_increment_};
 		osc.render_block(std::span<dsp::Q<31>>{dst, output.size()});
 		rendered_phase = osc.phase();
@@ -74,11 +60,10 @@ void WavetableSource::render_block(const backend::BlockControls& controls, std::
 	else {
 		deluge::dsp::fixed::WavetableSyncOscillator osc{
 		    table_,
-		    dsp::UQ<32>::from_raw(render_phase),
-		    dsp::UQ<32>::from_raw(render_inc),
-		    deluge::dsp::fixed::Resetter{.phase = dsp::UQ<32>::from_raw(resetter_phase),
-			                             .phase_increment = dsp::UQ<32>::from_raw(resetter_inc)},
-		    dsp::UQ<32>::from_raw(controls.retrigger_phase), // the controls' retrigger phase is a word
+		    render.phase(),
+		    render.increment(),
+		    deluge::dsp::fixed::Resetter{.phase = resetter.phase(), .phase_increment = resetter.increment()},
+		    retrigger,
 		    wave_index,
 		    wave_index_increment_};
 		osc.render_block(std::span<dsp::Q<31>>{dst, output.size()});

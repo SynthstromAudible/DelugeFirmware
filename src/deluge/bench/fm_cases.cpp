@@ -78,7 +78,7 @@ void FmCase::setup(std::size_t /*n*/) {
 	rig.setup.modulator_audible = {config_.modulators >= 1, config_.modulators >= 2};
 
 	for (instruments::classic::audio::voicing::UnisonPart& part : rig.parts) {
-		for (instruments::classic::audio::sources::SourceSlot& slot : part.slots) {
+		for (auto& slot : part.slots) {
 			slot.osc_pos = {};
 			slot.carrier_feedback = {};
 		}

@@ -25,5 +25,6 @@ export import :oscillator;
 export import :slot;
 export import :supersaw;
 export import :table;
+export import :va_shapes;
 export import :virtual_analog;
 export import :wavetable;

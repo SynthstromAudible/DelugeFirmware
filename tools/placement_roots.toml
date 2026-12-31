@@ -55,8 +55,8 @@ dispatch = [
 # - the render tiers' namespaces;
 # - the synth contracts instantiated over classic's backend;
 # - the families classic's tier defines that still carry deluge::synth or global names (the voice, its engines and
-#   sources, the virtual-analog shapes, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of
-#   deluge::synth (the voice seam's host-side types) is the app's and may be Thumb;
+#   sources, the matrix, the LFO sync helpers, the envelopes and LFOs); the rest of deluge::synth (the voice seam's
+#   host-side types) is the app's and may be Thumb;
 # - the standard library instantiated over the tier's types (the variant dispatch of a source's shapes).
 # src/dsp is ARM too, but legacy code defines deluge::dsp names and the app instantiates its templates with its own
 # types, so its namespace cannot be named here.
@@ -65,10 +65,10 @@ arm = [
   '^deluge::instruments::modern::(audio|matrix)::',
   '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
   '^deluge::synth::(Voice|SlotEngine|Dx7Engine|SampleSource|InputSource)(::|<)',
-  '^deluge::synth::(va_shape|matrix)::',
+  '^deluge::synth::matrix::',
   '^deluge::synth::synced_(phase_increment|period_ticks)$',
   '^(Envelope|LFO)::',
-  '^std::.*<.*deluge::(instruments::classic::audio|synth::va_shape)::',
+  '^std::.*<.*deluge::instruments::classic::audio::',
 ]
 
 [frame]
