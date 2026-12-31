@@ -38,6 +38,8 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
+import deluge.project.row_order;
+
 namespace deluge::edits {
 
 /// @brief A store's pairs put back one by one, any of them admitted.
@@ -155,6 +157,32 @@ struct Follow<project::NoteRowRecords> : FollowDefault<project::NoteRowRecords> 
 	/// @brief The rows go back dropped first, then the rows there (each clip's rows sorted by pitch again), then the
 	///        rows made: a row made back finds its pitch freed and its place in order.
 	static void restore(Context& ctx, const project::PairsOf<project::NoteRowRecords>& pairs);
+};
+
+/// A kit clip's order is judged and put back by the rows its step names alone: a row made since by no step (an empty
+/// row a drum's creator makes) refuses nothing, and keeps its place before the row it precedes.
+template <>
+struct Follow<project::RowOrderRecords> : FollowDefault<project::RowOrderRecords> {
+	/// @return @p current's rows that @p left names, in @p current's order.
+	static project::Shared<project::RowOrder> judged(const Context& /*ctx*/, const uint32_t& /*key*/,
+	                                                 project::Shared<project::RowOrder> current,
+	                                                 const project::Shared<project::RowOrder>& left) {
+		if (!current || !left) {
+			return current;
+		}
+		return project::Shared<project::RowOrder>::make(project::named_in(*current, *left));
+	}
+	/// @return @p back, with each row of @p current that neither it nor @p left names before the row it precedes
+	///         there.
+	static project::Shared<project::RowOrder> settled_after(const Context& /*ctx*/, const uint32_t& /*key*/,
+	                                                        project::Shared<project::RowOrder> back,
+	                                                        const project::Shared<project::RowOrder>& current,
+	                                                        const project::Shared<project::RowOrder>& left) {
+		if (!back || !current || !left) {
+			return back;
+		}
+		return project::Shared<project::RowOrder>::make(project::merged_into(*back, *current, *left));
+	}
 };
 
 /// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses
