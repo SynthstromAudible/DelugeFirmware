@@ -2152,9 +2152,11 @@ TEST(AutomationViewTests, StartingPlaybackShowsTheValuePlaying) {
 namespace {
 // A clip in the clip view, 96 ticks long and a step a pad, whose first gold knob's parameter a note as long as the
 // clip, held, automates over the whole clip, 20 knob positions above its clip value, as the UI routine then shows.
+// Its track has Track Link on if linked: the knobs then show and edit the track's value, unless the clip records.
 class WholeClipAutomationInTheClipView {
 public:
-	WholeClipAutomationInTheClipView(Instruments& world, InstrumentClip* clip) : world_(world) {
+	WholeClipAutomationInTheClipView(Instruments& world, InstrumentClip* clip, bool linked = false) : world_(world) {
+		clip->output->setTrackLink(linked);
 		clip->loopLength = 96;
 		clip->yScroll = 0;
 		world.song->xZoom[NAVIGATION_CLIP] = 12;
@@ -2287,6 +2289,58 @@ TEST(AutomationViewTests, StartingPlaybackInTheClipViewShowsTheValuePlaying) {
 	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
 	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), stopped);
 	LONGS_EQUAL(WholeClipAutomationInTheClipView::automationLevel(), playing);
+}
+
+// With Track Link on, the clip view's gold knobs show the value a turn edits, the track's, rather than the value
+// playing, while the clip plays and once it stops. Here the synth's delay, automated over the whole clip.
+TEST(AutomationViewTests, PlayingWithTrackLinkOnShowsTheTracksValueInTheClipView) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	WholeClipAutomationInTheClipView clip_view(world, world.synth_clip, true);
+	const std::array<int32_t, 2> levels = playedThenStopped(world, world.synth_clip);
+
+	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[0]);
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[1]);
+}
+
+// The same for a MIDI clip's CC.
+TEST(AutomationViewTests, PlayingAMidiClipWithTrackLinkOnShowsTheTracksValueInTheClipView) {
+	Instruments world;
+	InstrumentClip* clip = midiClipWithAKnob(world);
+	WholeClipAutomationInTheClipView clip_view(world, clip, true);
+	const std::array<int32_t, 2> levels = playedThenStopped(world, clip);
+
+	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[0]);
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[1]);
+}
+
+// Recording automation with Track Link on, the clip view's gold knobs show the value playing, as a turn records
+// automation into the clip rather than editing the track's value. Stopped, they show the track's value again.
+TEST(AutomationViewTests, RecordingWithTrackLinkOnShowsTheValuePlayingInTheClipView) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	WholeClipAutomationInTheClipView clip_view(world, world.synth_clip, true);
+	world.synth_clip->armedForRecording = true;
+	std::array<int32_t, 2> levels{};
+	{
+		Playback playback(world, world.synth_clip);
+		playbackHandler.recording = RecordingMode::NORMAL;
+		playback.play(1);
+		playback.play(kSamplesPerStep);
+		view.setKnobIndicatorLevels();
+		levels[0] = WholeClipAutomationInTheClipView::indicator();
+		playbackHandler.recording = RecordingMode::OFF;
+		playback.stop();
+		WholeClipAutomationInTheClipView::showIndicators();
+		levels[1] = WholeClipAutomationInTheClipView::indicator();
+	}
+	world.synth_clip->armedForRecording = false;
+
+	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::automationLevel(), levels[0]);
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[1]);
 }
 
 // Played back, a long press's ramp, drawn with interpolation on, rises smoothly through each step, at each step's start

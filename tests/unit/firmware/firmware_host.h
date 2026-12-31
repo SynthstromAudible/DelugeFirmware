@@ -12,6 +12,7 @@
 #include "processing/engines/audio_engine.h"
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,11 @@ extern UI* lastUIBeforeNullifying;
 } // namespace deluge::gui
 
 namespace firmware_host {
+
+// What the card routine runs (routineForSD(), unbuilt_card.cpp), which the firmware's writer runs every 256 bytes it
+// writes and which services MIDI input then: a test's own, as there's no card. None fails the test.
+extern std::function<void()> card_routine;
+
 // No UI shown, as before a test showed one: there's no current or root UI.
 inline void showNoUI() {
 	deluge::gui::numUIsOpen = 0;

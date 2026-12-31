@@ -17,8 +17,6 @@
 
 #include "gui/menu_item/track_link.h"
 #include "gui/ui/sound_editor.h"
-#include "gui/views/view.h"
-#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -31,14 +29,10 @@ bool TrackLink::isRelevant(ModControllableAudio* /*modControllable*/, int32_t /*
 }
 
 void TrackLink::readCurrentValue() {
-	setValue(getCurrentClip()->output->trackLink);
+	setValue(getCurrentClip()->output->isTrackLinked());
 }
 
 void TrackLink::writeCurrentValue() {
-	actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
-	getCurrentClip()->output->trackLink = getValue();
-	view.setKnobIndicatorLevels();
-	// Controllers receive the value their next CC will edit.
-	view.sendMidiFollowFeedback();
+	getCurrentClip()->output->setTrackLink(getValue());
 }
 } // namespace deluge::gui::menu_item

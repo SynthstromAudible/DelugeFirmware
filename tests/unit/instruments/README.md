@@ -92,6 +92,7 @@ unnoticed.
 | `AClipDisarmedDuringASongWriteIsntEditedAgain` | A clip which recorded a CC isn't edited again by it, though disarmed by the time it's handled for a kit |
 | `AMidiFollowEchoIgnoredDuringASongWriteIsntTakenForAnEditLater` | A CC MIDI Follow ignored as its feedback's echo stays ignored once the echo's second has passed |
 | `AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite` | A count-in edit held by a song's write is made before the clip records, so the recording plays back as without a save |
+| `KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTrackLinkOffAndOn` | Knobs on ten parameters of a synth, a kit and an audio output, turned during a count-in and as their clips record while a song saves, play the same as without the save with Track Link off and on; the song saved holds the baselines and the clips which didn't record as the save began, and each recorded curve as it plays |
 | `AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited` | A take's first recorded edit isn't made again when the message is handled for a kit |
 | `AnInstrumentsOwnUseOfACCIsntRepeatedForAnEditWhichWaited` | A synth's use of the mod wheel on its own channel isn't repeated when the CC is handled again for a knob which waited |
 | `MidiFollowsPassToTheInstrumentIsntRepeated` | Nor is MIDI Follow's pass of a CC to the current clip's instrument |
@@ -176,6 +177,9 @@ at each step:
 | `StoppingPlaybackInTheClipViewShowsTheClipValueAgain` | Playback stopped in the clip view: the gold knobs' indicators show the clip value again, not the value last played, for a synth's delay a held note automated over the whole clip |
 | `StoppingPlaybackInAMidiClipsViewShowsTheClipValueAgain` | The same for a MIDI clip's CC |
 | `StartingPlaybackInTheClipViewShowsTheValuePlaying` | Playback started in the clip view on automation covering the whole clip: the gold knobs' indicators show the value playing, though it never changes as it plays |
+| `PlayingWithTrackLinkOnShowsTheTracksValueInTheClipView` | With Track Link on, the clip view's gold knob indicators show the track's value, which a turn edits, not the automation playing, while playing and once stopped |
+| `PlayingAMidiClipWithTrackLinkOnShowsTheTracksValueInTheClipView` | The same for a MIDI clip's CC |
+| `RecordingWithTrackLinkOnShowsTheValuePlayingInTheClipView` | Recording automation with Track Link on, the clip view's gold knob indicators show the value playing, as a turn records; stopped, the track's value again |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
@@ -258,6 +262,9 @@ recorded.
 | `RelativeCCsRenderAsRecorded` | The same, from a relative controller's steps |
 | `OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput` | Portamento and the mod FX rate share a number: one CC learned to it on a synth, a kit and an audio output reaches each one's own parameter, renders there, and changes nothing else; each has its own name |
 | `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output and a MIDI clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+| `ANewSongsTracksAreCreatedWithTrackLinkOn` | A new song's synth, kit, audio track, MIDI track and CV track, each made as the firmware makes a new one, have Track Link on |
+| `ASongFromBeforeTrackLinkLoadsWithItOn` | A song saved before Track Link, which writes no `trackLink`, loads with every track's Track Link on |
+| `EachTracksTrackLinkLoadsBackAsSaved` | Each track's Track Link, on or off, loads back as saved |
 
 ### Recorded values
 

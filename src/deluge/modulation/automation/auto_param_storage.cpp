@@ -16,7 +16,9 @@
  */
 
 #include "io/debug/log.h"
+#include "model/output.h"
 #include "modulation/automation/auto_param_data.h"
+#include "modulation/automation/auto_param_snapshot.h"
 #include "modulation/params/param_node.h"
 #include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
@@ -27,6 +29,25 @@
 #include <charconv>
 #include <optional>
 #include <utility>
+
+PLACE_SDRAM_TEXT bool AutoParamSnapshot::take(AutoParam& live, const ClipParamValue* clip) {
+	UnannouncedParameterChanges unannounced;
+	if (clip != nullptr) {
+		clip_ = *clip;
+		clip_.bindPreset(nullptr);
+		param_.bindClipValue(&clip_);
+	}
+	param_.cloneFrom(&live, true);
+	if (clip != nullptr) {
+		// Against the baseline as a song's write began, which a held edit may have changed since. The curve's
+		// offsets are from the clip value, so it moves with it, as it does with the baseline.
+		int64_t value = Output::SongWrite::clipValueToSave(*clip);
+		if (value != clip_.getUnclampedValue()) {
+			clip_.setUnclampedValue(value);
+		}
+	}
+	return param_.nodeCount() == live.nodeCount();
+}
 
 int32_t AutoParamData::writeToFile(Serializer& writer, bool writeAutomation, const int32_t* valueForOverride) {
 	std::array<char, 9> buffer_storage{};
