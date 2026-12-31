@@ -9,8 +9,10 @@
 ///     kWarmupSamples samples, so its code, tables and buffers are resident at every block size, and at least
 ///     `min_warmup_blocks` blocks, so its state settles into the steady state it documents;
 ///  3. the counters are read, the case renders `timed_blocks` (K) consecutive blocks, and the counters are read again;
-///  4. the difference of the two readings, modulo 2^32, is the case's raw delta;
-///  5. the calibration's delta at the same n is subtracted from it, each counter saturating at zero;
+///  4. the difference of the two readings, modulo 2^32, is the case's raw delta; where a counter counted 2^32 or more
+///     since the restart (Counters::wrapped()), the delta may be short, so steps 2 to 4 run again at half the blocks,
+///     until none does or one block is timed, and K in the result is the blocks timed;
+///  5. the calibration's delta at the same n and K is subtracted from it, each counter saturating at zero;
 ///  6. the result is reported to the caller's sink.
 ///
 /// **The calibration** is a case made by make_case() over an EmptyComponent, timed first at each block size through
