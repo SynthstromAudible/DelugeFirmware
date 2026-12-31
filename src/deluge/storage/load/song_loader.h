@@ -113,6 +113,11 @@ public:
 	/// @brief The load has no swap waiting: @ref arm_engaged is false again.
 	void clear_arm_state() { arm_.reset(); }
 
+	/// @return How long, in µs, the last arm's publish of the loaded song's lanes took.
+	[[nodiscard]] uint64_t armPublishUs() const noexcept { return armPublishUs_; }
+	/// @return How many collections the last arm's publish visited.
+	[[nodiscard]] uint32_t armPublishes() const noexcept { return armPublishes_; }
+
 	/// @brief The error the last load's stage ended with, once: the song could not be read or parsed, and nothing was
 	///        torn down. Nothing when the last load did not fail there, or the error was already taken.
 	[[nodiscard]] std::optional<Error> takeStageFailure();
@@ -245,6 +250,11 @@ private:
 
 	/// @brief Whether @ref essentialLoad_ is the crucial-only walk, which the load trace brackets.
 	bool essentialIsCrucial_{false};
+
+	/// @brief What @ref armPublishUs returns.
+	uint64_t armPublishUs_{0};
+	/// @brief What @ref armPublishes returns.
+	uint32_t armPublishes_{0};
 
 	/// @brief The samples the swap did NOT need, loading on the interaction tier.
 	///

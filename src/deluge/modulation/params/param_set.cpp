@@ -618,11 +618,16 @@ deluge::project::DocAutoParam* ParamSet::laneToAppendTo(int32_t paramId) {
 
 void ParamSet::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
-	// The lanes the render's lookup finds: the bound store's, or an unbound set's params' own
+	// The lanes the render's lookup finds: the bound store's, or an unbound set's params' own; the store looked up
+	// once, so @p visit must not write it
+	const deluge::project::DocParamSet* const store = activeStore();
+	if (store == nullptr) {
+		return;
+	}
+	const deluge::modulation::params::Kind kind = getParamKind();
 	for (int32_t p = 0; p < numParams_; p++) {
-		const deluge::project::DocAutoParam* lane = readDocParamForKey(p);
-		if (lane != nullptr) {
-			visit(p, *lane);
+		if (const std::optional<size_t> lane = deluge::bridge::laneIndexOf(*store, kind, p)) {
+			visit(p, store->params[*lane]);
 		}
 	}
 }

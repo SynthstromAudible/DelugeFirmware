@@ -8,10 +8,12 @@
 #include "base/function_ref.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "plugin/types/param.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
+#include "project/param_address.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -21,6 +23,16 @@ class Action;
 class Song;
 
 namespace deluge::edits {
+
+/// @brief What a baseline a step gives back cannot hold in an int32 once a preset save moved it (#5425's offset shift):
+///        the owner's lanes of it take the rest as their step's lane pairs (hold_baseline_overflow).
+struct BaselineOverflow {
+	project::OwnerId owner;
+	project::ParamSpace space{project::ParamSpace::ENGINE};
+	plugin::ParamId id{};
+	int64_t rest{0}; ///< what each lane's clip offset takes, so its value is the one the step gives back
+	friend bool operator==(const BaselineOverflow&, const BaselineOverflow&) = default;
+};
 
 /// @brief Undoes (or redoes) the owner records a step changed. A record that holds the version the step left takes
 ///        back the one it held before; one changed since takes back only the parts the step changed (restore3), and
@@ -62,13 +74,15 @@ public:
 	void end_baselines(const project::Baselines& from, project::Baselines& into) const override;
 	/// @brief Both versions held of @p owner's baselines take the save's move, key by key, saturating: a record the
 	///        save rebased is at its after version still, and gives back its before, moved as the save moved it.
-	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
-	                    const project::DocBaselines& after) override;
+	/// @return What the before versions, so moved, could not hold: the step's lanes of each take it
+	///         (hold_baseline_overflow).
+	std::vector<BaselineOverflow> keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+	                                             const project::DocBaselines& after);
 
 	/// @brief Both versions held of @p set's param manager take the save's move: each offset keeps the value it gave
 	///        over @p before, over @p after (project::keep_values), so undoing gives back the values it held.
 	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
-	                 const project::DocBaselines& after) override;
+	                 const project::DocBaselines& after);
 
 	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song: by @p rule, each pair of a
 	///        record it holds (FoldRule::Continues: one whose before is the after it holds) and each of a record it
@@ -78,6 +92,9 @@ public:
 	                                             FoldRule rule = FoldRule::Always);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @brief Adds @p shift to the clip offset of the before version it holds of lane @p address.
+	/// @return Whether it holds a pair of the lane.
+	bool shift_lane_before(const project::ParamAddress& address, int64_t shift);
 	/// @brief Drops its note-row and clip-field pairs of @p clips: clips the step itself removes on undo, which take
 	///        their rows and fields with them (the render writes them past any version a pair could hold).
 	void drop_pairs_of_clips(std::span<const project::ClipId> clips);
