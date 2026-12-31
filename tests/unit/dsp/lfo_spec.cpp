@@ -280,7 +280,7 @@ describe lfo_spec_body("LFO", ${
 		}
 	});
 
-	it("misses a period a block passes whole, as it always has (L7)", _ {
+	it("misses a period a block passes whole (L7)", _ {
 		seedRng();
 		Lfo lfo;
 		lfo.resync(LFOType::SampleAndHold, LfoResync::ResetState, {});

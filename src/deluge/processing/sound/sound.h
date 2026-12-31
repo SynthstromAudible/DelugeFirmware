@@ -780,8 +780,8 @@ private:
 
 	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
 	void resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind);
-	/// Applies a resync requested off the render tier, if one waits.
-	void take_lfo_resync();
+	/// Applies a resync requested off the render tier, if one waits and @p on_render.
+	void take_lfo_resync(bool on_render);
 	void resyncGlobalLFO(deluge::instruments::classic::audio::modulation::Lfo& lfo, LFO_ID lfoId,
 	                     deluge::instruments::classic::types::LfoResync kind);
 

@@ -171,7 +171,7 @@ struct Lfo {
 	LfoWave wave;             ///< The running wave and its state.
 	bool period_open = false; ///< The period starting at `phase` has had its draw.
 
-	/// @brief A note-on: a fresh wave, its phase at the wave's negative extreme (the square's positive one, as ever).
+	/// @brief A note-on: a fresh wave, its phase at the wave's negative extreme (the square's at its positive one).
 	/// @return The value at the note's start; a sample-and-hold or a walk draws for it, and its first block holds it.
 	dsp::Q<31> note_on(types::LFOType shape, dsp::fixed::Cong& noise);
 

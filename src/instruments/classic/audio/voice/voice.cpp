@@ -954,7 +954,7 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 
 	// Every source that needed attention says now: release the amplitude envelope
 	// No source with samples left (each was skipped, or has under a frame left) leaves the release rate alone, as the
-	// device's integer division by zero gives 0
+	// device's integer division by zero gives 0. One division at the release, never per block
 	const int32_t release = highest_num_samples_left != 0 ? 8388608 / highest_num_samples_left : 0;
 	override_amplitude_envelope_release_rate_ =
 	    release != 0 ? std::optional{envelope_rate(static_cast<uint32_t>(release))} : std::nullopt;
@@ -1104,7 +1104,8 @@ bool Voice::speed_up_release(deluge::synth::VoiceClock clock, uint32_t min_fast_
 
 	const UQ<23> least = envelope_rate(min_fast_release_increment);
 	const EnvelopeStage current_stage = envelopes_[0].stage();
-	// Twice the release it is in, the doubling wrapping as the word does
+	// Twice the release it is in. The doubling wraps as the pool's word does, so a rate doubled past full scale comes
+	// back below it and the floor at `least` holds it
 	if (current_stage == EnvelopeStage::Release) {
 		const UQ<23> current_release =
 		    envelope_rate(matrix::param_value<params::LOCAL_ENV_0_RELEASE>(params_.param_final_values));

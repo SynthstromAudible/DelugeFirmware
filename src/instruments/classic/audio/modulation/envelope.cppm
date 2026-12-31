@@ -45,6 +45,7 @@ enum class EnvelopeStage : uint8_t { Attack, Hold, Decay, Sustain, Release, Fast
 /// @brief The number of stages, Off included.
 inline constexpr std::size_t kEnvelopeStageCount = std::to_underlying(EnvelopeStage::Off) + 1;
 /// @brief A soft cull's fast release: a stage in 128 samples.
+/// Raw: the rate is the stage position's integer steps a sample, 2^23 / 128
 inline constexpr dsp::UQ<23> kSoftCullRate = dsp::UQ<23>::from_raw(65536);
 
 /// @brief One block of a synth envelope, as a voice patches it.
@@ -208,8 +209,9 @@ struct Envelope {
 	dsp::fixed::ProgramState run{};
 	state::EnvelopeMode mode = state::EnvelopeMode::Adsr; ///< The last start's or render's: a key-up follows it.
 	int8_t curve =
-	    static_cast<int8_t>(state::kClassicCurve);       ///< The note's curve control (set by start), for a resume.
-	dsp::UQ<23> fast_rate = dsp::UQ<23>::from_raw(1024); ///< The fast release's rate, kept across notes.
+	    static_cast<int8_t>(state::kClassicCurve); ///< The note's curve control (set by start), for a resume.
+	/// The fast release's rate, kept across notes. Raw: its resting value is a stage in 8192 samples
+	dsp::UQ<23> fast_rate = dsp::UQ<23>::from_raw(1024);
 	bool key_up_waiting = false; ///< A key-up with no stage to release from yet, released when one is reached.
 
 	/// @brief A note-on under @p s's mode. AR and MPE always attack.
@@ -238,7 +240,7 @@ struct Envelope {
 	/// @brief Fades out at @p rate; in the fast release already, only the rate changes.
 	[[nodiscard]] dsp::fixed::StageChange fast_release(dsp::UQ<23> rate = kSoftCullRate);
 	/// @brief Stops at once.
-	[[nodiscard]] dsp::fixed::StageChange stop() { return run.stop(); }
+	[[nodiscard]] constexpr dsp::fixed::StageChange stop() { return run.stop(); }
 	/// @brief A retrigger in the attack carries on from @p level (uncentred): ADSR and AHD from where the attack's
 	/// curve reaches it, AR and MPE from it.
 	void resume_attack(dsp::Q<31> level);

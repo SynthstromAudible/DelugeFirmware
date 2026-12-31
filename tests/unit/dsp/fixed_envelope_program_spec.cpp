@@ -195,7 +195,7 @@ describe fixed_envelope_program_spec_body("the fixed envelope program stepper", 
 			expect(s.advance(p, 1).level.raw()).to_equal(kFull - falling);
 			product_differs = product_differs || kFull - falling != kFull + times(falling, -kFull);
 		}
-		expect(product_differs).to_equal(true);
+		expect(product_differs).to_be_true();
 	});
 
 	it("runs any other span as the target plus the falling curve's share of the distance", _ {

@@ -40,6 +40,30 @@ enum class LfoResync : uint8_t { KeepState, ResetState };
 /// the render alone writes the LFO. A reset outranks a keep, and a later keep never weakens a waiting reset.
 class LfoResyncRequest {
 public:
+	/// @brief Asks for @p kind. On the render tier (@p on_render) @p apply runs it at once; elsewhere it waits, merged
+	/// with any request not yet taken, for the render's next block.
+	template <typename Apply>
+	constexpr void ask(LfoResync kind, bool on_render, Apply&& apply) {
+		if (on_render) {
+			std::forward<Apply>(apply)(kind);
+		}
+		else {
+			request(kind);
+		}
+	}
+
+	/// @brief Runs the waiting request through @p apply, which clears it. Off the render tier (@p on_render false) it
+	/// keeps waiting: the render alone writes the LFO.
+	template <typename Apply>
+	constexpr void apply_waiting(bool on_render, Apply&& apply) {
+		if (!on_render) {
+			return;
+		}
+		if (const auto kind = take()) {
+			std::forward<Apply>(apply)(*kind);
+		}
+	}
+
 	/// @brief Asks for @p kind, merged with any request not yet taken.
 	constexpr void request(LfoResync kind) {
 		word_.fetch_or(kind == LfoResync::ResetState ? kReset : kKeep, std::memory_order_release);

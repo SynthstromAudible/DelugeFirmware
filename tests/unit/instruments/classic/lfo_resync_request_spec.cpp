@@ -57,6 +57,32 @@ describe lfo_resync_request_body("LfoResyncRequest", ${
 		expect(render.resyncs.load()).to_equal(1);
 	});
 
+	it("applies a request made on the render tier at once, and holds one made off it for the render", _ {
+		LfoResyncRequest request;
+		std::vector<LfoResync> applied;
+		const auto apply = [&](LfoResync kind) { applied.push_back(kind); };
+		request.ask(LfoResync::ResetState, true, apply);
+		expect(applied.size()).to_equal(1U);
+		expect(request.take()).to_equal(std::optional<LfoResync>{});
+
+		request.ask(LfoResync::KeepState, false, apply);
+		expect(applied.size()).to_equal(1U); // off the render: nothing written mid-block
+		request.apply_waiting(true, apply);  // the sound's next block
+		expect(applied.size()).to_equal(2U);
+		expect(applied.back()).to_equal(LfoResync::KeepState);
+	});
+
+	it("leaves a waiting request for the render when a take comes from off the render tier", _ {
+		LfoResyncRequest request;
+		int applied = 0;
+		const auto apply = [&](LfoResync) { ++applied; };
+		request.ask(LfoResync::ResetState, false, apply);
+		request.apply_waiting(false, apply); // a skip ended from a note-on off the render
+		expect(applied).to_equal(0);
+		request.apply_waiting(true, apply);
+		expect(applied).to_equal(1);
+	});
+
 	it("lets a reset outrank a keep, whichever came first", _ {
 		LfoResyncRequest keep_then_reset;
 		keep_then_reset.request(LfoResync::KeepState);

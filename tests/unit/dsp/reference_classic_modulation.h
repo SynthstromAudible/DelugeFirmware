@@ -1,5 +1,5 @@
 // Test-local reference: classic's envelope, LFO and synced-LFO arithmetic as the legacy code had them at next
-// 4cc3ee43b6, copied line for line by .superpowers' make_reference.py (functions made inline, the .cpp files' unnamed
+// 4cc3ee43b6, copied line for line by a script (functions made inline, the .cpp files' unnamed
 // namespaces named). The module deluge.instruments.classic.audio.modulation is held to it bit for bit, except the
 // fixes its specs name: L1 (a block landing on a period's end draws once), L2 (a re-synced walk keeps its place), L4
 // (a resync share past a period wraps), L5 (a hold with nothing to hold fades, then ends) and L6 (a note-on draws

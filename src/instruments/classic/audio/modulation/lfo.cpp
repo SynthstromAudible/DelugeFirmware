@@ -34,7 +34,7 @@ static_assert(std::to_underlying(types::LFOType::Sine) == 0 && std::to_underlyin
               && std::to_underlying(types::LFOType::Warbler) == 6);
 
 /// The phase at a wave's negative extreme: the saw's at half a turn, the sine's at three quarters; the others start
-/// at 0 (the square's positive extreme, kept as it always was).
+/// at 0 (the square's positive extreme).
 [[nodiscard]] dsp::UQ<32> negative_extreme(types::LFOType shape) {
 	switch (shape) {
 	case types::LFOType::Saw:

@@ -1749,7 +1749,7 @@ void Sound::process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundF
 void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> output,
                    deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending, int32_t reverbAmountAdjust,
                    bool shouldLimitDelayFeedback, deluge::dsp::Q<24> pitchAdjust, SampleRecorder* recorder) {
-	take_lfo_resync();
+	take_lfo_resync(true);
 
 	if (skippingRendering) {
 		core().compressor().dsp().clear_gain_reduction();
@@ -2084,7 +2084,9 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 }
 
 void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
-	take_lfo_resync(); // before the catch-up, which runs the LFOs on from the resync's time
+	// Before the catch-up, which runs the LFOs on from the resync's time. Reached off the render (a voice's note-on or
+	// a port), it leaves the request to the render's next block
+	take_lfo_resync(deluge::memory::onRenderTier());
 	if (skippingRendering) {
 
 		int32_t modFXTimeOff = AudioEngine::audioSampleTimer
@@ -2148,18 +2150,13 @@ deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments:
 }
 
 void Sound::request_lfo_resync(deluge::instruments::classic::types::LfoResync kind) {
-	if (deluge::memory::onRenderTier()) {
-		resyncGlobalLFOs(kind);
-	}
-	else {
-		lfo_resync_request_.request(kind);
-	}
+	lfo_resync_request_.ask(kind, deluge::memory::onRenderTier(),
+	                        [this](deluge::instruments::classic::types::LfoResync k) { resyncGlobalLFOs(k); });
 }
 
-void Sound::take_lfo_resync() {
-	if (const auto kind = lfo_resync_request_.take()) {
-		resyncGlobalLFOs(*kind);
-	}
+void Sound::take_lfo_resync(bool on_render) {
+	lfo_resync_request_.apply_waiting(
+	    on_render, [this](deluge::instruments::classic::types::LfoResync k) { resyncGlobalLFOs(k); });
 }
 
 void Sound::resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind) {

@@ -219,7 +219,12 @@ describe classic_envelope_spec_body("classic's envelope", ${
 				drive::key_up(env, sustain);
 				const bool releases = mode == EnvelopeMode::Ar || mode == EnvelopeMode::Mpe
 				                      || (mode == EnvelopeMode::Adsr && sustain);
-				expect(drive::stage(env) == Stage::Release).to_equal(releases);
+				if (releases) {
+					expect(drive::stage(env)).to_equal(Stage::Release);
+				}
+				else {
+					expect(drive::stage(env)).not_().to_equal(Stage::Release);
+				}
 			}
 		}
 	});
