@@ -432,7 +432,7 @@ protected:
 	SampleRecorder* recorder{nullptr};
 
 private:
-	static constexpr bool kTrackLinkByDefault = false;
+	static constexpr bool kTrackLinkByDefault = true;
 	uint8_t usbBus_{0};
 	bool trackLink_{kTrackLinkByDefault};
 };

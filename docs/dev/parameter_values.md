@@ -1303,7 +1303,7 @@ A reset is refused before any value changes:
 
 For users, see [Track Link](../menus/track_link.md).
 
-Sound Actions includes a per-output **Track Link** toggle, off by default. While it's on, normal parameter controls
+Sound Actions includes a per-output **Track Link** toggle, on by default. While it's on, normal parameter controls
 display and edit the output's baseline. Every clip using the output keeps its own offsets and relative curves, so
 its values move with the shared baseline.
 
@@ -1311,6 +1311,8 @@ its values move with the shared baseline.
   clips. Song and expression parameters are unaffected.
 - Live automation recording and explicit automation-region editing stay clip-local.
 - Turning the toggle on or off doesn't change any parameter values.
+- A new output starts with it on (`Output::kTrackLinkByDefault`). A song saved before the toggle existed writes no
+  `trackLink`, so its outputs load with it on too; a song saved since loads with what it saved.
 - The toggle and the edited baselines are saved with the output in the song. Like the track's other settings, the
   toggle is kept when the track's instrument or output is replaced.
 - Toggling it sends MIDI Follow feedback for the layer the next CC will edit.
