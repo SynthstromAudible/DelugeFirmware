@@ -45,10 +45,10 @@ void Dx7Engine::calculate_phase_increments(const instruments::classic::audio::ba
 	const Dx7Setup& dx7 = note.setup->dx7;
 	const instruments::classic::audio::voicing::SoundConfig& config = *note.config;
 	const int32_t count = config.voicing.unison.count;
-	const std::optional<uint32_t> base = dx7.ever_active
-	                                         ? instruments::classic::audio::controls::wave_phase_increment(
-	                                               note.note_code + config.voicing.transpose + dx7.transpose)
-	                                         : std::nullopt;
+	const std::optional<dsp::UQ<32>> base = dx7.ever_active
+	                                            ? instruments::classic::audio::controls::wave_phase_increment(
+	                                                  note.note_code + config.voicing.transpose + dx7.transpose)
+	                                            : std::nullopt;
 	if (!base.has_value()) { // Not sounding, or too high to render (above 22.05 kHz)
 		for (int32_t u = 0; u < count; u++) {
 			parts_[u].active = false;
@@ -56,17 +56,17 @@ void Dx7Engine::calculate_phase_increments(const instruments::classic::audio::ba
 		return;
 	}
 	// Cents, then the master tune's; the tuners work on signed increments, whose bits are the same
-	auto increment = static_cast<uint32_t>(dx7.fine_tuner.apply(static_cast<int32_t>(*base)));
+	auto increment = static_cast<uint32_t>(dx7.fine_tuner.apply(static_cast<int32_t>(base->raw())));
 	increment = static_cast<uint32_t>(config.voicing.tune.apply(static_cast<int32_t>(increment)));
 	if (count == 1) {
 		parts_[0].phase_increment = dsp::UQ<32>::from_raw(increment);
 		return;
 	}
 	for (int32_t u = 0; u < count; u++) {
-		const std::optional<uint32_t> part =
-		    instruments::classic::audio::controls::detuned_increment(increment, config.voicing.unison.detunes[u]);
+		const std::optional<dsp::UQ<32>> part = instruments::classic::audio::controls::detuned_increment(
+		    dsp::UQ<32>::from_raw(increment), config.voicing.unison.detunes[u]);
 		if (part.has_value()) {
-			parts_[u].phase_increment = dsp::UQ<32>::from_raw(*part);
+			parts_[u].phase_increment = *part;
 		}
 		else {
 			parts_[u].active = false;
@@ -112,10 +112,7 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 	const int32_t num_samples = block.num_samples;
 	instruments::classic::audio::controls::SourceLevels& levels = *block.levels;
 
-	// The level at Q27: times the filters' gain rounded, or a sixteenth unfiltered. The Q27 word is the DX7's level as
-	// the oscillators' VCAs take it, read as the Q31 level the DX7's render steps (the subtractive engine's crossing)
-	const auto level =
-	    dsp::reinterpret_bits<Q<31>>(cfg.has_filters ? mul_r(c.volume, c.filter_gain) : as_floor<Q<27>>(c.volume));
+	const Q<31> level = instruments::classic::audio::controls::filtered_level(cfg.has_filters, c.volume, c.filter_gain);
 	// A new filter gain, or an instant attack on the first block, jumps to the new level rather than ramping to it
 	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
 		levels.amplitudes_last_time[0] = level;
@@ -136,11 +133,15 @@ EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend:
 				continue;
 			}
 			// The voice's pitch adjust, then the DX7's
-			dsp::UQ<32> phase_increment = part.phase_increment;
-			if (!instruments::classic::audio::controls::adjust_pitch(phase_increment, c.overall_pitch_adjust)
-			    || !instruments::classic::audio::controls::adjust_pitch(phase_increment, c.pitch_adjust)) {
+			const std::optional<dsp::UQ<32>> adjusted =
+			    instruments::classic::audio::controls::adjusted_pitch(part.phase_increment, c.overall_pitch_adjust)
+			        .and_then([&](dsp::UQ<32> increment) {
+				        return instruments::classic::audio::controls::adjusted_pitch(increment, c.pitch_adjust);
+			        });
+			if (!adjusted.has_value()) {
 				continue; // Too high to render
 			}
+			const dsp::UQ<32> phase_increment = *adjusted;
 			const bool stereo_unison = block.config->voicing.unison_spread != 0u && count > 1 && stereo;
 			const dsp::fixed::PanAmplitudes pans =
 			    dsp::fixed::pan_amplitudes(stereo_unison ? block.config->voicing.unison.pans[u] : Q<31>{});

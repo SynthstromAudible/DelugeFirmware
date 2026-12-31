@@ -112,7 +112,8 @@ src/dsp/fixed/osc/supersaw.cpp raw=0 view=1 boundary=7
 src/dsp/fixed/osc/sync_windower.cppm raw=0 boundary=18
 src/dsp/fixed/osc/synced_phasor.cppm raw=0 boundary=8
 src/dsp/fixed/osc/table_oscillator.cppm raw=0 boundary=3
-src/dsp/fixed/pitch/fine_tune.cppm raw=0 boundary=3
+src/dsp/fixed/pitch/fine_tune.cppm raw=0 boundary=5
+src/dsp/fixed/tables/note_pitch.cppm raw=0 boundary=2
 src/dsp/fixed/pitch_shift/hop_scheduler.cppm raw=0 boundary=17
 src/dsp/fixed/pitch_shift/input_history.cppm raw=0 boundary=3
 src/dsp/fixed/pitch_shift/live_input.cpp raw=0 boundary=1
@@ -176,11 +177,11 @@ src/instruments/classic/audio/controls/block_controls.cppm raw=0 boundary=2
 src/instruments/classic/drawing/classic.cpp raw=0 boundary=1
 src/instruments/classic/audio/engines/dual_source.cpp raw=0 boundary=3
 src/instruments/classic/audio/engines/dx7_engine.cpp raw=0 boundary=3
-src/instruments/classic/audio/engines/fm.cpp raw=2 boundary=28
+src/instruments/classic/audio/engines/fm.cpp raw=2 boundary=26
 src/instruments/classic/audio/controls/pitch.cppm raw=0 boundary=2
+src/instruments/classic/audio/controls/source_levels.cppm raw=0 boundary=1
 src/instruments/classic/audio/engines/ring_mod.cpp raw=0 boundary=1
 src/instruments/classic/audio/engines/slot_engine.cpp raw=0 boundary=5
-src/instruments/classic/audio/engines/subtractive.cpp raw=0 boundary=1
 src/instruments/classic/audio/matrix/evaluator.cpp raw=0 boundary=1
 src/instruments/classic/audio/matrix/matrix_fixed.h raw=0 boundary=18
 src/instruments/classic/audio/matrix/param_format.h raw=0 boundary=1

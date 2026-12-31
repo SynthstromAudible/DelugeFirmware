@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "util/lookuptables/lookuptables.h" // noteIntervalTable
-
 import std.compat;
 
 /// @file
@@ -26,6 +24,7 @@ import std.compat;
 /// engine sample, so a sample at the engine's rate plays at its pitch), held under 2^31, the most an increment holds.
 
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 
 /// @brief @p increment scaled by the Q24 @p ratio: the 64-bit product's Q24, held under 2^31, the product itself held
 /// where a ratio past 2^32 would carry it past 64 bits.
@@ -52,8 +51,9 @@ import deluge.dsp.core;
 [[nodiscard]] inline int32_t transposed_neutral(int32_t transpose, uint32_t sample_rate, uint32_t engine_rate) {
 	const int32_t note_within_octave = static_cast<uint16_t>(transpose + 240) % 12;
 	const int32_t octave = (static_cast<uint16_t>(transpose + 120) / 12) - 10;
-	const int32_t interval = noteIntervalTable[note_within_octave];
-	// The interval is Q30 of 1×, so its word read as Q24 is 64×, six octaves up: lower octaves shift it down, higher up
+	// The interval is Q1.30 of 1×, so its word read as Q8.24 is 64×, six octaves up: lower octaves shift it down,
+	// higher up
+	const int32_t interval = deluge::dsp::fixed::tables::kSemitoneRatios[note_within_octave];
 	uint64_t neutral =
 	    octave <= 6 ? static_cast<uint64_t>(interval >> (6 - octave)) : static_cast<uint64_t>(interval) << (octave - 6);
 	if (sample_rate != engine_rate) {

@@ -147,15 +147,19 @@ bool DualSourceEngine::render_source(const backend::EngineBlock& block, int32_t 
 		}
 
 		// The overall pitch adjust, then this source's
-		dsp::UQ<32> phase_increment = slot.phase_increment_stored_value;
-		if (!controls::adjust_pitch(phase_increment, block.dual().overall_pitch_adjust)
-		    || !controls::adjust_pitch(phase_increment, block.dual().pitch_adjust[s])) {
+		const std::optional<dsp::UQ<32>> adjusted =
+		    controls::adjusted_pitch(slot.phase_increment_stored_value, block.dual().overall_pitch_adjust)
+		        .and_then([&](dsp::UQ<32> increment) {
+			        return controls::adjusted_pitch(increment, block.dual().pitch_adjust[s]);
+		        });
+		if (!adjusted.has_value()) {
 			// Too high to render
 			if (!increments_out.empty()) {
 				increments_out[u] = dsp::UQ<32>{};
 			}
 			continue;
 		}
+		const dsp::UQ<32> phase_increment = *adjusted;
 
 		if (!increments_out.empty()) {
 			increments_out[u] = phase_increment;

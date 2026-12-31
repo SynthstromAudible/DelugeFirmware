@@ -22,9 +22,9 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice_inputs.h"
-#include "util/lookuptables/lookuptables.h" // noteIntervalTable
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.tables;
 import deluge.instruments.classic.types;
 
 namespace deluge::synth {
@@ -44,7 +44,7 @@ std::optional<uint32_t> base_phase_increment(const SourceSetup& source,
 		// The neutral increment (under 2^31, so read as Q31 its bits agree) times the Q30 interval: the high word, a
 		// quarter of it, which the octave's run-time shift places
 		const auto phase_increment =
-		    static_cast<uint32_t>(mul(dsp::Q<30>::from_raw(noteIntervalTable[note_within_octave]),
+		    static_cast<uint32_t>(mul(dsp::fixed::tables::semitone_ratio(note_within_octave),
 			                          dsp::Q<31>::from_raw(static_cast<int32_t>(source.neutral_phase_increment)))
 			                          .raw());
 
@@ -62,7 +62,8 @@ std::optional<uint32_t> base_phase_increment(const SourceSetup& source,
 		return phase_increment << shift_left_amount;
 	}
 
-	return instruments::classic::audio::controls::wave_phase_increment(transposed_note_code);
+	return instruments::classic::audio::controls::wave_phase_increment(transposed_note_code)
+	    .transform([](dsp::UQ<32> increment) { return increment.raw(); });
 }
 
 } // namespace
@@ -121,10 +122,10 @@ void SlotEngine::calculate_phase_increments(const instruments::classic::audio::b
 		}
 		else {
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
-				const std::optional<uint32_t> part = instruments::classic::audio::controls::detuned_increment(
-				    phase_increment, config.voicing.unison.detunes[u]);
+				const std::optional<dsp::UQ<32>> part = instruments::classic::audio::controls::detuned_increment(
+				    dsp::UQ<32>::from_raw(phase_increment), config.voicing.unison.detunes[u]);
 				if (part.has_value()) {
-					note.parts[u].slots[s].phase_increment_stored_value = dsp::UQ<32>::from_raw(*part);
+					note.parts[u].slots[s].phase_increment_stored_value = *part;
 				}
 				else {
 					note.parts[u].slots[s].active = false;

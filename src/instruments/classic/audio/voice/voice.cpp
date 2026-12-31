@@ -893,16 +893,19 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 
 		// The actual read rate: the last unison part's native rate, with the overall and this source's pitch adjust.
 		// If the pitch goes crazy-high, this source does not hold the auto-release back
-		dsp::UQ<32> actual_sample_read_rate = slot->phase_increment_stored_value;
-		if (!instruments::classic::audio::controls::adjust_pitch(actual_sample_read_rate, overall_pitch_adjust)) {
+		const std::optional<dsp::UQ<32>> adjusted_rate =
+		    instruments::classic::audio::controls::adjusted_pitch(slot->phase_increment_stored_value,
+			                                                      overall_pitch_adjust)
+		        .and_then([&](dsp::UQ<32> rate) {
+			        return instruments::classic::audio::controls::adjusted_pitch(
+			            rate, matrix::param_value_at<params::LOCAL_OSC_A_PITCH_ADJUST,
+						                             instruments::classic::types::kNumSources>(
+			                      params_.param_final_values, s));
+		        });
+		if (!adjusted_rate.has_value()) {
 			continue;
 		}
-		if (!instruments::classic::audio::controls::adjust_pitch(
-		        actual_sample_read_rate,
-		        matrix::param_value_at<params::LOCAL_OSC_A_PITCH_ADJUST, instruments::classic::types::kNumSources>(
-		            params_.param_final_values, s))) {
-			continue;
-		}
+		const dsp::UQ<32> actual_sample_read_rate = *adjusted_rate;
 		// The read rate leaves time stretching out, which songs made since V3.0 rely on.
 
 		// Scale that according to our resampling rate
