@@ -29,7 +29,9 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `marker_scene_spec.cpp` runs under.
 
+#include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "fake_slice_ops.h"
 #include "fakes.h"
 #include "libdeluge/board.h"
@@ -38,6 +40,7 @@
 #include "ports/waveforms.h"
 #include "project/device_settings.h"
 #include "storage/flash_storage.h"
+#include "ui/scenes/bind/ports/error_code.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -81,6 +84,8 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include <span>
 #include <utility>
+
+#include "support/popup_capture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -589,6 +594,22 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		r.x_enc(true, 30);
 		r.settle(30);
 		expect(slicer_scene().mode()).to_equal(Mode::Manual);
+	});
+
+	it("says the error that stopped a failed commit", _ {
+		Rig r;
+		FakeOps ops;
+		slicer_scene().set_ops(&ops);
+		r.open();
+		r.tick(0);
+		r.select_enc(true, 10);
+		r.settle(10);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		slicer_scene().commit_done(false, deluge::ui::scenes::bind::ErrorCode{static_cast<int16_t>(Error::INSUFFICIENT_RAM)});
+		expect(popups.events().empty() ? std::string{} : popups.events().back().text)
+		    .to_equal(std::to_string(static_cast<int>(Error::INSUFFICIENT_RAM)));
+		deluge::base::notify::Notice n;
+		while (deluge::base::notify::notices().pop(n)) {}
 	});
 
 	it("refuses buttons and pads while a commit is out", _ {

@@ -416,7 +416,7 @@ void refreshShellDxColumn() {
 		return;
 	}
 	lastFlashRow = row;
-	// `blinkSideColumn`'s `uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF)`: the sidebar alone.
+	// main's `blinkSideColumn` redraws the keyboard screen's sidebar alone.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		deluge::ports::view::redraw_grid(false, true);
 	}
