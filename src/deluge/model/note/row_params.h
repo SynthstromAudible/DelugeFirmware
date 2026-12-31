@@ -50,6 +50,16 @@ void destroy_row_params(RowParams& box) noexcept;
 ///        destructor calls it.
 void retire_row_params(RowParams& box) noexcept;
 
+#ifdef DELUGE_HOST
+/// @return [host] How many boxes a publishing has taken to retire since boot (RowPublishing::retire_params()).
+[[nodiscard]] uint32_t retired_row_params() noexcept;
+/// @return [host] How many relinks of a tabled box rebuilt it in place, held, since boot: no new box could be made
+///         (NoteRow::setDrum()).
+[[nodiscard]] uint32_t row_params_swap_fallbacks() noexcept;
+/// @brief [host] Counts a relink that rebuilt its tabled box in place.
+void note_row_params_swap_fallback() noexcept;
+#endif
+
 /// The owning handle a note row holds its box by: a move hands the box over and leaves the source holding none, so a
 /// row's box goes with the row wherever the list moves it.
 class RowParamsHandle {

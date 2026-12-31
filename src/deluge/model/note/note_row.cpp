@@ -19,6 +19,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -39,6 +40,7 @@
 #include "model/note/ahead_repeat.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note.h"
+#include "model/note/row_params.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
@@ -2421,6 +2423,47 @@ int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
 // If NULL or a gate drum, no need to supply a Kit
 // song not required if setting to NULL
 // Can handle NULL newParamManager.
+bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backupOldParamManager) {
+	deluge::model::RowParams& old = params_box();
+	if (old.tabled_by == nullptr) {
+		return false;
+	}
+	const bool parks = backupOldParamManager && old.manager.containsAnyMainParamCollections();
+	// An owner without a key yet parks by taking the collections themselves: the box is rebuilt in place, held
+	const bool keyed = !parks || drum == nullptr || deluge::bridge::tree_key_for(drum, &clip).has_value();
+	std::optional<deluge::model::RowParamsHandle> fresh;
+	if (keyed) {
+		try {
+			fresh.emplace();
+		} catch (...) {
+			// No room for a box: below, in place
+		}
+	}
+	if (!fresh) {
+#ifdef DELUGE_HOST
+		deluge::model::note_row_params_swap_fallback();
+#endif
+		return false;
+	}
+	if (parks) {
+		// Its lanes stay in the model under (old drum, clip); the collections stay in the old box for the render
+		static_cast<void>(deluge::bridge::park_lanes(song, drum, clip, old.manager));
+	}
+	// The row's expression set is the row's, whatever its drum: it goes to the new box. The render plays it through
+	// its table's entry, not through the box, but reads the box's summaries: the move is held
+	{
+		const AudioExcludedSection section;
+		ParamCollectionSummary* expression = old.manager.getExpressionParamSetSummary();
+		if (expression->paramCollection != nullptr) {
+			(*fresh)->manager.summaries[0] = *expression;
+			*expression = {};
+		}
+	}
+	// The old box retired whole: its collections go once the render has taken a table that names it no more
+	params_ = std::move(*fresh);
+	return true;
+}
+
 void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack,
                       InstrumentClip* favourClipForCloningParamManager, ParamManager* newParamManager,
                       bool backupOldParamManager) {
@@ -2433,15 +2476,25 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		~AnnounceOnExit() { ParamCollection::noteSetChanged(); }
 	} announce;
 
-	if (backupOldParamManager && params().containsAnyMainParamCollections()) {
-		// Its lanes stay in the model under (old drum, clip); its expression params stay here with this NoteRow
-		deluge::bridge::park_params(*modelStack->song, drum, *static_cast<Clip*>(modelStack->getTimelineCounter()),
-		                            params());
-	}
-	else {
-		// Nothing else will own the main collections (or a MIDI or gate row's arp set, which is not backed up) - free
-		// them rather than leaking them
-		params().destructAndForgetMainParamCollections();
+	// A box a published table names is the render's until its next take: the new drum's params are made in a box of
+	// their own, the old one retired whole. One no table names yet is the row's alone, rebuilt in place; a tabled one
+	// with no room for another is rebuilt in place with the render held until the rebuild is whole
+	std::optional<AudioExcludedSection> held;
+	if (!replace_params_box(*modelStack->song, *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()),
+	                        backupOldParamManager)) {
+		if (params_box().tabled_by != nullptr) {
+			held.emplace();
+		}
+		if (backupOldParamManager && params().containsAnyMainParamCollections()) {
+			// Its lanes stay in the model under (old drum, clip); its expression params stay here with this NoteRow
+			deluge::bridge::park_params(*modelStack->song, drum, *static_cast<Clip*>(modelStack->getTimelineCounter()),
+			                            params());
+		}
+		else {
+			// Nothing else will own the main collections (or a MIDI or gate row's arp set, which is not backed up) -
+			// free them rather than leaking them
+			params().destructAndForgetMainParamCollections();
+		}
 	}
 	params().forgetParamCollections();
 

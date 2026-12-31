@@ -345,6 +345,26 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 	}
 }
 
+bool park_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager) {
+	if (!manager.containsAnyMainParamCollections()) {
+		return true;
+	}
+	const std::optional<ParamOwnerKey> key = tree_key_for(owner, &clip);
+	if (!key) {
+		return false; // not adopted yet: only a hand-over of the collections parks them
+	}
+	if (ExpressionParamSet* expression = manager.getExpressionParamSet()) {
+		expression->ownExternalStore();
+	}
+	if (!bound_to_tree(manager)) {
+		bind_to_tree(song.project, *key, manager);
+	}
+	if (!std::holds_alternative<project::ClipId>(*key)) {
+		show_parked_lanes(song, owner);
+	}
+	return true;
+}
+
 void show_parked_lanes(::Song& song, const ParamOwner& owner) {
 	// An owner with no clip and no clipless set plays its first parked lanes, as main played its first backup
 	ParamManagerForTimeline* clipless = clipless_slot_of(owner);

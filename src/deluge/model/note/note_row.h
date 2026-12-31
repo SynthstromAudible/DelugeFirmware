@@ -351,6 +351,12 @@ public:
 	[[nodiscard]] deluge::model::RowParams& params_box() const noexcept { return *params_.get(); }
 
 private:
+	/// @brief setDrum()'s start for a box a published table names: gives the row a new box holding its expression set,
+	///        the old one's lanes parked (its collections kept for the render) and the box retired whole.
+	/// @return False, having changed nothing, for a box no table names, an owner whose parking hands its collections
+	///         over, or no room for a box: setDrum() rebuilds the box in place.
+	bool replace_params_box(::Song& song, InstrumentClip& clip, bool backupOldParamManager);
+
 	/// The row's params, in a box of their own: a move of the row hands the box over, and the box stays put.
 	deluge::model::RowParamsHandle params_;
 

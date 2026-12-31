@@ -2,6 +2,7 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
@@ -14,12 +15,15 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/instrument/kit.h"
+#include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_collection_summary.h"
 #include "playback/playback_handler.h"
+#include "processing/sound/sound_drum.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
 #include "project/lane_write_scope.h"
@@ -227,6 +231,39 @@ Error in_a_step(spec::SongFixture& f, deluge::edits::Edit& edit) {
 	return deluge::edits::apply(
 	    ctx, edit,
 	    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// @brief @p f's clip made its instrument's active clip, as a launch makes it.
+void launched(spec::SongFixture& f) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	static_cast<void>(
+	    f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip), PgmChangeSend::NEVER));
+}
+
+/// @return A kit song of two sound drums, its clip active and settled, whose clip has a row for the first drum only:
+///         the second is in the kit with no row in the clip, for a relink to give the row.
+spec::SongFixture sound_kit_with_spare(SoundDrum*& played, SoundDrum*& spare) {
+	spec::SongFixture f = spec::make_kit_song();
+	played = spec::add_drum<SoundDrum>(f);
+	spare = spec::add_drum<SoundDrum>(f);
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		int32_t index = 0;
+		static_cast<void>(f.clip->getNoteRowForDrum(spare, &index));
+		f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), index);
+	}
+	launched(f);
+	settled(f);
+	return f;
+}
+
+/// @return The params @p drum plays on the render, read as a render block reads them.
+const ParamManagerForTimeline* played_on_render(spec::SongFixture& f, Drum& drum) {
+	deluge::memory::noteRenderBlock(true);
+	const ParamManagerForTimeline* played = static_cast<Kit*>(f.clip->output)->played_params(drum);
+	deluge::memory::noteRenderBlock(false);
+	return played;
 }
 
 } // namespace
@@ -638,6 +675,42 @@ describe kit_row_records("a kit clip's rows as records", ${
 		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_true();
 		expect(undo()).to_be_true();
 		expect(f.clip->getNoteRowForYNote(60)->muted()).to_be_false();
+	});
+	it("renders a sounding row through its relink from its old params box", _ {
+		SoundDrum* played = nullptr;
+		SoundDrum* spare = nullptr;
+		spec::SongFixture f = sound_kit_with_spare(played, spare);
+		const History history;
+		NoteRow& row = *f.clip->getNoteRowForDrum(played);
+		deluge::model::RowParams* old = &row.params_box();
+		const uint32_t retired = deluge::model::retired_row_params();
+		deluge::edits::SetNoteRowKitRow relink{deluge::project::ClipId{f.clip->id()}, *row.row_id(),
+		                                       deluge::project::KitRowId{*spare->id()}};
+		expect(in_a_step(f, relink)).to_equal(Error::NONE);
+		expect(static_cast<const Drum*>(row.drum)).to_equal(static_cast<const Drum*>(spare));
+		expect(deluge::model::retired_row_params() - retired).to_equal(1u);
+		expect(played_on_render(f, *played)).to_equal(static_cast<const ParamManagerForTimeline*>(&old->manager));
+		expect(old->manager.containsAnyMainParamCollections()).to_be_true();
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		expect(played_on_render(f, *spare)).to_equal(static_cast<const ParamManagerForTimeline*>(&row.params()));
+	});
+
+	it("retires one box for two relinks before a take", _ {
+		SoundDrum* played = nullptr;
+		SoundDrum* spare = nullptr;
+		spec::SongFixture f = sound_kit_with_spare(played, spare);
+		const History history;
+		NoteRow& row = *f.clip->getNoteRowForDrum(played);
+		const uint32_t retired = deluge::model::retired_row_params();
+		deluge::edits::SetNoteRowKitRow there{deluge::project::ClipId{f.clip->id()}, *row.row_id(),
+		                                      deluge::project::KitRowId{*spare->id()}};
+		deluge::edits::SetNoteRowKitRow back{deluge::project::ClipId{f.clip->id()}, *row.row_id(),
+		                                     deluge::project::KitRowId{*played->id()}};
+		expect(in_a_step(f, there)).to_equal(Error::NONE);
+		expect(in_a_step(f, back)).to_equal(Error::NONE);
+		expect(static_cast<const Drum*>(row.drum)).to_equal(static_cast<const Drum*>(played));
+		expect(deluge::model::retired_row_params() - retired).to_equal(1u);
 	});
 });
 // clang-format on
