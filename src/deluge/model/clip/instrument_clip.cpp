@@ -1159,8 +1159,6 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 // Stops currently-playing notes by actually sending a note-off right now.
 // Check that we're allowed to make sound before you call this (nowhere does, is that bad?)
 void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange) {
-	// The rows' play state is the render's: a stop off it holds the render while it ends their notes
-	const AudioExcludedSection held;
 	player_.stop_rows(*modelStack, actuallySoundChange);
 }
 

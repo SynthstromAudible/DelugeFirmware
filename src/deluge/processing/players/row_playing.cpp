@@ -45,6 +45,7 @@
 #include "modulation/params/staged_repeat.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
+#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/active_clip_sets.h"
@@ -77,20 +78,26 @@ bool plays_published(const ClipPlayer& player) {
 }
 
 /// @brief The render held off for the scope where the caller is off it: a row's play state is the render's, and a
-///        claim of its player unheld goes nowhere (ClipPlayer::claim()), leaving the write to a scratch. On the render
-///        it holds nothing.
+///        claim of its player unheld goes nowhere (ClipPlayer::claim()), leaving the write to a scratch. Nothing is
+///        allocated under the hold, and its span is timed as "row-player hold". On the render it holds nothing.
 class HeldOffRender {
 public:
 	HeldOffRender() {
 		if (!memory::onRenderTier()) {
-			section_.emplace();
+			held_.emplace();
 		}
 	}
 	HeldOffRender(const HeldOffRender&) = delete;
 	HeldOffRender& operator=(const HeldOffRender&) = delete;
 
 private:
-	std::optional<AudioExcludedSection> section_;
+	/// Ended in reverse: the span, then the render runs again.
+	struct Held {
+		AudioExcludedSection section;
+		memory::NoAllocationScope no_allocation;
+		playback::MaskedSpan span{"row-player hold"};
+	};
+	std::optional<Held> held_;
 };
 
 } // namespace
@@ -1125,8 +1132,8 @@ uint32_t ClipPlayer::live_pos(const PlayedRow& row, bool playing_reversed) const
 
 uint32_t ClipPlayer::live_pos(const ModelStackWithNoteRow& stack, NoteRow& row) {
 	RowPlayer scratch;
-	// Off the render the row's position is the one the render last observed (row_play_view()): no player is claimed,
-	// which unheld would go nowhere. live_pos() reads the model row, never the player
+	// The row's position comes from row_play_view(), on the render and off it: no player is claimed, and the scratch's
+	// player is never read
 	const PlayedRow played{.player = &scratch, .model = &row, .stack_id = stack.noteRowId, .scratch = true};
 	return live_pos(played, stack.isCurrentlyPlayingReversed());
 }

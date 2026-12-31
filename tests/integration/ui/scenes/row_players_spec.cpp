@@ -91,12 +91,24 @@ InstrumentClip& second_clip(spec::SongFixture& f) {
 	return *f.clip;
 }
 
-/// @brief @p f's clip active on its instrument and armed, and the song recording (begun with record()), live notes
-///        quantized at @p level, for the scope.
+/// @brief @p f's clip active on its instrument and armed, live notes quantized at @p level, for the scope; the song
+///        records for the scope of the guard record() returns.
 class RecordingLive {
 public:
-	RecordingLive(spec::SongFixture& f, uint8_t level)
-	    : f_{f}, saved_{FlashStorage::recordQuantizeLevel}, saved_mode_{playbackHandler.recording} {
+	/// @brief The song recording, as RECORD pressed while it plays has it, for the scope. Declared after the scope that
+	///        plays, so it ends before playback does.
+	class Recording {
+	public:
+		Recording() : saved_{playbackHandler.recording} { playbackHandler.recording = RecordingMode::NORMAL; }
+		Recording(const Recording&) = delete;
+		Recording& operator=(const Recording&) = delete;
+		~Recording() { playbackHandler.recording = saved_; }
+
+	private:
+		RecordingMode saved_;
+	};
+
+	RecordingLive(spec::SongFixture& f, uint8_t level) : f_{f}, saved_{FlashStorage::recordQuantizeLevel} {
 		FlashStorage::recordQuantizeLevel = level;
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		static_cast<void>(f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
@@ -106,13 +118,12 @@ public:
 	RecordingLive(const RecordingLive&) = delete;
 	RecordingLive& operator=(const RecordingLive&) = delete;
 	~RecordingLive() {
-		playbackHandler.recording = saved_mode_;
 		f_.clip->armedForRecording = false;
 		FlashStorage::recordQuantizeLevel = saved_;
 	}
 
-	/// The song recording, as RECORD pressed while it plays has it (playback's start sets recording off).
-	void record() const { playbackHandler.recording = RecordingMode::NORMAL; }
+	/// @return The song recording until it ends (playback's start sets recording off, so begin it after).
+	[[nodiscard]] static Recording record() { return {}; }
 
 	/// @return The ticks between the quantize grid's lines, as recording a note reckons them.
 	[[nodiscard]] int32_t grid() const {
@@ -123,15 +134,13 @@ public:
 private:
 	spec::SongFixture& f_;
 	uint8_t saved_;
-	RecordingMode saved_mode_;
 };
 
-/// @brief CatchNotes as @p on says, for the scope.
+/// @brief CatchNotes on, for the scope.
 class CatchingNotes {
 public:
-	explicit CatchingNotes(bool on) : saved_{runtimeFeatureSettings.get(RuntimeFeatureSettingType::CatchNotes)} {
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::CatchNotes,
-		                           on ? RuntimeFeatureStateToggle::On : RuntimeFeatureStateToggle::Off);
+	CatchingNotes() : saved_{runtimeFeatureSettings.get(RuntimeFeatureSettingType::CatchNotes)} {
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::CatchNotes, RuntimeFeatureStateToggle::On);
 	}
 	CatchingNotes(const CatchingNotes&) = delete;
 	CatchingNotes& operator=(const CatchingNotes&) = delete;
@@ -366,14 +375,14 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		NoteRow* row = row_of(f, *f.clip, 60);
 		add_note(*row, 200);
 		settled(f);
-		const CatchingNotes catching{true};
+		const CatchingNotes catching;
 		const Playing playing{f};
 		play_until(40);
 		add_note(*row, 38, 96); // begun two ticks before: within the lateness a MIDI note may start
 		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
 		deluge::edits::runtime::note_placed(*f.song, *f.clip, *row, 38);
-		expect(std::tuple{note_ons_sent(60), sounding_held(*f.clip, *row), deluge::players::rowPlayWritesUnheld() - unheld})
-		    .to_equal(std::tuple{1, true, 0u});
+		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
+		expect(std::tuple{note_ons_sent(60), sounding_held(*f.clip, *row), writes_unheld}).to_equal(std::tuple{1, true, 0u});
 	});
 
 	it("ends a kit row's note on its own drum after the row moves", ${
@@ -541,7 +550,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const RecordingLive recording{f, 5};
 		const int32_t grid = recording.grid();
 		const Playing playing{f};
-		recording.record();
+		const RecordingLive::Recording recorded = RecordingLive::record();
 		play_until(2 * grid + (3 * grid / 4)); // past the grid's middle: the note is placed at the next line
 		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
 		live_note(f, 60, true);
