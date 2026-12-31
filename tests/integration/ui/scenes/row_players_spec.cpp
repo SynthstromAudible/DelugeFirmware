@@ -358,6 +358,39 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		kit.note_off_pre_arp(*f.song, *f.clip, *second->lane());
 	});
 
+	it("ends a held note of a kit row made since the render's table at its release", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* first = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			first->setNote(36);
+		}
+		auto& kit = *static_cast<Kit*>(f.clip->output);
+		launched(f);
+		settled(f);
+		const Playing playing{f};
+		play_until(4);
+		// A row made while the clip plays, its table not yet taken: the render's arp knows no row of its lane
+		MIDIDrum* made = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			made->setNote(38);
+		}
+		const int16_t mpe[kNumExpressionDimensions]{};
+		kit.note_on_pre_arp(*f.song, *f.clip, *made->lane(), 64, mpe);
+		// A render block of the kit: its arp derives the held notes' codes from the rows it plays
+		{
+			std::array<StereoSample, kWindowFrames> buffer{};
+			alignas(ModelStack) char memory[MODEL_STACK_MAX_SIZE];
+			deluge::memory::noteRenderBlock(true);
+			f.clip->output->renderOutput(setupModelStackWithSong(memory, f.song), buffer, nullptr, 0, 0, false, true);
+			deluge::memory::noteRenderBlock(false);
+		}
+		kit.note_off_pre_arp(*f.song, *f.clip, *made->lane());
+		play_until(96);
+		expect(notes_sent(38)).to_equal(NotesSent{.ons = 1, .offs = 1});
+	});
+
 	it("finds a kit row's player by its drum after a reorder", ${
 		spec::SongFixture f = spec::make_kit_song();
 		GateDrum* first = spec::add_drum<GateDrum>(f);

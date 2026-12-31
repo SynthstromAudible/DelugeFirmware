@@ -633,13 +633,15 @@ void Kit::rederive_arp() {
 			const deluge::players::RowPlayer* row = player.slot_player(code);
 			return row != nullptr && row->drum != nullptr ? row->drum->lane() : std::nullopt;
 		};
+		// A lane no row player plays yet (a row made since the taken table) is unplaced, not gone: the interaction
+		// tier, which knows the clip's rows, ends a note whose row went
 		const auto slot_of_lane = [&player](deluge::project::KitRowId lane) -> int32_t {
 			for (const deluge::players::RowPlayer& row : player.row_players()) {
 				if (!row.pending && row.record != nullptr && row.drum != nullptr && row.drum->lane() == lane) {
 					return player.slot_of(row);
 				}
 			}
-			return -1;
+			return ArpeggiatorForKit::kUnplaced;
 		};
 		(void)arpeggiator.rederive(settings, slot_lane, slot_of_lane);
 		return;
