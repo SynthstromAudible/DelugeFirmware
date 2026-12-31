@@ -24,13 +24,11 @@ intrinsic	DEEP	third_party/printf/printf\.c	-	printf's buffer, written by more t
 intrinsic	DEEP	core::ffi::c_str::strlen::runtime	-	strlen intercept inside CStr; the SUMMARY site is a bare intercept
 
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderAudio\(unsigned long\)$	audio×interaction	state: global 'currentSong'
-open	src/deluge/processing/engines/audio_engine.cpp	^deluge_app_render$	audio×interaction	state: global 'AudioEngine::audioSampleTimer'
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::setupPlayback\(int, int, bool, bool, int\)$	audio×interaction	state: global 'playbackHandler'
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::getNewRecorder\(int, AudioRecordingFolder, AudioInputChannel, bool, bool, int, bool, Output\*, RecorderConfig\)$	audio×interaction	state: global 'AudioEngine::firstRecorder'
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderReverb\(unsigned long\)$	audio×interaction	state: global 'AudioEngine::mustUpdateReverbParamsBeforeNextRender'
 open	src/deluge/deluge.cpp	^deleteOldSongBeforeLoadingNew\(\)$	audio×interaction	state: global 'currentSong'
 open	src/deluge/processing/recording/foreground_recording.cpp	^deluge::recording::beginOutputRecording\(AudioRecordingFolder, AudioInputChannel, bool, bool\)$	audio×interaction	state: global 'AudioEngine::bypassCulling'
-open	src/deluge/io/debug/resource_clock.cpp	^deluge_debug_now_frames$	audio×storage	state: global 'AudioEngine::audioSampleTimer'
 open	src/deluge/model/output.cpp	^Output::setActiveClip\(ModelStackWithTimelineCounter\*, PgmChangeSend\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL'
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::doSongSwap\(bool\)$	audio×interaction	state: global 'AudioEngine::bypassCulling'
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::getNumSamplesLeftToOutputFromPreviousRender\(\)$	audio×interaction	state: global 'AudioEngine::renderingBufferOutputPos'
@@ -69,7 +67,6 @@ open	src/deluge/modulation/automation/auto_param.cpp	^AutoParam::AutoParam\(\)$	
 open	src/dsp/fixed/dynamics/rms_feedback_compressor.cppm	^deluge::dsp::fixed::RmsFeedbackCompressor::RmsFeedbackCompressor\(\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in catalogue convergence batch 2, 2026-09-27)
 open	src/deluge/model/fx/effects_binding.cpp	^deluge::model::EffectsBinding::EffectsBinding\(\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in catalogue convergence batch 2, 2026-09-27)
 open	src/deluge/model/fx/effects_binding.h	^deluge::model::EffectsBinding::EffectsBinding\(\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in catalogue convergence batch 2, 2026-09-27)
-open	src/deluge/deluge.cpp	^readButtonsAndPads\(\)$	audio×interaction	state: global 'AudioEngine::audioSampleTimer' (first seen in catalogue convergence batch 2, 2026-09-27)
 open	src/dsp/fixed/dynamics/rms_feedback_compressor.cpp	^deluge::dsp::fixed::RmsFeedbackCompressor::RmsFeedbackCompressor\(\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in catalogue convergence batch 2, 2026-09-27)
 open	src/dsp/fixed/dynamics/rms_feedback_compressor.cpp	^deluge::dsp::fixed::RmsFeedbackCompressor::setBlend\(int\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in catalogue convergence batch 2, 2026-09-27)
 open	src/dsp/fixed/delay/delay_tape.cppm	^deluge::dsp::fixed::DelayTape::DelayTape\(\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (the DelayBuffer constructor's writes, made by the tape it holds)
@@ -79,12 +76,10 @@ open	src/dsp/fixed/filter/high_pass_ladder.cppm	^deluge::dsp::Linked<deluge::dsp
 open	src/deluge/model/song/song.h	^Song::Song\(\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in catalogue convergence batch 2, 2026-09-27)
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::setupPlaybackUsingInternalClock\(int, bool, bool, bool\)$	audio×interaction	state: global 'playbackHandler' (first seen after the sound retirement, 2026-09-27)
 open	src/deluge/model/fx/track_channel.cpp	^deluge::model::TrackChannel::render\(ModelStackWithTimelineCounter\*, (deluge::players::ParamReads const&, )?ParamManager&, std::span<((deluge::dsp::)?StereoSample|deluge::dsp::StereoPair<deluge::base::numeric::Fixed<int, 31> ?>), [0-9]+ul>, deluge::model::ChannelBlock const&, deluge::base::function_ref<bool \(deluge::model::ContentBlock const&\)>\)$	audio×interaction	state: global 'playbackHandler' (ticksLeftInCountIn; first seen after the rendering-drums list, 2026-09-27)
-open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderAppBlock\(DelugeStereoSample const\*, DelugeStereoSample\*, unsigned int, unsigned int\)$	audio×interaction	state: global 'AudioEngine::audioSampleTimer' (the render's per-block advance; read by the interaction tier's input and timer routines)
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\)$	audio×interaction	state: global 'AudioEngine::bypassCulling' (the render's culling decision, read against the interaction tier's write; first seen 2026-11-28, once in 5 runs)
 # Index by shared state (state → entries). The second invariant's to-do list.
-#   Render-routine globals (audioSampleTimer, renderingBufferOutputPos, renderInStereo,
-#     bypassCulling): deluge_app_render, AudioEngine::renderAppBlock,
-#     getNumSamplesLeftToOutputFromPreviousRender, UITimerManager::workOutNextEventTime, deluge_debug_now_frames, PadLEDs::reassessGreyout (`origin/main:src/deluge/hid/led/pad_leds.h`),
+#   Render-routine globals (renderingBufferOutputPos, renderInStereo, bypassCulling):
+#     getNumSamplesLeftToOutputFromPreviousRender, PadLEDs::reassessGreyout (`origin/main:src/deluge/hid/led/pad_leds.h`),
 #     Sound::renderingVoicesInStereo, deluge::model::hostFxInputs, inputRoutine, deluge::recording::beginOutputRecording, PlaybackHandler::doSongSwap,
 #     deluge::sample::advance_peak_scan, AudioEngine::setDireness
 #   Reverb: none open (P5-5 plan W5: the render's working copies are set only at the take of the song's settings part,
@@ -97,13 +92,13 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     Song::renderAudio, SampleRecorder::feedAudio, AudioEngine::setForegroundRecording, AudioEngine::outputStage
 #   Memory the render read, freed and reused by the interaction tier (heap arena; TSan sees a constructor writing
 #     where audio last read): Song::Song, the effects owners, AutoParam, FilterSet, the ladders' Linked, DelayBuffer,
-#     DelayTape, RmsFeedbackCompressor (ctor, setBlend), readButtonsAndPads — the cross-tier
+#     DelayTape, RmsFeedbackCompressor (ctor, setBlend) — the cross-tier
 #     lifetime class: objects freed with no handover from the render. Candidate fix: retire + epoch reclamation.
 #   Arpeggiator settings: ArpeggiatorSettings::cloneFrom. A kit row's arp is the render's own since P5-5 W6a-ii (set
 #     from the track table it takes); Kit::getArpSettings, below, reads the kit clip's arp through activeClip and
 #     stays open for W6b.
-#   UI timers (audioSampleTimer read by the timer routine): UITimerManager::routine, workOutNextEventTime,
-#     setTimerSamples
+#   The render's sample clock (AudioEngine::audioSampleTimer): none open. It is a SampleClock
+#     (processing/engines/sample_clock.h): the render is its one writer, and every read is a relaxed atomic load.
 #   The playback handler and the sequencer tick (playbackHandler, the song's clips): actionTimerTick,
 #     scheduleNextTimerTick, isExternalClockActive, actionSwungTick, isEitherClockActive, Arrangement::doTickForward,
 #     getPosAtWhichClipWillCut, Clip/InstrumentClip/NoteRow::processCurrentPos, Song::isClipActive, Kit::getArpSettings,
