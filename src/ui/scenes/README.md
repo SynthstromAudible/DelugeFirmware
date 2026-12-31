@@ -947,8 +947,9 @@ note editor is the instrument clip's alone.
   - `AutomationScene::open_on` (the entry a root switch carries), `set_controls`, `sliding()` and `finish_slides()`.
   - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::view_resumed`;
     `AutomationArrangement::row_audition_changed`.
-  - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
-    `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
+  - `edits::make_expression_set` (`model/edits/expression_set.h`), with `bridge::ensure_expression_set`,
+    `bridge::follow_expression_set` and `ParamManager::dropExpressionParamSet`: a held expression's param set is a part
+    of its manager record, made in the structure step and followed by the engine.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the `PadTaken` root hook,
     `root_hook::AffectEntire`, and `Shell::grid_renders` (test observability).
 * **Its specs**: `tests/integration/ui/scenes/automation_differential_spec.cpp` asserts the scene, and

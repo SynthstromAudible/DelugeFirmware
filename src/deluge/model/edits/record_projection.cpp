@@ -20,6 +20,7 @@
 #include "model/drum/drum.h"
 #include "model/project_bridge/lane_access.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "modulation/automation/working_copies.h"
@@ -87,6 +88,15 @@ Follow<project::OutputRecords>::settled(const Context& ctx, const uint32_t& key,
 bool Follow<project::BaselineRecords>::admits(const Context& ctx, const project::OwnerId& key,
                                               const project::Shared<project::DocBaselines>& back) {
 	return !back || key.kind != project::OwnerId::Kind::INSTRUMENT || output_there(ctx, key.id);
+}
+
+bool Follow<project::BaselineRecords>::fits(const Context& ctx, const project::OwnerId& key,
+                                            const project::Shared<project::DocBaselines>& back,
+                                            const project::PairsOf<project::BaselineRecords>& /*pairs*/) {
+	if (!back || ctx.step_end == nullptr || ctx.step_end->of(key) == nullptr) {
+		return true;
+	}
+	return project::routes_still_fit(ctx.model, key, ctx.model.baselines, *ctx.step_end, bridge::depthOfCableWord);
 }
 
 project::Shared<project::DocBaselines>
@@ -225,6 +235,29 @@ bool Follow<project::BackedParamRecords>::admits(const Context& ctx, const proje
 	}
 	return key.owner.kind == project::OwnerId::Kind::DRUM ? drum_there(ctx, key.owner.id)
 	                                                      : output_there(ctx, key.owner.id);
+}
+
+bool Follow<project::BackedParamRecords>::fits(const Context& ctx, const project::BackedParamKey& key,
+                                               const project::Shared<project::DocParamManager>& back,
+                                               const project::PairsOf<project::BackedParamRecords>& pairs) {
+	if (!back) {
+		return true;
+	}
+	const auto pair = std::ranges::find(pairs, key, &project::PairsOf<project::BackedParamRecords>::value_type::key);
+	if (pair != pairs.end() && pair->before && pair->before->cables == back->cables) {
+		return true; // the set goes back to a list it held
+	}
+	const std::optional<project::OwnerId> owner =
+	    project::baseline_owner_of(ctx.model, {.owner = key.owner, .clip_id = key.clip_id});
+	if (!owner) {
+		return true;
+	}
+	const project::Baselines& after =
+	    ctx.step_end != nullptr && ctx.step_end->of(*owner) != nullptr ? *ctx.step_end : ctx.model.baselines;
+	const project::Shared<project::DocParamManager> now = project::BackedParamRecords::live(ctx.model, key);
+	const std::span<const project::DocCable> held =
+	    now ? std::span<const project::DocCable>{now->cables} : std::span<const project::DocCable>{};
+	return project::set_still_fits(ctx.model.baselines, held, after, back->cables, *owner, bridge::depthOfCableWord);
 }
 
 void Follow<project::ParamLaneRecords>::restore(Context& ctx,
