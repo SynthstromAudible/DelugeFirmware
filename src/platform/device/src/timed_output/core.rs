@@ -10,6 +10,11 @@
 //! Each MIDI port's [`Sender`] keeps its queue, its encoder and the messages held behind an open SysEx, and drops them
 //! when its link's identity changes (another computer connection, another device in a hosted slot): nothing queued
 //! for one connection reaches the next.
+//!
+//! What could not go out is tried again soon: [`RETRY_MICROS`] on, or a USB frame ([`USB_FRAME_MICROS`]) for a hosted
+//! device, and for the computer when its link has no room at all. A host that reads its MIDI frees room within a frame;
+//! one that reads nothing (a computer with the cable in and no MIDI input open) leaves the link full for as long as a
+//! song sends to it, and at [`RETRY_MICROS`] the output timer's interrupt then ran 5,000–9,000 times a second.
 
 use deluge_midi::connection::{EntryQueue, Link, Next, PacketQueue, SendError, Sender, When};
 use deluge_midi::wire::Ump;
