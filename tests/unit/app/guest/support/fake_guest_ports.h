@@ -118,8 +118,12 @@ extern std::optional<ActionResult> menu_view_answer;
 extern int menu_affect_entire_forwards;
 extern std::optional<ActionResult> menu_affect_entire_answer;
 
-/// How many times `saveSettingsBeforeClose()` was called.
+/// What `settingsMenuClosing()` answers. True by default.
+extern bool settings_menu_closing;
+/// How many times `saveSettings()` was called.
 extern int settings_saves;
+/// Whether the working animation was up when `saveSettings()` was called.
+extern bool settings_save_saw_working;
 /// What `shellSliceOut()` answers: whether a slice is out. False by default.
 extern bool slice_out;
 /// How many times `releaseShellSlicerBeforeClose()` was called.
@@ -132,7 +136,7 @@ extern int drum_creator_discards;
 /// Whether `deluge::app::guest_closed` had already run when `discardShellDrumCreatorBeforeClose()` was called. Must be
 /// false: legacy's `SampleBrowser::exitAction` deletes the drum before `Browser::exitAction` closes.
 extern bool drum_creator_discard_saw_close;
-/// Whether `deluge::app::guest_closed` had already run when `saveSettingsBeforeClose()` was called. Must be false:
+/// Whether `deluge::app::guest_closed` had already run when `saveSettings()` was called. Must be false:
 /// legacy saves before `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 extern bool settings_save_saw_close;
 /// @}

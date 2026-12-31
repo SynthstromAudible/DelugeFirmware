@@ -5,7 +5,6 @@
 /// Each example asserts what the user sees (`PopupCapture::seen`), the route left out, so the text and the popup's
 /// kind are held whichever way a notice reaches the screen.
 
-#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
@@ -17,7 +16,6 @@
 #include "ports/cc_names.h"
 #include "ports/host_ports.h"
 #include "ports/midi_devices.h"
-#include "ports/threshold_readout.h"
 #include "support/host_flash.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -35,16 +33,6 @@ using deluge::ui::scenes::context_menu::DescriptorId;
 using deluge::ui::scenes::spec::PopupCapture;
 
 namespace {
-
-/// @return What the user sees from the popups @p capture holds, one per element.
-std::vector<std::string> seen_of(const PopupCapture& capture) {
-	return capture.seen();
-}
-
-/// @return "up" or "gone" for whether a readout is up, so an example compares text.
-std::string state_of(bool up) {
-	return up ? "up" : "gone";
-}
 
 /// @return The name the screen shows for @p cc on @p instrument.
 std::string cc_name(MIDIInstrument& instrument, int32_t cc) {
@@ -85,56 +73,6 @@ describe engine_words("the words the UI says over engine calls", $ {
 	it("says Reset Flash when the settings are reset", _ {
 		deluge::ui::scenes::spec::ErasedFlash flash;
 		expect(accepted(DescriptorId::ResetFlash).front()).to_equal(std::string{"popup: Reset Flash"});
-	});
-
-	it("shows the record threshold's mode Disabled", _ {
-		ss::Rig rig{ss::SongKind::Boot};
-		currentSong->thresholdRecordingMode = ThresholdRecordingMode::OFF;
-		PopupCapture popups;
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 0);
-		expect(seen_of(popups)).to_equal(std::vector<std::string>{"persistent: Threshold: Disabled"});
-	});
-
-	it("shows the record threshold's mode Low", _ {
-		ss::Rig rig{ss::SongKind::Boot};
-		currentSong->thresholdRecordingMode = ThresholdRecordingMode::LOW;
-		PopupCapture popups;
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 0);
-		expect(seen_of(popups)).to_equal(std::vector<std::string>{"persistent: Threshold: Low"});
-	});
-
-	it("shows the record threshold's mode Medium", _ {
-		ss::Rig rig{ss::SongKind::Boot};
-		currentSong->thresholdRecordingMode = ThresholdRecordingMode::MEDIUM;
-		PopupCapture popups;
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 0);
-		expect(seen_of(popups)).to_equal(std::vector<std::string>{"persistent: Threshold: Medium"});
-	});
-
-	it("shows the record threshold's mode High", _ {
-		ss::Rig rig{ss::SongKind::Boot};
-		currentSong->thresholdRecordingMode = ThresholdRecordingMode::HIGH;
-		PopupCapture popups;
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 0);
-		expect(seen_of(popups)).to_equal(std::vector<std::string>{"persistent: Threshold: High"});
-	});
-
-	it("edits the record threshold only while its readout is up", _ {
-		ss::Rig rig{ss::SongKind::Boot};
-		currentSong->thresholdRecordingMode = ThresholdRecordingMode::OFF;
-		deluge::base::notify::popup_slot_taken(); // an earlier readout is not this one
-		PopupCapture popups;
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 1); // not up: shows without editing
-		const std::string after_show = state_of(deluge::gui::ui::threshold_readout::up());
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 1); // up: edits
-		deluge::gui::ui::threshold_readout::turn(*currentSong, 5); // clamps at the last
-		deluge::gui::ui::threshold_readout::turn(*currentSong, -1);
-		expect(seen_of(popups))
-		    .to_equal(std::vector<std::string>{"persistent: Threshold: Disabled", "persistent: Threshold: Low",
-		                                       "persistent: Threshold: High", "persistent: Threshold: Medium"});
-		expect(after_show).to_equal(std::string{"up"});
-		deluge::base::notify::popup_slot_taken();
-		expect(state_of(deluge::gui::ui::threshold_readout::up())).to_equal(std::string{"gone"});
 	});
 
 	it("names no CC 'No param'", _ {

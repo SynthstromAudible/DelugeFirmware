@@ -1,8 +1,7 @@
 // The halt screen: what a contract violation or a Rust panic leaves on the OLED once the device has stopped.
 
 #include "base/panic.h"
-#include "hid/display/halt_hook.h"
-#include "hid/display/halt_screen.h"
+#include "io/debug/halt_screen.h"
 #include "libdeluge/events.h"
 #include "libdeluge/tier.h"
 
@@ -16,9 +15,9 @@
 
 namespace {
 
-using deluge::hid::display::halt_fault_kind;
-using deluge::hid::display::halt_lines;
-using deluge::hid::display::kHaltFrameBytes;
+using deluge::debug::halt_fault_kind;
+using deluge::debug::halt_lines;
+using deluge::debug::kHaltFrameBytes;
 
 constexpr std::array<std::uint8_t, 6> kBuildId{0xde, 0xad, 0xbe, 0xef, 0x01, 0x02};
 
@@ -66,16 +65,16 @@ describe halt_screen_spec_body("the halt screen", ${
 
 	it("draws onto a cleared frame and returns", _ {
 		std::array<std::uint8_t, kHaltFrameBytes> frame{};
-		deluge::hid::display::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, frame);
+		deluge::debug::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, frame);
 		expect(lit(frame)).to_be_true();
 	});
 
 	it("clears whatever the frame held before it draws", _ {
 		std::array<std::uint8_t, kHaltFrameBytes> drawn{};
-		deluge::hid::display::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, drawn);
+		deluge::debug::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, drawn);
 		std::array<std::uint8_t, kHaltFrameBytes> dirty{};
 		dirty.fill(0xff);
-		deluge::hid::display::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, dirty);
+		deluge::debug::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, dirty);
 		expect(dirty).to_equal(drawn);
 	});
 });

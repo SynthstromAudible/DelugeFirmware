@@ -111,22 +111,10 @@ void GuestKnobPresentation::popup_text(std::string_view text) {
 	(void)deluge::base::notify::notices().push(n);
 }
 
-void GuestKnobPresentation::notice_text(std::string_view text) {
-	deluge::base::notify::notice_text(text);
-}
-
-void GuestKnobPresentation::notification(std::string_view title, std::string_view value) {
-	deluge::base::notify::notice_notification(title, value);
-}
-
 void GuestKnobPresentation::popup(deluge::ui::l10n::TextId string) {
 	(void)result_.actions.try_push_back(Action{.kind = Action::Kind::Popup,
 	                                           .surface = deluge::ui::shell::SurfaceRole::Main,
 	                                           .popup_string = std::to_underlying(string)});
-}
-
-void GuestKnobPresentation::cancel_popup() {
-	deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
 }
 
 Result GuestKnobPresentation::take_result() {
