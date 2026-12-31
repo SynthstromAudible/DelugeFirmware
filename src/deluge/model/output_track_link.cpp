@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -686,6 +687,19 @@ PLACE_SDRAM_TEXT std::optional<Polarity> Output::CreatedRoutePolarity::current()
 		}
 	}
 	return std::nullopt;
+}
+
+PLACE_SDRAM_TEXT void Output::toggleTrackLink() {
+	actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+	trackLink_ = !trackLink_;
+	view.setKnobIndicatorLevels();
+	// Controllers receive the value their next CC will edit.
+	view.sendMidiFollowFeedback();
+}
+
+PLACE_SDRAM_TEXT void Output::takeTrackLinkFrom(Output& replaced) {
+	trackLink_ = replaced.trackLink_;
+	replaced.trackLink_ = kTrackLinkByDefault;
 }
 
 PLACE_SDRAM_TEXT bool Output::linkedEditCreatesRoute(ModelStackWithParamId const* modelStack, bool region) {

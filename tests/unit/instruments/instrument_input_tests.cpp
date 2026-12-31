@@ -818,7 +818,7 @@ TEST(InstrumentInputTests, AHorizontalMenuLeavesARefusedCableEditsErrorShowing) 
 	using deluge::gui::vibratoMenu;
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.synth->trackLink = linked;
+		firmware_host::setTrackLink(*world.synth, linked);
 		setRootUILowLevel(&instrumentClipView);
 		world.song->setCurrentClip(world.synth_clip);
 		soundEditor.currentSound = world.synth;
@@ -1657,7 +1657,7 @@ TEST(InstrumentInputTests, ANewInstrumentsParametersAreBoundToItsBaselines) {
 TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.kit->trackLink = linked;
+		firmware_host::setTrackLink(*world.kit, linked);
 		world.learn(*world.drum, 21, params::LOCAL_PAN);
 		world.cc(21, 100);
 		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
@@ -1690,7 +1690,7 @@ TEST(InstrumentInputTests, ADeletedKitRowsDrumGetsItsParametersBack) {
 TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.kit->trackLink = linked;
+		firmware_host::setTrackLink(*world.kit, linked);
 		world.learn(*world.drum, 21, params::LOCAL_PAN);
 		world.cc(21, 100);
 		const int32_t set = world.shownByDrum(params::LOCAL_PAN);
@@ -1723,7 +1723,7 @@ TEST(InstrumentInputTests, ARowInAnotherClipIsBoundToTheSameDrum) {
 TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.synth->trackLink = linked;
+		firmware_host::setTrackLink(*world.synth, linked);
 		constexpr int32_t p = params::LOCAL_PAN;
 		world.learn(*world.synth, 20, p);
 		world.cc(20, 100);
@@ -1764,7 +1764,7 @@ TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedCli
 TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 	for (bool linked : {false, true}) {
 		Instruments world;
-		world.synth->trackLink = linked;
+		firmware_host::setTrackLink(*world.synth, linked);
 		constexpr int32_t p = params::LOCAL_PAN;
 		world.learn(*world.synth, 20, p);
 		world.cc(20, 100);
@@ -1784,7 +1784,7 @@ TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 		CHECK(world.synth_clip->output == replacement);
 		CHECK(replacement->getActiveClip() == world.synth_clip);
 		CHECK(replacement->isBoundToPresetValues(&world.synth_clip->paramManager));
-		CHECK_EQUAL(linked, replacement->trackLink);
+		CHECK_EQUAL(linked, replacement->isTrackLinked());
 		// The new synth's own pan, not the one the old synth's clip had.
 		LONGS_EQUAL(0, world.shownBySynth(world.synth_clip, p));
 		// The knob learned to the old synth turns the new one's.

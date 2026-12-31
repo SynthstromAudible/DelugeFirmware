@@ -139,9 +139,14 @@ public:
 	bool inValidState;
 	bool wasCreatedForAutoOverdub;
 	bool armedForRecording;
-	// Output settings are public throughout the existing firmware model.
-	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
-	bool trackLink{false};
+	/// Whether Track Link is on: the track's knobs and parameter menus edit its shared baselines, which every clip of
+	/// the track follows, rather than the clip value of the clip being edited
+	[[nodiscard]] bool isTrackLinked() const { return trackLink_; }
+	/// Turns Track Link on or off, as its menu does: ending the parameter edit being recorded for undo, so that one
+	/// edit isn't undone across both, and showing the knobs and MIDI Follow's controllers the layer they now edit
+	void toggleTrackLink();
+	/// Takes the Track Link of the output this one replaces, which goes back to its default
+	void takeTrackLinkFrom(Output& replaced);
 	// offset_shift also moves every value bound to the baseline, for an undo record whose baseline
 	// could not hold the whole of a rebase's difference.
 	Error setPresetParameter(Song* song, ModControllable* owner, deluge::modulation::params::Kind kind, int32_t id,
@@ -400,7 +405,9 @@ protected:
 	SampleRecorder* recorder{nullptr};
 
 private:
+	static constexpr bool kTrackLinkByDefault = false;
 	uint8_t usbBus_{0};
+	bool trackLink_{kTrackLinkByDefault};
 };
 
 // Handles MIDI input which waited for a song's write (Output::SongWrite) as if it had just arrived, through the

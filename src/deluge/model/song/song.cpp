@@ -3717,8 +3717,7 @@ traverseClips:
 	newOutput->setUSBBus(oldOutput->getUSBBus());
 	oldOutput->setUSBBus(0);
 
-	newOutput->trackLink = oldOutput->trackLink;
-	oldOutput->trackLink = false;
+	newOutput->takeTrackLinkFrom(*oldOutput);
 
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
@@ -5695,8 +5694,7 @@ void Song::replaceOutputLowLevel(Output* newOutput, Output* oldOutput) {
 	newOutput->setUSBBus(oldOutput->getUSBBus());
 	oldOutput->setUSBBus(0);
 
-	newOutput->trackLink = oldOutput->trackLink;
-	oldOutput->trackLink = false;
+	newOutput->takeTrackLinkFrom(*oldOutput);
 
 	retargetRecordingFromReferences(oldOutput, newOutput);
 
