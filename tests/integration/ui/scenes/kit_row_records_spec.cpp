@@ -18,6 +18,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "project/capture_stores.h"
+#include "project/doc_drum.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
 #include "project/note_address.h"
@@ -391,6 +392,49 @@ describe kit_row_records("a kit clip's rows as records", ${
 			return;
 		}
 		expect(f.clip->noteRows[1].params().getExpressionParamSet()).to_be_null();
+	});
+
+	it("undoes a row's drum flip", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		auto* kit = static_cast<Kit*>(f.instrument);
+		deluge::edits::AddKitRow spare{deluge::project::TrackId{kit->id().value_or(0)}, INT32_MAX,
+		                               deluge::project::DocDrum::with_identity({.drum_type = DrumType::GATE, .channel = 3})};
+		expect(in_step(f, spare, nullptr)).to_equal(Error::NONE);
+		Drum* const before = f.clip->noteRows[0].drum;
+		Drum* const flipped = spare.id() ? kit->drumWithId(std::to_underlying(*spare.id())) : nullptr;
+		expect(flipped).not_().to_be_null();
+		deluge::edits::SetNoteRowKitRow flip{deluge::project::ClipId{f.clip->id()}, *f.clip->noteRows[0].row_id(),
+		                                     spare.id()};
+		expect(in_a_step(f, flip)).to_equal(Error::NONE);
+		expect(f.clip->noteRows[0].drum).to_equal(flipped);
+		expect(newest_step_inverse_count()).to_equal(0UZ);
+		expect(undo()).to_be_true();
+		expect(f.clip->noteRows[0].drum).to_equal(before);
+		expect(redo()).to_be_true();
+		expect(f.clip->noteRows[0].drum).to_equal(flipped);
+	});
+
+	it("undoes a preset browse's drum swaps in one step", _ {
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		auto* kit = static_cast<Kit*>(f.instrument);
+		const deluge::project::TrackId track{kit->id().value_or(0)};
+		const std::optional<uint32_t> first = f.clip->noteRows[1].drum->id();
+		const auto linked = links(*f.clip);
+		Action* step = nullptr;
+		deluge::edits::AdoptKitRowDrum one{track, *spec::detail::place<GateDrum>(), "G1", f.clip->noteRows[1].doc_kit_row()};
+		expect(in_a_step(f, one, &step)).to_equal(Error::NONE);
+		expect(one.id().has_value()).to_be_true();
+		deluge::edits::AdoptKitRowDrum two{track, *spec::detail::place<GateDrum>(), "G2", one.id()};
+		expect(in_step(f, two, step)).to_equal(Error::NONE);
+		expect(two.id().has_value()).to_be_true();
+		expect(f.clip->noteRows[1].drum).to_equal(two.id() ? kit->drumWithId(std::to_underlying(*two.id())) : nullptr);
+		expect(newest_step_inverse_count()).to_equal(0UZ);
+		expect(undo()).to_be_true();
+		const Drum* const back = f.clip->noteRows[1].drum;
+		expect(back != nullptr ? back->id() : std::nullopt).to_equal(first); // the kit's restore gives its drum back
+		expect(links(*f.clip)).to_equal(linked);
 	});
 
 	it("keeps a row made with its clip's order unnoted out of its step", _ {

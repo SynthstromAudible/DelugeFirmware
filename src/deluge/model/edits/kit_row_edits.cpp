@@ -223,62 +223,6 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	return Inverse{};
 }
 
-namespace {
-
-/// @brief Makes the rows it names, each a clip's row by id, play the kit row @p to: the inverse of a kit row's
-///        replacement, whose step's versions hold the kit's rows but not its clips' rows' links. It names the kit row
-///        its own inverse goes back to, since the rows' links are not read back: the kit's rows, restored first, leave
-///        a row on a kit row they no longer hold playing none.
-class RelinkNoteRows final : public ReversibleEdit {
-public:
-	struct Row {
-		project::ClipId clip;
-		project::NoteRowId row;
-	};
-	RelinkNoteRows(std::vector<Row> rows, project::KitRowId to, project::KitRowId back)
-	    : rows_(std::move(rows)), to_(to), back_(back) {}
-
-	/// @return A RelinkNoteRows back to the kit row they played.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override {
-		for (const Row& at : rows_) {
-			const ::InstrumentClip* clip = kit_clip_of(ctx, at.clip);
-			if (clip == nullptr || !row_index(*clip, at.row)) {
-				return std::unexpected(Error::BUG);
-			}
-		}
-		Inverse inverse = make_inverse<RelinkNoteRows>(rows_, back_, to_);
-		model::RecordOperation operation{ctx.song}; // the rows' drums follow once, at its end
-		for (const Row& at : rows_) {
-			(void)writes::set_note_row_kit_row(ctx, *kit_clip_of(ctx, at.clip), at.row, to_);
-		}
-		return inverse;
-	}
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
-		return sizeof(*this) + rows_.capacity() * sizeof(Row);
-	}
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::KitRowRelink; }
-	/// @return Whether @p other is the relink of a later replacement of the row this one's undo leaves: the same
-	///         clips' rows, moved on from the kit row this one goes back from.
-	[[nodiscard]] bool same_target(const ReversibleEdit& other) const noexcept override {
-		const auto& newer = static_cast<const RelinkNoteRows&>(other); // only a RelinkNoteRows has its merge key
-		return newer.to_ == back_ && std::ranges::equal(newer.rows_, rows_, [](const Row& a, const Row& b) {
-			       return a.clip == b.clip && a.row == b.row;
-		       });
-	}
-	/// @brief The rows still go back to where the run started; a redo takes them on to where it ended.
-	[[nodiscard]] bool absorb(ReversibleEdit& newer) override {
-		back_ = static_cast<RelinkNoteRows&>(newer).back_;
-		return true;
-	}
-
-private:
-	std::vector<Row> rows_;
-	project::KitRowId to_;
-	project::KitRowId back_;
-};
-
-} // namespace
-
 std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 	::Kit* kit = kit_of(ctx, kit_);
 	project::Kit* rows = kit != nullptr ? model::kit_record(ctx.song, *kit) : nullptr;
@@ -305,7 +249,6 @@ std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 		return Inverse{};
 	}
 	writes::move_kit_row(ctx, *kit, *id_, static_cast<int32_t>(*at));
-	std::vector<RelinkNoteRows::Row> moved;
 	for (ClipArray* clips : {&ctx.song.live.clips.session_clips, &ctx.song.live.clips.arrangement_only_clips}) {
 		for (int32_t c = 0; c < std::ssize(*clips); c++) {
 			Clip* clip = (*clips)[c];
@@ -315,7 +258,6 @@ std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 			auto& kit_clip = static_cast<::InstrumentClip&>(*clip);
 			for (const NoteRow& row : kit_clip.noteRows) {
 				if (row.doc_kit_row() == replaces_ && row.row_id()) {
-					moved.push_back({.clip = project::ClipId{kit_clip.id()}, .row = *row.row_id()});
 					(void)writes::set_note_row_kit_row(ctx, kit_clip, *row.row_id(), id_);
 				}
 			}
@@ -331,8 +273,8 @@ std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 		    ->generated = bridge::generatedOf(old->arpSettings);
 	}
 	writes::remove_kit_row(ctx, *kit, *replaces_);
-	// The kit's rows come back by the step's versions; its clips' rows' links by this
-	return moved.empty() ? Inverse{} : make_inverse<RelinkNoteRows>(std::move(moved), *replaces_, *id_);
+	// The kit's rows, and its clips' rows' links, come back by the step's versions
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {

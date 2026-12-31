@@ -132,8 +132,8 @@ public:
 	                std::optional<project::KitRowId> replaces = {})
 	    : kit_(kit), drum_(&drum), name_(std::move(name)), replaces_(replaces) {}
 
-	/// @return The inverse of its clips' rows' links, with a row replaced (none otherwise): its step holds the kit's
-	///         track versions either side (versioned()).
+	/// @return No inverse: its step holds the kit's track versions and its clips' rows' records, their links with
+	///         them, either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: the drum is the kit's, and its step holds the drum's records.

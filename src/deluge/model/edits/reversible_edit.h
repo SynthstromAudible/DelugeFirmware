@@ -52,12 +52,10 @@ enum class MergeKey : uint8_t {
 	                   ///< record, the newest first (scoped by the lane).
 	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
 	                   ///< take in the next edit's, keeping each record's oldest version.
-	SETTING_RUN,  ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
-	              ///< run).
-	PresetRun,    ///< A run of preset steps on one track: one step (scoped by the track the run started from).
-	Preview,      ///< A browser's preview: one step (scoped by the preview, edits::PreviewScope).
-	KitRowRelink, ///< A run of replacements of one kit row in a step (a scroll through a row's sounds): one relink of
-	              ///< its clips' rows, from the row the run started on to the one it ends on.
+	SETTING_RUN, ///< A run of writes of one setting (a menu's turns): one step, its pairs the run's (scoped by the
+	             ///< run).
+	PresetRun,   ///< A run of preset steps on one track: one step (scoped by the track the run started from).
+	Preview,     ///< A browser's preview: one step (scoped by the preview, edits::PreviewScope).
 };
 
 /// @brief A run a plain Edit's writes belong to: a step joins the newest one only while it holds the same run.
