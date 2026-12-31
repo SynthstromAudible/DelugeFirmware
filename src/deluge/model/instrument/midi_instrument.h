@@ -147,6 +147,10 @@ public:
 	/// @brief Whether CC @p cc is automated in the owner @p key names; a lane it does not hold is not.
 	bool doesAutomationExistOnMIDIParam(::Song& song, const deluge::project::OwnerKey& key, int32_t cc);
 	int32_t getOutputMasterChannel();
+	/// @return The channel MPE master messages go on for a track on @p channel (getChannel()'s).
+	static constexpr int32_t outputMasterChannelFor(int32_t channel) {
+		return channel == MIDI_CHANNEL_MPE_LOWER_ZONE ? 0 : channel == MIDI_CHANNEL_MPE_UPPER_ZONE ? 15 : channel;
+	}
 
 	inline bool sendsToMPE() { return sendsToMPE(getChannel()); }
 	inline bool sendsToInternal() { return sendsToInternal(getChannel()); }
@@ -169,6 +173,16 @@ public:
 	/// @return [audio] [interaction] Whether the track folds aftertouch to channel pressure: on the render as the take
 	///         published it, else its record's (what it holds while it has none).
 	[[nodiscard]] bool collapsesAftertouch() const;
+	/// @brief What a note reads of the track's settings: its channel, collapse settings and MPE Y CC.
+	struct NoteSettings {
+		int32_t channel;
+		bool collapse_aftertouch;
+		bool collapse_mpe;
+		CCNumber mpe_y;
+	};
+	/// @return [audio] [interaction] The settings a note reads, as getChannel(), collapsesAftertouch(), collapsesMpe()
+	///         and mpeYCc() read them, with one tier check: a post-arp note reads them once.
+	[[nodiscard]] NoteSettings noteSettings() const;
 	/// @return [audio] [interaction] Whether the track folds MPE to one channel, as collapsesAftertouch() reads.
 	[[nodiscard]] bool collapsesMpe() const;
 	/// @return [audio] [interaction] The CC the track sends MPE Y on, as collapsesAftertouch() reads.
@@ -227,9 +241,19 @@ protected:
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) override;
 
 private:
-	void sendMonophonicExpressionEvent(int32_t expressionDimension);
-	void combineMPEtoMono(int32_t value32, int32_t expressionDimension);
-	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel);
+	void sendMonophonicExpressionEvent(int32_t expressionDimension) {
+		sendMonophonicExpressionEvent(expressionDimension, getChannel());
+	}
+	/// @brief Sends the combined expression of @p expressionDimension for a track on @p channel (read by the caller).
+	void sendMonophonicExpressionEvent(int32_t expressionDimension, int32_t channel);
+	void combineMPEtoMono(int32_t value32, int32_t expressionDimension) {
+		combineMPEtoMono(value32, expressionDimension, getChannel());
+	}
+	/// @brief combineMPEtoMono for a track on @p channel (read by the caller).
+	void combineMPEtoMono(int32_t value32, int32_t expressionDimension, int32_t channel);
+	/// @brief Sends all three MPE values on @p outputMemberChannel for a track whose settings the caller read.
+	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel,
+	                                       const NoteSettings& settings);
 	Error readMIDIParamFromFile(Deserializer& reader, int32_t readAutomationUpToPos,
 	                            MIDIParamCollection* midiParamCollection, int8_t* getCC = nullptr);
 

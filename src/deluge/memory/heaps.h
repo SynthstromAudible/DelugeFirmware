@@ -114,6 +114,12 @@ struct RenderBlock {
 bool onRenderTier();
 
 #ifdef DELUGE_HOST
+/// @brief Host-only: how many times onRenderTier() has been asked, for a spec counting the checks a path makes.
+/// @return The count since start-up.
+uint32_t renderTierChecks();
+#endif
+
+#ifdef DELUGE_HOST
 /// @brief Host-only test seam: make the next allocation of exactly @p size bytes fail, once.
 ///        GeneralMemoryAllocator::alloc (delugeAlloc), alloc_fast and alloc_external honour it.
 /// @param size Allocation size (bytes) to fail on its next occurrence.

@@ -195,17 +195,7 @@ void MIDIInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 }
 
 int32_t MIDIInstrument::getOutputMasterChannel() {
-	auto c = getChannel();
-	switch (c) {
-	case MIDI_CHANNEL_MPE_LOWER_ZONE:
-		return 0;
-
-	case MIDI_CHANNEL_MPE_UPPER_ZONE:
-		return 15;
-
-	default:
-		return c;
-	}
+	return outputMasterChannelFor(getChannel());
 }
 
 void MIDIInstrument::ccValueChanged(int32_t cc, int32_t oldValue, int32_t newValue) {
@@ -274,9 +264,9 @@ void MIDIInstrument::monophonicExpressionEvent(int32_t newValue, int32_t express
 	sendMonophonicExpressionEvent(expressionDimension);
 }
 
-void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) {
+void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension, int32_t channel) {
 
-	int32_t masterChannel = getOutputMasterChannel();
+	const int32_t masterChannel = outputMasterChannelFor(channel);
 
 	switch (expressionDimension) {
 	case X_PITCH_BEND: {
@@ -285,7 +275,7 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		                            deluge::dsp::Q<31>::from_raw(lastMonoExpression[expressionDimension]))
 		                        .raw();
 		int32_t value_small = (new_value >> 18) + 8192;
-		midiEngine.sendPitchBend(this, masterChannel, value_small, getChannel());
+		midiEngine.sendPitchBend(this, masterChannel, value_small, channel);
 		break;
 	}
 
@@ -299,7 +289,7 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		int32_t newValue = std::clamp<int32_t>(polyPart + monoPart, 0, 127);
 		// send CC1 for monophonic expression - monophonic synths won't do anything useful with CC74
 
-		midiEngine.sendCC(this, masterChannel, CC_EXTERNAL_MOD_WHEEL, newValue, getChannel());
+		midiEngine.sendCC(this, masterChannel, CC_EXTERNAL_MOD_WHEEL, newValue, channel);
 		break;
 	}
 	case Z_PRESSURE: {
@@ -308,7 +298,7 @@ void MIDIInstrument::sendMonophonicExpressionEvent(int32_t expressionDimension) 
 		                            deluge::dsp::Q<31>::from_raw(lastMonoExpression[expressionDimension]))
 		                        .raw()
 		                    >> 24;
-		midiEngine.sendChannelAftertouch(this, masterChannel, new_value, getChannel());
+		midiEngine.sendChannelAftertouch(this, masterChannel, new_value, channel);
 		break;
 	}
 	default:
@@ -975,7 +965,8 @@ void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack
 }
 
 void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) {
-	const int32_t channel = getChannel(); // the render reads its plays once per note
+	const NoteSettings settings = noteSettings(); // read once per note: each read is a tier check
+	const int32_t channel = settings.channel;
 	ArpeggiatorSettings* arpSettings = nullptr;
 	if (activeClip) {
 		arpSettings = &((InstrumentClip*)activeClip)->arpSettings;
@@ -1080,7 +1071,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 
 		// Ok, now we'll output MPE values - which will either be the values for this exact note we're outputting, or if
 		// it's sharing a member channel, it'll be the average values we worked out above.
-		outputAllMPEValuesOnMemberChannel(mpeValuesToUse, outputMemberChannel);
+		outputAllMPEValuesOnMemberChannel(mpeValuesToUse, outputMemberChannel, settings);
 	}
 
 	if (sendsToInternal(channel)) {
@@ -1093,9 +1084,10 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 
 // Will store them too. Only for when we definitely want to send all three.
 // And obviously you can't call this unless you know that this Instrument sendsToMPE(channel).
-void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel) {
-	const int32_t channel = getChannel(); // the render reads its plays once per note
-	{                                     // X
+void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel,
+                                                       const NoteSettings& settings) {
+	const int32_t channel = settings.channel;
+	{ // X
 		int32_t outputValue14 = mpeValuesToUse[0] >> 2;
 		mpeOutputMemberChannels[outputMemberChannel].lastXValueSent = outputValue14;
 		int32_t outputValue14Unsigned = outputValue14 + 8192;
@@ -1105,7 +1097,7 @@ void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesT
 	{ // Y
 		int32_t outputValue7 = mpeValuesToUse[1] >> 9;
 		mpeOutputMemberChannels[outputMemberChannel].lastYAndZValuesSent[0] = outputValue7;
-		midiEngine.sendCC(this, outputMemberChannel, mpeYCc(), outputValue7 + 64, channel);
+		midiEngine.sendCC(this, outputMemberChannel, settings.mpe_y, outputValue7 + 64, channel);
 	}
 
 	{ // Z
@@ -1117,7 +1109,8 @@ void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesT
 
 void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMemberChannel, int32_t velocity,
                                     int32_t noteIndex) {
-	const int32_t channel = getChannel(); // the render reads its plays once per note
+	const NoteSettings settings = noteSettings(); // read once per note: each read is a tier check
+	const int32_t channel = settings.channel;
 	if (sendsToInternal(channel)) {
 		sendNoteToInternal(false, noteCodePostArp, velocity, oldOutputMemberChannel);
 	}
@@ -1125,16 +1118,16 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 	else if (!sendsToMPE(channel)) {
 		midiEngine.sendNote(this, false, noteCodePostArp, velocity, channel, kMIDIOutputFilterNoMPE);
 
-		if (collapsesAftertouch()) {
+		if (settings.collapse_aftertouch) {
 
-			combineMPEtoMono(0, Z_PRESSURE);
+			combineMPEtoMono(0, Z_PRESSURE, channel);
 		}
 		// this immediately sets pitch bend and modwheel back to 0, which is not the normal MPE behaviour but
 		// behaves more intuitively with multiple notes and mod wheel onto a single midi channel
-		if (collapsesMpe()) {
-			combineMPEtoMono(0, X_PITCH_BEND);
+		if (settings.collapse_mpe) {
+			combineMPEtoMono(0, X_PITCH_BEND, channel);
 			// This is CC74 value of 0
-			combineMPEtoMono(0, Y_SLIDE_TIMBRE);
+			combineMPEtoMono(0, Y_SLIDE_TIMBRE, channel);
 		}
 	}
 
@@ -1179,7 +1172,7 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 			for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 				mpeValuesAverage[m] = mpeValuesSum[m] / numNotesFound;
 			}
-			outputAllMPEValuesOnMemberChannel(mpeValuesAverage, oldOutputMemberChannel);
+			outputAllMPEValuesOnMemberChannel(mpeValuesAverage, oldOutputMemberChannel, settings);
 		}
 	}
 }
@@ -1309,7 +1302,7 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 	}
 }
 
-void MIDIInstrument::combineMPEtoMono(int32_t value32, int32_t expressionDimension) {
+void MIDIInstrument::combineMPEtoMono(int32_t value32, int32_t expressionDimension, int32_t channel) {
 
 	ParamManager* paramManager = getParamManager(NULL);
 	if (paramManager) {
@@ -1359,7 +1352,7 @@ void MIDIInstrument::combineMPEtoMono(int32_t value32, int32_t expressionDimensi
 		// if it's changed, we need to update the outputs
 		if (value32 != lastCombinedPolyExpression[expressionDimension]) {
 			lastCombinedPolyExpression[expressionDimension] = value32;
-			sendMonophonicExpressionEvent(expressionDimension);
+			sendMonophonicExpressionEvent(expressionDimension, channel);
 		}
 	}
 }
@@ -1407,6 +1400,15 @@ bool MIDIInstrument::collapsesMpe() const {
 		return played().collapse_mpe;
 	}
 	return doc() != nullptr ? doc()->device->collapse_mpe : collapseMpeUnbound_;
+}
+
+MIDIInstrument::NoteSettings MIDIInstrument::noteSettings() const {
+	if (deluge::memory::onRenderTier()) {
+		const deluge::model::OutputPlays& plays = played();
+		return {plays.channel, plays.collapse_aftertouch, plays.collapse_mpe,
+		        static_cast<CCNumber>(plays.output_mpe_y)};
+	}
+	return {getChannel(), collapsesAftertouch(), collapsesMpe(), mpeYCc()};
 }
 
 CCNumber MIDIInstrument::mpeYCc() const {

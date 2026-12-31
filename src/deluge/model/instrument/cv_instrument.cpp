@@ -71,13 +71,14 @@ deluge::project::CvPlayModes CVInstrument::playModes() const {
 
 void CVInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) {
 	// First update pitch bend for the new note
+	const NoteSettings settings = noteSettings(); // read once per note: each read is a tier check
 	polyPitchBendValue = (int32_t)arpNote->mpeValues[0] << 16;
-	updatePitchBendOutput(false);
-	auto channel = getPitchChannel();
+	updatePitchBendOutput(false, settings.pitch_channel);
+	const int32_t channel = settings.pitch_channel;
 	arpNote->outputMemberChannel[noteIndex] = channel;
 
 	cvEngine.sendNote(true, channel, noteCodePostArp);
-	if (cvMode(1) == CVMode::VELOCITY) {
+	if (settings.cv2 == CVMode::VELOCITY) {
 		cvEngine.sendVoltageOut(1, arpNote->velocity << 8);
 	}
 }
@@ -115,7 +116,7 @@ void CVInstrument::monophonicExpressionEvent(int32_t newValue, int32_t expressio
 	}
 }
 
-void CVInstrument::updatePitchBendOutput(bool outputToo) {
+void CVInstrument::updatePitchBendOutput(bool outputToo, int32_t pitchChannel) {
 
 	ParamManager* paramManager = getParamManager(nullptr);
 	if (paramManager) {
@@ -135,7 +136,7 @@ void CVInstrument::updatePitchBendOutput(bool outputToo) {
 	    (monophonicPitchBendValue >> 8) * cachedBendRanges[BEND_RANGE_MAIN]
 	    + (polyPitchBendValue >> 8) * cachedBendRanges[BEND_RANGE_FINGER_LEVEL];
 
-	cvEngine.setCVPitchBend(getPitchChannel(), totalBendAmount, outputToo);
+	cvEngine.setCVPitchBend(pitchChannel, totalBendAmount, outputToo);
 }
 
 bool CVInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) {
@@ -237,6 +238,14 @@ void CVInstrument::setCV2Mode(CVMode mode) {
 	else {
 		modesUnbound_.cv[1] = mode;
 	}
+}
+
+CVInstrument::NoteSettings CVInstrument::noteSettings() const {
+	if (deluge::memory::onRenderTier()) {
+		const deluge::model::OutputPlays& plays = played();
+		return {pitchChannelFor(plays.channel), plays.cv.cv[1]};
+	}
+	return {pitchChannelFor(getChannel()), playModes().cv[1]};
 }
 
 CVMode CVInstrument::cvMode(std::size_t i) const {

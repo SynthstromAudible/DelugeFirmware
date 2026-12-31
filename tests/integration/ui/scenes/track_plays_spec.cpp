@@ -12,6 +12,7 @@
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -490,6 +491,28 @@ describe track_plays_spec_body("what the render plays from a track or a kit row"
 		const deluge::project::CVMode before = mode();
 		take(*f.song);
 		expect(std::tuple{before, mode()}).to_equal(std::tuple{old, deluge::project::CVMode::VELOCITY});
+	});
+
+	it("reads a MIDI and a CV track's plays once per post-arp note", _ {
+		spec::SongFixture midi_song = settled_midi_song();
+		auto& midi = static_cast<MIDIInstrument&>(*midi_song.instrument);
+		spec::SongFixture cv_song = spec::make_cv_song();
+		pass(*cv_song.song);
+		take(*cv_song.song);
+		auto& cv = static_cast<CVInstrument&>(*cv_song.instrument);
+		const auto checks = [](NonAudioInstrument& track) {
+			ArpNote note;
+			note.velocity = 100;
+			deluge::memory::noteRenderBlock(true);
+			const uint32_t before = deluge::memory::renderTierChecks();
+			track.noteOnPostArp(60, &note, 0);
+			track.noteOffPostArp(60, note.outputMemberChannel[0], 64, 0);
+			const uint32_t made = deluge::memory::renderTierChecks() - before;
+			deluge::memory::noteRenderBlock(false);
+			return made;
+		};
+		spec::midi_out::clear();
+		expect(std::tuple{checks(midi), checks(cv)}).to_equal(std::tuple{uint32_t{2}, uint32_t{2}});
 	});
 
 	it("switches an audio track's source and its monitoring in one take", _ {

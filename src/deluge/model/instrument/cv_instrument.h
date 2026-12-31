@@ -89,16 +89,22 @@ public:
 	void setCV2Mode(CVMode mode);
 
 	/// @brief The CV channel that carries pitch: in "both" mode (channel 2) that's CV 1.
-	int32_t getPitchChannel() {
-		auto c = getChannel();
-		if (c > 1) {
-			return 0;
-		}
-		return c;
-	}
+	int32_t getPitchChannel() { return pitchChannelFor(getChannel()); }
+	/// @return The CV channel that carries pitch for a track on @p channel (getChannel()'s).
+	static constexpr int32_t pitchChannelFor(int32_t channel) { return channel > 1 ? 0 : channel; }
+	/// @brief What a note reads of the track's settings: its pitch channel and what the second CV carries.
+	struct NoteSettings {
+		int32_t pitch_channel;
+		CVMode cv2;
+	};
+	/// @return [audio] [interaction] The settings a note reads, as getPitchChannel() and cvMode(1) read them, with one
+	///         tier check: a post-arp note reads them once.
+	[[nodiscard]] NoteSettings noteSettings() const;
 
 private:
-	void updatePitchBendOutput(bool outputToo = true);
+	void updatePitchBendOutput(bool outputToo = true) { updatePitchBendOutput(outputToo, getPitchChannel()); }
+	/// @brief updatePitchBendOutput for the pitch channel @p pitchChannel (read by the caller).
+	void updatePitchBendOutput(bool outputToo, int32_t pitchChannel);
 	deluge::project::CvPlayModes modesUnbound_{}; ///< What the CV outputs and gates play while the track has no record
 	void sendMonophonicExpressionEvent(int32_t dimension);
 };
