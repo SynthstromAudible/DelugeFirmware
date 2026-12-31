@@ -191,7 +191,8 @@ void discard_incoming_tracks();
 /// @param song The song now current.
 void promote_incoming_tracks(const ::Song& song) noexcept;
 
-/// @brief [interaction] A write to the records: holds the render off while it lives and, when the
+/// @brief [interaction] A write to the records: holds the render off while it lives (RenderHold::Whole; a write the
+///        render meets only as published opens RenderHold::None and holds nothing of its own) and, when the
 ///        outermost one ends, publishes the table before the render resumes, so the render never reads instances the
 ///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not
 ///        current (a load) publishes nothing; at the outermost end each kit's drums are reconciled to its rows first

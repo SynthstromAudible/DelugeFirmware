@@ -33,6 +33,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/arp_bridge.h"
+#include "model/project_bridge/row_access.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
@@ -293,6 +294,9 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	}
 	const project::NoteRowId id = id_ ? *id_ : ctx.model.topology.mint_note_row();
 	model::RecordOperation operation{ctx.song, model::RenderHold::None}; // the render meets the row as published
+	if (kit_row_) {
+		bridge::clear_kept_expression(ctx.song, *clip, *kit_row_); // the new row takes its drum's slot clean
+	}
 	NoteRow* row = writes::make_kit_clip_row(ctx.song, *clip, at_, id, kit_row_);
 	if (row == nullptr) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
@@ -379,6 +383,9 @@ std::expected<Inverse, Error> SetNoteRowKitRow::apply(Context& ctx) {
 	const std::optional<int32_t> index = clip != nullptr ? row_index(*clip, id_) : std::nullopt;
 	if (!index) {
 		return std::unexpected(Error::BUG);
+	}
+	if (kit_row_ && clip->noteRows[*index].doc_kit_row() != kit_row_) {
+		bridge::clear_kept_expression(ctx.song, *clip, *kit_row_); // the row takes its new drum's slot clean
 	}
 	if (const Error error = writes::set_note_row_kit_row(ctx, *clip, id_, kit_row_); error != Error::NONE) {
 		return std::unexpected(error);

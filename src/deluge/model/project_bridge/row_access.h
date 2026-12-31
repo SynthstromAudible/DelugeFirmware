@@ -19,11 +19,20 @@
 /// @brief The engine's row access (project::RowAccess): a melodic clip makes and drops its rows, a kit clip's come and
 /// go with their drums, and a clip recording a take has its rows' end chunks written by the render.
 
+#include "project/topology/ids.h"
+
+class InstrumentClip;
 class Song;
 
 namespace deluge::bridge {
 
 /// @brief Installs the engine's row access on @p song's model.
 void install_row_access(::Song& song);
+
+/// @brief A kit row of @p clip is about to take the slot of @p kit_row's drum (an Edit adds it or relinks it there):
+///        the expression lanes the slot keeps, a removed row's, go, as a write in the Edit's step, so a row an undo
+///        makes again takes only lanes that were its own. A slot a row of the clip plays now keeps its lanes.
+///        [interaction]
+void clear_kept_expression(::Song& song, ::InstrumentClip& clip, project::KitRowId kit_row);
 
 } // namespace deluge::bridge

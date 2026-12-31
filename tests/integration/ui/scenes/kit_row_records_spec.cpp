@@ -268,6 +268,35 @@ const ParamManagerForTimeline* played_on_render(spec::SongFixture& f, Drum& drum
 	return played;
 }
 
+/// @return The row of @p clip whose id is @p id, or nullptr.
+NoteRow* row_with_id(InstrumentClip& clip, NoteRowId id) {
+	for (NoteRow& row : clip.noteRows) {
+		if (row.row_id() == id) {
+			return &row;
+		}
+	}
+	return nullptr;
+}
+
+/// @brief A kit song of three rows whose middle row, A, has pressure lanes and is removed in a step, then a row B is
+///        added for A's drum and removed, each in a step of its own. @p a and @p b are set to the two rows' ids.
+spec::SongFixture slot_taken_twice(NoteRowId& a, NoteRowId& b) {
+	namespace ne = deluge::ui::test::note_expression;
+	spec::SongFixture f = kit_of_three();
+	const deluge::project::NoteRowAddress row = address_of_row(f, 1);
+	const std::optional<deluge::project::KitRowId> drum = f.clip->noteRows[1].doc_kit_row();
+	ne::set_expression(row, ne::kPressure, 0, 24, ne::stored(100));
+	a = row.row;
+	deluge::edits::RemoveNoteRow remove_a{row.clip, a};
+	static_cast<void>(in_a_step(f, remove_a));
+	deluge::edits::AddNoteRow add_b{row.clip, 1, drum, std::nullopt, std::nullopt};
+	static_cast<void>(in_a_step(f, add_b));
+	b = add_b.id().value_or(NoteRowId{0});
+	deluge::edits::RemoveNoteRow remove_b{row.clip, b};
+	static_cast<void>(in_a_step(f, remove_b));
+	return f;
+}
+
 } // namespace
 
 // clang-format off
@@ -770,6 +799,63 @@ describe kit_row_records("a kit clip's rows as records", ${
 		                              std::nullopt, std::nullopt};
 		expect(in_a_step(f, add)).to_equal(Error::NONE);
 		expect(deluge::model::tracks_direct_swaps() - swaps).to_equal(0u);
+	});
+	it("remakes a row with no set of its own with no lanes", _ {
+		const History history;
+		NoteRowId a{0};
+		NoteRowId b{0};
+		spec::SongFixture f = slot_taken_twice(a, b);
+		expect(undo()).to_be_true();
+		NoteRow* row = row_with_id(*f.clip, b);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		expect(row->params().getExpressionParamSet()).to_be_null();
+	});
+
+	it("remakes an earlier row with its own lanes", _ {
+		namespace ne = deluge::ui::test::note_expression;
+		const History history;
+		NoteRowId a{0};
+		NoteRowId b{0};
+		spec::SongFixture f = slot_taken_twice(a, b);
+		expect(undo()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(row_with_id(*f.clip, a)).not_().to_be_null();
+		const deluge::project::NoteRowAddress row{.clip = deluge::project::ClipId{f.clip->id()}, .row = a};
+		expect(ne::expression_at(row, ne::kPressure, 12)).to_equal(ne::stored(100));
+	});
+
+	it("redoes a row's add with its slot clear", _ {
+		const History history;
+		NoteRowId a{0};
+		NoteRowId b{0};
+		spec::SongFixture f = slot_taken_twice(a, b);
+		expect(undo()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(redo()).to_be_true();
+		expect(redo()).to_be_true();
+		NoteRow* row = row_with_id(*f.clip, b);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		expect(row->params().getExpressionParamSet()).to_be_null();
+	});
+
+	it("keeps the lanes of a live row on a relink into its slot", _ {
+		namespace ne = deluge::ui::test::note_expression;
+		spec::SongFixture f = kit_of_three();
+		const History history;
+		const deluge::project::NoteRowAddress row = address_of_row(f, 1);
+		ne::set_expression(row, ne::kPressure, 0, 24, ne::stored(100));
+		deluge::edits::SetNoteRowKitRow relink{row.clip, *f.clip->noteRows[2].row_id(),
+		                                       f.clip->noteRows[1].doc_kit_row()};
+		expect(in_a_step(f, relink)).to_equal(Error::NONE);
+		expect(ne::expression_at(row, ne::kPressure, 12)).to_equal(ne::stored(100));
 	});
 });
 // clang-format on

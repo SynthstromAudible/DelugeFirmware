@@ -282,8 +282,13 @@ skips a store the change did not write.
     - **Row lists (P5-5 plans B-iii-b-ii-b-ii and B-iii-b-ii-c).** The render plays a melodic or kit clip's rows
       through its row players, from the published records alone, so an Edit or a restore that adds, drops or reorders
       such a clip's rows runs with the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with
-      the next batch. No kit row list holds the render; a kit-row Edit (`AddNoteRow`, `RemoveNoteRow`, `MoveNoteRow`)
-      still holds it through its `RecordOperation`, which lane LK drops as it makes them record writes. A take's row
+      the next batch. No kit row list holds the render, and neither does a kit-row Edit (`AddNoteRow`, `RemoveNoteRow`,
+      `MoveNoteRow`, `SetNoteRowKitRow`, P5-5 LK-b): each opens `RecordOperation{song, RenderHold::None}`, whose end
+      reconciles and stages with the render live. What still holds is narrow and engine-side: a removed row's stop
+      and the drop of its player's sets, a drum's voices ending (`stop_drum`, a gesture's
+      `drumWontBeRenderedForAWhile`), a stopped kit's arpeggiator resets, the expression set's move to a relinked
+      row's new params box, and a Sound's patching. A restore (undo, redo) still holds whole through its operation,
+      and so do the kit-level writes (a kit's rows on its track record); the last render lane drops the restore's. A take's row
       list and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
       (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
       stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".

@@ -20,6 +20,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/param_stack.h"
@@ -67,6 +68,27 @@ void take_kept_expression(::Song& song, ::InstrumentClip& clip, NoteRow& row) {
 	follow_expression_set(song, project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clip.id()});
 }
 
+} // namespace
+
+void clear_kept_expression(::Song& song, ::InstrumentClip& clip, project::KitRowId kit_row) {
+	if (std::ranges::any_of(clip.noteRows, [&](const NoteRow& row) { return row.doc_kit_row() == kit_row; })) {
+		return; // a row plays the drum: the slot's lanes are its
+	}
+	Drum* const drum = clip.output != nullptr && clip.output->type == OutputType::KIT
+	                       ? static_cast<::Kit&>(*clip.output).drumWithId(std::to_underlying(kit_row))
+	                       : nullptr;
+	const std::optional<ParamOwnerKey> key = drum != nullptr ? tree_key_for(drum, &clip) : std::nullopt;
+	const project::DocParamManager* kept = key ? read_tree_slot(song.project, *key) : nullptr;
+	if (kept == nullptr || !kept->expression) {
+		return;
+	}
+	if (project::DocParamManager* slot = find_tree_slot(song.project, *key)) {
+		slot->expression.reset();
+	}
+}
+
+namespace {
+
 bool orders_by_pitch(const project::Song& /*song*/, project::ClipId id, void* context) {
 	const ::InstrumentClip* clip = clip_of(context, id);
 	return clip == nullptr || !is_kit_clip(*clip);
@@ -79,7 +101,8 @@ project::DocNoteRow* make(project::Song& /*song*/, const project::NoteRowAddress
 		return nullptr;
 	}
 	if (is_kit_clip(*clip)) {
-		// At the clip's end, its order (restored after the rows) putting it in its place, playing its drum at once
+		// At the clip's end, its order (restored after the rows) putting it in its place, playing its drum at once. The
+		// restore's operation holds the render around the row's unheld one: the last render lane drops that hold
 		auto& song = *static_cast<::Song*>(context);
 		NoteRow* row = edits::writes::make_kit_clip_row(song, *clip, static_cast<int32_t>(std::ssize(clip->noteRows)),
 		                                                address.row, version.kit_row);
