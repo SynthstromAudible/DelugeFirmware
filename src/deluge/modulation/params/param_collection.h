@@ -57,6 +57,7 @@ class ParamCollectionSummary;
 namespace deluge::project {
 class DocAutoParam;
 struct Baselines;
+struct DocBaselines;
 class Song;
 } // namespace deluge::project
 namespace deluge::modulation {
@@ -179,6 +180,17 @@ public:
 	/// @brief The baselines this collection's lanes are offsets from, or null (baseline 0): its song's, read at each
 	///        use.
 	[[nodiscard]] const deluge::project::Baselines* baselineTable() const;
+	/// @brief [interaction] This collection's baselines, its owner's table looked up once: a walk over every base reads
+	///        each with one lookup in that table. Valid until the owner's baselines are next written.
+	struct BaselineReader {
+		const deluge::project::DocBaselines* table{}; ///< the owner's, or null: every baseline reads 0
+		deluge::project::ParamSpace space{};
+		deluge::modulation::params::Kind kind{};
+		/// @return Lane @p key's baseline: a cable's its route's amount, 0 where the table holds none.
+		[[nodiscard]] int32_t of(int32_t key) const;
+	};
+	/// @return A reader of this collection's baselines in its song's model, or one reading 0 with no model.
+	[[nodiscard]] BaselineReader baselineReader() const;
 	/// @brief The owner whose baselines those are (meaningless while baselineTable() is null).
 	[[nodiscard]] const deluge::project::OwnerId& baselineOwner() const { return baselineOwner_; }
 	/// @brief Whether this collection's lanes are offsets from @p owner's baselines in @p model.
