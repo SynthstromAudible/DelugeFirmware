@@ -101,7 +101,8 @@ typedef struct DelugeOutStats {
 	uint32_t retries_gate;     ///< ... a due gate edge waits for its CV word (wraps)
 	uint32_t retries_din;      ///< ... DIN short of room, its fire share spent, or held messages released (wraps)
 	uint32_t retries_computer; ///< ... the same for the computer's port (wraps)
-	uint32_t retries_hosted;   ///< ... the same for any hosted port (wraps)
+	uint32_t retries_computer_full; ///< those whose link had no room, retried a USB frame on (wraps)
+	uint32_t retries_hosted;        ///< ... the same for any hosted port (wraps)
 } DelugeOutStats;
 
 /// Fill `out` with the service's counts. [task]

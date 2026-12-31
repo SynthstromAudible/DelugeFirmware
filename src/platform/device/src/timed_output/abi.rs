@@ -115,6 +115,7 @@ pub extern "C" fn deluge_out_stats(out: *mut DelugeOutStats) {
             retries_gate: stats.retries_gate,
             retries_din: stats.retries_din,
             retries_computer: stats.retries_computer,
+            retries_computer_full: stats.retries_computer_full,
             retries_hosted: stats.retries_hosted,
         };
     }

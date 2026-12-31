@@ -30,9 +30,12 @@ pub const USB_PACKETS_PER_FIRE: usize = 32;
 pub const HOSTED_PORTS: usize = 6;
 /// The most packets one fire sends a hosted device: with every port busy, a fire stays short.
 pub const HOSTED_PACKETS_PER_FIRE: usize = 8;
-/// How soon to try a hosted port again when it could not take everything due: a USB frame, the most often a hosted
-/// device's queue drains, so a slow or stuck device does not fire the service every [`RETRY_MICROS`].
-pub const HOSTED_RETRY_MICROS: u64 = 1_000;
+/// A USB frame. A hosted port that could not take everything due is tried again a frame on, the most often a hosted
+/// device's queue drains, so a slow or stuck device does not fire the service every [`RETRY_MICROS`]. So is the
+/// computer's port when its link has no room: a host reading it frees room for the next fire within a frame, and one
+/// that reads nothing (a computer with the cable in and no MIDI input open) would otherwise fire the service every
+/// [`RETRY_MICROS`] for as long as a song sends to it.
+pub const USB_FRAME_MICROS: u64 = 1_000;
 /// CV channels; CV channel `n` gates gate channel `n`.
 pub const NUM_CV: usize = 2;
 pub const NUM_GATES: usize = 4;
@@ -127,6 +130,8 @@ pub struct Stats {
     pub retries_din: u32,
     /// The same for the computer's port.
     pub retries_computer: u32,
+    /// Those of `retries_computer` whose link had no room, retried a USB frame on.
+    pub retries_computer_full: u32,
     /// The same for any hosted port.
     pub retries_hosted: u32,
 }
@@ -341,7 +346,8 @@ where
 
     /// Send everything due at `now`. Returns when to fire again, on `now.micros`'s clock: the earliest event still
     /// queued, or a retry from now if something due couldn't go out or was past a port's share of a fire
-    /// ([`RETRY_MICROS`]; [`HOSTED_RETRY_MICROS`] for a hosted device); `None` when nothing is queued.
+    /// ([`RETRY_MICROS`]; [`USB_FRAME_MICROS`] for a hosted device, and for the computer's port when its link has no
+    /// room); `None` when nothing is queued.
     pub fn fire(&mut self, config: &Config, now: Clock, out: &mut impl Outputs) -> Option<u64> {
         let tolerance = config.tolerance_micros;
         self.stats.fires = self.stats.fires.wrapping_add(1);
@@ -395,15 +401,23 @@ where
 
         let timeline = Timeline { config, now };
         let mut room = [false; 3];
+        let computer = self.computer.pump(&timeline);
+        // Room is all a full link lacks, and its host frees none before its next read
+        let computer_full = matches!(computer, Next::Room(_)) && self.computer.link().free() == 0;
+        let computer_retry = if computer_full {
+            USB_FRAME_MICROS
+        } else {
+            RETRY_MICROS
+        };
         let pumped = [
             (self.din.pump(&timeline), RETRY_MICROS, 0),
-            (self.computer.pump(&timeline), RETRY_MICROS, 1),
+            (computer, computer_retry, 1),
         ]
         .into_iter()
         .chain(
             self.hosted
                 .iter_mut()
-                .map(|h| (h.pump(&timeline), HOSTED_RETRY_MICROS, 2)),
+                .map(|h| (h.pump(&timeline), USB_FRAME_MICROS, 2)),
         );
         for (pump, retry, kind) in pumped {
             match pump {
@@ -424,6 +438,7 @@ where
             (gate_waits, &mut self.stats.retries_gate),
             (room[0], &mut self.stats.retries_din),
             (room[1], &mut self.stats.retries_computer),
+            (computer_full, &mut self.stats.retries_computer_full),
             (room[2], &mut self.stats.retries_hosted),
             (next == u64::MAX, &mut self.stats.fires_idle),
         ];

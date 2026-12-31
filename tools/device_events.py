@@ -95,7 +95,7 @@ DECLARED: tuple[Event, ...] = (
     _event(
         "STREAM-BENCH-OUTPUT",
         "phase fires fires_per_s timer_fires fires_idle retries_cv retries_gate retries_din retries_computer "
-        "retries_hosted",
+        "retries_computer_full retries_hosted",
     ),
     _event("STREAM-BENCH-LOADED", "song ok"),
     _event("STREAM-BENCH-BEGIN", "first second"),

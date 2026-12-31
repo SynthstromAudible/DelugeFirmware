@@ -190,6 +190,7 @@ DelugeOutStats outputSince(const DelugeOutStats& base) {
 	    .retries_gate = now.retries_gate - base.retries_gate,
 	    .retries_din = now.retries_din - base.retries_din,
 	    .retries_computer = now.retries_computer - base.retries_computer,
+	    .retries_computer_full = now.retries_computer_full - base.retries_computer_full,
 	    .retries_hosted = now.retries_hosted - base.retries_hosted,
 	};
 }
@@ -389,10 +390,10 @@ bool printReportLine() {
 		sb_log::info("STREAM-BENCH-OUTPUT phase={phase} fires={fires} fires_per_s={fires_per_s} "
 		             "timer_fires={timer_fires} fires_idle={fires_idle} retries_cv={retries_cv} "
 		             "retries_gate={retries_gate} retries_din={retries_din} retries_computer={retries_computer} "
-		             "retries_hosted={retries_hosted}"_f,
+		             "retries_computer_full={retries_computer_full} retries_hosted={retries_hosted}"_f,
 		             name(g.phase), o.fires, u32(g.phase_us == 0 ? 0 : uint64_t{o.fires} * 1'000'000 / g.phase_us),
 		             o.timer_fires, o.fires_idle, o.retries_cv, o.retries_gate, o.retries_din, o.retries_computer,
-		             o.retries_hosted);
+		             o.retries_computer_full, o.retries_hosted);
 		return true;
 	}
 	default:
