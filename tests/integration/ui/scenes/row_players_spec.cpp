@@ -907,14 +907,14 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		spec::SongFixture f = spec::make_midi_song();
 		NoteRow* row = row_of(f, *f.clip, 60);
 		add_note(*row, 24, 12);
-		add_note(*row, 48, 12);
+		add_note(*row, 48, 96); // long: the take must end it, not its own end
 		settled(f);
 		const Playing playing{f};
 		play_until(40);
 		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
 		play_until(50); // the pass not yet ended: the render plays the record from before the mute, its note at 48
 		static_cast<void>(end_pass(f));
-		play_until(48 + 12 + 24);
+		play_until(50 + 24); // well before the note's own end at 144
 		const NotesSent sent = notes_sent(60);
 		expect(std::tuple{sent.ons, sent.offs}).to_equal(std::tuple{2, 2});
 	});
@@ -927,7 +927,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			drum->setNote(36);
 		}
 		add_note(f.clip->noteRows[0], 24, 12);
-		add_note(f.clip->noteRows[0], 48, 12);
+		add_note(f.clip->noteRows[0], 48, 96); // long: the take must end it, not its own end
 		launched(f);
 		settled(f);
 		const Playing playing{f};
@@ -935,7 +935,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		deluge::edits::toggle_row_mute(*f.clip, f.clip->noteRows[0], *f.song);
 		play_until(50); // the pass not yet ended: the render plays the record from before the mute, its note at 48
 		static_cast<void>(end_pass(f));
-		play_until(48 + 12 + 24);
+		play_until(50 + 24); // well before the note's own end at 144
 		const NotesSent sent = notes_sent(36);
 		expect(std::tuple{sent.ons, sent.offs}).to_equal(std::tuple{2, 2});
 	});
