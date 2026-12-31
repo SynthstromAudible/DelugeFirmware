@@ -6,15 +6,24 @@
 
 namespace deluge::ui::shell {
 
-/// @brief Shown while a song is being read from disk: the "busy" corner animation, and nothing
-///        else. Input is locked while it is up -- by the shell's song-swap protocol
-///        (`Shell::song_loading`), not by this scene -- so it never has to refuse anything itself.
+/// @brief The stack while a song load has taken every scene down (`Shell::song_loading`): the load's own window.
 ///
-/// Ports the *presentation* half of legacy `LoadSongUI`'s: the working animation
-/// and the input lock, not the file browser it also draws (out of scope here; the shell only shows
-/// this scene for the duration between "loading started" and "loading finished").
+/// LOAD and SELECT's push answer the load (arming the swap), and a SELECT turn sets the armed swap's loop count,
+/// through the hooks the application installs (`set_hooks`); a pad does nothing; every other event is left to the
+/// services after it (the transport, the tempo, the gold knobs and mod buttons), as `main`'s dispatch left them with
+/// every UI down. Drawn as the "busy" corner animation when the shell renders it.
 class LoadingScene final : public Scene {
 public:
+	/// @brief What the load does with LOAD's or SELECT's press (@p on) or release.
+	using LoadButton = void (*)(bool on);
+	/// @brief What the load does with a SELECT turn of @p delta.
+	using SelectTurn = void (*)(int8_t delta);
+	/// @brief The load's answers; either may be null, which leaves that input unanswered.
+	void set_hooks(LoadButton load_button, SelectTurn select_turn) {
+		load_button_ = load_button;
+		select_turn_ = select_turn;
+	}
+
 	SceneKind kind() const override { return SceneKind::Loading; }
 
 	/// @brief Restart the working animation from its first frame on every (re-)entry, the same
@@ -23,18 +32,14 @@ public:
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 
-	/// @brief This *is* the root while loading (`Shell::song_loading` resets the whole stack to
-	///        just this scene), so there is nothing beneath it to be "an overlay" over --
-	///        `is_grid_overlay()`'s default (false) is correct.
-	/// @brief Never transparent to input: input is locked at the `InputLowering` level for the
-	///        whole time this scene is up, so nothing would ever reach it either way, but the flag
-	///        itself says "this scene is a real (if temporary) root", not a passive overlay like
-	///        the shell's popup/console/working scenes.
+	/// @brief The input-taking bottom of the stack while loading, not a passive overlay.
 	bool input_transparent() const override { return false; }
-	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	Result handle(const UiEvent& event, const UiContext& ctx) override;
 
 private:
 	widgets::core::Blink blink_{};
+	LoadButton load_button_ = nullptr;
+	SelectTurn select_turn_ = nullptr;
 };
 
 } // namespace deluge::ui::shell

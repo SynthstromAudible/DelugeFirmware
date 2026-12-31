@@ -51,13 +51,11 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 
 #include "support/output_items_fixtures.h"
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project
@@ -419,12 +417,6 @@ describe output_items_milestone("scenes::menu the tree has no placeholders left"
 
 describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	it("draws the checkbox its parent's row wants, not the CustomItem default arrow", _ {
 		// `Linked::renderSubmenuItemTypeForOled`
 		// (`origin/main:src/deluge/gui/menu_item/midi/device_definition/linked.h`) is one of the three overrides of
@@ -664,12 +656,6 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 });
 
 describe specific_output_item("scenes::menu specific_output_selector", $ {
-
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
 
 	it("hands a turn to the menu's sink as a write of the track it records from", _ {
 		ClipRig rig;

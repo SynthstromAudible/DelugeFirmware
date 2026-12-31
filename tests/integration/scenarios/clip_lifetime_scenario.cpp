@@ -36,25 +36,25 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "ports/engine_host.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -80,6 +80,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/render_domain.h"
 #include "processing/sound/sound.h"
@@ -372,7 +373,7 @@ InstrumentClip* makeSynthClip() {
 /// Make @p clip the one the UI is on: the song's current clip, and the owner of the view's knobs.
 void selectClip(Clip* clip) {
 	currentSong->setCurrentClip(clip);
-	deluge::gui::shell_host::focus_knobs_on(clip);
+	deluge::ports::focus_knobs_on(clip);
 }
 
 /// Hold a note on @p clip's synth, the audition path's shape: no note row. Voices are reported, not required.
@@ -685,7 +686,7 @@ bool setupLeg() {
 		// The user entered the clip from the arranger and came back out: it is still the current clip and the view's.
 		// The arranger's own gesture is made from the arranger.
 		selectClip(clip);
-		changeRootUI(&arrangerView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kArranger);
 		break;
 	}
 	case Leg::RecordSource: {
@@ -835,7 +836,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 	}
 
 	g_step = "setActiveModControllableTimelineCounter";
-	deluge::gui::shell_host::focus_knobs_on(currentSong);
+	deluge::ports::focus_knobs_on(currentSong);
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
 	                      nullptr);
 	g_step = "getNewAction";
@@ -907,7 +908,7 @@ void deleteLeg() {
 	case Leg::SongClear:
 	case Leg::BurstSong:
 	case Leg::ClearPlaying:
-		// The clear-song menu's accept: `shell_host::clearSong`
+		// The clear-song menu's accept: `deluge::ports::clearSong`
 		// (`storage/load/song_actions.cpp`), which with the clock stopped goes through
 		// deleteOldSongBeforeLoadingNew() and then builds the new song; with an external clock running it arms the
 		// swap, builds the new song, swaps it in and hands the old one over, then frees the temp-recorded Samples.
@@ -957,7 +958,7 @@ void printDrumDangling() {
 
 /// Do the knobs still name @p clip, the victim: their focus by its id?
 bool viewNames(Clip const* clip) {
-	return clip == g_victim && deluge::gui::shell_host::knobs_clip_id() == g_victimId;
+	return clip == g_victim && deluge::ports::knobs_clip_id() == g_victimId;
 }
 
 /// Which of the render's references still hold the deleted clip's address, just after its deletion. Compared by
@@ -991,7 +992,7 @@ void cleanUpSongLeg() {
 		// The image is this run's own, but a later load leg writes the same path.
 		(void)deluge::io::unlink(kSongPath.c_str());
 	}
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = (currentSong != nullptr && !currentSong->live.clips.session_clips.empty())
 	             ? currentSong->live.clips.session_clips[0]
 	             : nullptr;
@@ -1012,8 +1013,8 @@ void cleanUpLeg() {
 	if (currentSong->getCurrentClip() == victim) {
 		currentSong->setCurrentClip(g_home);
 	}
-	if (deluge::gui::shell_host::knobs_clip_id() == victim->id()) {
-		deluge::gui::shell_host::focus_knobs_on(g_home);
+	if (deluge::ports::knobs_clip_id() == victim->id()) {
+		deluge::ports::focus_knobs_on(g_home);
 	}
 	if (currentSong->live.sync_scaling_clip == victim) {
 		// Not setInputTickScaleClip(): that reads the old clip's length.
@@ -1042,7 +1043,7 @@ void cleanUpLeg() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	selectClip(g_home);
 	g_victim = nullptr;
 	g_recorder = nullptr;
@@ -1112,8 +1113,7 @@ void restoreHandlers() {
 bool songLegOver() {
 	if (isClearLeg(g_leg)) {
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
-		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !pending
-		       && !deluge::storage::load::instrumentLoad.inFlight();
+		return !deluge::ports::load_gate_closed() && !pending && !deluge::storage::load::instrumentLoad.inFlight();
 	}
 	return !songLoader.loadInFlight();
 }
@@ -1127,7 +1127,7 @@ bool songLegOver() {
 /// can observe that window.
 void runInteractionAfterLoad() {
 	g_step = "armWalk";
-	(void)deluge::gui::shell_host::host_ports().session->any_armed();
+	(void)deluge::ports::host_ports().session->any_armed();
 	g_step = "midiNoteIn";
 	midiEngine.midiMessageReceived(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));
@@ -1504,7 +1504,7 @@ void deluge_scenario_clip_lifetime_begin(void) {
 	g_reclaimDone = false;
 	// Every leg's gesture is made from the session view. The root UI has to be it: the clip view the harness boots
 	// into dereferences getCurrentInstrumentClip() unconditionally, and a leg moves the current clip away from it.
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = currentSong->live.clips.session_clips.size() > 0 ? currentSong->live.clips.session_clips[0] : nullptr;
 	if (g_home == nullptr) {
 		setupFailed("the boot song has no clip");

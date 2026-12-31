@@ -1,9 +1,8 @@
 // The clip Edits: each applied and then undone by the pairs it wrote leaves the lists, each clip's track and the clips
 // themselves as they were; a removed clip comes back as the same object.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_label.h"
 #include "model/clip/audio_clip.h"
@@ -32,6 +31,7 @@
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -113,8 +113,8 @@ Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 		auto inverse = edit.apply(ctx);
 		return inverse ? std::move(*inverse) : Inverse{};
 	}
-	changeRootUI(&sessionView);                      // a root a step opens under
-	actionLogger.closeAction(ActionType::CLIP_EDIT); // a step of its own
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession); // a root a step opens under
+	actionLogger.closeAction(ActionType::CLIP_EDIT);                 // a step of its own
 	if (deluge::edits::apply(ctx, edit, deluge::model::StepLabel{.type = ActionType::CLIP_EDIT}) != Error::NONE) {
 		return Inverse{};
 	}

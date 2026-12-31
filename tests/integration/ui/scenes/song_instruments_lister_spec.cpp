@@ -9,8 +9,8 @@
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/lister.h"
 #include "model/song/song.h"
+#include "ports/lister.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -67,7 +67,7 @@ struct Scope {
 
 /// @return The listing of @p spec, landed on its first poll as every listing does before boot.
 FolderListing listed(const ListingSpec& spec) {
-	auto& lister = deluge::gui::shell_host::lister();
+	auto& lister = deluge::ports::lister();
 	lister.request(spec);
 	return lister.poll() == ListerPoll::Landed ? lister.take() : FolderListing{};
 }

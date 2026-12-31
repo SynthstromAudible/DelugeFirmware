@@ -24,16 +24,11 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` and
 ///       `marker_scene_spec.cpp` run under.
 
+#include "app/composition.h"
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/board.h"
 #include "model/edits/write_recorder.h"
@@ -43,10 +38,14 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
+#include "ports/notify_drain.h"
+#include "ports/shell_drum_creator.h"
+#include "ports/shell_guest_services.h"
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
-#include "storage/flash_storage.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -62,6 +61,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -72,6 +72,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/threshold_meter.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include "ui/shell/leds.h"
 #include "ui/shell/profiles/deluge.h"
@@ -79,9 +80,6 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include "base/notify/dirty_set.h"
-#include "hid/button.h"
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "integration/scenarios/slot_coherence.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -135,7 +133,7 @@
 #include <utility>
 #include <vector>
 
-#include "gui/ui/shell_host/take_actions.h"
+#include "ports/take_actions.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
@@ -160,11 +158,6 @@ using rf::AudioClockAt;
 using rf::Guards;
 using rf::Rig;
 using rf::spec_bail;
-
-namespace PadLEDs {
-/// The tick squares as last set; 255 is none. Defined in `hid/led/pad_leds.cpp`, not in its header.
-extern uint8_t slowFlashSquares[];
-} // namespace PadLEDs
 
 namespace {
 
@@ -398,12 +391,6 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	// has nothing to leak. Every process global this spec touches is held by `Guards` instead --
 	// see the comment above `spec_bail`. `before_each` cannot `expect`, so a defensive reset here
 	// could only ever repair silently, which would hide a leak from the assertions that should see it.
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	// --- arming -------------------------------------------------------------------------------
 
 	it("arms a recorder when it opens, and reports it as waiting", _ {
@@ -413,7 +400,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.tick(0);
 		expect(r.on_stack()).to_be_true();
 		expect(recorder_scene().recording()).to_be_true();
-		expect(deluge::gui::shell_host::input_take()).not_().to_be_null();
+		expect(deluge::ports::input_take()).not_().to_be_null();
 		// `AudioRecorder::opened` leaves `updatedRecordingStatus` false;
 		// the port reads `numSamplesCaptured`, which a recorder nothing has fed is zero.
 		expect(recorder_scene().capturing()).to_be_false();
@@ -447,7 +434,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(static_cast<int32_t>(recorder_scene().next_timer().value_or(0)))
 		    .to_equal(static_cast<int32_t>(deluge::ui::scenes::recorder::kRecorderPollMs));
 
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 4096;
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
@@ -461,7 +448,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		// Everything it was asked for is captured: the next block it is fed ends the capture.
 		rec->numSamplesToRunBeforeBeginningCapturing = 0;
 		rec->numSamplesCaptured = 0;
@@ -485,7 +472,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			Rig r;
 			r.open();
 			r.tick(0);
-			SampleRecorder* rec = deluge::gui::shell_host::input_take();
+			SampleRecorder* rec = deluge::ports::input_take();
 			// A recorder that captured nothing is aborted by `endSyncedRecording`,
 			// which is a different arm; give it something so the ordinary one runs.
 			rec->numSamplesCaptured = 44100;
@@ -505,7 +492,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 44100;
 		r.press(ButtonId::Play, 10);
 		r.tick(10);
@@ -524,7 +511,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC000.WAV"};
 		Sample* captured = take.sample;
 		rec->status = RecorderStatus::COMPLETE;
@@ -552,7 +539,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(deluge::harness::soundIncoherence(*r.sound, *r.song.song)).to_equal(std::string{});
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC001.WAV"};
 		rec->status = RecorderStatus::COMPLETE;
 
@@ -569,7 +556,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			bind::test::RecordingSoundWrites recording;
 			r.open(&recording);
 			r.tick(0);
-			SampleRecorder* rec = deluge::gui::shell_host::input_take();
+			SampleRecorder* rec = deluge::ports::input_take();
 			const Take take{*rec, "SAMPLES/RECORD/REC002.WAV"};
 			rec->status = RecorderStatus::COMPLETE;
 			r.tick(10);
@@ -589,11 +576,11 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC003.WAV"};
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
-		const deluge::instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(r.slot());
+		const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(r.slot());
 		expect(state).not_().to_be_null();
 		if (state != nullptr) {
 			const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
@@ -613,10 +600,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			deluge::bridge::recordLoadedSound(*r.sound, *r.song.song);
 		}
-		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(r.slot(), 0, 0, "SAMPLES/RECORD/NOWHERE.WAV")).to_be_false();
+		expect(deluge::ports::host_ports().sound_writes->attach_recording(r.slot(), 0, 0, "SAMPLES/RECORD/NOWHERE.WAV")).to_be_false();
 		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 		expect(r.range->getAudioFileHolder()->audioFile).to_be_null();
-		const deluge::instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(r.slot());
+		const deluge::instruments::classic::SoundState* state = deluge::ports::host_ports().sound->sound_state(r.slot());
 		expect(state).not_().to_be_null();
 		if (state != nullptr) {
 			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::Square);
@@ -631,7 +618,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		refusing.accept = false;
 		r.open(&refusing);
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 44100;
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
@@ -646,7 +633,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC005.WAV"};
 		void* memory = deluge::memory::alloc_fast(sizeof(Sample));
 		auto* stale = new (memory) Sample();
@@ -705,7 +692,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		expect(menu_scene().state().depth).to_equal(0);
 		expect(menu_scene().state().path[0]).to_equal(&menu::nodes::sample0_recorder);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("lands the drum creator's refused take on source 0's file selector, which asks for the browser", _ {
@@ -717,39 +704,22 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		{
 			PublishedOutputRecording output;
 			expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 			// The menu's render files the recorder's push; the router applies it, the recorder refuses, the menu resumes.
 			for (int32_t i = 0; i < 4 && menu_scene().state().path[0] == &menu::nodes::sample0_recorder; i++) {
-				(void)shellHostUI.timerCallback();
+				deluge::ui::test::root_input::tick();
 			}
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
-		expect(isUIOpen(&shellHostUI)).to_be_true();
+		expect(deluge::app::guest().is_open()).to_be_true();
 		expect(menu_scene().state().depth).to_equal(0);
 		expect(menu_scene().state().path[0]).to_equal(&menu::nodes::file0_selector);
 		// The leaf's hook asked for the browser, which the menu's next render pushes.
 		expect(menu_scene().state().walk.pending_scene.kind).to_equal(browser::kBrowserSceneKind);
-		nullifyUIs();
-	});
-
-	it("leaves the root view's animation stopped under the recorder, as main's base UI does", _ {
-		// `UI::canSeeViewUnderneath` is false and `AudioRecorder` does not override it; the menu under it says true.
-		Guards g;
-		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
-		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
-		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		expect(shellHostUI.canSeeViewUnderneath()).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
-		}
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
-		expect(shellHostUI.canSeeViewUnderneath()).to_be_false();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("passes a SYNC_SCALING release to the root view under the recorder while fill mode is on", _ {
@@ -764,21 +734,20 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::gui::ui::wireShellGuestServices(); // the services read this song
 		deluge::ui::test::root_input::open();
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::application().shell()); i++) {
+			deluge::ui::test::root_input::tick();
 		}
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::application().shell())).to_be_true();
 		currentSong->changeFillMode(true);
 		expect(currentSong->isFillModeActive()).to_be_true();
 		// The press is not the recorder's to pass on: fill stays on.
-		(void)shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
-		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, false)).to_equal(ActionResult::DEALT_WITH);
-		deluge::ui::test::root_input::tick(); // the root queued the release: its scene takes it on the next tick
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
 		expect(currentSong->isFillModeActive()).to_be_false();
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::application().shell())).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved_action);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("leaves the menu when the creator's take that did begin closes, as legacy's recorder leaves the clip view", _ {
@@ -787,38 +756,38 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::application().shell()); i++) {
+			deluge::ui::test::root_input::tick();
 		}
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::application().shell())).to_be_true();
 		expect(recorder_scene().last_enter_refused()).to_be_false();
 		// The take ends from outside (its `on_exit` ends it and keeps its file); the menu resumes and goes up, out.
-		(void)shellHostUI.shell().stack().remove(kRecorderSceneKind);
-		for (int32_t i = 0; i < 8 && isUIOpen(&shellHostUI); i++) {
-			(void)shellHostUI.timerCallback();
+		(void)deluge::app::application().shell().stack().remove(kRecorderSceneKind);
+		for (int32_t i = 0; i < 8 && deluge::app::guest().is_open(); i++) {
+			deluge::ui::test::root_input::tick();
 		}
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(deluge::app::guest().is_open()).to_be_false();
 		expect(menu_scene().state().path[0]).not_().to_equal(&menu::nodes::file0_selector);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("ends a take whose guest a UI teardown took down, and frees it once it has settled", _ {
-		// A song load or a clear takes every UI down (`nullifyUIs`) with the recorder on top, and nothing ticks a closed
+		// A song load or a clear takes every UI down (`deluge::app::take_down_uis`) with the recorder on top, and nothing ticks a closed
 		// guest: the teardown itself ends the screen's take, as main's recorder does once its UI is gone.
 		Guards g;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::application().shell()); i++) {
+			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
-		nullifyUIs();
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_false();
+		deluge::app::take_down_uis();
+		expect(recorder_on_stack(deluge::app::application().shell())).to_be_false();
 		expect(recorder_scene().recording()).to_be_false();
 		// Still published until its file is closed, then freed by the foreground recording, attached to nothing.
 		expect(deluge::recording::inputTakeInProgress()).to_be_true();
@@ -836,14 +805,14 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::application().shell()); i++) {
+			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
-		display->displayLoadingAnimationText("Loading");
-		nullifyUIs();
+		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
+		deluge::app::take_down_uis();
 		drain_notifications();
 		expect(recorder_scene().recording()).to_be_false();
 		expect(shown.working()).to_be_true();
@@ -858,34 +827,35 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::application().shell()); i++) {
+			deluge::ui::test::root_input::tick();
 		}
-		deluge::gui::shell_host::input_take()->numSamplesCaptured = 44100;
-		(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
+		deluge::ports::input_take()->numSamplesCaptured = 44100;
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
 		// One tick routes the press, which posts the "Working"; the next shows it.
-		(void)shellHostUI.timerCallback();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::tick();
 		expect(recorder_scene().stopping()).to_be_true();
-		expect(working_on_stack(shellHostUI.shell())).to_be_true();
+		expect(working_on_stack(deluge::app::application().shell())).to_be_true();
 
-		display->displayLoadingAnimationText("Loading");
-		nullifyUIs();
+		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
+		deluge::app::take_down_uis();
 		drain_notifications();
 		expect(shown.working()).to_be_true();
+		deluge::base::notify::notice_clear_working(); // the load ends, and takes its own down
 
 		deluge::ui::scenes::spec::settle_torn_down_take();
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
-			(void)shellHostUI.timerCallback();
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::application().shell()); i++) {
+			deluge::ui::test::root_input::tick();
 		}
-		expect(working_on_stack(shellHostUI.shell())).to_be_false();
+		expect(working_on_stack(deluge::app::application().shell())).to_be_false();
 		deluge::base::notify::notice_text("POPUP");
-		(void)shellHostUI.timerCallback();
-		expect(shellHostUI.shell().notices().next_timer().has_value()).to_be_true();
-		nullifyUIs();
+		deluge::ui::test::root_input::tick();
+		expect(deluge::app::application().shell().notices().next_timer().has_value()).to_be_true();
+		deluge::app::take_down_uis();
 	});
 
 	it("goes up from a refused recorder no creator opened, as legacy's editor does from its recorder item", _ {
@@ -894,19 +864,19 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		{
 			PublishedOutputRecording output;
 			expect(deluge::gui::ui::openMenu(k.song.clip, 0, false, false, false, false,
 			                                      deluge::gui::ui::MenuNode::Osc0Recorder))
 			    .to_be_true();
-			for (int32_t i = 0; i < 8 && isUIOpen(&shellHostUI); i++) {
-				(void)shellHostUI.timerCallback();
+			for (int32_t i = 0; i < 8 && deluge::app::guest().is_open(); i++) {
+				deluge::ui::test::root_input::tick();
 			}
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
-		nullifyUIs();
+		expect(deluge::app::guest().is_open()).to_be_false();
+		deluge::app::take_down_uis();
 	});
 
 	it("ends the take on a card error and frees it only once the recorder has settled", _ {
@@ -917,7 +887,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC000.WAV"};
 		rec->numSamplesCaptured = 1024;
 		rec->hadCardError = true;
@@ -925,7 +895,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.tick(10);
 		expect(recorder_scene().stopping()).to_be_true();
 		expect(recorder_scene().recording()).to_be_true();
-		expect(deluge::gui::shell_host::input_take()).to_equal(rec);
+		expect(deluge::ports::input_take()).to_equal(rec);
 		expect(r.on_stack()).to_be_true();
 
 		// Settled: the card routine has closed the take. The next poll frees it, attaching nothing.
@@ -942,7 +912,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->status = RecorderStatus::ABORTED;
 		// Not settled until its card routine has torn the take down, which the app loop does on the
 		// device. No file was ever created, so the teardown is memory only.
@@ -966,7 +936,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->status = RecorderStatus::COMPLETE;
 		rec->hadCardError = true;
 		r.tick(10);
@@ -984,7 +954,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::base::notify::notice_text("A KNOB", deluge::base::notify::Notice::Kind::Text);
 		r.tick(10);
 		expect(std::string{r.shell.notices().last_popup_text()}).to_equal(std::string{"A KNOB"});
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->recordingClippedRecently = true;
 		r.tick(20);
 		r.tick(30);
@@ -997,23 +967,11 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->recordingClippedRecently = true;
 		r.tick(10);
 		r.tick(20);
 		expect(std::string{r.shell.notices().last_popup_text()}).to_equal(std::string{"Clipping occurred"});
-	});
-
-	it("clears the playhead squares as the recorder opens", _ {
-		// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
-		Guards g;
-		Rig r;
-		const uint8_t saved_cursor = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
-		PadLEDs::slowFlashSquares[2] = 3;
-		r.open();
-		expect(static_cast<int32_t>(PadLEDs::slowFlashSquares[2])).to_equal(255);
-		FlashStorage::flashCursor = saved_cursor;
 	});
 
 	it("clears the clipping flag when it reports it, so one clip is one popup", _ {
@@ -1023,7 +981,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 1024;
 		rec->recordingClippedRecently = true;
 		r.tick(10);
@@ -1044,7 +1002,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 1024;
 
 		r.shell.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -1075,9 +1033,9 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 1024;
-		display->displayLoadingAnimationText("Loading");
+		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
 		r.shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		r.tick(10);
 		rec->status = RecorderStatus::COMPLETE;
@@ -1092,7 +1050,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
 		k.shell.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		expect(rec).not_().to_be_null();
 		const Take take{*rec, "SAMPLES/RECORD/REC024.WAV"};
 		rec->status = RecorderStatus::COMPLETE;
@@ -1111,7 +1069,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
 		k.shell.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		expect(rec).not_().to_be_null();
 		const Take take{*rec, "SAMPLES/RECORD/REC025.WAV"};
 		// A kit preset change under the take: the edited kit hibernates with its rows, under their own ids.
@@ -1131,7 +1089,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		Rig r;
-		setRootUILowLevel(&instrumentClipRootView()); // `getNewAction` logs only with a view on top
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // `getNewAction` logs only with a view on top
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -1154,10 +1112,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC020.WAV"};
 		// A range below the one the take is for: that range is now the source's second.
-		expect(deluge::gui::shell_host::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
 		expect(r.on_stack()).to_be_false();
@@ -1173,10 +1131,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC021.WAV"};
-		expect(deluge::gui::shell_host::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
-		expect(deluge::gui::shell_host::host_ports().sound_writes->delete_range(r.slot(), 0, 1, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->delete_range(r.slot(), 0, 1, std::nullopt)).to_be_true();
 		popups.clear();
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
@@ -1192,7 +1150,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC022.WAV"};
 		// A preset change under the take: the edited synth hibernates under its own output id. The clip plays it first,
 		// as a loaded song's does: `Song::replaceInstrument` reads its params through the active clip.
@@ -1216,7 +1174,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC023.WAV"};
 		spec::SongFixture other = spec::make_synth_song();
 		other.instrument->setId(r.slot().id); // another song's first track can have the same output id
@@ -1327,7 +1285,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 
 		// Nothing plugged in, so `AudioRecorder::opened`'s stereo test is false and the channel is
 		// LEFT.
@@ -1361,7 +1319,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		AudioEngine::setMonitoringMode();
 		expect(AudioEngine::inputMonitor.on()).to_be_true();
 
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->status = RecorderStatus::COMPLETE;
 		rec->hadCardError = true;
 		r.tick(10);
@@ -1399,7 +1357,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 1024;
 		rec->recordingClippedRecently = true;
 		r.tick(10);  // files the popup
@@ -1441,10 +1399,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		deluge::gui::shell_host::input_take()->numSamplesCaptured = 1;
+		deluge::ports::input_take()->numSamplesCaptured = 1;
 		r.tick(deluge::ui::scenes::recorder::kRecorderPollMs);
 		expect_golden(self, "ui/scenes/recorder_recording_48.pbm", r.fake.pbm(0));
-		deluge::gui::shell_host::input_take()->numSamplesCaptured = 0;
+		deluge::ports::input_take()->numSamplesCaptured = 0;
 	});
 
 	it("draws the recording screen on a 64-row panel", _ {
@@ -1452,10 +1410,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r64{board_64(), profile_64()};
 		r64.open();
 		r64.tick(0);
-		deluge::gui::shell_host::input_take()->numSamplesCaptured = 1;
+		deluge::ports::input_take()->numSamplesCaptured = 1;
 		r64.tick(deluge::ui::scenes::recorder::kRecorderPollMs);
 		expect_golden(self, "ui/scenes/recorder_recording_64.pbm", r64.fake.pbm(0));
-		deluge::gui::shell_host::input_take()->numSamplesCaptured = 0;
+		deluge::ports::input_take()->numSamplesCaptured = 0;
 	});
 
 	it("draws the waiting screen on a 64-row panel", _ {
@@ -1578,7 +1536,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			r.tick(at);
 		}
 		expect(r.on_stack()).to_be_true();
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		const Take take{*rec, "SAMPLES/RECORD/REC004.WAV"};
 		rec->status = RecorderStatus::COMPLETE;
 		for (uint32_t at = 60; at <= 90; at += 10) {
@@ -1614,7 +1572,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			r.tick(at);
 		}
 		expect(r.on_stack()).to_be_true();
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->status = RecorderStatus::COMPLETE;
 		rec->hadCardError = true; // attach nothing; this example is about where the menu goes
 		for (uint32_t at = 40; at <= 70; at += 10) {
@@ -1634,7 +1592,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			r.song.song->thresholdRecordingMode = ThresholdRecordingMode::LOW;
 			r.open();
 			r.tick(0);
-			expect(deluge::gui::shell_host::input_take()->monitorInputLevels.load()).to_be_true();
+			expect(deluge::ports::input_take()->monitorInputLevels.load()).to_be_true();
 		}
 		Rig r;
 		r.song.song->thresholdRecordingMode = ThresholdRecordingMode::OFF;
@@ -1642,8 +1600,8 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.tick(0);
 		expect(recorder_scene().threshold_take()).to_be_false();
 		// Armed only once the first take is freed: a take still live refuses the second.
-		expect(deluge::gui::shell_host::input_take()).not_().to_be_null();
-		expect(deluge::gui::shell_host::input_take()->monitorInputLevels.load()).to_be_false();
+		expect(deluge::ports::input_take()).not_().to_be_null();
+		expect(deluge::ports::input_take()->monitorInputLevels.load()).to_be_false();
 	});
 
 	it("releases a next song held for the take as the take ends, as finishRecording does", _ {
@@ -1652,7 +1610,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		expect(playbackHandler.slowJob).not_().to_equal(deluge::runtime::kNoJob);
 		const deluge::runtime::JobStats before = deluge::runtime::appLoop.stats(playbackHandler.slowJob);
 		playbackHandler.nextSongPending_ = true; // what a MIDI NEXT_SONG during the take leaves
@@ -1670,7 +1628,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		r.open();
 		r.tick(0);
-		SampleRecorder* rec = deluge::gui::shell_host::input_take();
+		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 44100;
 		rec->hadCardError = true; // mid-capture: status still CAPTURING_DATA
 		rec->status = RecorderStatus::CAPTURING_DATA;
@@ -1788,10 +1746,10 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(RecorderScene::can(c)).to_be_true();
 	});
 
-	it("keeps the history: opens the take's visit, names the drum, clears the tick squares, begins and ends the audition, in that order", _ {
+	it("keeps the history: opens the take's visit, names the drum, begins and ends the audition, in that order", _ {
 		recorder_fakes::FakesRig r;
 		expect(r.enter(r.kit_ctx())).to_be_true();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "begin", "audition"});
 		expect(r.host.view_actions.ends).to_equal(std::vector<bind::AuditionEnd>{bind::AuditionEnd::ClipViewWhenAuditioning});
 		expect(r.scene.recording()).to_be_true();
 		expect(r.scene.last_enter_refused()).to_be_false();
@@ -1866,7 +1824,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		r.host.audio.take_path = std::string{recorder_fakes::kTakePath};
 		r.take().settled = true;
 		(void)r.scene.after_render();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition", "kept"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "begin", "audition", "kept"});
 		r.scene.on_exit();
 		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::OPEN, TakeVisit::KEPT});
 	});
@@ -2043,7 +2001,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		MenuContext c = r.kit_ctx();
 		c.ports.take_actions = nullptr;
 		expect(r.enter(c)).to_be_false();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"name", "ticks", "audition"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"name", "audition"});
 		expect(r.scene.recording()).to_be_false();
 		expect(r.scene.next_timer().has_value()).to_be_false();
 		expect(popups.seen()).to_equal(std::vector<std::string>{});

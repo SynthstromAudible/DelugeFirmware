@@ -5,7 +5,7 @@
 ///        audio clip recording from a specific track in a song of four outputs, and a MIDI clip.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"

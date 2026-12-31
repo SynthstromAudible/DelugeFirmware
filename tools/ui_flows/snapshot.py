@@ -14,13 +14,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ui_flows import REPO
-from ui_flows.flow import button_table
 
 STATE_PAD = re.compile(r"^pad (\d+) (\d+) (\d+) (\d+) (\d+)$")
 STATE_LED = re.compile(r"^led (\S+) (on|blink \d+)$")
 STATE_IND = re.compile(r"^indicator (lower|upper) (\d+) (\d+) (\d+) (\d+)$")
-LED_DEF = re.compile(r"^\s*([A-Z0-9_]+)\s*=\s*fromCartesian\((\w+)\)")
-COORD_DEF = re.compile(r"(\w+ButtonCoord)\s*=?\s*\{\s*(\d+)\s*,\s*(\d+)\s*\}")
+# A row of the shell's LED table (src/ui/shell/profiles/deluge.cpp's `kLedByButton`): the button, its coordinate and
+# its LED index, and the name legacy's `LED` enum gave that LED, which the emulator reports it by.
+LED_ROW = re.compile(r"^\s*\d+,\s*//\s*(\w+)\s*\(\d+, \d+\)\s*->\s*\d+;\s*`LED::(\w+)`")
 INDICATORS = ("lower", "upper")
 
 
@@ -40,17 +40,12 @@ class Snapshot:
 
 
 def led_names(repo: Path = REPO) -> dict[str, str]:
-    """IndicatorLED name -> the shell's button name, through the button coordinate both are defined by."""
-    coords = {
-        m[1]: (int(m[2]), int(m[3]))
-        for m in COORD_DEF.finditer((repo / "src/definitions_cxx.hpp").read_text())
-    }
-    by_xy = {xy: name for name, xy in button_table().items()}
+    """The emulator's LED name -> the shell's button name, from the shell's LED table."""
     out = {}
-    for line in (repo / "src/deluge/hid/led/indicator_leds.h").read_text().splitlines():
-        m = LED_DEF.match(line)
-        if m and m[2] in coords and coords[m[2]] in by_xy:
-            out[m[1]] = by_xy[coords[m[2]]]
+    for line in (repo / "src/ui/shell/profiles/deluge.cpp").read_text().splitlines():
+        m = LED_ROW.match(line)
+        if m:
+            out[m[2]] = m[1]
     return out
 
 

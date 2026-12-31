@@ -35,9 +35,9 @@ namespace deluge::storage::load {
 
 /// @brief The Drum Randomizer's gesture, snapshotted as it is pressed.
 ///
-/// Which rows get randomized depends on live state -- AFFECT_ENTIRE, the audition pads, UI_MODE_AUDITIONING and the
-/// kit's selected drum -- that an audition-pad release can change while the walk is out: a release passes padAction()
-/// whatever the UI mode. The walk reads only this.
+/// Which rows get randomized depends on live state -- AFFECT_ENTIRE, the audition pads, whether the UI is auditioning
+/// and the kit's selected drum -- that an audition-pad release can change while the walk is out: a release passes
+/// padAction() whatever is held. The walk reads only this.
 struct RandomizeRequest {
 	Kit* kit = nullptr;
 	InstrumentClip* instrumentClip = nullptr;
@@ -54,10 +54,10 @@ struct RandomizeRequest {
 /// pick a filename, changing nothing. The row's load goes through the async sample load, and the unbind, the bind, the
 /// drum's new name and the kit's edited flag all happen on this tier.
 ///
-/// The gesture closes UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES before requesting, and the walk releases it when it ends,
-/// if it is still that mode. A row whose folder cannot be opened, or whose load fails or finds nothing, ends the walk
-/// with its error; rows already randomized keep their new samples. A walk cancelled with a scan out drains: nothing
-/// touches the row's holder until the scan reports.
+/// The gesture closes the load gate before requesting, and the walk opens it when it ends, if it still holds it. A row
+/// whose folder cannot be opened, or whose load fails or finds nothing, ends the walk with its error; rows already
+/// randomized keep their new samples. A walk cancelled with a scan out drains: nothing touches the row's holder until
+/// the scan reports.
 class RandomizeDrums {
 public:
 	/// @brief Start a walk over @p request's rows, and run one pass.

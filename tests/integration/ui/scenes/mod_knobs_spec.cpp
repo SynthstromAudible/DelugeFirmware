@@ -25,18 +25,14 @@
 ///     `origin/main:src/deluge/gui/views/view.cpp`): no example compares its text with main's. The filter-aware naming
 ///     half of the context IS driven, below.
 
+#include "app/hosts.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/words.h"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/cc_names.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/views/instrument_clip_root.h"
+#include "fakes.h"
 #include "io/midi/learned_midi.h"
 #include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
@@ -47,6 +43,13 @@
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
 #include "plugin/types/param.h"
+#include "ports/cc_names.h"
+#include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/menu_view_of.h"
+#include "ports/view.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/set_kind.h"
 #include "project/clip_address.h"
@@ -58,8 +61,10 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
+#include "support/held_gestures.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
+#include "support/spec_root.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/view_leds.h"
@@ -69,6 +74,7 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -78,9 +84,8 @@
 #include "project/param_notices.h"
 #include "ui/controls/knob_math.h"
 
-#include "gui/ui/shell_host/knob_focus.h"
-
 #include "ui/scenes/services/mod_target.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -89,10 +94,6 @@
 #include "ui/shell/scene_stack.h"
 
 #include "effects/plugin.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "hid/encoders.h"
-#include "hid/led/indicator_leds.h"
 #include "instruments/classic/sound_state.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -100,7 +101,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/instrument/kit.h"
@@ -116,6 +116,8 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_screen.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -157,6 +159,7 @@
 #include "support/menu_context.h"
 #include "ui/shell/service.h"
 #include "ui/widgets/core/input.h"
+#include "ui/widgets/core/knob_indicator.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
@@ -302,16 +305,6 @@ void seed_params(ParamManager& pm, int32_t value) {
 	}
 }
 
-/// @brief The host BSP's shadow of the knob indicator columns.
-///
-/// `indicator_leds::clearKnobIndicatorLevels` is the one legacy writer left that the "clears both columns" example
-/// drives, and in the host BSP its sink keeps a shadow of what it was last handed (`record_ring` in
-/// `peripherals/ui_harness.rs`, called from `deluge_control_set_indicator` in `peripherals/control.rs`).
-///
-/// Declared rather than included: `tests/harness/level3/host_script.h` is not on this target's include path, and an
-/// `extern "C"` line is cheaper -- and more explicit about the dependency -- than another include directory.
-extern "C" const uint8_t* host_script_ring_shadow(uint8_t which);
-
 /// @brief One mod button's LED as the app declares it: lit or not, and whether it blinks.
 ///
 /// Two facts, because `LedState` distinguishes three cases and "lit" alone cannot tell a steady LED from a blinking
@@ -349,7 +342,7 @@ std::optional<ModLed> port_mod_led(const deluge::ui::widgets::core::LedFrame& fr
 			return ModLed{true, false};
 		case deluge::ui::widgets::core::LedState::Kind::Blink:
 		case deluge::ui::widgets::core::LedState::Kind::Shared:
-			// `blinkLed`'s default `initialState` is true (`indicator_leds.h`), and
+			// `blinkLed`'s default `initialState` is true (`origin/main:src/deluge/hid/led/indicator_leds.h`), and
 			// `ui/shell/leds.h`'s `led_is_on` reads phase 0 of a blink as lit too, so a freshly
 			// declared blink is lit.
 			return ModLed{true, true};
@@ -362,11 +355,6 @@ std::optional<ModLed> port_mod_led(const deluge::ui::widgets::core::LedFrame& fr
 /// steady. Recorded from `View::setModLedStates` through the host BSP's LED shadow.
 inline constexpr std::array<uint8_t, 8> kRecordedModLeds = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
 
-/// @brief The four segment brightnesses `indicator_leds` last sent for knob @p which, or `nullptr`.
-const uint8_t* indicator_shadow(int32_t which) {
-	return host_script_ring_shadow(static_cast<uint8_t>(which));
-}
-
 /// @brief A `UiContext` for a directly-invoked `handle()` call: no lowering, no held buttons.
 struct DirectCtx {
 	deluge::ui::shell::ButtonSet held{};
@@ -374,7 +362,7 @@ struct DirectCtx {
 	UiContext ctx;
 	/// Both clocks at @p now_ms: the tick's, and the one acceleration is timed on.
 	explicit DirectCtx(uint32_t now_ms = 0)
-	    : ctx{held, pads, false, false, now_ms, deluge_profile(), nullptr, now_ms} {}
+	    : ctx{held, pads, false, false, now_ms, deluge::ui::shell::deluge_profile(), nullptr, now_ms} {}
 };
 
 /// Empty the notice queue, so a case counts only what it raises.
@@ -413,10 +401,8 @@ UiEvent button_event(ButtonId b, bool on) {
 
 /// @brief A scene that counts what it was handed and claims everything, unless told not to.
 ///
-/// `claim` is what makes this rig able to stand in for both sides of legacy's dispatch: a UI that
-/// *overrides* `modEncoderAction`/`modButtonAction` (claim = true) and one that inherits `UI`'s
-/// base implementation and so drops through to `view` (claim = false, the router's `mod_knobs`
-/// step).
+/// `claim` makes it either a scene that takes the mod encoders and buttons itself (claim = true)
+/// or one that leaves them to the router's next step, `mod_knobs` (claim = false).
 class RecordingScene final : public Scene {
 public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
@@ -451,7 +437,7 @@ struct RouteRig {
 	SceneRegistry reg{};
 	SceneStack stack{reg};
 	RecordingService mod_knobs;
-	InputLowering lowering{deluge_profile(), {}};
+	InputLowering lowering{deluge::ui::shell::deluge_profile(), {}};
 	Router router{stack, Services{&mod_knobs}, lowering};
 
 	RouteRig() {
@@ -497,30 +483,35 @@ deluge::ui::scenes::bind::KnobFocus focus_of(Song& song, TimelineCounter* counte
 	}
 	const ActiveModOwner active =
 	    counter != nullptr ? counter->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger()) : ActiveModOwner{};
-	return deluge::gui::shell_host::knob_focus_from(song, active.timeline, active.owner);
+	return deluge::ports::knob_focus_from(song, active.timeline, active.owner);
 }
 
 /// @brief The owner lane of the view's own knob focus: none unless the focus is on the current song.
 std::optional<deluge::bridge::LaneTarget> view_knob_lane() {
-	return deluge::gui::shell_host::knob_owner_lane();
+	return deluge::ports::knob_owner_lane();
 }
 
 /// @brief The knobs' focus on a bare mod controllable, as `View::setActiveModControllableWithoutTimelineCounter`.
 deluge::ui::scenes::bind::KnobFocus focus_without(Song& song, deluge::model::LaneOwner controllable) {
-	return deluge::gui::shell_host::knob_focus_from(song, nullptr, controllable);
+	return deluge::ports::knob_focus_from(song, nullptr, controllable);
 }
 
 struct KnobRig {
-	SceneRegistry reg = scene_registry();
+	spec::WithSpecRoot with_root;
+	SceneRegistry reg = with_root.registry();
 	SceneStack stack{reg};
-	InputLowering lowering{deluge_profile(), {}};
+	InputLowering lowering{deluge::ui::shell::deluge_profile(), {}};
 	ModKnobs knobs{overlay::param_popup_scene(), stack, lowering, kDelugeControls};
 	Song* song = nullptr;
+	/// The app's ports, which an example may point at a fake.
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
+	/// UI facts an example can put in place of the app's.
+	deluge::ui::scenes::bind::test::FakeUiFacts ui;
 
 	/// Point the knobs at @p s's record, over the app's ports.
 	void set_song(Song* s) {
 		song = s;
-		knobs.set_ports(&deluge::gui::shell_host::host_ports());
+		knobs.set_ports(&ports);
 		knobs.set_model(s != nullptr ? &s->project : nullptr);
 	}
 	/// Point the knobs where legacy's view would point them at @p counter.
@@ -556,8 +547,6 @@ public:
 		shown++;
 	}
 	void value_written() override { shown++; }
-	void blink_indicator(int32_t, bool) override { shown++; }
-	void stop_blink_indicator(int32_t) override { shown++; }
 	void indicators_changed() override { shown++; }
 	void mode_changed() override { shown++; }
 	void vu_sidebar_changed() override { shown++; }
@@ -565,7 +554,6 @@ public:
 	void popup_text(std::string_view) override { shown++; }
 	void notice_text(std::string_view) override { shown++; }
 	void notification(std::string_view, std::string_view) override { shown++; }
-	void setting_indicator(int32_t, int32_t) override { shown++; }
 	void popup(deluge::ui::l10n::TextId) override { shown++; }
 	void cancel_popup() override { shown++; }
 };
@@ -689,8 +677,8 @@ void report_indicators(const std::vector<std::string>& found) {
 
 /// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
 struct ShellShift {
-	explicit ShellShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
-	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	explicit ShellShift(bool on) { deluge::app::ui_host().shell().lowering().toggle_shift(on, 0); }
+	~ShellShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	ShellShift(const ShellShift&) = delete;
 	ShellShift& operator=(const ShellShift&) = delete;
 };
@@ -755,7 +743,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const std::vector<int32_t> before = param_snapshot(clip->paramManager);
 		expect(before.empty()).to_be_false();
 
-		// A routed gold-knob turn on the LOWER knob, which is mod encoder 0 (`hid/encoders.h`'s `mod0`/`mod1`).
+		// A routed gold-knob turn on the LOWER knob, which is mod encoder 0 (`origin/main:src/deluge/hid/encoders.h`'s `mod0`/`mod1`).
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(clip, false);
@@ -825,29 +813,26 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			rig.knobs.mod_button_action(kDelayMode, true);
 			rig.knobs.mod_button_action(kDelayMode, false);
 		};
-		const auto lowered = [](EncoderRole role, int8_t delta) {
-			UiEvent turn = gold_turn(role, delta);
-			turn.lowered = true;
-			return turn;
-		};
 		const auto all_at = [](InstrumentClip* clip, int32_t value) {
 			const std::vector<int32_t> now = param_snapshot(clip->paramManager);
 			return std::ranges::all_of(now, [&](int32_t v) { return v == value; });
 		};
 
-		it("stops a turn across it on it, and lets the next turn leave it", _ {
+		it("stops a turn across it on it, and a mod button lets the knob leave it at once", _ {
 			deluge::ui::scenes::spec::PopupCapture popups;
 			spec::SongFixture f = spec::make_synth_song();
 			KnobRig rig;
 			centred_rig(rig, f);
-			DirectCtx c{1000};
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), c.ctx);
+			DirectCtx away{1000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, -1), away.ctx);
 			expect(all_at(f.clip, 0)).to_equal(false);
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 3), c.ctx);
+			DirectCtx across{2000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 3), across.ctx);
 			expect(all_at(f.clip, 0)).to_equal(true);
 			rig.knobs.mod_button_action(kDelayMode, true); // lets the knobs go from the centre
 			rig.knobs.mod_button_action(kDelayMode, false);
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 3), c.ctx);
+			DirectCtx leaves{3000};
+			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), leaves.ctx);
 			expect(all_at(f.clip, 0)).to_equal(false);
 			spec::make_current(nullptr);
 		});
@@ -871,80 +856,32 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			spec::make_current(nullptr);
 		});
 
-		it("leaves a lowered turn's hold to the board: a raw turn after it spends nothing", _ {
+		it("lets the knob go when the root view moves the knobs' region or points them anew", _ {
 			deluge::ui::scenes::spec::PopupCapture popups;
 			spec::SongFixture f = spec::make_synth_song();
 			KnobRig rig;
 			centred_rig(rig, f);
-			DirectCtx away{1000};
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
-			DirectCtx back{2000};
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
-			expect(all_at(f.clip, 0)).to_equal(true);
-			deluge::hid::encoders::modEncoderAt(0).clearCenterHold(); // the board's hold, spent where it was made
-			DirectCtx raw{3000};
-			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), raw.ctx);
-			expect(all_at(f.clip, 0)).to_equal(false);
-			spec::make_current(nullptr);
-		});
-
-		it("holds the board's encoder too, and a mod button lets both go", _ {
-			deluge::ui::scenes::spec::PopupCapture popups;
-			spec::SongFixture f = spec::make_synth_song();
-			KnobRig rig;
-			centred_rig(rig, f);
-			deluge::hid::encoders::ContinuousEncoder& lower = deluge::hid::encoders::modEncoderAt(0);
-			const auto board_turn = [&](double time) {
-				lower.applyEdges(1, time);
-				int32_t sum = 0;
-				lower.actionTurns([&](int8_t offset) { sum += offset; });
-				return sum;
+			uint32_t now = 1000;
+			// Onto the middle, then one edge after `let_go`: the knob leaves the middle only if nothing holds it.
+			const auto leaves_after = [&](auto let_go) {
+				DirectCtx away{now};
+				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), away.ctx);
+				DirectCtx back{now + 1000};
+				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, -1), back.ctx);
+				let_go();
+				DirectCtx next{now + 2000};
+				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), next.ctx);
+				const bool left = !all_at(f.clip, 0);
+				DirectCtx home{now + 3000};
+				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, -1), home.ctx);
+				rig.knobs.mod_button_action(kDelayMode, true); // the hold `home` left, let go for the next round
+				rig.knobs.mod_button_action(kDelayMode, false);
+				now += 4000;
+				return left;
 			};
-			DirectCtx away{1000};
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
-			DirectCtx back{2000};
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
-			expect(board_turn(3.0)).to_equal(0);
-			expect(board_turn(4.0)).to_equal(1);
-
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
-			(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
-			rig.knobs.mod_button_action(kDelayMode, true);
-			rig.knobs.mod_button_action(kDelayMode, false);
-			expect(board_turn(5.0)).to_equal(1);
-			DirectCtx raw{6000};
-			(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), raw.ctx);
-			expect(all_at(f.clip, 0)).to_equal(false);
-			spec::make_current(nullptr);
-		});
-
-		it("lets the board's encoders go when the root view points the knobs elsewhere or moves their region", _ {
-			deluge::ui::scenes::spec::PopupCapture popups;
-			spec::SongFixture f = spec::make_synth_song();
-			KnobRig rig;
-			centred_rig(rig, f);
-			deluge::hid::encoders::ContinuousEncoder& lower = deluge::hid::encoders::modEncoderAt(0);
-			const auto board_turn = [&](double time) {
-				lower.applyEdges(1, time);
-				int32_t sum = 0;
-				lower.actionTurns([&](int8_t offset) { sum += offset; });
-				return sum;
-			};
-			const auto centre = [&] {
-				DirectCtx away{1000};
-				(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, 1), away.ctx);
-				DirectCtx back{2000};
-				(void)rig.knobs.handle(lowered(EncoderRole::GoldLower, -1), back.ctx);
-			};
-			centre();
-			deluge::gui::shell_host::set_mod_region(0, 0);
-			expect(board_turn(3.0)).to_equal(1);
-			centre();
-			deluge::gui::shell_host::focus_knobs_on(f.clip, false);
-			expect(board_turn(4.0)).to_equal(1);
-			centre();
-			deluge::gui::shell_host::focus_knobs_on(deluge::model::LaneOwner{});
-			expect(board_turn(5.0)).to_equal(1);
+			expect(leaves_after([&] { rig.knobs.set_mod_region(0, 0); })).to_equal(true);
+			expect(leaves_after([&] { rig.set_target_with_timeline(f.clip, false); })).to_equal(true);
+			expect(leaves_after([] {})).to_equal(false);
 			spec::make_current(nullptr);
 		});
 	});
@@ -1048,18 +985,21 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
 		expect(std::holds_alternative<bind::ChainFocus>(rig.knobs.focus().owner)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
-		(void)deluge::gui::shell_host::host_ports().controls_sink->stutter(rig.knobs.focus(), true);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		// The chain's own rule, asked of its buttons: the stutter's mode, which `View` refuses the mod buttons in, is
+		// left out of the gate here.
+		rig.ports.ui = &rig.ui;
+		deluge::ui::scenes::spec::stage({});
+		(void)deluge::ports::host_ports().controls_sink->stutter(rig.knobs.focus(), true);
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		// main's `GlobalEffectableForClip::modButtonAction`: the reverb button leaves the stutter playing.
 		rig.knobs.mod_button_action(4, true);
 		rig.knobs.mod_button_action(4, false);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		// main's `GlobalEffectable::modButtonAction`: any other button ends it.
 		rig.knobs.mod_button_action(3, true);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 		rig.knobs.mod_button_action(3, false);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1123,6 +1063,98 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(recorded->compressor.release.raw()).to_equal(167772160);
 		}
 		deluge::test::make_current(nullptr);
+	});
+
+	// `SessionView::potentiallyUpdateCompressorLEDs`, which the song view, the arrangement and the performance view run
+	// each graphics routine: every fifth, the song compressor's gain reduction on the upper knob's indicator
+	// (`indicator_leds::setMeterLevel(1, gr)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)), while the knobs are
+	// on the compressor mode and it is being edited.
+	context("the song compressor's meter", _ {
+		/// The song's knobs on the compressor mode, the compressor's view open, over a controls fact that meters
+		/// @p level.
+		struct MeterRig {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture song = spec::make_synth_song();
+			bind::test::FakeControlFacts meter;
+			KnobRig rig;
+			uint32_t now = 1000;
+
+			explicit MeterRig(uint8_t level) {
+				deluge::test::make_current(song.song);
+				song.song->persistentView.affectEntire = true;
+				(void)deluge::edits::modKnobModeFor(deluge::project::SongAddress{}, 4);
+				rig.set_song(song.song);
+				rig.set_target_with_timeline(song.song, false);
+				rig.knobs.set_mod_region();
+				meter.gain_reduction = level;
+				rig.ports.controls = &meter;
+				// A scene on the stack: with none, as with no root UI, the knobs declare no indicator.
+				(void)rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind});
+				rig.knobs.set_comp({.editing = true});
+				rig.knobs.tick(now, 0);
+			}
+			~MeterRig() { deluge::test::make_current(nullptr); }
+			MeterRig(const MeterRig&) = delete;
+			MeterRig& operator=(const MeterRig&) = delete;
+
+			/// @brief Graphics routines for @p ms, ticked one at a time.
+			void run(uint32_t ms) {
+				for (uint32_t t = 0; t < ms; t += deluge::ui::shell::kGraphicsRoutineMs) {
+					now += deluge::ui::shell::kGraphicsRoutineMs;
+					rig.knobs.tick(now, deluge::ui::shell::kGraphicsRoutineMs);
+				}
+			}
+			/// @brief The upper indicator's four segments as the knobs declare them now; none if undeclared.
+			[[nodiscard]] std::optional<std::array<uint8_t, 4>> upper() {
+				deluge::ui::widgets::core::LedFrame frame;
+				rig.knobs.leds(frame);
+				const deluge::ui::widgets::core::KnobIndicator* port =
+				    frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper);
+				if (port == nullptr) {
+					return std::nullopt;
+				}
+				return std::array<uint8_t, 4>{port->levels[0], port->levels[1], port->levels[2], port->levels[3]};
+			}
+		};
+		const auto meter_of = [](uint8_t level) {
+			const deluge::ui::widgets::core::KnobIndicator shown =
+			    deluge::ui::widgets::core::knob_indicator_levels(level, false);
+			return std::optional{std::array<uint8_t, 4>{shown.levels[0], shown.levels[1], shown.levels[2],
+			                                            shown.levels[3]}};
+		};
+
+		it("shows the gain reduction on the upper indicator while the compressor is edited", _ {
+			MeterRig m{77};
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			expect(m.upper()).to_equal(meter_of(77));
+		});
+
+		it("asks the shell for the next reading, so the meter moves while nothing else does", _ {
+			MeterRig m{77};
+			expect(m.rig.knobs.next_timer().has_value()).to_be_true();
+		});
+
+		it("shows the knob's own level again once the compressor's view closes", _ {
+			MeterRig m{77};
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			m.rig.knobs.set_comp({});
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			expect(m.upper()).not_().to_equal(meter_of(77));
+		});
+
+		// `indicator_leds::setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`) on the metered
+		// knob sets `METER_INDICATOR_BLINK` for 500 ms, and `setMeterLevel` writes nothing while it runs.
+		it("holds a turned upper knob's own level over the meter for half a second", _ {
+			MeterRig m{77};
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			DirectCtx c{m.now};
+			(void)m.rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 1), c.ctx);
+			m.run(450);
+			const std::optional<std::array<uint8_t, 4>> held = m.upper();
+			m.run(150);
+			expect(held).not_().to_equal(meter_of(77));
+			expect(m.upper()).to_equal(meter_of(77));
+		});
 	});
 
 	it("does nothing on a CV track, whose knobs have no modes, as the recorded view does", _ {
@@ -1286,21 +1318,21 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		};
 
 		// Over a timeline view, the root view's pads under a menu are legacy's to draw: they are told too.
-		rig.knobs.set_view_state({.root_is_timeline_view = true});
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		rig.with_root.set(rig.stack, {.timeline = true});
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(turn_until_no_tails()).to_equal(1);
 		expect(tails()).to_be_false();
-		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy).has(deluge::base::notify::Dirty::GridMain))
+		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports).has(deluge::base::notify::Dirty::GridMain))
 		    .to_be_true();
 
 		// Over any other root, only the shell's pads repaint.
 		set_value(deluge::modulation::params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::min());
 		expect(tails()).to_be_true();
-		rig.knobs.set_view_state({.root_is_timeline_view = false});
-		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
+		rig.with_root.set(rig.stack, {.timeline = false});
+		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 		expect(turn_until_no_tails()).to_equal(1);
 		expect(tails()).to_be_false();
-		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy).has(deluge::base::notify::Dirty::GridMain))
+		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports).has(deluge::base::notify::Dirty::GridMain))
 		    .to_be_false();
 		deluge::test::make_current(nullptr);
 	});
@@ -1340,7 +1372,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		f.clip->activeIfNoSolo = true;
 		other->activeIfNoSolo = false;
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth->id()};
-		const auto& facts = *deluge::gui::shell_host::host_ports().controls;
+		const auto& facts = *deluge::ports::host_ports().controls;
 		expect(facts.allows_note_tails(slot, deluge::project::ClipAddress{f.clip->id()})).to_be_true();
 		expect(facts.allows_note_tails(slot, deluge::project::ClipAddress{other->id()})).to_be_false();
 		expect(facts.allows_note_tails(slot, std::nullopt)).to_be_true();
@@ -1350,7 +1382,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("leaves a MIDI CC select running when a mod button is pressed, and ends it on the release", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView()); // the select starts only from a clip minder
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the select starts only from a clip minder
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		KnobRig rig;
@@ -1362,27 +1394,27 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.button = ButtonId::ModEnc0;
 		push.on = true;
 		(void)rig.knobs.handle(push, c.ctx);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(rig.knobs.gestures().bits()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SelectingMidiCc}.bits());
 		drain_notices();
 		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::PERSISTENT)).to_have_value("the CC's name, up while the push is held");
 		popups.clear();
 
 		rig.knobs.mod_button_action(3, true);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(rig.knobs.gestures().bits()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SelectingMidiCc}.bits());
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
 		expect(rig.knobs.mode()).to_equal(0);
 
 		rig.knobs.mod_button_action(3, false);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
+		expect(rig.knobs.gestures().none()).to_be_true();
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
 	it("takes the CC's name down when the knob's push is released", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		KnobRig rig;
@@ -1400,7 +1432,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.on = false;
 		(void)rig.knobs.handle(push, c.ctx);
 		drain_notices();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
+		expect(rig.knobs.gestures().none()).to_be_true();
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
 
 		// A release with no select running takes nothing down.
@@ -1408,14 +1440,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		(void)rig.knobs.handle(push, c.ctx);
 		drain_notices();
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
 	it("selects the CC its track's record names for the knob and mode, and ends on a release", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
@@ -1431,27 +1463,25 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			}
 		}
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
-		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		auto& sink = *deluge::ports::host_ports().controls_sink;
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
-		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::SelectingMidiCc); // as the knobs report the select
+		expect(deluge::ports::midi_cc_knob()).to_equal(1);
 		// A select already running takes no second press.
 		expect(sink.midi_cc_select(focus, 0, true)).not_().to_have_value();
-		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
+		expect(deluge::ports::midi_cc_knob()).to_equal(1);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
-		// A release with no select running leaves a menu's mode alone.
-		currentUIMode = UI_MODE_HORIZONTAL_SCROLL;
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::SelectingMidiCc); // the knobs end it on the release
+		// A release with no select running takes nothing.
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_HORIZONTAL_SCROLL);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
 	it("names the CC a knob sends and whether its lane is automated, for a CC, bend, aftertouch and the Y axis", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		using Cc = deluge::project::ModKnobCc;
 		struct Lane {
 			uint8_t mode;
@@ -1464,7 +1494,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		    {1, 0, {.kind = Cc::Kind::AFTERTOUCH}},
 		    {1, 1, {.kind = Cc::Kind::NUMBER, .number = Cc::kYAxisNumber}},
 		};
-		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		auto& sink = *deluge::ports::host_ports().controls_sink;
 		// One song per lane, with only that lane automated: a lane read in place of another reads no automation.
 		for (size_t automated = 0; automated < std::size(lanes); automated++) {
 			spec::SongFixture f = spec::make_midi_song();
@@ -1491,7 +1521,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*instrument->id()}, lane.mode);
 				const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 				etl::string<30> name;
-				deluge::gui::shell_host::append_cc_name(name, MIDIInstrument::engineCcOf(lane.cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(lane.cc)));
+				deluge::ports::append_cc_name(name, MIDIInstrument::engineCcOf(lane.cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(lane.cc)));
 				std::string expected = name.c_str();
 				if (pressed == automated) {
 					expected += "\n(automated)";
@@ -1505,14 +1535,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				expect(sink.midi_cc_select(focus, lane.knob, false)).not_().to_have_value();
 			}
 		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
 	it("names a CC whose lane is not made, and a knob that sends nothing, unautomated, and makes no lane", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		using Cc = deluge::project::ModKnobCc;
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
@@ -1527,11 +1557,11 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (ccs != nullptr) {
 			expect(ccs->params.getParamFromCC(75)).to_be_null("CC 75's param");
 		}
-		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		auto& sink = *deluge::ports::host_ports().controls_sink;
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		for (const auto& [knob, cc] : {std::pair{0, Cc{.kind = Cc::Kind::NUMBER, .number = 75}}, std::pair{1, Cc{}}}) {
 			etl::string<30> name;
-			deluge::gui::shell_host::append_cc_name(name, MIDIInstrument::engineCcOf(cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(cc)));
+			deluge::ports::append_cc_name(name, MIDIInstrument::engineCcOf(cc), instrument->getNameFromCC(MIDIInstrument::engineCcOf(cc)));
 			const deluge::ui::controls::MidiCcChoice chosen =
 			    sink.midi_cc_select(focus, knob, true).value_or(deluge::ui::controls::MidiCcChoice{.name = "(none)"});
 			expect(chosen.name).to_equal(std::string{name.c_str()});
@@ -1546,8 +1576,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::bind::KnobFocus elsewhere = focus;
 		std::get<deluge::ui::scenes::bind::MidiFocus>(elsewhere.owner).clip = deluge::project::ClipAddress{f.clip->id() + 1000};
 		expect(sink.midi_cc_select(elsewhere, 0, true)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
-		currentUIMode = UI_MODE_NONE;
+		expect(deluge::ports::view::none_held()).to_be_true();
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1555,7 +1585,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// `View::modEncoderButtonAction` refuses a LEARN-held press only (#5290): a release ends what its press began
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		{
@@ -1565,18 +1595,18 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			rig.set_target_with_timeline(f.clip, false);
 			CountingPresentation out;
 			rig.knobs.push(1, true, {}, out);
-			expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+			expect(rig.knobs.gestures().bits()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SelectingMidiCc}.bits());
 			rig.knobs.push(1, false, {.learn = true}, out);
-			expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
+			expect(rig.knobs.gestures().none()).to_be_true();
 		}
 		// A held horizontal encoder over the choice: the release ends the choice and keeps the encoder's mode
-		auto& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		auto& sink = *deluge::ports::host_ports().controls_sink;
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
-		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::XEncoderHeld);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		currentUIMode = UI_MODE_NONE;
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::XEncoderHeld)).to_be_true();
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1688,7 +1718,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
-		changeRootUI(&instrumentClipView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const int32_t before = rate();
 		DirectCtx c{1000};
@@ -1700,7 +1730,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(turned).not_().to_equal(before);
 		expect(std::tuple{undid, undone, redid, rate()}).to_equal(std::tuple{true, before, true, turned});
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1761,7 +1791,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			    .to_equal(before);
 		}
 		f.song->setCurrentClip(nullptr);
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1860,7 +1890,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
 		expect(f.song->project.resolve_param(pan, deluge::edits::recorder())->nodes().empty()).to_be_false();
 
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		UiEvent push{};
 		push.kind = UiEvent::Kind::EncoderButton;
@@ -1870,7 +1900,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			deluge::ui::shell::ButtonSet held{};
 			deluge::ui::widgets::core::PadMask pads{};
 			UiContext ctx;
-			ShiftCtx() : ctx{held, pads, true, false, 0, deluge_profile()} {}
+			ShiftCtx() : ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		(void)rig.knobs.handle(push, shifted.ctx);
 		expect(f.song->project.resolve_param(pan, deluge::edits::recorder())->nodes().empty()).to_be_true();
@@ -1882,7 +1912,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(f.song->project.resolve_param(pan, deluge::edits::recorder())->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1902,7 +1932,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			deluge::ui::shell::ButtonSet held{};
 			deluge::ui::widgets::core::PadMask pads{};
 			UiContext ctx;
-			ShiftCtx() : ctx{held, pads, true, false, 2000, deluge_profile()} {}
+			ShiftCtx() : ctx{held, pads, true, false, 2000, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		UiEvent push{};
 		push.kind = UiEvent::Kind::EncoderButton;
@@ -2002,14 +2032,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		InstrumentClip* clip = f.clip;
 
-		deluge::gui::shell_host::focus_knobs_on(clip, false);
+		deluge::ports::focus_knobs_on(clip, false);
 
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(clip, false);
 
 		// The owner legacy's view names, as addresses: the synth, on its clip.
-		expect(rig.knobs.focus().owner).to_equal(deluge::gui::shell_host::knob_focus().owner);
+		expect(rig.knobs.focus().owner).to_equal(deluge::ports::knob_focus().owner);
 		const auto* sound = std::get_if<deluge::ui::scenes::bind::SoundFocus>(&rig.knobs.focus().owner);
 		expect(sound).not_().to_be_null();
 		if (sound != nullptr) {
@@ -2021,7 +2051,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 
 		// The view's own knob mode agrees too.
-		expect(rig.knobs.mode()).to_equal(deluge::gui::shell_host::knob_mode());
+		expect(rig.knobs.mode()).to_equal(deluge::ports::knob_mode());
 		expect(rig.knobs.mode()).to_equal(1); // the synth fixture's default: the filter page
 	});
 
@@ -2034,14 +2064,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::model::LaneOwner controllable = deluge::model::owner_of(*f.instrument);
 		ParamManager* params = &f.clip->paramManager;
 
-		deluge::gui::shell_host::focus_knobs_on(controllable);
+		deluge::ports::focus_knobs_on(controllable);
 
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_without_timeline(controllable);
 
-		expect(deluge::gui::shell_host::knobs_clip_id().has_value()).to_be_false(); // a bare controllable has no timeline counter
-		expect(rig.knobs.focus().owner).to_equal(deluge::gui::shell_host::knob_focus().owner);
+		expect(deluge::ports::knobs_clip_id().has_value()).to_be_false(); // a bare controllable has no timeline counter
+		expect(rig.knobs.focus().owner).to_equal(deluge::ports::knob_focus().owner);
 		const auto* sound = std::get_if<deluge::ui::scenes::bind::SoundFocus>(&rig.knobs.focus().owner);
 		expect(sound).not_().to_be_null();
 		if (sound != nullptr) {
@@ -2053,58 +2083,22 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		spec::SongFixture f = spec::make_synth_song();
-		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
-		deluge::gui::shell_host::set_mod_region(1234, 56);
+		deluge::ports::focus_knobs_on(f.clip, false);
+		deluge::ports::set_mod_region(1234, 56);
 
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
 		rig.knobs.set_mod_region(1234, 56);
 
-		expect(rig.knobs.focus().region.pos).to_equal(deluge::gui::shell_host::mod_pos());
-		expect(rig.knobs.focus().region.length).to_equal(deluge::gui::shell_host::mod_length());
+		expect(rig.knobs.focus().region.pos).to_equal(deluge::ports::mod_pos());
+		expect(rig.knobs.focus().region.length).to_equal(deluge::ports::mod_length());
 
 		// And the defaulted call is legacy's defaulted call (`origin/main:src/deluge/gui/views/view.h`).
-		deluge::gui::shell_host::set_mod_region();
+		deluge::ports::set_mod_region();
 		rig.knobs.set_mod_region();
-		expect(rig.knobs.focus().region.pos).to_equal(deluge::gui::shell_host::mod_pos());
-		expect(rig.knobs.focus().region.length).to_equal(deluge::gui::shell_host::mod_length());
-	});
-
-	it("applies a lowered turn as it is, however fast the turns come", _ {
-		// A host's lowered turn (`Shell::route_lowered_turn`) is accelerated already: a fast run of them moves the
-		// model exactly as a slow run of plain turns at the multiplier's 1.0 floor does.
-		deluge::ui::scenes::spec::PopupCapture popups;
-
-		spec::SongFixture f = spec::make_synth_song();
-		InstrumentClip* slow_clip = f.clip;
-		InstrumentClip* lowered_clip = add_synth_clip(f.song, "1");
-		seed_params(slow_clip->paramManager, 0);
-		seed_params(lowered_clip->paramManager, 0);
-		{
-			KnobRig rig;
-			rig.set_song(f.song);
-			rig.set_target_with_timeline(slow_clip, false);
-			rig.knobs.set_mod_region();
-			for (uint32_t i = 0; i < 4; i++) {
-				DirectCtx c{1000 + i * 1000};
-				(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 1), c.ctx);
-			}
-		}
-		{
-			KnobRig rig;
-			rig.set_song(f.song);
-			rig.set_target_with_timeline(lowered_clip, false);
-			rig.knobs.set_mod_region();
-			for (uint32_t i = 0; i < 4; i++) {
-				DirectCtx c{1000 + i * 10};
-				UiEvent turn = gold_turn(EncoderRole::GoldLower, 1);
-				turn.lowered = true;
-				(void)rig.knobs.handle(turn, c.ctx);
-			}
-		}
-		expect(differences(param_snapshot(slow_clip->paramManager), param_snapshot(lowered_clip->paramManager)))
-		    .to_equal(0);
+		expect(rig.knobs.focus().region.pos).to_equal(deluge::ports::mod_pos());
+		expect(rig.knobs.focus().region.length).to_equal(deluge::ports::mod_length());
 	});
 
 	it("times the acceleration on its own clock, not the tick's", _ {
@@ -2138,7 +2132,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("accelerates a repeated turn through InputLowering::calc_next_knob_speed", _ {
 		// `calc_next_knob_speed` itself is pinned by
 		// `tests/unit/ui/shell/input_lowering_spec.cpp` against the legacy arithmetic; what is checked
-		// here is that `ModKnobs` is the consumer legacy's `interpretEncoders` (`hid/encoder_input.cpp`) is -- i.e.
+		// here is that `ModKnobs` is the consumer legacy's `interpretEncoders`
+		// (`origin/main:src/deluge/hid/encoder_input.cpp`) is -- i.e.
 		// that a fast repeat moves the model further than a slow one does.
 		deluge::ui::scenes::spec::PopupCapture popups;
 
@@ -2419,7 +2414,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		// 4. A clip counter and NO controllable: legacy's stack dropped into that shape, and its focus is none.
 		const deluge::ui::scenes::bind::KnobFocus no_controllable =
-		    deluge::gui::shell_host::knob_focus_from(*f.song, f.clip, deluge::model::LaneOwner{});
+		    deluge::ports::knob_focus_from(*f.song, f.clip, deluge::model::LaneOwner{});
 		expect(deluge::ui::scenes::services::is_clip_context(no_controllable)).to_equal(false);
 
 		// 5. The SONG as the counter, with a controllable: set, but not a clip. `affectEntire` is
@@ -2438,7 +2433,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_target_with_timeline(cv.clip, false);
 		expect(std::holds_alternative<deluge::ui::scenes::bind::NoControlsFocus>(rig.knobs.focus().owner)).to_be_true();
 		expect(deluge::ui::scenes::services::is_clip_context(rig.knobs.focus())).to_equal(true);
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		deluge::test::make_current(nullptr);
 	});
 
@@ -2502,9 +2497,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		it("has no mode in the view", _ {
 			CvRig r;
-			deluge::gui::shell_host::focus_knobs_on(r.f.clip, false);
-			expect(deluge::gui::shell_host::knob_mode()).to_equal(-1);
-			deluge::gui::shell_host::release_knobs();
+			deluge::ports::focus_knobs_on(r.f.clip, false);
+			expect(deluge::ports::knob_mode()).to_equal(-1);
+			deluge::ports::release_knobs();
 		});
 
 		it("toggles no VU meter and shows nothing on mod button 0", _ {
@@ -2555,13 +2550,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 	it("takes a gold turn, a mod button and a gold push only after the scene declines them", _ {
 		// All three of `View`'s base-class-fallback hooks, against the real service event set.
-		// Legacy dispatches every one of them through `getCurrentUI()` and reaches `view` only
-		// through `UI`'s own forwarding bodies: `modEncoderAction` (`interpretEncoders` in `hid/encoder_input.cpp`,
-		// then `UI::modEncoderAction` in `gui/ui/ui.cpp`), `modButtonAction` (`Buttons::buttonAction`,
-		// then `UI::modButtonAction`) and `modEncoderButtonAction` (`Buttons::buttonAction`, then
-		// `UI::modEncoderButtonAction`). The scene gets each first and the service only after it
-		// declines; `tests/unit/ui/shell/router_spec.cpp` holds the ordering proof
-		// with a shared call log; this example pins WHICH events reach the service at all.
+		// Legacy dispatches every one of them through `getCurrentUI()` (`origin/main:src/deluge/gui/ui/ui.h`) and
+		// reaches `view` only through `UI`'s own forwarding bodies: `modEncoderAction` (`interpretEncoders` in
+		// `origin/main:src/deluge/hid/encoder_input.cpp`,
+		// then `UI::modEncoderAction` in `origin/main:src/deluge/gui/ui/ui.cpp`), `modButtonAction` (`Buttons::buttonAction`,
+		// then `UI::modButtonAction`) and `modEncoderButtonAction`
+		// (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`), then `UI::modEncoderButtonAction`). The
+		// scene gets each first and the service only after it declines; `tests/unit/ui/shell/router_spec.cpp` holds the
+		// ordering proof with a shared call log; this example pins WHICH events reach the service at all.
 		//
 		// The pushes are built as `UiEvent::Kind::EncoderButton`, which is what `InputLowering`
 		// actually emits for `ButtonId::ModEnc0`/`ModEnc1` (`InputLowering::on_button`). Plain
@@ -2611,9 +2607,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("claims exactly the events it is the View fallback for, and nothing else", _ {
 		// Defence in depth behind the routing example above: what `ModKnobs::handle` reports
 		// `handled` for, called directly. Legacy consumes all three unconditionally -- the mod
-		// button and the push both end in `Buttons::buttonAction`'s `dealtWith`
-		// (`Buttons::buttonAction`) and the turn is the last thing `interpretEncoders` does
-		// with it -- so `handled` is true even on the arms that do nothing.
+		// button and the push both end in `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s
+		// `dealtWith` (`Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)) and the turn is the last thing
+		// `interpretEncoders` does with it -- so `handled` is true even on the arms that do nothing.
 		spec::SongFixture f = spec::make_synth_song();
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -2706,9 +2702,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
-		// The stack must be non-empty for `declare_indicators` (legacy's `if (!getRootUI()) return`);
-		// the LED half below does not depend on it, but leaving it empty would silently skip the
-		// indicator declarations the next example checks.
+		// The stack must be non-empty for `declare_indicators` (legacy's
+		// `if (!getRootUI()) return` (`origin/main:src/deluge/gui/ui/ui.h`)); the LED half below does not depend on it,
+		// but leaving it empty would silently skip the indicator declarations the next example checks.
 		expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 
 		for (int32_t mode = 0; mode < 8; mode++) {
@@ -2771,7 +2767,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::test::make_current(f.song);
 		FakeViewLeds leds;
-		deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+		deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 		ports.view_leds = &leds;
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -2907,13 +2903,35 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::test::make_current(nullptr);
 	});
 
+	it("takes a mod button only in a mode the UI offers them in, or over the performance view in any", _ {
+		// `View::modButtonAction`'s `isUIModeWithinRange(modButtonUIModes) || (rootUI == &performanceView)`.
+		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(f.song);
+		KnobRig rig;
+		rig.set_song(f.song);
+		rig.set_target_with_timeline(f.clip, false);
+		rig.ports.ui = &rig.ui;
+		rig.knobs.mod_button_action(2, true);
+		rig.knobs.mod_button_action(2, false);
+		expect(rig.knobs.mode()).to_equal(2);
+
+		rig.ui.mod_buttons = false;
+		rig.knobs.mod_button_action(5, true);
+		rig.knobs.mod_button_action(5, false);
+		expect(rig.knobs.mode()).to_equal(2);
+
+		rig.with_root.set(rig.stack, {.performance = true});
+		rig.knobs.mod_button_action(5, true);
+		rig.knobs.mod_button_action(5, false);
+		expect(rig.knobs.mode()).to_equal(5);
+		deluge::test::make_current(nullptr);
+	});
+
 	it("turns every mod LED off in the automation editor, and declares no indicator there", _ {
 		// `View::setModLedStates` (`origin/main:src/deluge/gui/views/view.cpp`) and `View::modButtonAction`
 		// (`origin/main:src/deluge/gui/views/view.cpp`). Legacy's condition is
-		// `(getRootUI() == &automationView) && automation_in_automation_editor()`, which no spec process can produce
-		// -- there is no root UI here at all -- so this arm is driven through the injected `ViewState` the port carries
-		// in its place, and it is the ONE row of the table whose legacy side is asserted from the source rather than
-		// from a live comparison. Named here rather than left implicit.
+		// `(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) && automation_in_automation_editor()`; here a spec root says it is that
+		// view with its editor up, as the automation scene says it of itself.
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		spec::SongFixture f = spec::make_synth_song();
@@ -2933,16 +2951,16 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).not_().to_be_null();
 		}
 
-		ModKnobs::ViewState state;
-		state.in_automation_editor = true;
-		rig.knobs.set_view_state(state);
+		RootFacts state{.automation_editor = true};
+		rig.with_root.set(rig.stack, state);
 		{
 			deluge::ui::widgets::core::LedFrame frame;
 			rig.knobs.leds(frame);
 			for (int32_t i = 0; i < 8; i++) {
 				expect(port_mod_led(frame, i).value()).to_equal(ModLed{false, false});
 			}
-			// `View::setKnobIndicatorLevels`'s early return (main's `origin/main:src/deluge/gui/views/view.cpp`): legacy leaves both columns exactly as
+			// `View::setKnobIndicatorLevels`'s early return (main's `origin/main:src/deluge/gui/views/view.cpp`):
+			// legacy leaves both columns exactly as
 			// they were, which here is "declares nothing".
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).to_be_null();
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper)).to_be_null();
@@ -2954,7 +2972,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.mode()).to_equal(3);
 		// ...except mod button 0 on arranger automation view (`View::modButtonAction`).
 		state.automation_on_arranger = true;
-		rig.knobs.set_view_state(state);
+		rig.with_root.set(rig.stack, state);
 		rig.knobs.mod_button_action(0, true);
 		expect(rig.knobs.mode()).to_equal(0);
 		deluge::test::make_current(nullptr);
@@ -2964,7 +2982,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// The indicator half, by identity: all four segment brightnesses of both columns, compared
 		// against what `View::setKnobIndicatorLevel` was recorded handing `deluge_control_set_indicator`. That covers
 		// the whole chain -- the param read, the clamp, the `kKnobPosOffset` shift, the patch-cable fold, and
-		// `indicator_leds`' own brightness arithmetic, which the port re-implements as `ui::knob_indicator_levels`.
+		// `indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)' own brightness arithmetic, which the
+		// port re-implements as `ui::knob_indicator_levels`.
 		//
 		// Driven across all eight mod-knob modes because the mode is what decides WHICH param each
 		// gold knob addresses, and across a turn on each knob so the levels are not all the fixture
@@ -3084,32 +3103,27 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	});
 
 	it("clears both indicator columns when the knobs point at nothing, as clearKnobIndicatorLevels does", _ {
-		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`). `indicator_leds::clearKnobIndicatorLevels`
-		// (`hid/led/indicator_leds.cpp`) is `setKnobIndicatorLevel(i, 0)` for both, so the
-		// legacy side is driven through exactly that and read back from the same shadow.
+		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`) ends in
+		// `indicator_leds::clearKnobIndicatorLevels` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): both columns dark.
 		KnobRig rig;
 		expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 		expect(std::holds_alternative<std::monostate>(rig.knobs.focus().owner)).to_be_true();
 
-		indicator_leds::clearKnobIndicatorLevels();
-
 		deluge::ui::widgets::core::LedFrame frame;
 		rig.knobs.leds(frame);
 		for (int32_t k = 0; k < 2; k++) {
-			const uint8_t* legacy = indicator_shadow(k);
-			const deluge::ui::widgets::core::KnobIndicator* port = frame.indicator_or_null(static_cast<deluge::ui::widgets::core::IndicatorId>(k));
-			expect(legacy).not_().to_be_null("the column's shadow");
+			const deluge::ui::widgets::core::KnobIndicator* port =
+			    frame.indicator_or_null(static_cast<deluge::ui::widgets::core::IndicatorId>(k));
 			expect(port).not_().to_be_null("the column's indicator");
-			if (legacy != nullptr && port != nullptr) {
-				for (int32_t seg = 0; seg < 4; seg++) {
-					expect(static_cast<int32_t>(port->levels[seg])).to_equal(static_cast<int32_t>(legacy[seg]));
-				}
+			if (port != nullptr) {
+				expect(std::to_array(port->levels)).to_equal(std::array<uint8_t, 4>{});
 			}
 		}
 	});
 
 	it("declares no indicator at all with an empty scene stack, as legacy declares none with no root UI", _ {
-		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`). The mod LEDs are unaffected -- that block is below the
+		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`). The mod LEDs are unaffected --
+		// that block is below the
 		// early return in legacy and outside `declare_indicators` here -- so this also pins that the two halves of
 		// `leds()` are gated separately.
 		spec::SongFixture f = spec::make_synth_song();
@@ -3140,7 +3154,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(port_clip, false);
-		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::ports::focus_knobs_on(f.clip, false);
 
 		UiEvent push{};
 		push.kind = UiEvent::Kind::EncoderButton;
@@ -3148,7 +3162,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.on = true;
 
 		// Claimed unconditionally: legacy's tail always reaches `dealtWith`
-		// (`buttonAction` in `hid/buttons.cpp`).
+		// (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`).
 		DirectCtx plain{0};
 		const Result r = rig.knobs.handle(push, plain.ctx);
 		expect(r.handled).to_be_true();
@@ -3161,7 +3175,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			deluge::ui::shell::ButtonSet held{};
 			deluge::ui::widgets::core::PadMask pads{};
 			UiContext ctx;
-			ShiftCtx() : ctx{held, pads, true, false, 0, deluge_profile()} {}
+			ShiftCtx() : ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		const Result deleted = rig.knobs.handle(push, shifted.ctx);
 		expect(deleted.handled).to_be_true();
@@ -3174,7 +3188,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		struct LearnCtx {
 			deluge::ui::shell::ButtonSet held = learn_held();
 			deluge::ui::widgets::core::PadMask pads{};
-			UiContext ctx{held, pads, true, false, 0, deluge_profile()};
+			UiContext ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()};
 			static deluge::ui::shell::ButtonSet learn_held() {
 				deluge::ui::shell::ButtonSet b{};
 				b.set(ButtonId::Learn, true);

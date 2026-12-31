@@ -4,10 +4,8 @@
 /// @brief The song-building and transport helpers the learned-dispatch specs share: outputs with clips, a kit's rows,
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -16,19 +14,22 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "ports/knob_focus.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
 #include <cstdint>
 
 namespace deluge::ui::scenes::spec::learned {
 
 /// @brief A view as the root UI, so an undo step can open, for one example.
 struct RootView {
-	RootView() { changeRootUI(&sessionView); }
-	~RootView() { nullifyUIs(); }
+	RootView() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~RootView() { deluge::app::take_down_uis(); }
 	RootView(const RootView&) = delete;
 	RootView& operator=(const RootView&) = delete;
 };
@@ -52,12 +53,12 @@ struct Transport {
 /// @brief The step-edit region [@p pos, @p pos + @p length) held on @p clip, for as long as it lives.
 struct HeldRegion {
 	HeldRegion(Clip& clip, uint32_t pos, uint32_t length) {
-		deluge::gui::shell_host::focus_knobs_on(&clip, false);
-		deluge::gui::shell_host::set_mod_region(pos, length);
+		deluge::ports::focus_knobs_on(&clip, false);
+		deluge::ports::set_mod_region(pos, length);
 	}
 	~HeldRegion() {
-		deluge::gui::shell_host::set_mod_region();
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::set_mod_region();
+		deluge::ports::release_knobs();
 	}
 	HeldRegion(const HeldRegion&) = delete;
 	HeldRegion& operator=(const HeldRegion&) = delete;

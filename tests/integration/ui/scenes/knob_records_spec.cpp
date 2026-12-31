@@ -2,10 +2,9 @@
 // song and saved from the record, and every change to them is an Edit that takes no undo step, but a knob's CC move,
 // which carries the clips' lanes and is one (P5-4a2c3b3, decision 6; see midi_cc_model_spec).
 
+#include "app/hosts.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_cc.h"
@@ -65,6 +64,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -171,7 +172,7 @@ describe knob_records("the knob records, by Edit", ${
 	});
 
 	it("folds the song's knob mode into the newest step", _ {
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
 		deluge::test::make_current(f.song);
@@ -192,7 +193,7 @@ describe knob_records("the knob records, by Edit", ${
 		expect(f.song->project.settings.get()->mod_knob_mode).to_equal(mode);
 		expect(f.song->project.settings.get()->groove.swing_amount).to_equal(swing);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		deluge::test::make_current(before);
 	});
 

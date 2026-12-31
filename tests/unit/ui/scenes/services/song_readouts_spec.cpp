@@ -26,7 +26,7 @@ public:
 	bool key = false;
 };
 
-constexpr ReadoutHost kOnRoot{.root_current = true, .permanent_popup = false};
+constexpr ReadoutHost kOnRoot{.root_current = true};
 
 } // namespace
 
@@ -44,16 +44,13 @@ describe song_readouts("services::place_of and KeyShown", $ {
 		expect(deluge::ui::scenes::services::place_of(scene, SongReadout::Tempo, kOnRoot)).to_equal(ReadoutPlace::Popup);
 	});
 
-	it("pops up a readout while a UI is open over the root view or a permanent popup is up", _ {
+	it("pops up a readout while a UI is open over the root view", _ {
 		ReadoutScene scene;
 		scene.tempo = true;
 		scene.key = true;
-		const ReadoutHost over_root{.root_current = false, .permanent_popup = false};
-		const ReadoutHost permanent{.root_current = true, .permanent_popup = true};
+		const ReadoutHost over_root{.root_current = false};
 		expect(deluge::ui::scenes::services::place_of(scene, SongReadout::Tempo, over_root)).to_equal(ReadoutPlace::Popup);
 		expect(deluge::ui::scenes::services::place_of(scene, SongReadout::KeyAndScale, over_root)).to_equal(ReadoutPlace::Popup);
-		expect(deluge::ui::scenes::services::place_of(scene, SongReadout::Tempo, permanent)).to_equal(ReadoutPlace::Popup);
-		expect(deluge::ui::scenes::services::place_of(scene, SongReadout::KeyAndScale, permanent)).to_equal(ReadoutPlace::Popup);
 	});
 
 	it("words the tempo popup", _ {

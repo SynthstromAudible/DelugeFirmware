@@ -656,7 +656,6 @@ bool record_arrangement(const project::PlayRequest& request) {
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	playbackHandler.setupPlaybackUsingInternalClock(request);
 	arrangement.playbackStartedAtPos = start; // after playback is set up
-	outcome::raise(OutcomeKind::RecordArmChanged, base::notify::FlagOutcome{true});
 	return true;
 }
 

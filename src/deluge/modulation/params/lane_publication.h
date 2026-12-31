@@ -78,6 +78,26 @@ using BaseVisit = deluge::base::function_ref<void(int32_t key, int64_t clip_offs
 /// A set of bases: called with a visit, it visits each.
 using BaseSource = deluge::base::function_ref<void(BaseVisit)>;
 
+/// One of a collection's stored lanes as a publish reads it: its key, the lane, its clip offset and its baseline.
+struct LaneRow {
+	int32_t key;
+	const project::DocAutoParam* lane;
+	int64_t clip_offset;
+	int32_t baseline;
+};
+
+/// @brief [interaction] Read @p collection once into @p rows: one row per stored lane (ParamCollection::
+///        forEachStoredLane), its baseline read from the owner's table looked up once, sorted by key. The rows are
+///        valid until the collection's lanes or its owner's baselines are next written.
+void gatherRows(ParamCollection& collection, std::vector<LaneRow>& rows);
+
+/// @brief [interaction] A snapshot of @p rows (sorted by key): every row's base, and an entry for each row whose lane
+///        has nodes, sharing each lane @p old holds unchanged and copying the rest. Not published: publish it, or free
+///        it with discardSnapshot().
+/// @return It, or nullptr when out of memory.
+LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* old, CableStructure cables,
+                            project::ParamRange range);
+
 /// @brief [interaction] A snapshot of the lanes @p lanes visits and the bases @p bases visits, holding @p cables and
 ///        played within @p range, sharing each lane @p old holds unchanged and copying the rest. Not published:
 ///        publish it, or free it with discardSnapshot().
@@ -138,6 +158,10 @@ int32_t stagedSnapshotsLeft(Song& song);
 ///        is reached by no walk after an edit or a job.
 /// @return False when out of memory: those collections are read in the model until a later walk publishes them.
 bool publishSongLanes(Song& song);
+/// @brief [interaction] As publishSongLanes(Song&).
+/// @param collections Set to how many collections @p song plays: those the publish visited (0 when it may not
+///        publish now).
+bool publishSongLanes(Song& song, uint32_t& collections);
 
 /// @brief [interaction] Publishes the open operation's lanes and topology now, where its model is whole again before
 ///        the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the song. The
@@ -169,8 +193,8 @@ public:
 	static void mark(ParamCollection& collection);
 	/// @brief [interaction] As publishDirtyLanes().
 	static void publishDirty(bool settle);
-	/// @brief [interaction] As publishSongLanes().
-	static bool publishSong(Song& song);
+	/// @brief [interaction] As publishSongLanes(Song&, uint32_t&).
+	static bool publishSong(Song& song, uint32_t& collections);
 	/// @brief [interaction] As checkPublished().
 	static int32_t check(Song& song);
 	/// @brief [interaction] As publishParamManager().
@@ -204,8 +228,10 @@ private:
 	/// @param manager The manager that schedules @p collection: its next event is brought forward to the next block.
 	/// @return False when out of memory: the previous snapshot stays.
 	static bool publish(ParamCollection& collection, ParamManagerForTimeline& manager);
-	/// @brief Whether @p collection's snapshot holds exactly its lanes.
+	/// @brief Whether @p collection's snapshot holds exactly its lanes: false, too, when out of memory to read them.
 	static bool matches(ParamCollection& collection);
+	/// @brief Whether @p collection's published snapshot holds what @p rows (gatherRows) read of it.
+	static bool matches(ParamCollection& collection, std::span<const LaneRow> rows);
 };
 
 } // namespace deluge::modulation

@@ -4,8 +4,8 @@
 ///        passes between.
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/ui.h"
+#include "ports/engine_host.h"
+#include "support/held_gestures.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "util/outcome.h"
@@ -37,12 +37,13 @@ notify::InstrumentOutcome switched_to_cv(bool clip_screen) {
 	        .clip_screen = clip_screen};
 }
 
-/// @return The UI mode the engine host leaves for the instrument load's gate, @p closed, over @p before.
-uint32_t mode_after_gate(bool closed, uint32_t before) {
-	currentUIMode = before;
-	deluge::gui::shell_host::handleOutcome(
+/// @return Whether the engine host leaves the load gate closed for the instrument load's gate, @p closed, over the
+///         gate @p before.
+bool gate_closed_after(bool closed, bool before) {
+	deluge::ui::scenes::spec::set_load_gate(before);
+	deluge::ports::handleOutcome(
 	    {OutcomeKind::GateChanged, notify::GateOutcome{closed, notify::GateOwner::InstrumentLoad}});
-	return currentUIMode;
+	return deluge::ports::load_gate_closed();
 }
 
 } // namespace
@@ -51,7 +52,7 @@ uint32_t mode_after_gate(bool closed, uint32_t before) {
 describe instrument_load_outcomes("what an instrument load shows, and the gate it keeps", $ {
 	after_each([] {
 		uitest::present_outcomes();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("shows Loading as the samples start", _ {
@@ -74,11 +75,11 @@ describe instrument_load_outcomes("what an instrument load shows, and the gate i
 	});
 
 	it("closes the loading gate", _ {
-		expect(mode_after_gate(true, UI_MODE_NONE)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(gate_closed_after(true, false)).to_be_true();
 	});
 
 	it("opens only the gate it closed", _ {
-		expect(mode_after_gate(false, UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(gate_closed_after(false, true)).to_be_false();
 	});
 });
 // clang-format on

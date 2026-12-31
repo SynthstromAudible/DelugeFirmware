@@ -3,9 +3,8 @@
 ///        owner arriving in a running song, a kit change, and a knob found not to be relative. After each, the table
 ///        holds what the engine plays, and the mapping index plays the table's knobs.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
@@ -62,6 +61,7 @@
 
 #include "ui/controls/takeover.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -90,7 +90,7 @@ namespace {
 ///        track; nullptr when the convert is refused.
 Clip* converted_to_audio(spec::SongFixture& f) {
 	deluge::test::make_current(f.song);
-	setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 	const std::expected<Clip*, deluge::ui::scenes::bind::EditRefusal> audio =
 	    deluge::model::session_model::convert_to_audio(*f.clip);
 	actionLogger.deleteAllLogs();
@@ -559,7 +559,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 			expect(played[0].cable).to_equal(&MIDIDeviceManager::dinMIDIPorts);
 		}
 
-		// The menu unlearns through the song's table (`HostLearnSink::learn` in `shell_host/learn_sink.cpp`, with no command).
+		// The menu unlearns through the song's table (`HostLearnSink::learn` in `deluge/ports/learn_sink.cpp`, with no command).
 		deluge::midi::takeoverStore().at(knob, source).previous = 31;
 		deluge::edits::unlearnMappingFor(knob);
 		expect(storeSaw(knob, source, 31)).to_be_false();

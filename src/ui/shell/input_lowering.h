@@ -18,14 +18,19 @@ namespace deluge::ui::shell {
 /// The defaults are the legacy defaults, converted to milliseconds: `FlashStorage::holdTime` is
 /// `defaultHoldTime (2) * kSampleRate / 20` audio samples (`resetSettings` in `storage/flash_storage.cpp`),
 /// which is 100 ms at 44.1 kHz; `kShortPressTime` is `kSampleRate / 2`
-/// (`definitions_cxx.hpp`), 500 ms; and `DetentedEncoder::applyEdges` takes two A-pin edges
-/// -- one quadrature cycle -- per detent click (`DetentedEncoder::applyEdges`).
+/// (`definitions_cxx.hpp`), 500 ms. A detent's edges are a board fact: the Deluge's encoders give four per detent
+/// (`kDelugeEdgesPerDetent`); the default, two, is the unit the shell's specs turn in.
 struct LoweringConfig {
 	/// A press shorter than this counts as a tap for the sticky-shift rule.
 	uint16_t hold_time_ms = 100;
 	/// A press shorter than this counts as short for `was_short_press()`.
 	uint16_t short_press_ms = 500;
-	/// A-pin edges per detent click on a `EncoderKind::Detented` encoder; 0 is read as 1.
+	/// Quadrature edges per detent click on a `EncoderKind::Detented` encoder; 0 is read as 1.
+	///
+	/// The board confirms each edge one edge late, so the first click takes one edge fewer than this, continuing
+	/// takes this many, and a reversal takes half (the pending edge is retraced before reverse edges confirm). A
+	/// partial reverse turn cancels on returning to the detent, without undoing the click it reported. Whole cycles
+	/// are therefore whole detents in either direction.
 	uint8_t edges_per_detent = 2;
 	/// Whether a tap on shift latches it (the `ShiftIsSticky` runtime feature). Settable after
 	/// construction through `set_shift_is_sticky`, because the settings menu toggles it live.
@@ -34,10 +39,8 @@ struct LoweringConfig {
 
 /// @brief The one object between the board's raw input and the shell's `UiEvent`s.
 ///
-/// It owns every piece of input state the legacy firmware scattered across `Buttons::`
-/// (`hid/buttons.cpp`), `MatrixDriver::padStates` (`MatrixDriver::padAction` and `isPadPressed`,
-/// `hid/matrix/matrix_driver.cpp`) and the encoder accumulators (`hid/encoders.cpp`): which buttons and pads are down,
-/// when each press began, whether a press has been consumed, the sticky-shift latch, and each encoder's partial detent.
+/// It owns every piece of input state: which buttons and pads are down, when each press began, whether a press has been
+/// consumed, the sticky-shift latch, and each encoder's partial detent.
 /// From that it produces two things per tick: the `UiEvent` queue (`next()`) and the toolkit's `ui::InputSnapshot`
 /// (`snapshot()`).
 ///
@@ -106,8 +109,8 @@ public:
 	/// @brief Lower one event from `deluge_control_poll_event`.
 	///
 	/// `DELUGE_EVENT_PAD`, `DELUGE_EVENT_BUTTON` and `DELUGE_EVENT_NO_PRESSES` are the device's three shapes.
-	/// `DELUGE_EVENT_ENCODER` never arrives on this channel on the Deluge (`dispatchInputEvent` in
-	/// `src/deluge/deluge.cpp`) but the host injector uses it; its `x` is the encoder index and its `value` is a signed
+	/// `DELUGE_EVENT_ENCODER` never arrives on this channel on the Deluge (its encoders come as timed edges,
+	/// `on_encoder_edges`) but the host injector uses it; its `x` is the encoder index and its `value` is a signed
 	/// count of A-pin *edges*, the same unit `deluge_encoder_take_quadrature_edges` reports, so it is handed straight
 	/// to the encoder path.
 	/// @param ev     The event.
@@ -119,12 +122,13 @@ public:
 	///        input is locked.
 	void on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut_without_shift, uint32_t now_ms);
 	/// @brief Lower the A-pin edges one encoder has accumulated -- the device path
-	///        (`deluge_encoder_take_quadrature_edges`, folded in by `hid/encoder_input.cpp`'s `interpretEncoders`).
+	///        (`deluge_encoder_take_quadrature_edges`, folded in by `origin/main:src/deluge/hid/encoder_input.cpp`'s
+	///        `interpretEncoders`).
 	///
 	/// @note While `sd_busy()` the edges are held with the board's events and handed over when it is released, in
 	///       arrival order: legacy's encoders kept counting while a card routine ran and were acted on after it. A run
 	///       of one encoder's edges is held as one entry. `input_locked()` drops them, matching the stem-export
-	///       bail-out at `encoder_input.cpp`'s `interpretEncoders`.
+	///       bail-out at `origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`.
 	/// @param index  The board's encoder index, looked up in `BoardProfile::encoder_by_index`.
 	/// @param edges  Signed A-pin edge count since the last call.
 	/// @param now_ms The wall clock.
@@ -196,42 +200,40 @@ public:
 	bool shift() const { return shift_pressed_ || shift_stuck_; }
 	/// @brief Is the sticky-shift latch engaged?
 	bool sticky() const { return shift_stuck_; }
-	/// @brief SHIFT pressed or let go: the button's own handling (`Buttons::commandToggleShift`), which a MIDI SHIFT
-	///        command makes too.
+	/// @brief SHIFT pressed or let go: the button's own handling, which a MIDI SHIFT command makes too.
 	/// @param on Pressed rather than let go.
 	/// @param now_ms The clock now.
 	void toggle_shift(bool on, uint32_t now_ms);
-	/// @brief Drop the sticky-shift latch and the pressed flag together.
-	///
-	/// `Buttons::clearShiftSticky`: the way out of a latch that nothing is
-	/// going to release, since the physical button is long since up.
+	/// @brief Drop the sticky-shift latch and the pressed flag together: the way out of a latch that nothing is going
+	///        to release, since the physical button is long since up.
 	void clear_shift_sticky();
 	/// @brief Turn the sticky-shift feature on or off at runtime.
 	///
-	/// The `ShiftIsSticky` settings toggle
-	/// (`origin/main:src/deluge/gui/menu_item/runtime_feature/shift_is_sticky.cpp`), which calls `clearShiftSticky()`
-	/// when it is switched off -- otherwise a shift latched under the old setting would stay on with nothing left to
-	/// clear it.
+	/// The `ShiftIsSticky` settings toggle; switched off, it drops the latch too, as a shift latched under the old
+	/// setting would otherwise stay on with nothing left to clear it.
 	/// @param sticky The new setting.
 	void set_shift_is_sticky(bool sticky);
 	/// @brief Take up a new sticky-shift setting and leave the latch as it is: a reset changes the setting under the
-	///        shift machine, and `Buttons::commandToggleShift` reads it at the next release while nothing releases a
-	///        latch made before (`RuntimeFeatureSettings::factoryReset` calls no `clearShiftSticky()`).
+	///        shift machine, which reads it at the next release, and leaves a latch made before as it was.
 	/// @param sticky The new setting.
 	void adopt_shift_is_sticky(bool sticky) { cfg_.shift_is_sticky = sticky; }
-	/// @brief Take up a SHIFT state that arose before this lowering saw any event: held (@p pressed), and latched
-	///        (@p stuck) -- legacy's `isShiftButtonPressed` and `isShiftStuck`, which a SHIFT pressed before the
-	///        shell took input leaves set. A held SHIFT carried in releases on its next release event, and latches
-	///        nothing on it; the release is timed from @p now_ms, so a quick one unlatches a latched SHIFT.
-	/// @param now_ms When the shell took over.
+	/// @brief Take up a SHIFT state with no event: held (@p pressed), and latched (@p stuck). A spec's stand-in for a
+	///        SHIFT it does not press. A held SHIFT taken up releases on its next release event, and latches nothing
+	///        on it; the release is timed from @p now_ms, so a quick one unlatches a latched SHIFT.
+	/// @param now_ms The clock now.
 	void seed_shift(bool pressed, bool stuck, uint32_t now_ms);
-	/// @brief Take up @p b as held with no event: pressed while a legacy view was the root, which never fed the shell.
-	///        Its press is used up (it was legacy's); its release reaches the scene as any release does.
-	/// @param b The button. @param now_ms When the shell took it up.
+	/// @brief Take up @p b as held with no event: a spec's stand-in for a hold it does not press. Its press is used
+	///        up; its release reaches the scene as any release does.
+	/// @param b The button. @param now_ms The clock now.
 	void adopt_held(ButtonId b, uint32_t now_ms);
 	/// @brief Forget every held pad without a release event: the shell is starting over, and the scenes that heard
 	///        those presses are gone. Unlike `clear_all_held`, nothing is emitted.
 	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
+	/// @brief Release every held pad, a release event each, through the path a real release takes; buttons stay held.
+	///        What a song load does before it takes the scenes down, so each press ends through the scene that heard
+	///        it while the song it plays is alive (`main`'s `MatrixDriver::noPressesHappening`).
+	/// @param now_ms The clock to record the releases at.
+	void release_held_pads(uint32_t now_ms);
 	/// @brief Record a pad the shell handed to the root at the press (`Shell::route_live_pad`): its level, and the
 	///        sticky-shift rule a pad press applies (`on_pad`), with no event queued and no tick window opened.
 	void note_live_pad(uint8_t x, uint8_t y, uint8_t velocity);
@@ -249,8 +251,8 @@ public:
 	bool shift_is_sticky() const { return cfg_.shift_is_sticky; }
 	/// @brief Set the tap threshold at runtime, in milliseconds.
 	///
-	/// The port of `FlashStorage::holdTime` (`storage/flash_storage.h`), which legacy reads live on every shift release
-	/// (`Buttons::commandToggleShift`) and which the settings menu writes (`HoldTime::writeCurrentValue` in
+	/// The port of `FlashStorage::holdTime` (`storage/flash_storage.h`), read on every shift release, which the
+	/// settings menu writes (`HoldTime::writeCurrentValue` in
 	/// `origin/main:src/deluge/gui/menu_item/defaults/hold_time.h`). `LoweringConfig::hold_time_ms` is otherwise a
 	/// construction-time field, and a host that is a static-init global cannot read flash at construction -- so without
 	/// this the shell's threshold is stuck at its 100 ms default while the user's is anywhere from 50 ms to 1 s, and a
@@ -270,7 +272,7 @@ public:
 	/// @brief Has \p b's current press already been consumed?
 	///
 	/// The generalisation of the legacy `recordButtonPressUsedUp` / `selectButtonPressUsedUp`
-	/// pair (`hid/buttons.cpp`): one bit per button, cleared when the button goes down.
+	/// pair (`origin/main:src/deluge/hid/buttons.cpp`): one bit per button, cleared when the button goes down.
 	/// @param b The button.
 	/// @return True if something has claimed the press.
 	bool press_used_up(ButtonId b) const { return used_up_.has(b); }
@@ -292,8 +294,8 @@ public:
 	///
 	/// @note The bit belongs to the button whose *release* should be suppressed, which is not always the button that
 	///       was pressed: legacy's single `recordButtonPressUsedUp` is written on a **Play** press (the `PLAY` arm of
-	///       `buttonAction` in `buttons.cpp`) to stop the following Record release acting, so that caller must pass
-	///       `ButtonId::Record`, not `ButtonId::Play`.
+	///       `buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) to stop the following Record release acting,
+	///       so that caller must pass `ButtonId::Record`, not `ButtonId::Play`.
 	/// @param b The button whose current press is consumed.
 	void mark_press_used_up(ButtonId b) { used_up_.set(b, true); }
 	/// @brief When \p b's current press began.
@@ -302,7 +304,8 @@ public:
 	uint32_t held_since(ButtonId b) const;
 	/// @brief Was \p b's most recent press shorter than `LoweringConfig::short_press_ms`?
 	///
-	/// The legacy record-release test (`buttonAction` in `buttons.cpp`), which reads the press time *after*
+	/// The legacy record-release test (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`), which reads the
+	/// press time *after*
 	/// the release, so this deliberately does not require \p b to still be held.
 	/// @param b      The button.
 	/// @param now_ms The clock to measure against.
@@ -364,7 +367,8 @@ public:
 	/// While set, `on_board_event`, `on_host_pad` and `on_encoder_edges` queue instead of lowering; releasing it
 	/// replays the queue in arrival order, each event with the clock it arrived at. `DELUGE_EVENT_NO_PRESSES` is
 	/// deferred like everything else rather than dropped -- dropping it strands whatever the
-	/// firmware still believes is held (issue #3168; `dispatchInputEvent` in `src/deluge/deluge.cpp` handles it).
+	/// firmware still believes is held (issue #3168; main's `readButtonsAndPads` in `origin/main:src/deluge/deluge.cpp`
+	/// handles it).
 	///
 	/// @note Dropping the oldest can separate a press from its release, so a scene that pairs the
 	///       two may see a release for a button it never saw pressed. `held()` stays correct
@@ -384,6 +388,9 @@ public:
 	void set_input_lock(bool locked) { input_locked_ = locked; }
 	/// @brief Is the input lock taken?
 	bool input_locked() const { return input_locked_; }
+	/// @brief Whether a stem export runs: pads and encoders are dropped meanwhile, buttons are not (BACK cancels it).
+	/// @param exporting True while it runs.
+	void set_exporting(bool exporting) { exporting_ = exporting; }
 	/// @brief How many routed events have been dropped because nothing drained the FIFO.
 	///
 	/// Should stay at zero; a non-zero count means the shell missed ticks.
@@ -391,10 +398,10 @@ public:
 	/// @brief Release everything held: a synthetic release per held button and pad, then
 	///        `AllReleased`.
 	///
-	/// The safety net behind `DELUGE_EVENT_NO_PRESSES` (`MatrixDriver::noPressesHappening`, `matrix_driver.cpp`;
-	/// `buttons.cpp`). The synthetic releases run through the same path a real release
-	/// takes, so the sticky-shift rule sees a released shift exactly as it would have, and each
-	/// lands in whichever queue that event would normally have gone to.
+	/// The safety net behind `DELUGE_EVENT_NO_PRESSES` (`MatrixDriver::noPressesHappening`,
+	/// `origin/main:src/deluge/hid/matrix/matrix_driver.cpp`; `origin/main:src/deluge/hid/buttons.cpp`). The synthetic
+	/// releases run through the same path a real release takes, so the sticky-shift rule sees a released shift exactly
+	/// as it would have, and each lands in whichever queue that event would normally have gone to.
 	/// @param now_ms The clock to record the releases at.
 	void clear_all_held(uint32_t now_ms);
 	/// @}
@@ -440,7 +447,7 @@ private:
 	///          `tests/integration/ui/scenes/slicer_scene_spec.cpp` is split into <= 63-detent turns.
 	///
 	///          **Legacy saturates where this wraps, and does so on the far side of the detent
-	///          division.** `interpretEncoders` (`hid/encoder_input.cpp`) takes whole detents
+	///          division.** `interpretEncoders` (`origin/main:src/deluge/hid/encoder_input.cpp`) takes whole detents
 	///          from the encoder (`int32_t detentDelta = fe.take()`) and then makes two different choices, in a
 	///          comment that says so: tempo and select get
 	///          `static_cast<int8_t>(std::clamp(detentDelta, -128, 127))`, while horizontal and vertical are handed the
@@ -480,7 +487,7 @@ private:
 	BoardProfile profile_;
 	LoweringConfig cfg_;
 
-	/// @name Button and pad state (the legacy `Buttons::` globals and `MatrixDriver::padStates`)
+	/// @name Button and pad state
 	/// @{
 	ButtonSet held_;
 	ButtonSet used_up_;
@@ -495,9 +502,10 @@ private:
 
 	/// @name Encoder state
 	/// @{
-	int32_t edge_accumulator_[kEncoderCount]{}; ///< Partial detents, carried between ticks.
-	int8_t tick_delta_[kEncoderCount]{};        ///< What each encoder contributed to this tick.
-	uint32_t acceleration_clock_ms_ = 0;        ///< See set_acceleration_clock_ms().
+	int32_t edge_accumulator_[kEncoderCount]{};      ///< Partial detents, carried between ticks.
+	std::array<int8_t, kEncoderCount> last_click_{}; ///< Each detented encoder's last click: +1, -1, or 0 for none yet.
+	int8_t tick_delta_[kEncoderCount]{};             ///< What each encoder contributed to this tick.
+	uint32_t acceleration_clock_ms_ = 0;             ///< See set_acceleration_clock_ms().
 	ui::widgets::core::EncoderAcceleration
 	    knob_acceleration_[kEncoderCount]{}; ///< `ContinuousEncoder`'s acceleration, per role.
 	/// @}
@@ -536,6 +544,7 @@ private:
 
 	bool sd_busy_ = false;
 	bool input_locked_ = false;
+	bool exporting_ = false; ///< `set_exporting`
 
 	ui::widgets::core::InputSnapshot snap_{};
 	ui::widgets::core::RepaintGate widgets_gate_;

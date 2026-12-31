@@ -391,7 +391,7 @@ uint32_t cvGateStamp();
 /// the audio-input take (`processing/recording/foreground_recording.h`) -- is a recorder and the
 /// channel it captures. **Many subsystems read the pair** as "a foreground recording is live":
 /// `setMonitoringMode()` below enables input monitoring only for the two channels an input take
-/// arms; `Buttons::buttonAction` gates Shift+RECORD on them; `StemExport`,
+/// arms; the global controls gate Shift+RECORD on them; `StemExport`,
 /// `PlaybackHandler::setLedStates`, the arrangement's tick, the keyboard screen, the instrument
 /// clip view, the sample browser and the ported recorder scene all test one of them.
 ///

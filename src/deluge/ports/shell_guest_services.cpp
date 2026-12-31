@@ -1,0 +1,744 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "ports/shell_guest_services.h"
+#include "app/app.h"
+#include "app/composition.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
+#include "ports/instrument_clip_view.h"
+#include "ports/knob_focus.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/param_names.h"
+#include "ports/root_answers.h"
+#include "ports/song_menus.h"
+#include "ports/view.h"
+#include "processing/stem_export/stem_export.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
+#include "util/notify.h"
+
+#include "board_config.h"
+#include "ports/shell_guest_follow.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/shell_guest_note_session.h"
+
+#include "ports/menu_view_of.h"
+
+#include "app/guest.h"
+#include "app/ui_host.h"
+#include "io/midi/device_registry.h"
+#include "io/midi/ui_receivers.h"
+#include "model//clip/audio_clip.h"
+#include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/slot_bridge.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
+#include "ports/browser_host.h"
+#include "ports/engine_host.h"
+#include "ports/host_ports.h"
+#include "ports/keyboard_facts.h"
+#include "ports/note_edit_seam.h"
+#include "ports/performance_root.h"
+#include "ports/ports.h"
+#include "ports/save_browsers.h"
+#include "ports/session_root.h"
+#include "processing/sound/sound.h"
+#include "processing/sound/source_resources.h"
+#include "project/device_settings.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/while_recording.h"
+#include "storage/load/song_loader.h"
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/marker/marker_scene.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/midi_device.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
+#include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/recorder/recorder_scene.h"
+#include "ui/scenes/registry.h"
+#include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/mod_knobs.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/view_state.h"
+#include "ui/scenes/session/session_scene.h"
+#include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
+#include "util/menu_entry.h"
+#include "util/sample_preview_open.h"
+#include "util/sound_menu_open.h"
+
+#include "base/notify/notice_queue.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/pad_timing_notices.h"
+#include <etl/string.h>
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.device_id;
+import deluge.midi.wire;
+import deluge.ui.l10n;
+import deluge.host.midi.control;
+
+using deluge::storage::load::songLoader;
+
+namespace deluge::gui::ui {
+namespace {
+
+/// @brief The firmware's services, which the `App` owns.
+deluge::app::App& guestServices() {
+	return deluge::app::application();
+}
+
+} // namespace
+
+void handOffGuestOverlays(uint32_t now_ms, bool popups_stay) {
+	// The kit-global-FX latch goes with the menu, as `exitCompletely` clears it.
+	clearMenuKitGlobalFx();
+	// The automation view's follow of the closing menu's last move goes with the menu (`closeGuest` has applied the
+	// flush's settings already). On the tick's close path the drain after `Shell::tick` has emptied it.
+	(void)deluge::ui::scenes::menu_scene().take_transition();
+	if (popups_stay) {
+		return; // the knob popup stays over the root with the notices
+	}
+	if (const std::optional<deluge::ui::scenes::overlay::ShownPopup> shown =
+	        deluge::ui::scenes::overlay::param_popup_scene().hand_off(now_ms)) {
+		deluge::base::notify::notice_notification(shown->name, shown->value);
+	}
+}
+
+namespace {
+/// The installed set: null names the guest's own.
+PLACE_SDRAM_BSS deluge::ui::scenes::services::ModKnobs* g_shared_knobs = nullptr;
+PLACE_SDRAM_BSS deluge::ui::scenes::services::GlobalControls* g_shared_controls = nullptr;
+PLACE_SDRAM_BSS deluge::ui::scenes::services::MidiLearn* g_shared_learn = nullptr;
+} // namespace
+
+deluge::ui::scenes::services::ModKnobs& sharedModKnobs() {
+	return g_shared_knobs != nullptr ? *g_shared_knobs : guestServices().knobs();
+}
+
+deluge::ui::scenes::services::GlobalControls& sharedGlobalControls() {
+	return g_shared_controls != nullptr ? *g_shared_controls : guestServices().controls();
+}
+
+deluge::ui::scenes::services::MidiLearn& sharedMidiLearn() {
+	return g_shared_learn != nullptr ? *g_shared_learn : guestServices().learn();
+}
+
+void learnNoteOn(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note, int32_t velocity) {
+	sharedMidiLearn().note_on_received(device, channel_or_zone, note, velocity);
+}
+
+void learnCc(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t cc, int32_t value) {
+	sharedMidiLearn().cc_received(device, channel_or_zone, cc, value);
+}
+
+bool armFlashOn() {
+	return sharedGlobalControls().clip_arm_flash_on();
+}
+
+void requestPlayAlert() {
+	sharedGlobalControls().request_play_alert();
+}
+
+void requestSyncScalingAlert() {
+	sharedGlobalControls().request_sync_scaling_alert();
+}
+
+bool takeDoneStemExport() {
+	return sharedGlobalControls().take_done_stem_export();
+}
+
+void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
+                           deluge::ui::scenes::services::GlobalControls* controls,
+                           deluge::ui::scenes::services::MidiLearn* learn) {
+	// The knobs the firmware shows are the ones that speak for the UI to the model.
+	sharedModKnobs().set_publishing(false);
+	g_shared_knobs = knobs;
+	sharedModKnobs().set_publishing(true);
+	g_shared_controls = controls;
+	g_shared_learn = learn;
+}
+
+deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
+	return deluge::app::application().note_edits();
+}
+
+bool rootIsTimelineView() {
+	return deluge::ports::view::root().timeline;
+}
+
+void refreshKnobsForRoot() {
+	deluge::app::App& services = guestServices();
+	services.knobs().set_ports(&deluge::ports::host_ports());
+	services.knobs().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+}
+
+namespace {
+/// @brief Every service that reads the song, pointed at @p song (null for none).
+void setServicesSong(const deluge::project::Song* song) {
+	deluge::app::App& services = guestServices();
+	services.learn().set_model(song);
+	services.controls().set_model(song);
+	services.knobs().set_model(song);
+	// The holds name the song's rows, so they go with it. A refresh on a song (a root switch, a menu opening over the
+	// clip) keeps them: a pad held through it is still held.
+	if (song == nullptr) {
+		shared_note_edit_session().reset();
+		shared_arrangement_follow().reset();
+	}
+}
+} // namespace
+
+void forgetShellServicesSong() {
+	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
+	guestServices().learn().end();
+	// A LOAD or SAVE hold ends with the UIs it was held over, as legacy's UI mode goes with them.
+	guestServices().controls().end_load_save_hold();
+	setServicesSong(nullptr);
+}
+
+void refreshShellRootFacts() {
+	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
+	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), deluge::gui::menuRootView());
+	// After the root's scene opened: the automation view's context, which decides its target, is set there.
+	send_play_target();
+}
+
+bool menuCurrent() {
+	return deluge::app::guest().is_open()
+	       && &deluge::app::ui_host().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
+}
+
+bool soundMenuOpen() {
+	return menuCurrent()
+	       && deluge::ui::scenes::menu_scene().menu_context().root
+	              != deluge::ui::scenes::menu::MenuContext::Root::Settings;
+}
+
+namespace {
+/// The guest's answer to "does the sample preview sound", published by the guest's tick and cleared as it stops being
+/// open, for the audio tier, which renders the preview drum and may not walk the guest's scene stack while the
+/// interaction tier changes it.
+std::atomic<bool> guestPreviewSounds{false};
+} // namespace
+
+bool rangePickerOpen() {
+	return soundMenuOpen()
+	       && deluge::ui::scenes::menu_scene().focused() == &deluge::ui::scenes::menu::nodes::multi_range;
+}
+
+bool drumSelectionFrozenBy(uint8_t raw_kind, uint16_t which) {
+	const auto kind = static_cast<deluge::ui::shell::SceneKind>(raw_kind);
+	if (kind == deluge::ui::scenes::browser::kBrowserSceneKind) {
+		return which == static_cast<uint16_t>(deluge::ui::scenes::browser::BrowserId::Sample);
+	}
+	if (kind == deluge::ui::scenes::rename::kRenameSceneKind) {
+		return which == static_cast<uint16_t>(deluge::ui::scenes::rename::TargetId::Drum);
+	}
+	return kind == deluge::ui::scenes::marker::kMarkerSceneKind;
+}
+
+bool drumSelectionFrozen() {
+	if (!deluge::app::guest().is_open()) {
+		return false;
+	}
+	const deluge::ui::shell::Scene& top = deluge::app::ui_host().shell().stack().input_top();
+	uint16_t which = 0;
+	if (&top == &deluge::ui::scenes::browser::browser_scene()) {
+		which = static_cast<uint16_t>(deluge::ui::scenes::browser::browser_scene().browser_id());
+	}
+	else if (&top == &deluge::ui::scenes::rename::rename_scene()) {
+		which = static_cast<uint16_t>(deluge::ui::scenes::rename::rename_scene().target_id());
+	}
+	return drumSelectionFrozenBy(static_cast<uint8_t>(top.kind()), which);
+}
+
+bool rangeDependentMenuOpen() {
+	if (!deluge::app::guest().is_open()) {
+		return false;
+	}
+	const deluge::ui::shell::Scene* top = &deluge::app::ui_host().shell().stack().input_top();
+	const auto& browser = deluge::ui::scenes::browser::browser_scene();
+	if ((top == &browser && browser.browser_id() == deluge::ui::scenes::browser::BrowserId::Sample)
+	    || top == &deluge::ui::scenes::recorder::recorder_scene()) {
+		return true;
+	}
+	if (!soundMenuOpen()) {
+		return false;
+	}
+	const deluge::ui::scenes::menu::Node* node = deluge::ui::scenes::menu_scene().focused();
+	return node != nullptr && (node->range_dependent || node == &deluge::ui::scenes::menu::nodes::multi_range);
+}
+
+bool noteWithinCurrentRange(int32_t untransposed) {
+	if (!rangeDependentMenuOpen()) {
+		return true;
+	}
+	// `SoundEditor::isUntransposedNoteWithinRange` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), on the guest's
+	// source and range.
+	const deluge::ui::scenes::menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
+	if (currentSong == nullptr || !ctx.addresses.slot || ctx.source_index < 0 || ctx.source_index >= kNumSources
+	    || ctx.range_index < 0) {
+		return false;
+	}
+	::Sound* sound = deluge::bridge::soundAt(*currentSong, *ctx.addresses.slot);
+	if (sound == nullptr) {
+		return false;
+	}
+	SourceResources& source = sound->sourceResources[ctx.source_index];
+	if (std::ssize(source.ranges) <= 1 || ctx.range_index >= std::ssize(source.ranges)) {
+		return false;
+	}
+	// `getRangeIndex`, not `getRange`: this runs for every visible pad on each redraw, and `getRange` also moves the
+	// source's `defaultRangeI`, which the picker opens on.
+	return source.ranges.getElement(source.getRangeIndex(untransposed + sound->getTranspose()))
+	       == source.ranges.getElement(ctx.range_index);
+}
+
+void changeRangeForNote(int32_t note) {
+	if (rangePickerOpen()) {
+		(void)deluge::ui::scenes::menu_scene().select_range_for_note(note);
+	}
+}
+
+namespace {
+/// The menu's source and range at the last guest tick, which `refreshShellRangeDisplay` compares against.
+int32_t lastRangeShown = -1;
+int32_t lastRangeSource = -1;
+/// Whether the root drew the range highlight at the last guest tick: it goes when the guest leaves the range-dependent
+/// item, as a menu move re-renders legacy's root.
+bool lastHighlighting = false;
+/// How many ranges the source had: an insert or delete re-renders the root even where the range index stays.
+int32_t lastRangeCount = -1;
+/// The edges of the range shown: an edge edit moves them and re-renders the keyboard, as legacy's
+/// `MultiRange::selectEncoderAction` does on every arm; the clip view is left as it was.
+int32_t lastRangeBottom = -1;
+int32_t lastRangeTop = -1;
+/// The menu's screen at the last guest tick: `SoundEditor::beginScreen` re-renders the root's range display on every
+/// screen change (`possibleChangeToCurrentRangeDisplay`), which redraws a kit's selected-drum pad for affect-entire.
+const deluge::ui::scenes::menu::Node* lastScreen = nullptr;
+} // namespace
+
+bool menuLearnMode() {
+	return deluge::ui::scenes::menu_scene().learn_mode();
+}
+
+void refreshShellRangeDisplay() {
+	const deluge::ui::scenes::menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
+	const bool open = soundMenuOpen();
+	const int32_t range = open ? ctx.range_index : -1;
+	const int32_t source = open ? ctx.source_index : -1;
+	const bool highlighting = rangeDependentMenuOpen();
+	const int32_t count = open ? deluge::ui::scenes::menu::range_count(ctx) : -1;
+	const int32_t bottom = range > 0 ? deluge::ui::scenes::menu::range_top_note(ctx, range - 1) : -1;
+	const int32_t top = range >= 0 ? deluge::ui::scenes::menu::range_top_note(ctx, range) : -1;
+	const deluge::ui::scenes::menu::Node* screen = open ? deluge::ui::scenes::menu_scene().focused() : nullptr;
+	const bool edges_only = range == lastRangeShown && source == lastRangeSource && highlighting == lastHighlighting
+	                        && count == lastRangeCount && screen == lastScreen;
+	if (edges_only && bottom == lastRangeBottom && top == lastRangeTop) {
+		return;
+	}
+	lastRangeShown = range;
+	lastRangeSource = source;
+	lastHighlighting = highlighting;
+	lastRangeCount = count;
+	lastRangeBottom = bottom;
+	lastRangeTop = top;
+	lastScreen = screen;
+	// An edge moved: `MultiRange::selectEncoderAction`'s edge arm re-renders the keyboard and nothing else, so the
+	// clip view's sidebar keeps the highlight it had.
+	if (edges_only) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
+			deluge::ports::view::redraw_grid(true, false);
+		}
+		return;
+	}
+	// `SoundEditor::possibleChangeToCurrentRangeDisplay`.
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
+		deluge::ports::view::redraw_grid(true, false);
+	}
+	else if (deluge::ports::view::root_kind()
+	         && deluge::ports::ui_context_type(deluge::ports::view::root().view) == UIType::INSTRUMENT_CLIP) {
+		deluge::ports::view::redraw_grid(false, true);
+	}
+}
+
+std::optional<int32_t> dxColumnFlashRow() {
+	if (!soundMenuOpen()) {
+		return std::nullopt;
+	}
+	return deluge::ui::scenes::menu_scene().dx_column_flash(deluge::app::ui_host().now_ms());
+}
+
+void refreshShellDxColumn() {
+	static std::optional<int32_t> lastFlashRow;
+	const std::optional<int32_t> row = dxColumnFlashRow();
+	if (row == lastFlashRow) {
+		return;
+	}
+	lastFlashRow = row;
+	// `blinkSideColumn`'s `uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF)`: the sidebar alone.
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
+		deluge::ports::view::redraw_grid(false, true);
+	}
+}
+
+void refreshShellSamplePreviewSounds() {
+	const deluge::ui::shell::Scene* top = &deluge::app::ui_host().shell().stack().input_top();
+	const auto& browser = deluge::ui::scenes::browser::browser_scene();
+	const auto& menu = deluge::ui::scenes::context_menu::context_menu_scene();
+	using deluge::ui::scenes::context_menu::DescriptorId;
+	const bool sounds = (top == &browser && browser.browser_id() == deluge::ui::scenes::browser::BrowserId::Sample)
+	                    || (top == &menu
+	                        && (menu.descriptor_id() == DescriptorId::SampleBrowserKit
+	                            || menu.descriptor_id() == DescriptorId::SampleBrowserSynth))
+	                    || top == &deluge::ui::scenes::slicing::slicer_scene();
+	guestPreviewSounds.store(sounds, std::memory_order_relaxed);
+}
+
+void forgetMenuContext() {
+	deluge::ui::scenes::menu_scene().forget_context();
+}
+
+void endShellRecorderTakeForTeardown() {
+	deluge::ui::scenes::recorder::recorder_scene().taken_down();
+}
+
+void clearShellSamplePreviewSounds() {
+	guestPreviewSounds.store(false, std::memory_order_relaxed);
+}
+
+bool samplePreviewUIOpen() {
+	// Only the published answer: the guest clears it as it stops being open (`Guest::set_open`), and the audio tier
+	// may reach nothing of the interaction tier's objects.
+	return guestPreviewSounds.load(std::memory_order_relaxed);
+}
+
+std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId b, bool on) {
+	if (b != deluge::ui::shell::ButtonId::Save || !soundMenuOpen()) {
+		return std::nullopt;
+	}
+	// `SoundEditor::buttonAction`'s SAVE arm; `soundMenuOpen` is its `!inSettingsMenu()`.
+	const Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
+	const bool instrument_clip_view = clip != nullptr && clip->type == ClipType::INSTRUMENT;
+	if (on && deluge::ports::view::none_held() && !engine_mode_active() && instrument_clip_view) {
+		if (deluge::ports::view::shift_held()) {
+			deluge::ui::scenes::menu_scene().delete_range_press();
+		}
+		else {
+			(void)deluge::gui::ui::openPresetSaveBrowser();
+		}
+	}
+	return ActionResult::DEALT_WITH;
+}
+
+std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId b, bool on) {
+	if (b != deluge::ui::shell::ButtonId::AffectEntire || !menuCurrent()) {
+		return std::nullopt;
+	}
+	const Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || deluge::ports::note_edit::note_editor_open()
+	    || deluge::ports::note_edit::note_row_editor_open()) {
+		return std::nullopt;
+	}
+	deluge::ui::scenes::menu::MenuScene& menu = deluge::ui::scenes::menu_scene();
+	// Both arms act on a press from no mode, which a record count-in or a stem export was in `main`.
+	const bool engine = engine_mode_active();
+	if (menu.takes_affect_entire()) {
+		if (on) {
+			if (deluge::ports::view::none_held() && !engine) {
+				menu.set_affect_entire_hold(true);
+			}
+		}
+		else if (deluge::ports::view::held(deluge::ui::shell::Gesture::AffectEntireHeld)) {
+			deluge::ports::rewrite_view_leds();
+			menu.set_affect_entire_hold(false);
+		}
+		return ActionResult::DEALT_WITH;
+	}
+	if (on && engine) {
+		return ActionResult::DEALT_WITH;
+	}
+	// A kit clip's affect-entire flips on a press from nothing held; the knobs then point at what it now affects.
+	auto* const instrument_clip = static_cast<InstrumentClip*>(getCurrentClip());
+	if (on && deluge::ports::view::none_held() && instrument_clip->output->type == OutputType::KIT) {
+		instrument_clip->affectEntire = !instrument_clip->affectEntire;
+		deluge::ports::focus_knobs_on(instrument_clip);
+	}
+	menu.set_clip_affect_entire(instrument_clip->affectEntire);
+	deluge::app::guest().refresh_root_facts();
+	return ActionResult::DEALT_WITH;
+}
+
+void readSoundMenuValueAgain() {
+	if (menuCurrent()) {
+		deluge::ui::scenes::menu_scene().read_value_again();
+	}
+}
+
+void mpeZonesPotentiallyUpdated() {
+	if (menuCurrent()
+	    && deluge::ui::scenes::menu_scene().focused()
+	           == &deluge::ui::scenes::menu::nodes::mpe_zone_num_member_channels) {
+		deluge::ui::scenes::menu_scene().read_value_again();
+	}
+}
+
+void wireShellGuestServices() {
+	deluge::app::App& services = guestServices();
+	installUiReceivers();
+	deluge::app::Guest::set_close_hook(&handOffGuestOverlays);
+	wireShellKitGlobalShortcuts();
+
+	// The app's ports and the record of the song it plays, which the learn, the global controls and the knobs act
+	// through and read.
+	services.learn().set_ports(&deluge::ports::host_ports());
+	services.learn().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	services.controls().set_ports(&deluge::ports::host_ports());
+	services.controls().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	services.knobs().set_ports(&deluge::ports::host_ports());
+	services.knobs().set_model(currentSong != nullptr ? &currentSong->project : nullptr);
+	// The clip the views have open, which the global buttons and MIDI learn ask about.
+	deluge::ui::scenes::services::view_state().set_current_view(
+	    currentSong != nullptr ? deluge::gui::menuViewOf(currentSong->getCurrentClip())
+		                       : deluge::ui::scenes::services::MenuView{});
+
+	// The browser's host: what the browser scene asks to load, claim, import, slice, delete or preview.
+	deluge::ports::wireShellBrowserHost();
+
+	// The ports the overlays read: the count-in's transport and the screensaver's device settings.
+	deluge::ports::install_scene_ports();
+	// The services into the shell, and to the scenes that act through them.
+	services.install_services();
+	// The engines' outcomes: the synchronous half here, the presenters above at tick.
+	deluge::ports::installEngineHost();
+}
+
+void wireShellClipCloneViews() {
+	deluge::model::setAudioClipCloneFollower([](uint32_t from, uint32_t to) {
+		using deluge::ui::scenes::services::ViewKey;
+		deluge::ui::scenes::services::view_state().copy_view(ViewKey{.kind = ViewKey::Kind::AUDIO_CLIP, .id = from},
+		                                                     ViewKey{.kind = ViewKey::Kind::AUDIO_CLIP, .id = to});
+	});
+}
+
+} // namespace deluge::gui::ui
+
+namespace deluge::gui {
+
+deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
+	return deluge::app::application().follow();
+}
+
+} // namespace deluge::gui
+
+namespace deluge::gui::ui {
+namespace {
+
+using deluge::host::midi::control::Arrival;
+using deluge::host::midi::control::Control;
+using deluge::host::midi::control::Edge;
+using deluge::host::midi::control::Target;
+using deluge::midi::Kind;
+using deluge::project::GlobalCommand;
+
+/// What MIDI follow reads of the screen, as the song, arranger, performance and automation views show it.
+class HostFollowView final : public deluge::host::midi::control::FollowView {
+public:
+	Clip* selected_clip() override {
+		const UIType uiType = deluge::ports::view::root_kind() ? deluge::ports::root_ui_type() : UIType::NONE;
+		switch (uiType) {
+		case UIType::SESSION:
+			// in the song view, a clip pad held controls that clip
+			return sessionClipForLayout();
+		case UIType::ARRANGER:
+			return arrangerClipForSelection();
+		case UIType::PERFORMANCE:
+			// in the arranger performance view, a held audition pad controls its row's clip
+			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
+				return arrangerClipForSelection();
+			}
+			return nullptr;
+		case UIType::AUTOMATION:
+			if (automation_on_arranger_view()) {
+				return arrangerClipForSelection();
+			}
+			return getCurrentClip();
+		default:
+			return getCurrentClip();
+		}
+	}
+	bool holding_row() override { return arrangerHoldingRow(); }
+	void cant_control(const deluge::bridge::RuntimeParam& param) override {
+		etl::string<40> popupMsg;
+		const char* name = deluge::ports::getParamDisplayName(param);
+		if (name != deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::None)) {
+			popupMsg.append("Can't control: \n");
+			popupMsg.append(name);
+		}
+		deluge::base::notify::notice(std::string_view(popupMsg));
+	}
+	bool immediate() override { return deluge::app::ui_host().shell().lowering().shift(); }
+	bool shows_written_param(Clip* clip, const deluge::project::ParamAddress& address, int32_t knob_pos) override {
+		const std::optional<deluge::bridge::ParamLane> lane =
+		    deluge::bridge::paramLaneFollowingTake(*currentSong, address);
+		if (!lane) {
+			return false;
+		}
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
+			// the clip written is the one the automation view must be editing, for the same param
+			return automation_possibly_refresh_editor_grid(clip, address);
+		}
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance)) {
+			const auto [kind, id] = *lane;
+			const std::optional<deluge::project::ParamTarget> target =
+			    deluge::bridge::targetOf(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
+			return target && deluge::ports::performance_shows_param(target->id, knob_pos);
+		}
+		return false;
+	}
+};
+
+} // namespace
+
+bool offerMidiLearn(deluge::midi::GroupRef from, deluge::midi::Kind kind, int32_t channelOrZone, int32_t data1,
+                    int32_t data2) {
+	using UiKind = deluge::ui::shell::UiEvent::Kind;
+	const bool learning = deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn);
+	const auto routed = [&](UiKind ui_kind, int32_t d2) {
+		return !deluge::ports::view::between_songs()
+		       && deluge::app::ui_host().route_midi_learn(ui_kind, from, channelOrZone, data1, d2);
+	};
+	switch (kind) {
+	case deluge::midi::Kind::NoteOn:
+		if (routed(UiKind::MidiNoteOn, data2)) {
+			return true;
+		}
+		if (learning) {
+			learnNoteOn(deluge::midi::id_of(from.device()), channelOrZone, data1, data2);
+		}
+		return learning;
+	case deluge::midi::Kind::ControlChange:
+		if (routed(UiKind::MidiCc, data2)) {
+			return true;
+		}
+		if (learning) {
+			learnCc(deluge::midi::id_of(from.device()), channelOrZone, data1, data2);
+		}
+		return learning;
+	case deluge::midi::Kind::ProgramChange:
+		// A program change learns nothing, but is taken while learning.
+		return routed(UiKind::MidiProgramChange, 0) || learning;
+	case deluge::midi::Kind::PitchBend:
+		return routed(UiKind::MidiPitchBend, data2);
+	default:
+		return false;
+	}
+}
+
+namespace {
+
+/// What of a received MIDI message is the user's input: MIDI learn goes to the shell's input chain (the scene, then
+/// the services, the song view's learn among them), and to legacy's own learn when nothing there takes it; between
+/// songs, to legacy's alone. A global command goes to the shell's `GlobalControls`.
+class HostUiReceivers final : public deluge::host::midi::control::UiReceivers {
+public:
+	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
+		const deluge::midi::Message& m = arrival.message;
+		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
+		const int32_t corz = arrival.zone.value_or(m.channel);
+		switch (m.kind) {
+		case Kind::NoteOn:
+		case Kind::ControlChange:
+			return offerMidiLearn(from, m.kind, corz, m.data1, m.data2);
+		default:
+			return offerMidiLearn(from, m.kind, m.channel, m.data1, m.data2);
+		}
+	}
+
+	void mapping(const Target& target, Edge edge) override {
+		if (edge != Edge::Press) {
+			return;
+		}
+		const bool shift = deluge::app::ui_host().shell().lowering().shift();
+		if (const auto* section = std::get_if<deluge::project::SectionLaunchTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*section);
+		}
+		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&target)) {
+			playbackHandler.midiMappingPressed(*mute, shift);
+		}
+	}
+
+	deluge::host::midi::control::FollowView& follow_view() override { return follow_; }
+
+	deluge::project::WhileRecording while_recording() override { return deluge::app::user_write_while_recording(); }
+
+	void incoming_note(int32_t note, uint8_t value) override { deluge::ports::highlight_incoming_note(note, value); }
+
+	void norns_note(int32_t note, uint8_t value) override { deluge::ports::light_norns_note(note, value); }
+
+	void command(GlobalCommand command, Edge edge, const Control& control) override {
+		const bool on = edge == Edge::Press;
+		sharedGlobalControls().midi_command(command, on, control.number, deluge::app::ui_host().now_ms());
+	}
+
+private:
+	HostFollowView follow_;
+};
+
+} // namespace
+
+void installUiReceivers() {
+	static HostUiReceivers receivers;
+	sharedGlobalControls().set_ports(&deluge::ports::host_ports());
+	deluge::host::midi::control::set_ui_receivers(&receivers);
+}
+
+void showPadRefreshTime(int32_t ms) {
+	deluge::ui::scenes::services::show_pad_refresh_time(ms);
+}
+
+void showPadBrightness(int32_t percent) {
+	deluge::ui::scenes::services::show_pad_brightness(percent);
+}
+
+} // namespace deluge::gui::ui

@@ -9,12 +9,20 @@ import std.compat;
 
 namespace deluge::ui::scenes::bind {
 
-/// @brief How far a stem export has got, as the arranger's screen counts it.
+/// @brief What a stem export exports, which names its count's noun.
+enum class StemExportKind : uint8_t {
+	Tracks,  ///< the arrangement's tracks: "instruments"
+	Mixdown, ///< the song's mixdown, one file: no noun
+	Clips,   ///< the session's clips: "clips"
+	Drums,   ///< a kit's drums: "drums"
+};
+
+/// @brief How far a stem export has got, as its count shows it.
 struct StemExportProgress {
-	int32_t done = 0;     ///< stems exported so far
-	int32_t total = 0;    ///< stems to export
-	bool mixdown = false; ///< the song's mixdown, counted with no noun; otherwise its tracks ("instruments")
-	bool running = true;  ///< not cancelled or finished: false while a cancelled export's teardown has yet to run
+	int32_t done = 0;                             ///< stems exported so far
+	int32_t total = 0;                            ///< stems to export
+	StemExportKind kind = StemExportKind::Tracks; ///< what is exported
+	bool running = true; ///< not cancelled or finished: false while a cancelled export's teardown has yet to run
 	bool operator==(const StemExportProgress&) const = default;
 };
 

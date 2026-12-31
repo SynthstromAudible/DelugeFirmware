@@ -7,23 +7,26 @@
 /// The melodic folder lists PAT000, PAT001, ZBROKEN, ZGROOVES (PAT002 inside); a kit's and a drum's folder one pattern
 /// each; the definitions folder DEV000, DEV001, ZBROKEN.
 
+#include "app/hosts.h"
 #include "base/error.h"
 #include "libdeluge/file_io.h"
 #include "model/note/note.h"
+#include "ports/view.h"
 #include "project/note.h"
+#include "support/root_view_is.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/note_clipboard.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <cstdint>
 #include <format>
@@ -88,7 +91,7 @@ inline std::string notes_of(InstrumentClip* clip) {
 /// @brief The clip view's shown window written to @p w as a pattern file: its selected drum's row alone with
 ///        @p selected_drum_only.
 inline void write_shown_pattern(Serializer& w, bool selected_drum_only) {
-	(void)deluge::gui::shell_host::write_pattern(w, deluge::gui::shell_host::shown_clip_window(), selected_drum_only);
+	(void)deluge::ports::write_pattern(w, deluge::ports::shown_clip_window(), selected_drum_only);
 }
 
 // --- the card -------------------------------------------------------------------------------------------
@@ -138,11 +141,11 @@ inline void write_card() {
 		empty_folder(folder);
 	}
 	Song* const saved = currentSong;
-	UI* const saved_root = getRootUI();
+	std::optional<deluge::ports::view::RootKind> const saved_root = deluge::ui::scenes::spec::app_root_kind();
 	{
 		SongFixture synth = make_synth_song();
 		make_current(synth.song);
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const auto pattern = [&](std::string_view dir, std::string_view name, int32_t pos) {
 			clear_notes(synth.clip);
 			add_note(synth.clip, 60, pos, 24);
@@ -157,7 +160,7 @@ inline void write_card() {
 		SongFixture kit = make_kit_song();
 		SoundDrum* const drum = add_drum<SoundDrum>(kit);
 		make_current(kit.song);
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		add_drum_note(kit.clip, drum, 0, 6);
 		add_drum_note(kit.clip, drum, 48, 6);
 		kit.clip->affectEntire = true;
@@ -177,8 +180,8 @@ inline void write_card() {
 		}
 	}
 	make_current(saved);
-	if (saved_root != nullptr) {
-		setRootUILowLevel(saved_root);
+	if (saved_root) {
+		deluge::app::seat_root(*saved_root);
 	}
 }
 

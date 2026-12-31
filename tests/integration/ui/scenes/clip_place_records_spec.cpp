@@ -2,9 +2,8 @@
 // the end of the operation that wrote or restored them, a load adopts the lists unnoted, and the code that still
 // changes the runtime lists itself records the change into the step that is open.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_label.h"
 #include "model/channel/instance_copy.h"
@@ -32,6 +31,7 @@
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "project/unrecorded.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "support/song_fixture.h"
 
@@ -148,7 +148,7 @@ describe clip_place_records("clip place records", ${
 	it("follows a track move once", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		(void)spec::add_session_synth(f, "SECOND");
-		changeRootUI(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		const TrackId first = f.song->project.topology.tracks().front().id;
 		Context ctx{*f.song, f.song->project};
@@ -186,7 +186,7 @@ describe clip_place_records("clip place records", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clone = add_clone(f, 1);
 		const ClipId id{clone->id()};
-		changeRootUI(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		Context ctx{*f.song, f.song->project};
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -211,7 +211,7 @@ describe clip_place_records("clip place records", ${
 	it("undoes a move after a pass handed a clip in behind it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clone = add_clone(f, 1);
-		changeRootUI(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		Context ctx{*f.song, f.song->project};
 		deluge::edits::MoveClip move{ClipId{clone->id()}, 0};
@@ -241,7 +241,7 @@ describe clip_place_records("clip place records", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* clone = add_clone(f, 1);
 		const ClipId id{clone->id()};
-		changeRootUI(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		Context ctx{*f.song, f.song->project};
 		deluge::edits::RemoveClip remove{id};
@@ -257,7 +257,7 @@ describe clip_place_records("clip place records", ${
 
 	it("makes a macro assignment its own undoable step, and two steps on different slots undo apart", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSessionMacro first{1, {.kind = SessionMacroKind::CLIP_LAUNCH, .clip_id = f.clip->id()}};

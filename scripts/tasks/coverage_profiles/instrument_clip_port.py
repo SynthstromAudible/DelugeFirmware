@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 SCOPE: dict[str, tuple[str, ...] | None] = {
     "src/deluge/model/clip/row_colours.cpp": None,
-    "src/deluge/gui/ui/shell_host/audition_voices.cpp": None,
-    "src/deluge/gui/ui/shell_host/scale_commands.cpp": None,
+    "src/deluge/ports/audition_voices.cpp": None,
+    "src/deluge/ports/scale_commands.cpp": None,
     "src/deluge/model/instrument/create_drum.cpp": None,
     "src/ui/scenes/instrument_clip/note_editors.cpp": None,
     "src/ui/scenes/services/auditions.cpp": None,

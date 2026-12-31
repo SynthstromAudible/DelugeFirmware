@@ -59,7 +59,7 @@ after it:
                     (deluge_audio_await_block()) and return (returned=1, pending=0) rather than hang. At epoch 0,
                     AudioEngine::retire() would destroy the song on the spot. Run by the golden runner's boot hook, not
                     the step machine.
-    CL-SONGCLEAR    stopped clock, a synth sounding: CLEAR SONG?'s OK (shell_host::clearSong() ->
+    CL-SONGCLEAR    stopped clock, a synth sounding: CLEAR SONG?'s OK (deluge::ports::clearSong() ->
                     deleteOldSongBeforeLoadingNew(), storage/load/song_actions.cpp). CL-CLEARED once it is
                     over.
     CL-SONGLOAD     stopped clock, a synth sounding: a song the scenario wrote through Song::writeToFile() is loaded

@@ -1,0 +1,159 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "definitions_cxx.hpp"
+#include "ui/shell/profile.h"
+
+import std.compat;
+import deluge.midi.device;
+import deluge.midi.wire;
+
+/// @file
+/// @brief The legacy side of the UI's services: what they borrow from legacy, read again on each wiring.
+///
+/// The services themselves are the `App`'s (`app/app.h`), built over the runtime's shell. This file seeds them from
+/// legacy's facts (the song, the clip the views have open) and installs the hooks legacy calls them through. It is its
+/// own translation unit because the host spec suite compiles `app/guest.cpp` directly, against fakes, and
+/// stubs the one call that joins the two (`tests/unit/app/guest/support/fake_guest_ports.cpp`).
+
+namespace deluge::gui::ui {
+
+/// @brief Re-seed everything the `App`'s services borrow from legacy, and install them into its shell.
+///
+/// Idempotent and cheap: every call re-reads `currentSong` and the clip the views have open, then re-installs the
+/// slots. `Shell::set_services` is defined to be safe over a live set (it rebuilds the deduplicated tick list from
+/// scratch), so re-calling costs a few pointer stores and a list rebuild.
+///
+/// Call it at boot -- so the slots are never empty -- and again from `Guest::opened()`, which
+/// is the moment the borrowed model state can have moved since. Both callers exist; see the
+/// function's own comments for what each field is read from and which of them are stated as
+/// uncovered.
+void wireShellGuestServices();
+
+/// @brief Offer a received message for MIDI learn: through the shell's input chain (the scene, then the services, the
+///        song view's learn among them), then to legacy's own learn in its learn mode; between songs, to legacy's
+///        alone. A note-on and a CC go to legacy's learn and are used up; a program change is used up and learns
+///        nothing; a pitch bend is used only by the chain.
+/// @param channelOrZone The channel, or the MPE zone a note-on or CC arrived in.
+/// @return Whether it was used for learn, so it does not also act.
+bool offerMidiLearn(deluge::midi::GroupRef from, deluge::midi::Kind kind, int32_t channelOrZone, int32_t data1,
+                    int32_t data2);
+
+/// @brief Install the UI's receivers of received MIDI (`host::midi::control::UiReceivers`): learn offers go to
+/// `offerMidiLearn`,
+///        and global commands to the shell's `GlobalControls`, which meets them with the gates the panel's buttons
+///        meet. Idempotent; `wireShellGuestServices()` calls it.
+void installUiReceivers();
+
+/// @brief Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's, as main's
+///        clone copies its sample holder's. It holds no `Song` (the store forgets another song's views itself), so it
+///        has no ordering constraint of its own; call it at boot.
+void wireShellClipCloneViews();
+
+/// @brief Show the pads' refresh time a legacy chord's step left, as the global controls show theirs
+///        (`services/pad_timing_notices.h`).
+/// @param ms The refresh time, in milliseconds.
+void showPadRefreshTime(int32_t ms);
+/// @brief Show the pads' brightness a legacy chord's dimmer step left, as the global controls show theirs.
+/// @param percent The brightness, as a percentage.
+void showPadBrightness(int32_t percent);
+
+/// @brief Re-read the facts about the root UI that the open menu and the knobs hold: the menu's greyout arm and
+///        which view the root is (`MenuScene::set_root_facts`), and the song
+///        the learn, the global controls and the knobs read (a root view ticks the shell with no guest open); with no
+///        song, the note-edit session lets go of what it holds. Called whenever the root, or the automation view's
+///        editor, changes under the menu, and when a root view opens.
+void refreshShellRootFacts();
+
+/// @brief The learn, the global controls and the knobs let go of the song, and the note-edit session of what it holds:
+///        the UIs are taken down for another (a LOAD or SAVE hold ending with them), and the outgoing song is about to
+///        be freed. The next root view's open,
+///        or the guest's, gives them the new one.
+void forgetShellServicesSong();
+
+/// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song now, before a root view's gesture reads it:
+///        `currentSong` moves between events, with no menu open to re-read it.
+void refreshKnobsForRoot();
+
+/// @brief Whether the root is one of `main`'s timeline views: the instrument clip, automation, audio clip or arranger
+///        view, each hosted by the shell.
+[[nodiscard]] bool rootIsTimelineView();
+
+/// @brief After a guest tick, re-render the root's audition column (or the keyboard) when the menu's selected
+///        range or the source's number of ranges changed (`SoundEditor::possibleChangeToCurrentRangeDisplay`, which
+///        legacy's picker calls after every pick, insert and delete), or when the range highlight turned on or off, as
+///        a move through the menu re-renders the root.
+void refreshShellRangeDisplay();
+
+/// @brief After a guest tick, re-render the keyboard's sidebar when the DX column's white row changed: legacy's
+///        `blinkSideColumn` re-renders it on every flip of the parameter page's flash, and a move off the page clears
+///        it.
+void refreshShellDxColumn();
+
+/// @brief Re-read whether the guest's frontmost scene is the sample browser, one of the sample browser's long-press
+///        menus or the slicer, for `samplePreviewUIOpen` (`util/sample_preview_open.h`). Called on every guest tick,
+///        after the shell's, and as the guest closes.
+void refreshShellSamplePreviewSounds();
+/// @brief The guest is no longer open: the sample preview stops sounding until its next tick publishes again.
+void clearShellSamplePreviewSounds();
+
+/// @brief Forget the song and the rest of what the menu was open on, for a teardown of every UI under the
+///        guest (`Guest::uis_taken_down`): the song may go next.
+void forgetMenuContext();
+
+/// @brief End the recorder's running take for a teardown of every UI under the guest (`Guest::uis_taken_down`),
+///        posting no `ClearWorking` (`RecorderScene::taken_down`). A no-op with no take running.
+void endShellRecorderTakeForTeardown();
+
+/// @brief SAVE while the sound menu is frontmost, as `SoundEditor::buttonAction`'s SAVE arm takes it
+///        (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): on a press with no UI mode up and an instrument clip's
+///        view at the root, Shift deletes the note-range picker's range (`MultiRange::deletePress`, when the picker is
+///        focused) and a plain press opens the save-preset screen.
+/// @param b  The button.
+/// @param on Its press (true) or release.
+/// @return `DEALT_WITH` for SAVE under the menu, whatever it did; nullopt for any other button or with no menu up.
+std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId b, bool on);
+
+/// @brief AFFECT ENTIRE while the menu is frontmost, as `SoundEditor::buttonAction`'s AFFECT_ENTIRE arm takes it
+///        over an instrument clip's view outside the note modes: in a kit row's menu on an item that uses it, the hold
+///        mode (`UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR`, `MenuScene::set_affect_entire_hold`); anywhere else
+///        the clip minder's own arm, which toggles a kit clip's affect-entire.
+/// @return The clip minder's answer, or `DEALT_WITH` for the hold; nullopt for any other button, with no menu up, or
+///         off an instrument clip's view.
+std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId b, bool on);
+
+/// @brief Whether a scene of kind @p kind frontmost on the guest stands for one of the three UIs under which
+///        a drum selection (`deluge::ports::select_drum`) keeps the kit's selection: the sample browser, the sample
+///        marker editor and the drum rename.
+/// @param kind  The scene's `SceneKind`, as its underlying integer (this header names no port type).
+/// @param which The browser's `BrowserId` or the rename's `TargetId`; ignored for every other kind.
+bool drumSelectionFrozenBy(uint8_t kind, uint16_t which);
+
+/// @brief Whether the menu is in its learn mode (`MenuScene::learn_mode`).
+bool menuLearnMode();
+
+/// @brief The guest's close hook: the kit context it gave `soundEditor` and the menu's last move are cleared, and a
+///        knob popup still showing outlives the menu, as main's own popup does. Over the shell's root it stays on the
+///        stack with the notices; with the stack emptied it is handed to a notification banner.
+///        `wireShellGuestServices()` installs it.
+/// @param now_ms      The guest's clock at the close, which the popup's lifetime is read against.
+/// @param popups_stay The root keeps the popup-slot scenes over it (`Guest::root_keeps_popups`).
+void handOffGuestOverlays(uint32_t now_ms, bool popups_stay);
+
+} // namespace deluge::gui::ui

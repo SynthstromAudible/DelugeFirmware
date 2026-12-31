@@ -8,8 +8,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/clip_facts.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -19,13 +17,16 @@
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_facts.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "support/automation_rig.h"
 #include "support/scene_steps.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
@@ -66,7 +67,7 @@ using am::RootRun;
 /// @brief The current clip's sidebar, as the host's clip facts answer it.
 bind::ClipSidebarFact sidebar() {
 	const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
-	return deluge::gui::shell_host::clip_facts().clip_sidebar(clip).value_or(bind::ClipSidebarFact{});
+	return deluge::ports::clip_facts().clip_sidebar(clip).value_or(bind::ClipSidebarFact{});
 }
 
 /// @brief How many pad rows of @p fact have @p member set.
@@ -85,11 +86,11 @@ std::string default_root_rows(const bind::ClipSidebarFact& fact) {
 }
 
 /// @brief Pad rows 0 to 7 of @p frame's audition column, '#' where the pad is lit.
-std::string lit_audition_rows(const diff::Frame& frame) {
+std::string lit_audition_rows(const script::Frame& frame) {
 	constexpr size_t kAuditionX = kDisplayWidth + 1;
 	std::string rows;
 	for (size_t y = 0; y < kDisplayHeight; ++y) {
-		rows += frame.pads[y][kAuditionX] != diff::Frame::Rgb{} ? '#' : '.';
+		rows += frame.pads[y][kAuditionX] != script::Frame::Rgb{} ? '#' : '.';
 	}
 	return rows;
 }
@@ -111,8 +112,8 @@ void three_ranges() {
 }
 
 /// @brief The main grid's 16 columns of @p frame, the sidebar left out (the default root's flash blinks there).
-std::vector<diff::Frame::Rgb> main_pads(const diff::Frame& frame) {
-	std::vector<diff::Frame::Rgb> pads;
+std::vector<script::Frame::Rgb> main_pads(const script::Frame& frame) {
+	std::vector<script::Frame::Rgb> pads;
 	for (const auto& row : frame.pads) {
 		pads.insert(pads.end(), row.begin(), row.begin() + 16);
 	}
@@ -131,7 +132,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 	it("holds the scale-button mode while SCALE is held, the default root note flashing on its rows, as main does", _ {
 		RootRun run{K::SYNTH};
 		expect(sidebar().scale_mode_button).to_equal(false, "before the press");
-		run.step(diff::Step::press(ButtonId::Scale, true));
+		run.step(script::Step::press(ButtonId::Scale, true));
 		const bind::ClipSidebarFact held = sidebar();
 		expect(held.scale_mode_button).to_equal(true, "SCALE held");
 		// `commandFlashRootNote` takes the song's root (`scale_commands::default_root`: C) and turns its flash on at the
@@ -146,7 +147,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		expect(lit_audition_rows(run.last)).to_equal(std::string{"........"}, "dark a flash time on");
 		run.settle(static_cast<uint32_t>(deluge::ui::widgets::core::kFlashTime));
 		expect(lit_audition_rows(run.last)).to_equal(std::string{"#......#"}, "lit again");
-		run.step(diff::Step::press(ButtonId::Scale, false));
+		run.step(script::Step::press(ButtonId::Scale, false));
 		expect(sidebar().scale_mode_button).to_equal(false, "SCALE let go");
 	});
 
@@ -161,7 +162,7 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 			// Held past the hold time: its release toggles no scale mode.
 			run.feed(Steps{}.hold(ButtonId::Scale).wait(500));
 			expect(sidebar().scale_mode_button).to_equal(true, "SCALE held");
-			const std::vector<diff::Frame::Rgb> before = main_pads(run.last);
+			const std::vector<script::Frame::Rgb> before = main_pads(run.last);
 			run.feed(Steps{}.pad(3, 5).pad(9, 2));
 			expect(main_pads(run.last) == before).to_equal(true, notes ? "the note editor" : "the param editor");
 			run.feed(Steps{}.release(ButtonId::Scale));
@@ -181,7 +182,8 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		RootRun run{K::SYNTH};
 		const auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const auto lit = [] {
-			return bool{indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::SCALE_MODE)]};
+			deluge::ui::scenes::spec::tick_shell();
+			return deluge::ui::scenes::spec::led_lit(deluge::ui::shell::ButtonId::Scale);
 		};
 		const bool before = clip->in_scale_mode();
 		run.feed(Steps{}.tap(ButtonId::Scale));

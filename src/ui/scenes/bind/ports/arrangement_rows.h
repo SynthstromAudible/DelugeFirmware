@@ -93,8 +93,6 @@ public:
 	rows_on_screen() const = 0;
 	/// @brief Whether any track solos in the arrangement (the others' status pads dull).
 	[[nodiscard]] virtual bool any_soloing() const = 0;
-	/// @brief Whether the sidebar shows the VU meter.
-	[[nodiscard]] virtual bool vu_meter() const = 0;
 	/// @brief The colour a muted track's tick square takes: the muted pad colour setting.
 	[[nodiscard]] virtual PadColour muted_tick_colour() const = 0;
 };

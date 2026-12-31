@@ -23,7 +23,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -41,8 +41,8 @@ constexpr uint8_t kAudition = 17;
 }
 
 /// @brief Feeds @p steps to @p side, a millisecond apart plus each step's wait.
-void feed(diff::Side& side, const cn::Steps& steps, uint32_t& at) {
-	for (const diff::Step& step : steps.s) {
+void feed(script::Side& side, const cn::Steps& steps, uint32_t& at) {
+	for (const script::Step& step : steps.s) {
 		at += 1;
 		side.feed(step, at);
 		at += step.wait_ms;
@@ -89,9 +89,9 @@ describe audition_hold("model/instrument live_note's audition holds", $ {
 	it("is held by the clip grid's audition pad on a kit row and let go with it", _ {
 		ne::Rig rig{ne::SongKind::KIT};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const cn::Rows rows = cn::rows_of(cn::SongKind::KIT);
 		Drum* const drum = drum_on(rows.r1);
 		expect(drum).not_().to_equal(static_cast<Drum*>(nullptr), "a drum on the row");
@@ -105,9 +105,9 @@ describe audition_hold("model/instrument live_note's audition holds", $ {
 	it("moves with a scroll to the drum now under the held audition pad", _ {
 		ne::Rig rig{ne::SongKind::KIT};
 		ic::configure(rig, ic::SongKind::KIT, false);
-		cn::LiveSide live{rig};
+		cn::AppSide live{rig};
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		const cn::Rows rows = cn::rows_of(cn::SongKind::KIT);
 		Drum* const before = drum_on(rows.r1);
 		feed(live, cn::Steps{}.down(kAudition, rows.r1).wait(100), at);

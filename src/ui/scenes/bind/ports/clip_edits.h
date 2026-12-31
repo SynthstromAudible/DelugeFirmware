@@ -85,8 +85,6 @@ public:
 	///        draw under, and the default root note (the song's key root) taken now, which the scene flashes on them
 	///        while SCALE is held. Acts only while @p clip is the current instrument clip.
 	virtual bool hold_scale_button(project::ClipAddress clip) = 0;
-	/// @brief SCALE let go: the scale-button mode ended, and with it the scene's flash of the default root.
-	virtual void release_scale_button() = 0;
 	/// @brief Pad row @p y's pitch the song's root, that row kept where it is, the auditions ended: one undo step, the
 	///        device hook told.
 	virtual ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) = 0;

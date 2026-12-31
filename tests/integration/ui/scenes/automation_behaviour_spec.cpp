@@ -9,10 +9,10 @@
 /// port a pad's write is the same as (`bind::AutomationEdits::write_region`), never from a recorded frame.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/automation_edits.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "ports/automation_edits.h"
 #include "project/interpolation.h"
 #include "project/param_address.h"
 #include "project/param_node.h"
@@ -255,7 +255,7 @@ describe automation_behaviour_spec_body("scenes/automation behaviour", $ {
 			run.feed(editor(K::SYNTH));
 			run.settle();
 			if (through_port) {
-				deluge::gui::shell_host::automation_edits().write_region(
+				deluge::ports::automation_edits().write_region(
 				    *lpf_address(), c.square(3), mains_knob(y, held), project::Interpolation::step());
 			}
 			else if (held) {

@@ -7,7 +7,7 @@
 /// and `acceptCurrentOption()` -- plus, for a handful, `isCurrentOptionAvailable()` and
 /// `getAcceptButton()`. Those three virtuals are the whole of `Descriptor` below, and
 /// `SceneId::arg` selects one, so the subclass hierarchy becomes a table exactly as
-/// `rename::Target` turned `gui/ui/rename/`'s into one.
+/// `rename::Target` turned `origin/main:src/deluge/gui/ui/rename/`'s into one.
 ///
 /// **Ports.** `ContextMenu::renderOLED`, `selectEncoderAction`, `buttonAction`, `padAction`, `focusRegained`,
 /// `getGreyoutColsAndRows` and `setupAndCheckAvailability`.
@@ -44,7 +44,7 @@ namespace deluge::ui::scenes::context_menu {
 /// `audio_clip::AudioSourceSelector` (`nodes::audio_source_selector`), and the sample browser's two long-press menus
 /// (`origin/main:src/deluge/gui/context_menu/sample_browser/kit.cpp`,
 /// `origin/main:src/deluge/gui/context_menu/sample_browser/synth.cpp`), which `BrowserScene` opens; and the song
-/// menus, which the app opens through `gui::ui::openSongMenu` (`gui/ui/song_menus.h`): clear song from the views and
+/// menus, which the app opens through `gui::ui::openSongMenu` (`ports/song_menus.h`): clear song from the views and
 /// the root scenes, the stem export's two, and the song menu's MIDI LEARN and SONG MACROS. The others are still opened
 /// from the legacy views in `src/deluge` -- `clipSettings` / `newClipType` from
 /// `origin/main:src/deluge/gui/views/session_view.cpp`.

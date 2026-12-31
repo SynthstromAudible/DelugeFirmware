@@ -8,9 +8,9 @@
 /// bitset is asserted unchanged -- rather than by reading the two `ScaleSet` values back out of the items that carry
 /// them.
 
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "ports/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "project/song_settings.h"
 #include "support/printers/pitch_class_set_printer.h"

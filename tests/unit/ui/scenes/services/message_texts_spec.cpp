@@ -40,10 +40,6 @@ struct MessageText {
 
 /// @brief Every message, in code order.
 constexpr std::array kMessageTexts{
-    MessageText{Message::UsbHubAttached, "USB hub attached"},
-    MessageText{Message::UsbDeviceDetached, "USB device detached"},
-    MessageText{Message::UsbDeviceNotRecognized, "USB device not recognized"},
-    MessageText{Message::UsbDevicesMax, "Maximum number of USB devices already hosted"},
     MessageText{Message::HelloSysex, "hello sysex"},
     MessageText{Message::ClipNotEmpty, "Clip not empty"},
     MessageText{Message::NoFreeChannelSlotsAvailableInSong, "No free channel slots available in song"},

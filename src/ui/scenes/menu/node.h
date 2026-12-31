@@ -836,7 +836,7 @@ struct CustomItem {
 	/// nothing", so no other `CustomItem` changes.
 	///
 	/// @note A MIDI message reaches these in the menu's learn mode, through `MenuLearn::offer`; see
-	///       `gui/ui/shell_host_ui.h`'s `@par MIDI learn` for the route.
+	///       `app/guest.h`'s `@par MIDI learn` for the route.
 	/// @{
 
 	/// @brief Bind a note-on to whatever this item learns.

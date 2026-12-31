@@ -52,7 +52,6 @@ enum class OutcomeKind : uint8_t {
 	SessionEditRefused, ///< RefusalOutcome (why = the port's EditRefusal value)
 	SessionEditNoted,   ///< RefusalOutcome (why = Refusal::SwitchingToTrackFailed / Refusal::Copied)
 	SyncScalingChanged, ///< the sync-scaling clip refused an edit (no payload)
-	RecordArmChanged,   ///< FlagOutcome
 	// Readouts of the song
 	TempoShown, ///< TempoOutcome: the tempo was set or asked for; the screen on top shows it, or a popup does
 	ScaleShown, ///< ScaleOutcome: the song's key was asked for or may have moved; the screen on top shows it, or a
@@ -66,6 +65,8 @@ enum class OutcomeKind : uint8_t {
 	            ///< it shows the clip, and deactivates it otherwise
 	// Card files
 	FileDeleteEnded, ///< FlagOutcome: on = the card removed the file, off = it refused or stalled
+	// The USB host port
+	UsbHostChanged, ///< UsbHostOutcome: a device on the host port came, went or was refused, past the boot
 	// Failure
 	Failed, ///< FailureOutcome
 };
@@ -95,20 +96,18 @@ enum class FollowUp : uint8_t {
 	KeyboardLayout,           ///< clip: refresh when it is the current instrument clip
 	KeyboardInstrument,       ///< output
 	SessionRows,              ///<
-	MinderLeds,               ///<
 	ClipRootRedraw,           ///<
 	RowColoursIfClipRoot,     ///<
 	PadsIfClipRoot,           ///<
 	OutputChangedUnderRoot,   ///<
-	ClearWorkingNow,          ///< the working animation comes down at once
-	ClearLoadingNow,          ///< the loading animation comes down at once
+	ClearWorking,             ///< the working animation comes down: what failed has nothing left to show working
 	ArmTickSoon,              ///< the shell's tick asked for soon, to take what the completion left
 	ArrangementPlaybackBegan, ///< id = the arrangement's x scroll the playback began at (two's complement)
 	ArrangerFollowReassess,   ///< whether the screen follows the play cursor, judged again at the arrangement's live
 	                          ///< position
 	ArrangerFollowReassessAt, ///< the same, at the position the id carries
 	ArrangerPressUsed,        ///< the arranger's held instance has acted: its release does nothing more
-	ReleaseUis,               ///< every UI taken down (`nullifyUIs`), the song about to be replaced
+	ReleaseUis,               ///< every UI taken down (`deluge::app::take_down_uis`), the song about to be replaced
 	UiForNewSong,             ///< the new song's root UI set up (`setUIForNewSong`)
 	EndHeldPresses,           ///< every held pad's press ended through the UI that started it, before the UIs go
 };
@@ -203,15 +202,21 @@ struct SessionTakeOutcome {
 	uint32_t clip;              ///< Clip::id()
 	bool current_shares_output; ///< the song's current clip, before the take's own clone, played the take's output
 };
+/// What the USB host stack did.
+enum class UsbHostEvent : uint8_t { HubAttached, DeviceDetached, DeviceNotRecognized, DevicesMax };
+struct UsbHostOutcome {
+	UsbHostEvent event;
+};
 struct FailureOutcome {
 	int16_t error_code;
 	Where where;
 	uint16_t detail; ///< Where::Cartridge: a `DxCartridgeError`; else 0
 };
 
-using Payload = std::variant<std::monostate, DocumentOutcome, LoopsOutcome, ArmOutcome, GateOutcome, RefusalOutcome,
-                             InstrumentOutcome, ChannelOutcome, BlinkOutcome, FollowUpOutcome, RandomizedOutcome,
-                             FlagOutcome, TempoOutcome, ScaleOutcome, ClipOutcome, SessionTakeOutcome, FailureOutcome>;
+using Payload =
+    std::variant<std::monostate, DocumentOutcome, LoopsOutcome, ArmOutcome, GateOutcome, RefusalOutcome,
+	             InstrumentOutcome, ChannelOutcome, BlinkOutcome, FollowUpOutcome, RandomizedOutcome, FlagOutcome,
+	             TempoOutcome, ScaleOutcome, ClipOutcome, SessionTakeOutcome, UsbHostOutcome, FailureOutcome>;
 
 struct Outcome {
 	OutcomeKind kind = OutcomeKind::Failed;

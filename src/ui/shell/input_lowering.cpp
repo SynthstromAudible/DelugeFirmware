@@ -243,6 +243,10 @@ void InputLowering::on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool sho
 
 void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift,
                              uint64_t time_us) {
+	// A stem export acts on no pad and no encoder, as main's matrix driver and encoder task.
+	if (exporting_ && (ev.kind == DELUGE_EVENT_PAD || ev.kind == DELUGE_EVENT_ENCODER)) {
+		return;
+	}
 	switch (ev.kind) {
 	case DELUGE_EVENT_PAD:
 		on_pad(ev.x, ev.y, static_cast<uint8_t>(ev.value), shortcut_without_shift);
@@ -295,7 +299,7 @@ void InputLowering::set_sd_busy(bool busy) {
 }
 
 void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_ms, uint64_t time_us) {
-	if (input_locked_) {
+	if (input_locked_ || exporting_) {
 		return;
 	}
 	if (sd_busy_) {
@@ -372,13 +376,29 @@ void InputLowering::apply_encoder_edges(uint8_t index, int8_t edges, uint64_t ti
 	const EncoderKind kind = r < profile_.encoder_kind.size() ? profile_.encoder_kind[r] : EncoderKind::Detented;
 	int8_t delta = 0;
 	if (kind == EncoderKind::Detented) {
-		// `DetentedEncoder::applyEdges`: accumulate edges, hand over whole detents, keep the
-		// remainder for next time.
-		const int per = cfg_.edges_per_detent > 0 ? cfg_.edges_per_detent : 1;
-		edge_accumulator_[r] += edges;
-		const int detents = edge_accumulator_[r] / per;
-		edge_accumulator_[r] -= detents * per;
-		delta = static_cast<int8_t>(std::clamp(detents, -128, 127));
+		// `LoweringConfig::edges_per_detent`'s rule: the threshold for a click depends on the last click's direction.
+		const int32_t per = cfg_.edges_per_detent > 0 ? cfg_.edges_per_detent : 1;
+		const auto threshold = [&](int8_t direction) {
+			const int8_t last = last_click_[r];
+			if (last == 0) {
+				return std::max(per - 1, int32_t{1});
+			}
+			return last == direction ? per : std::max(per / 2, int32_t{1});
+		};
+		int32_t& acc = edge_accumulator_[r];
+		acc += edges;
+		int32_t detents = 0;
+		while (acc >= threshold(1)) {
+			acc -= threshold(1);
+			last_click_[r] = 1;
+			++detents;
+		}
+		while (acc <= -threshold(-1)) {
+			acc += threshold(-1);
+			last_click_[r] = -1;
+			--detents;
+		}
+		delta = static_cast<int8_t>(std::clamp(detents, int32_t{-128}, int32_t{127}));
 	}
 	else {
 		// `ContinuousEncoder::applyEdges`: the raw edge count is the magnitude; acceleration is
@@ -406,8 +426,7 @@ void InputLowering::on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut
 	}
 	had_input_ = true;
 	if (velocity != 0) {
-		// `dispatchInputEvent` (`src/deluge/deluge.cpp`) calls `Buttons::ignoreCurrentShiftForSticky()` on every pad
-		// press, so shift held over a pad press does not latch when shift is then tapped off.
+		// A pad pressed while shift is held keeps the shift from latching when it is then tapped off.
 		consider_shift_release_for_sticky_ = false;
 	}
 	const bool down = velocity != 0;
@@ -462,7 +481,8 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 	}
 	had_input_ = true;
 	if (on) {
-		// `buttonAction` (`buttons.cpp`): any press disarms the pending sticky-shift toggle; the shift press
+		// `buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`): any press disarms the pending sticky-shift
+		// toggle; the shift press
 		// itself re-arms it in `toggle_shift` immediately below.
 		consider_shift_release_for_sticky_ = false;
 		held_.set(b, true);
@@ -498,7 +518,6 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 }
 
 void InputLowering::toggle_shift(bool on, uint32_t now_ms) {
-	// `Buttons::commandToggleShift`.
 	if (on) {
 		shift_pressed_at_ = now_ms;
 		shift_pressed_ = true;
@@ -520,7 +539,6 @@ void InputLowering::toggle_shift(bool on, uint32_t now_ms) {
 }
 
 void InputLowering::clear_shift_sticky() {
-	// `Buttons::clearShiftSticky`.
 	shift_stuck_ = false;
 	shift_pressed_ = false;
 }
@@ -553,23 +571,28 @@ void InputLowering::set_shift_is_sticky(bool sticky) {
 	}
 }
 
-void InputLowering::clear_all_held(uint32_t now_ms) {
+void InputLowering::release_held_pads(uint32_t /*now_ms*/) {
 	had_input_ = true;
-	for (size_t i = 1; i < kButtonCount; i++) {
-		const ButtonId b = static_cast<ButtonId>(i);
-		if (held_.has(b)) {
-			on_button(b, false, now_ms);
-		}
-	}
 	for (uint8_t x = 0; x < widgets::core::PadMask::kCols; x++) {
 		// Copied out first: `on_pad` clears the bit it is standing on.
 		uint32_t column = held_pads_.cols[x];
 		while (column != 0) {
-			const uint8_t y = static_cast<uint8_t>(std::countr_zero(column));
+			const auto y = static_cast<uint8_t>(std::countr_zero(column));
 			column &= column - 1;
 			on_pad(x, y, 0);
 		}
 	}
+}
+
+void InputLowering::clear_all_held(uint32_t now_ms) {
+	had_input_ = true;
+	for (size_t i = 1; i < kButtonCount; i++) {
+		const auto b = static_cast<ButtonId>(i);
+		if (held_.has(b)) {
+			on_button(b, false, now_ms);
+		}
+	}
+	release_held_pads(now_ms);
 	push_out(UiEvent{UiEvent::Kind::AllReleased});
 }
 

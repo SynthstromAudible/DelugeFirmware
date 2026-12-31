@@ -1,21 +1,16 @@
 #pragma once
 
 /// @file
-/// @brief Every popup the code under test raises, whichever way it reaches the screen: a call on legacy's display, a
-///        notice (which legacy's display or the shell's popup scene then shows), or a `Popup` action in a scene's
-///        `Result`. A spec asserts on what the user would see (`seen`), so a port that moves a popup from one route to
-///        another keeps its spec; `events` keeps the route for the few specs that pin one.
+/// @brief Every popup the code under test raises, whichever way it reaches the screen: a notice (which the shell's
+///        popup scene then shows) or a `Popup` action in a scene's `Result`. A spec asserts on what the user would see
+///        (`seen`), so a port that moves a popup from one route to the other keeps its spec; `events` keeps the route
+///        for the few specs that pin one.
 ///
-/// A `PopupCapture` installs itself for its scope: legacy's `display` points at its recorder, and every notice is shown
-/// to it as it is pushed (`notify::set_notice_observer`), whoever drains the queue later. A notice popped and shown at
-/// once on legacy's display (`notify_drain`) is one popup, not two: the display call that matches the notice just
-/// popped is not recorded again. One capture is active at a time; a nested one takes over and gives the outer one back
-/// when it goes.
+/// A `PopupCapture` installs itself for its scope: every notice is shown to it as it is pushed
+/// (`notify::set_notice_observer`), whoever drains the queue later. One capture is active at a time; a nested one takes
+/// over and gives the outer one back when it goes.
 
-#include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "hid/display/display.h"
-#include "libdeluge/tier.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/shell/scene.h"
 
@@ -35,24 +30,22 @@ namespace deluge::ui::scenes::spec {
 struct PopupEvent {
 	/// What the user sees happen.
 	enum class Kind : uint8_t {
-		POPUP,               ///< A popup that goes by itself (`displayPopup`, `popupTextTemporary`, a notice's `Text`:
-		                     ///< one call on the OLED, `OLED::popupText` not persistent).
-		PERSISTENT,          ///< A popup that stays until something removes it (`popupText`, `displayPopup` with no
-		                     ///< flashes, a `Warn` notice).
+		POPUP,               ///< A popup that goes by itself (a notice's `Text`, a scene's `Popup` action).
+		PERSISTENT,          ///< A popup that stays until something removes it (a persistent `Text` notice).
 		NOTIFICATION,        ///< The one-line banner: its title, a newline, its value.
 		ERROR_CODE,          ///< An error's popup, by its code.
 		CANCEL,              ///< A popup taken down.
-		CANCEL_NOTIFICATION, ///< The banner taken down, if one is up (a notice; the display sees a `CANCEL`).
+		CANCEL_NOTIFICATION, ///< The banner taken down, if one is up.
 		WORKING,             ///< The working animation, with its text.
 		CLEAR_WORKING,       ///< The working animation taken down.
 		CONSOLE,             ///< A console line.
 	};
 	/// The way it reached the screen.
-	enum class Route : uint8_t { DISPLAY, NOTICE, ACTION };
+	enum class Route : uint8_t { NOTICE, ACTION };
 
 	Kind kind = Kind::POPUP;
 	std::string text;
-	Route route = Route::DISPLAY;
+	Route route = Route::NOTICE;
 
 	/// @return The event as the user sees it, its route left out: `"<kind>: <text>"`.
 	[[nodiscard]] std::string seen() const {
@@ -63,52 +56,22 @@ struct PopupEvent {
 	}
 };
 
-/// @brief Legacy's display for code that needs one to call and whose popups no example asks about: it draws nothing,
-///        keeps nothing, and answers that no popup is up.
-struct QuietDisplay final : deluge::hid::Display {
-	constexpr size_t getNumBrowserAndMenuLines() override { return 3; }
-	void displayPopup(char const* /*text*/, int8_t /*num_flashes*/, bool /*align_right*/, uint8_t /*draw_dot*/,
-	                  int32_t /*blink_speed*/, PopupType /*type*/) override {}
-	void popupText(char const* /*text*/, PopupType /*type*/) override {}
-	void popupTextTemporary(char const* /*text*/, PopupType /*type*/) override {}
-	void cancelPopup() override {}
-	void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/, DelugeTier /*context*/) override {
-	}
-	void displayError(Error /*error*/) override {}
-	void removeWorkingAnimation() override {}
-	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {}
-	void removeLoadingAnimation() override {}
-	bool hasPopup() override { return false; }
-	bool hasPopupOfType(PopupType /*type*/) override { return false; }
-	void consoleText(char const* /*text*/) override {}
-	void timerRoutine() override {}
-};
-
-/// @return The process's one `QuietDisplay`, for a spec that installs it as `display` and leaves it there.
-inline QuietDisplay& quiet_display() {
-	static QuietDisplay d;
-	return d;
-}
-
 /// @brief Records every popup event while it is in scope. See the file docstring.
 class PopupCapture {
 public:
 	/// What the capture keeps.
 	enum class Mode : uint8_t {
 		RECORD, ///< Every event.
-		QUIET,  ///< Nothing, and no popup is ever up (`QuietDisplay`), for one scope.
+		QUIET,  ///< Nothing, for one scope.
 	};
 
-	explicit PopupCapture(Mode mode = Mode::RECORD)
-	    : mode_(mode), outer_(active()), saved_display_(display), recorder_(*this) {
+	explicit PopupCapture(Mode mode = Mode::RECORD) : mode_(mode), outer_(active()) {
 		active() = this;
-		display = &recorder_;
 		deluge::base::notify::set_notice_observer(&observe);
 	}
 	PopupCapture(const PopupCapture&) = delete;
 	PopupCapture& operator=(const PopupCapture&) = delete;
 	~PopupCapture() {
-		display = saved_display_;
 		active() = outer_;
 		deluge::base::notify::set_notice_observer(outer_ != nullptr ? &observe : nullptr);
 	}
@@ -191,104 +154,32 @@ public:
 	}
 
 	/// @brief Forget every event so far.
-	/// @brief Every event forgotten, and the notice last popped with them: a display call after a clear is a popup of
-	///        its own, not that notice shown.
-	void clear() {
-		events_.clear();
-		popped_.reset();
-	}
-
-	/// @return Whether legacy's display holds a popup now (what `hasPopup` answers).
-	[[nodiscard]] bool showing() const { return recorder_.shown_.has_value(); }
+	void clear() { events_.clear(); }
 
 private:
-	/// @brief Legacy's display, reporting each call to the capture and keeping the one popup it shows.
-	struct Recorder final : deluge::hid::Display {
-		explicit Recorder(PopupCapture& capture) : capture_(&capture) {}
-		constexpr size_t getNumBrowserAndMenuLines() override { return 3; }
-		void displayPopup(char const* text, int8_t num_flashes, bool /*align_right*/, uint8_t /*draw_dot*/,
-		                  int32_t /*blink_speed*/, PopupType type) override {
-			show(num_flashes == 0 ? PopupEvent::Kind::PERSISTENT : PopupEvent::Kind::POPUP, text, type);
-		}
-		void popupText(char const* text, PopupType type) override { show(PopupEvent::Kind::PERSISTENT, text, type); }
-		void popupTextTemporary(char const* text, PopupType type) override {
-			show(PopupEvent::Kind::POPUP, text, type);
-		}
-		void cancelPopup() override {
-			shown_.reset();
-			capture_->add(PopupEvent::Kind::CANCEL, "", PopupEvent::Route::DISPLAY);
-		}
-		void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/,
-		              DelugeTier /*context*/) override {}
-		void displayError(Error error) override {
-			shown_ = PopupType::GENERAL;
-			capture_->add(PopupEvent::Kind::ERROR_CODE, std::to_string(static_cast<int32_t>(error)),
-			              PopupEvent::Route::DISPLAY);
-		}
-		void removeWorkingAnimation() override {
-			capture_->add(PopupEvent::Kind::CLEAR_WORKING, "", PopupEvent::Route::DISPLAY);
-		}
-		void displayLoadingAnimationText(char const* text, bool /*delayed*/, bool /*transparent*/) override {
-			capture_->add(PopupEvent::Kind::WORKING, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
-		}
-		// `removeWorkingAnimation` on the one implementation there is (`hid/display/oled.h`).
-		void removeLoadingAnimation() override { removeWorkingAnimation(); }
-		void displayNotification(std::string_view title, std::optional<std::string_view> value) override {
-			shown_ = PopupType::NOTIFICATION;
-			capture_->add(PopupEvent::Kind::NOTIFICATION, banner(title, value.value_or("")),
-			              PopupEvent::Route::DISPLAY);
-		}
-		bool hasPopup() override { return capture_->mode_ == Mode::RECORD && shown_.has_value(); }
-		bool hasPopupOfType(PopupType type) override {
-			return capture_->mode_ == Mode::RECORD && shown_.has_value() && *shown_ == type;
-		}
-		void consoleText(char const* text) override {
-			capture_->add(PopupEvent::Kind::CONSOLE, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
-		}
-		void timerRoutine() override {}
-
-		void show(PopupEvent::Kind kind, char const* text, PopupType type) {
-			shown_ = type;
-			capture_->add(kind, text != nullptr ? text : "", PopupEvent::Route::DISPLAY);
-		}
-
-		PopupCapture* capture_;
-		/// The type of the popup on show, or nothing.
-		std::optional<PopupType> shown_;
-	};
-
 	/// @brief The capture notices are shown to: the innermost in scope.
 	static PopupCapture*& active() {
 		static PopupCapture* capture = nullptr;
 		return capture;
 	}
 
-	/// @brief A notice pushed, recorded as the event `notify_drain` turns it into; or popped, kept until the next event
-	///        so legacy's display showing it is not recorded twice.
+	/// @brief A notice pushed, recorded as the event the shell shows it as. A popped one is already recorded.
 	static void observe(const deluge::base::notify::Notice& n, deluge::base::notify::NoticeTurn turn) {
 		PopupCapture* capture = active();
-		if (capture == nullptr) {
+		if (capture == nullptr || turn != deluge::base::notify::NoticeTurn::Pushed) {
 			return;
 		}
 		PopupEvent e = event_of(n);
-		if (turn == deluge::base::notify::NoticeTurn::Pushed) {
-			if (e.kind == PopupEvent::Kind::POPUP || e.kind == PopupEvent::Kind::PERSISTENT) {
-				capture->unshown_ = e.text;
-			}
-			else if (e.kind == PopupEvent::Kind::ERROR_CODE) {
-				capture->unshown_ = std::string{deluge::ui::scenes::error_lookup(n.error_code)};
-			}
-			else if (e.kind == PopupEvent::Kind::CANCEL) {
-				capture->unshown_.reset();
-			}
-			capture->add(e.kind, std::move(e.text), PopupEvent::Route::NOTICE);
-			return;
+		if (e.kind == PopupEvent::Kind::POPUP || e.kind == PopupEvent::Kind::PERSISTENT) {
+			capture->unshown_ = e.text;
 		}
-		// `notify_drain` takes a banner down with a plain cancel, and only when one is up.
-		if (e.kind == PopupEvent::Kind::CANCEL_NOTIFICATION) {
-			e.kind = PopupEvent::Kind::CANCEL;
+		else if (e.kind == PopupEvent::Kind::ERROR_CODE) {
+			capture->unshown_ = std::string{deluge::ui::scenes::error_lookup(n.error_code)};
 		}
-		capture->popped_ = std::move(e);
+		else if (e.kind == PopupEvent::Kind::CANCEL) {
+			capture->unshown_.reset();
+		}
+		capture->add(e.kind, std::move(e.text), PopupEvent::Route::NOTICE);
 	}
 
 	/// @return @p n as the event the user sees, its route left to the caller.
@@ -326,10 +217,6 @@ private:
 	}
 
 	void add(PopupEvent::Kind kind, std::string text, PopupEvent::Route route) {
-		const std::optional<PopupEvent> popped = std::exchange(popped_, std::nullopt);
-		if (route == PopupEvent::Route::DISPLAY && popped.has_value() && popped->kind == kind && popped->text == text) {
-			return; // the notice just popped, shown: recorded when it was pushed
-		}
 		if (mode_ == Mode::RECORD) {
 			events_.push_back(PopupEvent{.kind = kind, .text = std::move(text), .route = route});
 		}
@@ -337,15 +224,10 @@ private:
 
 	Mode mode_;
 	PopupCapture* outer_;
-	deluge::hid::Display* saved_display_;
-	Recorder recorder_;
 	std::vector<PopupEvent> events_;
-	/// The notice popped last, as legacy's display would show it, until the next event.
-	std::optional<PopupEvent> popped_;
 	/// The text of the popup or error notice pushed last and not yet read off the shell by `shown`: the shell shows
-	/// only the
-	///        latest, a newer one updating it in place and a cancel taking it down. Kept across `clear`, since the
-	///        shell may show it a step after the push.
+	/// only the latest, a newer one updating it in place and a cancel taking it down. Kept across `clear`, since the
+	/// shell may show it a step after the push.
 	std::optional<std::string> unshown_;
 };
 

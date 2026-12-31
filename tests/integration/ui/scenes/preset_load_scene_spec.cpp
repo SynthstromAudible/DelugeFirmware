@@ -17,7 +17,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
-#include "gui/ui/shell_host/lister.h"
+#include "ports/lister.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
@@ -65,14 +65,16 @@ struct Opened {
 	FakePresetLoad load;
 	bind::test::RecordingCardActions cards;
 	const deluge::ui::shell::InputLowering lowering{deluge::ui::scenes::deluge_profile(), {}};
-	explicit Opened(bind::PresetLoadRow row = bind::PresetLoadRow::Synth, bool over_clip = false) {
+	explicit Opened(bind::PresetLoadRow row = bind::PresetLoadRow::Synth, bool over_clip = false,
+	                deluge::ui::scenes::menu::RootView root_view = deluge::ui::scenes::menu::RootView::Other) {
 		fx::write_load_presets();
 		load.bound_row = row;
 		load.shows_audition = over_clip;
 		deluge::ui::scenes::menu::MenuContext ctx{};
-		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::gui::shell_host::lister();
+		ctx.ports.lister = held_lister != nullptr ? held_lister : &deluge::ports::lister();
 		ctx.ports.preset_load = &load;
 		ctx.ports.card_actions = &cards;
+		ctx.root_view = root_view;
 		pl::preset_load_scene().open(ctx);
 		(void)pl::preset_load_scene().on_enter(deluge::ui::shell::SceneId{pl::kPresetLoadSceneKind, 0});
 		(void)pl::preset_load_scene().after_render(); // the opening listing, run inline, lands
@@ -321,6 +323,17 @@ describe preset_load_scene("the preset load browser", $ {
 		Opened o;
 		expect(pl::preset_load_scene().greyout_mask().cols).to_equal(uint32_t{0xFFFFFFFF});
 		expect(closes(o.pad(17, 0, 64))).to_be_true();
+	});
+
+	// `LoadInstrumentPresetUI::opened` over the keyboard:
+	// `PadLEDs::skipGreyoutFade()` (`origin/main:src/deluge/hid/led/pad_leds.h`).
+	it("greys the keyboard at once, where over any other view the greyout fades in", _ {
+		{
+			Opened o{bind::PresetLoadRow::Synth, false, deluge::ui::scenes::menu::RootView::Keyboard};
+			expect(pl::preset_load_scene().greyout_changes_instantly()).to_be_true();
+		}
+		Opened o;
+		expect(pl::preset_load_scene().greyout_changes_instantly()).to_be_false();
 	});
 });
 // clang-format on

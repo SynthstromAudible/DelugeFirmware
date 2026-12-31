@@ -177,9 +177,10 @@ AcceptOutcome sample_accept(const menu::MenuContext& ctx, std::string_view path,
 	(void)path;
 	(void)error;
 	// See `Descriptor::accept`: `SampleBrowser::enterKeyPress`'s file arm is `claimCurrentFile()`, which names
-	// `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView` and loads with the browser up under
-	// the working animation. The scene hands the path to its host and waits; the host runs the claim against the
-	// legacy object, and the claim's completion answers `deferred_load_done`.
+	// `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) and
+	// `instrumentClipView` and loads with the browser up under the working animation. The scene hands the path to its
+	// host and waits; the host runs the claim against the legacy object, and the claim's completion answers
+	// `deferred_load_done`.
 	return AcceptOutcome::DeferAndWait;
 }
 
@@ -204,9 +205,10 @@ std::optional<std::string> midi_device_file(const menu::MenuContext& ctx) {
 
 bool midi_device_can(const menu::MenuContext& ctx) {
 	// `LoadMidiDeviceDefinitionUI::opened` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`)
-	// refuses unless the current output is a MIDI one. Its other conjunct, `getRootUI()->toClipMinder()`, is a UI read
-	// this layer may not make (`scenes-no-root-ui`); the menu tree only reaches this item from a clip minder anyway,
-	// since `midi_device_linked` hangs off the MIDI/CV root, so the surviving test is the one that discriminates.
+	// refuses unless the current output is a MIDI one. Its other conjunct,
+	// `getRootUI()->toClipMinder()` (`origin/main:src/deluge/gui/ui/ui.h`), is a UI read this layer may not make
+	// (`scenes-no-root-ui`); the menu tree only reaches this item from a clip minder anyway, since `midi_device_linked`
+	// hangs off the MIDI/CV root, so the surviving test is the one that discriminates.
 	return midi_device_file(ctx).has_value();
 }
 

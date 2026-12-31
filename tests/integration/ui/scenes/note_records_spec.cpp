@@ -1,10 +1,8 @@
 // A row's notes live in its model record: a bound row reads and writes them there, a clone's rows hold copies of their
 // own, a kit row deleted and brought back keeps them, an unbound row holds its own, a take records
 // past one chunk and into the middle of a dense row, and a song with a long row saves and loads it unchanged.
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
@@ -18,6 +16,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "ports/clip_edits.h"
 #include "project/capture_stores.h"
 #include "project/doc_clip.h"
 #include "project/doc_note_row.h"
@@ -33,6 +32,7 @@
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -247,7 +247,7 @@ describe note_records("a row's notes, held in its model record", ${
 		expect(before).not_().to_be_null();
 		const std::vector<int32_t> keys = before != nullptr ? keys_of(before->notes()) : std::vector<int32_t>{};
 		expect(keys.empty()).to_be_false();
-		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address)).to_be_true();
+		expect(deluge::ports::clip_edits().delete_kit_row(address)).to_be_true();
 		expect(row_with_id(address.row)).to_be_null();
 		(void)actionLogger.undo();
 		const NoteRow* after = row_with_id(address.row);
@@ -274,7 +274,7 @@ describe note_records("a row's notes, held in its model record", ${
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, kPitch, 0, 1);
 		f.clip->setLoopLength(1536);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		NoteRow* row = row_at(*f.clip);
@@ -302,7 +302,7 @@ describe note_records("a row's notes, held in its model record", ${
 			spec::add_note(f.clip, kPitch, n * 12, 1);
 			before.push_back(n * 12);
 		}
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		NoteRow* row = row_at(*f.clip);

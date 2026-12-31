@@ -9,8 +9,8 @@
 /// segment brightnesses are read. Entry `mode * 3 + offset index` holds both columns at that step.
 ///
 /// A turn across a centred param's middle stops on it and blinks there (main #5391's `stopAtCenter`), and a blink
-/// starts dark (`indicator_leds`' `blinkKnobIndicatorLevelTimeout` sets level 0 first): such a step's column reads
-/// all zero.
+/// starts dark (`indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)' `blinkKnobIndicatorLevelTimeout`
+/// sets level 0 first): such a step's column reads all zero.
 
 #include <array>
 #include <cstdint>

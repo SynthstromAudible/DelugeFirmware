@@ -9,9 +9,9 @@
 /// (`gui/menu_item/` has 18 *files* naming `checkPermissionToBeginSession`; two of them,
 /// `origin/main:src/deluge/gui/menu_item/menu_item.cpp`/`.h`, are the base rather than overrides.)
 ///
-/// @note **No UI reads.** `setup()` consults `getCurrentUI()`, `currentUIMode`,
-///       `rootUIIsClipMinderScreen()`, `Buttons::isShiftButtonPressed()` and its own
-///       `setupKitGlobalFXMenu` member. None of that is reachable from `src/ui/scenes` -- the caller
+/// @note **No UI reads.** `setup()` consults `getCurrentUI()`, `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`),
+///       `rootUIIsClipMinderScreen()`, `Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`) and
+///       its own `setupKitGlobalFXMenu` member. None of that is reachable from `src/ui/scenes` -- the caller
 ///       reduces it to `context_for`'s `performance_view` / `session_or_arranger_root` /
 ///       `session_view_root` / `kit_global_fx` arguments. See `context.cpp` for the branch-by-branch
 ///       mapping and for what stayed behind.
@@ -31,6 +31,18 @@ class Song;
 namespace deluge::ui::scenes::menu {
 
 struct Node;
+
+/// @brief The root view a menu opens over.
+enum class RootView : uint8_t {
+	Other,          ///< none, or one the menu does not tell apart
+	Session,        ///< the session view
+	Arranger,       ///< the arranger
+	InstrumentClip, ///< an instrument clip's view
+	AudioClip,      ///< an audio clip's view
+	Automation,     ///< the automation view, over either kind of clip or the arranger
+	Keyboard,       ///< the keyboard screen
+	Performance,    ///< the performance view
+};
 
 /// @brief Everything a menu item needs to know about what it is editing.
 ///
@@ -55,10 +67,10 @@ struct MenuContext {
 	///
 	/// `Count` is the enumerator count, not a root.
 	///
-	/// @note `setup()` picks `NoteEditor`/`NoteRowEditor` from a `currentUIMode` this layer may not
-	///       read (`noteEditorRootMenu` and `noteRowEditorRootMenu` in `SoundEditor::setup`) -- so, unlike every
-	///       other enumerator here, `context_for` never assigns either one; a caller that wants one
-	///       (`gui/ui/menu_entry.cpp`'s `openMenu`, `NoteMode`) sets `ctx.root` itself
+	/// @note `setup()` picks `NoteEditor`/`NoteRowEditor` from a `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`)
+	///       this layer may not read (`noteEditorRootMenu` and `noteRowEditorRootMenu` in `SoundEditor::setup`) -- so,
+	///       unlike every other enumerator here, `context_for` never assigns either one; a caller that wants one
+	///       (`ports/menu_entry.cpp`'s `openMenu`, `NoteMode`) sets `ctx.root` itself
 	///       after resolving the rest of the context.
 	enum class Root : uint8_t {
 		Sound,
@@ -86,7 +98,7 @@ struct MenuContext {
 	deluge::midi::DeviceId midi_device{};
 
 	/// @brief Is the AFFECT-ENTIRE button held right now? Legacy's
-	///        `currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR`
+	///        `currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR` (`origin/main:src/deluge/gui/ui/ui.h`)
 	///        (`UnpatchedParam::writeCurrentValue` and the 20-odd items that spell the same test).
 	///
 	/// A UI fact, so -- like `midi_device` -- `context_for()` never assigns it: the caller sets it,
@@ -129,17 +141,19 @@ struct MenuContext {
 	bool is_audio_clip = false;
 	bool is_song_view = false;
 
-	/// @brief Is the root UI the **session view specifically** -- legacy's `getRootUI() == &sessionView`
-	///        (`MidiLearn::isRelevant` in `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`,
-	///        `ConfigureMacros::isRelevant` (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`))?
+	/// @brief Is the root UI the **session view specifically** -- legacy's
+	///        `getRootUI() == &sessionView` (`origin/main:src/deluge/gui/ui/ui.h`) (`MidiLearn::isRelevant` in
+	///        `origin/main:src/deluge/gui/menu_item/song/midi_learn.h`, `ConfigureMacros::isRelevant`
+	/// (`origin/main:src/deluge/gui/menu_item/song/configure_macros.h`))?
 	///
 	/// `is_song_view` above is the *other* legacy expression, `!rootUIIsClipMinderScreen()` (`SoundEditor::setup` in
 	/// `origin/main:src/deluge/gui/ui/sound_editor.cpp`), and one song root serves three views: `setup()` picks
 	/// `soundEditorRootMenuSongView` for `sessionView`, `arrangerView` **and** `automationView` alike (the song-view
 	/// arm of `SoundEditor::setup`). Only two items in that root care which of the three it is, and they are the two
-	/// `getRootUI()` reads above; `relevance::is_session_view` is what spends this field. So the pair is a two-bit
-	/// encoding of a three-way fact -- deliberately, and deliberately no finer: nothing in the port distinguishes the
-	/// arranger from the song automation view, because no legacy `isRelevant` does either.
+	/// `getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`) reads above; `relevance::is_session_view` is what spends
+	/// this field. So the pair is a two-bit encoding of a three-way fact -- deliberately, and deliberately no finer:
+	/// nothing in the port distinguishes the arranger from the song automation view, because no legacy `isRelevant`
+	/// does either.
 	///
 	/// `is_song_view` is implied by this one (`sessionView` is not a clip minder), never the
 	/// reverse. `context_for` does not enforce that: it transcribes its arguments, exactly as it
@@ -160,15 +174,10 @@ struct MenuContext {
 	};
 	RootGreyout root_greyout = RootGreyout::Menu;
 
-	/// @brief Whether the root UI under the menu is the keyboard screen (`getRootUI() ==
-	///        &keyboardScreen`), which this layer may not read: the menu's opener sets it.
+	/// @brief The root view under the menu: the menu's opener sets it, and the host again whenever the root changes.
 	///
 	/// Not read from `root_greyout`, which is also `Nothing` under the automation view's editor.
-	bool root_is_keyboard = false;
-
-	/// @brief Whether the root UI under the menu is the automation view (`getRootUI() == &automationView`), which
-	///        this layer may not read: the menu's opener sets it, and the host again whenever the root changes.
-	bool root_is_automation = false;
+	RootView root_view = RootView::Other;
 
 	/// @brief The MIDI CC the automation view's param editor has selected, which its CC rename edits the label of
 	///        (`rename::TargetId::MidiCc`); none for any other context. The CC rename's opener sets it, from the
@@ -219,8 +228,8 @@ struct MenuContext {
 ///                                performance view. Also stands in for the song-root arm's
 ///                                `currentUI == &sessionView || &arrangerView || &automationView`
 ///                                with shift not held.
-/// @param session_view_root       `getRootUI() == &sessionView` -- the *narrower* fact
-///                                `session_or_arranger_root` cannot carry, and the only thing that
+/// @param session_view_root       `getRootUI() == &sessionView` (`origin/main:src/deluge/gui/ui/ui.h`) -- the
+///                                *narrower* fact `session_or_arranger_root` cannot carry, and the only thing that
 ///                                separates the three views the song-root arm funnels into one.
 ///                                See `MenuContext::is_session_view`. Implies
 ///                                `session_or_arranger_root`; passing it true with that false is a

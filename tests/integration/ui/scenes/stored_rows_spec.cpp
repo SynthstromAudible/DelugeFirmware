@@ -1,10 +1,8 @@
 // What the views and undo keep of a clip's row is its address: a held step-edit region stays on its row when the row
 // moves, and an undo record of a row reverts that row in its own clip, whatever clip is current.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -18,7 +16,9 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/knob_focus.h"
 #include "processing/sound/sound_drum.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "project/note_address.h"
 #include "project/topology/ids.h"
@@ -40,18 +40,18 @@ describe stored_rows("rows kept by address", ${
 		SoundDrum* first = spec::add_drum<SoundDrum>(f);
 		SoundDrum* second = spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = false;
-		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::ports::focus_knobs_on(f.clip, false);
 		NoteRow* held = f.clip->getNoteRowForDrum(second);
-		deluge::gui::shell_host::set_mod_region(0, 24, deluge::bridge::address_of(*f.clip, *held));
+		deluge::ports::set_mod_region(0, 24, deluge::bridge::address_of(*f.clip, *held));
 
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::MoveNoteRow move{deluge::project::ClipId{f.clip->id()}, *held->row_id(), 0};
 		expect(deluge::edits::apply(ctx, move, nullptr)).to_equal(Error::NONE);
-		expect(deluge::gui::shell_host::step_edit_region_holds(*f.clip, *f.clip->getNoteRowForDrum(second))).to_be_true();
-		expect(deluge::gui::shell_host::step_edit_region_holds(*f.clip, *f.clip->getNoteRowForDrum(first))).to_be_false();
+		expect(deluge::ports::step_edit_region_holds(*f.clip, *f.clip->getNoteRowForDrum(second))).to_be_true();
+		expect(deluge::ports::step_edit_region_holds(*f.clip, *f.clip->getNoteRowForDrum(first))).to_be_false();
 
-		deluge::gui::shell_host::set_mod_region();
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::set_mod_region();
+		deluge::ports::release_knobs();
 		spec::make_current(nullptr);
 	});
 
@@ -70,7 +70,7 @@ describe stored_rows("rows kept by address", ${
 		if (!address) {
 			return;
 		}
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetNoteRowLength shorter{*address, before / 2};
