@@ -10,6 +10,7 @@
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "project/schema/param_target_schema.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 
@@ -163,7 +164,7 @@ inline sch::Appended append_mapping(MappingTable& table, std::size_t /*index*/, 
                                     sch::FunctionRef<void(Mapping&)> fill) {
 	Mapping mapping;
 	fill(mapping);
-	table.restore(std::move(mapping));
+	table.restore(std::move(mapping), kUnrecorded);
 	return sch::Appended::Yes;
 }
 

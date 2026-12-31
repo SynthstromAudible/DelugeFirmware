@@ -5,6 +5,8 @@
 #include "project/doc_note_row.h"
 
 import std.compat;
+import deluge.project.change_feed;
+import deluge.project.transaction;
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -15,14 +17,18 @@ import std.compat;
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
+#include "project/baselines.h"
+#include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "project/version_capture.h"
+#include "project/param_layers.h"
+#include "project/shared.h"
 #include "util/exceptions.h"
 
 namespace deluge::edits {
@@ -134,6 +140,7 @@ bool follows_held_lanes(Action& step, const ReversibleEdit& edit) {
 ///        an older lane record meets it as the newer ones leave it. What else the edit's frame noted is the edit's
 ///        inverse's alone.
 void follow_held_lanes(Action& step, ::Song& song, project::CapturedVersions captured, const ReversibleEdit* target) {
+	song.live.feed.deliver(project::Change{captured, project::Cause::Write}); // whatever of it a lane record takes
 	if (target == nullptr || captured.empty()) {
 		return;
 	}
@@ -285,8 +292,55 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured,
 
 } // namespace
 
+namespace {
+
+/// @return The oldest of @p step's record pairs holding a pair of lane @p address (the step's undo gives back its
+///         before), or null where none does.
+RecordPairs* oldest_holding_lane(Action& step, const project::ParamAddress& address) {
+	RecordPairs* oldest = nullptr;
+	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		ReversibleEdit* const inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS
+		    && std::ranges::contains(static_cast<RecordPairs*>(inverse)->pairs().of<project::ParamLaneRecords>(),
+		                             address,
+		                             &project::VersionPair<project::ParamAddress, project::DocAutoParam>::key)) {
+			oldest = static_cast<RecordPairs*>(inverse); // the list runs newest first
+		}
+	}
+	return oldest;
+}
+
+} // namespace
+
+void hold_baseline_overflow(Action& step, ::Song& song, const BaselineOverflow& overflow) {
+	project::CapturedVersions added;
+	for (const project::ParamAddress& address :
+	     project::lanes_of_baseline(song.project, overflow.owner, overflow.space, overflow.id)) {
+		if (RecordPairs* const held = oldest_holding_lane(step, address)) {
+			(void)held->shift_lane_before(address, overflow.rest);
+			continue;
+		}
+		const project::Shared<project::DocAutoParam> live = project::ParamLaneRecords::live(song.project, address);
+		if (!live) {
+			continue;
+		}
+		project::DocAutoParam back = *live;
+		back.clip_offset = project::add_saturating(back.clip_offset, overflow.rest);
+		added.of<project::ParamLaneRecords>().push_back(
+		    {.key = address, .before = project::Shared<project::DocAutoParam>::make(std::move(back)), .after = live});
+	}
+	if (!added.empty()) {
+		record_pairs(step, song, std::move(added));
+	}
+}
+
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run,
                   FoldRule rule) {
+	// The engine's followers hear the write whole, before the step keeps what it keeps of it
+	song.live.feed.deliver(project::Change{captured, project::Cause::Write});
 	// A row made or dropped in a clip that does not hold its rows' presence (a kit row, which comes and goes with its
 	// drum) is no step's to make or drop: its drum's own records bring it back
 	std::erase_if(captured.template of<project::NoteRowRecords>(), [&](const auto& pair) {
@@ -374,12 +428,14 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 			record_pairs(*step, song, std::move(captured), run);
 		}
 		else {
+			song.live.feed.deliver(project::Change{captured, project::Cause::Write}); // made, though no step takes it
 			actionLogger.note_record_failed(); // no step of the preview's could open: no older step takes its write
 		}
 		return;
 	}
 	Action* const newest = actionLogger.firstAction[BEFORE];
 	if (newest == nullptr) {
+		song.live.feed.deliver(project::Change{captured, project::Cause::Write}); // no step takes it, but it is made
 		actionLogger.deleteLog(AFTER);                  // a redo would find the records changed behind it
 		song.live.drum_hibernation.let_go_unheld(song); // no step holds what it replaced
 		song.live.parked.let_go_unheld_unparkable(song);
@@ -391,22 +447,23 @@ void fold_into_newest(::Song& song, project::CapturedVersions captured) {
 }
 
 void settle_kept_drums(::Song& song) {
-	if (!project::capture_open() && !actionLogger.reverting() && !actionLogger.preview_open()) {
+	if (!recording_open() && !actionLogger.reverting() && !actionLogger.preview_open()) {
 		song.live.drum_hibernation.settle(song);
 	}
 }
 
 bool land_render_mapping_writes(::Song& song, bridge::OverflowReconcile reconcile) {
-	if (project::capture_open() || project::current_lane_write()) {
+	if (recording_open() || project::current_lane_write()) {
 		return bridge::applyPendingMappingOps(song, reconcile);
 	}
-	project::VersionCapture frame{song.project};
+	project::Transaction transaction{song.project};
 	bool owed = false;
 	{
+		const RecordInto recording{transaction};
 		const project::LaneWriteScope scope{project::LaneWrite::Edit};
 		owed = bridge::applyPendingMappingOps(song, reconcile);
 	}
-	fold_into_newest(song, frame.take());
+	fold_into_newest(song, transaction.take());
 	return owed;
 }
 
@@ -457,27 +514,32 @@ private:
 	Edit& edit_;
 };
 
-/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
+/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch's transaction.
 Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std::optional<RunKey> run) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
-	// With a step, the owner records the edit replaces are noted; a versioned edit's step holds them as its undo, and
-	// any other edit's frame keeps its writes from an outer versioned edit's, its own inverse undoing them (a lane the
-	// step's lane record holds follows it there: follow_held_lanes)
-	std::optional<project::VersionCapture> frame;
-	if (step != nullptr) {
-		frame.emplace(ctx.model, edit.versioned() || follows_held_lanes(*step, edit)
-		                             ? project::VersionCapture::Keeps::Versions
-									 : project::VersionCapture::Keeps::Nothing);
-	}
-	std::expected<Inverse, Error> inverse = [&] {
-		const project::LaneWriteScope scope{step != nullptr ? project::LaneWrite::Edit
-		                                                    : project::LaneWrite::Unrecorded};
+	// With a step, the owner records the edit replaces are noted into a transaction of its own; a versioned edit's step
+	// holds them as its undo, and any other edit records nothing, keeping its writes from an outer versioned edit's,
+	// its own inverse undoing them (a lane the step's lane record holds follows it there: follow_held_lanes)
+	std::optional<project::Transaction> kept;
+	std::expected<Inverse, Error> inverse = [&]() -> std::expected<Inverse, Error> {
+		if (step == nullptr) {
+			const project::LaneWriteScope scope{project::LaneWrite::Unrecorded};
+			return edit.apply(ctx);
+		}
+		const project::LaneWriteScope scope{project::LaneWrite::Edit};
+		if (edit.versioned() || follows_held_lanes(*step, edit)) {
+			kept.emplace(ctx.model);
+			const RecordInto recording = RecordInto::nested(*kept);
+			const InTransaction in{ctx, &*kept};
+			return edit.apply(ctx);
+		}
+		const RecordNothing recording{ctx.model};
+		const InTransaction in{ctx, nullptr};
 		return edit.apply(ctx);
 	}();
-	project::CapturedVersions captured = frame ? frame->take() : project::CapturedVersions{};
-	frame.reset();
+	project::CapturedVersions captured = kept ? kept->take() : project::CapturedVersions{};
 	ctx.step = outer_step;
 	if (!inverse) {
 		return inverse.error();
@@ -616,13 +678,53 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	return apply_opening(ctx, edit, opening, step, run);
 }
 
+namespace {
+
+/// The step the plain Edit being applied joins, while it applies.
+Action* joined_step = nullptr;
+
+/// @brief For its life, @ref joined_step is the newest step where @p opening joins it, as getNewAction() would.
+class JoinedStep {
+public:
+	explicit JoinedStep(const StepOpening& opening) noexcept : outer_{joined_step} {
+		if (opening.owner) {
+			joined_step = actionLogger.open_step_of(*opening.owner); // a recording pass's step, where it has one open
+			return;
+		}
+		Action* const newest = actionLogger.firstAction[BEFORE];
+		joined_step = newest != nullptr && newest->openForAdditions && newest->type == opening.type
+		                      && opening.addition == ActionAddition::ALLOWED && !opening.join_same_scope_only
+		                  ? newest
+		                  : nullptr;
+	}
+	~JoinedStep() { joined_step = outer_; }
+	JoinedStep(const JoinedStep&) = delete;
+	JoinedStep& operator=(const JoinedStep&) = delete;
+	JoinedStep(JoinedStep&&) = delete;
+	JoinedStep& operator=(JoinedStep&&) = delete;
+
+private:
+	Action* outer_;
+};
+
+} // namespace
+
+bool joined_step_holds_lane(const project::ParamAddress& address) noexcept {
+	const RecordPairs* const held = joined_step != nullptr ? lane_record_of(*joined_step) : nullptr;
+	return held != nullptr
+	       && std::ranges::contains(held->pairs().of<project::ParamLaneRecords>(), address,
+	                                &project::VersionPair<project::ParamAddress, project::DocAutoParam>::key);
+}
+
 Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	if (opening.owner) {
+		const JoinedStep joined{opening};
 		EditInStep in_step{edit};
 		return apply_opening(ctx, in_step, opening, step, opening.run);
 	}
-	if (project::capture_open()) {
-		// Inside another edit's step (its frame is open): this edit is part of that one, which holds what it replaces
+	if (recording_open()) {
+		// Inside another edit's step (its transaction is open): this edit is part of that one, which holds what it
+		// replaces
 		if (step != nullptr) {
 			*step = nullptr;
 		}
@@ -630,7 +732,8 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	}
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
-	// The table writes the render queued are no gesture's: they land before the step's frame, folding into the newest
+	// The table writes the render queued are no gesture's: they land before the step's transaction, folding into the
+	// newest
 	(void)land_render_mapping_writes(ctx.song);
 	if (opening.require_step && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
 		if (step != nullptr) {
@@ -643,12 +746,15 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	project::CapturedVersions captured;
 	Error error = Error::NONE;
 	{
-		project::VersionCapture frame{ctx.model};
+		const JoinedStep joined{opening};
+		project::Transaction transaction{ctx.model};
 		{
+			const RecordInto recording{transaction};
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			const InTransaction in{ctx, &transaction};
 			error = edit.apply(ctx);
 		}
-		captured = frame.take();
+		captured = transaction.take();
 	}
 	Action* opened = nullptr;
 	if (!captured.empty()) {

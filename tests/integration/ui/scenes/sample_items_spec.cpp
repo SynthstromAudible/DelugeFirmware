@@ -17,9 +17,9 @@
 ///     other -- so an item wired to the wrong source fails rather than passing on symmetry.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
+#include "ports/menu_view_of.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/sample_marker.h"
@@ -48,7 +48,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -62,7 +61,6 @@
 
 #include "fakes.h"
 #include "support/menu_engine.h"
-#include "support/popup_capture.h"
 #include "support/sample_items_fixtures.h"
 #include "support/shortcut_layout.h"
 #include "support/song_fixture.h"
@@ -487,12 +485,6 @@ describe sample_items_mapping("scenes::menu the sample items: the mapping", $ {
 
 describe sample_items_opening("scenes::menu the sample items: what each one opens", $ {
 
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	it("file0_selector opens the sample browser in source 0's folder", _ {
 		spec::QuietAudio quiet;
 		CleanScenes clean;
@@ -587,12 +579,12 @@ describe sample_items_opening("scenes::menu the sample items: what each one open
 	});
 
 	it("opens the marker editor over the keyboard root with the greyout shown at once", _ {
-		// `MarkerItem::on_focus` hands the menu's context to the editor, `root_is_keyboard` included.
+		// `MarkerItem::on_focus` hands the menu's context to the editor, `root_view` included.
 		spec::QuietAudio quiet;
 		CleanScenes clean;
 		ClipRig r;
 		MenuContext c = r.ctx();
-		c.root_is_keyboard = true;
+		c.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		focus_in(r.shell, c, nodes::audio_clip_waveform);
 		expect(r.on_stack(marker::kMarkerSceneKind)).to_be_true();
 		expect(marker::marker_scene().greyout_changes_instantly()).to_be_true();

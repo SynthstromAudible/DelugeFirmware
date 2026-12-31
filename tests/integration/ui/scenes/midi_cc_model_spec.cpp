@@ -19,9 +19,8 @@
 /// @brief A MIDI clip's CC lanes as model edits by address (P5-4a2c3b3): a write makes its CC in the model's sorted
 /// list, recorded in the write's undo step; a look-up makes nothing; the collection follows the list.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -49,6 +48,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/players/playing_value.h"
 #include "project/automation_codec.h"
 #include "project/capture_stores.h"
@@ -63,6 +63,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/setting_group.h"
+#include "project/unrecorded.h"
 #include "project/while_recording.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
@@ -84,6 +85,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -303,7 +306,8 @@ describe midi_cc_model(
 	    it(
 	        "takes back the write and its CC in one undo, and brings both back in one redo", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		        deluge::app::change_root(
+		            deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 74), 1 << 28)).to_equal(true);
 		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
@@ -314,7 +318,7 @@ describe midi_cc_model(
 		        expect(value_at(*f.song, cc_at(*f.clip, 74))).to_equal(std::optional<int32_t>{1 << 28});
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
@@ -331,14 +335,14 @@ describe midi_cc_model(
 	    it(
 	        "makes a display's CC with no undo step", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView);
+		        deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		        actionLogger.deleteAllLogs();
 		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 40,
 				                                       deluge::edits::midi_ccs::Record::No))
 		            .to_equal(true);
 		        expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{40});
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
@@ -390,7 +394,8 @@ describe midi_cc_model(
 	    it(
 	        "puts a CC learned on a clip that is not the active one in that clip's list, and its write in one undo", _ {
 		        KnobRig rig{20};
-		        changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		        deluge::app::change_root(
+		            deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		        actionLogger.deleteAllLogs();
 		        // A learned knob's lane on the second session clip, while the first is the active one
 		        const std::optional<deluge::bridge::LaneTarget> lane =
@@ -407,7 +412,7 @@ describe midi_cc_model(
 		        expect(listed(*rig.f.song, *rig.f.clip)).not_().to_contain(uint8_t{34});
 		        expect(follows(*rig.f.song, *rig.second)).to_equal(true);
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
@@ -587,12 +592,14 @@ describe midi_cc_model(
 		        expect(static_cast<bool>(version)).to_equal(true);
 		        {
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {});
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {},
+					                                           deluge::project::kUnrecorded);
 		        }
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{});
 		        {
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version);
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version,
+					                                           deluge::project::kUnrecorded);
 		        }
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{20});
 		        const deluge::project::DocAutoParam* lane = f.song->project.read_lane(cc_at(*f.clip, 20));
@@ -607,8 +614,10 @@ describe midi_cc_model(
 		        const auto version = deluge::project::ParamLaneRecords::live(f.song->project, cc_at(*f.clip, 20));
 		        {
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {});
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version);
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {},
+					                                           deluge::project::kUnrecorded);
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version,
+					                                           deluge::project::kUnrecorded);
 		        }
 		        deluge::modulation::publishDirtyLanes(true);
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
@@ -617,20 +626,20 @@ describe midi_cc_model(
 	    it(
 	        "holds a CC a write makes as a lane pair whose before is absent, and no other record", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView);
+		        deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
 		        expect(inverses_in(actionLogger.firstAction[BEFORE])).to_equal(size_t{0});
 		        expect(held_before(actionLogger.firstAction[BEFORE], cc_at(*f.clip, 20)))
 		            .to_equal(std::optional<bool>{false});
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
 	        "redoes a CC add after a look-up made its lane again, empty", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView);
+		        deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
 		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
@@ -642,13 +651,13 @@ describe midi_cc_model(
 		        expect(value_at(*f.song, cc_at(*f.clip, 20))).to_equal(std::optional<int32_t>{1 << 28});
 		        expect(follows(*f.song, *f.clip)).to_equal(true);
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
 
 	    it(
 	        "refuses the redo of a CC add whose lane a value no step holds made since", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView);
+		        deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 20), 1 << 28)).to_equal(true);
 		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
@@ -661,7 +670,7 @@ describe midi_cc_model(
 		        expect(actionLogger.revert(AFTER, false, false)).to_equal(false);
 		        expect(deluge::players::shownValue(ccs_of(*f.clip), 20)).to_equal(1234);
 		        actionLogger.deleteAllLogs();
-		        nullifyUIs();
+		        deluge::app::take_down_uis();
 	        });
     });
 

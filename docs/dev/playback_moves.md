@@ -45,7 +45,10 @@ eight held notes when its instrument is made, so a note-on does not allocate; an
   linear recording, arrangement recording, launch timing. A start from 0 sets each clip's output's active clip after
   the clip's chance to record, which may give it a new output.
 - **A switch or song swap**: the ticks are held across it (`holdTicks()` / `resumeTicks()`), each of its writes in a
-  section, since the session ends (overdubs deleted, sound stopped) between them.
+  section, since the session ends (overdubs deleted, sound stopped) between them. A swap writes no record (P5-5 plan
+  W5): it reads the incoming song's settings from the part its arm published, plays the tempo it keeps on the clock
+  alone (`adopt_clock(ClockTiming)`), and hands that tempo to its interaction side (`songSwappedOut`), which writes it
+  into the incoming song's record and publishes the clock's match before the next job.
 - **A resync, undo, an edit**: read where the render's tick has reached, move, resume, in one section per call.
   `PlaybackHandler::expectEvent()` takes its own.
 - **A launch**: the gesture reads the launch position and stamps the swung-tick count with it in one section; the late

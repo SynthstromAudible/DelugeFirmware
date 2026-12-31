@@ -1,7 +1,5 @@
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -16,8 +14,10 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/take_writes.h"
+#include "model/edits/write_recorder.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
 #include "processing/sound/sound_drum.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
@@ -29,6 +29,8 @@
 #include "storage/flash_storage.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
+
 #include "support/spec_main.h"
 
 import std.compat;
@@ -111,8 +113,7 @@ Error set_length(Song& song, Clip& clip, uint32_t length) {
 
 /// A user's clip colour nudge, its own step.
 bool recolour(const Clip& clip, int32_t by) {
-	return deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = clip.id()},
-	                                                                        by);
+	return deluge::ports::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = clip.id()}, by);
 }
 
 /// Automates @p address with a node at 0 and one at @p late, outside any step.
@@ -128,14 +129,15 @@ bool automate(Song& song, const project::ParamAddress& address, int32_t late) {
 
 /// @return How many nodes the lane at @p address holds.
 std::size_t lane_nodes(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? lane->nodes().size() : 0;
 }
 
 /// @return The positions of the nodes of the lane at @p address.
 std::vector<int32_t> node_positions(Song& song, const project::ParamAddress& address) {
 	std::vector<int32_t> positions;
-	if (const project::DocAutoParam* lane = song.project.resolveParam(address); lane != nullptr) {
+	if (const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
+	    lane != nullptr) {
 		for (const auto& node : lane->nodes()) {
 			positions.push_back(node.pos);
 		}
@@ -145,8 +147,8 @@ std::vector<int32_t> node_positions(Song& song, const project::ParamAddress& add
 
 /// A user's shift of @p clip's contents by @p amount, as the shift gesture writes it.
 bool shift(const Clip& clip, int32_t amount) {
-	return deluge::gui::shell_host::host_ports().clip_writes->shift_clip_horizontally(
-	    project::ClipAddress{.clip_id = clip.id()}, amount);
+	return deluge::ports::host_ports().clip_writes->shift_clip_horizontally(project::ClipAddress{.clip_id = clip.id()},
+	                                                                        amount);
 }
 
 /// @return The position of the note at @p index on @p clip's row for @p y; -1 for none.
@@ -157,7 +159,7 @@ int32_t note_pos(InstrumentClip& clip, int32_t y, std::size_t index) {
 
 /// @return The position of the node at @p index of the lane at @p address; -1 for none.
 int32_t node_pos(Song& song, const project::ParamAddress& address, std::size_t index) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && index < lane->nodes().size() ? lane->nodes()[index].pos : -1;
 }
 
@@ -168,13 +170,13 @@ struct Rig {
 	Song* saved = currentSong;
 	explicit Rig(Fixture fixture) : f{std::move(fixture)} {
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::channel::forget_recording_changes_of(*f.song);
 		actionLogger.deleteAllLogs();
 	}
 	~Rig() {
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	}
 	Rig(const Rig&) = delete;

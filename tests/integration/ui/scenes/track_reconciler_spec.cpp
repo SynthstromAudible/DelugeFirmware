@@ -8,6 +8,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -23,6 +24,7 @@
 #include "support/song_fixture.h"
 
 #include "definitions_cxx.hpp"
+#include "project/capture_stores.h"
 #include <cstdint>
 #include <vector>
 
@@ -97,7 +99,7 @@ describe track_reconciler("the output list following the song's records", $ {
 		{
 			deluge::model::RecordOperation operation{scope.s()};
 			const LaneWriteScope write{LaneWrite::Load};
-			scope.topology().remove_track(Scope::id_of(scope.a));
+			scope.topology().remove_track(Scope::id_of(scope.a), deluge::edits::sink<deluge::project::TrackRecords>(scope.s().project), deluge::edits::sink<deluge::project::TrackOrderRecord>(scope.s().project));
 		}
 		expect(listed(scope.s())).to_equal(std::vector<Output*>{scope.song.instrument, scope.b, scope.c});
 		expect(scope.s().live.parked.find(Scope::id_of(scope.a))).to_equal(static_cast<Output*>(scope.a));
@@ -109,12 +111,12 @@ describe track_reconciler("the output list following the song's records", $ {
 		{
 			deluge::model::RecordOperation operation{scope.s()};
 			const LaneWriteScope write{LaneWrite::Load};
-			scope.topology().remove_track(a);
+			scope.topology().remove_track(a, deluge::edits::sink<deluge::project::TrackRecords>(scope.s().project), deluge::edits::sink<deluge::project::TrackOrderRecord>(scope.s().project));
 		}
 		{
 			deluge::model::RecordOperation operation{scope.s()};
 			const LaneWriteScope write{LaneWrite::Load};
-			(void)scope.topology().add_track(Track{.id = a, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 0);
+			(void)scope.topology().add_track(Track{.id = a, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 0, deluge::edits::sink<deluge::project::TrackRecords>(scope.s().project), deluge::edits::sink<deluge::project::TrackOrderRecord>(scope.s().project));
 		}
 		expect(listed(scope.s())).to_equal(std::vector<Output*>{scope.a, scope.song.instrument, scope.b, scope.c});
 		expect(scope.s().live.parked.find(a)).to_be_null();
@@ -125,7 +127,7 @@ describe track_reconciler("the output list following the song's records", $ {
 		{
 			deluge::model::RecordOperation operation{scope.s()};
 			const LaneWriteScope write{LaneWrite::Load};
-			scope.topology().move_track(Scope::id_of(scope.c), 0);
+			scope.topology().move_track(Scope::id_of(scope.c), 0, deluge::edits::sink<deluge::project::TrackOrderRecord>(scope.s().project));
 		}
 		expect(listed(scope.s())).to_equal(std::vector<Output*>{scope.c, scope.song.instrument, scope.a, scope.b});
 	});
@@ -135,7 +137,7 @@ describe track_reconciler("the output list following the song's records", $ {
 		const std::vector<uint32_t> before = track_ids(scope.s());
 		{
 			const LaneWriteScope write{LaneWrite::Load};
-			scope.topology().move_track(Scope::id_of(scope.c), 0);
+			scope.topology().move_track(Scope::id_of(scope.c), 0, deluge::edits::sink<deluge::project::TrackOrderRecord>(scope.s().project));
 		}
 		deluge::bridge::refresh_topology(scope.s());
 		expect(track_ids(scope.s()).front()).to_equal(std::to_underlying(Scope::id_of(scope.c)));
@@ -152,7 +154,7 @@ describe track_reconciler("the output list following the song's records", $ {
 		{
 			const LaneWriteScope write{LaneWrite::Load};
 			for (const Output* output : listed(song)) {
-				song.project.topology.remove_track(Scope::id_of(output));
+				song.project.topology.remove_track(Scope::id_of(output), deluge::edits::sink<deluge::project::TrackRecords>(song.project), deluge::edits::sink<deluge::project::TrackOrderRecord>(song.project));
 			}
 		}
 		expect(song.project.topology.track_count()).to_equal(std::size_t{0});
@@ -192,7 +194,7 @@ describe track_reconciler("the output list following the song's records", $ {
 		{
 			deluge::model::RecordOperation operation{song};
 			const LaneWriteScope write{LaneWrite::Load};
-			scope.topology().remove_track(parked);
+			scope.topology().remove_track(parked, deluge::edits::sink<deluge::project::TrackRecords>(scope.s().project), deluge::edits::sink<deluge::project::TrackOrderRecord>(scope.s().project));
 		}
 		// A preset file can name an id, which only a song's own outputs should: here the parked synth's
 		SoundInstrument* replacement = make_synth("R");

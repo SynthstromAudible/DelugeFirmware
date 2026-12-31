@@ -140,7 +140,7 @@ impl Handler<typelevel::TGI2A> for GateTimerHandler {
                 timer.clear_flag();
                 timer.disarm();
             }
-            crate::timed_output::device::service(|_| ());
+            crate::timed_output::device::timer_fire();
         });
     }
 }

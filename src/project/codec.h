@@ -40,7 +40,7 @@ struct DecodeContext {
 	int32_t input_tick_magnitude{1};
 	/// The firmware that wrote the file (`firmwareVersion`): an official 0.0.0 when it names none, as the firmware's
 	/// reader takes such a file. Some forms are read only from files older than a version.
-	FirmwareVersion firmware{FirmwareVersion::official({})};
+	serialization::version::FirmwareVersion firmware{serialization::version::FirmwareVersion::official({})};
 };
 
 using deluge::plugin::sync_level_from_file;

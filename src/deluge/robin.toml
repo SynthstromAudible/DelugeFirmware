@@ -4,11 +4,14 @@
 [library.deluge_app]
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
 use = ["app_code"]
-sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp"]
+sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp", "../app/app.cpp", "../app/composition.cpp", "../app/entry.cpp", "../app/guest.cpp", "../app/hosts.cpp", "../app/root_view.cpp", "../app/ui_host.cpp", "../app/remote_display.cpp"]
 deps = ["serialization"]
 link_deps = ["scenes", "views_grid"]
 
 [library.deluge_app.when.device]
+# The stream bench's driver, listed so the SDRAM exclude below has it to take away: deluge_app_gui compiles it from
+# sdram_sources.txt, and it is code only in a stream-bench image.
+sources = ["bench/stream_bench.cpp"]
 exclude = ["@sdram_sources.txt"]
 link_deps = ["deluge_app_gui"]
 
@@ -28,9 +31,6 @@ link_deps = ["deluge_app_gui"]
 "storage/multi_range/**/*.cpp".optimize = "speed"
 # malloc and its family. The compiler may add calls to them when it is too late for LTO to provide them.
 "memory/c_allocator.cpp".flags = ["-fno-lto"]
-
-[library.deluge_app.when.stream_bench.on]
-sources = ["bench/stream_bench.cpp"]
 
 [library.deluge_app.when.wavetable_load_bench.on]
 sources = ["bench/wavetable_load_bench.cpp"]

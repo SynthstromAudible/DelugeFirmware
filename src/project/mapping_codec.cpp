@@ -24,6 +24,7 @@
 #include "project/midi_command.h"
 #include "project/midi_command_codec.h"
 #include "project/param_address.h"
+#include "project/unrecorded.h"
 #include "serialization/tree.h"
 
 import std.compat;
@@ -109,7 +110,7 @@ Value note_element(const MidiCommand& command) {
 
 void decode_note(const Value& element, std::string_view key, MappingTarget target, MappingTable& table) {
 	if (std::optional<MidiCommand> command = note_command(element.find(key))) {
-		table.learn(Mapping{.source = std::move(*command), .target = target});
+		table.learn(Mapping{.source = std::move(*command), .target = target}, kUnrecorded);
 	}
 }
 
@@ -122,8 +123,9 @@ void encode_note(const MappingTable& table, const MappingTarget& target, std::st
 void decode_owner_knobs(const Value& element, ControlsAddress owner, MappingTable& table,
                         const deluge::plugin::ParamNaming* naming) {
 	const Value* knobs = element.find("midiKnobs");
-	table.set_params(owner, knobs != nullptr && naming != nullptr ? decode_knobs(*knobs, owner, *naming)
-	                                                              : std::vector<Mapping>{});
+	table.set_params(
+	    owner, knobs != nullptr && naming != nullptr ? decode_knobs(*knobs, owner, *naming) : std::vector<Mapping>{},
+	    kUnrecorded);
 }
 
 void encode_knobs(const MappingTable& table, ControlsAddress owner, Value& element,
@@ -173,7 +175,7 @@ void decode_track_input(const Value& element, uint32_t output_id, MappingTable& 
 		command.device = decode_device(*device);
 	}
 	if (command.contains_something()) {
-		table.learn(Mapping{.source = std::move(command), .target = TrackInputTarget{output_id}});
+		table.learn(Mapping{.source = std::move(command), .target = TrackInputTarget{output_id}}, kUnrecorded);
 	}
 }
 
@@ -289,7 +291,8 @@ void decode_section_command(const Value& node, uint8_t section, MappingTable& ta
 	table.learn(Mapping{.source = MidiCommand{.channel_or_zone = channel,
 	                                          .note_or_cc = note,
 	                                          .device = device != nullptr ? decode_device(*device) : std::nullopt},
-	                    .target = SectionLaunchTarget{section}});
+	                    .target = SectionLaunchTarget{section}},
+	            kUnrecorded);
 }
 
 void encode_section_command(const MappingTable& table, uint8_t section, Value& node) {

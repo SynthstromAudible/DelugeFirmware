@@ -27,7 +27,9 @@
 /// | `ClipView::getLengthExtendAmount` (`origin/main:src/deluge/gui/views/clip_view.cpp`) | here | ditto |
 /// | `TimelineView::horizontalEncoderAction`'s zoom arm (`origin/main:src/deluge/gui/views/timeline_view.cpp`) | **splits** | the arithmetic and the zoom-delay latch are here; the UI-mode gates and the popup are the scene's |
 /// | `TimelineView::horizontalEncoderAction`'s scroll arm (`origin/main:src/deluge/gui/views/timeline_view.cpp`) | **splits** | same split |
-/// | `TimelineView::initiateXScroll` | **splits** | `xScroll = newXScroll` is here; `setupScroll` + `PadLEDs::horizontal::setupScroll` + `UI_MODE_HORIZONTAL_SCROLL` are the dropped animation |
+/// | `TimelineView::initiateXScroll` | **splits** | `xScroll = newXScroll` is here; `setupScroll` +
+/// `PadLEDs::horizontal::setupScroll` (`origin/main:src/deluge/hid/led/pad_leds.h`) + `UI_MODE_HORIZONTAL_SCROLL` are
+/// the dropped animation |
 /// | `TimelineView::initiateXZoom` | **splits** | `xScroll = newScroll` is here; the rest is the dropped animation |
 /// | `TimelineView::zoomToMax` | here | arithmetic plus `initiateXZoom`'s state half |
 /// | `TimelineView::scrollRightToEndOfLengthIfNecessary` | here | arithmetic |
@@ -41,13 +43,16 @@
 /// | `ClipView::getTickSquare` (`origin/main:src/deluge/gui/views/clip_view.cpp`) | **splits** | the square and the follow arithmetic are here; `getCurrentlyRecordingLinearly()`, `currentUIMode`, `getCurrentUI() == this` and `armState` are the scene's, and arrive as `TickSquareGates` |
 /// | `AudioClipView`'s `lastTickSquare` / `mustRedrawTickSquares` latch (`AudioClipView::graphicsRoutine`) | the scene | not part of the shared tick-square arithmetic: the two fields are `AudioClipView`-**private** (`origin/main:src/deluge/gui/views/audio_clip_view.h`), have no counterpart anywhere in the timeline chain, and have exactly one consumer. `ClipView::getTickSquare` below is the genuinely shared half |
 /// | `TimelineView::getMaxZoom` / `getMaxLength` (pure virtual, `origin/main:src/deluge/gui/views/timeline_view.h`) | the scene | model questions whose answer differs per view (`ClipView`'s two in `origin/main:src/deluge/gui/views/clip_view.cpp`, `AudioClipView`'s in `origin/main:src/deluge/gui/views/audio_clip_view.cpp`); they arrive here as arguments |
-/// | `TimelineView::setupScroll`, `calculateZoomPinSquares`, `tellMatrixDriverWhichRowsContainSomethingZoomable`, `scrollFinished` | **dropped** | they are the `PadLEDs` zoom/scroll transition, which the port does not carry (see below) |
+/// | `TimelineView::setupScroll`, `calculateZoomPinSquares`, `tellMatrixDriverWhichRowsContainSomethingZoomable`,
+/// `scrollFinished` | **dropped** | they are the `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) zoom/scroll
+/// transition, which the port does not carry (see below) |
 /// | `TimelineView::displayZoomLevel`, `displayScrollPos`, `setTripletsLEDState`, `midiLearnFlash` | the scene | they draw, blink an LED, or ask for a redraw |
 /// | `TimelineView::buttonAction`, `ClipView::buttonAction` (`origin/main:src/deluge/gui/views/clip_view.cpp`) | the scene / `GlobalControls` | button routing; the tail is `view.buttonAction`, which is `services/global_controls.h` |
 /// | `TimelineView::toTimelineView` (`origin/main:src/deluge/gui/views/timeline_view.h`), `getNavSysId` | **dropped** | a downcast in legacy's `UI` chain, and an index into the two-slot `Song::xScroll`/`xZoom` arrays. One `TimelineState` *is* one slot, so neither has anything to name |
 /// | `ClipView::lengthenClip` (`origin/main:src/deluge/gui/views/clip_view.cpp`), `shortenClip`, `changeClipLength`, `horizontalEncoderAction` | the scene | they run the action logger and write `Clip::loopLength`; they *use* the helpers here, they are not them |
 ///
-/// @par The zoom and scroll transitions are legacy's `PadLEDs` animation, and the port does not carry them
+/// @par The zoom and scroll transitions are legacy's `PadLEDs` (`origin/main:src/deluge/hid/led/pad_leds.h`) animation,
+///      and the port does not carry them
 ///
 /// `initiateXScroll` and `initiateXZoom` each do two things: they set `Song::xScroll`/`xZoom`, and they start a
 /// `PadLEDs` transition (`TimelineView::initiateXScroll` and `TimelineView::initiateXZoom` in `origin/main:src/deluge/gui/views/timeline_view.cpp`). The
@@ -63,8 +68,9 @@
 /// two, and the zoom examples take a second detent and are then stopped by the max-zoom *delay*
 /// rather than by the mode. `WaveformBasicNavigator::zoom`'s tail
 /// (`origin/main:src/deluge/gui/waveform/waveform_basic_navigator.cpp`) is the same three steps that end the animation arm of
-/// `TimelineView::initiateXZoom` (setting `UI_MODE_HORIZONTAL_ZOOM`, `PadLEDs::recordTransitionBegin`,
-/// `PadLEDs::renderZoom`), and contains no wait of its own.
+/// `TimelineView::initiateXZoom` (setting `UI_MODE_HORIZONTAL_ZOOM`,
+/// `PadLEDs::recordTransitionBegin` (`origin/main:src/deluge/hid/led/pad_leds.h`), `PadLEDs::renderZoom`), and contains
+/// no wait of its own.
 ///
 /// @par This state starts from the song's clip navigation, which `adopt` takes
 ///
@@ -188,7 +194,7 @@ struct TimelineState {
 	/// `PersistentViewState::xZoom`, `model/song/song_view_state.h`) -- ticks per pad column.
 	uint32_t x_zoom = 0;
 
-	/// @brief `RootUI::supportsTriplets()` (`gui/ui/root_ui.h`), as a field.
+	/// @brief `RootUI::supportsTriplets()` (`origin/main:src/deluge/gui/ui/root_ui.h`), as a field.
 	///
 	/// A scene fact, not model state: `AudioClipView` overrides it to false (`AudioClipView::supportsTriplets` in
 	/// `origin/main:src/deluge/gui/views/audio_clip_view.h`), `ArrangerView` too
@@ -412,8 +418,8 @@ struct TimelineState {
 	struct TickSquareGates {
 		/// `getCurrentClip()->getCurrentlyRecordingLinearly()`.
 		bool recording_linearly = false;
-		/// `(!currentUIMode || currentUIMode == UI_MODE_AUDITIONING) && getCurrentUI() == this`
-		/// Both halves are the shell's and the scene's, not this state's.
+		/// Legacy's UI mode none or auditioning, and this the current UI
+		/// (`origin/main:src/deluge/gui/ui/ui.h`). Both halves are the shell's and the scene's, not this state's.
 		bool ui_idle = false;
 		/// `getCurrentClip()->armState == ArmState::OFF`. The `||
 		/// xScrollBefore... != -1` half of that same condition is this state's own and is applied

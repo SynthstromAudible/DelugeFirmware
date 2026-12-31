@@ -1,14 +1,14 @@
 #! /usr/bin/env python3
 """The census of history wipes: only a song load, a cleared song and the undo logger itself throw away the whole undo
-history (`ActionLogger::deleteAllLogs`). Every other edit keeps it: a gesture's undo is its own step, and a visit
+history (`ActionLogger::deleteAllLogs`, or the history's API's `history().clear()` over it). Every other edit keeps it: a gesture's undo is its own step, and a visit
 (the sample browser's, the recorder's take) holds its step off the log until it lands.
 
 Usage:
     scripts/check_history_wipes.py          # census of src/, exit 1 on a wipe outside the allowed sites
 
 Gate history-wipes:
-    only a song load (two sites in song_loader.cpp), a cleared song (song_actions.cpp) and the undo logger itself call
-    deleteAllLogs(), and no port offers the wipe (delete_all_logs): the recorder's take, a slicing, sync scaling and a
+    only a song load (two sites in song_loader.cpp), a cleared song (song_actions.cpp), the undo logger itself and the
+    history's step store over it (logger_steps.cpp) call deleteAllLogs() or history().clear(), and no port offers the wipe (delete_all_logs): the recorder's take, a slicing, sync scaling and a
     pending overdub's delete keep the history
 """
 
@@ -18,8 +18,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SUFFIXES = {".h", ".hpp", ".cpp", ".cppm", ".c"}
-#: A call or declaration of the wipe: the logger's, or a port's.
-WIPE = re.compile(r"\b(deleteAllLogs|delete_all_logs)\s*\(")
+#: A call or declaration of the wipe: the logger's, a port's, or the history's API's.
+WIPE = re.compile(
+    r"\b(deleteAllLogs|delete_all_logs)\s*\(|\bhistory\(\)\s*\.\s*clear\s*\("
+)
 #: The files allowed to wipe, relative to src/, with how many lines name the wipe there.
 ALLOWED: dict[str, int] = {
     "deluge/storage/load/song_loader.cpp": 2,  # a song load, and a load that fails part-way
@@ -27,6 +29,7 @@ ALLOWED: dict[str, int] = {
     # the logger: its definition, an undo or redo that failed part-way, and a step it could not keep
     "deluge/model/action/action_logger.cpp": 3,
     "deluge/model/action/action_logger.h": 1,  # its declaration
+    "deluge/model/action/logger_steps.cpp": 1,  # the history's step store over the logger: its clear
 }
 
 

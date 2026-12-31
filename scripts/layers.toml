@@ -51,6 +51,10 @@ target = "legacy: shrinks to zero by rewrite, then is deleted"
 path = "project"
 
 [[directory]]
+path = "commands"
+clean = true
+
+[[directory]]
 path = "effects"
 clean = true
 
@@ -430,6 +434,22 @@ may_include = [
     "base/numeric/",
     # caseless names
     "base/text/",
+    # the change feed's followers (header-only: the device's libc++ has no std::function_ref)
+    "base/function_ref.h",
+]
+
+# The undo history's API (deluge::commands): writes' transactions become steps, which undo and redo restore. It names
+# the project's transactions and nothing of the app; the step store under it is the app's until the history holds its
+# own steps.
+[[library]]
+name = "commands"
+root = "src/commands"
+prefix = "commands/"
+clean = true
+may_include = [
+    "project/",
+    "base/error.h",
+    "base/contract/",
 ]
 
 # The host's MIDI runtime: what a received control does, over the MIDI library's message and the project's target
@@ -583,43 +603,21 @@ name = "legacy-includes-port"
 files = ["src/deluge/**"]
 exclude = [
     "src/deluge/deluge.cpp",
-    "src/deluge/gui/ui/shell_host_ui.h",
-    "src/deluge/gui/ui/shell_host_ui.cpp",
-    "src/deluge/gui/ui/shell_runtime.h",
-    "src/deluge/gui/ui/shell_runtime.cpp",
-    "src/deluge/gui/ui/shell_root_view.h",
-    "src/deluge/gui/ui/shell_guest_surfaces.h",
-    "src/deluge/gui/ui/shell_guest_surfaces.cpp",
-    "src/deluge/gui/ui/shell_guest_services.cpp",
-    "src/deluge/gui/ui/shell_action_dispatch.cpp",
-    "src/deluge/gui/ui/browser_host.cpp",
-    "src/deluge/gui/ui/shell_pad_forward.cpp",
-    "src/deluge/gui/ui/shell_automation_glue.cpp",
-    "src/deluge/gui/ui/shell_slice_ops.cpp",
-    "src/deluge/gui/ui/menu_view_of.h",
-    "src/deluge/gui/ui/menu_view_of.cpp",
-    "src/deluge/gui/ui/menu_entry.cpp",
-    "src/deluge/gui/ui/shell_note_mode.cpp",
-    "src/deluge/gui/ui/root_knobs.cpp",
-    "src/deluge/gui/ui/shell_guest_knobs.h",
-    "src/deluge/gui/ui/shell_guest_note_session.h",
-    "src/deluge/gui/ui/shell_guest_follow.h",
-    "src/deluge/gui/ui/note_edit_seam.cpp",
-    "src/deluge/gui/ui/shell_host/*",
-    "src/deluge/gui/views/audio_clip_root.cpp",
-    "src/deluge/gui/views/keyboard_root.cpp",
-    "src/deluge/gui/views/arranger_root.cpp",
-    "src/deluge/gui/views/arranger_view.h",
-    # The automation scene's root view: the header declares its entry (the port's `bind::AutomationEntry`, whose
-    # nested `From` cannot be forward-declared) and the view's type over `AutomationScene`; the source hosts the
-    # scene and reads its param facts (`bind::is_cable`), as the other roots' sources do.
-    "src/deluge/gui/views/automation_root.h",
-    "src/deluge/gui/views/automation_root.cpp",
-    "src/deluge/gui/views/performance_root.cpp",
-    "src/deluge/gui/views/instrument_clip_root.cpp",
-    "src/deluge/gui/views/session_root.cpp",
-    "src/deluge/gui/views/clip_view_transitions.h",
-    "src/deluge/gui/views/clip_view_transitions.cpp",
+    "src/deluge/ports/shell_guest_services.cpp",
+    "src/deluge/ports/shell_guest_services.h",
+    "src/deluge/ports/shell_action_dispatch.cpp",
+    "src/deluge/ports/shell_pad_forward.cpp",
+    "src/deluge/ports/shell_automation_glue.cpp",
+    "src/deluge/ports/shell_automation_glue.h",
+    "src/deluge/ports/shell_slice_ops.cpp",
+    "src/deluge/ports/menu_view_of.h",
+    "src/deluge/ports/menu_view_of.cpp",
+    "src/deluge/ports/menu_entry.cpp",
+    "src/deluge/ports/root_knobs.cpp",
+    "src/deluge/ports/shell_guest_knobs.h",
+    "src/deluge/ports/shell_guest_note_session.h",
+    "src/deluge/ports/shell_guest_follow.h",
+    "src/deluge/ports/*",
 ]
 pattern = '^(ui/scenes/|ui/shell/)'
 reason = "the legacy tree reaches the scenes and the shell only through the host files that wire them"
@@ -843,6 +841,14 @@ reason = "the arp's param table, read when an arp's set is made, loaded or saved
 min_data = 512
 
 [[placement]]
+path = "src/commands"
+memory = "sdram"
+match = "defined"
+reason = "the undo history's API, at gesture rate on the UI tier"
+# The history, its runs and its visits: about 600 B.
+min_text = 512
+
+[[placement]]
 path = "src/ui"
 memory = "sdram"
 reason = "the UI tier, at menu and input rate; it reaches the audio tier only through base/notify queues"
@@ -850,6 +856,12 @@ min_text = 153600
 # The scenes' menu node and cell tables alone are about 119 KB, the scenes' statics about 13 KB.
 min_data = 65536
 min_bss = 8192
+
+[[placement]]
+path = "src/app"
+memory = "sdram"
+match = "defined"
+reason = "the application object and its composition, built at boot and used at input rate"
 
 # base/text's integer formatter is deluge::base::digits, which this entry's namespace leaves out: the audio tier's
 # recorders name their files with it.
@@ -908,13 +920,13 @@ files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**
 pattern = '^(gui/|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"
 
-# The strings the UI shows are the UI's alone: src/ui, and the legacy UI under gui/ and hid/. A lower layer raises an
+# The strings the UI shows are the UI's alone: src/ui, the legacy UI's glue under ports/, and hid/. A lower layer raises an
 # outcome or a code, or names a domain value, and the UI picks the words. An import of deluge.ui.l10n or one of its
 # partitions counts as an include of the file that declares it; the generated id module (deluge.ui.l10n.id), which
 # no scanned root declares, is scripts/check_layer_rules.py's `below-ui-no-l10n-import`.
 [[rule]]
 name = "below-ui-no-l10n"
 files = ["src/**"]
-exclude = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**"]
+exclude = ["src/ui/**", "src/deluge/ports/**", "src/deluge/hid/**"]
 pattern = '^ui/l10n/'
 reason = "nothing below the UI includes or imports ui/l10n: the lower layers report, the UI words it"

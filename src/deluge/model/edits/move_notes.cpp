@@ -7,6 +7,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -24,7 +25,6 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 #include "util/exceptions.h"
 
 import std.compat;
@@ -47,7 +47,7 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
               bool steal) {
 	NoteRow& row = *stack.getNoteRow();
 	const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, clip, row);
-	if (row.paramManager.getExpressionParamSet() == nullptr || !owner) {
+	if (row.params().getExpressionParamSet() == nullptr || !owner) {
 		return false;
 	}
 	const int32_t distance = row.getDistanceToNextNote(pos, &stack);
@@ -79,7 +79,7 @@ public:
 
 	/// @return No inverse: the step's lane record holds the row's MPE lanes.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override {
-		const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+		const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 		const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack =
@@ -88,7 +88,7 @@ public:
 			*expression_ = {};
 			return Inverse{};
 		}
-		target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
+		target->row->params().ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
 		if (!move_mpe(ctx, *target->clip, *stack, pos_, *expression_, false)) {
 			*expression_ = {};
 		}
@@ -150,7 +150,7 @@ std::size_t MoveNotes::memory_bytes() const noexcept {
 }
 
 std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const project::ClipId clip_id{clip_.clip_id};
 	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, clip_id);
 	if (clip == nullptr) {
@@ -241,7 +241,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		}
 		result.landed = true;
 		if (!taken.stolen.empty()) {
-			to->paramManager.ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
+			to->params().ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
 		}
 		if (!move_mpe(ctx, *clip, *stack, note.pos, taken.stolen, false)) {
 			taken.stolen = {}; // all of it put down

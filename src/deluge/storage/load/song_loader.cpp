@@ -37,7 +37,7 @@ import std.compat;
 #include "board_config.h"            // PLACE_SDRAM_BSS
 #include "deluge_storage_resource.h" // deluge_resource_loader_has_lowest
 #include "memory/general_memory_allocator.h"
-#include "model/action/action_logger.h"
+#include "model/action/history.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -473,7 +473,7 @@ void SongLoader::runBeginSegment() {
 	// would hide an audition from the release that ends it, and before the undo history goes: a release can record an
 	// action (a tap on a note deletes it), and none may outlive the song it would revert.
 	deluge::outcome::follow_up(FollowUp::EndHeldPresses);
-	actionLogger.deleteAllLogs();
+	deluge::model::history().clear();
 
 	// The essential-samples gate closes and the LOAD and BACK LEDs go out.
 	deluge::outcome::raise(OutcomeKind::SongReleasing);
@@ -630,9 +630,12 @@ void SongLoader::tickEssential() {
 
 void SongLoader::runArmSegment() {
 	preLoadedSong->project.metadata.name = stagedName();
-	preLoadedSong->live.rows.settle(*preLoadedSong);            // its rows, as the render plays them from the swap on
-	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap, armed or now, hands it to the render
-	(void)deluge::bridge::publish_incoming(*preLoadedSong);     // and its outputs, read from the swap's first block
+	preLoadedSong->live.rows.settle(*preLoadedSong); // its rows, as the render plays them from the swap on
+	const uint64_t publishStart = deluge::runtime::nowUs();
+	// The swap, armed or now, hands it to the render
+	(void)deluge::modulation::publishSongLanes(*preLoadedSong, armPublishes_);
+	armPublishUs_ = deluge::runtime::nowUs() - publishStart;
+	(void)deluge::bridge::publish_incoming(*preLoadedSong); // and its outputs, read from the swap's first block
 	// Read and its essential samples in: a launch event or a stop may swap it in from here on, and not before.
 	preLoadedSongIsComplete.store(true, std::memory_order_release);
 
@@ -708,7 +711,7 @@ void SongLoader::runFinishSegment() {
 		// No action may outlive the song it would revert. The knobs went on adjusting the outgoing song until the swap,
 		// and a handler the render preempted at the swap finished on it; the empty UI stack keeps the action logger
 		// from recording any of that, and this keeps it so whatever the logger's own rule becomes.
-		actionLogger.deleteAllLogs();
+		deluge::model::history().clear();
 		// Handed to the render, which lets go of it before it is freed.
 		AudioEngine::retire(loadToDelete_);
 		// Wait until it is freed: the retry below loads samples into the RAM the old song gives back (its model

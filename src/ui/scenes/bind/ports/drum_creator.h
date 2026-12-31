@@ -15,12 +15,6 @@ import std.compat;
 
 namespace deluge::ui::scenes::bind {
 
-/// @brief Which of the UI's legacy modes a kit row gesture holds while it lasts.
-enum class KitRowMode : uint8_t {
-	AddingRow,   ///< the drum creator is open
-	DraggingRow, ///< a kit row is dragged
-};
-
 /// @brief What MIDI, CV or SYNTH did with the drum creator open.
 struct DrumMade {
 	bool closes;                    ///< whether the creator closes
@@ -91,12 +85,6 @@ public:
 	///        row's audition reassessed (pad row @p y), then @p row deleted in one undo step, its drum kept in the kit
 	///        until a save prunes it (`ClipEdits::delete_kit_row`).
 	virtual void delete_row(project::NoteRowAddress row, uint8_t y) = 0;
-	/// @brief @p mode held (@p held) or let go, for the legacy readers of the UI's mode. Letting go of the creator's
-	///        mode leaves a mode `create_drum` moved on to.
-	virtual void hold_mode(KitRowMode mode, bool held) {
-		(void)mode;
-		(void)held;
-	}
 	/// @brief Whether a walk of loads holds the UI's gate (a drum randomize or a folder import:
 	///        `UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES`), in which the view's buttons, LOAD's among them, act on
 	///        nothing.

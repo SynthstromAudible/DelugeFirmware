@@ -22,6 +22,7 @@
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/channel/take_repeats.h"
+#include "model/edits/recording.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -38,7 +39,6 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
-#include "project/version_capture.h"
 import std.compat;
 import deluge.base.concurrency.spsc_ring;
 
@@ -139,7 +139,7 @@ void postLaneCommand(const bridge::LaneTarget& lane, LaneCommand command, size_t
 // [audio], or [task] with the render excluded: then the interaction tier is the only consumer while it runs.
 void applyRecordEvents(::Song& song) {
 	// The take's values landing: its own records are its undo, so no step takes them
-	const deluge::project::VersionCapture frame{song.project, deluge::project::VersionCapture::Keeps::Nothing};
+	const deluge::edits::RecordNothing no_step{song.project};
 	const deluge::project::LaneWriteScope lane_scope{deluge::project::LaneWrite::RecordingCommit};
 	for (std::size_t n = 0; n < kRecordEventCapacity; n++) {
 		const std::optional<RecordEvent> popped = g_recordEvents.try_pop();
@@ -175,7 +175,7 @@ void applyRecordEvents(::Song& song) {
 void applyRecordQueue() {
 	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	if (currentSong != nullptr) {
-		const project::VersionCapture frame{currentSong->project, project::VersionCapture::Keeps::Nothing};
+		const edits::RecordNothing no_step{currentSong->project};
 		AudioExcludedSection section;
 		applyRecordEvents(*currentSong);
 	}
@@ -183,7 +183,7 @@ void applyRecordQueue() {
 }
 
 void commitRecording(::Song& song) {
-	const project::VersionCapture frame{song.project, project::VersionCapture::Keeps::Nothing}; // the take is its undo
+	const edits::RecordNothing no_step{song.project}; // the take is its undo
 	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	// A take's arrangement instances: what the render made since the last commit, into the store
 	channel::commit_instance_copies(song);
@@ -206,7 +206,7 @@ void commitRecording(::Song& song) {
 }
 
 void commitBeforeJob(::Song& song) {
-	const project::VersionCapture frame{song.project, project::VersionCapture::Keeps::Nothing}; // the take is its undo
+	const edits::RecordNothing no_step{song.project}; // the take is its undo
 	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
 	// What the render reported, first: an arrangement take's end closes its instance before its copy ends below
 	channel::record_take(song);

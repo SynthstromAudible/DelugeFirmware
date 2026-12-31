@@ -2,9 +2,8 @@
 // with a row in the clip takes the value, a sound drum with no row and the MIDI and gate drums are left alone, and one
 // undo step restores every drum it wrote.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -21,6 +20,7 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/session_root.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
@@ -32,6 +32,8 @@
 
 #include <cstdint>
 #include <optional>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -58,7 +60,7 @@ std::optional<int32_t> lpf_of(Song& song, Clip& clip, Drum& drum) {
 /// The word @p drum's arp gate plays in @p clip, or nullopt where its row has no arp set.
 std::optional<int32_t> arp_gate_of(Clip& clip, Drum& drum) {
 	NoteRow* row = static_cast<InstrumentClip&>(clip).getNoteRowForDrum(&drum);
-	const ArpParamSet* arp = row != nullptr ? row->paramManager.getArpParamSet() : nullptr;
+	const ArpParamSet* arp = row != nullptr ? row->params().getArpParamSet() : nullptr;
 	return arp != nullptr ? std::optional{arp->word(deluge::note_devices::arp::params::kGate)} : std::nullopt;
 }
 
@@ -109,7 +111,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 
 	it("is one undo step, which restores every drum it wrote", _ {
 		Rows r;
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const std::optional<int32_t> first = lpf_of(*r.f.song, *r.f.clip, *r.first);
 		const std::optional<int32_t> second = lpf_of(*r.f.song, *r.f.clip, *r.second);
@@ -125,7 +127,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 		expect(lpf_of(*r.f.song, *r.f.clip, *r.first)).to_equal(first);
 		expect(lpf_of(*r.f.song, *r.f.clip, *r.second)).to_equal(second);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("refuses a kit the song does not hold", _ {

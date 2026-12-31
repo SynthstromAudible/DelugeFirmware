@@ -1,11 +1,14 @@
 #include "ui/scenes/performance/performance_scene.h"
+#include "base/notify/dirty_set.h"
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -209,17 +212,19 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 	}
 	else if (over_arranger()) {
 		deluge::ui::scenes::arranger::arranger_scene().render_under_performance(frame);
-		// The VU meter, drawn into the sidebar as legacy's sidebar render drew it.
-		if (const std::optional<bind::VuLevels> vu = ports_->performance_root->arranger_vu_meter()) {
-			deluge::ui::widgets::grid::vu_meter(frame, static_cast<int32_t>(kColumns), vu->left, vu->right);
-		}
+	}
+	// The VU meter over it while it takes the sidebar, drawn as legacy's sidebar render drew it (its two columns
+	// cleared first).
+	if (const std::optional<bind::VuLevels> vu = ports_->performance_root->sidebar_vu_meter()) {
+		deluge::ui::widgets::grid::vu_meter(frame, static_cast<int32_t>(kColumns), vu->left, vu->right);
 	}
 }
 
 void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PerformanceView::setCentralLEDStates`: KEYBOARD lit while performing; in an editing mode KEYBOARD and BACK
 	// blink, and SAVE while there are changes to save. Legacy's blinks share one phase, which each `blinkLed`
-	// restarts (`indicator_leds`): the shell's shared phase, restarted where legacy restarted it.
+	// restarts (`indicator_leds` (`origin/main:src/deluge/hid/led/indicator_leds.h`)): the shell's shared phase,
+	// restarted where legacy restarted it.
 	using deluge::ui::widgets::core::BlinkRate;
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};
@@ -259,8 +264,16 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
 		return pad(event.x, event.y, event.on, ctx);
+	case UiEvent::Kind::EncoderButton:
+		// A gold knob's push the view takes from the knobs: a held stutter's.
+		if (event.button == deluge::ui::shell::ButtonId::ModEnc0
+		    || event.button == deluge::ui::shell::ButtonId::ModEnc1) {
+			Result r;
+			r.handled = gold_knob_pushed(event.button == deluge::ui::shell::ButtonId::ModEnc0 ? 0 : 1, event.on);
+			return r;
+		}
+		return button(event, ctx); // SELECT, X_ENC and Y_ENC pressed: the lowering's encoder pushes
 	case UiEvent::Kind::Button:
-	case UiEvent::Kind::EncoderButton: // SELECT, X_ENC and Y_ENC pressed: the lowering's encoder pushes
 		return button(event, ctx);
 	case UiEvent::Kind::Encoder: {
 		using deluge::ui::widgets::core::EncoderRole;
@@ -291,7 +304,7 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	}
 }
 
-bool PerformanceScene::whole_screen_rendered() {
+bool PerformanceScene::whole_screen_rendered(uint32_t /*now_ms*/) {
 	if (own_render_pending_) {
 		own_render_pending_ = false; // the redraw an outside write's FX display asked for
 		// One render: a landing's ask for it beneath is spent too.
@@ -371,6 +384,46 @@ bool PerformanceScene::frame_driven() const {
 deluge::ui::widgets::grid::GreyoutMask PerformanceScene::greyout_mask() const {
 	return state_.mode != EditingMode::Off ? deluge::ui::widgets::grid::GreyoutMask{.cols = 0x03u, .rows = 0}
 	                                       : deluge::ui::widgets::grid::GreyoutMask{};
+}
+
+RootFacts PerformanceScene::root_facts() const {
+	// The view answers for the session or the arranger it was entered from; its knobs are the song's.
+	const bool over_arranger =
+	    ports_ != nullptr && ports_->performance_root != nullptr && ports_->performance_root->over_arranger();
+	return {.view = over_arranger ? RootContext::Arranger : RootContext::Session, .performance = true};
+}
+
+void PerformanceScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->performance_root != nullptr) {
+		ports_->performance_root->focus_regained();
+	}
+}
+
+void PerformanceScene::root_frame() {
+	if (ports_ != nullptr && ports_->performance_root != nullptr) {
+		ports_->performance_root->frame();
+	}
+}
+
+void PerformanceScene::root_knob_turned() {
+	// `PerformanceView::modEncoderAction`'s tail: the knobs' write shows on the FX display, the display's own redraw
+	if (mod_knob_turned()) {
+		expect_own_render();
+		base::notify::raise(base::notify::Dirty::Oled);
+	}
+}
+
+bool PerformanceScene::gold_knob_pushed(uint8_t which, bool on) {
+	// `PerformanceView::modEncoderButtonAction`: the stutter knob is mod 6's upper knob
+	const bool stutter_knob =
+	    ports_ != nullptr && ports_->performance_root != nullptr && ports_->performance_root->stutter_knob(which);
+	const bool taken = mod_knob_pushed(on, stutter_knob);
+	if (on && stutter_knob) {
+		// The stutter let go: the view's pads and display again.
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::Oled);
+	}
+	return taken;
 }
 
 } // namespace deluge::ui::scenes::performance

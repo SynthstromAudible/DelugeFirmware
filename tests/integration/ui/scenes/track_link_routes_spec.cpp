@@ -4,15 +4,14 @@
 // its undo gives back with its polarity. A route the edit creates takes the edited clip's polarity, else the menu's,
 // else the baseline's.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
@@ -22,8 +21,11 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
@@ -47,6 +49,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -74,14 +78,16 @@ deluge::plugin::ParamId route() {
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -90,7 +96,7 @@ project::ParamAddress route_of(const Loaded& loaded, const Clip* clip) {
 }
 
 bool turn(const project::ParamAddress& address, int32_t value) {
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 }
 
 /// A cable menu's write of @p value to the route in @p clip, offering @p polarity for a cable it creates.
@@ -98,15 +104,15 @@ bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value,
                 deluge::instruments::classic::Polarity polarity) {
 	const bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::OUTPUT, *loaded.synth->id()},
 	                            .clip = project::ClipAddress{clip->id()}};
-	return deluge::gui::shell_host::host_ports().writes->write(
-	    {.target = {.kind = bind::Target::Kind::CABLE, .param = route()},
-		 .where = where,
-		 .param_value = value,
-		 .polarity = polarity});
+	return deluge::ports::host_ports().writes->write({.target = {.kind = bind::Target::Kind::CABLE, .param = route()},
+	                                                  .where = where,
+	                                                  .param_value = value,
+	                                                  .polarity = polarity});
 }
 
 project::DocParamManager* set_of(const Loaded& loaded, const Clip* clip) {
-	return loaded.song->project.backed_params.writable(loaded.owner, clip->id());
+	return loaded.song->project.backed_params.writable(
+	    loaded.owner, clip->id(), deluge::edits::sink<deluge::project::BackedParamRecords>(loaded.song->project));
 }
 
 /// @p clip's own cable of the route, if it holds one.
@@ -179,7 +185,8 @@ std::optional<uint8_t> polarity_of(const Loaded& loaded, const Clip* clip) {
 
 /// The route's value in @p clip: its own lane's over the baseline, else the baseline's (the route it lacks).
 int64_t value_in(const Loaded& loaded, const Clip* clip) {
-	const project::DocAutoParam* lane = loaded.song->project.resolveParam(route_of(loaded, clip));
+	const project::DocAutoParam* lane =
+	    loaded.song->project.resolve_param(route_of(loaded, clip), deluge::edits::recorder());
 	return own_cable(loaded, clip) && lane != nullptr ? project::clip_value(baseline(loaded).amount, *lane)
 	                                                  : int64_t{baseline(loaded).amount};
 }
@@ -349,12 +356,12 @@ describe track_link_routes("Track Link (routes)", ${
 		Song& song = *loaded.song;
 		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::Envelope1, kResonance, 0x08000000)).to_be_true();
 		end_step();
-		const project::DocAutoParam* lane = song.project.resolveParam(route_of(loaded, loaded.clips[0]));
+		const project::DocAutoParam* lane = song.project.resolve_param(route_of(loaded, loaded.clips[0]), deluge::edits::recorder());
 		const int64_t offset = lane != nullptr ? lane->clip_offset : -1;
 		link(song, *loaded.synth);
 		expect(menu_write(loaded, loaded.clips[0], 0x10000000, deluge::instruments::classic::Polarity::Bipolar)).to_be_true();
 		expect(baseline(loaded).amount).to_equal(0x10000000);
-		lane = song.project.resolveParam(route_of(loaded, loaded.clips[0]));
+		lane = song.project.resolve_param(route_of(loaded, loaded.clips[0]), deluge::edits::recorder());
 		expect(lane != nullptr ? lane->clip_offset : -1).to_equal(offset);
 		spec::make_current(nullptr);
 	});
@@ -367,10 +374,10 @@ describe track_link_routes("Track Link (routes)", ${
 		}
 		link(*loaded.song, *loaded.synth);
 		const std::size_t before = cables_in(loaded, loaded.clips[1]);
-		(void)deluge::gui::shell_host::host_ports().controls_sink->make_param(route_of(loaded, loaded.clips[1]));
+		(void)deluge::ports::host_ports().controls_sink->make_param(route_of(loaded, loaded.clips[1]));
 		expect(cables_in(loaded, loaded.clips[1])).to_equal(before);
 		link(*loaded.song, *loaded.synth, false);
-		expect(deluge::gui::shell_host::host_ports().controls_sink->make_param(route_of(loaded, loaded.clips[1]))).to_be_true();
+		expect(deluge::ports::host_ports().controls_sink->make_param(route_of(loaded, loaded.clips[1]))).to_be_true();
 		expect(cables_in(loaded, loaded.clips[1])).to_equal(before + 1);
 		spec::make_current(nullptr);
 	});

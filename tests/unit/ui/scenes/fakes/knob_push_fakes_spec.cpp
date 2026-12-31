@@ -18,6 +18,7 @@
 #include "instruments/classic/state_access.h"
 #include "project/instrument_slot.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 #include "ui/scenes/bind/ports/ports.h"
 
 #include "fakes.h"
@@ -64,7 +65,8 @@ struct Rig {
 		fx.delay.type = deluge::effects::DelayType::Analog;
 		fx.delay.ping_pong = false;
 		host.sound.states[kSynthSlot.id] = state;
-		deluge::project::DocOutput& output = (*model.output_structure.write(kSynthOutputId));
+		deluge::project::DocOutput& output =
+		    (*model.output_structure.write(kSynthOutputId, deluge::project::kUnrecorded));
 		output.instrument.write() = deluge::project::InstrumentSlot{
 		    .plugin = "deluge.instrument",
 		    .state = deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>(state)};

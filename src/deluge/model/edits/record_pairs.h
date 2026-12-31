@@ -8,19 +8,31 @@
 #include "base/function_ref.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "plugin/types/param.h"
 #include "project/capture_stores.h"
-#include "project/containers.h"
+#include "project/captured_versions.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
+#include "project/param_address.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 
 import std.compat;
+import deluge.project.step_retain;
 
 class Action;
 class Song;
 
 namespace deluge::edits {
+
+/// @brief What a baseline a step gives back cannot hold in an int32 once a preset save moved it (#5425's offset shift):
+///        the owner's lanes of it take the rest as their step's lane pairs (hold_baseline_overflow).
+struct BaselineOverflow {
+	project::OwnerId owner;
+	project::ParamSpace space{project::ParamSpace::ENGINE};
+	plugin::ParamId id{};
+	int64_t rest{0}; ///< what each lane's clip offset takes, so its value is the one the step gives back
+	friend bool operator==(const BaselineOverflow&, const BaselineOverflow&) = default;
+};
 
 /// @brief Undoes (or redoes) the owner records a step changed. A record that holds the version the step left takes
 ///        back the one it held before; one changed since takes back only the parts the step changed (restore3), and
@@ -28,16 +40,17 @@ namespace deluge::edits {
 class RecordPairs final : public ReversibleEdit {
 public:
 	/// @param pairs The pairs.
-	/// @param song  The song they are of: each kit row a version of a track whose kit the step changed names is held in
-	///              its drum hibernation while this lives (DrumHibernation::hold); none holds nothing.
+	/// @param song  The song they are of: what its versions name (each kit row of a track whose kit the step changed,
+	///              each drum a pair holds, each output of a track made or erased) is retained in its stores while this
+	///              lives (project::StepRetain); none retains nothing.
 	explicit RecordPairs(project::CapturedVersions pairs, ::Song* song = nullptr);
 	RecordPairs(const RecordPairs&) = delete;
 	RecordPairs& operator=(const RecordPairs&) = delete;
 	RecordPairs(RecordPairs&&) = delete;
 	RecordPairs& operator=(RecordPairs&&) = delete;
-	/// Releases its rows' and outputs' holds: the drum of a row, and the output of a track, no other step names is let
-	/// go of (an output as the pool settles it).
-	~RecordPairs() override;
+	/// Releases its retains: the drum of a row, and the output of a track, no other step names is let go of (an output
+	/// as the pool settles it).
+	~RecordPairs() override = default;
 
 	/// @return The pairs the other way: each record's version before this apply and after it.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
@@ -61,13 +74,15 @@ public:
 	void end_baselines(const project::Baselines& from, project::Baselines& into) const override;
 	/// @brief Both versions held of @p owner's baselines take the save's move, key by key, saturating: a record the
 	///        save rebased is at its after version still, and gives back its before, moved as the save moved it.
-	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
-	                    const project::DocBaselines& after) override;
+	/// @return What the before versions, so moved, could not hold: the step's lanes of each take it
+	///         (hold_baseline_overflow).
+	std::vector<BaselineOverflow> keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+	                                             const project::DocBaselines& after);
 
 	/// @brief Both versions held of @p set's param manager take the save's move: each offset keeps the value it gave
 	///        over @p before, over @p after (project::keep_values), so undoing gives back the values it held.
 	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
-	                 const project::DocBaselines& after) override;
+	                 const project::DocBaselines& after);
 
 	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song: by @p rule, each pair of a
 	///        record it holds (FoldRule::Continues: one whose before is the after it holds) and each of a record it
@@ -77,6 +92,9 @@ public:
 	                                             FoldRule rule = FoldRule::Always);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @brief Adds @p shift to the clip offset of the before version it holds of lane @p address.
+	/// @return Whether it holds a pair of the lane.
+	bool shift_lane_before(const project::ParamAddress& address, int64_t shift);
 	/// @brief Drops its note-row and clip-field pairs of @p clips: clips the step itself removes on undo, which take
 	///        their rows and fields with them (the render writes them past any version a pair could hold).
 	void drop_pairs_of_clips(std::span<const project::ClipId> clips);
@@ -103,24 +121,19 @@ private:
 	///        that no track version of the step names: a scroll's drums past, which neither undo nor redo comes back
 	///        to. The step stops holding them, and their records go with them.
 	void drop_passed_drums(const ::Song& song);
-	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
-	///        releases the rows it held before.
-	void hold_rows(::Song& song);
-	/// @brief Holds in @p song's pool the output of each track a pair makes or erases (one side empty): it stays,
-	/// parked
-	///        or listed, while this lives, for the step to bring its track back; releases the outputs it held before.
-	void hold_outputs(::Song& song);
+	/// @brief Retains in @p song's stores what its versions name (project::StepRetain), then releases what it retained
+	///        before.
+	void retain(::Song& song);
 	/// @brief Counts into pair_bytes_ what its pairs hold.
 	void count() noexcept;
 
 	project::CapturedVersions pairs_;
-	::Song* song_{nullptr};                                ///< The song whose hibernation holds held_.
-	project::model_vector<project::KitRowId> held_;        ///< The kit rows it holds.
-	project::model_vector<project::TrackId> held_outputs_; ///< The tracks whose outputs it holds.
-	std::optional<RunKey> run_;                            ///< The run its pairs are of, or none.
-	bool leads_{false};         ///< Whether its pairs revert before the step's other records.
-	bool lanes_{false};         ///< Whether it holds a step's lane pairs alone (set_lanes()).
-	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
+	::Song* song_{nullptr};      ///< The song whose stores retain_ retains in.
+	project::StepRetain retain_; ///< What its versions keep alive.
+	std::optional<RunKey> run_;  ///< The run its pairs are of, or none.
+	bool leads_{false};          ///< Whether its pairs revert before the step's other records.
+	bool lanes_{false};          ///< Whether it holds a step's lane pairs alone (set_lanes()).
+	std::size_t pair_bytes_{0};  ///< What its pairs hold (count()).
 };
 
 /// @brief Calls @p visit with each note-row pair @p step's record pairs hold, the newest record's first.

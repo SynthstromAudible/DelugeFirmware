@@ -9,12 +9,12 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/cables.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
+#include "ports/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "support/param_values.h"
@@ -694,7 +694,7 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		NoteRow* row_b = k.song.clip->getNoteRowForDrum(k.drum_b);
 		expect(row_b).not_().to_be_null();
 		if (row_b != nullptr) {
-			PatchedParamSet* params_b = row_b->paramManager.getPatchedParamSet();
+			PatchedParamSet* params_b = row_b->params().getPatchedParamSet();
 			namespace mp = deluge::modulation::params;
 			setValueForTest(*params_b, mp::LOCAL_ENV_0_SUSTAIN, -2147483648);
 			setValueForTest(*params_b, mp::LOCAL_ENV_0_DECAY, -2147483648);

@@ -18,9 +18,6 @@
 #include "storage/flash_storage.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/colour/pad_colour.h"
-#include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -32,6 +29,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "project/device_settings.h"
 #include "serialization/release_version.h"
 #include "storage/settings_log.h"
 #include "util/functions.h"
@@ -58,10 +56,12 @@ constexpr uint8_t kLegacyMidiFollowChannelTypeNone = 3;
 
 /// First community release to store MIDI-follow settings at bytes 126-145. c1.0.x put unrelated settings there
 /// (see PR #843, which shuffled the block), so migrating from anything older reads garbage.
-constexpr FirmwareVersion kFirstVersionWithLegacyMidiFollowBlock = FirmwareVersion::community({1, 1, 0});
+constexpr serialization::version::FirmwareVersion kFirstVersionWithLegacyMidiFollowBlock =
+    serialization::version::FirmwareVersion::community({1, 1, 0});
 
 /// First community release to keep MIDI-follow settings in SETTINGS/MIDIFollow.XML instead of flash (PR #4526).
-constexpr FirmwareVersion kFirstVersionWithMidiFollowXML = FirmwareVersion::community({1, 3, 0});
+constexpr serialization::version::FirmwareVersion kFirstVersionWithMidiFollowXML =
+    serialization::version::FirmwareVersion::community({1, 3, 0});
 
 static bool legacyMidiFollowSettingsPending = false;
 
@@ -297,7 +297,7 @@ Polarity defaultPatchCablePolarity = Polarity::Bipolar;
 
 uint8_t shortcutsVersion = kShortcutsVersion3;
 
-uint8_t flashCursor = FLASH_CURSOR_SLOW;
+uint8_t flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 
 /// The six pad colours (`flash_storage.h`). Zero-initialised here and given real defaults by
 /// `resetSettings`; `gui::menu_item::Colour::value` is a reference onto one of these.
@@ -366,7 +366,7 @@ void resetSettings() {
 	playbackHandler.midiInClockEnabled = true;
 	playbackHandler.tempoMagnitudeMatchingEnabled = false;
 
-	flashCursor = FLASH_CURSOR_SLOW;
+	flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 
 	midiEngine.midiThru = false;
 	midiEngine.midiTakeover = MIDITakeoverMode::JUMP;
@@ -399,13 +399,13 @@ void resetSettings() {
 
 	defaultVelocity = 64;
 
-	padColours[PAD_COLOUR_ACTIVE] = deluge::gui::GREEN; // Green
-	padColours[PAD_COLOUR_STOPPED] = deluge::gui::RED;  // Red
-	padColours[PAD_COLOUR_MUTED] = deluge::gui::YELLOW; // Yellow
-	padColours[PAD_COLOUR_SOLOED] = deluge::gui::BLUE;  // Blue
+	padColours[PAD_COLOUR_ACTIVE] = GREEN; // Green
+	padColours[PAD_COLOUR_STOPPED] = RED;  // Red
+	padColours[PAD_COLOUR_MUTED] = YELLOW; // Yellow
+	padColours[PAD_COLOUR_SOLOED] = BLUE;  // Blue
 
-	padColours[PAD_COLOUR_FILL] = deluge::gui::AMBER;
-	padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
+	padColours[PAD_COLOUR_FILL] = AMBER;
+	padColours[PAD_COLOUR_ONCE] = MAGENTA;
 
 	defaultMagnitude = 2;
 
@@ -445,8 +445,6 @@ void resetSettings() {
 
 	accessibilityShortcuts = false;
 	accessibilityMenuHighlighting = MenuHighlighting::PARTIAL_INVERSION;
-	deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts =
-	    (FlashStorage::accessibilityMenuHighlighting != MenuHighlighting::NO_INVERSION);
 
 	defaultNewClipType = OutputType::SYNTH;
 	defaultUseLastClipType = true;
@@ -484,10 +482,10 @@ void readSettings() {
 	using namespace deluge::log::literals;
 	using deluge::storage::settings_log;
 
-	FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
+	serialization::version::FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
 
 	// If no settings were previously saved, get out
-	if (firmwareType == FirmwareVersion::Type::Unknown) {
+	if (firmwareType == serialization::version::FirmwareVersion::Type::Unknown) {
 		settings_log::info("FLASH-SETTINGS saved={saved} type={type} major={major} minor={minor} patch={patch}"_f,
 		                   false, uint8_t{0}, uint8_t{0}, uint8_t{0}, uint8_t{0});
 		resetSettings();
@@ -497,13 +495,14 @@ void readSettings() {
 	                   static_cast<uint8_t>(firmwareType), buffer[VERSION_MAJOR], buffer[VERSION_MINOR],
 	                   buffer[VERSION_PATCH]);
 
-	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::Community)
-	                                   ? FirmwareVersion(firmwareType, {0, 0, 0})
-	                                   : FirmwareVersion::community({
-	                                         .major = buffer[VERSION_MAJOR],
-	                                         .minor = buffer[VERSION_MINOR],
-	                                         .patch = buffer[VERSION_PATCH],
-	                                     });
+	serialization::version::FirmwareVersion savedVersion =
+	    (firmwareType != serialization::version::FirmwareVersion::Type::Community)
+	        ? serialization::version::FirmwareVersion(firmwareType, {0, 0, 0})
+	        : serialization::version::FirmwareVersion::community({
+	              .major = buffer[VERSION_MAJOR],
+	              .minor = buffer[VERSION_MINOR],
+	              .patch = buffer[VERSION_PATCH],
+	          });
 
 	for (int chan = 0; chan < NUM_PHYSICAL_CV_CHANNELS; ++chan) {
 		cvEngine.setCVVoltsPerOctave(chan, buffer[CV_VOLTS_PER_OCTAVE + chan]);
@@ -670,16 +669,16 @@ void readSettings() {
 	}
 
 	// Range-guarded the same way bytes 165/166 (FILL and ONCE) are, falling back to each slot's
-	// `resetSettings` default: `padColourValueRGB` has no arm for a value past `kNumPadColours`, and
+	// `resetSettings` default: `kPadChoices` has no entry for a value past `kNumPadColours`, and
 	// `src/ui/scenes`' COLOURS page indexes a nine-entry name table with the stored byte
 	// (`menu/nodes/settings.cpp`).
-	const auto pad_colour = [](uint8_t stored, deluge::gui::PadColour fallback) {
-		return stored >= deluge::gui::kNumPadColours ? fallback : static_cast<deluge::gui::PadColour>(stored);
+	const auto pad_colour = [](uint8_t stored, PadColour fallback) {
+		return stored >= kNumPadColours ? fallback : static_cast<PadColour>(stored);
 	};
-	padColours[PAD_COLOUR_ACTIVE] = pad_colour(buffer[74], deluge::gui::GREEN);
-	padColours[PAD_COLOUR_STOPPED] = pad_colour(buffer[75], deluge::gui::RED);
-	padColours[PAD_COLOUR_MUTED] = pad_colour(buffer[76], deluge::gui::YELLOW);
-	padColours[PAD_COLOUR_SOLOED] = pad_colour(buffer[77], deluge::gui::BLUE);
+	padColours[PAD_COLOUR_ACTIVE] = pad_colour(buffer[74], GREEN);
+	padColours[PAD_COLOUR_STOPPED] = pad_colour(buffer[75], RED);
+	padColours[PAD_COLOUR_MUTED] = pad_colour(buffer[76], YELLOW);
+	padColours[PAD_COLOUR_SOLOED] = pad_colour(buffer[77], BLUE);
 
 	defaultMagnitude = buffer[78];
 
@@ -740,7 +739,7 @@ void readSettings() {
 	// This only works while the old bytes survive. writeSettings() zero-fills the whole buffer and no longer writes
 	// 126-145, so the first settings write on c1.3 destroys them - which is also why this can't be driven off the
 	// values themselves (a zeroed byte 126 is indistinguishable from a genuine "channel 1").
-	if (savedVersion.type() == FirmwareVersion::Type::Community
+	if (savedVersion.type() == serialization::version::FirmwareVersion::Type::Community
 	    && savedVersion >= kFirstVersionWithLegacyMidiFollowBlock && savedVersion < kFirstVersionWithMidiFollowXML
 	    && areLegacyMidiFollowSettingsValid(buffer)) {
 		midiEngine.midiFollowChannelType[util::to_underlying(MIDIFollowChannelType::A)].channelOrZone = buffer[126];
@@ -776,7 +775,7 @@ void readSettings() {
 
 	midiEngine.midiSelectKitRow = buffer[147];
 
-	if (savedVersion.type() != FirmwareVersion::Type::Community) {
+	if (savedVersion.type() != serialization::version::FirmwareVersion::Type::Community) {
 		resetAutomationSettings();
 	}
 	else {
@@ -818,23 +817,23 @@ void readSettings() {
 
 	defaultPadBrightness = buffer[164] == 0 ? kMaxLedBrightness : buffer[164];
 
-	if (buffer[165] >= deluge::gui::kNumPadColours) {
-		padColours[PAD_COLOUR_FILL] = deluge::gui::AMBER;
+	if (buffer[165] >= kNumPadColours) {
+		padColours[PAD_COLOUR_FILL] = AMBER;
 	}
 	else {
-		padColours[PAD_COLOUR_FILL] = static_cast<deluge::gui::PadColour>(buffer[165]);
+		padColours[PAD_COLOUR_FILL] = static_cast<PadColour>(buffer[165]);
 	}
 	// Byte 166 is the ONCE colour (`writeSettings` below writes it from `padColours[PAD_COLOUR_ONCE]`).
-	if (buffer[166] >= deluge::gui::kNumPadColours) {
-		padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
+	if (buffer[166] >= kNumPadColours) {
+		padColours[PAD_COLOUR_ONCE] = MAGENTA;
 	}
 	else {
-		padColours[PAD_COLOUR_ONCE] = static_cast<deluge::gui::PadColour>(buffer[166]);
+		padColours[PAD_COLOUR_ONCE] = static_cast<PadColour>(buffer[166]);
 	}
-	if (padColours[PAD_COLOUR_FILL] == deluge::gui::RED && padColours[PAD_COLOUR_ONCE] == deluge::gui::RED) {
+	if (padColours[PAD_COLOUR_FILL] == RED && padColours[PAD_COLOUR_ONCE] == RED) {
 		// Reset to default if both red, as they will be first time.
-		padColours[PAD_COLOUR_FILL] = deluge::gui::AMBER;
-		padColours[PAD_COLOUR_ONCE] = deluge::gui::MAGENTA;
+		padColours[PAD_COLOUR_FILL] = AMBER;
+		padColours[PAD_COLOUR_ONCE] = MAGENTA;
 	}
 
 	keptSliceMode = {};
@@ -867,7 +866,7 @@ void readSettings() {
 		defaultSwingInterval = 8 - defaultMagnitude; // 16th notes
 	}
 
-	if (savedVersion < FirmwareVersion::community({1, 2, 0})) {
+	if (savedVersion < serialization::version::FirmwareVersion::community({1, 2, 0})) {
 		defaultDisabledScales = {};
 	}
 	else {
@@ -887,8 +886,6 @@ void readSettings() {
 	else {
 		accessibilityMenuHighlighting = static_cast<MenuHighlighting>(buffer[175]);
 	}
-	deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts =
-	    (FlashStorage::accessibilityMenuHighlighting != MenuHighlighting::NO_INVERSION);
 
 	if (buffer[176] < 0 && buffer[176] > util::to_underlying(OutputType::AUDIO)) {
 		defaultNewClipType = OutputType::SYNTH;
@@ -936,8 +933,8 @@ void readSettings() {
 	// included. It can't catch a 1.3.0 nightly from before the setting landed, though, since every
 	// build off this tree stamps the same 1.3.0 -- so the timeout covers that: zero is outside the
 	// range this firmware ever writes, so it too only occurs on a unit that has never saved here.
-	if (savedVersion < FirmwareVersion::community({1, 3, 0}) || buffer[197] < kMinScreensaverTimeoutMinutes
-	    || buffer[197] > kMaxScreensaverTimeoutMinutes) {
+	if (savedVersion < serialization::version::FirmwareVersion::community({1, 3, 0})
+	    || buffer[197] < kMinScreensaverTimeoutMinutes || buffer[197] > kMaxScreensaverTimeoutMinutes) {
 		screensaverMode = kDefaultScreensaverMode;
 		screensaverTimeoutMinutes = kDefaultScreensaverTimeoutMinutes;
 	}

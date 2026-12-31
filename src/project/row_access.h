@@ -17,8 +17,8 @@
 #pragma once
 /// @file
 /// @brief How a song reaches what it holds of a clip's note rows beyond their records (whether a clip makes and drops
-/// its rows, whether it records a take, the engine row a made record needs), and the hook a capture frame swaps in to
-/// see a row as it stands before it is written.
+/// its rows, whether it records a take, the engine row a made record needs), and the sink a transaction hands a write
+/// to see a row as it stands before it is written.
 
 #include "project/note_address.h"
 #include "project/shared.h"
@@ -49,7 +49,7 @@ struct RowAccess {
 struct RowNoted {
 	void (*note)(const NoteRowAddress& key, const Shared<DocNoteRow>& before, void* context){nullptr};
 	void* context{nullptr};
-	/// @return Whether note() keeps @p key's row as it stands: a frame that keeps what it notes, under a recorded
+	/// @return Whether note() keeps @p key's row as it stands: a transaction that keeps what it notes, under a recorded
 	///         write, with @p key not noted yet. Null keeps every row.
 	bool (*wants)(const NoteRowAddress& key, void* context){nullptr};
 };

@@ -1,11 +1,8 @@
 // A note edit's undo held as note-row pairs: a clear holds its row's pair and no copy of its own, an area clear's rows
 // go back and forth, a kit row's presence stays with its drum through undo, the render writes a recording row a step
 // holds with no allocation, and a multiply's notes go back by the step's row pairs.
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/clip_rows.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -31,17 +28,18 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/clip_edits.h"
+#include "ports/clip_rows.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
-#include "project/row_access.h"
-#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "support/live_notes.h"
 #include "support/note_edit_rig.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/render_model_writes.h"
 
 #include <array>
@@ -52,6 +50,7 @@
 #include "model/edits/add_note.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/record_note.h"
+#include "model/edits/recording.h"
 #include "model/edits/repeat_note_edit.h"
 #include "project/lane_write_scope.h"
 #include "project/note_params.h"
@@ -59,6 +58,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 namespace ne = deluge::ui::test::note_edit;
@@ -158,7 +159,7 @@ const NoteRow* row_with_id(project::NoteRowId id) {
 describe note_row_undo("a note edit's undo held as note-row pairs", ${
 	it("holds a clear's rows as pairs and no copy of its own", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::ClearNoteRow edit{address_at(*f.clip), false, true};
 		expect(apply_step(*f.song, edit, ActionType::CLIP_CLEAR)).to_equal(Error::NONE);
@@ -175,7 +176,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("takes an area clear's rows back and clears them again", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::ClearArea edit{{f.clip->id()}, 12, 36};
 		expect(apply_step(*f.song, edit, ActionType::CLIP_CLEAR)).to_equal(Error::NONE);
@@ -194,7 +195,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("undoes a clear and the paste over it in one step, the paste's note where the clear took one", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::ClearArea clear{{f.clip->id()}, 12, 36};
 		expect(apply_step(*f.song, clear, ActionType::NOTES_PASTE)).to_equal(Error::NONE);
@@ -218,7 +219,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("holds a placed note's row as a pair, and its undo drops the row it made", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		constexpr int16_t kMade = kPitch + 5;
 		expect(f.clip->getNoteRowForYNote(kMade)).to_be_null();
@@ -244,7 +245,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("merges a run of repeat edits on one row into one pair holding the oldest notes", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		const deluge::edits::StepOpening opening{.type = ActionType::NOTE_REPEAT_EDIT,
@@ -269,7 +270,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("undoes a gesture made during a take by its own note, after the take's undo", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		const project::NoteRowAddress address = address_at(*f.clip);
@@ -297,7 +298,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("refuses a gesture's undo where its note changed since behind the step", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::AddNote add{address_at(*f.clip), 36, 6, 90, project::kProbabilityValueCount, {}, 0};
 		expect(apply_step(*f.song, add, ActionType::NOTE_EDIT)).to_equal(Error::NONE);
@@ -320,7 +321,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("undoes a row's defaults and notes as one pair", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
 		const uint8_t default_before = row->note_defaults().probability;
@@ -374,7 +375,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 	it("undoes a scale change's rows, made and dropped, under their ids", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		f.clip->set_in_scale_mode(true);
 		spec::add_note(f.clip, 65, 0, 12);
 		spec::add_note(f.clip, 65, 48, 12);
@@ -385,7 +386,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		std::array<const void*, 2> sets{};
 		for (std::size_t i = 0; i < 2; i++) {
 			NoteRow* row = f.clip->find_row(i == 0 ? low : high);
-			sets[i] = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+			sets[i] = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
 			expect(sets[i]).not_().to_be_null();
 		}
 		const auto row_state = [&](project::NoteRowId id) {
@@ -414,7 +415,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 				NoteRow* row = f.clip->find_row(i == 0 ? low : high);
 				expect(row).not_().to_be_null();
 				if (row != nullptr) {
-					expect(static_cast<const void*>(row->paramManager.getExpressionParamSetSummary()->paramCollection))
+					expect(static_cast<const void*>(row->params().getExpressionParamSetSummary()->paramCollection))
 					    .to_equal(sets[i]);
 				}
 			}
@@ -429,7 +430,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("undoes velocities across rows by their pairs", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		const auto velocities = [&](int32_t pitch) {
 			std::vector<int32_t> out;
@@ -467,7 +468,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		const std::vector<int32_t> keys = keys_of(row->notes());
 		deluge::edits::NudgeNote nudge{address, keys.front(), 1, false, false};
 		expect(apply_step(*currentSong, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
-		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address)).to_be_true();
+		expect(deluge::ports::clip_edits().delete_kit_row(address)).to_be_true();
 		expect(row_with_id(address.row)).to_be_null();
 		expect(undo()).to_be_true();
 		expect(row_with_id(address.row)).not_().to_be_null();
@@ -489,7 +490,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		if (!first) {
 			return;
 		}
-		expect(deluge::gui::shell_host::clip_edits().move_kit_row(*first, 1)).to_be_true();
+		expect(deluge::ports::clip_edits().move_kit_row(*first, 1)).to_be_true();
 		const std::vector<uint32_t> moved = row_order();
 		const NoteRow* with_notes = nullptr;
 		for (const NoteRow& row : clip->noteRows) {
@@ -513,7 +514,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 	it("finishes a take on a row a step holds with no render allocation or write, the drain trimming it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		f.clip->setLoopLength(3072);
 		std::vector<int32_t> kept;
 		for (int32_t n = 0; n < 200; n++) {
@@ -545,7 +546,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 	it("finishes a take on a row a step before the take holds with no render allocation or write", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		f.clip->setLoopLength(3072);
 		std::vector<int32_t> kept;
 		for (int32_t n = 0; n < 200; n++) {
@@ -577,7 +578,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 	it("finishes a take on a row an undo in the take put back with no render allocation or write", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		f.clip->setLoopLength(3072);
 		std::vector<int32_t> kept;
 		for (int32_t n = 0; n < 200; n++) {
@@ -608,7 +609,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("undoes a multiply's notes by the step's row pairs", _ {
 		spec::SongFixture f = two_rows();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		f.clip->setLoopLength(96);
 		actionLogger.deleteAllLogs();
 		deluge::edits::MultiplyClip edit{{f.clip->id()}};
@@ -626,25 +627,21 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 
 	it("notes no row when the clip's rows are drawn", _ {
 		spec::SongFixture f = two_rows();
-		uint32_t noted = 0;
-		// Positional: cppspec takes the field's name for a macro of its own
-		const project::RowNoted counting{
-		    [](const project::NoteRowAddress&, const project::Shared<project::DocNoteRow>&, void* count) {
-			    ++*static_cast<uint32_t*>(count);
-		    },
-		    &noted};
-		const project::RowNoted was = f.song->project.on_row_noted(counting);
 		deluge::ui::scenes::bind::SquareEdges edges{};
 		for (std::size_t x = 0; x < edges.size(); ++x) {
 			edges[x] = static_cast<int32_t>(x) * 6;
 		}
-		const auto& facts = deluge::gui::shell_host::clip_row_facts();
-		const deluge::ui::scenes::bind::RowCells cells = facts.row_cells(address_at(*f.clip), edges);
-		const auto clip_cells = facts.clip_row_cells(project::ClipAddress{f.clip->id()}, 0, edges);
-		(void)f.song->project.on_row_noted(was);
+		const auto& facts = deluge::ports::clip_row_facts();
+		project::Transaction transaction{f.song->project};
+		const auto [cells, clip_cells] = [&] {
+			const deluge::edits::RecordInto recording{transaction};
+			const project::LaneWriteScope edit{project::LaneWrite::Edit};
+			return std::pair{facts.row_cells(address_at(*f.clip), edges),
+			                 facts.clip_row_cells(project::ClipAddress{f.clip->id()}, 0, edges)};
+		}();
 		expect(cells.size()).to_equal(3UZ);
 		expect(clip_cells.has_value() ? clip_cells->cells.size() : 0UZ).to_equal(3UZ);
-		expect(noted).to_equal(0U);
+		expect(transaction.take().of<project::NoteRowRecords>().size()).to_equal(0UZ);
 		spec::make_current(nullptr);
 	});
 

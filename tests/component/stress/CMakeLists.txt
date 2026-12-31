@@ -1,6 +1,9 @@
 # The ThreadSanitizer stress binaries, built in tests/trees/tsan: each a ctest with any report fatal
 # (TSAN_OPTIONS=halt_on_error=1), and a check that a binary carries TSan's runtime, so a clean run is a real negative.
 set(_stress snapshot_primitive_stress sound_registry_stress retire_list_stress observation_stress)
+# The row-list leg of the same binary: a melodic clip's rows, edited with no hold, the walker playing their tables
+add_test(NAME row_list_stress COMMAND row_record_stress rows)
+set_tests_properties(row_list_stress PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on_error=1)
 foreach(name IN LISTS _stress)
   add_executable(${name} ${name}.cpp)
   target_include_directories(${name} PRIVATE ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/include)

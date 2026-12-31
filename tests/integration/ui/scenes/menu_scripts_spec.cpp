@@ -25,7 +25,7 @@
 /// | `menu_midi_learn` | `nodes::MidiCommandItem`, and the LEARN blink in `.state` |
 /// | `menu_patch_cables` | `nodes::PatchCablesItem` and the chain into a strength page |
 /// | `menu_cv_selection` | `nodes::CvSelectionItem`, a runtime list, and its `source_index` write |
-/// | `menu_action` | `nodes::ActionItem`: file a `MenuAction`, ascend straight back out |
+/// | `menu_action` | `nodes::ActionItem`: START EXPORT's press, and the menu leaves |
 /// | `menu_perform_editor` | `nodes::PerformEditorItem`: the action item that is also a page |
 /// | `menu_range` | `Kind::Range`'s two-edge editor |
 /// | `menu_scales` | `nodes::ActiveScalesItem`, the preset-scale checklist |
@@ -110,12 +110,12 @@
 /// services).
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/take_actions.h"
 #include "io/midi/midi_settings_app.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
+#include "ports/menu_view_of.h"
+#include "ports/take_actions.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "project/midi_settings_store.h"
@@ -123,12 +123,10 @@
 #include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
-#include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
-#include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -148,6 +146,7 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/nodes/sound_unison.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
@@ -158,7 +157,6 @@
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 
-#include "hid/display/display.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -231,8 +229,6 @@ using namespace deluge;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
-using deluge::ui::scenes::menu::MenuAction;
-using deluge::ui::scenes::menu::MenuActionRequest;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 namespace bindings = deluge::ui::scenes::menu::bindings;
@@ -384,13 +380,6 @@ struct SavedRange {
 // two do not end the same way: the ordinary route leaves the item at depth 2 where
 // `MenuWalkState::go_up_on_resume` ascends to the ACTIONS list, and the jump re-roots onto the item at
 // depth 0, where going up closes the menu.
-
-/// @brief Install `ScriptDisplay` once, for the scripts that need one.
-void install_display() {
-	if (display == nullptr) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-	}
-}
 
 /// @name The sample fixture, lifted from `marker_scene_spec.cpp` for its reason.
 ///
@@ -1168,33 +1157,20 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		deluge::test::make_current(previous_song);
 	});
 
-	it("ActionItem: the press files a MenuAction and leaves the parent list exactly where it was", _ {
+	it("ActionItem: START EXPORT's press leaves the menu", _ {
 		reset_globals();
 		spec::SongFixture song = spec::make_synth_song();
 		const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(nullptr), 0, false, /*session_or_arranger_root=*/true,
 		                                     /*session_view_root=*/true, false);
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::stem_export, ctx);
-		(void)menu_scene().take_action(); // drain anything an earlier block left in the one-slot outbox
 
 		const uitest::RunResult result = uitest::expect_script_goldens(
 		    self, "menu_action", ui::scenes::scene_registry(), deluge::ui::shell::Services{}, opts_for(nodes::stem_export));
 		expect(result.snapshots).to_equal(uint32_t{2});
-
-		// The press has no golden -- the frame after it repeats `idle` exactly, which is the whole point of
-		// `shouldEnterSubmenu() == false` (the select arm of `SoundEditor::buttonAction` in
-		// `origin/main:src/deluge/gui/ui/sound_editor.cpp`). This is where it is visible instead.
-		const MenuActionRequest taken = menu_scene().take_action();
-		expect(taken.action).to_equal(MenuAction::StartStemExport);
-		expect(static_cast<int>(taken.arg)).to_equal(0);
-		// And the ascend was exactly one level: the EXPORT AUDIO list is focused again, not something
-		// above it. (This run's path is rooted on that list, so a second ascend would have been a
-		// visible no-op rather than a wrong page -- which is why the *cursor* is checked too.)
-		expect(menu_scene().focused()).to_equal(&nodes::stem_export);
-		expect(cursor_now()).to_equal(1);
 	});
 
-	it("PerformEditorItem: VALUE files a request and stays, DISABLED files nothing and ascends", _ {
+	it("PerformEditorItem: the options walk, and DISABLED ascends without touching the view", _ {
 		reset_globals();
 		spec::SongFixture song = spec::make_synth_song();
 		const MenuContext ctx =
@@ -1202,32 +1178,27 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		// `on_focus` seeds the cursor from the performance view's mode (`UiFacts::performance_editing_mode`), so the
 		// view's scene starts a boot's first visit, its editing mode off.
-		deluge::ui::scenes::performance::performance_scene().reset();
-		deluge::ui::scenes::performance::performance_scene().open(std::nullopt, &song.song->project);
+		auto& view = deluge::ui::scenes::performance::performance_scene();
+		view.reset();
+		view.open(std::nullopt, &song.song->project);
 		// From the root, for `menu_scales`' reason: the DISABLED arm's whole claim is that it ascends,
 		// and at depth 0 an ascend draws the same frame as staying put.
 		menu_scene().open(nodes::root_performance, ctx);
-		(void)menu_scene().take_action();
 
 		const uitest::RunResult result =
 		    uitest::expect_script_goldens(self, "menu_perform_editor", ui::scenes::scene_registry(),
 		                                  deluge::ui::shell::Services{}, opts_for(nodes::root_performance));
 		expect(result.snapshots).to_equal(uint32_t{5});
 
-		// The VALUE press filed `OpenPerformanceView` carrying the chosen mode as its `arg`; the DISABLED press that
-		// follows files nothing (`EditingMode::selectButtonPress` in
-		// `origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h` returns nullptr), so this
-		// one-slot outbox still holds the first one.
-		const MenuActionRequest taken = menu_scene().take_action();
-		expect(taken.action).to_equal(MenuAction::OpenPerformanceView);
-		expect(static_cast<int>(taken.arg)).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
-		// The DISABLED arm ascended, which is the half a golden alone could not distinguish from a
-		// page that merely redrew.
+		// DISABLED is main's `return nullptr` (`EditingMode::selectButtonPress` in
+		// `origin/main:src/deluge/gui/menu_item/performance_session_view/editing_mode.h`): up a level, the view untouched.
 		expect(menu_scene().focused()).to_equal(&nodes::root_performance);
+		expect(static_cast<int>(view.state().mode))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::performance::EditingMode::Off));
 	});
 
 	// -----------------------------------------------------------------------------------------
-	// The per-device MIDI page and the three scene scripts; see the block above `ScriptDisplay`
+	// The per-device MIDI page and the three scene scripts; see the block above the sample fixture
 	// for why three of the four are entered through the shortcut-pad jump.
 
 	it("the per-device MIDI page: the cable, the direction and the zone all survive to the write", _ {
@@ -1293,7 +1264,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 	it("BrowserScene: a shortcut jump opens the sample browser, which lists, descends and ascends", _ {
 		reset_globals();
-		install_display();
 		ScratchCard card;
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
@@ -1318,7 +1288,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 	it("MarkerScene: a shortcut jump opens the marker editor, whose blink runs on quiet ticks", _ {
 		reset_globals();
-		install_display();
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
 		MultisampleRange* range = install_sample_source(song, make_sample());
@@ -1350,7 +1319,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 	it("RecorderScene: both doors arm a real recorder, and both close tidily", _ {
 		reset_globals();
-		install_display();
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
 		MultisampleRange* range = install_sample_source(song, nullptr);
@@ -1371,7 +1339,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// is memory only.
 		uitest::RunOptions opts = opts_for(nodes::sound_root);
 		opts.before_tick = [](uint32_t) {
-			SampleRecorder* rec = deluge::gui::shell_host::input_take();
+			SampleRecorder* rec = deluge::ports::input_take();
 			if (rec != nullptr && rec->status == RecorderStatus::ABORTED) {
 				(void)rec->cardRoutine();
 			}

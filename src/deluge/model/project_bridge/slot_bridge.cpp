@@ -22,6 +22,7 @@
 #include "libdeluge/system.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
@@ -53,10 +54,9 @@ import deluge.serialization.version;
 
 namespace deluge::bridge {
 
-std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::serialization::Value& element,
-                                                                 deluge::instruments::classic::SoundState& state,
-                                                                 int32_t tick_magnitude,
-                                                                 const FirmwareVersion& firmware) {
+std::expected<void, deluge::plugin::StateError>
+readSoundElement(const deluge::serialization::Value& element, deluge::instruments::classic::SoundState& state,
+                 int32_t tick_magnitude, const serialization::version::FirmwareVersion& firmware) {
 	if (auto read = deluge::instruments::classic::decode(element, state, {.input_tick_magnitude = tick_magnitude});
 	    !read) {
 		return read;
@@ -71,7 +71,7 @@ void adoptSoundState(::Sound& sound, deluge::project::SlotAddress address, ::Son
 		return; // the sound plays this slot's state already
 	}
 	{
-		std::optional<deluge::project::SlotWriter> slot = song.project.writeSlot(address);
+		std::optional<deluge::project::SlotWriter> slot = song.project.write_slot(address, deluge::edits::recorder());
 		if (!slot) {
 			return;
 		}
@@ -288,7 +288,8 @@ void recordLoadedSound(::Sound& sound, ::Song& song) {
 		}
 	}
 	if (const std::optional<deluge::project::ControlsAddress> owner = controlsAddressOf(sound)) {
-		if (std::vector<deluge::project::ControllerMapping>* controls = song.project.resolveControls(*owner)) {
+		if (std::vector<deluge::project::ControllerMapping>* controls =
+		        song.project.write_controls(*owner, deluge::edits::recorder())) {
 			*controls = controlsOf(sound); // the knobs the load read
 		}
 	}

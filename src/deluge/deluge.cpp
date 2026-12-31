@@ -16,31 +16,13 @@
  */
 
 #include "deluge.h"
+#include "app/hosts.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/message.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "hid/display/halt_hook.h"
-#include "hid/display/oled.h"
-#include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
-#include "hid/encoder_input.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/debug/event_drain.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
@@ -57,6 +39,12 @@
 #include "model/project_bridge/lane_write_hooks.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_view.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/session_root.h"
+#include "ports/shell_action_dispatch.h"
+#include "ports/song_browsers.h"
+#include "ports/view.h"
 #include "project/edit_keep_alive.h"
 #include "storage/browse/folder_import.h"
 #include "storage/browse/sample_claim.h"
@@ -86,7 +74,6 @@ using namespace deluge::site::literals;
 #include "memory/plugin_memory.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/favourite/favourite_manager.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -98,6 +85,7 @@ using namespace deluge::site::literals;
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
+#include "ports/ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/player_block.h"
@@ -110,24 +98,23 @@ using namespace deluge::site::literals;
 #include "storage/smsysex.h"
 #include "storage/startup_song.h"
 #include "storage/storage_manager.h"
-#include "util/misc.h"
 #include "util/notify.h"
 #include <stdlib.h>
 
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_slice_ops.h"
+#include "app/composition.h"
+#include "app/entry.h"
+#include "hid/led/pad_timing.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "ports/shell_guest_services.h"
+#include "ports/shell_slice_ops.h"
 #include "runtime_log.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/notices.h"
 
 using deluge::runtime_log;
 
 using deluge::storage::load::songLoader;
-
-namespace encoders = deluge::hid::encoders;
 
 Song* currentSong = nullptr;
 Song* preLoadedSong = nullptr;
@@ -136,18 +123,9 @@ std::atomic<bool> preLoadedSongIsComplete{false};
 uint32_t timeNextGraphicsTick = 0;
 
 int32_t voltageReadingLastTime = 65535 * 3300;
+// The battery's level: 0 low, 1 on battery, 2 charged. The shell's battery LED shows it (`GlobalControls::leds`).
 uint8_t batteryCurrentRegion = 2;
 uint16_t batteryMV;
-bool batteryLEDState = false;
-
-void batteryLEDBlink() {
-	deluge_signal_write(DELUGE_SIGNAL_BATTERY_LED, batteryLEDState);
-	int32_t blinkPeriod = ((int32_t)batteryMV - 2630) * 3;
-	blinkPeriod = std::min(blinkPeriod, 500_i32);
-	blinkPeriod = std::max(blinkPeriod, 60_i32);
-	uiTimerManager.setTimer(TimerName::BATT_LED_BLINK, blinkPeriod);
-	batteryLEDState = !batteryLEDState;
-}
 
 void inputRoutine() {
 	// Check if mono output cable plugged in
@@ -196,32 +174,26 @@ void inputRoutine() {
 		// resistive divider already
 		batteryMV = (voltageReadingLastTime) >> 15;
 
-		// See if we've reached threshold to change verdict on battery level
-
+		// The level moves past a threshold only, with hysteresis between neighbours.
+		const uint8_t was = batteryCurrentRegion;
 		if (batteryCurrentRegion == 0) {
 			if (batteryMV > 2950) {
-makeBattLEDSolid:
 				batteryCurrentRegion = 1;
-				deluge_signal_write(DELUGE_SIGNAL_BATTERY_LED, true); // solid on
-				uiTimerManager.unsetTimer(TimerName::BATT_LED_BLINK);
 			}
 		}
 		else if (batteryCurrentRegion == 1) {
 			if (batteryMV < 2900) {
 				batteryCurrentRegion = 0;
-				batteryLEDBlink();
 			}
-
 			else if (batteryMV > 3300) {
 				batteryCurrentRegion = 2;
-				deluge_signal_write(DELUGE_SIGNAL_BATTERY_LED, false); // off (charged)
-				uiTimerManager.unsetTimer(TimerName::BATT_LED_BLINK);
 			}
 		}
-		else {
-			if (batteryMV < 3200) {
-				goto makeBattLEDSolid;
-			}
+		else if (batteryMV < 3200) {
+			batteryCurrentRegion = 1;
+		}
+		if (batteryCurrentRegion != was) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::BatteryLed);
 		}
 	}
 
@@ -229,8 +201,6 @@ makeBattLEDSolid:
 	deluge_battery_start_conversion();
 
 	MIDIDeviceManager::slowRoutine();
-
-	uiTimerManager.setTimer(TimerName::READ_INPUTS, 100);
 }
 
 bool alreadyDoneScroll = false;
@@ -268,91 +238,29 @@ bool isShortPress(uint32_t pressTime) {
 	return ((int32_t)(AudioEngine::audioSampleTimer - pressTime) < FlashStorage::holdTime);
 }
 
-// Dispatch one decoded input event.
-static void dispatchInputEvent(const DelugeInputEvent& ev) {
-	switch (ev.kind) {
-	case DELUGE_EVENT_PAD: {
-		deluge::hid::display::Screensaver::noteActivity();
-		// value is the velocity; 255 means "use the instrument default", 0 a release.
-		matrixDriver.padAction(ev.x, ev.y, ev.value);
-		if (ev.value) {
-			Buttons::ignoreCurrentShiftForSticky();
-		}
-		break;
-	}
-	case DELUGE_EVENT_BUTTON: {
-		deluge::hid::display::Screensaver::noteActivity();
-		Buttons::buttonAction(deluge::hid::button::fromXY(ev.x, ev.y), ev.value);
-		break;
-	}
-	case DELUGE_EVENT_NO_PRESSES:
-		// The safety net that releases any pad the firmware still thinks is held (e.g. because a release
-		// event was lost under load); see issue #3168.
-		matrixDriver.noPressesHappening();
-		Buttons::noPressesHappening();
-		break;
-	default:
-		break; // ENCODER events do not arrive on this channel
-	}
-}
-
-bool readButtonsAndPads() {
-	bool anything = false;
-
-	// Drain the queue: the BSP wakes this job once for a burst.
-	DelugeInputEvent ev;
-	while (deluge_control_poll_event(&ev)) {
-		anything = true;
-		dispatchInputEvent(ev);
-	}
-
-	if (Buttons::shiftHasChanged()
-	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-	}
-
-	return anything;
-}
-void readButtonsAndPadsOnce() {
-	// returns a bool: this is just a type wrapper
-	readButtonsAndPads();
-}
-
 void setUIForLoadedSong(Song* song) {
-
-	UI* newUI;
+	namespace kinds = deluge::ui::scenes::root_kind;
+	deluge::ports::view::RootKind kind = kinds::kSession;
 	Clip* currentClip = song->getCurrentClip();
 	// If in a Clip-minder view
 	if (currentClip && song->runtimeView.inClipMinderViewOnLoad) {
 		if (currentClip->onAutomationClipView) {
-			newUI = &automation_root_view();
+			kind = kinds::kAutomation;
 		}
 		else if (currentClip->type == ClipType::INSTRUMENT) {
-			if (((InstrumentClip*)currentClip)->onKeyboardScreen) {
-				newUI = &keyboardScreen;
-			}
-			else {
-				newUI = &instrumentClipView;
-			}
+			kind = ((InstrumentClip*)currentClip)->onKeyboardScreen ? kinds::kKeyboard : kinds::kInstrumentClip;
 		}
 		else {
-			newUI = &audioClipView;
+			kind = kinds::kAudioClip;
 		}
 	}
 
 	// Otherwise we're in session or arranger view
-	else {
-		if (song->persistentView.lastClipInstanceEnteredStartPos != -1) {
-			newUI = &arrangerView;
-		}
-		else {
-			newUI = &sessionView;
-		}
+	else if (song->persistentView.lastClipInstanceEnteredStartPos != -1) {
+		kind = kinds::kArranger;
 	}
 
-	setRootUILowLevel(newUI);
-
-	getCurrentUI()->opened();
+	(void)deluge::app::change_root(kind);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 
@@ -374,7 +282,6 @@ void setupBlankSong() {
 	deluge::model::initGlobalParams(&preLoadedSong->paramManager);
 	preLoadedSong->setupDefault();
 
-	setRootUILowLevel(&instrumentClipView); // Prevents crash. (Wait, I'd like to know more about what crash...)
 	preLoadedSong->ensureAtLeastOneSessionClip();
 
 	deluge::bridge::discardPendingMappingOps();      // the table writes the render held were for the song going
@@ -391,7 +298,8 @@ void setupBlankSong() {
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
 	deluge::markSongChanged();            // the index and the takeover states are the current song's
 
-	AudioEngine::getReverbParamsFromSong(currentSong);
+	// Its reverb's knobs, pan and sidechain came with its settings part at the promote; the model is rebuilt here
+	AudioEngine::setReverbModel(static_cast<deluge::effects::ReverbModel>(currentSong->settings().reverb.model));
 
 	setUIForNewSong(currentSong);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
@@ -461,7 +369,8 @@ void startupWhenCardReady() {
 // time. A job runs when its gap has passed since its last run ended, or when a reason it listens for
 // arrives. The render is not a job: the BSP's audio tier drives it (deluge_app_audio_tick).
 void registerJobs() {
-	appLoop.add("interpret encoders", &encoders::interpretEncodersTask, kNever, DELUGE_WAKE_ENCODERS);
+	// The UI: the board's input lowered into the shell and its tick, when input arrives or the shell asks.
+	deluge::app::register_ui_job();
 	// Updates MIDI and clock.
 	appLoop.add("playback routine", [] { playbackHandler.routine(); }, us(0.0015), 0);
 	appLoop.add("midi routine", [] { playbackHandler.midiRoutine(); }, us(0.0015), 0);
@@ -475,9 +384,7 @@ void registerJobs() {
 	// Keeps the host's render memory: lends the tapes' arena a region when its margin runs short, and tops up and trims
 	// the block pools. Runs when the render's takes leave a margin short.
 	deluge::memory::registerRenderMemoryJob();
-	// Runs only when the BSP has queued pad or button events, and drains them all.
-	appLoop.add("buttons and pads", &readButtonsAndPadsOnce, kNever, DELUGE_WAKE_INPUT);
-	appLoop.add("pending UI", &doAnyPendingUIRendering, us(0.02), 0);
+	deluge::app::register_pending_ui_job();
 	// The MIDI debug cable's read of the event ring, when a host has turned it on; nothing to do otherwise.
 	appLoop.add("event drain", [] { deluge::debug::drainEvents(); }, us(0.02), 0);
 	// Logs heap and stack occupancy on a run whose debugger painted the stack (tools/device_check.py); a plain run
@@ -572,17 +479,17 @@ void registerJobs() {
 	// these ones are actually "slow" -> file manager just checks if an sd card has been inserted, audio recorder checks
 	// if recordings are finished
 	appLoop.add("audio file slow", [] { audioFileManager.slowRoutine(); }, us(0.2), 0);
+	// The jacks, the battery and the MIDI devices' slow work, polled every 100 ms.
+	appLoop.add("input signals", &inputRoutine, us(0.1), 0);
 	// It can call finishRecording(), which frees the SampleRecorder. Jobs run one at a time on this tier, so no other
 	// job is part-way through using that recorder when it does.
 	appLoop.add("audio recorder slow", [] { deluge::recording::slowRoutine(); }, us(0.1), 0);
 	// Actions undo/redo MIDI commands that had to wait for the card. Requested where a command is made to wait, and
 	// again while the card is busy -- see PlaybackHandler::slowRoutine.
 	playbackHandler.slowJob = appLoop.add("playback slow routine", [] { playbackHandler.slowRoutine(); }, kNever, 0);
-	// Runs the UI timers (animations, blinks, the graphics routine) at the next one's time: routine() and
-	// setTimer() ask for the job's next run themselves.
-	uiTimerManager.jobId = appLoop.add("ui routine", [] { uiTimerManager.routine(); }, kNever, 0);
-	// Boot armed its timers before the job existed, so nothing has asked for its first run yet.
-	appLoop.request(uiTimerManager.jobId);
+	// The shell's tick and the graphics routine, in one job after the jobs above: a run for either serves both when
+	// both are due. Its first run is asked for here; each run asks for the next.
+	appLoop.request(deluge::app::register_ui_tick_job());
 	startupJob = appLoop.add("startup/render", &startupWhenCardReady, us(0.004), 0);
 #if DELUGE_STREAM_BENCH
 	// The benchmark zeroes and reads the job stats itself, per phase.
@@ -613,7 +520,7 @@ static void deluge_boot(const DelugeBoard* board) {
 
 	deluge_control_init();
 
-	PadLEDs::setRefreshTime(23);
+	deluge::hid::pad_timing::set_refresh_time(deluge::hid::pad_timing::kDefaultRefreshTime);
 
 	deluge_control_flush();
 
@@ -625,7 +532,6 @@ static void deluge_boot(const DelugeBoard* board) {
 	deluge_board_init_early(true);
 
 	deluge_display_init(); // Set up OLED now
-	display = new deluge::hid::display::OLED;
 
 	// Setup audio output on SSI0
 	deluge_board_init_audio();
@@ -690,7 +596,10 @@ static void deluge_boot(const DelugeBoard* board) {
 	// byte channel. Boot therefore touches the card not at all, and the UI starts without waiting
 	// for it -- which is what lets the reads' blocking arms be deleted, and with them the boot
 	// window that `deluge::boot::finished()` names.
-	PadLEDs::setBrightnessLevel(FlashStorage::defaultPadBrightness);
+	deluge::hid::pad_timing::set_brightness_level(FlashStorage::defaultPadBrightness);
+	// The scenes' ports before any root view opens: a root view's opening, focus and frames are its scene's, which
+	// reach the host through them.
+	deluge::ports::install_scene_ports();
 	setupBlankSong(); // we always need to do this
 
 #ifdef TEST_VECTOR
@@ -710,7 +619,7 @@ static void deluge_boot(const DelugeBoard* board) {
 
 	inputRoutine();
 
-	uiTimerManager.setTimer(TimerName::GRAPHICS_ROUTINE, 50);
+	deluge::app::start_graphics_routine(50);
 
 	// ---- Boot wiring for the UI (`src/ui/scenes/registry.h`'s boot-wiring note) --------------------
 	//
@@ -718,8 +627,8 @@ static void deluge_boot(const DelugeBoard* board) {
 	// a boot call alone goes stale the moment the user changes the setting; where the writer is the flash read itself,
 	// the push is also below.
 	//
-	//   * **The screensaver timeout** is pushed from `Screensaver::settingsChanged()`
-	//     (`hid/display/screensaver.cpp`), where all its writers funnel, including the call below.
+	//   * **The screensaver's mode and timeout** are pushed by `gui::ui::pushShellScreensaver`, from the device port's
+	//     store for either row, a settings reset and the call below.
 	//   * **The shortcut layout** (flash byte 60) needs no push: the scenes read `FlashStorage::shortcutsVersion`
 	//     through the device port's `pads/shortcutsVersion` row where they select a layout.
 	//   * **The menu highlighting** (flash byte 175) is pushed by `gui::ui::pushShellHighlighting`, from the
@@ -729,33 +638,30 @@ static void deluge_boot(const DelugeBoard* board) {
 	//     the device port's `pads/playCursor` row where they draw it.
 
 	// Number the menu tree. Idempotent (a function-local static), and normally already done by
-	// `shellHostUI`'s construction through `ui::scenes::scene_registry()`; called anyway because that is
-	// static-initialisation order rather than a guarantee, and `MenuScene::save_state`,
+	// the UI host's construction (`deluge::app::ui_host()`) through `ui::scenes::scene_registry()`; called anyway
+	// because that is the order of first use rather than a guarantee, and `MenuScene::save_state`,
 	// `restore_state` and the shortcut-pad jump silently do nothing on an unnumbered tree.
 	(void)deluge::ui::scenes::assigned_node_ids();
 
 	// Install the slicer's host: `SlicerScene`'s slices, performed with `SliceCore`.
 	deluge::gui::ui::wireShellSliceOps();
 
-	// Legacy's display still draws a track swap's messages, in the one slot the shell's popups share, and runs its own
-	// display timer: a cancel the shell drains takes both down too.
-	deluge::ui::shell::set_legacy_popup_cancel([] { display->cancelPopup(); });
-
 	// Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's.
 	deluge::gui::ui::wireShellClipCloneViews();
 
-	// Build the three real services over the guest's `Shell` and install them. After
-	// `setupBlankSong()` above: all three take `currentSong`, and `ModKnobs` also mirrors `View`'s
-	// active mod controllable, neither of which exists earlier. `ShellHostUI::opened()` calls it
-	// again on every open, to re-read both.
-	deluge::gui::ui::wireShellGuestServices();
+	// Compose the application: its services read `currentSong`, which exists only after `setupBlankSong()` above.
+	// `Guest::opened()` wires them again on every open, to read the song again.
+	deluge::app::compose();
 
-	// The UI is up: start the idle countdown. This also supplies the ported screensaver service's
-	// timeout for the first time (see `settingsChanged` itself).
-	deluge::hid::display::Screensaver::settingsChanged();
+	// The UI is up: the screensaver takes the card's timeout, and its idle countdown starts.
+	deluge::gui::ui::pushShellScreensaver();
 
 	// The guest's panels take the card's menu highlighting; its writers push it again on every change.
 	deluge::gui::ui::pushShellHighlighting();
+	// And the card's sticky-shift setting, which the board's SHIFT follows from its first press; the settings item sets
+	// it again on every change.
+	deluge::app::application().shell().lowering().set_shift_is_sticky(
+	    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky));
 
 	{
 		using namespace deluge::log::literals;
@@ -776,8 +682,8 @@ extern "C" void deluge_app_init(const DelugeBoard* board) noexcept {
 		// The BSP's audio tier starts rendering once this returns.
 		AudioEngine::renderDrivenByTier.store(true, std::memory_order_release);
 	} catch (...) {
-		// A boot that ran out of memory cannot go on; halt with a code rather than terminate silently. The throw may
-		// come before the display exists, which the halt hook allows for.
+		// A boot that ran out of memory cannot go on; halt with a code rather than terminate silently. The halt hook
+		// draws its screen from a frame of its own, so a throw before the shell exists still shows it.
 		deluge::contract::fail("BOOT"_f);
 	}
 }
@@ -847,7 +753,6 @@ void deleteOldSongBeforeLoadingNew() {
 	// The old song's stutter ends and its tape goes back before the song is let go.
 	if (currentSong != nullptr) {
 		currentSong->live.stutter.end();
-		exitUIMode(UI_MODE_STUTTERING);
 	}
 
 	// Hand the old song to the render, then wait -- bounded, on the render -- until it has been freed, so the new song

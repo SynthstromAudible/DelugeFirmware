@@ -31,6 +31,9 @@ class ParamManagerForTimeline;
 class Clip;
 class ParamManager;
 
+/// The octaves a new gate row's arp plays.
+inline constexpr uint8_t kGateRowArpOctaves = 1;
+
 class GateDrum final : public NonAudioDrum {
 public:
 	GateDrum();

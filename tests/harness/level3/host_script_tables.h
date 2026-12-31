@@ -47,8 +47,9 @@ int ui_script_button_xy(const char* name, uint8_t* x, uint8_t* y);
 /// @brief Which firmware encoder index an `EncoderRole` name is wired to.
 ///
 /// `0=scrollY(Vertical) 1=scrollX(Horizontal) 2=tempo 3=select 4=mod1(GoldUpper) 5=mod0(GoldLower)`
-/// — `hid/encoder_input.cpp`'s `interpretEncoders` for the order, `hid/encoders.h`'s `mod0`/`mod1` for which gold knob
-/// each `mod` is. This is the index `deluge_encoder_take_quadrature_edges()` is called with.
+/// — `origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders` for the order,
+/// `origin/main:src/deluge/hid/encoders.h`'s `mod0`/`mod1` for which gold knob each `mod` is. This is the index
+/// `deluge_encoder_take_quadrature_edges()` is called with.
 /// @param role Role name, spelled as the level-2 runner spells it.
 /// @return The index, or -1 when \p role names no encoder.
 int ui_script_encoder_index(const char* role);
@@ -57,9 +58,9 @@ int ui_script_encoder_index(const char* role);
 ///
 /// The reverse of `ui_script_button_xy`, over the same table. `host_script.c`'s `.state` writer
 /// uses this to name an indicator LED by the button at its legacy `x + y*9` coordinate
-/// (the `LED` enum in `indicator_leds.h` builds every value from its button's own coordinates, so the
-/// matrix already *is* the LED table) — kept here rather than re-scanned from a second copy of
-/// the table, which is exactly the drift this split exists to prevent.
+/// (the `LED` enum in `origin/main:src/deluge/hid/led/indicator_leds.h` builds every value from its button's own
+/// coordinates, so the matrix already *is* the LED table) — kept here rather than re-scanned from a second copy of the
+/// table, which is exactly the drift this split exists to prevent.
 /// @param x Matrix column.
 /// @param y Matrix row.
 /// @return The button's name, or NULL when no button sits at (\p x, \p y).

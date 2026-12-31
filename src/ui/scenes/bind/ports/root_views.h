@@ -121,7 +121,8 @@ public:
 	/// @brief The song's own menu over the session or the arranger (SELECT with nothing held, `openMenu`'s site 2 or
 	///        3: the Song FX root).
 	virtual void open_song_menu() = 0;
-	/// @brief From the session to the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
+	/// @brief From the session to the performance view, opened by KEYBOARD
+	/// (`deluge::ports::performance_opened_by_keyboard`).
 	virtual void to_performance() = 0;
 	/// @brief From the arranger to the session (`goToSongView`): the clip view's zoom and scroll kept for the way back.
 	virtual void to_session() = 0;

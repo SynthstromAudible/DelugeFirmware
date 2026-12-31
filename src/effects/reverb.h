@@ -79,7 +79,9 @@ public:
 	/// stopped running the reverb cannot play when it starts again (main #5385). Nothing while a model change is under
 	/// way, whose prepare zeroes the memory itself.
 	void clear();
-	/// @brief Inside the owner's AudioExcludedSection: @p settings, which the render configures from at its next block.
+	/// @brief The render's (or the owner's, inside an AudioExcludedSection), never while a change is under way
+	/// (@ref changing), whose prepare configures from the knobs: @p settings, which the render configures from at its
+	/// next block.
 	/// @param settings The knobs.
 	void publish(const Settings& settings);
 	/// @brief The model last prepared: the menus' and the owner's.

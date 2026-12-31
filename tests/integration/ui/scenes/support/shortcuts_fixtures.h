@@ -6,8 +6,8 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/ui/menu_view_of.h"
 #include "modulation/params/param.h"
+#include "ports/menu_view_of.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"

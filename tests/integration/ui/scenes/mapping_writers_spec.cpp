@@ -17,6 +17,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -31,6 +32,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/arrangement.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
@@ -541,7 +543,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 			expect(played[0].cable).to_equal(&MIDIDeviceManager::dinMIDIPorts);
 		}
 
-		// The menu unlearns through the song's table (`HostLearnSink::learn` in `shell_host/learn_sink.cpp`, with no command).
+		// The menu unlearns through the song's table (`HostLearnSink::learn` in `deluge/ports/learn_sink.cpp`, with no command).
 		deluge::midi::takeoverStore().at(knob, source).previous = 31;
 		deluge::edits::unlearnMappingFor(knob);
 		expect(storeSaw(knob, source, 31)).to_be_false();
@@ -868,7 +870,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(indexPlays(*f.song, volume, 1, 74)).to_be_true();
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 74), .target = outside});
+			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 74), .target = outside}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project));
 		}
 		// The index plays each knob as its own target: the one outside the engine's is not taken for volume.
 		const std::vector<deluge::midi::IndexedEntry> played = indexedKnobs(*f.song, owner, 1, 74);
@@ -889,7 +891,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		deluge::midi::takeoverStore().at(volume, knobCc(1, 75)).previous = 77;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside});
+			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project));
 		}
 		expect(static_cast<int>(deluge::bridge::projectMapping(*f.song, outside))).to_equal(static_cast<int>(Error::NONE));
 		expect(storeSaw(volume, knobCc(1, 75), 77)).to_be_true();
@@ -946,7 +948,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		const TrackInputTarget gone{0xBEEF}; // an output the song does not hold
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.mappings.learn(Mapping{.source = note(1, 40), .target = gone});
+			f.song->project.mappings.learn(Mapping{.source = note(1, 40), .target = gone}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project));
 			deluge::midi::refreshMappingIndex();
 		}
 		deluge::memory::noteRenderBlock(true); // the song's tick, on the render, loses a write past the queue's room
@@ -994,7 +996,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		outside.param.space = deluge::project::ParamSpace::MIDI_CC;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside});
+			f.song->project.mappings.learn(Mapping{.source = knobCc(1, 75), .target = outside}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project));
 		}
 		deluge::midi::takeoverStore().at(outside, knobCc(1, 75)).previous = 8;
 		deluge::edits::Context ctx{*f.song, f.song->project};
@@ -1109,7 +1111,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		source.device = MidiDeviceRef{deluge::project::MidiUsbDownstream{.name = "Gone Clone Device", .vendor_id = 0x4321, .product_id = 0x8765}};
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			f.song->project.mappings.learn(Mapping{.source = source, .target = knob}); // no device entry made for it
+			f.song->project.mappings.learn(Mapping{.source = source, .target = knob}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project)); // no device entry made for it
 		}
 		deluge::midi::takeoverStore().at(knob, source).previous = 99;
 		AudioOutput* clone = f.song->createNewAudioOutput();

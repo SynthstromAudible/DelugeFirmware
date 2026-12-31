@@ -11,20 +11,18 @@
 /// @note The spec may include `gui/` (the legacy host it drives); the library may not. Same rule
 ///       `bindings_spec.cpp` runs under. String ids come from `deluge.ui.l10n`.
 
+#include "app/hosts.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -33,6 +31,8 @@
 #include "modulation/sync.h" // NUM_SYNC_VALUES
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
@@ -76,6 +76,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -140,9 +141,10 @@ namespace {
 
 /// What a host test build's UI shows: the release version, and the fixed identity every host build but the emulator
 /// reports (commit "test", clean).
-const deluge::serialization::DisplayVersion kTestFirmwareVersion =
-    deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
-	                                       deluge::serialization::kIsRelease, "test", false);
+const deluge::serialization::version::DisplayVersion kTestFirmwareVersion =
+    deluge::serialization::version::display_version(deluge::serialization::kReleaseVersion,
+	                                                deluge::serialization::kPrerelease,
+	                                                deluge::serialization::kIsRelease, "test", false);
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
@@ -526,8 +528,8 @@ struct DirectCtx {
 
 /// @brief Whether SHIFT is held on the app's shell, the one its host writes read, for as long as this lives.
 struct AppShift {
-	explicit AppShift(bool on) { deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0); }
-	~AppShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	explicit AppShift(bool on) { deluge::app::ui_host().shell().lowering().toggle_shift(on, 0); }
+	~AppShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	AppShift(const AppShift&) = delete;
 	AppShift& operator=(const AppShift&) = delete;
 };
@@ -1165,7 +1167,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(15);
 		expect(learn_led().kind).to_equal(deluge::ui::widgets::core::LedState::Kind::Shared);
 		expect(learn_led().rate).to_equal(deluge::ui::widgets::core::BlinkRate::Fast);
-		// `ledBlinkState[1] = initialState` with the timer armed from the press (`blinkLed` in `indicator_leds.cpp`):
+		// `ledBlinkState[1] = initialState` with the timer armed from the press (`blinkLed` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`):
 		// lit for its first 60 ms from the press, as routed at 15, then toggling every 60.
 		expect(lit()).to_be_true();
 		r.shell.tick(70);
@@ -1180,9 +1182,10 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 	});
 
 	it("LEARN enters no learn mode with Shift held, a pad held, or on an item that refuses learn", _ {
-		// `SoundEditor::buttonAction`'s LEARN arm: learn mode needs `!currentUIMode` (a held pad is auditioning or
-		// notes-pressed), Shift up (Shift makes it the unlearn) and `allowsLearnMode()`. In each case Select's release
-		// acts: at depth 0 on a leaf it leaves the menu.
+		// `SoundEditor::buttonAction`'s LEARN arm: learn mode needs
+		// `!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) (a held pad is auditioning or notes-pressed), Shift
+		// up (Shift makes it the unlearn) and `allowsLearnMode()`. In each case Select's release acts: at depth 0 on a
+		// leaf it leaves the menu.
 		drain_notices();
 		deluge::base::notify::dirty().drain();
 		{
@@ -1426,7 +1429,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		(void)r.open(settings_root);
-		menu_scene().set_root_facts(MenuContext::RootGreyout::SpareSidebar, false, true);
+		menu_scene().set_root_facts(MenuContext::RootGreyout::SpareSidebar, deluge::ui::scenes::menu::RootView::Automation);
 		r.shell.tick(0);
 		r.button(kShiftX, kShiftY, true, 10);
 		r.pad(8, 5, 64, 20);
@@ -1473,7 +1476,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		expect(r.shell.state_lines()).to_contain("app16/" + std::to_string(menu::node_id(nodes::filters_group)));
 
 		// Without shift the pad is not a shortcut (`SoundEditor::potentialShortcutPadAction`'s
-		// `Buttons::isShiftButtonPressed()` gate), and nothing moves.
+		// `Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`) gate), and nothing moves.
 		r.button(kShiftX, kShiftY, false, 40);
 		r.pad(kHpfFreqX, kHpfFreqY, 64, 50);
 		r.shell.tick(60);
@@ -2152,17 +2155,20 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(15);
 		expect(static_cast<int>(menu_scene().state().edit_edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Left));
 
-		menu_scene().set_host_mode_gates({.learn = true, .select_and_back = false});
+		using Gates = menu::MenuScene::HostModeGates;
+		const menu::MenuScene::HostModeGateSource saved_gates = menu_scene().host_mode_gates();
+		menu_scene().set_host_mode_gates([] { return Gates{.learn = true, .select_and_back = false}; });
 		r.button(7, 1, true, 20); // BACK, refused
 		r.button(7, 1, false, 20);
 		r.shell.tick(25);
 		expect(static_cast<int>(menu_scene().state().edit_edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Left));
 
-		menu_scene().set_host_mode_gates({.learn = true, .select_and_back = true});
+		menu_scene().set_host_mode_gates([] { return Gates{.learn = true, .select_and_back = true}; });
 		r.button(7, 1, true, 30);
 		r.button(7, 1, false, 30);
 		r.shell.tick(35);
 		expect(static_cast<int>(menu_scene().state().edit_edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Off));
+		menu_scene().set_host_mode_gates(saved_gates);
 	});
 
 	it("inserts a range on a Shift turn and deletes one on Shift+SAVE, the cursor following each", _ {
@@ -2255,7 +2261,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		// range.
 		//
 		// Two callers arrive this way and both were affected: site 8 of
-		// `gui/ui/menu_entry.cpp`'s table (`soundEditor.setup(getCurrentInstrumentClip(),
+		// `ports/menu_entry.cpp`'s table (`soundEditor.setup(getCurrentInstrumentClip(),
 		// &menu_item::file0SelectorMenu, 0)`, `InstrumentClipView`'s file-selector entry) and the
 		// shortcut-pad jump, which re-enters through `Action::Kind::Replace` carrying the same
 		// `arg`. Without the range, the file selector's browser refuses to
@@ -2691,16 +2697,16 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			(void)r.open(nodes::lpf_freq);
 			r.shell.tick(0);
 			const auto lpf = lpf_of(r.song);
-			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
-			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+			expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
 			r.button(kShiftX, kShiftY, true, 10);
 			r.enter(20);
 			r.shell.tick(30);
 			r.button(kShiftX, kShiftY, false, 40);
 			r.shell.tick(50);
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 			expect(menu_scene().focused()).to_equal(&nodes::lpf_freq);
 			expect(depth_of()).to_equal(0);
 			expect(r.shell.notices().last_popup_text()).to_equal(deleted);
@@ -2710,9 +2716,9 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 				expect(action->nextAction).to_be_null();
 			}
 			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_false();
 			actionLogger.deleteAllLogs();
-			nullifyUIs();
+			deluge::app::take_down_uis();
 		}
 		{
 			Rig r;
@@ -2725,13 +2731,13 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(215);
 			expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(1);
 			const auto lpf = lpf_of(r.song);
-			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
+			expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 			r.button(kShiftX, kShiftY, true, 230);
 			r.enter(240);
 			r.shell.tick(250);
 			r.button(kShiftX, kShiftY, false, 260);
 			r.shell.tick(270);
-			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+			expect(r.song.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 			expect(menu_scene().focused()).to_equal(&nodes::lpf); // not the source picker FREQ chains to
 			expect(r.shell.notices().last_popup_text()).to_equal(deleted);
 		}
@@ -2774,7 +2780,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(at_ms + 10);
 			deluge::modulation::applyRecordEvents(*r.song.song); // the render's next block writes the recorded value
 			deluge::modulation::commitBeforeJob(*r.song.song);   // and the next job's commit carries it into the model
-			const deluge::project::DocAutoParam* lane = r.song.song->project.resolveParam(lpf);
+			const deluge::project::DocAutoParam* lane = r.song.song->project.resolve_param(lpf, deluge::edits::recorder());
 			return lane != nullptr && !lane->nodes().empty() ? Automation::Automated : Automation::None;
 		};
 		const Automation recorded = turn(false, 20);

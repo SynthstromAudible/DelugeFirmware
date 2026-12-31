@@ -5,9 +5,12 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -15,6 +18,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/mode_column.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/song.h"
 #include "project/track_kind.h"
@@ -106,11 +110,14 @@ bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
 	return true;
 }
 
-uint32_t SessionScene::rows_not_showing(project::TrackId track) const {
+uint32_t SessionScene::rows_not_showing(std::optional<project::TrackId> track) const {
 	uint32_t rows = 0xFFFFFFFFu;
+	if (!track) {
+		return rows; // a track with no name greys every row
+	}
 	for (uint8_t y = 0; y < kRows; ++y) {
 		if (const std::optional<bind::SessionClipFact> c = clip_on_row(y);
-		    c && c->output_id == std::to_underlying(track)) {
+		    c && c->output_id == std::to_underlying(*track)) {
 			rows &= ~(1u << y);
 		}
 	}
@@ -259,23 +266,34 @@ void SessionScene::enter_held_clip() {
 	}
 }
 
-void SessionScene::publish_mode() const {
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
+RootFacts SessionScene::root_facts() const {
 	const bind::SessionFacts* const f = facts();
 	const bool transitioning = f != nullptr && f->transitioning();
-	state.ui_mode =
-	    idle() && !transitioning ? services::GlobalControls::UiMode::None : services::GlobalControls::UiMode::Other;
-	controls_->set_view_state(state);
+	return {.mode = idle() && !transitioning ? RootMode::None : RootMode::Other,
+	        .song_or_arranger = true,
+	        .song_screen = true};
+}
+
+void SessionScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->session_focus(held_.has_value());
+	}
+}
+
+void SessionScene::root_frame() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->session_frame();
+	}
+	bind::VuMeter* const vu = vu_port();
+	if (const std::optional<std::pair<int32_t, int32_t>> rows = vu != nullptr ? vu->sample() : std::nullopt;
+	    rows != vu_rows_) {
+		vu_rows_ = rows;
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
 }
 
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
-	const Result r = dispatch(event, ctx);
-	// What the services after the scene read of its mode, the event having been taken.
-	publish_mode();
-	return r;
+	return dispatch(event, ctx);
 }
 
 Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
@@ -327,6 +345,10 @@ Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 }
 
 Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	// The sidebar shows the VU meter and the knobs are on level and pan: its pads do nothing.
+	if (x >= kMainColumns && vu_port() != nullptr && vu_port()->takes_pads()) {
+		return handled();
+	}
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
 		return grid_pad(x, y, on, ctx);
 	}
@@ -544,7 +566,14 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 	if (const std::optional<project::TrackKind> kind = type_button_kind(b); kind && held_) {
 		if (on && !ctx.shift) {
 			held_->release_acts = false;
+			const bool browse = ctx.held.has(ButtonId::Load)
+			                    && (*kind == project::TrackKind::SYNTH || *kind == project::TrackKind::KIT);
 			tracks_.type_button(held_->clip, *kind, ctx.held.has(ButtonId::Load));
+			if (browse) {
+				// The preset browser opens over the view and takes the pad's release: the hold is over, as main's
+				// clip press mode ends with the browser's open, the knobs left on the clip.
+				held_.reset();
+			}
 		}
 		return repaint();
 	}
@@ -843,11 +872,9 @@ Result SessionScene::performance_sidebar_pad(uint8_t x, uint8_t y, bool on, cons
 	if (f != nullptr && f->grid_layout() && x == kSectionColumn) {
 		return handled();
 	}
-	const Result r = dispatch(
+	return dispatch(
 	    UiEvent{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = static_cast<uint8_t>(on ? 64 : 0), .on = on},
 	    ctx);
-	publish_mode();
-	return r;
 }
 
 Result SessionScene::performance_turn(const UiEvent& event, const UiContext& ctx) {
@@ -861,7 +888,6 @@ Result SessionScene::performance_turn(const UiEvent& event, const UiContext& ctx
 	const bool session_held = std::exchange(session_held_, false);
 	const Result r = dispatch(event, ctx);
 	session_held_ = session_held;
-	publish_mode();
 	return r;
 }
 
@@ -946,7 +972,9 @@ void SessionScene::follow_linear_recording() {
 
 bool SessionScene::frame_driven() const {
 	const bind::SessionFacts* const f = facts();
-	return f != nullptr && (f->session_playing() || f->arrangement_playing());
+	// Main's graphics routine runs whether or not the song plays: the VU meter moves with the audio in either.
+	return f != nullptr
+	       && (f->session_playing() || f->arrangement_playing() || (vu_port() != nullptr && vu_port()->shows()));
 }
 
 void SessionScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {

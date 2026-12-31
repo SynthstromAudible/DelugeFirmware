@@ -18,6 +18,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "model/note/note.h"
 #include "model/project_bridge/param_held.h"
 
 #include "model/clip/instrument_clip.h"
@@ -104,7 +105,7 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	::NoteRow* row = clip != nullptr ? clip->getNoteRowForDrum(drum, &index) : nullptr;
 	::ParamManager* params = nullptr;
 	if (row != nullptr) {
-		params = &row->paramManager;
+		params = &row->params();
 	}
 	else if (drum->type == DrumType::SOUND) {
 		params = deluge::bridge::held_params(*drum, nullptr);
@@ -140,7 +141,8 @@ std::optional<int32_t> independent_play_pos(::Song& song, project::NoteRowAddres
 	if (row == nullptr || !row->hasIndependentPlayPos()) {
 		return std::nullopt;
 	}
-	return static_cast<int32_t>(row->getLivePos(stack));
+	return static_cast<int32_t>(
+	    static_cast<::InstrumentClip*>(stack->getTimelineCounter())->player().live_pos(*stack, *row));
 }
 
 int32_t distance_to_next_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Note& note) {
@@ -164,7 +166,7 @@ void set_row_drum(::Song& song, ::InstrumentClip& clip, ::NoteRow& row, ::Drum* 
 void stop_row_note(::Song& song, ::InstrumentClip& clip, ::NoteRow& row) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (::ModelStackWithNoteRow* stack = row_stack_of(memory, song, clip, row); stack != nullptr) {
-		row.stopCurrentlyPlayingNote(stack);
+		clip.player().stop_row(*stack, row);
 	}
 }
 

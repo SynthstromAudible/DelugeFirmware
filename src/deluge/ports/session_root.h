@@ -1,0 +1,78 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief The session view as `SessionScene` hosted on the shared shell: its traits, the halves of its focus and
+///        graphics routine the scene cannot take, what the code outside the view asks of it, and its transitions into
+///        a clip's view and back.
+
+import std.compat;
+
+import deluge.ui.gfx.color;
+
+namespace deluge::ui::scenes::session {
+class SessionScene;
+}
+class Clip;
+namespace deluge::project {
+enum class SessionMacroKind : int8_t;
+}
+
+/// @name What the code outside the view asks of it (what it asked of legacy's `SessionView` members). Each acts on
+///       the hosted view; under another root, nothing, unless it says otherwise.
+/// @{
+/// @brief The session view's pads drawn again (`requestRendering`): its main rows and sidebar as asked.
+void sessionRequestRendering(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
+/// @brief The clip the held pad names (`getClipForLayout`): the grid's first pressed pad's or the rows' held row's.
+/// @return The clip, or null with none held.
+[[nodiscard]] Clip* sessionClipForLayout();
+/// @brief The held clip's index in the session (`getClipIndexForLayout`), or -1 with none held.
+[[nodiscard]] int32_t sessionClipIndexForLayout();
+/// @brief The held press does nothing on its release (`performActionOnPadRelease = false`).
+void sessionKeepPressFromActing();
+/// @brief The song menu's MIDI learn (`enterMidiLearnMode`). @return Whether it began.
+bool sessionEnterMidiLearnMode();
+/// @brief MIDI learn ended (`exitMidiLearnMode`).
+void sessionExitMidiLearnMode();
+/// @brief The song menu's macros config (`enterMacrosConfigMode`).
+void sessionEnterMacrosConfigMode();
+/// @brief Macros config ended (`exitMacrosConfigMode`).
+void sessionExitMacrosConfigMode();
+/// @brief The macro the config has selected (`selectedMacro`), or -1 for none.
+[[nodiscard]] int32_t sessionSelectedMacro();
+/// @brief The view's LEDs set again (`setLedStates`), as an undo leaves them.
+void sessionSetLedStates();
+/// @brief The launch's repeats moved by @p offset while the arranger waits on a session launch
+///        (`editNumRepeatsTilLaunch`), the screen drawn again while the count stays in range.
+void sessionEditNumRepeatsTilLaunch(int32_t offset);
+/// @brief A song macro kind's name as the macros config shows it (`getMacroKindString`).
+[[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
+/// @}
+
+/// @name The session's transitions into a clip's view and back (legacy's `SessionView` ones), played on the shell
+///       from the session's pads as its scene draws them.
+/// @{
+/// @brief Into @p clip's view, or back into the current clip's with null (`transitionToViewForClip`): the rows'
+///        expand or the grid's explode.
+void sessionTransitionToViewForClip(Clip* clip = nullptr);
+/// @brief Back from the current clip's view (`transitionToSessionView`): the rows' collapse or the grid's implode.
+void sessionTransitionToSessionView();
+/// @brief Where @p clip scrolls to for @p overviewScroll at @p xZoom: its last screen at most (`getClipLocalScroll`).
+[[nodiscard]] uint32_t sessionClipLocalScroll(Clip* clip, uint32_t overviewScroll, uint32_t xZoom);
+/// @}

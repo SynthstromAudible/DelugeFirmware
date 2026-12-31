@@ -28,11 +28,12 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/hosts.h"
 #include "effects/chain_core.h"
 #include "extern.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_conversions.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
@@ -43,6 +44,8 @@
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
+#include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_layers.h"
@@ -51,8 +54,10 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/held_gestures.h"
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
@@ -61,10 +66,6 @@
 #include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
@@ -107,6 +108,9 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_edits.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/session_root.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_commands.h"
@@ -127,6 +131,7 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
+#include "ui/shell/gesture.h"
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
@@ -429,6 +434,10 @@ const char* kindName(StructuralContainer kind) {
 		return "lanenodes";
 	case StructuralContainer::ROW_RECORD:
 		return "rowrecord";
+	case StructuralContainer::SETTINGS_RECORD:
+		return "settingsrecord";
+	case StructuralContainer::ROW_LIST:
+		return "rowlist";
 	case StructuralContainer::COUNT_:
 		break;
 	}
@@ -785,7 +794,7 @@ bool paramResident(int32_t id) {
 	ModelStackWithParamId* withId = three->addParamCollectionAndId(summary->paramCollection, summary, id);
 	ModelStackWithAutoParam* withParam = withId->paramCollection->getAutoParamFromId(withId, false);
 	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*withParam);
-	return address.has_value() && currentSong->project.resolveParam(*address) != nullptr;
+	return address.has_value() && currentSong->project.resolve_param(*address, deluge::edits::recorder()) != nullptr;
 }
 
 /// Audition @p note on g_clip's synth from the interaction tier, the shape a pad audition takes (no note row).
@@ -959,7 +968,7 @@ bool setupLeg() {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		turnParam(setupModelStackWithTimelineCounter(memory, currentSong, g_clip)
 		              ->addNoteRow(g_rowIndex, g_row)
-		              ->addOtherTwoThings(g_drum, &g_row->paramManager),
+		              ->addOtherTwoThings(g_drum, &g_row->params()),
 		          deluge::modulation::params::LOCAL_VOLUME, 0x20000000);
 		return (backedStoresOf(deluge::project::OwnerId::drum(g_drum->id().value_or(0))) > 0)
 		           ? true
@@ -1382,7 +1391,7 @@ void editLeg() {
 		}
 		alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithThreeMainThings* ms =
-		    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->paramManager);
+		    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->params());
 		drum->Sound::noteOn(ms, &drum->arpeggiator, kRowNote, zeroMPEValues);
 		break;
 	}
@@ -1399,8 +1408,8 @@ void editLeg() {
 		for (int32_t n = 0; n < 40; n++) {
 			SoundDrum* drum = (n % 2 == 0) ? first : g_drum;
 			alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
-			    drumMemory, currentSong, drum, g_clip, &row->paramManager);
+			ModelStackWithThreeMainThings* ms =
+			    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->params());
 			drum->noteOn(ms, kVelocity, zeroMPEValues);
 			renderBlocks(10);
 		}
@@ -1408,8 +1417,8 @@ void editLeg() {
 		// block
 		auto sound = [&](SoundDrum* drum) {
 			alignas(ModelStackWithAutoParam) char drumMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
-			    drumMemory, currentSong, drum, g_clip, &row->paramManager);
+			ModelStackWithThreeMainThings* ms =
+			    setupModelStackWithThreeMainThingsButNoNoteRow(drumMemory, currentSong, drum, g_clip, &row->params());
 			drum->noteOn(ms, kVelocity, zeroMPEValues);
 		};
 		sound(first);
@@ -1474,7 +1483,7 @@ void editLeg() {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			turnParam(setupModelStackWithTimelineCounter(memory, currentSong, g_clip)
 			              ->addNoteRow(g_rowIndex, g_row)
-			              ->addOtherTwoThings(drum, &g_row->paramManager),
+			              ->addOtherTwoThings(drum, &g_row->params()),
 			          id, value);
 		};
 		setDelayType(drum, deluge::effects::DelayType::Digital);
@@ -1830,7 +1839,8 @@ void editLeg() {
 		auto* track = static_cast<AudioOutput*>(g_audio->output);
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE);
 		deluge::model::beginStutter(*track->effectsOwner(), g_audio->paramManager);
-		const bool first = stutter.isStuttering(*track->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
+		const bool first = stutter.isStuttering(*track->effectsOwner()->core)
+		                   && deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		renderBlocks(20);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 0, currentSong->getInputTickMagnitude(),
@@ -1842,7 +1852,7 @@ void editLeg() {
 		renderBlocks(20);
 		deluge::model::endStutter(&g_clip->paramManager);
 		renderBlocks(5);
-		const bool ended = !stutter.active() && !isUIModeActive(UI_MODE_STUTTERING);
+		const bool ended = !stutter.active() && !deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE) >= notedBefore + 3;
 		printf("CG-STUTTERHANDOFF first=%d second=%d ended=%d noted=%d\n", first ? 1 : 0, second ? 1 : 0, ended ? 1 : 0,
 		       noted ? 1 : 0);
@@ -1870,7 +1880,7 @@ void editLeg() {
 		deluge::model::beginStutter(*g_kit->effectsOwner(), g_clip->paramManager);
 		const bool injected = quantized && !deluge::memory::allocationFailurePending();
 		const bool stuttering = stutter.active();
-		const bool uiMode = isUIModeActive(UI_MODE_STUTTERING);
+		const bool uiMode = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		const bool restored =
 		    deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE) == before
 		    && stutter.lastQuantizedKnobDiff == 0;
@@ -1901,7 +1911,7 @@ void editLeg() {
 		AudioEngine::retire(static_cast<Output*>(lone));
 		renderBlocks(3);
 		AudioEngine::reclaimRetired();
-		const bool ended = !stutter.active() && !isUIModeActive(UI_MODE_STUTTERING);
+		const bool ended = !stutter.active() && !deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		const bool cleared = stutter.lastQuantizedKnobDiff == 0 && stutter.valueBeforeStuttering == 0;
 		printf("CG-STUTTERDELETE began=%d ended=%d cleared=%d\n", began ? 1 : 0, ended ? 1 : 0, cleared ? 1 : 0);
 		fflush(stdout);
@@ -1914,8 +1924,8 @@ void editLeg() {
 		// from the outgoing song before it is retired.
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE);
 		deluge::model::beginStutter(*g_kit->effectsOwner(), g_clip->paramManager);
-		const bool began =
-		    currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
+		const bool began = currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core)
+		                   && deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		renderBlocks(20);
 		Song* const outgoing = currentSong;
 		AudioEngine::songSwapAboutToHappen();
@@ -1932,7 +1942,7 @@ void editLeg() {
 		AudioEngine::retire(outgoing);
 		AudioEngine::awaitRetired();
 		setUIForLoadedSong(currentSong);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		// The scenario goes on in the new song.
 		g_kit = nullptr;
 		g_clip = nullptr;
@@ -1950,8 +1960,8 @@ void editLeg() {
 		// the accept, so only the hand-over it notes can be read.
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE);
 		deluge::model::beginStutter(*g_kit->effectsOwner(), g_clip->paramManager);
-		const bool began =
-		    currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
+		const bool began = currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core)
+		                   && deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		renderBlocks(20);
 		deluge::storage::load::clearSong();
 		// The begin noted one hand-over and the end, before the old song was let go, another.
@@ -2033,9 +2043,9 @@ void cleanUpLeg() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	currentSong->setCurrentClip(g_home);
-	deluge::gui::shell_host::focus_knobs_on(g_home);
+	deluge::ports::focus_knobs_on(g_home);
 	g_clip = nullptr;
 	g_row = nullptr;
 }
@@ -2135,7 +2145,7 @@ void deluge_scenario_container_guard_begin(void) {
 	g_report.reset();
 	// Every leg's gesture is made from the session view (the clip view the harness boots into dereferences
 	// getCurrentInstrumentClip() unconditionally).
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = currentSong->live.clips.session_clips.size() > 0 ? currentSong->live.clips.session_clips[0] : nullptr;
 	if (g_home == nullptr) {
 		setupFailed("the boot song has no clip");

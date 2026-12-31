@@ -19,7 +19,6 @@
 #include "base/notify/message.h"
 #include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
-#include "hid/hid_sysex.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -300,7 +299,7 @@ void MidiEngine::writeMessage(DelugeMidiPort port, Message message, uint8_t grou
 	// Queued whole or not at all: a partial message leaves receivers parsing half-messages (#5107)
 	if (const auto ump = deluge::midi::to_ump(message, group)) {
 		const DelugeUmpPacket packet = packetOf(*ump);
-		(void)deluge_midi_write_ump(port, &packet, 1, outputStamp_);
+		(void)deluge_midi_write_ump(port, &packet, 1, outputStamp());
 	}
 }
 
@@ -310,7 +309,7 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 	if (sender == nullptr || !sender->start(head, tail, cable)) {
 		return false;
 	}
-	pump(*sender, port, outputStamp_);
+	pump(*sender, port, outputStamp());
 	return true;
 }
 
@@ -325,7 +324,7 @@ void MidiEngine::pumpOutgoingSysex() {
 		abandon_peripheral_sysex();
 	}
 	if (outgoingSysex[kDinSender].sender.busy()) {
-		pump(outgoingSysex[kDinSender].sender, DELUGE_MIDI_DIN, outputStamp_);
+		pump(outgoingSysex[kDinSender].sender, DELUGE_MIDI_DIN, outputStamp());
 	}
 	// By port and cable, not by when each was taken: two cables' SysEx sharing a port interleave as they always have
 	std::array<PooledSender*, kSysexSenders> busy{};
@@ -339,7 +338,7 @@ void MidiEngine::pumpOutgoingSysex() {
 		return std::pair{a->port, a->cable} < std::pair{b->port, b->cable};
 	});
 	for (PooledSender* pooled : std::span{busy.data(), count}) {
-		pump(pooled->sender, pooled->port, outputStamp_);
+		pump(pooled->sender, pooled->port, outputStamp());
 	}
 }
 
@@ -503,7 +502,9 @@ void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::mi
 		break;
 
 	case SysEx::SysexCommands::HID:
-		HIDSysex::sysexReceived(from, payloadStart, payloadLength);
+		if (hid_handler_ != nullptr) {
+			hid_handler_(from, payloadStart, payloadLength);
+		}
 		break;
 
 	case SysEx::SysexCommands::Debug:

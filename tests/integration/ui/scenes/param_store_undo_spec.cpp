@@ -2,9 +2,8 @@
 /// @brief An undo step holds the versions of the param managers its edits write (the clip and backed param stores),
 /// and puts them back with the engine following.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -14,6 +13,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/instrument.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_store_handle.h"
@@ -27,12 +27,12 @@
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/song.h"
-#include "project/version_capture.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -42,6 +42,8 @@
 #include <utility>
 
 #include "support/song_fixture.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -80,7 +82,10 @@ public:
 	SetOffset(project::BackedParamKey key, deluge::plugin::ParamId id, int64_t offset)
 	    : key_{key}, id_{id}, offset_{offset} {}
 	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
-		project::DocAutoParam* lane = ctx.model.backed_params.write(key_.owner, key_.clip_id).findEngineParam(id_);
+		project::DocAutoParam* lane =
+		    ctx.model.backed_params
+		        .write(key_.owner, key_.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(ctx.model))
+		        .findEngineParam(id_);
 		if (lane == nullptr) {
 			return std::unexpected(Error::BUG);
 		}
@@ -98,8 +103,8 @@ private:
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
@@ -215,13 +220,13 @@ describe param_store_undo("an undo step's param manager versions", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		const project::BackedParamKey key = clip_key(f);
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(lpf_of(f))->clip_offset = 1000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(lpf_of(f), deluge::edits::recorder())->clip_offset = 1000; }};
 		Action* step = nullptr;
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(undo()).to_equal(true);
 		{
 			const LaneWriteScope scope{LaneWrite::Load}; // a write no step records
-			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
+			f.song->project.backed_params.write(key.owner, key.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project)).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
 		}
 		const auto* pair = lane_pair_of(step, lpf_of(f));
 		expect(pair).not_().to_be_null();
@@ -241,7 +246,7 @@ describe param_store_undo("an undo step's param manager versions", ${
 		actionLogger.deleteAllLogs();
 		const project::BackedParamKey key = clip_key(f);
 		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(lpf_of(f))->clip_offset = 1000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(lpf_of(f), deluge::edits::recorder())->clip_offset = 1000; }};
 		Action* step = nullptr;
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(set->readDocParamForKey(params::LOCAL_LPF_FREQ)->clip_offset).to_equal(int64_t{1000}); // the handle reads
@@ -272,7 +277,7 @@ describe param_store_undo("an undo step's param manager versions", ${
 		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
-			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
+			f.song->project.backed_params.write(key.owner, key.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project)).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
 		}
 		expect(undo()).to_equal(true);
 		expect(std::pair{model_cables(*f.song, f), engine_cables(f)}).to_equal(before);
@@ -288,7 +293,7 @@ describe param_store_undo("an undo step's param manager versions", ${
 		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
-			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
+			f.song->project.backed_params.write(key.owner, key.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project)).findEngineParam(ip::kLpfFrequency)->clip_offset = 77;
 		}
 		(void)undo();
 		expect(f.song->project.backed_params.find(key.owner, key.clip_id)->findEngineParam(ip::kLpfFrequency)->clip_offset)
@@ -308,12 +313,12 @@ describe param_store_undo("an undo step's param manager versions", ${
 		const int64_t lpf = lane(ip::kLpfFrequency);
 		Run step{[&](deluge::edits::Context& ctx) {
 			handle_of(ctx.model, f).write_cables()->push_back(lfo_to_lpf());
-			ctx.model.resolveParam(lpf_of(f))->clip_offset = lpf + 500; // where a lane is resolved for writing, the lane store notes it
+			ctx.model.resolve_param(lpf_of(f), deluge::edits::recorder())->clip_offset = lpf + 500; // where a lane is resolved for writing, the lane store notes it
 		}};
 		expect(in_new_step(*f.song, step)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
-			f.song->project.backed_params.write(key.owner, key.clip_id).findEngineParam(ip::kLpfResonance)->clip_offset = 77;
+			f.song->project.backed_params.write(key.owner, key.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project)).findEngineParam(ip::kLpfResonance)->clip_offset = 77;
 		}
 		expect(undo()).to_equal(true);
 		expect(std::tuple{model_cables(*f.song, f), lane(ip::kLpfFrequency), lane(ip::kLpfResonance)})
@@ -359,13 +364,13 @@ describe param_store_undo("an undo step's param manager versions", ${
 		};
 		{
 			const LaneWriteScope seed{LaneWrite::Load};
-			f.song->project.backed_params.put({.owner = owner, .clip_id = 9001}, manager_with(1000));
-			f.song->project.backed_params.put({.owner = owner, .clip_id = 9002}, manager_with(0));
+			f.song->project.backed_params.put({.owner = owner, .clip_id = 9001}, manager_with(1000), deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project));
+			f.song->project.backed_params.put({.owner = owner, .clip_id = 9002}, manager_with(0), deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project));
 		}
 		const auto grown_by = [&](uint32_t clip) {
 			const std::size_t held = actionLogger.undo_memory_bytes();
 			Run offset{[&](deluge::edits::Context& ctx) {
-				ctx.model.backed_params.write(owner, clip).engine_params[0]->params.front().clip_offset = 5;
+				ctx.model.backed_params.write(owner, clip, deluge::edits::sink<deluge::project::BackedParamRecords>(ctx.model)).engine_params[0]->params.front().clip_offset = 5;
 			}};
 			expect(in_new_step(*f.song, offset)).to_equal(Error::NONE);
 			return actionLogger.undo_memory_bytes() - held;
@@ -376,8 +381,8 @@ describe param_store_undo("an undo step's param manager versions", ${
 		actionLogger.deleteAllLogs();
 		{
 			const LaneWriteScope drop{LaneWrite::Load};
-			f.song->project.backed_params.remove(owner, 9001);
-			f.song->project.backed_params.remove(owner, 9002);
+			f.song->project.backed_params.remove(owner, 9001, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project));
+			f.song->project.backed_params.remove(owner, 9002, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project));
 		}
 	});
 
@@ -414,7 +419,7 @@ describe param_store_undo("an undo step's param manager versions", ${
 		const project::BackedParamKey key = clip_key(f);
 		{
 			const LaneWriteScope drop{LaneWrite::Load}; // the entry gone, the set still bound to its key
-			f.song->project.backed_params.remove(key.owner, *key.clip_id);
+			f.song->project.backed_params.remove(key.owner, *key.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(f.song->project));
 		}
 		PatchedParamSet* set = f.clip->paramManager.getPatchedParamSet();
 		Run write{[&](deluge::edits::Context& /*ctx*/) {

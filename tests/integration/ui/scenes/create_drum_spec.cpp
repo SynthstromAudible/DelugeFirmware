@@ -2,10 +2,8 @@
 /// @brief A kit row's new sample drum, made by the model: named uniquely among the kit's drums, set on the row with its
 ///        default params, and filed with no undo step (as `main`'s drum creator files none).
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -15,9 +13,9 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
@@ -25,6 +23,8 @@
 #include <string>
 
 #include "modulation/action/action_type.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -62,7 +62,6 @@ namespace {
 // clang-format off
 describe create_drum("model/instrument create_drum", ${
 	it("names each new drum uniquely, U for a loaded sample and TEM for a take", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -71,11 +70,9 @@ describe create_drum("model/instrument create_drum", ${
 		expect(drum_name(made_row(f, true))).to_equal(std::string{"TEM1"});
 		expect(drum_name(made_row(f, true))).to_equal(std::string{"TEM2"});
 		spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("sets a sample drum of the kit on the row, the row taking its default params", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -92,14 +89,12 @@ describe create_drum("model/instrument create_drum", ${
 				expect(drum->nameIsDiscardable).to_be_true();
 				expect(drum->oscType(0)).to_equal(OscType::Sample);
 			}
-			expect(row->paramManager.containsAnyMainParamCollections()).to_be_true();
+			expect(row->params().containsAnyMainParamCollections()).to_be_true();
 		}
 		spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("files no undo step", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -107,15 +102,13 @@ describe create_drum("model/instrument create_drum", ${
 		expect(made_row(f, false)).not_().to_be_null();
 		expect(undo_steps()).to_equal(0);
 		spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("files its drum in the step it is given, which undo takes back and redo brings again", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		setRootUILowLevel(&instrumentClipRootView()); // an undo step opens only on a root view
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		NoteRow* row =
@@ -137,9 +130,8 @@ describe create_drum("model/instrument create_drum", ${
 			expect(drum_name(row)).to_equal(std::string{"U1"});
 		}
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
-		display = nullptr;
 	});
 });
 // clang-format on

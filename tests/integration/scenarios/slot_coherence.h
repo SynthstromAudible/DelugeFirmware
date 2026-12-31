@@ -97,9 +97,9 @@ std::string topology_shadow_failure(const char* prefix);
 ///         hold, or a table read disagreed with the lists), or empty.
 std::string render_walk_failure(const char* prefix);
 
-/// @brief Prints the arrangement instances the render wrote itself and the take instances that found no room
-///        (`<prefix>-INSTANCE-WRITES render= overflows=`).
-/// @return Why it fails (either is not 0), or empty.
+/// @brief Prints the outermost record operations the render ended itself, each a change it noted for the next pass,
+///        and the take instances that found no room (`<prefix>-INSTANCE-WRITES render_operation_ends= overflows=`).
+/// @return Why it fails (a take instance found no room), or empty. The render's operation ends are reported only.
 std::string instance_writes_failure(const char* prefix);
 
 /// @brief Visit every setting group of every owner @p song addresses: the song, each output's track and (MIDI and CV)

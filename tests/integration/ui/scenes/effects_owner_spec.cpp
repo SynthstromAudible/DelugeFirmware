@@ -6,9 +6,9 @@
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/state_access.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
@@ -22,9 +22,11 @@
 #include "modulation/params/param.h"
 #include "modulation/sync.h"
 #include "plugin/types/sync.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/doc_drum.h"
 #include "project/fx_chain.h"
@@ -41,10 +43,13 @@
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
+#include "support/held_gestures.h"
 #include "support/song_fixture.h"
 
 #include "model/mod_controllable/filters/filter_config.h"
 #include "support/printers/effect_states_printer.h"
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 import deluge.dsp.core;
@@ -279,17 +284,17 @@ describe effects_owner("an owner's EffectsOwner", ${
 			spec::SongFixture f = spec::make_kit_song();
 			spec::make_current(f.song);
 			auto& kit = *static_cast<Kit*>(f.instrument);
-			const uint32_t saved = currentUIMode;
-			currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+			const deluge::ui::shell::Gestures saved = deluge::ui::scenes::spec::staged();
+			deluge::ui::scenes::spec::stage({});
 			deluge::model::beginStutter(*kit.effectsOwner(), f.clip->paramManager);
 			expect(f.song->live.stutter.isStuttering(kit.channel().core())).to_be_true();
 			deluge::model::endStutterIfStuttering(f.song->live.master_channel.core());
 			expect(f.song->live.stutter.isStuttering(kit.channel().core())).to_be_true();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 			deluge::model::endStutterIfStuttering(kit.channel().core());
 			expect(f.song->live.stutter.active()).to_be_false();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
-			currentUIMode = saved;
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
+			deluge::ui::scenes::spec::stage(saved);
 			spec::make_current(nullptr);
 		});
 	});
@@ -362,7 +367,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const deluge::project::Shared<deluge::project::DocDrum> held = f.song->project.drum_structure.version(id);
 			{
 				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Fresh};
-				auto* state = f.song->project.drum_structure.write(id)->instrument.write()->state
+				auto* state = f.song->project.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(f.song->project))->instrument.write()->state
 				                  .as<deluge::instruments::classic::DelugeSynth>();
 				deluge::instruments::classic::sound_effects(*state).delay.ping_pong = !was;
 			}
@@ -380,7 +385,7 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const deluge::project::Shared<deluge::project::FxChain> held = f.song->project.master_effects.version();
 			{
 				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Fresh};
-				f.song->project.master_effects.write()->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong = !was;
+				f.song->project.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(f.song->project))->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong = !was;
 			}
 			expect(owner.effects().delay.ping_pong).to_equal(!was, "the live chain's setting");
 			expect(held->effects.as<deluge::effects::DelugeEffects>()->delay.ping_pong).to_equal(was, "the held version's");

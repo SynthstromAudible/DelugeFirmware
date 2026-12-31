@@ -21,9 +21,11 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/track_ops.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/arrangement.h"
@@ -63,21 +65,23 @@ inline constexpr uint8_t kAuditionColumn = 17;
 /// @brief The short press: a held instance let go sooner is deleted (its head) or entered (its body).
 inline constexpr uint32_t kShortPressMs = 500;
 
-class ArrangerScene final : public shell::Scene {
+class ArrangerScene final : public RootScene {
 public:
 	/// @brief As a root view opens it: on the song's record. The arranger shows every track, so the current clip it is
 	///        given is kept only for the root view's question (`clip()`).
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	/// @brief The clip the root view last opened the scene on (the song's current clip then).
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief The arrangement's scroll and zoom changed under the view (an undo): the rows are filled again.
-	void navigation_restored() { refresh_rows(); }
+	void navigation_restored() override { refresh_rows(); }
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		launch_.set_ports(ports);
 		launch_.share_arming(ports != nullptr ? ports->record_arming : nullptr);
 		track_ops_.set_ports(ports);
 	}
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	/// @brief The shell's MIDI learn. Not owned; null for none.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	/// @brief The shell's global controls, told the arranger's mode after each event. Not owned; null for none.
@@ -92,7 +96,19 @@ public:
 	void refresh_rows();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	/// @return A track's audition pad held.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::ArrangementRowHeld, held_track_.has_value());
+		return held;
+	}
+	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
+	void root_frame() override { frame_following(true); }
+	/// @brief A frame of the arranger's: the compressor's LEDs and the VU meter, the follow's step (@p follow) and the
+	///        frame's tick squares while the cursor flashes, and the screen again for the tempo it shows. Under another
+	///        root that draws the arrangement, the follow steps only in the modes it follows in there.
+	void frame_following(bool follow);
 	/// @brief The song's screen draws the root note and scale always, and the tempo except under an instance held
 	///        alone, where the tempo is the held position's and shows as a popup. `origin/main:src/deluge/playback/
 	///        playback_handler.cpp` `displayTempoBPM` compares the whole UI mode with the hold's, so a stutter the
@@ -165,19 +181,19 @@ public:
 	/// @brief The tick squares the last frame chose, which the pads show until the next: none until one has, and none
 	///        again once playback stops.
 	[[nodiscard]] const std::array<widgets::grid::TickSquare, kRows>& shown_ticks() const { return shown_ticks_; }
-	/// @brief Each frame while the scene's view is shown: the sidebar drawn again when the knobs' mode buttons have
-	///        shown or hidden the VU meter, which they do outside the scene's input.
+	/// @brief Each frame while the scene's view is shown: the VU meter sampled, and the sidebar drawn again when it
+	///        shows, goes or moves a pad (the knobs' mode buttons show and hide it outside the scene's input).
 	void follow_vu_meter();
 	/// @brief Playback has stopped: a followed arrangement's screen goes back to where its playback began, or to the
 	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
 	///        is @p shown (the current UI).
-	void playback_ended(bool shown);
+	void playback_ended(bool shown) override;
 	/// @brief The root drew its whole screen (`renderUIsForOled`): the names a gesture drew give way (a held
 	///        instance's to the resting screen, a landed track's to the held track's own, a held track's under X to the
 	///        resting screen), the tempo under a held instance is drawn as it stands, and a stem export that began or
 	///        ended since the screen was last drawn is drawn.
 	/// @return Whether the screen changed.
-	bool whole_screen_rendered();
+	bool whole_screen_rendered(uint32_t now_ms) override;
 	/// @brief Whether a whole-screen render since the last call drew the song's resting screen afresh, its tempo with
 	///        it: not one the scene asked for itself, nor one that drew a stem export or a held track's names. The root
 	///        view's graphics routine takes the tempo it shows from there, as `main`'s session screen does.
@@ -246,16 +262,16 @@ public:
 	/// @brief Whether an undo or redo must wait: any mode but a track's audition (an instance held, the record-arming
 	///        view, LOAD or SAVE held, MIDI learn, a stem export), or the way into a clip under way. The root view
 	///        answers the reversion's gate with it.
-	[[nodiscard]] bool refuses_reversion() const;
+	[[nodiscard]] bool refuses_reversion() const override;
 	/// @brief Whether recording may not be toggled now: a hold, X held, SAVE's hold, or the record-arming view (but for
 	///        RECORD's own release, which ends the view first). The root view answers the transport's record arm with
 	///        it.
-	[[nodiscard]] bool refuses_record_toggle() const;
+	[[nodiscard]] bool refuses_record_toggle() const override;
 	[[nodiscard]] const std::optional<HeldInstance>& held_instance() const { return held_instance_; }
 	[[nodiscard]] const std::optional<HeldTrack>& held_track() const { return held_track_; }
 	/// @brief Every row but the first that shows @p track, as a mask from the bottom row: what a UI over the view about
 	///        that track greys.
-	[[nodiscard]] uint32_t rows_not_showing(project::TrackId track) const;
+	[[nodiscard]] uint32_t rows_not_showing(std::optional<project::TrackId> track) const override;
 	/// @brief The track each row shows, bottom up.
 	[[nodiscard]] const std::array<std::optional<project::TrackId>, kRows>& rows() const { return rows_; }
 
@@ -417,8 +433,6 @@ private:
 	[[nodiscard]] std::optional<int32_t> clip_length(project::ClipId clip) const;
 	/// @brief What is held around a status pad on row @p y, which decides its mute, solo or arm.
 	[[nodiscard]] services::ClipLaunch::Around around(uint8_t y, const shell::UiContext& ctx) const;
-	/// @brief Tell the global controls the arranger's mode now.
-	void publish_mode() const;
 
 	[[nodiscard]] bind::ArrangementEdits* edits() const {
 		return ports_ != nullptr ? ports_->arrangement_edits : nullptr;
@@ -444,7 +458,7 @@ private:
 	bool entering_ = false;
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool hold_carries_ = false;  ///< the performance view leaves for this scene: a held track stays held
-	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
+	std::optional<std::pair<int32_t, int32_t>> vu_rows_; ///< the VU meter's rows last drawn; none while it is not
 	/// The tick squares the last frame chose (`frame_ticks`).
 	std::array<widgets::grid::TickSquare, kRows> shown_ticks_{};
 	services::PlaybackEdges edges_; ///< playback's start and stop, as `on_model_changed` last saw them
@@ -454,7 +468,6 @@ private:
 		a.fill(widgets::grid::kNoTickSquare);
 		return a;
 	}();
-	bool export_shown_ = false; ///< the screen last drawn as a stem export's count
 	bool export_seen_ = false;  ///< a stem export ran as `on_model_changed` last looked; its end reads the rows again
 	bool names_drawn_ = false;  ///< the screen shows a hold's names, until the root's whole-screen render ends them
 	bool landed_names_ = false; ///< those names are a track's that landed over another row's hold

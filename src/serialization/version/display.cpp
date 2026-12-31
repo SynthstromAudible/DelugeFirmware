@@ -4,7 +4,7 @@ import std.compat;
 
 import deluge.base.text.number_format;
 
-namespace deluge::serialization {
+namespace deluge::serialization::version {
 
 namespace {
 
@@ -46,4 +46,4 @@ DisplayVersion display_version(SemVer version, std::string_view prerelease, bool
 	return out;
 }
 
-} // namespace deluge::serialization
+} // namespace deluge::serialization::version

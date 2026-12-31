@@ -6,6 +6,7 @@
 
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
+#include "model/edits/write_recorder.h"
 #include "plugin/state_handle.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
@@ -18,13 +19,14 @@
 #include "ui/scenes/services/view_state.h"
 
 #include "fakes.h"
+#include "project/capture_stores.h"
 
 #include <cstdint>
 
 namespace deluge::ui::scenes::spec {
 
 /// @brief A fake of every port (`bind::test::FakeHost`) and a model song, and the contexts a menu reads them through.
-///        The ports are the fakes', never the host's (`deluge::gui::shell_host::host_ports()`).
+///        The ports are the fakes', never the host's (`deluge::ports::host_ports()`).
 struct FakeHostRig {
 	/// The synth output's durable id. Any id works: the rig's song holds no other output. It is the bind specs'
 	/// `ModelFixture` synth's, so a case reads the same on either rig.
@@ -73,7 +75,8 @@ struct FakeHostRig {
 		const deluge::project::LaneWriteScope seed1{
 		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		host.sound.states[kSynthSlot.id] = state;
-		(*model.output_structure.write(kSynthSlot.id)).instrument.write() = project::InstrumentSlot{
+		(*model.output_structure.write(kSynthSlot.id, deluge::edits::sink<deluge::project::OutputRecords>(model)))
+		    .instrument.write() = project::InstrumentSlot{
 		    .plugin = "deluge.instrument", .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(state)};
 	}
 

@@ -4,11 +4,11 @@
 // settings, knob mappings, chain views, reverb, stutter and text after every push. And the mod button's popup, as the
 // engine showed it.
 
-#include "board_config.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "instruments/classic/sound_state.h"
+#include "model/edits/write_recorder.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/doc_drum.h"
@@ -25,7 +25,7 @@
 #include "ui/scenes/services/knob_push.h"
 #include "ui/scenes/services/param_names.h"
 
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
 
 #include "base/notify/notice_queue.h"
 #include "effects/chain.h"
@@ -42,14 +42,16 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "util/functions.h"
+#include "ui/shell/profile.h"
 
+#include "support/board_input.h"
 #include "support/main_numbering.h"
 #include "support/popup_capture.h"
 #include "support/recorded_knob_pushes.h"
 #include "support/song_fixture.h"
 
 #include "instruments/classic/state_access.h"
+#include "project/capture_stores.h"
 #include "support/current_song.h"
 
 #include <algorithm>
@@ -68,12 +70,9 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
 import deluge.ui.l10n;
 import deluge.note_devices.arp.params;
-
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-}
 
 namespace {
 
@@ -109,7 +108,7 @@ Outcome outcome_of(const Side& side, std::string text) {
 	if (const std::optional<services::EffectOwner> owner = services::effect_owner(side.focus)) {
 		if (const auto* slot = std::get_if<deluge::project::SlotAddress>(&*owner)) {
 			if (const deluge::instruments::classic::SoundState* state =
-			        deluge::gui::shell_host::host_ports().sound->sound_state(*slot)) {
+			        deluge::ports::host_ports().sound->sound_state(*slot)) {
 				out.effects = deluge::instruments::classic::sound_effects(*state);
 			}
 			if (slot->kind == deluge::project::SlotAddress::Kind::DRUM) {
@@ -127,7 +126,7 @@ Outcome outcome_of(const Side& side, std::string text) {
 		else {
 			const auto chain = std::get<deluge::project::ChainAddress>(*owner);
 			if (const deluge::effects::EffectStates* states =
-			        deluge::gui::shell_host::host_ports().tracks->chain_effects(chain)) {
+			        deluge::ports::host_ports().tracks->chain_effects(chain)) {
 				out.effects = *states;
 			}
 			const deluge::project::FxChain* record = const_cast<deluge::project::Song&>(model).resolveChain(chain);
@@ -193,7 +192,8 @@ std::string first_difference(std::string_view expected, std::string_view actual)
 }
 
 void hold_mod_button(int32_t mode, bool held) {
-	Buttons::buttonStates[modButtonX[mode]][modButtonY[mode]] = held;
+	deluge::ui::scenes::spec::board_hold(
+	    static_cast<deluge::ui::shell::ButtonId>(std::to_underlying(deluge::ui::shell::ButtonId::Mod0) + mode), held);
 }
 
 /// @brief The last text notice raised, and the queue emptied.
@@ -214,7 +214,7 @@ services::PushInputs inputs_of(const Side& side, bool held) {
 	return {.button_held = held,
 	        .clip_context = !std::holds_alternative<bind::SongFocus>(side.focus.owner),
 	        .board = kDelugeControls,
-	        .ports = &deluge::gui::shell_host::host_ports()};
+	        .ports = &deluge::ports::host_ports()};
 }
 
 /// @brief Push knob @p knob on @p side (press and release), and where its outcome first differs from the recorded
@@ -257,8 +257,8 @@ std::string push_one(Side& side, uint8_t mode, int32_t knob, bool held, std::str
 	const services::KnobPush press =
 	    services::knob_push(side.song->project, side.focus, knob, true, inputs_of(side, held));
 	deluge::test::make_current(side.song);
-	(void)services::apply_push(*deluge::gui::shell_host::host_ports().writes,
-	                           *deluge::gui::shell_host::host_ports().controls_sink, side.focus, press);
+	(void)services::apply_push(*deluge::ports::host_ports().writes, *deluge::ports::host_ports().controls_sink,
+	                           side.focus, press);
 	if (press.comp) {
 		side.focus.comp = *press.comp;
 	}
@@ -266,8 +266,8 @@ std::string push_one(Side& side, uint8_t mode, int32_t knob, bool held, std::str
 	const services::KnobPush release =
 	    services::knob_push(side.song->project, side.focus, knob, false, inputs_of(side, held));
 	deluge::test::make_current(side.song);
-	(void)services::apply_push(*deluge::gui::shell_host::host_ports().writes,
-	                           *deluge::gui::shell_host::host_ports().controls_sink, side.focus, release);
+	(void)services::apply_push(*deluge::ports::host_ports().writes, *deluge::ports::host_ports().controls_sink,
+	                           side.focus, release);
 	hold_mod_button(mode, false);
 	(void)last_notice();
 
@@ -348,7 +348,7 @@ std::string set_mod_fx(Side& side, std::string_view type, std::string_view view)
 	if (chain == nullptr) {
 		return "no chain";
 	}
-	deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+	deluge::ui::controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::make_text(std::string{type}))
 	    || !sink.chain_view(*chain, "modFXCurrentParam", view)) {
 		return "sink refused " + std::string{type} + "/" + std::string{view};
@@ -572,7 +572,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		Side side = synth_side(a);
 		deluge::test::make_current(side.song);
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id());
+		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id(), deluge::edits::sink<deluge::project::OutputRecords>(side.song->project));
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			using deluge::project::ParamSpace;

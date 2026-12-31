@@ -3,8 +3,8 @@
 The shell is the UI's runtime. It owns the scene stack, lowers raw board input into `UiEvent`s,
 routes them through the scenes and services, ticks, renders every surface that needs a frame,
 derives the LEDs and flushes it all through one hardware seam. It knows nothing about the model or
-legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the firmware, the legacy
-`ShellHostUI` -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
+legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the firmware, the app's root view or
+its guest (`src/app`) -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
 path, no mutable globals, `snake_case` members, `PascalCase` types, `k` constants.
 
 ## Layer rules
@@ -40,18 +40,13 @@ shell requirement.
 `SurfaceSet` holds up to `kMaxOled` (4) `OledSurface`s, one `GridSurface` and one `LedSurface` in a
 fixed pool sized by `build()`. Each surface has a `RepaintGate`; every OLED surface the shell
 renders needs a non-null `style`. The sinks (`blit`, `oled_busy`, `send_columns`,
-`pad_output_space`, `flash_pad`, `set_led`, `release_led`, `set_indicator`, `flush`) are called
-**only from `Shell::flush`**. Three backends:
+`pad_output_space`, `flash_pad`, `set_led`, `set_indicator`, `flush`) are called
+**only from `Shell::flush`**. Two backends:
 
 | backend | sinks go to |
 |---|---|
 | `BoardSurfaceSet` | libdeluge |
 | `uitest::FakeSurfaceSet` (`tests/support/mocks/fake_surfaces.h`) | recorders, so a spec runs the exact flush path |
-| `GuestSurfaceSet` (`gui/ui/shell_guest_surfaces.h`) | legacy's `OLED::main`, `PadLEDs::image`, `indicator_leds` |
-
-`GuestSurfaceSet` **copies; it does not alias**: `PadGrid` is wider than `PadLEDs::image`, and legacy
-calls `OLED::clearMainImage()` all over the tree, which would blank an aliased retained-mode buffer
-with nothing to re-dirty it.
 
 `DelugeBoard::pad_grid_width` counts main columns only; the sidebar comes from
 `BoardProfile::sidebar_cols`, and `GridSurface::pairs` counts column pairs across both (9 on the
@@ -80,8 +75,7 @@ The input lock is one global bool with no owner. A scene removed by anything but
 cannot release it from `on_exit`, and the device goes deaf, so a scene that wants to ignore input
 swallows it in `handle()` instead.
 
-`Shell::route_midi` (MIDI learn) and `Shell::route_lowered_turn` (a gold turn the host already
-debounced and accelerated) route synchronously, outside the lowering and its window.
+`Shell::route_midi` (MIDI learn) routes synchronously, outside the lowering and its window.
 
 **Live pads.** A root scene's note pads (`Scene::claims_live_pad`) go to it at the press through
 `Shell::route_live_pad`, as legacy's `padAction` sounded a note, not at the next tick a busy render
@@ -169,7 +163,7 @@ use `remove`, so a scene pushed above a popup survives it.
 ## The tick (`shell.h`)
 
 `Shell::tick(now_ms)` is the whole UI once, in place of legacy's `doAnyPendingUIRendering`,
-`uiTimerManager.routine`, the UI half of `readButtonsAndPadsOnce` and `GRAPHICS_ROUTINE`. Step
+`uiTimerManager.routine` (`origin/main:src/deluge/gui/ui_timer_manager.h`), the UI half of `readButtonsAndPadsOnce` and `GRAPHICS_ROUTINE`. Step
 numbers match the comments in `Shell::tick`:
 
 1. **Model facts.** Drain `notify::dirty()` (`DirtyConsumer::Shell`, its own copy, so legacy's drain
@@ -232,12 +226,13 @@ other; a scene that needs the raw event on both does not own it and reacts in `h
 - **OLED**: walk down from the top while each scene is `oled_transparent(role)`, then draw up --
   `OLED::sendMainImage`'s layering as a per-scene property.
 - **Grid**: draw the topmost scene that is not `is_grid_overlay()`, the overlays over it, then the
-  greyout at legacy's full strength, unless `ShellConfig::greys_in_send_path`. Nothing else dims
+  greyout at legacy's full strength. Into or out of no greyout it fades over legacy's 300 ms in 50 ms steps; from
+  one greyout to another, or where a scene asks (`Scene::greyout_changes_instantly`, the menu's SHIFT overlay over
+  every column), it changes at once. Nothing else dims
   what is under an overlay. Notice scenes are grid overlays that paint nothing, so the pads keep
   showing the view, as with legacy's OLED-only popups.
 - **Tweens** (`Shell::start_tween`): `Fade`/`ScrollH`/`ScrollV` blend a snapshot toward the live
-  grid; `GreyOut` ramps the greyout inside the stack's mask, replacing the static greyout while it
-  runs. `Painted` hands each step to a `TweenPainter`, which draws over the composed grid from what it
+  grid. `Painted` hands each step to a `TweenPainter`, which draws over the composed grid from what it
   captured, and may chain a `Fade` from its end state before it hears it finished. Both step as legacy's
   pad timer did: a frame holds until a cadence has passed, then shows the time it is drawn, and the next
   step counts from there.
@@ -258,48 +253,43 @@ other; a scene that needs the raw event on both does not own it and reacts in `h
   kBytesPerColumnPair` (legacy's guard in `sendOutMainPadColours`, as a per-pair budget). A pair
   skipped for budget arms a repaint deadline so `next_wake()` reports the backlog. This tick's pad
   flashes go out through `flash_pad`.
-- **LEDs**: by board LED index (`LedId`'s value), diffed against `last_on`. An LED nothing declares
-  is never driven; one the shell sent and nothing declares any more is handed back once through
-  `release_led`.
+- **LEDs**: by board LED index (`LedId`'s value), diffed against `last_on`. The shell is the LEDs' only writer: an
+  LED nothing declares is off, and one never sent is taken as off already. A knob indicator nothing declares is dark
+  by the same rule.
 
 `LedCompose::compose` declares **services first, then the stack bottom to top**; the last writer
 wins, so the top scene owns every LED it mentions. `led_is_on` is legacy's blinker table as a pure
 function. A `LedState::shared(rate)` blink reads the shell's one phase for that rate (legacy's
-`indicator_leds::ledBlinkState`), restarted by `LedFrame::restart` (legacy's `blinkLed`) and when an
+`indicator_leds::ledBlinkState` (`origin/main:src/deluge/hid/led/indicator_leds.h`)), restarted by `LedFrame::restart` (legacy's `blinkLed`) and when an
 LED starts blinking on it.
 
 ## The firmware host
 
-`gui::ui::ShellHostUI` (`gui/ui/shell_host_ui.h`) is a legacy `UI` holding one `Shell` over a
-`GuestSurfaceSet`, opened by `openMenu` (`util/menu_entry.h`). It is the seam between the
-shell and the legacy UI stack while the root views are legacy `UI`s: every scene opens over one of
-them, and the host forwards to it whatever no scene claims. It lasts until the root views are scenes
-and the shell is the root (the root-view program, `docs/dev/roadmap.md`); then it is deleted.
+`deluge::app::UiHost` (`app/ui_host.h`) owns the firmware's one `Shell`. Two hosts tick it: the root view
+(`app/root_view.h`) while nothing is open over the root scene, and the guest (`deluge::app::Guest`, `app/guest.h`)
+while scenes are; `openMenu` (`util/menu_entry.h`) opens the guest.
 
-| shell | guest |
+| shell | host |
 |---|---|
-| `tick` | `timerCallback`, re-arming `UI_SPECIFIC` from `next_wake()` with a 1 ms floor |
-| `on_board_event`, `on_encoder_edges` | `padAction`, `buttonAction`, the select/horizontal/vertical encoders |
-| `route_lowered_turn`, `route_midi` | `modEncoderAction`; the MIDI-learn hooks |
-| `set_services` | the real services (`gui/ui/shell_guest_services.h`) |
-| `Scene::pad_regions` | a region no stacked scene draws is left to legacy, so the clip view shows under a menu |
-| `Scene::grid_pad_claim` | unclaimed pads go to the root view (`gui/ui/shell_pad_forward.cpp`) |
-| greyout | `greys_in_send_path`: legacy's `prepareColour` greys each pad once by the guest's mask |
-| `occludes_grid()`, `Scene::stops_root_animation` | `canSeeViewUnderneath`: the root view keeps animating under the menu, and stops under a scene legacy has as a plain `UI` drawn over the view (the recorder, the song browsers) |
+| `tick` | `tick_root` or `Guest::tick`, then the host's wake from `next_wake()` with a 1 ms floor (`app/rearm.h`) |
+| `on_board_event`, `on_encoder_edges` | the app's ui pass (`App::ui_pass`), and the hosts' arms (`HostForwards`) |
+| `route_midi` | `UiHost::route_midi_learn` |
+| `set_services` | the real services (`ports/shell_guest_services.h`) |
+| `Scene::grid_pad_claim` | unclaimed pads go to the root scene (`ports/shell_pad_forward.cpp`) |
 
-**One shell, two hosts.** `gui::ui::ShellRuntime` (`gui/ui/shell_runtime.h`) owns the one `Shell`, its surfaces and its
-clock. `ShellHostUI` is its guest; `gui::ui::ShellRootView<Scene>` (`gui/ui/shell_root_view.h`) is a legacy root view
-whose body is a root scene at the bottom of the same stack (the audio clip view, `gui/views/audio_clip_root.h`). A menu
-the guest opens over a root scene goes on top of it and closes back to it; while it is open the guest serves only the
-menu's pad regions and the root view the rest, and a pad the menu leaves reaches the root scene alone
-(`Shell::route_to_root`). The root view answers what legacy code asks of the view it stands for (`RootViewTraits`'
-constants, and the optional static hooks of its third parameter, a `RootHooks` type that lists the hooks it provides),
-leaves the gold knobs, the mod buttons and the notices to `root_knobs` and the legacy display as every legacy root view
-does, and resends its pads and LEDs when its focus comes back. Its second parameter mixes in the members legacy code
-still calls on the view by name (`ShellRootView<ArrangerScene, ArrangerLegacyMembers, ArrangerRootHooks>`, for the
-automation view's arranger context); while another root draws its sidebar or runs its graphics routine by name, the view
-hands both to the mixin. A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
-the graphics routine's 15 ms), not every tick.
+The shell writes the board itself (`BoardSurfaceSet`): the whole stack's grid, its greyout, the OLED and every LED.
+
+**One shell, two hosts.** `deluge::app::UiHost` (`app/ui_host.h`) owns the one `Shell`, its surfaces and its
+clock. `Guest` is its guest; the root view (`app/root_view.h`) is whichever root scene sits at the bottom of the
+same stack. A menu the guest opens over a root scene goes on top of it and closes back to it, and a pad the menu leaves
+reaches the root scene alone (`Shell::route_to_root`). What legacy code asks of the root view by its old names is
+answered from the scene's facts (`RootScene::root_facts`, `deluge/ports/root_answers.h`); the scene's part in the
+host's steps is its `root_*` hooks, each going to the host through `bind::RootSteps` or the view's own port where it
+needs the host's state, and the gold knobs and the mod buttons are `root_knobs`'. What another root asks of a root
+scene that is not up (the automation view's arranger context drawing the arranger's sidebar and running its follow)
+goes to that scene's own free functions (`deluge/ports/arranger_root.h`). A frame-driven scene
+(`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`, the graphics routine's 15 ms), not every
+tick.
 
 **Host-side requests.** A request that is not a scene -- open a legacy view, start a stem export,
 claim a sample -- is not an `Action::Kind`, which would put legacy root-UI concepts into the shell.
@@ -314,11 +304,10 @@ It reaches the host one of three ways:
    while its request is still being performed is held and delivered by `pollShellBrowserHost`
    after the tick, so a refusal cannot re-enter a scene from inside the hook that asked; any
    other answer is delivered when it arrives.
-3. **A scene-owned one-slot outbox**, when the host acts after the frame: `MenuScene::take_action()`
-   (drained by `dispatchShellActions`) and `MenuScene::take_transition()` (`dispatchMenuTransitions`). An
-   outbox announces nothing and overwrites, so the host drains each **after `Shell::tick`** (actions
-   are filed in step 7) and **before any early return** (the close on an empty stack), or the
-   closing tick's request strands.
+3. **A scene-owned one-slot outbox**, when the host acts after the frame: `MenuScene::take_transition()`
+   (`dispatchMenuTransitions`). An outbox announces nothing and overwrites, so the host drains it **after
+   `Shell::tick`** and **before any early return** (the close on an empty stack), or the closing tick's record
+   strands.
 
 ## How to add
 

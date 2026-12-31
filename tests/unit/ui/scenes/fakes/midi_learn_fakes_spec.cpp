@@ -14,6 +14,7 @@
 #include "project/midi_command.h"
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "project/unrecorded.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -212,7 +213,9 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 	it("restarts the fast blink lit at LEARN's press, once, as blinkLed restarts its phase where it is called", _ {
 		Rig rig;
 		(void)rig.button(ButtonId::Learn, true);
-		// `View::startMIDILearn`'s `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)`: `ledBlinkState[1] = true`.
+		// `View::startMIDILearn`'s
+		// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`):
+		// `ledBlinkState[1] = true`.
 		deluge::ui::widgets::core::LedFrame first;
 		rig.ml.leds(first);
 		expect(first.restart_requested(deluge::ui::widgets::core::BlinkRate::Fast)).to_equal(std::optional{true});
@@ -293,7 +296,7 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 	it("learns no CC channel for a MIDI track whose input already holds a channel", _ {
 		Rig rig;
 		(void)rig.model.mappings.learn(deluge::project::Mapping{
-		    .source = MidiCommand{.channel_or_zone = 2, .note_or_cc = 60}, .target = deluge::project::TrackInputTarget{9}});
+		    .source = MidiCommand{.channel_or_zone = 2, .note_or_cc = 60}, .target = deluge::project::TrackInputTarget{9}}, deluge::project::kUnrecorded);
 		const deluge::ui::scenes::services::MenuView was = deluge::ui::scenes::services::view_state().current_view();
 		deluge::ui::scenes::services::view_state().set_current_view(
 		    {.clip = deluge::project::ClipAddress{.clip_id = 3}, .kind = deluge::project::TrackKind::MIDI_OUT});
@@ -306,7 +309,7 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 	it("keeps the held note of a MIDI track's input that holds no channel when a CC learns its channel", _ {
 		Rig rig;
 		(void)rig.model.mappings.learn(deluge::project::Mapping{
-		    .source = MidiCommand{.note_or_cc = 61}, .target = deluge::project::TrackInputTarget{9}});
+		    .source = MidiCommand{.note_or_cc = 61}, .target = deluge::project::TrackInputTarget{9}}, deluge::project::kUnrecorded);
 		const deluge::ui::scenes::services::MenuView was = deluge::ui::scenes::services::view_state().current_view();
 		deluge::ui::scenes::services::view_state().set_current_view(
 		    {.clip = deluge::project::ClipAddress{.clip_id = 3}, .kind = deluge::project::TrackKind::MIDI_OUT});

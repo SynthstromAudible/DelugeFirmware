@@ -24,17 +24,17 @@
 /// load that fails after that puts the surviving song's UI back (SU-FAILED).
 ///
 /// Gate stale-ui:
-///     a song load takes every UI down for its whole length, and while the UI stack is empty nothing may act on a UI
-///     the load took down. inert_while_empty: with a probe UI open over the clip view and the song playing, a learned
-///     MIDI NEXT_SONG arrives on DIN; on every step the stack is empty, a button, a pad, the scroll and mod encoders
-///     are delivered through the app's own dispatchers and the UI-specific and BACK long-press timers are set to fire,
-///     and a mod encoder button is pressed before the swap and released after it; neither getCurrentUI() nor any of
-///     those, nor the graphics routine, may reach the probe (SU-INERT). The armed swap's loop count must still follow
+///     a song load takes every scene down for its whole length, and while only the load's window is up nothing may act
+///     on a scene the load took down. inert_while_empty: with a probe scene (the scale list) open over the clip view
+///     and the song playing, a learned MIDI NEXT_SONG arrives on DIN; on every step the window is up, a button, a pad,
+///     the scroll and mod encoders are delivered through the app's ui pass, and a mod encoder button is pressed before
+///     the swap and released after it; no scene from before the load may be on the stack, and no host may be current
+///     for the ui pass to tick or draw (SU-INERT). The armed swap's loop count must still follow
 ///     the select encoder, though the UI the load took down was not the load browser (SU-REPEATS), and a knob turn on
 ///     the still-playing song must leave the load's LOADING popup up (SU-POPUP), and once the load is over no action
 ///     the knobs logged against the outgoing song may be left in the undo history (SU-KNOBUNDO). retired_song: with the
 ///     menu open on a synth clip, as the clip view's SELECT opens it, NEXT_SONG loads the next song; on both sides of
-///     the swap the stack is empty, and getCurrentUI() must not report the menu, whose sound belongs to the outgoing
+///     the swap the stack is empty, and the menu, whose sound belongs to the outgoing
 ///     song the load frees; once the load is over the menu must not be open on that song, and the view must no longer
 ///     point into it (SU-RETIRED). swap_work: in the same leg, MIDI follow holds the outgoing song's clip for a
 ///     note-off when NEXT_SONG arrives; the render makes the armed swap and only asks the interaction tier for its side
@@ -55,8 +55,8 @@
 ///     history once the load ends (SU-UNDO). hold_load_to_launch: LOAD pressed in the load browser starts a load and,
 ///     held, keeps the swap waiting; its release, with the stack empty, must arm the swap and the load must end
 ///     (SU-HOLD). failed_load: playing, NEXT_SONG moves on to a song whose one clip names an instrument it lacks, so
-///     the parse fails after every UI was taken down; the old song must survive and be back in front of a root UI that
-///     getCurrentUI() reports (SU-FAILED). arrangement_record: an audio clip is recorded into the arranger through the
+///     the parse fails after every UI was taken down; the old song must survive and be back in front of a root view
+///     that takes input (SU-FAILED). arrangement_record: an audio clip is recorded into the arranger through the
 ///     session view's own gesture (RECORD held, SESSION pressed) and a knob turn writes the arrangement-only clip it
 ///     records into; at the loop end the render moves the recording on to a new clone, and the knobs, still on the
 ///     session clip, must resolve to the new clip, its param manager and its output (SU-ARRANGE). Only the interaction
@@ -65,38 +65,35 @@
 ///     whole run, both armed swaps and the arranger recording included, no render block may change them (SU-STACK
 ///     renderWrites=0, a host-only probe around every render block). Nor may any render block write the other state a
 ///     swap changes that only the interaction tier owns: MIDI follow's stored clips, the loading animation (an armed
-///     launch's repeat countdown included), the instrument load's notification, currentUIMode, the load's deleted-parts
-///     flag or the outgoing song's auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call
-///     made on the audio tier, the globals are compared across each render block).
+///     launch's repeat countdown included), the instrument load's notification,
+///     currentUIMode (`origin/main:src/deluge/gui/ui/ui.h`), the load's deleted-parts flag or the outgoing song's
+///     auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call made on the audio tier, the
+/// globals are compared across each render block).
 
+#include "app/hosts.h"
 #include "base/notify/outcome.h"
-#include "board_config.h"
+#include "base/notify/popup_type.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "libdeluge/file_io.h"
+#include "libdeluge/system.h"
 #include "model/lane_owner.h"
+#include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/device_settings.h"
+#include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 #include "support/midi_settings_held.h"
+#include "support/root_view_is.h"
+#include "support/shell_drive.h"
+#include "ui/scenes/root_kinds.h"
 
+#include "app/guest.h"
+#include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
-#include "hid/encoder_input.h"
-#include "hid/encoders.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "model/action/action_logger.h"
@@ -111,10 +108,15 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
+#include "ports/note_edit_seam.h"
+#include "ports/session_root.h"
+#include "ports/song_menus.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 
 #include <algorithm>
@@ -149,11 +151,6 @@ int32_t deluge_host_midi_script_start(const char* path);
 uint32_t deluge_host_midi_script_released(void);
 }
 
-namespace Buttons {
-/// What `Buttons::buttonAction` records of each button before it dispatches the press (`hid/buttons.cpp`).
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
-
 namespace {
 
 using deluge::scenarios::ScenarioReport;
@@ -162,7 +159,7 @@ using deluge::scenarios::WaitState;
 
 /// @brief The knobs' owner lane, resolved now from View's focus: none unless the focus is on the current song.
 struct KnobOwner {
-	std::optional<deluge::bridge::LaneTarget> lane = deluge::gui::shell_host::knob_owner_lane();
+	std::optional<deluge::bridge::LaneTarget> lane = deluge::ports::knob_owner_lane();
 	/// @brief The owner the knobs move, or null.
 	[[nodiscard]] deluge::model::LaneOwner owner() const { return lane ? lane->owner : deluge::model::LaneOwner{}; }
 	/// @brief The owner's param manager, or null.
@@ -171,63 +168,14 @@ struct KnobOwner {
 	[[nodiscard]] TimelineCounter* counter() const { return lane ? lane->timeline : nullptr; }
 };
 
-/// A UI that counts every call made into it after it has left the UI stack. Anything that reaches it then is acting
-/// on a UI the user can no longer see, against whatever song it was opened over.
-class StaleProbeUI final : public UI {
-public:
-	int32_t stale = 0;
-	int32_t calls = 0;
+/// The probe: the scene opened over the clip view before the load, and the clip view's own. Compared by address only.
+const deluge::ui::shell::Scene* g_probeScene = nullptr;
+const deluge::ui::shell::Scene* g_rootBefore = nullptr;
 
-	ActionResult padAction(int32_t, int32_t, int32_t) override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	ActionResult buttonAction(deluge::hid::Button, bool) override {
-		note();
-		return ActionResult::NOT_DEALT_WITH;
-	}
-	ActionResult horizontalEncoderAction(int32_t) override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	ActionResult verticalEncoderAction(int32_t) override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	void selectEncoderAction(int8_t) override { note(); }
-	void modEncoderAction(int32_t, int32_t) override { note(); }
-	void modButtonAction(uint8_t, bool) override { note(); }
-	void modEncoderButtonAction(uint8_t, bool) override { note(); }
-	void graphicsRoutine() override { note(); }
-	ActionResult timerCallback() override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	ActionResult exitUI() override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	void scrollFinished() override { note(); }
-	bool renderMainPads(uint32_t, Color image[][kDisplayWidth + kSideBarWidth],
-	                    uint8_t[][kDisplayWidth + kSideBarWidth], bool) override {
-		if (image != nullptr) {
-			note();
-		}
-		return true;
-	}
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override { note(); }
-	UIType getUIType() override { return UIType::NONE; }
-
-private:
-	void note() {
-		calls++;
-		if (!isUIOpen(this)) {
-			stale++;
-		}
-	}
-};
-
-StaleProbeUI g_probe;
+/// @return Whether @p scene is on the app's scene stack.
+bool onStack(const deluge::ui::shell::Scene* scene) {
+	return scene != nullptr && std::ranges::contains(deluge::app::ui_host().shell().stack().scenes(), scene);
+}
 
 enum class Stage : uint8_t {
 	Loading,       ///< The blank song's preset load.
@@ -283,9 +231,11 @@ deluge::model::LaneOwner g_modBefore;
 const deluge::project::Song* g_modelBefore = nullptr;
 bool g_loadSeen = false;
 
-/// inert_while_empty: what was delivered while the stack was empty, and what reached a UI from before the load.
+/// inert_while_empty: the steps delivered while only the load's window was up, those a host was current on, and those a
+/// scene from before the load was still stacked on.
 int32_t g_emptySteps = 0;
 int32_t g_staleCurrent = 0;
+int32_t g_staleStacked = 0;
 bool g_repeatsTried = false;
 bool g_repeatsMoved = false;
 /// The armed swap's LOADING popup, and whether a knob turn left it up.
@@ -344,6 +294,35 @@ int32_t g_overflowsAtLegStart = 0;
 bool g_dropAuditioned = false;
 int32_t g_dropOutgoingAuditioning = -1;
 
+/// swap_clock: the current song's set tempo and the clock's, read at the first interaction-tier step after an armed
+/// swap (its interaction side has run): the swap must leave them the same (SU-SWAPCLOCK).
+struct SwapClock {
+	bool seen = false;
+	uint64_t settings = 0;
+	uint64_t clock = 0;
+};
+SwapClock g_editorSwapClock;
+SwapClock g_floodedSwapClock;
+
+/// @brief [interaction] The current song's set tempo and the clock's, now.
+SwapClock swapClockNow() {
+	return {.seen = true,
+	        .settings = currentSong->settings().samples_per_timer_tick_big,
+	        .clock = playbackHandler.clock().samples_per_timer_tick_big};
+}
+
+/// @brief Prints @p seen under @p stage, and fails the run when the swap left the set tempo and the clock apart.
+void reportSwapClock(const char* stage, const SwapClock& seen) {
+	printf("SU-SWAPCLOCK stage=%s seen=%d settings=%llu clock=%llu\n", stage, seen.seen ? 1 : 0,
+	       static_cast<unsigned long long>(seen.settings), static_cast<unsigned long long>(seen.clock));
+	if (!seen.seen) {
+		g_report.fail("SWAPCLOCK %s no step saw the song after its swap, so nothing was tested", stage);
+	}
+	else if (seen.settings != seen.clock) {
+		g_report.fail("SWAPCLOCK %s the swapped-in song's set tempo is not the tempo its clock plays", stage);
+	}
+}
+
 /// The note pad tapped just before NEXT_SONG: its release deletes the note and records an undo action.
 constexpr int32_t kNoteX = 0;
 constexpr int32_t kNoteY = 3;
@@ -362,7 +341,8 @@ void watchLoadNotices(const deluge::base::notify::Notice& n, deluge::base::notif
 	if (turn != deluge::base::notify::NoticeTurn::Pushed) {
 		return;
 	}
-	if (n.kind == Notice::Kind::Text && n.popup_type == static_cast<uint8_t>(PopupType::LOADING)) {
+	if (n.kind == Notice::Kind::Text
+	    && n.popup_type == static_cast<uint8_t>(deluge::base::notify::PopupType::Loading)) {
 		g_loadingPopup = n.token;
 	}
 	else if (n.kind == Notice::Kind::Working) {
@@ -393,7 +373,7 @@ bool settled(bool met) {
 }
 
 bool stackEmpty() {
-	return getRootUI() == nullptr;
+	return deluge::ports::view::between_songs();
 }
 
 /// An external MIDI keyboard's note on @p output (a melodic instrument of the current song), as MIDI input auditions
@@ -455,7 +435,7 @@ Clip* frontClip(const char* stage) {
 		return nullptr;
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipRootView());
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	return clip;
 }
 
@@ -464,19 +444,19 @@ bool loadOver() {
 	return !songLoader.loadInFlight() && currentSong != g_songBefore && !stackEmpty();
 }
 
-/// Every kind of input and UI timer the app delivers, through the app's own dispatchers.
+/// Every kind of input and tick the app delivers, from the board through the app's ui pass.
 void deliverEverything() {
-	using namespace deluge::hid;
-	(void)Buttons::buttonAction(button::SYNTH, true);
-	(void)Buttons::buttonAction(button::SYNTH, false);
-	(void)matrixDriver.padAction(3, 3, 64);
-	(void)matrixDriver.padAction(3, 3, 0);
-	encoders::functionEncoderAt(1).applyEdges(4); // scrollX
-	encoders::functionEncoderAt(0).applyEdges(4); // scrollY
-	encoders::modEncoderAt(0).applyEdges(1);
-	(void)encoders::interpretEncoders();
-	uiTimerManager.setTimer(TimerName::UI_SPECIFIC, 1);
-	uiTimerManager.setTimer(TimerName::BACK_MENU_EXIT, 1);
+	using deluge::test::ShellDrive;
+	using deluge::ui::widgets::core::EncoderRole;
+	ShellDrive::queue_button(deluge::ui::shell::ButtonId::Synth, true);
+	ShellDrive::queue_button(deluge::ui::shell::ButtonId::Synth, false);
+	ShellDrive::queue_pad(3, 3, 64);
+	ShellDrive::queue_pad(3, 3, 0);
+	ShellDrive::queue_turn(EncoderRole::Horizontal, 1);
+	ShellDrive::queue_turn(EncoderRole::Vertical, 1);
+	ShellDrive::queue_turn(EncoderRole::GoldLower, 1);
+	ShellDrive::pass();
+	deluge::app::arm_tick_soon();
 }
 
 void stepLoading() {
@@ -500,13 +480,14 @@ void stepListing() {
 
 	// inert_while_empty: NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
-	if (frontClip("INERT") == nullptr || !openUI(&g_probe) || getCurrentUI() != &g_probe) {
-		g_report.fail("INERT the probe UI could not be opened over the clip view");
+	if (frontClip("INERT") == nullptr || !deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale)
+	    || !deluge::app::guest().is_open()) {
+		g_report.fail("INERT the probe scene could not be opened over the clip view");
 		g_stage = Stage::Report;
 		return;
 	}
-	g_probe.stale = 0;
-	g_probe.calls = 0;
+	g_probeScene = &deluge::app::ui_host().shell().stack().input_top();
+	g_rootBefore = deluge::app::ui_host().shell().stack().root();
 	g_songBefore = currentSong;
 	g_scriptPath = writeNextSongScript();
 	g_events = g_scriptPath.empty() ? -1 : deluge_host_midi_script_start(g_scriptPath.c_str());
@@ -524,41 +505,46 @@ void stepInertRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (songLoader.loadInFlight() && stackEmpty()) {
 		g_emptySteps++;
-		if (getCurrentUI() == &g_probe) {
+		if (deluge::app::ui_host().current_host().has_value()) {
 			g_staleCurrent++;
 		}
 		deliverEverything();
+		if (onStack(g_probeScene) || onStack(g_rootBefore)) {
+			g_staleStacked++;
+		}
 		// The armed swap's loop count is the select encoder's to change, whichever UI the load took down.
 		if (!g_repeatsTried && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_repeatsTried = true;
 			const int32_t before = session.numRepeatsTilLaunch;
-			deluge::hid::encoders::functionEncoderAt(3).applyEdges(4);
-			(void)deluge::hid::encoders::interpretEncoders();
+			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Select, 1);
+			deluge::test::ShellDrive::pass();
 			g_repeatsMoved = session.numRepeatsTilLaunch == before + 1;
 			// That raised the LOADING popup; a knob turn on the still-playing song must leave it the one shown once the
 			// pass's outcomes are presented.
 			g_popupTried = true;
-			deluge::hid::encoders::modEncoderAt(0).applyEdges(1);
-			(void)deluge::hid::encoders::interpretEncoders();
-			deluge::gui::ui::shellRuntime().shell().drain_outcomes();
+			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::GoldLower, 1);
+			deluge::test::ShellDrive::pass();
+			deluge::app::ui_host().shell().drain_outcomes();
 			g_popupKept = loadingPopupUp();
 		}
 		// A mod encoder button held across the swap: pressed on the playing song, released once it is swapped out.
 		const bool swapped = currentSong != g_songBefore;
 		if (!swapped && !g_modButtonPressed) {
 			g_modButtonPressed = true;
-			(void)Buttons::buttonAction(deluge::hid::button::MOD_ENCODER_0, true);
+			deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::ModEnc0, true);
+			deluge::test::ShellDrive::pass();
 		}
 		else if (swapped && g_modButtonPressed && !g_modButtonReleased) {
 			g_modButtonReleased = true;
-			(void)Buttons::buttonAction(deluge::hid::button::MOD_ENCODER_0, false);
+			deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::ModEnc0, false);
+			deluge::test::ShellDrive::pass();
 		}
 	}
 	if (!settled(loadOver())) {
 		return;
 	}
-	printf("SU-INERT loadSeen=%d emptySteps=%d staleCurrent=%d probeStale=%d probeCalls=%d modButton=%d/%d steps=%d\n",
-	       g_loadSeen ? 1 : 0, g_emptySteps, g_staleCurrent, g_probe.stale, g_probe.calls, g_modButtonPressed ? 1 : 0,
+	printf("SU-INERT loadSeen=%d emptySteps=%d staleCurrent=%d staleStacked=%d modButton=%d/%d steps=%d\n",
+	       g_loadSeen ? 1 : 0, g_emptySteps, g_staleCurrent, g_staleStacked, g_modButtonPressed ? 1 : 0,
 	       g_modButtonReleased ? 1 : 0, g_wait.ticks());
 	if (!g_loadSeen || g_emptySteps == 0) {
 		g_report.fail("INERT no step saw the load with the UI stack empty, so nothing was tested");
@@ -567,10 +553,10 @@ void stepInertRun() {
 		g_report.fail("INERT no mod encoder button was held across the swap, so that was not tested");
 	}
 	if (g_staleCurrent != 0) {
-		g_report.fail("INERT getCurrentUI() reported a UI from before the load while the stack was empty");
+		g_report.fail("INERT a host was current for the ui pass to tick while only the load's window was up");
 	}
-	if (g_probe.stale != 0) {
-		g_report.fail("INERT input or a UI timer reached a UI the load had taken down");
+	if (g_staleStacked != 0) {
+		g_report.fail("INERT a scene from before the load was on the stack while only the load's window was up");
 	}
 	printf("SU-REPEATS tried=%d moved=%d repeats=%d\n", g_repeatsTried ? 1 : 0, g_repeatsMoved ? 1 : 0,
 	       static_cast<int>(session.numRepeatsTilLaunch));
@@ -591,8 +577,8 @@ void stepInertRun() {
 	if (g_popupTried && !g_popupKept) {
 		g_report.fail("POPUP a knob turn during the load replaced its LOADING popup");
 	}
-	if (isUIOpen(&g_probe)) {
-		g_report.fail("INERT the probe UI is still on the stack after the load");
+	if (onStack(g_probeScene)) {
+		g_report.fail("INERT the probe scene is still on the stack after the load");
 	}
 	g_stage = Stage::EditorSetup;
 }
@@ -619,7 +605,7 @@ void stepEditorSetup() {
 	if (!deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                               /*kitGlobalFx=*/false)
-	    || getCurrentUI() != &shellHostUI
+	    || !deluge::app::guest().is_open()
 	    || deluge::ui::scenes::menu_scene().menu_context().model != &currentSong->project) {
 		g_report.fail("RETIRED the menu could not be opened on the synth clip");
 		g_stage = Stage::Report;
@@ -652,7 +638,7 @@ void stepEditorRun() {
 		if (!swapped && !g_externalAuditioned && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_externalAuditioned = auditionFromExternalMidi(g_clipBefore->output);
 		}
-		if (getCurrentUI() == &shellHostUI) {
+		if (deluge::app::ui_host().current_host().has_value() || onStack(&deluge::ui::scenes::menu_scene())) {
 			g_staleEditor++;
 		}
 		if (swapped && (KnobOwner{}.counter() == g_clipBefore || KnobOwner{}.owner() == g_modBefore)) {
@@ -662,6 +648,7 @@ void stepEditorRun() {
 		// app-loop job is, so what it finds is what any MIDI handler or other job would.
 		if (swapped && !g_swapWorkChecked) {
 			g_swapWorkChecked = true;
+			g_editorSwapClock = swapClockNow();
 			g_staleFollowClips = staleFollowClips();
 			g_armedAfterSwap =
 			    songLoader.arm_engaged() && songLoader.arm_state() == deluge::base::notify::ArmState::NewSongPlaying;
@@ -677,7 +664,8 @@ void stepEditorRun() {
 		return;
 	}
 	// The load took every UI down; nothing may have put the menu back on the song it freed.
-	g_guestOnOldSong = isUIOpen(&shellHostUI) && deluge::ui::scenes::menu_scene().menu_context().model == g_modelBefore;
+	g_guestOnOldSong =
+	    deluge::app::guest().is_open() && deluge::ui::scenes::menu_scene().menu_context().model == g_modelBefore;
 	printf("SU-RETIRED loadSeen=%d preSwap=%d postSwap=%d staleEditor=%d staleView=%d guestOnOldSong=%d "
 	       "renderWrites=%d steps=%d\n",
 	       g_loadSeen ? 1 : 0, g_preSwapSteps, g_postSwapSteps, g_staleEditor, g_staleView, g_guestOnOldSong ? 1 : 0,
@@ -699,6 +687,7 @@ void stepEditorRun() {
 	       "madeCurrent=%d externalAudition=%d outgoingAuditioning=%d\n",
 	       g_swapWorkChecked ? 1 : 0, g_staleFollowClips, loadingMode ? 1 : 0, g_animationAfterSwap ? 1 : 0,
 	       g_loadPopupAfterSwap ? 1 : 0, g_madeCurrentAfterSwap, g_externalAuditioned ? 1 : 0, g_outgoingAuditioning);
+	reportSwapClock("editor", g_editorSwapClock);
 	if (!g_swapWorkChecked) {
 		g_report.fail("SWAPWORK no step saw the load in flight after the swap, so nothing was tested");
 	}
@@ -741,10 +730,10 @@ void stepAuditionSetup() {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
 	g_auditioned = static_cast<Instrument*>(clip->output);
-	(void)matrixDriver.padAction(kAuditionX, 0, 64);
-	if (!deluge::gui::ui::note_edit::row_auditioned(0) || !g_auditioned->isAnyAuditioningHappening()) {
+	deluge::harness::guestPad(kAuditionX, 0, 64, 1);
+	if (!deluge::ports::note_edit::row_auditioned(0) || !g_auditioned->isAnyAuditioningHappening()) {
 		g_report.fail("AUDITION the audition pad did not start an audition, so nothing was tested");
-		(void)matrixDriver.padAction(kAuditionX, 0, 0);
+		deluge::harness::guestPad(kAuditionX, 0, 0, 1);
 		g_stage = Stage::Report;
 		return;
 	}
@@ -763,7 +752,8 @@ void stepAuditionRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!g_auditionChecked && songLoader.loadInFlight() && stackEmpty() && currentSong == g_songBefore) {
 		g_auditionChecked = true;
-		g_padStillPressed = deluge::gui::ui::note_edit::row_auditioned(0) || matrixDriver.isPadPressed(kAuditionX, 0);
+		g_padStillPressed = deluge::ports::note_edit::row_auditioned(0)
+		                    || deluge::app::ui_host().shell().lowering().held_pads().test(kAuditionX, 0);
 		g_stillAuditioning = g_auditioned->isAnyAuditioningHappening();
 	}
 	if (songLoader.loadInFlight() && stackEmpty()) {
@@ -771,17 +761,26 @@ void stepAuditionRun() {
 			if (g_auditionChecked && !g_dropAuditioned
 			    && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 				g_dropAuditioned = auditionFromExternalMidi(g_auditioned);
+				// flooded_swap: armed, the load has set whether the swap keeps the tempo; this one keeps it, and
+				// tempo automation moves it after the arm, so the incoming song's own does not match it and only
+				// the swap's own slot can carry the tempo its record must take
+				playbackHandler.songSwapShouldPreserveTempo = true;
+				{
+					AudioExcludedSection section;
+					playbackHandler.play_automated_tempo(playbackHandler.clock().samples_per_timer_tick_big * 2 / 3);
+				}
 			}
 		}
 		else if (g_dropOutgoingAuditioning < 0) {
 			g_dropOutgoingAuditioning = deluge::playback::outgoingAuditioningAfterLastSwap();
+			g_floodedSwapClock = swapClockNow();
 		}
 	}
 	if (!settled(loadOver())) {
 		return;
 	}
 	// The finger lifts once the new song's UI is up.
-	(void)matrixDriver.padAction(kAuditionX, 0, 0);
+	deluge::harness::guestPad(kAuditionX, 0, 0, 1);
 	printf("SU-AUDITION checked=%d padStillPressed=%d stillAuditioning=%d steps=%d\n", g_auditionChecked ? 1 : 0,
 	       g_padStillPressed ? 1 : 0, g_stillAuditioning ? 1 : 0, g_wait.ticks());
 	if (!g_auditionChecked) {
@@ -801,6 +800,7 @@ void stepAuditionRun() {
 	else if (g_dropOutgoingAuditioning != 0) {
 		g_report.fail("SWAPDROP a swap whose place the full queue lost did not stop the outgoing song's auditioning");
 	}
+	reportSwapClock("flooded", g_floodedSwapClock);
 	g_stage = Stage::NoteSetup;
 }
 
@@ -818,10 +818,10 @@ void stepNoteSetup() {
 	if (!playbackHandler.isEitherClockActive()) {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 64);
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 0);
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 64);
-	g_noteTapped = matrixDriver.isPadPressed(kNoteX, kNoteY);
+	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
+	deluge::harness::guestPad(kNoteX, kNoteY, 0, 1);
+	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
+	g_noteTapped = deluge::app::ui_host().shell().lowering().held_pads().test(kNoteX, kNoteY);
 	g_songBefore = currentSong;
 	g_loadSeen = false;
 	currentSong->loadNextSong();
@@ -834,7 +834,7 @@ void stepNoteRun() {
 	if (!settled(loadOver())) {
 		return;
 	}
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 0);
+	deluge::harness::guestPad(kNoteX, kNoteY, 0, 1);
 	const bool undoEmpty = actionLogger.firstAction[0] == nullptr && actionLogger.firstAction[1] == nullptr;
 	printf("SU-UNDO loadSeen=%d noteTapped=%d undoEmpty=%d steps=%d\n", g_loadSeen ? 1 : 0, g_noteTapped ? 1 : 0,
 	       undoEmpty ? 1 : 0, g_wait.ticks());
@@ -853,9 +853,9 @@ void stepNoteRun() {
 void stepHoldStart() {
 	g_songBefore = currentSong;
 	g_loadSeen = false;
-	// The press the browser takes: `Buttons::buttonAction` records LOAD held before the browser's LOAD begins the load.
-	const auto load = deluge::hid::button::toXY(deluge::hid::button::LOAD);
-	Buttons::buttonStates[load.x][load.y] = true;
+	// The press the browser takes: LOAD is held on the board before the browser's LOAD begins the load.
+	deluge::app::UiHost& runtime = deluge::app::ui_host();
+	runtime.shell().lowering().adopt_held(deluge::ui::shell::ButtonId::Load, runtime.now_ms());
 	songLoader.beginLoad(currentSong->getSongFullPath());
 	startWait("HOLD the load held on LOAD, ending once LOAD is released");
 	g_stage = Stage::HoldRelease;
@@ -865,14 +865,16 @@ void stepHoldRelease() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!g_unarmedSeen && songLoader.arm_state() == deluge::base::notify::ArmState::Unarmed) {
 		g_unarmedSeen = true;
-		(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
+		deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::Load, false);
+		deluge::test::ShellDrive::pass();
 	}
 	if (!settled(loadOver())) {
 		if (g_wait.expired()) {
 			printf("SU-HOLD loadSeen=%d unarmedSeen=%d mode=%u steps=%d\n", g_loadSeen ? 1 : 0, g_unarmedSeen ? 1 : 0,
-			       currentUIMode, g_wait.ticks());
-			if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
-				(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
+			       deluge::ports::view::gestures().bits(), g_wait.ticks());
+			if (deluge::app::ui_host().shell().lowering().held().has(deluge::ui::shell::ButtonId::Load)) {
+				deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::Load, false);
+				deluge::test::ShellDrive::pass();
 			}
 		}
 		return;
@@ -904,7 +906,7 @@ void stepFailedRun() {
 		return;
 	}
 	const bool survived = currentSong == g_songBefore;
-	const bool restored = !stackEmpty() && getCurrentUI() == getRootUI();
+	const bool restored = deluge::ports::view::root_takes_input();
 	printf("SU-FAILED loadSeen=%d survived=%d restored=%d steps=%d\n", g_loadSeen ? 1 : 0, survived ? 1 : 0,
 	       restored ? 1 : 0, g_wait.ticks());
 	if (!g_loadSeen || !survived) {
@@ -920,7 +922,6 @@ void stepFailedRun() {
 /// stopped -- with a new audio clip launched. The knobs are put on the clip, and a knob turn then writes the
 /// arrangement-only clip the arranger records it into, which the knobs then resolve to.
 void stepArrangeSetup() {
-	using namespace deluge::hid;
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
@@ -928,32 +929,29 @@ void stepArrangeSetup() {
 		(void)currentSong->ensureAtLeastOneSessionClip();
 		currentSong->blankPresetPending = false;
 	}
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	// A row past the last clip: the new clip goes on the end.
 	Clip* clip = scenario_session::new_audio_clip(1000);
-	if (clip == nullptr || getCurrentUI() != &sessionView) {
+	if (clip == nullptr || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {
 		g_report.fail("ARRANGE no audio clip in front of the session view, so nothing was tested");
 		g_stage = Stage::Report;
 		return;
 	}
 	clip->activeIfNoSolo = true;
 	// Each press reaches the session view's scene at its tick, which the device runs between them.
-	(void)Buttons::buttonAction(button::RECORD, true);
-	(void)sessionView.timerCallback();
-	(void)Buttons::buttonAction(button::SESSION_VIEW, true);
-	(void)sessionView.timerCallback();
-	(void)Buttons::buttonAction(button::SESSION_VIEW, false);
-	(void)sessionView.timerCallback();
-	(void)Buttons::buttonAction(button::RECORD, false);
-	(void)sessionView.timerCallback();
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Record, true, 1);
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Session, true, 1);
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Session, false, 1);
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Record, false, 1);
 	if (playbackHandler.recording != RecordingMode::ARRANGEMENT || !playbackHandler.isEitherClockActive()) {
 		g_report.fail("ARRANGE RECORD and SESSION did not start recording into the arranger, so nothing was tested");
 		g_stage = Stage::Report;
 		return;
 	}
-	deluge::gui::shell_host::focus_knobs_on(clip);
-	encoders::modEncoderAt(0).applyEdges(1);
-	(void)encoders::interpretEncoders();
+	deluge::ports::focus_knobs_on(clip);
+	deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::GoldLower, 1);
+	deluge::test::ShellDrive::pass();
+	deluge::harness::guestTick(1);
 	Clip* into = static_cast<Clip*>(KnobOwner{}.counter());
 	if (into == nullptr || into == clip || into->beingRecordedFromClip != clip) {
 		g_report.fail("ARRANGE the knob turn did not move the knobs on to the clip the arranger records into");
@@ -1009,10 +1007,16 @@ void report() {
 	const int32_t armWrites = renderInteractionWrites(InteractionOwned::SongArm);
 	const int32_t flagWrites = renderInteractionWrites(InteractionOwned::LoadSongFlag);
 	const int32_t auditionWrites = renderInteractionWrites(InteractionOwned::Auditioning);
+	const int32_t settingsWrites = renderInteractionWrites(InteractionOwned::SongSettingsRecord);
+	const int32_t matchWrites = renderInteractionWrites(InteractionOwned::ClockMatch);
 	deluge::playback::watchRenderInteractionWrites(false);
-	printf("SU-SWAP renderWrites midiFollow=%d animation=%d instrumentLoad=%d songArm=%d loadFlag=%d audition=%d\n",
-	       followWrites, animationWrites, loadWrites, armWrites, flagWrites, auditionWrites);
-	if (followWrites + animationWrites + loadWrites + armWrites + flagWrites + auditionWrites != 0) {
+	printf("SU-SWAP renderWrites midiFollow=%d animation=%d instrumentLoad=%d songArm=%d loadFlag=%d audition=%d "
+	       "songSettings=%d clockMatch=%d\n",
+	       followWrites, animationWrites, loadWrites, armWrites, flagWrites, auditionWrites, settingsWrites,
+	       matchWrites);
+	if (followWrites + animationWrites + loadWrites + armWrites + flagWrites + auditionWrites + settingsWrites
+	        + matchWrites
+	    != 0) {
 		g_report.fail("SWAP the render wrote state only the interaction tier writes");
 	}
 	if (!g_scriptPath.empty()) {

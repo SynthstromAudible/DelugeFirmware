@@ -95,7 +95,6 @@ builds only `golden-vt-render`.
 | ui-menu-dump | integration | scenario | regression | gate | the declarative menu tree the app dumps as JSON equals website/src/data/generated/menu-tree.json | platform, host-app, storage, model, ui, synth, effects | pr | app | ~2s |
 | ui-scenes-spec | integration | scenario | regression | gate | the scenes' specs (tests/integration/ui/scenes) pass on golden_vt_render, one file per process from the app's own init, each on its card | platform, host-app, storage, model, ui, synth, effects | pr | app | ~10s |
 | load-cancel | integration | scenario | property | gate | a preset load can be cancelled by the ticket its request returned, and BACK in the preset browser cancels the browser's scroll-load | platform, host-app, storage, model, ui, synth, effects | pr | app | ~5s |
-| ui-timer-deadline | integration | scenario | property | gate | the "ui routine" job runs the UI timers at their deadlines instead of polling | platform, host-app, storage, model, ui, synth, effects | pr | app | ~1m |
 | idle-job-rates | integration | scenario | property | gate | an idle app runs each job only as often as it has work | platform, host-app, storage, model, ui, synth, effects | pr | app | ~5s |
 | render-song | integration | scenario | property | gate | a song must play as the device plays it | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
 | render-kit-midi-rows | integration | scenario | property | gate | a kit's MIDI and gate drum rows, arpeggiating, their arp rate and expression automated, send the MIDI and voltages recorded | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | render | ~20s |
@@ -232,7 +231,7 @@ builds only `golden-vt-render`.
 | edit-undo-redo | integration | corpus | property | gate | every reified Edit applied to a corpus song resolves through a live DOM address and comes back exactly through the real undo and redo | platform, host-app, storage, model, synth, effects, corpus-driver | nightly | model | ~10s |
 | clip-clone-roundtrip | integration | corpus | property | gate | InstrumentClip::clone() of a corpus song's clip is a distinct, deep-independent copy of its note rows, notes, param collections and stores | platform, host-app, storage, model, synth, effects, corpus-driver | nightly | model | ~10s |
 | param-snapshot-bench | integration | scenario | benchmark | investigative | nothing: it times ParamSnapshot::applyPatch against the full projection rebuild for the same single-param edits | platform, host-app, storage, model, ui, synth | manual | app | ~2s |
-| setting-menus | unit | script | unit | gate | no gesture under src/deluge/gui or src/ui/scenes sets a bound sound's instrument state outside its Edit | ui, tooling | pr | tooling | ~1s |
+| setting-menus | unit | script | unit | gate | no gesture under src/app, src/deluge/ports or src/ui/scenes sets a bound sound's instrument state outside its Edit | ui, tooling | pr | tooling | ~1s |
 | history-wipes | unit | script | unit | gate | only a song load, a cleared song and the undo logger itself throw away the whole undo history | ui, tooling | pr | tooling | ~1s |
 | test-support-names | unit | script | unit | gate | no per-directory support/ folder under tests/ holds a path tests/support/ also holds | all | pr | tooling | ~1s |
 | spec-discovery | unit | script | unit | gate | a test tree builds exactly the test directories that name it, and refuses a spec no driver builds or a CMakeLists.txt that names no tree or an unknown one | tooling | pr | tooling | ~1s |
@@ -252,6 +251,7 @@ builds only `golden-vt-render`.
 | dx7-presets | unit | script | unit | gate | the render presets in DX7 mode are as recorded, and none holds a DX7 on an oscillator | synth, render-data, tooling | pr | tooling | ~1s |
 | dx7-presets-selftest | unit | script | unit | gate | the DX7 preset scan lists each DX7-mode sound and finds a DX7 on either oscillator | tooling | pr | tooling | ~1s |
 | corpus-digest-selftest | unit | script | unit | gate | a round-trip fixture's hash empties the firmware version a save records, and only that: a version bump changes no fixture, and any other change still does | tooling | pr | tooling | ~1s |
+| corpus-harness-exit-selftest | unit | script | unit | gate | a corpus run fails on the harness's own exit checks: a render read of the model, a value the records would play otherwise than the engine | tooling | pr | tooling | ~1s |
 | layers-selftest | unit | script | unit | gate | the include-layer checker holds each library to what it declares, counts each rule, and refuses a new src/ directory, a shadowed path and legacy growth | tooling | pr | tooling | ~1s |
 | module-layout-selftest | unit | script | unit | gate | a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/ | tooling | pr | tooling | ~1s |
 | build-paths-selftest | unit | script | unit | gate | a build script that compiles C++ with cc::Build and a script that runs a C++ compiler on our sources are refused: only CMake compiles our C++ | tooling | pr | tooling | ~1s |
@@ -275,7 +275,7 @@ builds only `golden-vt-render`.
 | runtime-check-compare | unit | script | unit | gate | the runtime self-check comparison passes two runs whose rtcheck_ values agree, and fails naming each group that differs or that only one run has | tooling | pr | tooling | ~1s |
 | sample-lanes-breakover | unit | script | unit | gate | the sample-lanes breakover table, layout choice and batch commands from bench runs | tooling | pr | tooling | ~1s |
 | compare-codegen-selftest | unit | script | unit | gate | the machine-code comparison of two images names what an address points at instead of its value | tooling | pr | tooling | ~1s |
-| placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
+| placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, vtables hot code loads, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
 | upstream-image-selftest | unit | script | unit | gate | an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out | tooling | pr | tooling | ~1s |
 | relocate-selftest | unit | script | unit | gate | a library move respells the includes resolving into it, rewrites its paths, namespaces and targets, and refuses an ambiguous move | tooling | pr | tooling | ~1s |
 | compare-strings-selftest | unit | script | unit | gate | the string comparison of two images equates strings that differ only by the renamed paths and crates, and reports any other change | tooling | pr | tooling | ~1s |
@@ -525,7 +525,7 @@ that fact anywhere a reader would look. The loader refuses a field it does not k
 
 `tests/unit/<path>/` holds the specs for `src/<path>/`: a top-level library's specs are in its directory
 (`tests/unit/effects/`, `tests/unit/ui/widgets/`), a library nested in another has its own (`tests/unit/ui/scenes/bind/`), and the
-app's are by subsystem (`tests/unit/deluge/storage/`, `tests/unit/deluge/gui/`). Specs of code outside `src/` keep its
+app's are by subsystem (`tests/unit/deluge/storage/`, `tests/unit/deluge/ports/`), and the application object's are in `tests/unit/app/`. Specs of code outside `src/` keep its
 path: `tests/unit/harness/` for `tests/harness/`,
 `tests/unit/integration/scenarios/support/` for the scenarios' shared support. A spec whose stand-ins cannot share a
 driver with its neighbours' (an `IN_UNIT_TESTS` world, a deserializer stack) gets a driver of its own in a directory

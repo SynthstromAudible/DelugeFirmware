@@ -18,10 +18,10 @@
 #include "project/baselines.h"
 #include "plugin/types/param.h"
 #include "project/document.h"
-#include "project/lane_write_scope.h"
 #include "project/param_holder.h"
 
 #include "project/backed_params.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
@@ -30,6 +30,7 @@
 #include "project/record_store.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 
@@ -144,6 +145,17 @@ namespace {
 /// Where one of an owner's sets is: a backed set's key, or a clip's own set by clip id.
 using SetKey = std::variant<BackedParamKey, uint32_t>;
 
+/// What notes a write of store @p S to @p holder: @p by's sink for a song, nothing for a document being built.
+template <capture_store S, param_holder Holder>
+[[nodiscard]] S::Noted noted_by(const Holder& holder, Recorder by) {
+	if constexpr (std::same_as<Holder, Song>) {
+		return by.sink<S>(holder);
+	}
+	else {
+		return typename S::Noted{};
+	}
+}
+
 /// An owner's sets as read: its clipless set first where it has one, then its clips' by id.
 struct OwnerSets {
 	std::optional<BackedParamKey> clipless;
@@ -161,20 +173,22 @@ struct OwnerSets {
 			}
 		});
 	}
-	/// @brief As read_each(), each to write: copied first while an undo step holds it.
+	/// @brief As read_each(), each to write: noted first by @p by.
 	template <param_holder Holder, class Visit>
-	void each(Holder& song, const Visit& visit) const {
+	void each(Holder& song, Recorder by, const Visit& visit) const {
 		visit_keys([&](const SetKey& key) {
-			DocParamManager* const set = std::holds_alternative<uint32_t>(key)
-			                                 ? song.clip_params.writable(std::get<uint32_t>(key))
-			                                 : song.backed_params.by_owner.writable(std::get<BackedParamKey>(key));
+			DocParamManager* const set =
+			    std::holds_alternative<uint32_t>(key)
+			        ? song.clip_params.writable(std::get<uint32_t>(key), noted_by<ClipParamRecords>(song, by))
+			        : song.backed_params.by_owner.writable(std::get<BackedParamKey>(key),
+			                                               noted_by<BackedParamRecords>(song, by));
 			if (set != nullptr) {
 				visit(*set);
 			}
 		});
 	}
 
-private:
+	/// @brief Visit the clipless set's key, then each clip's, in that order.
 	template <class Visit>
 	void visit_keys(const Visit& visit) const {
 		if (clipless) {
@@ -188,7 +202,7 @@ private:
 
 /// @brief Each owner with baselines and its sets.
 template <param_holder Holder>
-model_map<OwnerId, OwnerSets> owners_of(Holder& song) {
+model_map<OwnerId, OwnerSets> owners_of(const Holder& song) {
 	model_map<OwnerId, OwnerSets> owners;
 	for (const auto& [key, sets] : song.backed_params.by_owner) {
 		const std::optional<OwnerId> owner = baseline_owner_in(song, {.owner = key.owner, .clip_id = key.clip_id});
@@ -317,7 +331,7 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 
 template <param_holder Holder>
 void take_baselines_in(Holder& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of,
-                       ParamNamed names) {
+                       ParamNamed names, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
 	for (const auto& [owner, sets] : owners_of(song)) {
 		const auto has_param = [&](plugin::ParamId id) {
@@ -328,7 +342,8 @@ void take_baselines_in(Holder& song, const model_map<OwnerId, NamedBaselines>& n
 				return true; // a decode makes a set's slots from its owner's table
 			}
 		};
-		const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(owner);
+		const RecordWriter<DocBaselines> writer =
+		    song.baselines.by_owner.write(owner, noted_by<BaselineRecords>(song, by));
 		DocBaselines& baselines = *writer;
 		if (const auto tables = named.find(owner); tables != named.end()) {
 			// With no route table the first sets' cables make the routes, polarities included (#5425's
@@ -347,19 +362,19 @@ void take_baselines_in(Holder& song, const model_map<OwnerId, NamedBaselines>& n
 		else {
 			sets.read_each(song, [&](const DocParamManager& set) { take_from(set, baselines, depth_of, has_param); });
 		}
-		sets.each(song, [&](DocParamManager& set) { rebase_set(set, baselines); });
+		sets.each(song, by, [&](DocParamManager& set) { rebase_set(set, baselines); });
 	}
 }
 
 } // namespace
 
 void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of,
-                    ParamNamed names) {
-	take_baselines_in(song, named, depth_of, names);
+                    ParamNamed names, Recorder by) {
+	take_baselines_in(song, named, depth_of, names, by);
 }
 
 void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
-	take_baselines_in(song, named, depth_of, nullptr);
+	take_baselines_in(song, named, depth_of, nullptr, kUnrecorded);
 }
 
 namespace {
@@ -424,13 +439,28 @@ bool routes_fit(const Song& song, const Baselines& baselines, const OwnerId& own
 	});
 }
 
+bool set_still_fits(const Baselines& before, std::span<const DocCable> now, const Baselines& after,
+                    std::span<const DocCable> cables, const OwnerId& owner, CableDepthOf depth_of) {
+	const std::size_t count = patched_count(after, owner, cables, depth_of);
+	return count <= kMaxRoutesPerSet || count <= patched_count(before, owner, now, depth_of);
+}
+
+bool routes_still_fit(const Song& song, const OwnerId& owner, const Baselines& before, const Baselines& after,
+                      CableDepthOf depth_of) {
+	return std::ranges::all_of(song.backed_params.by_owner, [&](const auto& entry) {
+		const auto& [key, set] = entry;
+		return baseline_owner_of(song, {.owner = key.owner, .clip_id = key.clip_id}) != owner
+		       || set_still_fits(before, set.cables, after, set.cables, owner, depth_of);
+	});
+}
+
 namespace {
 
 template <param_holder Holder>
-void pin_lacking_routes_in(Holder& song, CableDepthOf depth_of, CableWordOf word_of) {
+void pin_lacking_routes_in(Holder& song, CableDepthOf depth_of, CableWordOf word_of, Recorder by) {
 	const EditGuard guard{ModelEdit::ParamStore};
 	for (auto& [owner, sets] : owners_of(song)) {
-		sets.each(song, [&](DocParamManager& set) {
+		sets.each(song, by, [&](DocParamManager& set) {
 			for (const auto& [depth, route] : routes_lacking(song.baselines, owner, set.cables, depth_of)) {
 				if (set.cables.size() >= kMaxRoutesPerSet) {
 					break; // a full set plays none of the routes it lacks: nothing to pin
@@ -446,9 +476,10 @@ void pin_lacking_routes_in(Holder& song, CableDepthOf depth_of, CableWordOf word
 }
 
 template <param_holder Holder>
-void take_song_baselines_in(Holder& song) {
+void take_song_baselines_in(Holder& song, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
-	const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(OwnerId::song());
+	const RecordWriter<DocBaselines> writer =
+	    song.baselines.by_owner.write(OwnerId::song(), noted_by<BaselineRecords>(song, by));
 	DocBaselines& table = *writer;
 	// Back over baseline 0 first, so a second take (a new song's after its defaults) starts from the values
 	for (std::optional<DocParamSet>& block : song.master_params.engine_params) {
@@ -470,20 +501,20 @@ void take_song_baselines_in(Holder& song) {
 
 } // namespace
 
-void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) {
-	pin_lacking_routes_in(song, depth_of, word_of);
+void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of, Recorder by) {
+	pin_lacking_routes_in(song, depth_of, word_of, by);
 }
 
 void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf word_of) {
-	pin_lacking_routes_in(song, depth_of, word_of);
+	pin_lacking_routes_in(song, depth_of, word_of, kUnrecorded);
 }
 
-void take_song_baselines(Song& song) {
-	take_song_baselines_in(song);
+void take_song_baselines(Song& song, Recorder by) {
+	take_song_baselines_in(song, by);
 }
 
 void take_song_baselines(SongDocument& song) {
-	take_song_baselines_in(song);
+	take_song_baselines_in(song, kUnrecorded);
 }
 
 DocParamManager song_param_values(const SongDocument& song) {
@@ -539,14 +570,14 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::
 	       || set.midi_params.size() != ccs_before;
 }
 
-void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value) {
+void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
-	song.baselines.by_owner.write(owner)->params[id] = value;
+	song.baselines.by_owner.write(owner, by.sink<BaselineRecords>(song))->params[id] = value;
 }
 
-void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route) {
+void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
-	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner);
+	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner, by.sink<BaselineRecords>(song));
 	auto& routes = table->routes;
 	// A cleared route keeps a polarity other than the default, which a linked edit recreating it gives it
 	if (route.amount == 0 && route.polarity == RouteBaseline{}.polarity) {
@@ -556,9 +587,9 @@ void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth,
 	routes[depth] = route;
 }
 
-void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value) {
+void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
-	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner);
+	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner, by.sink<BaselineRecords>(song));
 	auto& ccs = table->ccs;
 	if (value == 0) {
 		ccs.erase(cc);
@@ -567,7 +598,7 @@ void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value
 	ccs[cc] = value;
 }
 
-std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc) {
+std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc, Recorder by) {
 	const EditGuard guard{ModelEdit::ParamStore};
 	std::vector<OwnerKey> gained;
 	// Each set is read first, and taken to write only where it gains the CC
@@ -590,7 +621,7 @@ std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc) {
 	}
 	for (const uint32_t id : clips) {
 		gain({.owner = OwnerId::clip(id), .clip_id = std::nullopt}, *song.clip_params.find(id),
-		     [&] -> DocParamManager& { return *song.clip_params.writable(id); });
+		     [&] -> DocParamManager& { return *song.clip_params.writable(id, by.sink<ClipParamRecords>(song)); });
 	}
 	std::vector<BackedParamKey> backed;
 	for (const auto& [key, set] : song.backed_params.by_owner) {
@@ -598,39 +629,53 @@ std::vector<OwnerKey> gain_cc(Song& song, const OwnerId& owner, uint8_t cc) {
 	}
 	for (const BackedParamKey& key : backed) {
 		gain({.owner = key.owner, .clip_id = key.clip_id}, *song.backed_params.by_owner.find(key),
-		     [&] -> DocParamManager& { return *song.backed_params.by_owner.writable(key); });
+		     [&] -> DocParamManager& {
+			     return *song.backed_params.by_owner.writable(key, by.sink<BackedParamRecords>(song));
+		     });
 	}
 	return gained;
 }
 
-void shift_offsets(Song& song, const OwnerId& owner, ParamSpace space, plugin::ParamId id, int64_t shift) {
-	if (shift == 0) {
-		return;
-	}
-	const EditGuard guard{ModelEdit::ParamStore};
+std::vector<ParamAddress> lanes_of_baseline(const Song& song, const OwnerId& owner, ParamSpace space,
+                                            plugin::ParamId id) {
+	std::vector<ParamAddress> lanes;
 	const model_map<OwnerId, OwnerSets> owners = owners_of(song);
 	const auto found = owners.find(owner);
 	if (found == owners.end()) {
-		return;
+		return lanes;
 	}
-	found->second.each(song, [&](DocParamManager& set) {
-		DocAutoParam* lane = nullptr;
-		if (space == ParamSpace::ENGINE) {
-			lane = set.findEngineParam(id);
+	found->second.visit_keys([&](const SetKey& key) {
+		const auto* clip = std::get_if<uint32_t>(&key);
+		const DocParamManager* const set = clip != nullptr
+		                                       ? song.clip_params.find(*clip)
+		                                       : song.backed_params.by_owner.find(std::get<BackedParamKey>(key));
+		if (set == nullptr) {
+			return;
 		}
-		else if (space == ParamSpace::MIDI_CC) {
-			const auto cc =
-			    std::ranges::find(set.midi_params, id.value, [](const DocMidiParam& p) { return uint32_t{p.cc}; });
-			lane = cc != set.midi_params.end() ? &cc->param : nullptr;
+		const auto holds = [&] {
+			if (space == ParamSpace::ENGINE) {
+				return set->findEngineParam(id) != nullptr;
+			}
+			return space == ParamSpace::MIDI_CC
+			       && std::ranges::contains(set->midi_params, id.value,
+			                                [](const DocMidiParam& param) { return uint32_t{param.cc}; });
+		};
+		if (!holds()) {
+			return;
 		}
-		if (lane != nullptr) {
-			lane->clip_offset = add_saturating(lane->clip_offset, shift);
+		if (clip != nullptr) {
+			lanes.push_back({.owner = OwnerId::clip(*clip), .space = space, .id = id, .clip_id = std::nullopt});
+		}
+		else {
+			const auto& backed = std::get<BackedParamKey>(key);
+			lanes.push_back({.owner = backed.owner, .space = space, .id = id, .clip_id = backed.clip_id});
 		}
 	});
+	return lanes;
 }
 
 std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, plugin::ParamId depth,
-                                             CableDepthOf depth_of) {
+                                             CableDepthOf depth_of, Recorder by) {
 	const EditGuard guard{ModelEdit::ParamStore};
 	std::vector<ClearedCable> cleared;
 	std::vector<BackedParamKey> keys;
@@ -652,7 +697,7 @@ std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, p
 			if (held != now.cable_depths.end() && (held->amount.clip_offset != 0 || !held->amount.nodes().empty())) {
 				continue; // it holds a strength of its own: it plays that
 			}
-			DocParamManager& set = *song.backed_params.by_owner.writable(key);
+			DocParamManager& set = *song.backed_params.by_owner.writable(key, by.sink<BackedParamRecords>(song));
 			const auto lane = std::ranges::find(set.cable_depths, depth, &DocCableDepth::depth);
 			ClearedCable entry{.set = set_key, .index = c, .cable = set.cables[c], .lane = std::nullopt};
 			if (lane != set.cable_depths.end()) {
@@ -666,46 +711,9 @@ std::vector<ClearedCable> clear_route_cables(Song& song, const OwnerId& owner, p
 	return cleared;
 }
 
-bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route,
-                        std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
-	return cleared_cables_fit(song, song.baselines, owner, depth, route, cleared, depth_of);
-}
-
-bool cleared_cables_fit(const Song& song, const Baselines& baselines, const OwnerId& owner, plugin::ParamId depth,
-                        RouteBaseline route, std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
-	const DefaultWriteScope record_scope{LaneWrite::Fresh}; // a trial copy for a check
-	Baselines trial = baselines; // shares every owner's table; only the owner's is copied, by the write
-	trial.by_owner.write(owner)->routes[depth] = route;
-	return std::ranges::all_of(cleared, [&](const ClearedCable& entry) {
-		const DocParamManager* set = song.backed_params.find(entry.set.owner, entry.set.clip_id);
-		if (set == nullptr) {
-			return false;
-		}
-		std::vector<DocCable> cables = set->cables;
-		cables.push_back(entry.cable);
-		return cables_fit(trial, owner, cables, {}, depth_of);
-	});
-}
-
-void restore_route_cables(Song& song, std::span<const ClearedCable> cleared) {
-	const EditGuard guard{ModelEdit::ParamStore};
-	// The cables went last-index first, set by set: they come back in the opposite order, each at its index
-	for (const ClearedCable& entry : std::views::reverse(cleared)) {
-		DocParamManager* set = song.backed_params.writable(entry.set.owner, entry.set.clip_id);
-		if (set == nullptr) {
-			continue;
-		}
-		const std::size_t at = std::min(entry.index, set->cables.size());
-		set->cables.insert(set->cables.begin() + static_cast<std::ptrdiff_t>(at), entry.cable);
-		if (entry.lane) {
-			set->cable_depths.push_back(*entry.lane);
-		}
-	}
-}
-
-void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table) {
+void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
-	*song.baselines.by_owner.write(owner) = std::move(table);
+	*song.baselines.by_owner.write(owner, by.sink<BaselineRecords>(song)) = std::move(table);
 }
 
 } // namespace deluge::project

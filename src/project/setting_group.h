@@ -24,6 +24,7 @@ import deluge.serialization.value;
 
 namespace deluge::project {
 
+class Recorder;
 class Song;
 
 /// @brief Which family of settings an address names.
@@ -161,15 +162,18 @@ struct SettingRecordSnapshot {
 /// @brief @p address's record as it is now, for restore_setting_record.
 /// @param song    The song whose records hold it.
 /// @param address The group and owner.
+/// @param by      What notes the records it reaches to write.
 /// @return The snapshot; empty for a group whose writes touch their path alone, or an owner that does not resolve.
-[[nodiscard]] SettingRecordSnapshot snapshot_setting_record(Song& song, const SettingAddress& address);
+[[nodiscard]] SettingRecordSnapshot snapshot_setting_record(Song& song, const SettingAddress& address, Recorder by);
 
 /// @brief Put @p address's record back as @p snapshot took it.
 /// @param song     The song whose records hold it.
 /// @param address  The group and owner the snapshot was taken at.
 /// @param snapshot What snapshot_setting_record returned.
+/// @param by       What notes the record's write.
 /// @return True when the snapshot held a record and it was put back; false for an empty snapshot.
-bool restore_setting_record(Song& song, const SettingAddress& address, const SettingRecordSnapshot& snapshot);
+bool restore_setting_record(Song& song, const SettingAddress& address, const SettingRecordSnapshot& snapshot,
+                            Recorder by);
 
 /// @brief Whether @p group's value at @p path is a command its record derives rather than holds: an arp's preset, which
 ///        writes the modes it stands for and reads back as the preset those modes make (so "custom" reads as "up").
@@ -193,25 +197,27 @@ bool restore_setting_record(Song& song, const SettingAddress& address, const Set
 /// @param song    The song whose records hold it.
 /// @param address The group and owner.
 /// @param path    A path of the group's table.
-void forget_setting(Song& song, const SettingAddress& address, std::string_view path);
+/// @param by      What notes the record's write.
+void forget_setting(Song& song, const SettingAddress& address, std::string_view path, Recorder by);
 
 /// @brief Set @p address's value at @p path in its record.
 /// @param song    The song whose records hold it.
 /// @param address The group and owner.
 /// @param path    A path of the group's table.
 /// @param value   The new value, in its file form.
+/// @param by      What notes the record's write.
 /// @return True when written; false, with nothing changed, when the owner does not resolve, the group has no such
 ///         path, or the row refuses the value; always false for the DEVICE group, which no song holds.
 [[nodiscard]] bool write_setting(Song& song, const SettingAddress& address, std::string_view path,
-                                 const serialization::Value& value);
+                                 const serialization::Value& value, Recorder by);
 
 /// @brief The routing record @p owner names: a synth track's (a TrackAddress) or a sound kit row's (a LaneAddress).
 /// @param song  The song whose records hold it.
 /// @param owner The track or lane.
 /// @return The record, or nullptr when the owner does not resolve or plays no instrument.
 [[nodiscard]] const SoundRouting* sound_routing(const Song& song, const SettingOwner& owner);
-/// @copydoc sound_routing
-[[nodiscard]] SoundRouting* sound_routing(Song& song, const SettingOwner& owner);
+/// @brief The routing record @p owner names, to write: noted first by @p by.
+[[nodiscard]] SoundRouting* sound_routing(Song& song, const SettingOwner& owner, Recorder by);
 
 /// @brief @p routing's value at @p path, a SOUND_ROUTING row, in its file form: an unset note reads 255, outside the
 /// row, which its menu shows as its default.

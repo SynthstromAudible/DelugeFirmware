@@ -10,10 +10,11 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/ui.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -32,6 +33,8 @@
 #include <format>
 #include <string>
 #include <utility>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -56,13 +59,13 @@ struct Setup {
 struct PlaybackState {
 	int32_t playback_state = playbackHandler.playbackState;
 	RecordingMode recording = playbackHandler.recording;
-	uint32_t ui_mode = currentUIMode;
+	const deluge::ui::shell::Gestures ui_mode = deluge::ui::scenes::spec::staged();
 	int32_t ticks_left_in_count_in = playbackHandler.ticksLeftInCountIn;
 	~PlaybackState() {
 		playbackHandler.ticksLeftInCountIn = ticks_left_in_count_in;
 		playbackHandler.playbackState = playback_state;
 		playbackHandler.recording = recording;
-		currentUIMode = ui_mode;
+		deluge::ui::scenes::spec::stage(ui_mode);
 	}
 };
 
@@ -118,7 +121,7 @@ spec::SongFixture fresh(const Setup& s) {
 		alignas(ModelStackWithAutoParam) char row_memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(row_memory, f.song, f.clip);
 		NoteRow* row = s.kit ? &f.clip->noteRows[0] : f.clip->getOrCreateNoteRowForYNote(kNote, stack)->getNoteRow();
-		row->sequenced = true;
+		deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).set_sounding(true);
 	}
 	return f;
 }
@@ -130,7 +133,7 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 	playbackHandler.recording = s.record ? RecordingMode::NORMAL : RecordingMode::OFF;
 	// Playback's own count-in; no UI mode stands for it.
 	playbackHandler.ticksLeftInCountIn = s.count_in ? 96 : 0;
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	const bool record = s.record;
 
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

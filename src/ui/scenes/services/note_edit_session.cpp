@@ -1,6 +1,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "project/note_params.h"
 #include "ui/scenes/services/note_readout.h"
+#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.containers.fixed_vector;
@@ -327,6 +328,13 @@ void NoteEditSession::reset() {
 	readout_ = readout;
 	owner_observer_ = observer;
 	notify_owner_changed();
+}
+
+shell::Gestures NoteEditSession::gestures() const {
+	shell::Gestures held;
+	held.set(shell::Gesture::Auditioning, auditioning());
+	held.set(shell::Gesture::NotesHeld, count() != 0);
+	return held;
 }
 
 } // namespace deluge::ui::scenes::services

@@ -126,6 +126,8 @@ public:
 	void reset_midi_follow() override {}
 	void reset_midi_devices() override {}
 	void factory_reset() override {}
+	int32_t step_pad_dimmer(int8_t) override { return 100; }
+	std::optional<int32_t> step_pad_refresh_time(int8_t) override { return std::nullopt; }
 };
 
 /// @brief The scene over fake params and a fake layout file, fed events at a clock it advances.

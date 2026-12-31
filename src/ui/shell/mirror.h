@@ -5,8 +5,8 @@ import std.compat;
 
 namespace deluge::ui::shell {
 
-/// @brief A sink for the `Main` OLED surface's bytes, wired by the firmware to the HIDSysex
-///        MIDI display bridge. `nullptr` (the default) means no mirror is wired -- the case for
+/// @brief A sink for the `Main` OLED surface's bytes, wired by the firmware to the remote display
+///        over MIDI SysEx (`app/remote_display.h`). `nullptr` (the default) means no mirror is wired -- the case for
 ///        every board and every test that never calls `Shell::set_mirror`.
 /// @param bytes The panel's 1bpp page-major framebuffer, as `OledSurface::canvas.bytes()`.
 /// @param w     Panel width in pixels.
@@ -16,17 +16,10 @@ using MirrorSink = void (*)(std::span<const uint8_t> bytes, uint16_t w, uint16_t
 /// @brief Mirrors the `Main` surface's blits out over `sink`, throttled to at most one send per
 ///        `min_interval_ms`.
 ///
-/// **Deliberate simplification, not a literal port.** Legacy's `HIDSysex::sendDisplayIfChanged`
-/// (`hid/hid_sysex.cpp`) mirrors at full display rate whenever the MIDI cable's send buffer
-/// has room (`sendBufferSpace() >= 512`), and backs off to retry in 100 ms
-/// (`uiTimerManager.setTimer(TimerName::SYSEX_DISPLAY, 100)`) only when that buffer is
-/// congested -- there is no unconditional cap in legacy. This shell has no MIDI cable to ask, so
-/// this port uses an unconditional 100 ms floor between sends instead; that is a policy this
-/// port chooses, not a fact reproduced from legacy.
+/// The shell knows no MIDI cable, so it holds the sink to an unconditional 100 ms floor between
+/// sends; the sink adds its own wait while its cable's send buffer is full.
 ///
-/// What legacy's backoff *does* guarantee, and what this must too: a frame that arrives inside the
-/// throttle window is not lost. Legacy's re-armed timer fires `sendDisplayIfChanged` again and
-/// delivers whatever the display last rendered; here, a blit that lands before `min_interval_ms`
+/// A frame that arrives inside the throttle window is not lost: a blit that lands before `min_interval_ms`
 /// has elapsed is remembered as `pending` (referencing the surface's own framebuffer storage, which
 /// `SurfaceSet` never reallocates, so nothing is copied) and `Shell::flush` retries it every tick
 /// via `retry()` until the interval passes -- so a later blit arriving before that retry simply
@@ -34,9 +27,7 @@ using MirrorSink = void (*)(std::span<const uint8_t> bytes, uint16_t w, uint16_t
 struct Mirror {
 	/// The sink to mirror through; `nullptr` means "not wired".
 	MirrorSink sink = nullptr;
-	/// The throttle floor between sends: legacy's 100 ms retry interval
-	/// (`HIDSysex::sendDisplayIfChanged`, `hid_sysex.cpp`) as an unconditional cap -- see the
-	/// class note on why this is a policy choice rather than a literal read of legacy's condition.
+	/// The throttle floor between sends.
 	uint32_t min_interval_ms = 100;
 	/// The clock the last mirrored frame actually went out at; meaningless until `sent_once`.
 	uint32_t last_sent_ms = 0;
@@ -53,7 +44,7 @@ struct Mirror {
 	/// @brief Record that \p s was just blitted: send immediately if the throttle has elapsed,
 	///        otherwise remember it as `pending` for `retry()`.
 	/// @param s      The surface that was just blitted; the caller filters to `SurfaceRole::Main`
-	///               (`HIDSysex` mirrors the one main panel, not every OLED a board might have).
+	///               (the remote display mirrors the one main panel, not every OLED a board might have).
 	/// @param now_ms The tick's wall clock.
 	void after_blit(const OledSurface& s, uint32_t now_ms) {
 		if (sink == nullptr) {
@@ -75,7 +66,7 @@ struct Mirror {
 	///
 	/// Called every tick regardless of whether anything blitted this tick: the deferred frame must
 	/// still reach the mirror once its deadline passes, even with no new render to trigger
-	/// `after_blit` again -- matching legacy's re-armed `SYSEX_DISPLAY` timer firing on its own.
+	/// `after_blit` again.
 	/// @param now_ms The tick's wall clock.
 	void retry(uint32_t now_ms) {
 		if (!pending || sink == nullptr || !due(now_ms)) {

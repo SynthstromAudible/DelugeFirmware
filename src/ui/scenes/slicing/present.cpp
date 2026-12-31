@@ -76,8 +76,9 @@ views::grid::SliceMarks SlicerScene::present_marks() const {
 
 views::grid::Playhead SlicerScene::present_playhead(std::optional<int32_t> pos) const {
 	// `graphicsRoutine`'s playhead: the newest voice's column on rows 7 to 4, in both modes, handed to
-	// `PadLEDs::setTickSquares` whatever the flash cursor: painted with it Slow, flashed by the PIC with it Fast.
-	// The device's play cursor is Slow, the row's default, with no device port.
+	// `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`) whatever the flash cursor: painted with
+	// it Slow, flashed by the PIC with it Fast. The device's play cursor is Slow, the row's default, with no device
+	// port.
 	const deluge::project::FlashCursor cursor = bind::read_device<deluge::project::FlashCursor>(
 	    bind::port_of(ports_, &bind::Ports::device), deluge::project::device_path::kPlayCursor);
 	views::grid::Playhead d{.per_row = {},

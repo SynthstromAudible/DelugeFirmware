@@ -5,13 +5,13 @@
 ///        interpolated as the render interpolates it, the rig's clock kept with it.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/automation_facts.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_facts.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
@@ -48,12 +48,12 @@ inline void interpolate(uint32_t samples) {
 	case OutputType::SYNTH: {
 		auto* const synth = static_cast<SoundInstrument*>(output);
 		synth->player().tick_samples(n);
-		synth->clip_player().tick_samples(n);
+		synth->active_sets().tick_samples(n);
 		break;
 	}
 	case OutputType::KIT: {
 		auto* const kit = static_cast<Kit*>(output);
-		kit->clip_player().tick_samples(n);
+		kit->active_sets().tick_samples(n);
 		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
 			if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
 				static_cast<SoundDrum*>(row.drum)->player().tick_samples(n);
@@ -119,7 +119,7 @@ private:
 
 /// @brief The value a lane plays now, as a knob position (`main`'s `editor.now()`).
 inline int32_t playing_now() {
-	return gui::shell_host::automation_facts().followed_knob(Shown::lane().address).value_or(-999) + 64;
+	return deluge::ports::automation_facts().followed_knob(Shown::lane().address).value_or(-999) + 64;
 }
 
 /// @brief Playback stopped, as the play button stops it.

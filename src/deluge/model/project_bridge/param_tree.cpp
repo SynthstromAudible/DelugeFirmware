@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/param_tree.h"
+#include "model/edits/write_recorder.h"
 
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
@@ -36,6 +37,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/param_address.h"
 #include "project/song.h"
@@ -65,18 +67,22 @@ std::optional<ParamOwnerKey> tree_key_for(const ParamOwner& owner, const Clip* c
 
 project::DocParamManager& tree_slot(project::Song& project, const ParamOwnerKey& key) {
 	if (const auto* clip = std::get_if<project::ClipId>(&key)) {
-		return project.clip_params.write(std::to_underlying(*clip));
+		return project.clip_params.write(std::to_underlying(*clip),
+		                                 deluge::edits::sink<deluge::project::ClipParamRecords>(project));
 	}
 	const auto& backed = std::get<project::BackedParamKey>(key);
-	return project.backed_params.write(backed.owner, backed.clip_id);
+	return project.backed_params.write(backed.owner, backed.clip_id,
+	                                   deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 }
 
 project::DocParamManager* find_tree_slot(project::Song& project, const ParamOwnerKey& key) {
 	if (const auto* clip = std::get_if<project::ClipId>(&key)) {
-		return project.clip_params.writable(std::to_underlying(*clip));
+		return project.clip_params.writable(std::to_underlying(*clip),
+		                                    deluge::edits::sink<deluge::project::ClipParamRecords>(project));
 	}
 	const auto& backed = std::get<project::BackedParamKey>(key);
-	return project.backed_params.writable(backed.owner, backed.clip_id);
+	return project.backed_params.writable(backed.owner, backed.clip_id,
+	                                      deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 }
 
 const project::DocParamManager* read_tree_slot(const project::Song& project, const ParamOwnerKey& key) {
@@ -206,14 +212,14 @@ void unbind_from_tree(ParamManager& manager) {
 } // namespace
 
 void bind_row_to_tree(project::Song& project, Clip& clip, NoteRow& row) {
-	if (memory::onRenderTier() || row.drum == nullptr || row.paramManager.summaries[0].paramCollection == nullptr) {
+	if (memory::onRenderTier() || row.drum == nullptr || row.params().summaries[0].paramCollection == nullptr) {
 		return;
 	}
 	if (const std::optional<ParamOwnerKey> key = tree_key_for(row.drum, &clip)) {
-		bind_to_tree(project, *key, row.paramManager);
+		bind_to_tree(project, *key, row.params());
 	}
 	else {
-		unbind_from_tree(row.paramManager);
+		unbind_from_tree(row.params());
 	}
 }
 
@@ -264,12 +270,13 @@ void release_owner_lanes(::Song& song, const project::OwnerId& owner) {
 			continue;
 		}
 		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-			if (row.drum != nullptr && row.paramManager.summaries[0].paramCollection != nullptr) {
-				rebind_away_from(song.project, tree_key_for(row.drum, clip), owner, row.paramManager);
+			if (row.drum != nullptr && row.params().summaries[0].paramCollection != nullptr) {
+				rebind_away_from(song.project, tree_key_for(row.drum, clip), owner, row.params());
 			}
 		}
 	}
-	song.project.backed_params.removeOwner(owner);
+	song.project.backed_params.removeOwner(owner,
+	                                       deluge::edits::sink<deluge::project::BackedParamRecords>(song.project));
 }
 
 bool binds_on_first_touch(ParamCollection& collection) {

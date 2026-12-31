@@ -4,10 +4,9 @@
 // record, a turn while recording records automation, and an address naming nothing is refused. Their undo steps are
 // edit-substrate's (an Action opens only with a UI on the hierarchy).
 
+#include "app/hosts.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -18,6 +17,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/lane_owner.h"
@@ -35,6 +35,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -51,6 +52,8 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -105,7 +108,7 @@ bool lands(Song& song, const ParamAddress& address) {
 	if (set(song, address, wanted) != Error::NONE || engine_value(song, address) != wanted) {
 		return false;
 	}
-	const deluge::project::DocAutoParam* record = song.project.resolveParam(address);
+	const deluge::project::DocAutoParam* record = song.project.resolve_param(address, deluge::edits::recorder());
 	return record == nullptr || base_value(deluge::project::baseline_for(song.project, address), *record) == wanted;
 }
 
@@ -277,7 +280,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress shape = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::UnpatchedSound,
 		                                      params::UNPATCHED_SIDECHAIN_SHAPE, f.clip->id());
 		expect(set(*f.song, shape, 0x30000000)).to_equal(Error::NONE);
-		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
+		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender.load()).to_be_true();
 	});
 
 	it("records automation for a turn while recording", _ {
@@ -299,7 +302,7 @@ describe param_by_address("a param set by its address", ${
 		playbackHandler.playbackState = state;
 		f.clip->armedForRecording = armed;
 		expect(error).to_equal(Error::NONE);
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -311,7 +314,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, f.clip->id());
 		expect(set(*f.song, lpf, 0x18000000, 0, 48)).to_equal(Error::NONE); // a region: automation
-		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
+		const deluge::project::DocAutoParam* record = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes().empty()).to_be_false();
@@ -319,7 +322,7 @@ describe param_by_address("a param set by its address", ${
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::DeleteParamAutomation clear{lpf};
 		expect(deluge::edits::apply(ctx, clear)).to_equal(Error::NONE);
-		expect(f.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();
+		expect(f.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 	});
 
 	// #5425's layered editing: a clear reveals the clip value under the curve (here kClip, which the region writes over
@@ -396,7 +399,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress lpf = address_of(OwnerId::instrument(*synth.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, synth.clip->id());
 		expect(automate_and_position(*synth.song, lpf)).to_be_true();
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(clear(*synth.song, lpf)).to_equal(Error::NONE);
 		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();
@@ -411,7 +414,7 @@ describe param_by_address("a param set by its address", ${
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("finds a cable's depth on a synth and on a kit row", _ {
@@ -431,7 +434,7 @@ describe param_by_address("a param set by its address", ${
 		auto* drum = spec::add_drum<SoundDrum>(kit);
 		int32_t row_index = 0;
 		NoteRow* row = kit.clip->getNoteRowForDrum(drum, &row_index);
-		ModelStackWithAutoParam* drum_cable = legacy_cable(*kit.song, kit.clip, drum, &row->paramManager, row_index, row,
+		ModelStackWithAutoParam* drum_cable = legacy_cable(*kit.song, kit.clip, drum, &row->params(), row_index, row,
 		                                                   PatchSource::Envelope0, params::LOCAL_LPF_FREQ, true, memory);
 		expect(drum_cable).not_().to_be_null();
 		if (drum_cable != nullptr) {

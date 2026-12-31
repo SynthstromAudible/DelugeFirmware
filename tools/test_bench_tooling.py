@@ -26,8 +26,11 @@ import stream_bench_matrix
 from testdata.device_events_fixtures import hist, rust_event, sb
 
 
-def capture(fill_mean_us: int, armed_ms: int, data_us: int) -> list[dict]:
-    """A complete capture whose steady fill mean, arm time and one log value vary."""
+def capture(
+    fill_mean_us: int, armed_ms: int, data_us: int, **armed_fields: int
+) -> list[dict]:
+    """A complete capture whose steady fill mean, arm time (and the ARMED line's other fields) and one log value
+    vary."""
     events = [
         sb("STREAM-BENCH-BEGIN", first="A.XML", second="B.XML"),
         sb("STREAM-BENCH-LOADED", song="A", ok=True),
@@ -56,7 +59,7 @@ def capture(fill_mean_us: int, armed_ms: int, data_us: int) -> list[dict]:
         ]
     events += [
         sb("STREAM-BENCH-LOADPHASE", phase="begin", steps=1, step_ms=650, span_ms=650),
-        sb("STREAM-BENCH-ARMED", ms=armed_ms),
+        sb("STREAM-BENCH-ARMED", ms=armed_ms, **armed_fields),
         rust_event(
             f"SD-PHASE cmd_us=19 data_us={data_us} drain_us=2", target="deluge_bsp::sd"
         ),
@@ -88,6 +91,20 @@ class FlattenTests(unittest.TestCase):
         # Logged before song B's LOADED event, after song A's: load 2.
         self.assertEqual(m["load2.log.SD-PHASE.data_us"], 4390)
         self.assertNotIn("load1.log.SD-PHASE.data_us", m)
+
+    def test_armed_line_fields(self) -> None:
+        events = capture(4000, 1274, 4390, arm_publish_us=96089, arm_publishes=148)
+        m = stream_bench_matrix.flatten(stream_bench.parse_capture(events))
+        self.assertEqual(m["armed_ms"], 1274)
+        self.assertEqual(m["armed.arm_publish_us"], 96089)
+        self.assertEqual(m["armed.arm_publishes"], 148)
+
+    def test_an_armed_line_without_publish_fields_gives_only_its_time(self) -> None:
+        m = stream_bench_matrix.flatten(
+            stream_bench.parse_capture(capture(4000, 4046, 4390))
+        )
+        self.assertEqual(m["armed_ms"], 4046)
+        self.assertNotIn("armed.arm_publish_us", m)
 
 
 class SummariseTests(unittest.TestCase):

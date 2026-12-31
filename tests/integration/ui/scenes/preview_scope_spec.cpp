@@ -2,28 +2,28 @@
 /// @brief A preview scope: what a browser lands while it is open is one step when it commits, and nothing when it is
 ///        cancelled, the redo history as the browser found it.
 
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/preview_scope.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/setting.h"
+#include "ports/host_ports.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
+#include "support/menu_over_root_up.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -37,8 +37,12 @@
 
 #include "support/song_fixture.h"
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.transaction;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
@@ -50,29 +54,21 @@ namespace {
 
 /// The session view as the root UI for the leg's life, no menu up.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
 	ViewUp& operator=(ViewUp&&) = delete;
 };
 
-/// @brief A UI over the view, as a browser is: it takes nothing.
-class OverUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-/// @brief The session view as the root UI with @ref OverUI up over it, for the leg's life.
+/// @brief The session view as the root UI with the guest up over it, as a browser is, for the leg's life.
 struct BrowserUp {
-	OverUI over;
 	BrowserUp() {
-		setRootUILowLevel(&sessionView);
-		(void)openUI(&over);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
 	}
-	~BrowserUp() { nullifyUIs(); }
+	~BrowserUp() { deluge::app::take_down_uis(); }
 	BrowserUp(const BrowserUp&) = delete;
 	BrowserUp& operator=(const BrowserUp&) = delete;
 	BrowserUp(BrowserUp&&) = delete;
@@ -105,7 +101,7 @@ std::size_t steps(TimeType time = BEFORE) {
 
 /// @brief The effect menu at @p path set to @p menu for the sound @p where names, through the app's sink.
 bool effect_menu(const bind::Addresses& where, std::string_view path, int32_t menu) {
-	return deluge::gui::shell_host::host_ports().writes->write(
+	return deluge::ports::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::EFFECT, .path = path}, .where = where, .menu_value = menu});
 }
 
@@ -272,12 +268,13 @@ describe preview_scope("a preview scope", ${
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
 		deluge::project::CapturedVersions captured;
 		{
-			deluge::project::VersionCapture frame{r.f.song->project};
+			deluge::project::Transaction transaction{r.f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			{
 				const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
 				(void)r.toggle_ping_pong();
 			}
-			captured = frame.take();
+			captured = transaction.take();
 		}
 		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
 		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
@@ -288,7 +285,7 @@ describe preview_scope("a preview scope", ${
 	it("opens its own steps over the view, and no other kind", _ {
 		SynthRig r;
 		BrowserUp browser;
-		expect(getCurrentUI()).to_equal(static_cast<UI*>(&browser.over));
+		expect(deluge::app::guest().is_open()).to_be_true();
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();
@@ -306,12 +303,13 @@ describe preview_scope("a preview scope", ${
 		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while the arrangement records
 		deluge::project::CapturedVersions captured;
 		{
-			deluge::project::VersionCapture frame{r.f.song->project};
+			deluge::project::Transaction transaction{r.f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			{
 				const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
 				(void)r.toggle_ping_pong();
 			}
-			captured = frame.take();
+			captured = transaction.take();
 		}
 		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
 		playbackHandler.recording = RecordingMode::OFF;

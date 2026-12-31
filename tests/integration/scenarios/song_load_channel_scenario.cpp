@@ -45,23 +45,21 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "app/hosts.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "project/song_settings.h"
 #include "runtime/app_loop.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_lister.h"
-#include "gui/ui/shell_host/song_browser_ports.h"
-#include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -70,6 +68,10 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/host_lister.h"
+#include "ports/session_root.h"
+#include "ports/song_browser_ports.h"
+#include "ports/song_browsers.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "scenarios/guest_drive.h"
@@ -86,6 +88,8 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/song_load/song_load_scene.h"
+#include "ui/shell/gesture.h"
+#include "util/notify.h"
 #include <cstdint>
 #include <cstdio>
 #include <expected>
@@ -268,7 +272,7 @@ constexpr int32_t kSettingsTicks = 1000;
 
 /// cancel_in_stage: the song and the UI in front before the load, and the staging buffers parked when BACK was pressed.
 Song* g_songBefore = nullptr;
-UI* g_uiBefore = nullptr;
+std::optional<deluge::app::Host> g_uiBefore;
 int32_t g_orphansBefore = 0;
 int32_t g_cancelTicks = 0;
 /// cancel_after_begin: whether a cancel was tried past STAGE, and how it answered.
@@ -281,7 +285,7 @@ Wait g_nextWait{g_report, "", kMaxLoadTicks};
 int32_t g_nextSteps = 0;
 uint64_t g_nextStartUs = 0;
 std::string g_nextExpected;
-deluge::gui::shell_host::HostLister g_nextFixtureLister{deluge::gui::shell_host::HostLister::Role::Walk};
+deluge::ports::HostLister g_nextFixtureLister{deluge::ports::HostLister::Role::Walk};
 deluge::storage::browse::NextSongListing g_nextFixtureListing;
 int32_t g_tierBefore = 0;
 /// How long the stall leg holds the listing's open: past the directory open's stall bound.
@@ -318,7 +322,7 @@ void runTick() {
 		// rather than arranger view because an AudioClip is about to become the current clip, and the clip
 		// views dereference getCurrentInstrumentClip() unconditionally when they draw (a SIGSEGV inside
 		// setKnobIndicatorLevels()).
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		// Give the song its sample BEFORE the save, through the same gesture the session view's own
 		// new-audio-clip does. The saved document then names the file, and loading it back has to bind it.
 		if (auto* clip = static_cast<AudioClip*>(scenario_session::new_audio_clip(0)); clip != nullptr) {
@@ -399,7 +403,7 @@ void runTick() {
 		// cancel_in_stage: the song plays while the load stages, with the byte channel holding its read.
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		g_songBefore = currentSong;
-		g_uiBefore = getCurrentUI();
+		g_uiBefore = deluge::app::ui_host().current_host();
 		g_orphansBefore = StorageManager::orphanedStagingCount();
 		// With LASTOPENED, a finished load records the song in the settings file. Start without one, so a write
 		// for a load that never happened shows up as the file appearing.
@@ -434,7 +438,8 @@ void runTick() {
 		SongLoadChannelProbe::pressLoadBack();
 		const bool dropped = !songLoader.loadInFlight();
 		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
-		const bool browserStayed = getCurrentUI() == g_uiBefore && currentUIMode == UI_MODE_NONE;
+		const bool browserStayed =
+		    deluge::app::ui_host().current_host() == g_uiBefore && deluge::ports::view::none_held();
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool animation = deluge::base::notify::working_up();
@@ -461,7 +466,7 @@ void runTick() {
 		}
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
-		const bool browserStayed = getCurrentUI() == g_uiBefore;
+		const bool browserStayed = deluge::app::ui_host().current_host() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
 		const deluge::storage::CancelResult idle = songLoader.cancelLoad();
 		printf("SL-CANCEL songKept=%d playing=%d browserStayed=%d inFlight=%d parked=%d idleCancel=%d\n",
@@ -699,7 +704,7 @@ void runTick() {
 	case Stage::NextCancel: {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
-		const uint8_t modeBefore = currentUIMode;
+		const deluge::ui::shell::Gestures modeBefore = deluge::ports::view::gestures();
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
 		const deluge::storage::CancelResult result = songLoader.cancelLoad();
@@ -708,7 +713,7 @@ void runTick() {
 		printf("SL-NEXT-CANCEL listing=%d result=%d dropped=%d animation=%d\n", listing ? 1 : 0,
 		       static_cast<int>(result), dropped ? 1 : 0, animation ? 1 : 0);
 		if (!listing || result != deluge::storage::CancelResult::Cancelled || !dropped || animation
-		    || currentUIMode != modeBefore) {
+		    || deluge::ports::view::gestures() != modeBefore) {
 			g_report.fail("NEXT-CANCEL a cancel while NEXT_SONG listed did not drop it with nothing shown");
 		}
 		deluge_file_directory_set_latency_ms(0);
@@ -720,7 +725,7 @@ void runTick() {
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
 		// The browser's Select, through the port the song load scene calls.
-		const auto took = deluge::gui::shell_host::song_load().begin(kSavePath);
+		const auto took = deluge::ports::song_load().begin(kSavePath);
 		const bool onSelected = songLoader.loadInFlight() && !songLoader.listingNextSong()
 		                        && SongLoadChannelProbe::stagingPath() == kSavePathString;
 		printf("SL-NEXT-SELECT listing=%d took=%d onSelected=%d\n", listing ? 1 : 0, took.has_value() ? 1 : 0,
@@ -809,7 +814,7 @@ void runTick() {
 		if (!songLoader.listingNextSong()) {
 			g_report.fail("NEXT-ANIMATION NEXT_SONG did not start listing");
 		}
-		display->displayLoadingAnimationText("Working");
+		deluge::base::notify::notice_working("Working");
 		playbackHandler.endPlayback();
 		g_nextWait = Wait{g_report, "NEXT_SONG's listing ending under another animation", kMaxLoadTicks};
 		g_stage = Stage::NextOtherAnimationWait;
@@ -825,7 +830,7 @@ void runTick() {
 		if (!kept || songLoader.loadInFlight()) {
 			g_report.fail("NEXT-ANIMATION a listing that ended with nothing took down another feature's animation");
 		}
-		display->removeWorkingAnimation();
+		deluge::base::notify::notice_clear_working();
 		deluge_file_directory_set_latency_ms(0);
 		g_stage = Stage::NextRename;
 		break;
@@ -909,7 +914,8 @@ void runTick() {
 		}
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
-		changeRootUI(&sessionView); // the clip views draw the current audio clip as an instrument clip
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // the clip views draw the current audio clip
+		                                                                   // as an instrument clip
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
 		deluge::harness::guestTick();
 		g_errorNotices = 0;
@@ -920,7 +926,7 @@ void runTick() {
 				    ++g_errorNotices;
 			    }
 		    });
-		g_yieldsBefore = deluge::gui::shell_host::HostLister::yields();
+		g_yieldsBefore = deluge::ports::HostLister::yields();
 		currentSong->loadNextSong();
 		g_nextWait = Wait{g_report, "the song browser's listing beside NEXT_SONG's", kMaxLoadTicks};
 		g_stage = Stage::NextYieldBrowserWait;
@@ -933,7 +939,7 @@ void runTick() {
 			break;
 		}
 		const bool browserUp = deluge::harness::guestTop(deluge::ui::scenes::song_load::kSongLoadSceneKind);
-		const int32_t yields = deluge::gui::shell_host::HostLister::yields() - g_yieldsBefore;
+		const int32_t yields = deluge::ports::HostLister::yields() - g_yieldsBefore;
 		printf("SL-NEXT-YIELD-BROWSER browserUp=%d errors=%d yields=%d\n", browserUp ? 1 : 0, g_errorNotices, yields);
 		if (listed == WaitState::Expired || !browserUp || g_errorNotices != 0 || yields < 1) {
 			g_report.fail("NEXT-YIELD the song browser's listing did not land unharmed while NEXT_SONG waited on it");

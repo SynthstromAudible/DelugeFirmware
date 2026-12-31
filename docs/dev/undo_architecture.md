@@ -36,6 +36,32 @@ channel, and the interaction tier records it by id where no gesture holds a step
 **With notes as records (plan B), the history is a log of model-record transactions grouped by owner.** The channel's
 events become writes to the note records, and an undo applies a transaction's inverse writes.
 
+**The engine follows records through the song's change feed (P5-5 F2).** A transaction's record changes reach the
+engine as one `project::Change` (`change_feed.cppm`): the versions before and after of each store it wrote, and its
+`Cause`. The song's `ChangeFeed` (`SongLive::feed`) delivers a change to one follower per store, in store order, and
+skips a store the change did not write.
+- **Who delivers.**
+  - A committed write: `record_pairs()` and `follow_held_lanes()` as a step takes the transaction's pairs (every
+    `commands::History` commit and visit reaches one), and
+    `fold_into_newest` where it opens no step (a preview, or a history with no newest step), each with
+    `Cause::Write`.
+  - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
+- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to
+  what a restore put back. Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy
+  itself, at the write. Each lane moves its own forward follow-ups onto the feed as it converts its writes (the
+  forward-mirror census), and `Cause` goes with the last one: then every change is followed the same way.
+- **Writes the feed does not see yet.** An apply with no step (no transaction), a commit no step takes that breaks the
+  history (`commands::NoStep::BreakHistory`), a recording's instance copy with no RECORD step, a structure write with
+  no structure step, and a take's made or dropped rows (erased from the pairs before delivery). A lane moving a follow-up onto the feed adds the delivery there first.
+- **Two hooks stay immediate.** `drum_structure.by_id.on_written` (a drum write, restore or erase projects the drum)
+  and `on_rows_changed` (the row publication's marking) fire on every write, loads and unrecorded writes included.
+  The feed would delay them to the transaction's end and miss writes made in none. They retire when every drum write
+  and row write is transactional.
+- **What a step keeps alive.** A step's versions retain what they name in the song's `StoreRetains`
+  (`SongLive::retains`, `retains.cppm`): each drum a version names and each output of a track made or erased
+  (`project::StepRetain`, held by `RecordPairs`). A drum or an output stays while any retain is on it; the last
+  release calls the store's follower (`DrumHibernation`, `OutputPool`), which lets it go.
+
 ## Where it stands
 
 - **Done:**
@@ -65,8 +91,8 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Records of shared parts.** An output's record and a topology track are made of parts (`Part`, `PartArray`,
       `parts()`): a write copies the record and the part it changes, sharing the rest with the version a step holds.
     - **A step holds the versions either side.** An edit that says so (`ReversibleEdit::versioned()`) runs inside a
-      capture frame (`VersionCapture`), which notes each owner record (an output, an owner's baselines, a track) the
-      first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
+      transaction (`project::Transaction`), which notes each owner record (an output, an owner's baselines, a track)
+      the first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
       version before and after (`RecordPairs`), folded into the step's newest pairs. A recording's take and the
       render's instance commit synthesize their track pairs at the commit. Folding keeps the oldest before and the
       newest after, so a write no step recorded that lands between two folded edits of one step goes back with the
@@ -78,26 +104,37 @@ events become writes to the note records, and an undo applies a transaction's in
       puts the other back. Where a write no step holds has changed it since, undo merges part by part (`restore3`):
       the parts the step changed go back, the others keep what was written since. Undo is refused only where a part
       the step changed has itself changed since. A step's inverse sits beside its pairs for what no record holds: a
-      Track Link turn's lanes and cables (`BaselineLanes`), a recording's clip lists.
+      recording's clip lists.
     - **Projection.** After a restore the engine re-reads its copies of the record (`Output::projectRecord`, a
       sound's slot, an effects binding, the baselines' follow), and a track's restored kit rows reach the kit through
       the reconciler. A removed row's drum stays hibernated while a step that changed its track's kit names its row
       in a version (`DrumHibernation::hold`), and goes with the last; a step that left the kit as it was cannot bring
       a row back, and holds none.
-    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline.
+    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline, its lanes
+      and its cables.
   - one capture over every record store, and setting writes undo by it (P5-5 step 2a):
     - **Stores by traits.** Each store the capture notes is a traits struct (`capture_store`: its key, its record, how
       to note, read and restore it), listed once in `CapturedStores`: an output's record, an owner's baselines, a
       topology track, a kit row's drum (with its instrument slot, in parts as an output's), the master effects chain
-      and the mapping table. `CapturedVersions`, `VersionCapture`, `RecordStates` and `RecordPairs` walk the list, so
+      and the mapping table. `CapturedVersions`, `Transaction`, `RecordStates` and `RecordPairs` walk the list, so
       a store joins by one traits struct and one entry. The engine's follow of a restored record is a second traits
       struct on the `src/deluge` side (`Follow<S>`): a drum re-projects its sound and slot (rebuilding its ranges only
       when they changed, with its samples loaded), the master chain its effects, the mapping table its non-knob
       targets.
+    - **A step's pairs come from its transaction (P5-5 F1).** A `project::Transaction` over one model notes the
+      version each record held before the transaction's first write of it; its pairs are what the step folds in. A
+      writer reaches it through the `project::Recorder` it is passed (`recorder.h`): every write of a captured record
+      takes the recorder or its store's sink (`Recorder::sink<S>(model)`), and `kUnrecorded` is the explicit word for a write no
+      transaction notes (a load, a fresh seed, the project specs' tables). Nothing on the render tier notes a
+      write: the render has no transaction, so it cannot record. The interaction tier's writers that have no transaction to
+      hand (the engine's projection writers, deep in `src/deluge`) take `edits::recorder()` and `edits::sink<S>(model)`
+      (`model/edits/write_recorder.h`), which read the slot an apply opens (`edits::RecordInto`, `RecordNothing`,
+      the shields, `model/edits/recording.h`): one per tier, empty on the render. The slot is the way to a
+      transaction for code not yet passed one, and goes as those writers take it as an argument.
     - **Records by address.** An effects binding finds its chain's record at each read (`EffectsBinding::Source`), so
       no engine object holds a pointer into a record a restore replaces.
     - **Recorded where an Edit is applied.** `edits::apply(ctx, edit, StepOpening)` opens or joins the step, runs any
-      plain forward `Edit` in a capture frame under `LaneWrite::Edit`, and records the frame's pairs: whether an edit
+      plain forward `Edit` in a transaction under `LaneWrite::Edit`, and records the transaction's pairs: whether an edit
       is undoable is the caller's choice of opening, and no Edit class changes for it. A plain `Edit`'s step opens
       after it is applied, and only when it changed a record a step holds: a write that changed nothing, or only what
       no step holds yet (a song, clip or note row setting), opens none and keeps what there is to redo. A run
@@ -164,6 +201,27 @@ events become writes to the note records, and an undo applies a transaction's in
       stands newer; otherwise they make a newer lane record, so they go back before that inverse does. A take's extend is
       a frame's pair like any other, so the step reverts in plain pass order. A later edit's
       lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
+  - lane and param-set edits undo by their pairs alone (P5-5 L3-a):
+    - **Plain Edits.** A clip value turn (`SetClipValue`), a Track Link turn (`SetBaseline`) and a set's Reset Param
+      Values (`ResetParamValues`) keep no way back of their own. Each notes what it writes: a route a turn makes or
+      takes out notes the depth lanes of the set's cables as they stand, past the managers' shield; a route's clear
+      notes each lane of the route's baseline; a reset notes every lane of its set, the song's own included (whose
+      tempo goes back with the step's settings record). The step's lane pairs and the managers' pairs give them back.
+    - **Refused where a set would hold too many routes.** An undo or redo that would leave a set past a voice's routes
+      refuses whole with "too many patch cables" (`Follow<S>::fits`: the baselines' over the routes the step leaves,
+      a manager's over the cables it takes back; `RecordPairs::refusal` reports the store's error). A set may go back
+      to as full as it is now, and a set going back to the very list its pair holds always fits.
+    - **A preset save past the int32 rails.** A save moves each step's baseline versions with the owner's
+      (`RecordPairs::keep_baselines`, saturating); what a baseline cannot hold, the step's lanes of it take
+      (`edits::hold_baseline_overflow`: a lane the step holds has its before's offset moved by the rest, one it does not
+      is held as a pair from the lane so moved to the lane as it stands). A write since to such a lane refuses that
+      undo.
+    - **The expression set's presence is its manager's record.** An expression set made for a write
+      (`edits::make_expression_set`) is written into its manager record's part (`engine_params[Expression]`) in the
+      structure step, so the step's manager pair holds it; the managers' follower makes or drops the engine set as the
+      part comes or goes (`bridge::follow_expression_set`). A set MPE input made, never bound to its record, is left.
+    - **A write no step holds.** A control's clip value written with no step (`edits::apply_unheld`) runs in a
+      transaction under `LaneWrite::Runtime` whose pairs are dropped: the history stays.
   - a lane's presence, a cable and a CC are versions (P5-5 step 3d):
     - **Presence is part of the record.** A lane its owner does not hold reads as no version
       (`ParamLaneRecords::live`), and a lane with no nodes at offset 0 is judged the same as an absent one
@@ -208,6 +266,30 @@ events become writes to the note records, and an undo applies a transaction's in
       swaps a version in whole, and the render hears it with the next batch. An operation's topology snapshot and
       track table ride in the same batch (P5-5 plan B-iii-b-ii-b-i): a restore that adds or removes a track is heard
       whole, with its rows, from the block that takes the batch.
+    - **Published settings (P5-5 plan W5).** The render reads the song's settings only as the pass's batch published
+      them (`model/song/settings_publication.h`: the record's version, the input tick scale, the sync clip, the reverb
+      sidechain's sync type), so a settings write, its undo and its redo swap the record's version with the render
+      running (`ModelEdit::Settings`); the render hears it from the block that takes the batch. A render read of
+      `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
+    - **Row lists (P5-5 plan B-iii-b-ii-b-ii).** The render plays a melodic clip's rows through its row players, from
+      the published records alone, so an Edit or a restore that adds, drops or reorders a melodic clip's rows runs with
+      the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with the next batch. A kit's row
+      list, a take's and its source's, a linearly recording clip's and an arrangement-only clip's still hold it off
+      (`ModelEdit::RowList`), as does any row-list edit while the song records; a row deletion holds it only for the
+      stop of the row's player (`InstrumentClip::deleteNoteRow`). `docs/dev/song_topology.md`, "Row players".
+    - **What a track plays, from its records (P5-5 plan W6a-i).** Every value the render plays from a MIDI, CV or
+      audio track and from a kit row (`model/topology/track_plays.h`: `OutputPlays`, `DrumPlays`) is built from the
+      records alone (`plays_from_records`): a MIDI track's channel and MPE settings, a CV track's modes
+      (`project::cv_play_modes`, the one rule the engine plays too), an audio track's input, mode and source, and a
+      kit row's channel, note and arp settings (`ArpSettings`, apart from what the arp generates). Every kit row's
+      record holds its arp: a decoded row's from its element (a new row's where it holds none), a row joining the song
+      seeded from the arp its type constructs (`Song::adoptDrum`). An audio track monitors its source while it records
+      it in a sampler or looper mode; the records say a source is monitored while any track does. A host audit
+      (`audit_plays`) checks the records against the engine after every scene and at the end of every otherwise
+      passing golden_vt_render run, the corpus runners' included (`PLAYS-RECORD-AUDIT <scenario>`): a value they would
+      play otherwise, or a listed track or row with no record, fails it. Two sampler or looper tracks on one source,
+      the claiming one letting go, differ (the engine's claim is the last claimant's): accepted until W6a-ii. The render still reads the engine; W6a-ii
+      moves it onto the records.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
@@ -251,9 +333,30 @@ events become writes to the note records, and an undo applies a transaction's in
   - The logger's rules for the newest step hold for a step found by owner: it ends the redo history, takes the view as
     its after-state only when newest, and the budget spares every open pass step. An aborted take's start-only step is
     dropped wherever later passes' steps put it.
-- **Gesture runs are still "the newest step holding my run"** (`join_same_scope_only`). They move onto `step_for` with
-  an owner of their own next.
-- **Legacy records left:**
-  - the tempo record;
-  - the audio sample record (by id);
-  - the clip begin/overdub records (by id).
+- **Gesture runs are `commands::Run` handles**, converted site by site (lane R). A run's commits join its step while
+  that step is the newest, takes more and the UI's joinable veto allows it; dropping the handle ends the run. A held
+  track's moves are the first; the others are still "the newest step holding my run" (`join_same_scope_only`) until
+  their sites convert.
+- **Every legacy record is converted.** The tempo, the audio sample and the clip begin/overdub records are records'
+  versions; `ConsequenceEdit` is the only consequence left.
+
+## The history's API
+
+`src/commands` (`deluge::commands`, `src/commands/README.md`) is the history's API: `History` commits a write's
+`project::Transaction` as a step, or into a `Run`'s step, and undoes, redoes, reads the heads (`next_undo`,
+`next_redo`), holds a `Visit` and clears. It holds no step kind and no gate.
+
+- **The step store is a seam.** `History` runs over `commands::Steps`. Until the history keeps its own steps, the app's
+  store is `model::LoggerSteps` (`src/deluge/model/action/logger_steps.h`) over the action logger, and
+  `model::history()` is the app's history. A commit opens its step after the write; with no room, `NoStep` says whether
+  the newest step takes the pairs, the pairs are put back, or the history breaks.
+- **A step's kind is the frontend's, keyed by its `StepId`.** The caller says what a step is when it commits it
+  (`model::StepLabel`: its type, and whether a menu made it). Once committed, the label is recorded against the
+  returned id (`model::label_step`; the step's `Action::type` until the step views keep it).
+- **The gates are the caller's.** `edits::apply(ctx, edit, StepLabel, run, no_step)` (`model/edits/commit.h`) lands
+  the render's queued mapping writes first (a versioned edit's too, which `StepOpening` did not), then asks
+  `ActionLogger::may_open_step` with the label before the write. The step holds every record the edit replaced, the
+  param managers' included, as a `StepOpening` step does; a step the write only folds into keeps its own label. When it refuses, `NoStep::Refuse` writes nothing; a
+  plain Edit otherwise folds into the newest step; a versioned edit applies unrecorded, and under `BreakHistory` the
+  history breaks. The UI's step gates (`send_step_gates`) read the heads by id and find each one's view in the
+  frontend's own record.

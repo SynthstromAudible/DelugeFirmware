@@ -22,24 +22,22 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/channel/take_repeats.h"
-#include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
-#include "model/drum/drum_name.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_capture.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -69,18 +67,18 @@
 #include "modulation/arpeggiator.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
-#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
-#include "modulation/params/arp_param_set.h"
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
@@ -93,18 +91,13 @@
 #include "project/iterance.h"
 #include "project/keyboard_state.h"
 #include "project/lane_write_scope.h"
-#include "project/main_keys.h"
 #include "project/note.h"
-#include "project/note_probability.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 #include "project/param_node.h"
-#include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
-#include "storage/value_tree_deserializer.h"
 #include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -115,13 +108,13 @@
 import std.compat;
 import deluge.base.text.number_format;
 import deluge.base.text.ascii;
-#include <strings.h>
 
 #include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
 #include "model/model_log.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
+#include "project/capture_stores.h"
 
 import deluge.midi.protocol;
 import deluge.music.key_change;
@@ -147,11 +140,13 @@ namespace {
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
 ///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
 ///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
-void note_early_note(const InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
+void note_early_note(InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
-		row.ignoreNoteOnsBefore_ = 1;
+		if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
+			player->set_ignore_note_ons_before(1);
+		}
 	}
 	Note early;
 	early.pos = 0;
@@ -242,7 +237,7 @@ InstrumentClip::~InstrumentClip() {
 		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
 			const deluge::project::DefaultWriteScope record_scope{
 			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
-			clipModes_->remove(id());
+			clipModes_->remove(id(), deluge::edits::sink<deluge::project::ClipModeRecords>(currentSong->project));
 		}
 	}
 }
@@ -254,7 +249,7 @@ bool InstrumentClip::in_scale_mode() const {
 
 void InstrumentClip::set_in_scale_mode(bool on) {
 	if (in_scale_mode() != on || clipModes_->find(id()) == nullptr) {
-		clipModes_->write(id())->in_scale_mode = on;
+		clipModes_->write(id(), deluge::edits::sink<deluge::project::ClipModeRecords>(*model_))->in_scale_mode = on;
 	}
 }
 
@@ -394,10 +389,14 @@ deleteClipAndGetOut:
 		for (int32_t i = 0; i < std::ssize(newClip->noteRows); i++) {
 			NoteRow& noteRow = newClip->noteRows[i];
 			if (noteRow.drum != nullptr && noteRow.drum->type == DrumType::SOUND) {
-				noteRow.paramManager.bindMainParamSetDomStores();
+				noteRow.params().bindMainParamSetDomStores();
 			}
 		}
 	}
+
+	// A clone's rows start where its source's stand, as a row's copy did when it held its play state
+	(void)newClip->player_.reserve_rows(static_cast<int32_t>(std::ssize(newClip->noteRows)));
+	newClip->player_.copy_rows_from(player_);
 
 	modelStack->setTimelineCounter(newClip);
 	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
@@ -599,7 +598,7 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
                             bool useActualPosForParamManagers) {
 	Clip::setPos(modelStack, newPos, useActualPosForParamManagers); // This will also call our own virtual expectEvent()
 
-	noteRowsNumTicksBehindClip = 0;
+	player_.rows_ticks_behind() = 0;
 
 	Clip::setPosForParamManagers(
 	    modelStack,
@@ -608,50 +607,25 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 
 	uint32_t posForParamManagers = useActualPosForParamManagers ? getLivePos() : lastProcessedPos;
 
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+	// A list the render does not walk: its rows' sets seek through the instrument's row blocks, once the rows stand
+	// at their new positions
+	const bool published = deluge::memory::onRenderTier() && !noteRows.render_walks();
+	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 
 		// This function is "supposed" to call setPosForParamManagers() on this InstrumentClip, but instead, we'll do
 		// our own thing here, so we only have to iterate through NoteRows once.
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(posForParamManagers, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(posForParamManagers, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
-
-		// And now, some setting up for NoteRows with independent play-positions.
-		if (thisNoteRow->hasIndependentPlayPos()) {
-
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-			int32_t effectiveLoopLength = modelStackWithNoteRow->getLoopLength();
-
-			// The below basically mirrors the code / logic in Clip::setPos()
-			thisNoteRow->repeatCountIfIndependent = (uint32_t)newPos / (uint32_t)effectiveLoopLength;
-
-			SequenceDirection effectiveSequenceDirectionMode =
-			    thisNoteRow->getEffectiveSequenceDirectionMode(modelStackWithNoteRow);
-
-			// Syncing pingponging with repeatCount is particularly important for when resuming after
-			// recording a clone of this Clip from session to arranger.
-			thisNoteRow->currentlyPlayingReversedIfIndependent =
-			    (effectiveSequenceDirectionMode == SequenceDirection::REVERSE
-			     || (effectiveSequenceDirectionMode == SequenceDirection::PINGPONG
-			         && (thisNoteRow->repeatCountIfIndependent & 1)));
-
-			thisNoteRow->lastProcessedPosIfIndependent =
-			    newPos - thisNoteRow->repeatCountIfIndependent * effectiveLoopLength;
-			if (thisNoteRow->currentlyPlayingReversedIfIndependent) {
-				if (thisNoteRow->lastProcessedPosIfIndependent) {
-					thisNoteRow->lastProcessedPosIfIndependent =
-					    effectiveLoopLength - thisNoteRow->lastProcessedPosIfIndependent;
-				}
-				else {
-					thisNoteRow->repeatCountIfIndependent--;
-				}
-			}
-		}
+	}
+	player_.seek_rows(
+	    newPos); // the rows with their own play-positions, after their param managers read where they were
+	if (published) {
+		static_cast<void>(seek_published_row_sets());
 	}
 }
 
@@ -720,13 +694,14 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 void InstrumentClip::setPosForParamManagers(ModelStackWithTimelineCounter* modelStack, bool useActualPos) {
 
 	uint32_t pos = useActualPos ? getLivePos() : lastProcessedPos;
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+	const bool published = seek_published_row_sets();
+	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(pos, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(pos, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 
@@ -744,13 +719,14 @@ void InstrumentClip::reGetParameterAutomation(ModelStackWithTimelineCounter* mod
 	Clip::reGetParameterAutomation(modelStack);
 
 	uint32_t actualPos = getLivePos();
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
+	const bool published = seek_published_row_sets();
+	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(actualPos, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(actualPos, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 }
@@ -771,24 +747,18 @@ Error InstrumentClip::transferVoicesToOriginalClipFromThisClone(ModelStackWithTi
 			ModelStackWithNoteRow* modelStackWithNoteRowClone = modelStackClone->addNoteRow(i, clonedNoteRow);
 			ModelStackWithNoteRow* modelStackWithNoteRowOriginal = modelStackOriginal->addNoteRow(i, originalNoteRow);
 
-			clonedNoteRow->resumeOriginalNoteRowFromThisClone(modelStackWithNoteRowOriginal,
-			                                                  modelStackWithNoteRowClone);
+			player_.resume_row_from_clone(*modelStackWithNoteRowOriginal, originalNoteRow, *modelStackWithNoteRowClone,
+			                              *clonedNoteRow);
 		}
 	}
 
 	else {
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* clonedNoteRow = &noteRows[i];
-			NoteRow* originalNoteRow = originalClip->getNoteRowForYNote(
-			    clonedNoteRow->y()); // Might come back NULL cos it doesn't exist - that's ok
-
 			ModelStackWithNoteRow* modelStackWithNoteRowClone =
 			    modelStackClone->addNoteRow(clonedNoteRow->y(), clonedNoteRow);
-			ModelStackWithNoteRow* modelStackWithNoteRowOriginal =
-			    modelStackOriginal->addNoteRow(clonedNoteRow->y(), originalNoteRow); // May end up with NULL noteRow
-
-			clonedNoteRow->resumeOriginalNoteRowFromThisClone(modelStackWithNoteRowOriginal,
-			                                                  modelStackWithNoteRowClone);
+			// The original's row at the clone row's pitch, as the render plays it
+			player_.resume_row_from_clone_at_y(*modelStackOriginal, *modelStackWithNoteRowClone, *clonedNoteRow);
 		}
 	}
 
@@ -916,9 +886,9 @@ void InstrumentClip::forEachRepeatedManager(
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
 		                   [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
 		                       NoteRow* otherNoteRow = otherRow->getNoteRow();
-		                       if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
-		                           && otherNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-			                       visit(row.paramManager, otherNoteRow->paramManager,
+		                       if (row.params().containsAnyParamCollectionsIncludingExpression()
+		                           && otherNoteRow->params().containsAnyParamCollectionsIncludingExpression()) {
+			                       visit(row.params(), otherNoteRow->params(),
 								         NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
 		                       }
 		                       return Error::NONE;
@@ -965,245 +935,13 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 		return; // Is this in case it's created a new Clip or something?
 	}
 
-	// We already incremented / decremented noteRowsNumTicksBehindClip and ticksTilNextNoteRowEvent, in the call to
-	// incrementPos().
-
-	if (ticksTilNextNoteRowEvent <= 0) {
-
-		// Ok, time to do some ticks
-
-		// We need to at least come back when the Clip wraps
-		if (lastProcessedPos && currentlyPlayingReversed) {
-			ticksTilNextNoteRowEvent = lastProcessedPos;
-		}
-		else {
-			ticksTilNextNoteRowEvent = loopLength() - lastProcessedPos;
-		}
-
-		// see if it's starting or ending - might be needed for iterance
-		bool ending = not currentPlaybackMode->willClipContinuePlayingAtEnd(modelStack);
-		static PendingNoteOnList pendingNoteOnList; // Making this static, which it really should have always been,
-		                                            // actually didn't help max stack usage at all somehow...
-		pendingNoteOnList.count = 0;
-
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-
-			int32_t noteRowTicksTilNextEvent =
-			    thisNoteRow->processCurrentPos(modelStackWithNoteRow, noteRowsNumTicksBehindClip, &pendingNoteOnList);
-			if (noteRowTicksTilNextEvent < ticksTilNextNoteRowEvent) {
-				ticksTilNextNoteRowEvent = noteRowTicksTilNextEvent;
-			}
-		}
-
-		noteRowsNumTicksBehindClip = 0;
-
-		// Count up how many of each probability there are
-		uint8_t probabilityCount[deluge::project::kProbabilityValueCount];
-		memset(probabilityCount, 0, sizeof(probabilityCount));
-
-		// Check whether special case where all probability adds up to 100%
-		int32_t probabilitySum = 0;
-
-		bool doingSumTo100 = false;
-		int32_t winningI;
-
-		for (int32_t i = 0; i < pendingNoteOnList.count; i++) {
-
-			// If we found a 100%, we know we're not doing sum-to-100
-			if (pendingNoteOnList.pendingNoteOns[i].probability == deluge::project::kProbabilityValueCount) {
-				goto skipDoingSumTo100;
-			}
-
-			// If any follow-previous-probability, skip this statistics-grabbing
-			if (pendingNoteOnList.pendingNoteOns[i].probability & 128) {
-				continue;
-			}
-
-			// Add to probability total sum - only if we hadn't already found a pending note-on with this probability
-			// value
-			// if (probabilityCount[pendingNoteOnList.pendingNoteOns[i].probability - 1] == 0)
-			probabilitySum += pendingNoteOnList.pendingNoteOns[i].probability;
-
-			probabilityCount[pendingNoteOnList.pendingNoteOns[i].probability - 1]++;
-		}
-
-		doingSumTo100 = (probabilitySum == deluge::project::kProbabilityValueCount);
-
-		if (doingSumTo100) {
-			int32_t probabilityValueForSummers =
-			    ((uint32_t)getRandom255() * deluge::project::kProbabilityValueCount) >> 8;
-
-			int32_t probabilitySumSecondPass = 0;
-
-			bool foundWinner = false;
-
-			for (int32_t i = 0; i < pendingNoteOnList.count; i++) {
-
-				// If any follow-previous-probability, skip this statistics-grabbing
-				if (pendingNoteOnList.pendingNoteOns[i].probability & 128) {
-					continue;
-				}
-
-				int32_t probability = pendingNoteOnList.pendingNoteOns[i].probability;
-
-				probabilitySumSecondPass += probability;
-
-				lastProbabiltyPos[probability] = lastProcessedPos;
-
-				if (!foundWinner && probabilitySumSecondPass > probabilityValueForSummers) {
-					winningI = i;
-					lastProbabilities[probability] = true;
-
-					foundWinner = true;
-				}
-
-				else {
-					// Mark down this "loser"
-					lastProbabilities[probability] = false;
-				}
-			}
-		}
-
-skipDoingSumTo100:
-
-		// Go through each pending note-on
-		for (int32_t i = 0; i < pendingNoteOnList.count; i++) {
-
-			bool conditionPassed;
-
-			// If it's a 100%, which usually will be the case...
-			if (pendingNoteOnList.pendingNoteOns[i].probability == deluge::project::kProbabilityValueCount) {
-				conditionPassed = true;
-			}
-
-			// Otherwise...
-			else [[unlikely]] {
-				int32_t probability = pendingNoteOnList.pendingNoteOns[i].probability & 127;
-
-				// If based on a previous probability...
-				if (pendingNoteOnList.pendingNoteOns[i].probability & 128) {
-
-					// Check that that previous probability value is still valid. It normally should be, unless the
-					// user has changed the probability of that "previous" note
-					if (lastProbabiltyPos[probability] == -1 || lastProbabiltyPos[probability] == lastProcessedPos) {
-						goto doNewProbability;
-					}
-
-					conditionPassed = lastProbabilities[probability];
-				}
-
-				// Or if not based on a previous probability...
-				else {
-
-					// If we're summing to 100...
-					if (doingSumTo100) {
-						conditionPassed = (i == winningI);
-					}
-
-					// Or if not summing to 100...
-					else {
-doNewProbability:
-						// If the outcome of this probability has already been decided (by another note with same
-						// probability)
-						if (probabilityCount[probability - 1] >= 254) {
-							conditionPassed = probabilityCount[probability - 1] == 255;
-						}
-
-						// Otherwise, decide it now
-						else {
-							int32_t probabilityValue =
-							    ((uint32_t)getRandom255() * deluge::project::kProbabilityValueCount) >> 8;
-							conditionPassed = (probabilityValue < probability);
-
-							lastProbabilities[deluge::project::kProbabilityValueCount - probability] = !conditionPassed;
-							lastProbabiltyPos[deluge::project::kProbabilityValueCount - probability] = lastProcessedPos;
-
-							lastProbabilities[probability] = conditionPassed;
-							lastProbabiltyPos[probability] = lastProcessedPos;
-
-							// Store the outcome, for any neighbouring notes
-							probabilityCount[probability - 1] = conditionPassed ? 255 : 254;
-						}
-					}
-				}
-			}
-
-			// if probably setting has resulted in a note on
-			if (conditionPassed) [[likely]] {
-				// now we check if we should skip note based on iteration condition
-				Iterance iterance = pendingNoteOnList.pendingNoteOns[i].iterance;
-
-				// If it's an iteration dependence...
-				if (iterance != deluge::project::kIteranceOff) [[unlikely]] {
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(
-					    pendingNoteOnList.pendingNoteOns[i].noteRowId, pendingNoteOnList.pendingNoteOns[i].noteRow);
-
-					conditionPassed =
-					    iterance.passes(static_cast<uint32_t>(modelStackWithNoteRow->getRepeatCount()), ending);
-				}
-
-				// lastly, if after checking iteration we still have a note on
-				// we'll check if that note should be sounded based on fill state
-				if (conditionPassed) {
-					// check if it's a FILL note and SYNC_SCALING is *not* pressed
-					if (pendingNoteOnList.pendingNoteOns[i].fill == std::to_underlying(deluge::project::FillMode::FILL)
-					    && !currentSong->isFillModeActive()) {
-						conditionPassed = false;
-					}
-					// check if it's a NOT FILL note and SYNC_SCALING is pressed
-					else if (pendingNoteOnList.pendingNoteOns[i].fill
-					             == std::to_underlying(deluge::project::FillMode::NOT_FILL)
-					         && currentSong->isFillModeActive()) {
-						conditionPassed = false;
-					}
-				}
-
-				// probability, iterance and fill conditions have passed
-				if (conditionPassed) {
-					sendPendingNoteOn(modelStack, &pendingNoteOnList.pendingNoteOns[i]);
-				}
-				else {
-					pendingNoteOnList.pendingNoteOns[i].noteRow->sequenced = false;
-				}
-			}
-			else {
-				pendingNoteOnList.pendingNoteOns[i].noteRow->sequenced = false;
-			}
-		}
+	// We already incremented / decremented the rows' ticks behind and their next event, in the call to incrementPos().
+	if (player_.ticks_til_next_row_event() <= 0) {
+		player_.play_rows(*modelStack); // Ok, time to do some ticks
 	}
 
-	if (ticksTilNextNoteRowEvent < playbackHandler.swungTicksTilNextEvent) {
-		playbackHandler.swungTicksTilNextEvent = ticksTilNextNoteRowEvent;
-	}
-}
-
-void InstrumentClip::sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack, PendingNoteOn* pendingNoteOn) {
-
-	ModelStackWithNoteRow* modelStackWithNoteRow =
-	    modelStack->addNoteRow(pendingNoteOn->noteRowId, pendingNoteOn->noteRow);
-
-	int16_t mpeValues[kNumExpressionDimensions];
-	pendingNoteOn->noteRow->getMPEValues(modelStackWithNoteRow, mpeValues);
-
-	if (output->type == OutputType::KIT) {
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStackWithNoteRow->addOtherTwoThings(
-		    deluge::model::owner_of(*pendingNoteOn->noteRow->drum), &pendingNoteOn->noteRow->paramManager);
-
-		pendingNoteOn->noteRow->drum->kit->noteOnPreKitArp(modelStackWithThreeMainThings, pendingNoteOn->noteRow->drum,
-		                                                   pendingNoteOn->velocity, mpeValues, MIDI_CHANNEL_NONE,
-		                                                   pendingNoteOn->sampleSyncLength, pendingNoteOn->ticksLate);
-	}
-	else {
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStackWithNoteRow->addOtherTwoThings(deluge::model::owner_of(*output), &paramManager);
-		((MelodicInstrument*)output)
-		    ->sendNote(modelStackWithThreeMainThings, true, pendingNoteOn->noteRow->getNoteCode(), mpeValues,
-			           MIDI_CHANNEL_NONE, pendingNoteOn->velocity, pendingNoteOn->sampleSyncLength,
-			           pendingNoteOn->ticksLate);
+	if (player_.ticks_til_next_row_event() < playbackHandler.swungTicksTilNextEvent) {
+		playbackHandler.swungTicksTilNextEvent = player_.ticks_til_next_row_event();
 	}
 }
 
@@ -1340,7 +1078,7 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrumName(ModelStackWithTimel
 
 	for (i = 0; i < std::ssize(noteRows); i++) {
 		thisNoteRow = &noteRows[i];
-		if (thisNoteRow->drum && thisNoteRow->paramManager.containsAnyMainParamCollections()
+		if (thisNoteRow->drum && thisNoteRow->params().containsAnyMainParamCollections()
 		    && thisNoteRow->drum->type == DrumType::SOUND) {
 			SoundDrum* thisDrum = (SoundDrum*)thisNoteRow->drum;
 
@@ -1375,14 +1113,7 @@ ModelStackWithNoteRow* InstrumentClip::getOrCreateNoteRowForYNote(int32_t yNote,
 // I think you need to check (playbackHandler.isEitherClockActive() && song->isClipActive(thisClip)) before calling
 // this.
 void InstrumentClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool mayMakeSound) {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		if (!thisNoteRow->muted()) {
-			int32_t noteRowId = getNoteRowId(thisNoteRow, i);
-			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowId, thisNoteRow);
-			thisNoteRow->resumePlayback(modelStackWithNoteRow, mayMakeSound);
-		}
-	}
+	player_.resume_rows(*modelStack, mayMakeSound);
 	expectEvent();
 }
 
@@ -1420,20 +1151,21 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 // Stops currently-playing notes by actually sending a note-off right now.
 // Check that we're allowed to make sound before you call this (nowhere does, is that bad?)
 void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange) {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		ModelStackWithNoteRow* modelStackWithNoteRow =
-		    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-		thisNoteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow, actuallySoundChange);
-	}
+	// The rows' play state is the render's: a stop off it holds the render while it ends their notes
+	const AudioExcludedSection held;
+	player_.stop_rows(*modelStack, actuallySoundChange);
 }
 
 void InstrumentClip::reserveRowRoom(int32_t rows) {
-	if (output == nullptr || deluge::memory::onRenderTier()) {
+	if (deluge::memory::onRenderTier()) {
+		return;
+	}
+	(void)player_.reserve_rows(rows);
+	if (output == nullptr) {
 		return;
 	}
 	if (const int32_t room = deluge::players::rowRoomFor(output->type, rows); room > 0) {
-		(void)static_cast<Instrument*>(output)->clip_player().reserve_rows(room);
+		(void)static_cast<Instrument*>(output)->active_sets().reserve_rows(room);
 	}
 }
 
@@ -1454,7 +1186,7 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr, std::optional<deluge::pro
 	const std::optional<deluge::project::NoteRowId> row_id =
 	    given ? given : (topology_ != nullptr ? std::optional{topology_->mint_note_row()} : std::nullopt);
 	if (row_id && model_ != nullptr) {
-		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *row_id});
+		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *row_id}, deluge::edits::recorder());
 	}
 	deluge::note_model_write(deluge::ModelWriteSite::ROW_RECORD);
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back();
@@ -1468,8 +1200,19 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr, std::optional<deluge::pro
 	d.row_id = row_id;
 	// The link from the row's drum, which is a real pointer or nullptr here (bind runs at create/clone or before a
 	// load reads the row), is kept in step from then on
-	nr.bindDocNoteRow(&d, model_);
+	nr.bindDocNoteRow(&d, model_, noteRows.edits_hold());
 	nr.sync_kit_row();
+	claim_walked_row(nr);
+}
+
+void InstrumentClip::claim_walked_row(const NoteRow& row) {
+	// The render plays a row of a list it walks from its first step: its player is made now, with the render held,
+	// or each step would play it from a scratch that keeps no state (a sounding note, its own position)
+	if (deluge::memory::onRenderTier() || !noteRows.render_walks() || !player_.reachable()) {
+		return;
+	}
+	const AudioExcludedSection section;
+	static_cast<void>(player_.claim(row));
 }
 
 void InstrumentClip::colour_new_row(NoteRow& row, const Song& song) {
@@ -1491,11 +1234,13 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 		return;
 	}
 	if (record.row_id && model_ != nullptr) {
-		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *record.row_id});
+		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *record.row_id},
+		                       deluge::edits::recorder());
 	}
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back(record);
 	d.clip = deluge::project::ClipId{id()};
-	nr.bindDocNoteRow(&d, model_);
+	nr.bindDocNoteRow(&d, model_, noteRows.edits_hold());
+	claim_walked_row(nr);
 }
 
 // On note-row delete, unbind (the row takes its notes back from its record) and erase its DocNoteRow from the pool,
@@ -1507,7 +1252,7 @@ std::optional<deluge::project::DocNoteRow> InstrumentClip::unbindNoteRowStructur
 	}
 	const deluge::project::DocNoteRow* record = nr.docNoteRow_;
 	nr.note_write(); // the record goes: an open capture frame holds the row as it was
-	nr.bindDocNoteRow(nullptr);
+	nr.bindDocNoteRow(nullptr, nullptr, noteRows.edits_hold());
 	auto& pool = docClip_->note_rows;
 	for (auto it = pool.begin(); it != pool.end(); ++it) {
 		if (&*it == record) {
@@ -1700,173 +1445,6 @@ void InstrumentClip::transpose(int32_t semitones, ModelStackWithTimelineCounter*
 	setColourOffset(colourOffset() - semitones);
 }
 
-bool InstrumentClip::nudgeNotesVertically(int32_t direction, VerticalNudgeType type,
-                                          ModelStackWithTimelineCounter* modelStack,
-                                          std::vector<DetachedRow>* detached) {
-	// This method transposes every note row by up to an octave per call, currently
-	// used by the "hold and turn vertical encoder" and "shift + hold and turn
-	// vertical encoder" shortcuts. Returns false, changing nothing, if the clip holds no
-	// notes, or if the transpose would push one out of the playable range.
-
-	if (!direction) {
-		// It's not clear if we ever get "zero" as direction of change, but let's
-		// make sure we behave sensibly in that case as well.
-		return false;
-	}
-
-	// A Kit's rows are drums rather than pitches, and isScrollWithinRange() below must
-	// not be called for one.
-	if (output->type == OutputType::KIT) {
-		return false;
-	}
-
-	int32_t numRows = std::ssize(noteRows);
-	if (!numRows) {
-		return false;
-	}
-
-	const deluge::music::Key& key = modelStack->song->project.scale.key;
-	int32_t numModeNotes = key.mode.count();
-
-	int32_t change = direction > 0 ? 1 : -1;
-	if (type == VerticalNudgeType::OCTAVE) {
-		change *= isScaleModeClip() ? numModeNotes : 12;
-	}
-
-	// The semitone shift each note row will receive, indexed by the row's interval above
-	// the key's root. Every entry moves in the same direction as `change`, but rows can
-	// move by differing amounts, since scale degrees are unevenly spaced.
-	std::array<int32_t, deluge::music::kStepsPerOctave> shiftForInterval;
-
-	if (!isScaleModeClip() || std::abs(change) == numModeNotes) {
-		// Non scale clip (semitone or octave jumps), or a scale clip moving a whole
-		// octave: every row moves by the same fixed amount.
-		shiftForInterval.fill(isScaleModeClip() ? deluge::music::octave_steps((change > 0) ? 1 : -1) : change);
-	}
-	else {
-		// Scale clip changing less than an octave, transpose by scale note jumps
-		for (uint8_t interval = 0; interval < deluge::music::kStepsPerOctave; interval++) {
-			const std::optional<uint8_t> degree = key.mode.degree_of(interval);
-			if (!degree) {
-				continue; // accidentals follow their display anchor, below
-			}
-			int32_t newDegree = *degree + change;
-			// A degree outside the scale's bounds wraps into the octave above or below.
-			const auto octaves = static_cast<int32_t>(deluge::base::numeric::floor_div(newDegree, numModeNotes));
-			const int32_t wrappedDegree = newDegree - (octaves * numModeNotes);
-			shiftForInterval[interval] = key.mode.at(wrappedDegree) + deluge::music::octave_steps(octaves) - interval;
-		}
-
-		// Out-of-scale rows (accidentals) move by the same number of semitones as the in-scale row they are displayed
-		// on, so they keep their place beside it.
-		const deluge::music::western::SpelledKey spelled{key};
-		for (int32_t interval = 0; interval < 12; interval++) {
-			if (key.mode.contains(static_cast<int8_t>(interval))) {
-				continue;
-			}
-			const int32_t anchorNote = spelled.display_anchor(key.root + interval);
-			shiftForInterval[interval] = shiftForInterval[key.interval_of(anchorNote)];
-		}
-	}
-
-	auto shiftFor = [&](NoteRow* noteRow) { return shiftForInterval[key.interval_of(noteRow->getNoteCode())]; };
-
-	// Reject the whole transpose if it would push any note out of the playable range,
-	// matching the limit that vertical scrolling enforces. We scan every row for the
-	// resulting extreme note rather than assuming the top/bottom row stays the extreme,
-	// because rows can shift by differing amounts.
-	//
-	// Only rows that actually hold notes get a vote, the same way the screen transpose
-	// picks its rows. An empty row is just grid state with no note to push anywhere, and
-	// songs written before this range check existed can carry empty rows far outside
-	// 0-127 (transposing used to be unbounded), where they would otherwise veto every
-	// transpose of the clip forever.
-	bool anyNotesFound = false;
-	int32_t extremeNewYNote = 0;
-	for (int32_t i = 0; i < numRows; i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->hasNoNotes()) {
-			continue;
-		}
-		// Marked notes move by their anchor's shift rather than their row's, so each note gets a vote
-		auto vote = [&](int32_t newYNote) {
-			if (!anyNotesFound || (change > 0 ? newYNote > extremeNewYNote : newYNote < extremeNewYNote)) {
-				extremeNewYNote = newYNote;
-				anyNotesFound = true;
-			}
-		};
-		vote(thisNoteRow->y() + shiftFor(thisNoteRow));
-		for (const Note& note : thisNoteRow->notes()) {
-			if (!note.anchor.is_derived()) {
-				// A marker names its anchor outright, whatever the key
-				const int32_t anchor = thisNoteRow->y() + note.anchor.semitones_to_anchor();
-				vote(thisNoteRow->y() + shiftForInterval[key.interval_of(anchor)]);
-			}
-		}
-	}
-	// Nothing to transpose, and moving the rows and the scroll in step would be invisible
-	// anyway. Bail out rather than advance yScroll unbounded, as the empty-clip case above.
-	if (!anyNotesFound) {
-		return false;
-	}
-	if (!isScrollWithinRange(change, extremeNewYNote)) {
-		return false;
-	}
-
-	// Make sure no notes sounding
-	stopAllNotesPlaying(modelStack);
-
-	// A scale clip nudged by scale degrees moves its notes one at a time, so the nudge stays reversible. Otherwise
-	// every row moves by the fixed amount.
-	const bool perNote = isScaleModeClip() && std::abs(change) != numModeNotes;
-	if (detached != nullptr) {
-		// Room for every row this may take out, before anything moves
-		try {
-			detached->reserve(detached->size() + noteRows.size());
-		} catch (deluge::exception&) {
-			return false;
-		}
-	}
-
-	for (int32_t i = 0; i < std::ssize(noteRows);) {
-		NoteRow* thisNoteRow = &noteRows[i];
-		int32_t newYNote = thisNoteRow->y() + shiftFor(thisNoteRow);
-
-		// An empty row carried off the end of the note code range can never hold a note
-		// again, whatever the output type, so drop it rather than let it drift further
-		// out. That's what drains the stale rows described above.
-		if (thisNoteRow->hasNoNotes() && (newYNote < 0 || newYNote > kMaxMIDIValue)) {
-			const std::optional<deluge::project::NoteRowId> id = thisNoteRow->row_id();
-			NoteRow taken = detachNoteRowAtIndex(i);
-			if (detached != nullptr) {
-				detached->push_back(DetachedRow{.row = std::move(taken), .id = id}); // undo brings it back, as it was
-			}
-			continue;
-		}
-
-		if (!perNote) {
-			thisNoteRow->setY(newYNote);
-		}
-		i++;
-	}
-
-	if (perNote) {
-		// The nudge as a semitone shift per scale degree; the mode stays. Accidentals follow their anchor, and rows
-		// landing on each other merge. Without room to plan it the rows stay where they were.
-		deluge::music::ScaleChange nudge{key.mode, key.mode};
-		for (int32_t degree = 0; degree < numModeNotes; degree++) {
-			nudge.set_offset(static_cast<uint8_t>(degree), static_cast<int8_t>(shiftForInterval[key.mode.at(degree)]));
-		}
-		if (!NoteRegrouper{*this, modelStack}.regroup(nudge, deluge::music::AccidentalHandling::FollowAnchor, 0,
-		                                              detached)) {
-			return false;
-		}
-	}
-
-	yScroll += change;
-	return true;
-}
-
 int32_t InstrumentClip::getYVisualFromYNote(int32_t yNote, Song* song) { // TODO: this necessary?
 	return in_scale_mode() ? song->project.scale.key.scale_position(yNote) : yNote;
 }
@@ -1882,6 +1460,26 @@ int32_t InstrumentClip::getYNoteFromYVisual(int32_t yVisual, Song* song) {
 
 int32_t InstrumentClip::getNumNoteRows() {
 	return std::ssize(noteRows);
+}
+
+bool InstrumentClip::seek_published_row_sets() {
+	if (!deluge::memory::onRenderTier() || noteRows.render_walks()) {
+		return false;
+	}
+	if (output != nullptr && output->type != OutputType::AUDIO) {
+		static_cast<Instrument*>(output)->active_sets().seek_rows_of(*this);
+	}
+	return true;
+}
+
+bool InstrumentClip::render_needs_row_list() const noexcept {
+	return output == nullptr || output->type == OutputType::KIT || beingRecordedFromClip != nullptr
+	       || currentlyRecordingLinearly || isArrangementOnlyClip();
+}
+
+void InstrumentClip::sync_row_list_walk(bool take_source) noexcept {
+	// Walked until the render plays a table of the clip's: before that it reaches the rows only in the model
+	noteRows.set_render_walks(take_source || render_needs_row_list() || !player_.reachable());
 }
 
 Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* song, ParamManager* newParamManager) {
@@ -1925,6 +1523,7 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 		}
 	}
 	output = newInstrument;
+	sync_row_list_walk(); // a kit's rows the render walks, a melodic clip's it plays as published
 	deluge::bridge::mark_topology_dirty();
 	affectEntire = true; // Moved here from changeInstrument, March 2021
 	deluge::bridge::bind_clip_to_tree(song->project, *this);
@@ -1982,258 +1581,6 @@ void InstrumentClip::prepareToEnterKitMode(Song* song) {
 	else {
 		yScroll = 0;
 	}
-}
-
-// Returns error code in theory - but in reality we're screwed if we get to that stage.
-// newParamManager is optional - normally it's not supplied, and will be searched for
-Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument,
-                                       ParamManagerForTimeline* newParamManager,
-                                       InstrumentRemoval instrumentRemovalInstruction,
-                                       InstrumentClip* favourClipForCloningParamManager, bool keepNoteRowsWithMIDIInput,
-                                       bool giveMidiAssignmentsToNewInstrument) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Load}; // a clip changing instrument: the records follow it
-	// If switching to Kit
-	if (newInstrument->type == OutputType::KIT) {
-
-		// ... from non-Kit
-		if (output->type != OutputType::KIT) {
-
-			// Makes sure all NoteRows onscreen are populated, and deletes any empty NoteRows not onscreen.
-			prepareToEnterKitMode(modelStack->song);
-		}
-	}
-
-	Instrument* oldInstrument = (Instrument*)output;
-	int32_t oldYScroll = yScroll;
-
-	// A kit's rows give their commands up to this clip's rows, and a kit's rows take what the clip's rows hold: the
-	// song's table follows each row. A song's own read leaves that to the sweep once every id is final.
-	const bool rowCommandsMove = !modelStack->song->isReadingFromFile()
-	                             && (oldInstrument->type == OutputType::KIT || newInstrument->type == OutputType::KIT);
-	std::optional<deluge::bridge::RowCommandMoves> rowMoves;
-	if (rowCommandsMove) {
-		rowMoves.emplace(*modelStack->song);
-	}
-	const std::vector<uint32_t> oldRows = deluge::bridge::rowIdsOf(oldInstrument);
-
-	// No audio tick runs while the instrument is swapped under this clip. Once the render reads snapshots (M4, the
-	// snapshot boundary) the swap publishes a new one, and this span can shrink or go.
-	std::optional<AudioEngine::AudioTickHold> hold;
-	hold.emplace();
-
-	/* Further stuff to optimize in here:
-	 * -- Delete surplus NoteRows in advance (must stop those Drums playing)
-	 * -- Guess we could even search out the Drums with the names beforehand
-	 * -- Allocate RAM beforehand
-	 * -- Save ParamManagers to a quick list to properly back up later. And if we're deleting the Instrument, don't even
-	 * end up doing that
-	 */
-
-	if (isActiveOnOutput() && playbackHandler.isEitherClockActive()) {
-		expectNoFurtherTicks(modelStack->song); // Still necessary? Probably.
-	}
-
-	// A MIDI and a CV clip play one arp: its values cross a change between the two.
-	const auto isNonAudio = [](OutputType type) { return type == OutputType::MIDI_OUT || type == OutputType::CV; };
-	std::optional<deluge::note_devices::arp::params::Values> carriedArp;
-	if (isNonAudio(oldInstrument->type) && isNonAudio(newInstrument->type)) {
-		if (paramManager.getArpParamSet() != nullptr) {
-			carriedArp =
-			    deluge::players::ManagerReads{paramManager}.arp_values(); // what plays, the player's where bound
-		}
-	}
-
-	// Also unassigns NoteRows and remembers Drum names.
-	detachFromOutput(modelStack, true, (newInstrument->type == OutputType::KIT), false, keepNoteRowsWithMIDIInput,
-	                 giveMidiAssignmentsToNewInstrument,
-	                 false); // Keep channel expression on the Clip across output-type changes.
-	// The kept expression set resolves into the old instrument's tree entry, which goes with that instrument.
-	if (ExpressionParamSet* expression = paramManager.getExpressionParamSet()) {
-		expression->ownExternalStore();
-	}
-	if (rowMoves && oldInstrument->type == OutputType::KIT) {
-		deluge::bridge::recordMovedDrumCommands(*static_cast<Kit*>(oldInstrument), rowMoves->before(), {},
-		                                        *modelStack->song);
-	}
-
-	Error error =
-	    setInstrument(newInstrument, modelStack->song, newParamManager,
-		              favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
-		                                                 // in changeInstrumentPreset() after all Drums matched up
-	deluge::contract::check(error == Error::NONE, "E039"_f);
-	if (carriedArp) {
-		if (ArpParamSet* arp = paramManager.getArpParamSet()) {
-			for (std::size_t i = 0; i < deluge::note_devices::arp::params::kParamCount; ++i) {
-				arp->set_word(deluge::note_devices::arp::params::id_at(i), carriedArp->words[i]);
-			}
-		}
-	}
-
-	// If a synth...
-	if (newInstrument->type == OutputType::SYNTH) {
-
-		SoundInstrument* synth = (SoundInstrument*)newInstrument;
-
-		// Guard against a null PatchCableSet. Can occur when converting a duplicated MIDI clip to
-		// Synth (#4014) — the paramManager ends up without patch cables in that path.
-		PatchCableSet* pcs = paramManager.getPatchCableSetAllowJibberish();
-		if (pcs != nullptr) {
-			pcs->grabVelocityToLevelFromMIDIInput(&synth->midiInput); // Should happen before setupPatching().
-		}
-
-		// Set up patching now. If a Kit, we do the drums individually below.
-		synth->setupPatching(modelStack);
-	}
-
-	// If Clip (now) has a ParamManager (i.e. is not a CV Clip (wait, not anymore?)), set its pos now. Don't do it for
-	// NoteRows yet - that happens as Drums are set, below
-	if (playbackHandler.isEitherClockActive() && paramManager.mightContainAutomation()
-	    && modelStack->song->isClipActive(this)) {
-		deluge::playback::MoveSection section{"InstrumentClip::changeInstrument"};
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-		paramManager.setPlayPos(getLivePos(), modelStackWithThreeMainThings, currentlyPlayingReversed);
-	}
-
-	// If newInstrument has no activeClip, we must set that right now before the audio routine is called - otherwise it
-	// won't be able to find its ParamManager. This prevents a crash if we just navigated this Clip into this Instrument
-	// and it already existed and had no Clips
-	if (!newInstrument->getActiveClip()) {
-		newInstrument->setActiveClip(modelStack, PgmChangeSend::NEVER);
-	}
-
-	// Can safely call audio routine again now
-	hold.reset();
-	AudioEngine::bypassCulling = true;
-
-	// If now a Kit, match NoteRows back up to Drums
-	if (newInstrument->type == OutputType::KIT) {
-
-		Kit* kit = (Kit*)newInstrument;
-		kit->resetDrumTempValues();
-
-		// For each NoteRow, see if one of the new Drums has the right name for it
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-
-			// Cycle through the backed up drum names for this NoteRow
-			for (DrumName* oldDrumName = thisNoteRow->firstOldDrumName; oldDrumName; oldDrumName = oldDrumName->next) {
-
-				// See if a Drum (which hasn't been assigned yet) has this name
-				Drum* thisDrum = kit->getDrumFromName(oldDrumName->name.c_str(), true);
-
-				// If so, and if it's not already assigned to another NoteRow...
-				if (thisDrum) {
-
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(i, thisNoteRow);
-
-					thisNoteRow->setDrum(thisDrum, kit, modelStackWithNoteRow,
-					                     favourClipForCloningParamManager); // Sets up patching
-					if (giveMidiAssignmentsToNewInstrument) {
-						thisNoteRow->giveMidiCommandsToDrum();
-					}
-
-					// And get out
-					break;
-				}
-			}
-		}
-
-		int32_t numNoteRowsDeletedFromBottom = (oldInstrument->type == OutputType::KIT) ? oldYScroll - yScroll : 0;
-
-		assignDrumsToNoteRows(
-		    modelStack, true,
-		    numNoteRowsDeletedFromBottom); // If any unassigned Drums, give them to any NoteRows without a Drum - or
-			                               // create them a new NoteRow. Sets up patching
-
-		// If changing from a kit to a kit, we may have ended up with 0 NoteRows. We do need to keep at least 1
-		if (noteRows.empty()) {
-			NoteRow* newNoteRow = insertRowWithRoom(0);
-			if (newNoteRow) {
-				bindNoteRowStructure(*newNoteRow);
-				colour_new_row(*newNoteRow, *modelStack->song);
-			}
-		}
-
-		if (rowMoves) { // its rows took what the clip's rows held
-			deluge::bridge::recordMovedDrumCommands(*kit, rowMoves->before(), oldRows, *modelStack->song);
-		}
-	}
-
-	// Or if now a MelodicInstrument...
-	else {
-
-		// If the MelodicInstrument has an input MIDIDevice with bend range(s), we'll often want to grab those. The same
-		// logic can be found in View::noteOnReceivedForMidiLearn().
-		LearnedMIDI* midiInput = &((MelodicInstrument*)newInstrument)->midiInput;
-		if (midiInput->containsSomething() && midiInput->cable) {
-			// A stored device names a port: its bend ranges are the port's saved ones, which follow what its
-			// connections received
-			deluge::midi::Device& cable = *midiInput->cable;
-
-			const std::optional<deluge::midi::Zone> zone = mpeZoneOf(midiInput->channelOrZone);
-
-			uint8_t newBendRanges[2]{};
-
-			// MPE input
-			if (zone) {
-				newBendRanges[BEND_RANGE_MAIN] = zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_MAIN);
-				newBendRanges[BEND_RANGE_FINGER_LEVEL] =
-				    zoneBendRange(cable.expression_config(), *zone, BEND_RANGE_FINGER_LEVEL);
-
-				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
-					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
-						// The clip's setting: its record, projected onto the set
-						deluge::edits::clipValueSettingFor(
-						    *this, "bendRangeMPE",
-						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
-					}
-				}
-
-				goto probablyApplyBendRangeMain;
-			}
-
-			// Normal single-channel MIDI input (a CC or program change names no channel and brings no bend range)
-			else {
-				if (midiInput->channelOrZone < IS_A_CC) {
-					newBendRanges[BEND_RANGE_MAIN] =
-					    channelBendRange(cable.expression_config(), midiInput->channelOrZone);
-				}
-probablyApplyBendRangeMain:
-				// If we actually have a bend range to apply...
-				if (newBendRanges[BEND_RANGE_MAIN]) {
-					ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
-
-					// And only if mono pitch doesn't already contain data/automation...
-					if (expressionParams
-					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						deluge::edits::clipValueSettingFor(
-						    *this, "bendRange",
-						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_MAIN]));
-					}
-				}
-			}
-		}
-
-		// And if previously a kit (as well as now being a MelodicInstrument)...
-		if (oldInstrument->type == OutputType::KIT) {
-			prepNoteRowsForExitingKitMode(modelStack->song);
-
-			yScroll += getYVisualFromYNote(noteRows[0].y(), modelStack->song);
-		}
-	}
-
-	// Dispose of old Instrument down here, now that we can breathe (we've done all the stuff above quickly because we
-	// couldn't call the audio routine during it).
-	if (instrumentRemovalInstruction == InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED) {
-		modelStack->song->deleteOrHibernateOutputIfNoClips(oldInstrument);
-	}
-	else if (instrumentRemovalInstruction == InstrumentRemoval::DELETE) {
-		modelStack->song->deleteOutputThatIsInMainList(oldInstrument);
-	}
-
-	return Error::NONE;
 }
 
 void InstrumentClip::deleteEmptyNoteRowsAtEitherEnd(bool onlyIfNoDrum, ModelStackWithTimelineCounter* modelStack,
@@ -2499,7 +1846,7 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
 			if (shouldRetainLinksToSounds) {
-				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->paramManager);
+				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->params());
 			}
 
 			// Or, the more normal thing...
@@ -2523,7 +1870,7 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 		NoteRow* noteRow = &noteRows[i];
 		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
 
-			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->paramManager);
+			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->params());
 
 			if (!success) {
 				if (ALPHA_OR_BETA_VERSION) {
@@ -2647,6 +1994,7 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
                                          InstrumentClip* favourClipForCloningParamManager) {
 
 	output = newInstrument;
+	sync_row_list_walk(); // a kit's rows the render walks, a melodic clip's it plays as published
 	deluge::bridge::mark_topology_dirty();
 	affectEntire = (newInstrument->type != OutputType::KIT); // Moved here from changeInstrument, March 2021
 
@@ -2678,829 +2026,6 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 		paramManager.bindMainParamSetDomStores();
 	}
 	deluge::bridge::bind_clip_to_tree(song->project, *this);
-
-	return Error::NONE;
-}
-
-void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
-
-	writer.writeAttribute("clipName", fields().name.c_str());
-	writer.writeAttribute("inKeyMode", in_scale_mode());
-	writer.writeAttribute("yScroll", yScroll);
-	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scroll_offset);
-
-	if (onKeyboardScreen) {
-		writer.writeAttribute("onKeyboardScreen", 1);
-	}
-	if (onAutomationClipView) {
-		writer.writeAttribute("onAutomationInstrumentClipView", 1);
-	}
-	if (const std::optional<deluge::bridge::RuntimeParam> selected = deluge::bridge::selectionPairOf(selectedParam)) {
-		writer.writeAttribute(deluge::bridge::kSelectionIdAttribute, selected->index);
-		writer.writeAttribute(deluge::bridge::kSelectionKindAttribute, util::to_underlying(selected->kind));
-		writer.writeAttribute("lastSelectedParamShortcutX", lastSelectedParamShortcutX);
-		writer.writeAttribute("lastSelectedParamShortcutY", lastSelectedParamShortcutY);
-		writer.writeAttribute("lastSelectedInstrumentType", util::to_underlying(lastSelectedOutputType));
-		writer.writeAttribute("lastSelectedPatchSource", util::to_underlying(lastSelectedPatchSource));
-	}
-	if (wrapEditing) {
-		writer.writeAttribute("crossScreenEditLevel", wrapEditLevel);
-	}
-	if (output->type == OutputType::KIT) {
-		writer.writeAttribute("affectEntire", affectEntire);
-	}
-
-	Instrument* instrument = (Instrument*)output;
-
-	// The output's channel is its record's; an output not adopted into a song has only its own.
-	const deluge::project::DocOutput* record = output->doc();
-	if (output->type == OutputType::MIDI_OUT) {
-		const auto* midi = static_cast<const MIDIInstrument*>(instrument);
-		writer.writeAttribute("midiChannel", record != nullptr ? record->device->channel : midi->getChannel());
-
-		if (const int32_t suffix = record != nullptr ? record->device->channel_suffix : midi->channelSuffix;
-		    suffix != -1) {
-			writer.writeAttribute("midiChannelSuffix", suffix);
-		}
-
-		// The MIDI program is the clip's value; 128 is none.
-		for (const char* path : {"midiBank", "midiSub", "midiPGM"}) {
-			if (const int32_t program = deluge::project::resolve(fields().values, path, 128); program != 128) {
-				writer.writeAttribute(path, program);
-			}
-		}
-	}
-	else if (output->type == OutputType::CV) {
-		writer.writeAttribute("cvChannel",
-		                      record != nullptr ? record->device->channel : ((CVInstrument*)instrument)->getChannel());
-	}
-	else {
-		writer.writeAttribute("instrumentPresetName", output->name.c_str());
-
-		if (!instrument->dirPath.empty()) {
-			writer.writeAttribute("instrumentPresetFolder", instrument->dirPath.c_str());
-		}
-	}
-
-	Clip::writeDataToFile(writer, song);
-
-	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
-	writer.writeAttribute("keyboardLayout", static_cast<int32_t>(keyboardState.layout));
-	writer.writeAttribute("keyboardRowInterval", keyboardState.isomorphic.row_interval);
-	writer.writeAttribute("drumsScrollOffset", keyboardState.drums.scroll_offset);
-	writer.writeAttribute("drumsZoomLevel", keyboardState.drums.zoom_level);
-	writer.writeAttribute("inKeyScrollOffset", keyboardState.in_key.scroll_offset);
-	writer.writeAttribute("inKeyRowInterval", keyboardState.in_key.row_interval);
-
-	writer.writeOpeningTagEnd();
-
-	Clip::writeMidiCommandsToFile(writer, song);
-
-	if (output->type == OutputType::MIDI_OUT) {
-		paramManager.getMIDIParamCollection()->writeToFile(writer);
-	}
-
-	writer.writeOpeningTagBeginning("arpeggiator");
-	deluge::bridge::writeArpAttributes(
-	    writer, arpSettings, docClip_ != nullptr && fields().values.arp ? &*fields().values.arp : nullptr,
-	    output->type == OutputType::MIDI_OUT || output->type == OutputType::CV, std::nullopt);
-	writer.closeTag();
-
-	if (output->type == OutputType::KIT) {
-		writer.writeOpeningTagBeginning("kitParams");
-		forgetStaleTimedMainKeys();
-		deluge::model::writeMainKeys(writer, docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
-		deluge::model::writeGlobalParamAttributes(writer, &paramManager, true);
-		writer.writeOpeningTagEnd();
-		deluge::model::writeGlobalParamTags(writer, &paramManager, true);
-		writer.writeClosingTag("kitParams");
-	}
-	else if (output->type == OutputType::SYNTH) {
-		writer.writeOpeningTagBeginning("soundParams");
-		forgetStaleTimedMainKeys();
-		deluge::model::writeMainKeys(writer, docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
-		Sound::writeParamsToFile(writer, &paramManager, true, static_cast<SoundInstrument*>(output)->getSynthMode());
-		writer.writeClosingTag("soundParams", true);
-	}
-
-	if (output->type != OutputType::KIT) {
-		ExpressionParamSet* expressionParams = paramManager.getExpressionParamSet();
-		if (expressionParams) {
-			expressionParams->writeToFile(writer);
-
-			// The ranges are the clip's values; a clip that holds none plays (and saves) its expression set's.
-			writer.writeTag("bendRange", deluge::project::resolve(fields().values, "bendRange",
-			                                                      expressionParams->bendRange(BEND_RANGE_MAIN)));
-			writer.writeTag("bendRangeMPE",
-			                deluge::project::resolve(fields().values, "bendRangeMPE",
-			                                         expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL)));
-		}
-	}
-
-	writer.writeOpeningTag("columnControls");
-	deluge::model::write_keyboard_columns(writer, keyboardState.columns);
-	writer.writeClosingTag("columnControls");
-
-	if (!noteRows.empty()) {
-#if ALPHA_OR_BETA_VERSION
-		// Invariant: every engine note-row must have a bound shadow by save time, and the pool holds exactly one
-		// DocNoteRow per live row (no orphans). Non-fatal: surfaces a missed create/clone/load bind or a missed
-		// delete-erase without crashing.
-		if (docClip_ != nullptr) {
-			for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-				if (noteRows[i].docNoteRow_ == nullptr) {
-					model_log::debug("owner-2: unbound noteRow docNoteRow_ at save (index {})"_f, i);
-				}
-			}
-			if (std::ssize(docClip_->note_rows) != std::ssize(noteRows)) {
-				model_log::debug("owner-2: DocNoteRow pool size {} != live noteRow count {} at save"_f,
-				                 (int32_t)std::ssize(docClip_->note_rows), (int32_t)std::ssize(noteRows));
-			}
-		}
-#endif
-		writer.writeArrayStart("noteRows");
-
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-			// A kit row names its drum by the drum's id. A row whose drum is not in the kit is not written, nor one
-			// whose drum has no id, which a song's drum always has (Song::adoptDrum): such a row could not find its
-			// drum again.
-			std::optional<uint32_t> drum_id;
-			if (output->type == OutputType::KIT && thisNoteRow->drum) {
-				drum_id = thisNoteRow->drum->id();
-				if (!((Kit*)output)->holds(thisNoteRow->drum) || !drum_id) {
-					continue;
-				}
-			}
-			thisNoteRow->writeToFile(writer, drum_id, this);
-		}
-
-		writer.writeArrayEnding("noteRows");
-	}
-}
-
-void InstrumentClip::readShellFromTree(const deluge::serialization::Value& clipNode) {
-	Clip::readShellFromTree(clipNode);
-	using deluge::serialization::Value;
-	if (const Value* n = clipNode.find("clipName")) {
-		setName(n->str());
-	}
-	if (const Value* n = clipNode.find("inKeyMode")) {
-		const deluge::project::DefaultWriteScope read{deluge::project::LaneWrite::Load};
-		set_in_scale_mode(stringToInt(n->str().c_str()) != 0);
-	}
-	if (const Value* n = clipNode.find("yScroll")) {
-		yScroll = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("keyboardLayout")) {
-		keyboardState.layout = static_cast<deluge::project::KeyboardLayout>(stringToInt(n->str().c_str()));
-	}
-	if (const Value* n = clipNode.find("yScrollKeyboard")) {
-		keyboardState.isomorphic.scroll_offset = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("keyboardRowInterval")) {
-		keyboardState.isomorphic.row_interval = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("drumsScrollOffset")) {
-		keyboardState.drums.scroll_offset = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("drumsZoomLevel")) {
-		keyboardState.drums.zoom_level = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("inKeyScrollOffset")) {
-		keyboardState.in_key.scroll_offset = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("inKeyRowInterval")) {
-		keyboardState.in_key.row_interval = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("crossScreenEditLevel")) {
-		wrapEditLevel = stringToInt(n->str().c_str());
-		wrapEditing = true;
-	}
-	if (const Value* n = clipNode.find("onKeyboardScreen")) {
-		onKeyboardScreen = stringToInt(n->str().c_str());
-	}
-	if (const Value* n = clipNode.find("lastSelectedInstrumentType")) {
-		lastSelectedOutputType = static_cast<OutputType>(stringToInt(n->str().c_str()));
-	}
-	if (const Value* n = clipNode.find("lastSelectedPatchSource")) {
-		lastSelectedPatchSource = static_cast<PatchSource>(stringToInt(n->str().c_str()));
-	}
-	if (const Value* n = clipNode.find("affectEntire")) {
-		affectEntire = stringToInt(n->str().c_str());
-	}
-}
-
-Error InstrumentClip::readFromFile(Deserializer& reader, Song* song) {
-	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
-
-	Error error;
-
-	if (false) {
-ramError:
-
-		error = Error::INSUFFICIENT_RAM;
-
-someError:
-		// No row keeps a drum, or the drum or gate channel the file named, that the load did not resolve
-		discard_loaded_row_links();
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-			thisNoteRow->drum = nullptr;
-			thisNoteRow->sync_kit_row();
-		}
-
-		return error;
-	}
-	reader.match('{');
-
-	instrumentWasLoadedByReferenceFromClip = nullptr;
-
-	char const* tagName;
-
-	int16_t instrumentPresetSlot = 0;
-	int8_t instrumentPresetSubSlot = -1;
-	std::string instrumentPresetName;
-	std::string instrumentPresetDirPath;
-	bool dirPathHasBeenSpecified = false;
-
-	// loopLength is read (readClipsFromFile) before this runs; bound automation reads by it (length is always
-	// written before any automation). 0 (absent) -> the max.
-	int32_t readAutomationUpToPos = loopLength() > 0 ? loopLength() : kMaxSequenceLength;
-
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-
-		int32_t temp;
-
-		// clipName/inKeyMode + the view-state group below are read in readShellFromTree.
-		if (!strcmp(tagName, "instrumentPresetSlot")) {
-			int32_t slotHere = reader.readTagOrAttributeValueInt();
-			std::string slotChars;
-			slotChars = deluge::base::text::int_text(slotHere, 3);
-			slotChars.append(instrumentPresetName);
-			instrumentPresetName = slotChars;
-		}
-
-		else if (!strcmp(tagName, "instrumentPresetSubSlot")) {
-			int32_t subSlotHere = reader.readTagOrAttributeValueInt();
-			if (subSlotHere >= 0 && subSlotHere < 26) {
-				char buffer[2];
-				buffer[0] = 'A' + subSlotHere;
-				buffer[1] = 0;
-				instrumentPresetName.append(buffer);
-			}
-		}
-
-		else if (!strcmp(tagName, "instrumentPresetName")) {
-			reader.readTagOrAttributeValueString(instrumentPresetName);
-		}
-
-		else if (!strcmp(tagName, "instrumentPresetFolder")) {
-			reader.readTagOrAttributeValueString(instrumentPresetDirPath);
-			dirPathHasBeenSpecified = true;
-		}
-
-		else if (!strcmp(tagName, "midiChannel")) {
-			outputTypeWhileLoading = OutputType::MIDI_OUT;
-
-			// if (!instrument) instrument = reader.createNewNonAudioInstrument(OutputType::MIDI_OUT, 0, -1);
-			instrumentPresetSlot = reader.readTagOrAttributeValueInt();
-		}
-
-		else if (!strcmp(tagName, "midiChannelSuffix")) {
-			instrumentPresetSubSlot = reader.readTagOrAttributeValueInt();
-		}
-
-		else if (!strcmp(tagName, "cvChannel")) {
-			outputTypeWhileLoading = OutputType::CV;
-
-			// if (!instrument) instrument = reader.createNewNonAudioInstrument(OutputType::CV, 0, -1);
-			instrumentPresetSlot = reader.readTagOrAttributeValueInt();
-		}
-
-		else if (!strcmp(tagName, "midiBank")) {
-			midiBank = reader.readTagOrAttributeValueInt();
-			write_fields().values.midi_bank = midiBank;
-		}
-
-		else if (!strcmp(tagName, "midiSub")) {
-			midiSub = reader.readTagOrAttributeValueInt();
-			write_fields().values.midi_sub = midiSub;
-		}
-
-		else if (!strcmp(tagName, "midiPGM")) {
-			midiPGM = reader.readTagOrAttributeValueInt();
-			write_fields().values.midi_pgm = midiPGM;
-		}
-
-		// The view-state group (yScroll, keyboard*/drums*/inKey*, crossScreenEditLevel, onKeyboardScreen,
-		// onAutomationInstrumentClipView, lastSelectedParam*, lastSelectedInstrumentType/PatchSource, affectEntire)
-		// is read in InstrumentClip::readShellFromTree.
-
-		else if (!strcmp(tagName, "soundMidiCommand")) { // Only for pre V2.0 song files
-			soundMidiCommand.readChannelFromTree(*deluge::storage::treeReaderOf(reader).currentValue(), reader);
-		}
-
-		else if (!strcmp(tagName, "modKnobs")) { // Pre V2.0 only - for compatibility
-
-			outputTypeWhileLoading = OutputType::MIDI_OUT;
-
-			output = song->getInstrumentFromPresetSlot(OutputType::MIDI_OUT, instrumentPresetSlot,
-			                                           instrumentPresetSubSlot, nullptr, nullptr, false);
-			if (!output) {
-				output = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, instrumentPresetSlot,
-				                                                     instrumentPresetSubSlot);
-
-				if (!output) {
-					goto ramError;
-				}
-				song->addOutput(output);
-			}
-
-			Error error = paramManager.setupMIDI();
-			if (error != Error::NONE) {
-				return error;
-			}
-
-			error =
-			    ((MIDIInstrument*)output)->readModKnobAssignmentsFromFile(reader, readAutomationUpToPos, &paramManager);
-			if (error != Error::NONE) {
-				return error;
-			}
-
-			// The CC lanes are made to interpolate as V2.0 does once they are in the model, at the song's bind
-			preV2CcLoopLength = loopLength();
-		}
-
-		else if (!strcmp(tagName, "arpeggiator")) {
-			reader.match('{');
-			while (*(tagName = reader.readNextTagOrAttributeName())) {
-				bool readAndExited = arpSettings.readCommonTagsFromFile(reader, tagName, nullptr);
-				if (!readAndExited
-				    && (outputTypeWhileLoading == OutputType::MIDI_OUT || outputTypeWhileLoading == OutputType::CV)) {
-					readAndExited = arpSettings.readNonAudioTagsFromFile(reader, tagName);
-				}
-
-				if (!readAndExited) {
-					reader.exitTag(tagName);
-				}
-			}
-			reader.match('}'); // End arpeggiator value object.
-			write_fields().values.arp =
-			    deluge::bridge::arpRecordOf(arpSettings, outputTypeWhileLoading == OutputType::MIDI_OUT
-			                                                 || outputTypeWhileLoading == OutputType::CV);
-		}
-
-		// For song files from before V2.0, where Instruments were stored within the Clip.
-		// Loading Instrument from another Clip.
-		else if (!strcmp(tagName, "instrument")) {
-			reader.match('{');
-			if (*(tagName = reader.readNextTagOrAttributeName())) {
-				if (!strcmp(tagName, "referToTrackId")) {
-					if (!output) {
-						int32_t clipId = reader.readTagOrAttributeValueInt();
-						clipId = std::max((int32_t)0, clipId);
-						if (clipId >= std::ssize(song->live.clips.session_clips)) {
-							error = Error::FILE_CORRUPTED;
-							goto someError;
-						}
-						instrumentWasLoadedByReferenceFromClip =
-						    (InstrumentClip*)song->live.clips.session_clips[clipId];
-						output = instrumentWasLoadedByReferenceFromClip->output;
-						if (!output) {
-							error = Error::FILE_CORRUPTED;
-							goto someError;
-						}
-						outputTypeWhileLoading = output->type;
-						if (outputTypeWhileLoading == OutputType::SYNTH) {
-							arpSettings.cloneFrom(&((SoundInstrument*)output)->defaultArpSettings);
-						}
-						else if (outputTypeWhileLoading == OutputType::KIT) {
-							arpSettings.cloneFrom(&((Kit*)output)->defaultArpSettings);
-						}
-						write_fields().values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
-					}
-					reader.exitTag("referToTrackId");
-				}
-			}
-		}
-
-		// For song files from before V2.0, where Instruments were stored within the Clip
-		else if (!strcmp(tagName, "sound") || !strcmp(tagName, "synth")) {
-			if (!output) {
-				{
-					void* instrumentMemory = deluge::memory::alloc_fast(sizeof(SoundInstrument));
-					if (!instrumentMemory) {
-						goto ramError;
-					}
-
-					outputTypeWhileLoading = OutputType::SYNTH;
-
-					SoundInstrument* soundInstrument = new (instrumentMemory) SoundInstrument();
-					soundInstrument->setDirPath("SYNTHS");
-					output = soundInstrument;
-				}
-
-loadInstrument:
-				error = output->readFromFile(reader, song, this, readAutomationUpToPos);
-				if (error != Error::NONE) {
-					goto someError;
-				}
-
-				if (outputTypeWhileLoading == OutputType::SYNTH) {
-					arpSettings.cloneFrom(&((SoundInstrument*)output)->defaultArpSettings);
-				}
-				else if (outputTypeWhileLoading == OutputType::KIT) {
-					arpSettings.cloneFrom(&((Kit*)output)->defaultArpSettings);
-				}
-				write_fields().values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
-
-				// Add the Instrument to the Song
-				song->addOutput(output);
-			}
-		}
-
-		// For song files from before V2.0, where Instruments were stored within the Clip
-		else if (!strcmp(tagName, "kit")) {
-			if (!output) {
-				void* instrumentMemory = deluge::memory::alloc_fast(sizeof(Kit));
-				if (!instrumentMemory) {
-					goto ramError;
-				}
-
-				outputTypeWhileLoading = OutputType::KIT;
-				Kit* kit = new (instrumentMemory) Kit();
-				kit->setDirPath("KITS");
-				output = kit;
-				goto loadInstrument;
-			}
-		}
-
-		else if (!strcmp(tagName, "soundParams")) {
-			outputTypeWhileLoading = OutputType::SYNTH;
-			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
-			mainKeysRead();
-
-			error = paramManager.setupWithPatching();
-			if (error != Error::NONE) {
-				goto someError;
-			}
-			Sound::initParams(&paramManager);
-			Sound::readParamsFromFile(reader, &paramManager, readAutomationUpToPos);
-		}
-
-		else if (!strcmp(tagName, "kitParams")) {
-			outputTypeWhileLoading = OutputType::KIT;
-			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
-			mainKeysRead();
-			error = paramManager.setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
-			if (error != Error::NONE) {
-				goto someError;
-			}
-
-			deluge::model::initGlobalParams(&paramManager);
-			reader.match('{');
-			// Read the kit clip-level FX block DOM-first so the store holds the authoritative base, not
-			// just the nodes (initGlobalParams wrote the defaults into the store).
-			deluge::model::readGlobalParamsDomFirst(reader, &paramManager, readAutomationUpToPos);
-			reader.match('}');
-		}
-
-		else if (!strcmp(tagName, "midiParams")) {
-			outputTypeWhileLoading = OutputType::MIDI_OUT;
-			error = paramManager.setupMIDI();
-			if (error != Error::NONE) {
-				goto someError;
-			}
-
-			error = readMIDIParamsFromFile(reader, readAutomationUpToPos);
-			if (error != Error::NONE) {
-				goto someError;
-			}
-		}
-
-		else if (!strcmp(tagName, "noteRows")) {
-			// Drive NoteRow::readFromTree per row over the tree node. parse_xml gives a Map with
-			// repeated "noteRow" keys; parse_json gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
-			// reader.exitTag() below skips the streaming noteRows element.
-			int32_t minY = -32768;
-			const deluge::serialization::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
-			if (rowsNode != nullptr) {
-				const bool asArray = rowsNode->is_array();
-				const size_t count = asArray ? rowsNode->items().size() : rowsNode->entries().size();
-				for (size_t idx = 0; idx < count; idx++) {
-					const deluge::serialization::Value* rowNode;
-					if (asArray) {
-						const deluge::serialization::Value& item = rowsNode->items()[idx];
-						rowNode = item.is_map() ? item.find("noteRow") : nullptr;
-					}
-					else {
-						const auto& [key, value] = rowsNode->entries()[idx];
-						rowNode = (key == "noteRow") ? &value : nullptr;
-					}
-					if (rowNode == nullptr) {
-						continue;
-					}
-					NoteRow* newNoteRow = insertRowWithRoom(std::ssize(noteRows));
-					if (!newNoteRow) {
-						goto ramError;
-					}
-					// Bind before readFromTree so it mirrors the loaded scalars into the shadow.
-					bindNoteRowStructure(*newNoteRow);
-					error = newNoteRow->readFromTree(reader, *rowNode, &minY, this, song, readAutomationUpToPos);
-					if (error != Error::NONE) {
-						goto someError;
-					}
-				}
-			}
-		}
-
-		// These are the expression params for MPE
-		else if (!strcmp(tagName, "pitchBend")) {
-			temp = 0;
-doReadExpressionParam:
-			paramManager.ensureExpressionParamSetExists();
-			ParamCollectionSummary* summary = paramManager.getExpressionParamSetSummary();
-			ExpressionParamSet* expressionParams = (ExpressionParamSet*)summary->paramCollection;
-			if (expressionParams) {
-				expressionParams->readParam(reader, summary, temp, readAutomationUpToPos);
-			}
-		}
-
-		else if (!strcmp(tagName, "yExpression")) {
-			temp = 1;
-			goto doReadExpressionParam;
-		}
-
-		else if (!strcmp(tagName, "channelPressure")) {
-			temp = 2;
-			goto doReadExpressionParam;
-		} // -----------------------------------------------------------------------------------
-
-		else if (!strcmp(tagName, "expressionData")) {
-			paramManager.ensureExpressionParamSetExists();
-			ParamCollectionSummary* summary = paramManager.getExpressionParamSetSummary();
-			ExpressionParamSet* expressionParams = (ExpressionParamSet*)summary->paramCollection;
-			if (expressionParams) {
-				expressionParams->readFromFile(reader, summary, readAutomationUpToPos);
-			}
-		}
-
-		else if (!strcmp(tagName, "bendRange")) {
-			temp = BEND_RANGE_MAIN;
-doReadBendRange:
-			ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
-			if (expressionParams) {
-				expressionParams->setBendRange(temp, reader.readTagOrAttributeValueInt());
-				deluge::project::ClipValues& values = write_fields().values;
-				(temp == BEND_RANGE_MAIN ? values.bend_range : values.bend_range_mpe) =
-				    expressionParams->bendRange(temp);
-			}
-		}
-
-		else if (!strcmp(tagName, "bendRangeMPE")) {
-			temp = BEND_RANGE_FINGER_LEVEL;
-			goto doReadBendRange;
-		}
-		else if (!strcmp(tagName, "columnControls")) {
-			deluge::model::read_keyboard_columns(reader, keyboardState.columns);
-		}
-		// Base-clip tags are read in Song::readClipsFromFile; anything not
-		// handled above falls through to the reader.exitTag() below.
-
-		reader.exitTag();
-	}
-	reader.match('}'); // Close values object.
-	// Some stuff for song files before V2.0, where the Instrument would have been loaded at this point
-
-	// For song files from before V2.0, where Instruments were stored within the Clip (which was called a Track back
-	// then)
-	if (output) {
-		if (!instrumentWasLoadedByReferenceFromClip) {
-			switch (output->type) {
-			case OutputType::MIDI_OUT:
-				static_cast<MIDIInstrument*>(output)->setChannelSuffix(
-				    std::clamp<int8_t>(instrumentPresetSubSlot, -1, 25));
-				[[fallthrough]];
-
-			case OutputType::CV:
-				// Through the base: a MIDI instrument takes the channel too, and CVInstrument's override is final
-				static_cast<NonAudioInstrument*>(output)->setChannel(
-				    std::clamp<int32_t>(instrumentPresetSlot, 0, kNumInstrumentSlots));
-				break;
-
-			case OutputType::SYNTH:
-			case OutputType::KIT:
-				((Instrument*)output)->setName(instrumentPresetName);
-				break;
-
-			default:
-				__builtin_unreachable();
-			}
-		}
-
-		// If we loaded an audio Instrument (with a file from before V2.0)
-		if (output->type != OutputType::MIDI_OUT && output->type != OutputType::CV) {
-
-			// If we didn't get a paramManager (means pre-September-2016 song)
-			if (!paramManager.containsAnyMainParamCollections()) {
-
-				// Try grabbing the Instrument's "backed up" one
-				const deluge::model::LaneOwner owner = deluge::model::owner_of(*output);
-				bool success = deluge::bridge::held_params(*output, this, &paramManager);
-				if (success) {
-					alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, owner, this,
-						                                               &paramManager);
-
-					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
-					                          false); // oldLength actually has no consequence anyway
-				}
-
-				// If there wasn't one, that's because another Clip already took it. Clone it from that Clip.
-				else {
-
-					// It can happen that a ParamManager was never created for a Kit (pre V2.0, or perhaps only
-					// in 1.0?). Just create one now.
-					if (!instrumentWasLoadedByReferenceFromClip && output->type == OutputType::KIT) {
-
-						error = paramManager.setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
-						if (error != Error::NONE) {
-							goto someError;
-						}
-
-						deluge::model::initGlobalParams(&paramManager);
-					}
-
-					else {
-						if (!instrumentWasLoadedByReferenceFromClip
-						    || !instrumentWasLoadedByReferenceFromClip->paramManager
-						            .containsAnyMainParamCollections()) {
-							error = Error::FILE_CORRUPTED;
-							goto someError;
-						}
-						error = paramManager.cloneParamCollectionsFrom(
-						    &instrumentWasLoadedByReferenceFromClip->paramManager,
-						    false); // No need to trim - param automation didn't exist back then
-						if (error != Error::NONE) {
-							goto someError;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	const size_t outputTypeWhileLoadingAsIdx = static_cast<size_t>(outputTypeWhileLoading);
-	switch (outputTypeWhileLoading) {
-	case OutputType::SYNTH:
-	case OutputType::KIT:
-		backedUpInstrumentName[outputTypeWhileLoadingAsIdx] = instrumentPresetName.c_str();
-		if (dirPathHasBeenSpecified) {
-			backedUpInstrumentDirPath[outputTypeWhileLoadingAsIdx] = instrumentPresetDirPath.c_str();
-		}
-		else {
-			// Where dir path has not been specified (i.e. before V4.0.0), go with the default. The same has been done
-			// to the Instruments which this Clip will get matched against.
-			backedUpInstrumentDirPath[outputTypeWhileLoadingAsIdx] = getInstrumentFolder(outputTypeWhileLoading);
-		}
-		break;
-
-	case OutputType::MIDI_OUT:
-	case OutputType::CV:
-		backedUpInstrumentSlot[outputTypeWhileLoadingAsIdx] = instrumentPresetSlot;
-		backedUpInstrumentSubSlot[outputTypeWhileLoadingAsIdx] = instrumentPresetSubSlot;
-		break;
-
-	default:
-		__builtin_unreachable();
-	}
-
-	return Error::NONE;
-}
-
-Error InstrumentClip::readMIDIParamsFromFile(Deserializer& reader, int32_t readAutomationUpToPos) {
-	const deluge::project::LaneWriteScope load_scope{deluge::project::LaneWrite::Load}; // a read: no history holds it
-
-	char const* tagName;
-
-	reader.match('{'); // descend into <midiParams> (needed for JSON; a no-op in XML)
-	while (*(tagName = reader.readNextTagOrAttributeName())) {
-		if (!strcmp(tagName, "param")) {
-			// Error error = reader.readMIDIParamFromFile(readAutomationUpToPos, this);
-			// if (error != Error::NONE) return error;
-
-			char const* tagName;
-			int32_t paramId = CC_NUMBER_NONE;
-			AutoParam* param = nullptr;
-			// The DOM node store to read into: the expression param's own storage, or (for MIDI) the MIDIParam's
-			// inline nodes_ store, which owner-resolution reads at runtime.
-			deluge::project::DocAutoParam* readTarget = nullptr;
-			ParamCollectionSummary* summary;
-			ExpressionParamSet* expressionParams = nullptr;
-
-			reader.match('{'); // descend into the <param> object (needed for JSON; a no-op in XML)
-			while (*(tagName = reader.readNextTagOrAttributeName())) {
-				if (!strcmp(tagName, "cc")) {
-					char const* contents = reader.readTagOrAttributeValue();
-					if (!strcasecmp(contents, "bend")) {
-						paramId = X_PITCH_BEND;
-expressionParam:
-						// If we're here, we're reading a pre-V3.2 file, and need to read what we're now regarding as
-						// "expression".
-						if (!paramManager.ensureExpressionParamSetExists()) {
-							return Error::INSUFFICIENT_RAM;
-						}
-						summary = paramManager.getExpressionParamSetSummary();
-						expressionParams = (ExpressionParamSet*)summary->paramCollection;
-						param = &expressionParams->params[paramId];
-						readTarget = expressionParams->docForParam(paramId); // owner-resolved store
-					}
-					else if (!strcasecmp(contents, "aftertouch")) {
-						paramId = Z_PRESSURE;
-						goto expressionParam;
-					}
-					else if (!strcasecmp(contents, "none")) {
-						// We used to write 120 for "none", pre V2.0, but that's now bend
-						paramId = CC_NUMBER_NONE;
-					}
-					else {
-						paramId = stringToInt(contents);
-						if (paramId >= 0 && paramId < kNumRealCCNumbers) {
-							if (paramId == CC_EXTERNAL_MOD_WHEEL) {
-								// m-m-adams - used to convert CC74 to y-axis, and I don't think that would
-								// ever have been desireable. Now convert mod wheel, as mono y axis outputs as mod wheel
-								if (song_firmware_version < FirmwareVersion::community({1, 1, 0})) {
-									paramId = Y_SLIDE_TIMBRE;
-									goto expressionParam;
-								}
-							}
-							MIDIParam* midiParam =
-							    paramManager.getMIDIParamCollection()->params.getOrCreateParamFromCC(paramId, 0);
-							if (!midiParam) {
-								return Error::INSUFFICIENT_RAM;
-							}
-							param = &midiParam->param;
-							readTarget = &midiParam->nodes_; // MIDI nodes live in the MIDIParam's inline store
-						}
-					}
-					reader.exitTag("cc");
-				}
-				else if (!strcmp(tagName, "value") || !strcmp(tagName, "valueLayered")) {
-					// #5425's layered string (AutoParam::readFromFile reads either), with no pre-V3.2 conversion
-					const bool layered = std::string_view{tagName} == "valueLayered";
-					if (param) {
-
-						// A lane being read is over baseline 0 (its owner's baselines are taken after the read)
-						Error error = param->readFromFile(*readTarget, deluge::project::kUnownedBaseline, reader,
-						                                  readAutomationUpToPos);
-						if (error != Error::NONE) {
-							return error;
-						}
-						if (!expressionParams) {
-							paramManager.getMIDIParamCollection()->noteLaneRead();
-						}
-
-						// Most other times you don't have to think about calling this. It's just because we didn't
-						// know which ParamCollection we were gonna load into, and MIDIParamCollection doesn't keep
-						// track of automation. A layered dimension is automated as any other is.
-						if (expressionParams && param->isAutomated(*readTarget)) {
-							expressionParams->paramHasAutomationNow(summary, paramId);
-						}
-
-						if (expressionParams && !layered) {
-							// Channel pressure moves and scales its values from how the pre-V3.2 firmware held them; a
-							// mod wheel moved to expression Y keeps its values
-							if (paramId == Z_PRESSURE) {
-								param->transposeCCValuesToChannelPressureValues(deluge::project::kUnownedFrame,
-								                                                *readTarget);
-							}
-
-							// Pitch bend no longer interpolates, so new nodes are placed. Even without this step, you
-							// can only just tell there's any problem.
-							else if (paramId == X_PITCH_BEND) {
-								param->makeInterpolationGoodAgain(
-								    deluge::project::kUnownedFrame, *readTarget, loopLength(),
-								    22); // 22 is picked somewhat arbitrarily - see comment for function itself.
-							}
-						}
-					}
-					reader.exitTag(layered ? "valueLayered" : "value");
-				}
-				else {
-					reader.exitTag(tagName);
-				}
-			}
-			reader.match('}'); // close the <param> object
-
-			reader.exitTag("param");
-		}
-		else {
-			reader.exitTag(tagName);
-		}
-	}
-	reader.match('}'); // close <midiParams>
 
 	return Error::NONE;
 }
@@ -3700,7 +2225,10 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, noteRowIndex), noteRow);
 
-	noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+	{
+		const AudioExcludedSection section; // the render may be playing the row's player: its stop writes it
+		player_.stop_row(*modelStackWithNoteRow, *noteRow);
+	}
 
 	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
@@ -3772,7 +2300,7 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 		return true;
 	}
 	ModelStackWithSoundFlags* modelStackWithSoundFlags =
-	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->paramManager)->addSoundFlags();
+	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->params())->addSoundFlags();
 	return noteRow->drum->allowNoteTails(
 	    modelStackWithSoundFlags); // Needs to survive a NULL noteRow, even if this generally wouldn't happen (it might
 		                           // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
@@ -3799,7 +2327,7 @@ void InstrumentClip::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Mode
 				if (thisNoteRow->drum == soundDrum) {
 
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStack->addNoteRow(i, thisNoteRow)->addOtherTwoThings(sound, &thisNoteRow->paramManager);
+					    modelStack->addNoteRow(i, thisNoteRow)->addOtherTwoThings(sound, &thisNoteRow->params());
 
 					sound->ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(modelStackWithThreeMainThings);
 				}
@@ -3918,11 +2446,11 @@ void InstrumentClip::shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* mode
 		deluge::playback::MoveSection section{"InstrumentClip::shiftOnlyOneNoteRowHorizontally"};
 		expectEvent();
 
-		if (noteRow->paramManager.mightContainAutomation()) {
+		if (noteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-			noteRow->paramManager.setPlayPos(getLivePos(), modelStackWithThreeMainThings,
-			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			noteRow->params().setPlayPos(getLivePos(), modelStackWithThreeMainThings,
+			                             modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 }
@@ -4221,7 +2749,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 	auto* const clip = static_cast<InstrumentClip*>(deluge::edits::clip_at(song, place));
 	if (error != Error::NONE || clip == nullptr) {
 		deluge::outcome::failed(error != Error::NONE ? error : Error::BUG, deluge::outcome::Where::OutputSwap);
-		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 		return nullptr;
 	}
 	modelStack->setTimelineCounter(clip); // the copy, when a kit swap made one
@@ -4238,9 +2766,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 	clip->outputChanged(modelStack, newInstrument);
 	song.ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E062", "H062");
 
-	// NOTIFY-DEFERRED: the working animation has no notice mapping yet, so it stays a direct
-	// display call.
-	deluge::base::notify::notice_clear_working();
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 
 	return newInstrument;
 }
@@ -4255,7 +2781,7 @@ void InstrumentClip::getSuggestedParamManager(Clip* newClip, ParamManagerForTime
 		for (int32_t i = 0; i < std::ssize(newInstrumentClip->noteRows); i++) {
 			NoteRow* noteRow = &newInstrumentClip->noteRows[i];
 			if (noteRow->drum && noteRow->drum->type == DrumType::SOUND && (SoundDrum*)noteRow->drum == sound) {
-				*suggestedParamManager = &noteRow->paramManager;
+				*suggestedParamManager = &noteRow->params();
 				break;
 			}
 		}
@@ -4273,7 +2799,7 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 			if (selectedDrum->type == DrumType::SOUND) {
 				NoteRow* noteRow = getNoteRowForDrum(selectedDrum);
 				if (noteRow != nullptr) {
-					currentParamManager = &noteRow->paramManager;
+					currentParamManager = &noteRow->params();
 				}
 			}
 		}
@@ -4292,224 +2818,6 @@ void InstrumentClip::discard_loaded_row_links() {
 	}
 }
 
-Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
-	// Each row's link is resolved once, here; whatever an early exit or a clip that is not a kit leaves is dropped, so
-	// it can never be taken for a later load's
-	struct DiscardLinksOnExit {
-		InstrumentClip& clip;
-		~DiscardLinksOnExit() { clip.discard_loaded_row_links(); }
-	} discard_on_exit{*this};
-
-	if (!output) { // Would only have an output already if file from before V2.0.0 I think? So, this block normally does
-	               // apply.
-		const OutputType outputType = outputTypeWhileLoading;
-		const size_t outputTypeAsIdx = static_cast<size_t>(outputType);
-
-		char const* instrumentName = (outputTypeAsIdx < 2) ? backedUpInstrumentName[outputTypeAsIdx].c_str() : nullptr;
-		char const* dirPath = (outputTypeAsIdx < 2) ? backedUpInstrumentDirPath[outputTypeAsIdx].c_str() : nullptr;
-
-		output = modelStack->song->getInstrumentFromPresetSlot(outputType, backedUpInstrumentSlot[outputTypeAsIdx],
-		                                                       backedUpInstrumentSubSlot[outputTypeAsIdx],
-		                                                       instrumentName, dirPath, false);
-		deluge::bridge::mark_topology_dirty();
-
-		if (!output) {
-
-			return Error::FILE_CORRUPTED;
-		}
-	}
-
-	// If Instrument is a Kit, match each NoteRow to its Drum
-	if (output->type == OutputType::KIT) {
-		Kit* kit = (Kit*)output;
-
-		int32_t noteRowCount = 0;
-
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-
-			bool paramManagerCloned = false;
-
-			const std::optional<int32_t> gate_channel = thisNoteRow->take_loaded_gate_channel();
-			const std::optional<uint32_t> drum_id = thisNoteRow->take_loaded_drum_id();
-			// A row the file names no drum for plays none
-			if (!gate_channel && !drum_id) {
-				thisNoteRow->drum = nullptr;
-				thisNoteRow->sync_kit_row();
-			}
-			// Or a gate drum from a pre-V2.0 Song file...
-			else if (gate_channel) {
-				int32_t gateChannel = *gate_channel;
-
-				thisNoteRow->drum = kit->getGateDrumForChannel(gateChannel);
-				thisNoteRow->sync_kit_row();
-
-				if (!thisNoteRow->drum) {
-					void* drumMemory = deluge::memory::alloc_fast(sizeof(GateDrum));
-					if (!drumMemory) {
-						return Error::INSUFFICIENT_RAM;
-					}
-					GateDrum* newDrum = new (drumMemory) GateDrum();
-
-					kit->addDrum(newDrum, modelStack->song);
-					// Set the channel after addDrum binds the DocDrum (setChannel writes the model).
-					newDrum->setChannel(gateChannel);
-					thisNoteRow->drum = newDrum;
-					thisNoteRow->sync_kit_row();
-				}
-				thisNoteRow->giveMidiCommandsToDrum();
-				// A gate drum's row holds its own arp's set, starting at its drum's values.
-				if (thisNoteRow->paramManager.getArpParamSet() == nullptr) {
-					const Error error =
-					    thisNoteRow->paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
-					if (error != Error::NONE) {
-						return error;
-					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
-				}
-			}
-			// Otherwise the file named the drum by its id
-			else {
-
-				// Don't call setDrum(), because that would overwrite the NoteRow's paramManager. It already has the
-				// right one, loaded from file
-				Drum* drumFromIndex = kit->drumWithId(*drum_id);
-
-				ParamManagerForTimeline* otherParamManager;
-
-				ModelStackWithNoteRow*
-				    modelStackWithNoteRow; // Defined up here so we can do the jump to haveNoDrum, below.
-
-				Error error; // These declared here, to allow gotos
-				bool success;
-
-				// An id the kit does not hold: the row plays no drum
-				if (drumFromIndex == nullptr) {
-					thisNoteRow->deleteParamManager();
-					goto haveNoDrum;
-				}
-
-				// We need to see whether any other NoteRows *that we've assigned drums so far* had this same drum.
-				// TODO: this could be waaaay more efficient!
-				for (int32_t j = 0; j < i; j++) {
-					NoteRow* thatNoteRow = &noteRows[j];
-					if (thatNoteRow->drum == drumFromIndex) {
-						// Oh no! That drum already has a NoteRow!
-
-						// If any ParamManager, discard it
-						thisNoteRow->deleteParamManager();
-
-						goto haveNoDrum;
-					}
-				}
-
-				// Cool ok, we found our Drum!
-				thisNoteRow->drum = drumFromIndex;
-				thisNoteRow->sync_kit_row();
-				thisNoteRow->giveMidiCommandsToDrum();
-
-				// If we didn't get a paramManager (means pre-September-2016 song). TODO: this whole section would lead
-				// to an ugly mess if the right stuff wasn't in the file. Or if not enough RAM
-				if (!thisNoteRow->paramManager.containsAnyMainParamCollections()
-				    && thisNoteRow->drum->type == DrumType::SOUND) {
-
-					modelStackWithNoteRow = modelStack->addNoteRow(i, thisNoteRow);
-
-					// Try grabbing the Drum's "backed up" one
-					success = deluge::bridge::held_params(*thisNoteRow->drum, this, &thisNoteRow->paramManager);
-					if (success) {
-						thisNoteRow->trimParamManager(modelStackWithNoteRow);
-					}
-
-					// If there wasn't one there, it means another Clip's NoteRow already claimed it
-					else {
-						otherParamManager =
-						    modelStackWithNoteRow->song->findParamManagerForDrum(kit, thisNoteRow->drum, this);
-						if (!otherParamManager) {
-							return Error::UNSPECIFIED;
-						}
-						error = thisNoteRow->paramManager.cloneParamCollectionsFrom(otherParamManager, false);
-						paramManagerCloned = true;
-
-						// If wasn't enough RAM, we're really in trouble
-						if (error != Error::NONE) {
-							deluge::contract::fail("E011"_f);
-haveNoDrum:
-							thisNoteRow->drum = nullptr;
-							thisNoteRow->sync_kit_row();
-						}
-					}
-				}
-				// A MIDI or gate drum's row holds its own arp's set, starting at its drum's values.
-				else if (thisNoteRow->drum->type != DrumType::SOUND
-				         && thisNoteRow->paramManager.getArpParamSet() == nullptr) {
-					error = thisNoteRow->paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
-					if (error != Error::NONE) {
-						return error;
-					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
-				}
-			}
-			noteRowCount++;
-		}
-
-		// Check scroll is within range
-		if (yScroll < 1 - kDisplayHeight) {
-			yScroll = 1 - kDisplayHeight;
-		}
-		else if (yScroll > noteRowCount - 1) {
-			yScroll = noteRowCount - 1;
-		}
-	}
-
-	// Otherwise, if not a Kit...
-	else {
-
-		// If we had a MIDI input channel for this Clip, as was the format pre V2.0, move this to the Instrument
-		if (soundMidiCommand.containsSomething()) {
-			((MelodicInstrument*)output)->midiInput = soundMidiCommand;
-		}
-
-		// Ensure all NoteRows have a NULL Drum pointer
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-			thisNoteRow->drum = nullptr;
-			thisNoteRow->sync_kit_row();
-		}
-
-		// And...
-		if (output->type == OutputType::MIDI_OUT) {
-			if (!paramManager.containsAnyMainParamCollections()) {
-				Error error = paramManager.setupMIDI();
-				if (error != Error::NONE) {
-					return error;
-				}
-			}
-		}
-		// A CV clip holds its arp's set alone.
-		else if (output->type == OutputType::CV && paramManager.getArpParamSet() == nullptr) {
-			Error error = paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Clip);
-			if (error != Error::NONE) {
-				return error;
-			}
-		}
-		// A MIDI or CV clip's arp element held its values; its set plays them. This runs once, as the song's read
-		// resolves each clip's output, before anything has played or edited the set.
-		if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-			if (ArpParamSet* arp = paramManager.getArpParamSet()) {
-				arp->set_words(arpSettings.host_values);
-			}
-		}
-
-		// Occasionally we get a song file with a crazy scroll value. Not sure how. It happened to Tia
-		if (!isScrollWithinRange(0, yScroll)) {
-			yScroll = 60;
-		}
-	}
-
-	return Error::NONE;
-}
-
 void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack, Clip* nextPendingLoop,
                                            int32_t buttonLatencyForTempolessRecord) {
 
@@ -4525,7 +2833,10 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
-		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
+		deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
+		if (player != nullptr) {
+			player->set_ignore_note_ons_before(0); // all notes should be recorded
+		}
 		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
 		row.mark_lengthen_at_finish(held);
 		if (held && std::ssize(row.heard_notes()) == 1 && row.heard_notes()[0].pos < length) {
@@ -4533,7 +2844,9 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
-				row.sequenced = true;
+				if (player != nullptr) {
+					player->set_sounding(true);
+				}
 			}
 		}
 	}
@@ -4708,7 +3021,7 @@ ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
 }
 
 void InstrumentClip::expectEvent() {
-	ticksTilNextNoteRowEvent = 0;
+	player_.ticks_til_next_row_event() = 0;
 	if (!deluge::memory::onRenderTier() && currentSong != nullptr) {
 		currentSong->live.rows.expect(deluge::project::ClipId{id()}); // an edit's rows reach the render with its batch
 	}
@@ -4743,8 +3056,11 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	int32_t effectiveLength = modelStack->getLoopLength();
 
+	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, *noteRow);
 	if (forcePos0) {
-		noteRow->ignoreNoteOnsBefore_ = 1;
+		if (player != nullptr) {
+			player->set_ignore_note_ons_before(1);
+		}
 	}
 	else {
 		uint32_t unquantizedPos = modelStack->getLivePos();
@@ -4866,7 +3182,9 @@ doNormal: // Wrap it back to the start.
 
 		// If we quantized later, make sure that that note doesn't get played really soon when the play-pos reaches it
 		if (quantizedLater || playbackHandler.ticksLeftInCountIn) {
-			noteRow->ignoreNoteOnsBefore_ = quantizedPos + 1;
+			if (player != nullptr) {
+				player->set_ignore_note_ons_before(static_cast<uint32_t>(quantizedPos + 1));
+			}
 			expectEvent();
 		}
 	}
@@ -4885,7 +3203,7 @@ doNormal: // Wrap it back to the start.
 
 	// If we've been supplied MPE values, we definitely want to record these.
 	if (mpeValuesOrNull) {
-		noteRow->paramManager.ensureExpressionParamSetExists(); // If that fails, we'll return below.
+		noteRow->params().ensureExpressionParamSetExists(); // If that fails, we'll return below.
 	}
 
 	// Or if we haven't been supplied MPE values, just check if this NoteRow already has MPE data, and only
@@ -4894,7 +3212,7 @@ doNormal: // Wrap it back to the start.
 		mpeValuesOrNull = zeroMPEValues;
 	}
 
-	ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* mpeParamsSummary = noteRow->params().getExpressionParamSetSummary();
 	ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
 	if (!mpeParams) {
 		return;
@@ -4975,15 +3293,18 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	NoteRow& row = *modelStack->getNoteRow();
 	const uint32_t off = getLivePos();
+	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
 	// Just about to pass the recorded note itself, or nothing to end: not ended here
-	if (off < row.ignoreNoteOnsBefore_ || row.notes().empty()) {
+	if ((player != nullptr && off < player->ignore_note_ons_before()) || row.notes().empty()) {
 		return;
 	}
 	{
 		if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
 			deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
 		}
-		row.ignoreNoteOnsBefore_ = 0;
+		if (player != nullptr) {
+			player->set_ignore_note_ons_before(0);
+		}
 	}
 	expectEvent();
 }
@@ -5026,7 +3347,7 @@ int32_t InstrumentClip::getMaxLength() {
 bool InstrumentClip::hasAnyPitchExpressionAutomationOnNoteRows() {
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		ExpressionParamSet* expressionParams = thisNoteRow->paramManager.getExpressionParamSet();
+		ExpressionParamSet* expressionParams = thisNoteRow->params().getExpressionParamSet();
 		if (expressionParams && expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 			return true;
 		}
@@ -5036,26 +3357,7 @@ bool InstrumentClip::hasAnyPitchExpressionAutomationOnNoteRows() {
 
 void InstrumentClip::incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTicks) {
 	Clip::incrementPos(modelStack, numTicks);
-
-	ticksTilNextNoteRowEvent -= numTicks; // We're one tick closer to the next event...
-	noteRowsNumTicksBehindClip += numTicks;
-
-	if (ticksTilNextNoteRowEvent <= 0) {
-
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-			if (thisNoteRow->hasIndependentPlayPos()) {
-				int32_t movement = noteRowsNumTicksBehindClip;
-
-				ModelStackWithNoteRow* modelStackWithNoteRow =
-				    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
-				if (modelStackWithNoteRow->isCurrentlyPlayingReversed()) {
-					movement = -movement;
-				}
-				thisNoteRow->lastProcessedPosIfIndependent += movement;
-			}
-		}
-	}
+	player_.advance_rows(numTicks);
 }
 
 /*

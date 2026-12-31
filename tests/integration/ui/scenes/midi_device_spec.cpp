@@ -21,21 +21,22 @@
 ///   * **each example starts from the asymmetric baseline**, so a write that lands on the wrong cable or field moves a
 ///     value the example did not mean to.
 
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/menu_view_of.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/root_input.h"
 #include "support/spec_device.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/bindings.h"
@@ -51,6 +52,7 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -79,7 +81,6 @@
 #include "support/mocks/fake_surfaces.h"
 
 #include "fakes.h"
-
 #include "support/matchers/address_of.h"
 
 #include <algorithm>
@@ -253,23 +254,23 @@ bool title_band_blank(const std::string& pbm) {
 /// @brief The per-device page on the GLOBAL guest over the clip view, as the device list opens it for @p ctx's cable.
 bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	install_song(f.song.song);
-	setRootUILowLevel(&instrumentClipRootView());
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_device, ctx);
-	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});
-	if (!openUI(&shellHostUI)) {
+	deluge::app::guest().set_initial_scene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::tick();
 	return true;
 }
 
 /// @brief One SELECT press through the guest, and the ticks that act on its release.
 void guest_select() {
-	(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-	(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-	(void)shellHostUI.timerCallback();
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+	deluge::ui::test::root_input::tick();
+	deluge::ui::test::root_input::tick();
 }
 
 /// @brief What the member-channel page reads for @p ctx at (@p direction, @p zone), off the scene.
@@ -388,8 +389,8 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		deluge::instruments::classic::patch::CableTarget volume = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::Velocity, volume);
 		const auto recorded = [&](deluge::project::OwnerId owner, const Clip& clip) -> std::optional<int32_t> {
-			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
-			    {.owner = owner, .space = deluge::project::ParamSpace::ENGINE, .id = depth, .clip_id = clip.id()});
+			const deluge::project::DocAutoParam* param = f.song->project.resolve_param(
+			    {.owner = owner, .space = deluge::project::ParamSpace::ENGINE, .id = depth, .clip_id = clip.id()}, deluge::edits::recorder());
 			return param != nullptr ? std::optional{base_value(0, *param)} : std::nullopt;
 		};
 		expect(recorded(deluge::project::OwnerId::instrument(*synth->id()), *synth_clip)).to_equal(std::optional{want});
@@ -480,7 +481,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 	it("sends an output zone change to the device as its MCM, and an input zone change not at all", _ {
 		drain_notices();
 		Fixture& f = fixture();
-		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		bind::MidiDevices& midi = *deluge::ports::host_ports().midi;
 		const deluge::midi::DeviceId a = deluge::midi::id_of(*f.a);
 
 		baseline(*f.a, *f.b);
@@ -511,7 +512,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 
 	it("lists each port of a multi-port device as its own row, in order, each with its own settings", _ {
 		drain_notices();
-		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		bind::MidiDevices& midi = *deluge::ports::host_ports().midi;
 		std::string two_name = "MDS-TWO";
 		std::string one_name = "MDS-ONE";
 		deluge::midi::Endpoint* two = MIDIDeviceManager::getOrCreateHostedEndpoint(&two_name, 0x1209, 0x7701);
@@ -562,7 +563,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 
 	it("recounts the smallest zones on any zone change, and marks the devices on any change", _ {
 		drain_notices();
-		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
+		bind::MidiDevices& midi = *deluge::ports::host_ports().midi;
 		deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
 		const uint8_t saved_flags = din.attachment().slots;
 		const deluge::midi::ExpressionInput saved_out = din.expression_config().expression(deluge::midi::Direction::Out);
@@ -776,8 +777,8 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 		expect(open_device_page_on_guest(f, ctx)).to_be_true();
 		guest_select(); // into the direction
 		guest_select(); // into the zone
-		shellHostUI.selectEncoderAction(1); // UPPER ZONE
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1); // UPPER ZONE
+		deluge::ui::test::root_input::tick();
 		expect(int(menu_scene().state().walk.mpe_zone)).to_equal(1);
 		(void)deluge::base::notify::dirty().drain();
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();

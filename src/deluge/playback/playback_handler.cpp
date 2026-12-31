@@ -21,10 +21,9 @@
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
+#include "base/notify/popup_type.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "hid/display/display.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
@@ -44,7 +43,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
@@ -52,6 +50,7 @@
 #include "model/edits/set_song_settings.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/take_facts.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -59,6 +58,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/settings_publication.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/sync.h"
@@ -74,6 +74,7 @@
 #include "playback/take_handler.h"
 #include "playback/trigger_clock_input.h"
 #include "plugin/types/sync.h"
+#include "ports/arranger_root.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -84,7 +85,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/device_settings.h"
-#include "project/lane_write_scope.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
 #include "project/play_request.h"
@@ -107,6 +107,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "playback/playback_log.h"
+#include "project/capture_stores.h"
 
 import std.compat;
 import deluge.midi.protocol;
@@ -1523,6 +1524,9 @@ int32_t PlaybackHandler::getInternalTickTime(int64_t internalTickCount) {
 
 // Caller must remove OLED working animation.
 void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
+	// The tempo the swap keeps playing, if it keeps one: the clock plays it from the swap, and the swap's interaction
+	// side writes it into the incoming song's record. Nothing here writes a record: the swap may run on the render.
+	std::optional<deluge::playback::SwapTempo> kept;
 
 	if (currentSong) {
 
@@ -1531,11 +1535,12 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 			// If we're preserving the tempo (either cos we chose to or because we're following external clock)
 			if (isExternalClockActive() || songSwapShouldPreserveTempo) {
-				// The incoming song's settings take the tempo playing now, as its load would: it is not yet
-				// current, and no history holds it. The two songs might have different magnitudes, so the
-				// difference is applied to the tick length before it is copied or compared.
-				const deluge::project::DefaultWriteScope swap_scope{deluge::project::LaneWrite::Load};
-				const deluge::project::SongSettings& incoming = preLoadedSong->settings();
+				// The incoming song takes the tempo playing now. Its settings as its arm published them: the
+				// render reads no record. The two songs might have different magnitudes, so the difference is
+				// applied to the tick length before it is copied or compared.
+				const deluge::model::SettingsPart* part = deluge::model::incoming_settings(*preLoadedSong);
+				const deluge::project::SongSettings& incoming =
+				    part != nullptr ? *part->settings.get() : preLoadedSong->settings_as_played();
 				int32_t clock_scale = incoming.clock_scale;
 				uint64_t playing = clock_.samples_per_timer_tick_big;
 				const int32_t magnitudeDifference = clock_scale - clock_.inside_world_tick_magnitude();
@@ -1559,9 +1564,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 					}
 				}
 
-				auto written = preLoadedSong->project.settings.write();
-				written->clock_scale = clock_scale;
-				written->samples_per_timer_tick_big = playing;
+				kept = deluge::playback::SwapTempo{.samples_per_timer_tick_big = playing, .clock_scale = clock_scale};
 			}
 
 			// Any MIDI or gate notes wouldn't be stopped by our killAllVoices() call below
@@ -1577,7 +1580,15 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 		AudioExcludedSection section; // the render's song and its snapshot change together
 		currentSong = preLoadedSong;
 		deluge::model::promote_incoming(*currentSong);
-		adopt_clock(*currentSong);
+		// Its settings as promoted, with the tempo the swap keeps
+		deluge::playback::ClockTiming clock = deluge::playback::ClockTiming::of(currentSong->settings_as_played());
+		if (kept.has_value()) {
+			clock.samples_per_timer_tick_big = kept->samples_per_timer_tick_big;
+			clock.inverse_samples_per_timer_tick =
+			    deluge::playback::ClockTiming::inverse_of(kept->samples_per_timer_tick_big);
+			clock.clock_scale = kept->clock_scale;
+		}
+		adopt_clock(clock);
 	}
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
@@ -1588,7 +1599,9 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	preLoadedSongIsComplete.store(false, std::memory_order_release);
 
 	currentSong->sendAllMIDIPGMs();
-	AudioEngine::getReverbParamsFromSong(currentSong);
+	// Its reverb's knobs, pan and sidechain came with its settings part at the promote; the model is rebuilt here
+	AudioEngine::setReverbModel(
+	    static_cast<deluge::effects::ReverbModel>(deluge::model::played_settings_record(*currentSong).reverb.model));
 
 	// Some more "if we're playing" stuff - this needs to happen after currentSong is swapped over, because
 	// resyncInternalTicksToInputTicks() references it
@@ -1650,7 +1663,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
-	deluge::playback::songSwappedOut(outgoing);
+	deluge::playback::songSwappedOut(outgoing, currentSong, kept);
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {
@@ -2227,7 +2240,8 @@ void PlaybackHandler::commandDisplaySwingInterval() {
 	}
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
-	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
+	swing_popup_ = deluge::base::notify::notice_popup(
+	    text.c_str(), std::to_underlying(deluge::base::notify::PopupType::Swing), false);
 }
 
 void PlaybackHandler::commandClearTempoAutomation() {
@@ -2247,7 +2261,8 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 	}
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
-	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
+	swing_popup_ = deluge::base::notify::notice_popup(
+	    text.c_str(), std::to_underlying(deluge::base::notify::PopupType::Swing), false);
 }
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
@@ -3360,16 +3375,22 @@ uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_
 
 } // namespace
 
-void PlaybackHandler::adopt_clock(const Song& song) {
-	clock_ = deluge::playback::ClockTiming::of(song.settings());
+void PlaybackHandler::adopt_clock(const deluge::playback::ClockTiming& clock) {
+	clock_ = clock;
 	followed_tick_ = clock_.samples_per_timer_tick_big;
+}
+
+void PlaybackHandler::adopt_clock(const Song& song) {
+	adopt_clock(deluge::playback::ClockTiming::of(song.settings()));
 	if (&song == currentSong) {
+		deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::ClockMatch);
 		currentSong->project.clock_match = 0;
 	}
 }
 
 void PlaybackHandler::publish_match() {
 	if (currentSong != nullptr) {
+		deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::ClockMatch);
 		currentSong->project.clock_match = clock_.match_adjustment;
 	}
 }
@@ -3484,4 +3505,8 @@ void PlaybackHandler::follow_swing_interval() {
 		triggerClockOutTickScheduled = false;
 		scheduleTriggerClockOutTick();
 	}
+}
+
+extern "C" bool deluge_model_row_lists_walked() noexcept {
+	return playbackHandler.recording != RecordingMode::OFF;
 }

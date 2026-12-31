@@ -40,6 +40,8 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -104,12 +106,11 @@ inline constexpr uint32_t kUiModeHorizontalScroll = 1u << 29;
 inline constexpr uint32_t kUiModeEngine = 45;
 /// @}
 
-/// @brief The `SceneKind` this scene is registered under (`ui/scenes/registry.h`).
-inline constexpr deluge::ui::shell::SceneKind kAudioClipSceneKind =
-    static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 9);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kAudioClipSceneKind = deluge::ui::scenes::root_kind::kAudioClip;
 
 /// @brief The audio clip view. One instance for the whole application (`ui/scenes/registry.h`).
-class AudioClipScene final : public deluge::ui::shell::Scene {
+class AudioClipScene final : public RootScene {
 public:
 	/// @brief Point the scene at a clip and the song's record it lives in, and take up the song's clip navigation
 	///        (`ClipFacts::clip_navigation`) as its scroll and zoom; with none, the view stays as it was.
@@ -117,15 +118,17 @@ public:
 	/// @param clip  The clip to show; nullopt leaves the scene with nothing to draw.
 	/// @param model The song's record, which holds the clip's record and its track's rows; null is treated as
 	///              "no clip". Borrowed, not owned; it must outlive the scene's use of it.
-	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
+	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model) override;
 
 	/// @brief Install the ports the scene reads and writes through: the app installs its own at boot
-	///        (`gui::shell_host::install_scene_ports`), a spec the app's or a copy with fakes in it.
+	///        (`deluge::ports::install_scene_ports`), a spec the app's or a copy with fakes in it.
 	///
 	/// With none, or a null port, the scene reads no clip fact, no waveform, the SLOW play cursor, not playing and
 	/// no clocks, writes nothing, and is not frame-driven.
 	/// @param ports The set, or null. Borrowed, not owned; it must outlive the scene's use of it.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @brief Give the scene the global controls whose clip-arm flash its macros column reads and re-arms.
 	/// @param controls The service, or null (the column then shows the flash's off phase and arms nothing).
 	void set_global_controls(deluge::ui::scenes::services::GlobalControls* controls) { global_controls_ = controls; }
@@ -159,10 +162,10 @@ public:
 
 	/// @brief Take the song's clip scroll and zoom again after something else changed them (an undo), sliding to them
 	///        as `initiateXScroll` and `initiateXZoom` do.
-	void navigation_restored();
+	void navigation_restored() override;
 
 	/// @return The clip the scene shows, or nothing.
-	[[nodiscard]] const std::optional<deluge::project::ClipAddress>& clip() const { return clip_; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return clip_; }
 
 	/// @return Whether the SHIFT shortcut overview covers the main pads (`ClipView::shouldRenderShortcutsOverview`).
 	[[nodiscard]] bool overview_shown() const { return overview_shown_; }
@@ -210,8 +213,8 @@ public:
 	/// @param dirty What changed.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 
-	/// @brief True: the audio clip view is a root view.
-	bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
 	/// @brief False: this scene is the grid base, and paints every pad including the sidebar.
 	bool is_grid_overlay() const override { return false; }
 	/// @brief True: it covers the whole grid, so nothing beneath it draws.

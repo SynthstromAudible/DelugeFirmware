@@ -30,6 +30,7 @@ import std;
 import deluge.base.concurrency.publication;
 
 class InstrumentClip;
+class ParamCollection;
 class Song;
 
 namespace deluge::model {
@@ -42,6 +43,9 @@ struct ClipRows {
 		/// The model's record the entry was made from: compared, never read, on the render.
 		const project::DocNoteRow* source;
 		project::Shared<project::DocNoteRow> record;
+		/// A melodic row's expression set, captured at publish, for the render to bind without the row list. Read on
+		/// the render only while not gone(): a row's set outlives every table naming it (RowPublishing::retire_set).
+		ParamCollection* expression{nullptr};
 	};
 	std::vector<Entry> rows;
 
@@ -65,11 +69,15 @@ public:
 		bool expect{false};
 	};
 	const ::Song* song{nullptr};
+	/// Which batch of its publishing this is, counted from 1.
+	uint32_t serial{0};
 	std::vector<Entry> entries;
 	/// The generation of the topology snapshot staged with the batch, taken with it; none: it carries none.
 	std::optional<uint32_t> topology_generation;
 	/// Whether a track table was staged with the batch, taken with it.
 	bool tracks{false};
+	/// Whether a settings part was staged with the batch, taken with it.
+	bool settings{false};
 
 	RowBatch() = default;
 	RowBatch(const RowBatch&) = delete;
@@ -97,10 +105,15 @@ private:
 ///        the song's live state (SongLive::rows).
 class RowPublishing {
 public:
-	RowPublishing() = default;
+	RowPublishing();
 	RowPublishing(const RowPublishing&) = delete;
 	RowPublishing& operator=(const RowPublishing&) = delete;
 	~RowPublishing();
+
+	/// @brief [any tier] Whether @p publishing is one that lives now: a set's publishing (ParamCollection::tabled_by())
+	///        may have gone with its song, and every table it handed over with it. The caller holds the render off,
+	///        which songs are made and destroyed with (the list of live publishings changes only so).
+	[[nodiscard]] static bool is_live(const RowPublishing* publishing) noexcept;
 
 	/// @brief [interaction] @p row of @p clip changed; none: its row list did. Out of memory, every clip is marked
 	/// whole
@@ -141,8 +154,33 @@ public:
 	/// @return Host builds: how many tables were retired while a row still played a record only they held (a copy of a
 	///         row whose own clip's table was not taken first).
 	[[nodiscard]] uint32_t retired_while_played() const noexcept { return retired_while_played_; }
+	/// @brief [interaction] @p set's row has gone, the set marked gone(): it is destroyed once the render has taken a
+	///        batch handed over after now, whose tables name it no longer. It waits linked through itself
+	///        (ParamCollection::retire_link()), so this allocates nothing and cannot fail.
+	void retire_set(ParamCollection& set) noexcept;
+	/// @return How many retired sets wait for their batch.
+	[[nodiscard]] std::size_t sets_retiring() const noexcept;
 
 private:
+	/// @brief [interaction] Destroys each retired set the render can reach no more: a batch handed over after it
+	///        went has been taken.
+	void reclaim_sets() noexcept;
+	/// @brief [interaction] Marks each row of a list the render does not walk whose expression set was made or dropped
+	///        since its clip's newest table named it: a set rides its row's entry. Walks only when some set changed.
+	void mark_set_changes(::Song& song);
+	/// @brief [interaction] Tells each clip's list whether the render walks it (InstrumentClip::sync_row_list_walk()),
+	///        then points the rows of each it does not walk at the table it plays now, where it took one since: before
+	///        a later batch can displace it, so a row never names a freed record.
+	void point_heard(::Song& song) noexcept;
+	/// ParamCollection::anySetChanges() when mark_set_changes() last walked.
+	uint32_t sets_seen_{~0u};
+	/// The newest retired set, each linking to the one retired before it (ParamCollection::retire_link()).
+	ParamCollection* retiring_{};
+	/// The publishings live now, each linking to the one made before it (is_live()); changed with the render held.
+	static inline RowPublishing* newest_live_{nullptr};
+	RowPublishing* older_live_{nullptr};
+	/// The batches handed over so far (RowBatch::serial).
+	uint32_t published_{0};
 	/// @return The clips whose newest table (@p staged's, else the played one) differs from their records; clips
 	///         still marked are skipped.
 	[[nodiscard]] int32_t stale_clips(::Song& song, const RowBatch* staged) const;
@@ -164,6 +202,21 @@ private:
 
 /// @return [either tier] The table the render plays for @p clip, or nullptr before its first batch.
 [[nodiscard]] const ClipRows* played_rows(const InstrumentClip& clip) noexcept;
+
+/// @brief [render] at a take, for a list it walks; [interaction] for one it does not (RowPublishing::point_heard()):
+///        points each of @p clip's rows at its entry in @p rows (none: at nothing), the record its heard reads find.
+void point_rows(InstrumentClip& clip, const ClipRows* rows) noexcept;
+
+/// @brief [any tier] Lets go of @p set, a melodic row's set a published row table may name (row_tabled()), as its row
+///        goes: marked gone with the render held off, its player told, then retired by the publishing whose tables
+///        named it (RowPublishing::retire_set(), on the interaction tier), or destroyed at once where that publishing
+///        has gone, and every table it handed over with it. A set a live publishing may still name is never freed off
+///        the interaction tier: there it is kept (a contract failure, E493). It runs from SRAM: a manager's destructor
+///        calls it, which the render reaches.
+void retire_row_set(ParamCollection& set) noexcept;
+
+/// @brief [any tier] Destroys and frees @p set, a row's set nothing reaches any more.
+void destroy_row_set(ParamCollection& set) noexcept;
 
 /// @brief Installs the song's rows-changed hook (project::RowsChanged), marking its publishing.
 void install_row_publishing(::Song& song);

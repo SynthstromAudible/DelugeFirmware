@@ -2,9 +2,9 @@
 /// @brief The arranger's rows after a stem export: the export puts the arrangement's scroll back at the top, and the
 ///        scene reads its rows again from the export's end, which it sees as the export's progress going away.
 
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
 #include "project/topology/ids.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
@@ -39,7 +39,7 @@ namespace {
 struct ExportPorts {
 	bind::test::FakeAudioFacts audio;
 	bind::test::RecordingSongActions actions;
-	bind::Ports ports = deluge::gui::shell_host::host_ports();
+	bind::Ports ports = deluge::ports::host_ports();
 	ExportPorts() {
 		ports.audio = &audio;
 		ports.song_actions = &actions;
@@ -47,7 +47,7 @@ struct ExportPorts {
 	}
 	ExportPorts(const ExportPorts&) = delete;
 	ExportPorts& operator=(const ExportPorts&) = delete;
-	~ExportPorts() { deluge::ui::scenes::arranger::arranger_scene().set_ports(&deluge::gui::shell_host::host_ports()); }
+	~ExportPorts() { deluge::ui::scenes::arranger::arranger_scene().set_ports(&deluge::ports::host_ports()); }
 };
 
 } // namespace
@@ -56,7 +56,7 @@ struct ExportPorts {
 describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 	it("reads its rows again from the scroll the export left, when the export ends", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		ExportPorts p;
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
@@ -65,7 +65,7 @@ describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 		scene.navigation_restored();
 		expect(row_track(0)).to_equal(std::optional<deluge::project::TrackId>{}, "scrolled away from the first track");
 
-		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6, .mixdown = false};
+		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6};
 		scene.on_model_changed({});
 		// The export's end: the scroll at the top left, the progress gone.
 		currentSong->persistentView.arrangementYScroll = 0;
@@ -77,7 +77,7 @@ describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 	it("ends the SAVE hold when SAVE and RECORD start the export, so the release opens no save browser", _ {
 		using deluge::ui::scenes::services::GlobalControls;
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		ExportPorts p;
 		GlobalControls& controls = deluge::gui::ui::sharedGlobalControls();
@@ -87,7 +87,7 @@ describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 		hand.tap(ButtonId::Record);
 		expect(p.actions.stem_exports).to_equal(1, "RECORD with SAVE held started the export");
 		// The export is under way: the arranger takes every button but BACK from here.
-		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6, .mixdown = false};
+		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6};
 		hand.wait(50);
 		hand.release(ButtonId::Save);
 		const uint32_t opened = controls.song_opens(GlobalControls::SongOpen::SaveSong) - opened_before;

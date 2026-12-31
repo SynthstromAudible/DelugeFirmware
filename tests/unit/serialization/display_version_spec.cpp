@@ -4,10 +4,10 @@
 
 import deluge.serialization.version;
 
-namespace ds = deluge::serialization;
+namespace ds = deluge::serialization::version;
 
 namespace {
-std::string shown(const deluge::serialization::DisplayVersion& version) {
+std::string shown(const ds::DisplayVersion& version) {
 	return std::string{version.view()};
 }
 } // namespace

@@ -6,9 +6,9 @@
 /// The arranged song (`support/arranger_rig.h`) shows a bar a column and a track a row; its longest track ends at
 /// bar 13.
 
-#include "gui/ui/shell_host/arrangement_rows.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/arrangement_rows.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -48,7 +48,7 @@ int32_t arrangement_end() {
 
 /// @return The play cursor's position, none while the arrangement does not play.
 std::optional<int32_t> play_position() {
-	return deluge::gui::shell_host::arrangement_rows().play_position();
+	return deluge::ports::arrangement_rows().play_position();
 }
 
 /// @return Every instance of every track, keyed by its id.
@@ -75,7 +75,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("scrolls a column a detent, and never left of the start", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.scroll(1);
@@ -91,7 +91,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("stops scrolling right just past the arrangement's end, on a column", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		for (int i = 0; i < 6; ++i) {
@@ -107,7 +107,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("leaves the arrangement and the undo log alone when it scrolls and zooms", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ab::arrangement();
@@ -122,7 +122,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("doubles the zoom a detent left and halves it a detent right, and a zoom out and in is a round trip", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const int32_t bar = ab::x_zoom();
@@ -138,7 +138,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("keeps the zoom between three ticks a column and the arrangement's limit, each end sticking", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		for (int i = 0; i < 12; ++i) {
@@ -152,7 +152,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 			hand.zoom(-1);
 		}
 		const int32_t out = ab::x_zoom();
-		to_be_at_least(expect(out), static_cast<int32_t>(deluge::gui::shell_host::arrangement_rows().max_zoom()),
+		to_be_at_least(expect(out), static_cast<int32_t>(deluge::ports::arrangement_rows().max_zoom()),
 		               "out to the limit");
 		hand.zoom(-1);
 		expect(ab::x_zoom()).to_equal(out);
@@ -161,7 +161,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("turns time in on SHIFT: every instance from the screen's left edge on moves a column, in one undo step", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.scroll(1);
@@ -187,7 +187,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("deletes time on SHIFT turned left: every instance after the deleted column moves back, undone in one step", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.scroll(1);
@@ -214,7 +214,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("moves the touched instance's position with time inserted before it, and leaves it with time inserted after", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
@@ -230,7 +230,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("leaves an untouched arrangement's last position none when time is inserted", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.shift_time(1);
@@ -239,7 +239,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("refuses time inserted or deleted while the arrangement plays", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::Play);
@@ -256,7 +256,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("refuses time inserted while a track or an instance is held", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ab::arrangement();
@@ -273,7 +273,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("clears the arrangement with X held and BACK, in one step that an undo takes back under the same ids", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ab::arrangement();
@@ -292,7 +292,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("does not clear the arrangement with BACK alone, nor with X held while an instance is held", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ab::arrangement();
@@ -310,7 +310,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 	// `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON` exactly, which a record count-in's mode beside it broke.
 	it("does not clear the arrangement with X held and BACK during a record count-in", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		const std::string before = ab::arrangement();
@@ -325,7 +325,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("toggles the follow mode on CROSS SCREEN's release, and not when another button was used with it", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		expect(ab::following()).to_be_false();
@@ -341,7 +341,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("does not toggle the follow mode while X is held or an instance is", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.press(ButtonId::XEnc);
@@ -356,7 +356,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("keeps the play cursor on the screen while following, scrolling the screen along as it plays", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::CrossScreen);
@@ -379,7 +379,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("goes back to where playback began when it ends under a following screen", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::CrossScreen);
@@ -395,7 +395,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("stops moving the screen when the follow mode is turned off while playing", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::CrossScreen);
@@ -413,7 +413,7 @@ describe arranger_time_behaviour("scenes/arranger: scroll, zoom, time and follow
 
 	it("stops following when a scroll by hand leaves the cursor off the screen", _ {
 		ar::Rig rig;
-		ar::ShimSide side{rig};
+		ar::AppSide side{rig};
 		side.enter();
 		Hand hand{side};
 		hand.tap(ButtonId::CrossScreen);

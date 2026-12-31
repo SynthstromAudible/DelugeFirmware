@@ -6,8 +6,6 @@
 
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
-#include "deluge/deluge.h"
-#include "hid/display/display.h"
 #include "support/popup_capture.h"
 #include "util/notify.h"
 
@@ -31,27 +29,8 @@ std::string popup_of(Message message) {
 	return popups.seen_text();
 }
 
-/// @return What the user sees when the engine raises @p message on the console.
-std::string console_of(Message message) {
-	PopupCapture popups;
-	deluge::base::notify::notice(message, Notice::Kind::Console);
-	return popups.seen_text();
-}
-
-/// @return What the user sees when the USB host's slow routine reports @p message on the panel's console.
-std::string usb_line_of(Message message) {
-	PopupCapture popups;
-	setTimeUSBInitializationEnds(0); // the hub's settling period is over
-	consoleMessageIfAllBootedUp(message);
-	return popups.seen_text();
-}
-
 /// Every code the examples below sample, in the order of the enum.
 constexpr std::array kSampled{
-    Message::UsbHubAttached,
-    Message::UsbDeviceDetached,
-    Message::UsbDeviceNotRecognized,
-    Message::UsbDevicesMax,
     Message::HelloSysex,
     Message::ClipNotEmpty,
     Message::NoFreeChannelSlotsAvailableInSong,
@@ -76,26 +55,6 @@ constexpr std::array kSampled{
 
 // clang-format off
 describe message_text("engine messages", $ {
-	it("says UsbHubAttached as the USB hub line", _ {
-		expect(usb_line_of(Message::UsbHubAttached)).to_equal(std::string{"console: USB hub attached\n"});
-	});
-	it("says UsbDeviceDetached as the USB device line", _ {
-		expect(usb_line_of(Message::UsbDeviceDetached)).to_equal(std::string{"console: USB device detached\n"});
-		expect(console_of(Message::UsbDeviceDetached)).to_equal(std::string{"console: USB device detached\n"});
-	});
-	it("says UsbDeviceNotRecognized as the USB device line", _ {
-		expect(usb_line_of(Message::UsbDeviceNotRecognized)).to_equal(std::string{"console: USB device not recognized\n"});
-	});
-	it("says UsbDevicesMax as the USB hosting line", _ {
-		expect(usb_line_of(Message::UsbDevicesMax)).to_equal(std::string{"console: Maximum number of USB devices already hosted\n"});
-	});
-	it("says nothing on the console while a hub's devices are still enumerating", _ {
-		PopupCapture popups;
-		setTimeUSBInitializationEnds(1 << 30);
-		consoleMessageIfAllBootedUp(Message::UsbDeviceDetached);
-		setTimeUSBInitializationEnds(0);
-		expect(popups.seen_text()).to_equal(std::string{});
-	});
 	it("says HelloSysex", _ {
 		expect(popup_of(Message::HelloSysex)).to_equal(std::string{"popup: hello sysex\n"});
 	});

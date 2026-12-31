@@ -6,11 +6,13 @@
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
+#include "model/edits/recording.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
+#include "ports/clip_edits.h"
+#include "ports/host_ports.h"
+#include "ports/note_edit_seam.h"
+#include "ports/shell_drum_creator.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
@@ -40,7 +42,6 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
 #include "support/golden_update.h"
 
 #include "support/note_edit_fakes.h"
@@ -80,14 +81,16 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+import deluge.project.transaction;
+
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;
 using deluge::ui::scenes::spec::RecordingClipEdits;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
-using diff::Step;
+using script::Step;
 
 namespace {
 
@@ -226,7 +229,8 @@ void redo() {
 class WriteKitTrack final : public deluge::edits::ReversibleEdit {
 public:
 	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
-		(void)ctx.model.topology.write_track(kit_track());
+		(void)ctx.model.topology.write_track(kit_track(),
+		                                     deluge::edits::sink<deluge::project::TrackRecords>(ctx.model));
 		return deluge::edits::Inverse{};
 	}
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
@@ -235,15 +239,15 @@ public:
 
 /// @brief The instrument clip scene's kit-row gestures sent to @p fake while it lives.
 struct Routed {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingClipEdits& fake) {
 		ports.clip_edits = &fake;
-		deluge::gui::shell_host::route_clip_edits(&fake); // the host's drum creator edits through the routing
+		deluge::ports::route_clip_edits(&fake); // the host's drum creator edits through the routing
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
 	~Routed() {
-		deluge::gui::shell_host::route_clip_edits(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
+		deluge::ports::route_clip_edits(nullptr);
+		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
 	}
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
@@ -279,7 +283,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
-		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
+		const std::optional<project::NoteRowAddress> made = deluge::ports::clip_edits().create_drum_row(
 		    current_clip(), bind::KitRowEnd::Highest, project::DrumType::MIDI).value_or(std::nullopt);
 
 		expect(made.has_value()).to_be_true();
@@ -417,12 +421,13 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		actionLogger.deleteAllLogs();
 		deluge::edits::RemoveKitRow remove{kit_track(), row};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		project::VersionCapture frame{currentSong->project};
+		deluge::project::Transaction transaction{currentSong->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			expect(remove.apply(ctx).has_value()).to_be_true();
 		}
-		project::CapturedVersions taken = frame.take();
+		project::CapturedVersions taken = transaction.take();
 		expect(hibernated(row)).to_be_true();
 		// The first thing the record allocates: the list of the rows it holds
 		deluge::memory::failNextAllocationOfSize(sizeof(project::KitRowId));
@@ -445,12 +450,13 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		deluge::edits::AddKitRow add{kit_track(), 99, project::DocDrum::with_identity({.drum_type = project::DrumType::GATE})};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		project::VersionCapture frame{currentSong->project};
+		deluge::project::Transaction transaction{currentSong->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			expect(add.apply(ctx).has_value()).to_be_true();
 		}
-		const project::CapturedVersions taken = frame.take();
+		const project::CapturedVersions taken = transaction.take();
 		expect(std::array{taken.of<project::OutputRecords>().size(), taken.of<project::BaselineRecords>().size(), taken.of<project::TrackRecords>().size()})
 		    .to_equal(std::array<std::size_t, 3>{0, 0, 1});
 	});
@@ -461,7 +467,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		const int32_t offset = clip->colourOffset();
 
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Lowest,
+		(void)deluge::ports::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Lowest,
 		                                                            project::DrumType::GATE);
 
 		expect(rows()).to_equal(std::string{"r4:d4g r1:d1 r2:d2 r3:d3"});
@@ -475,12 +481,12 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		const project::NoteRowAddress r3 = address_at(2);
 
-		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE).value_or(false)).to_be_true();
+		expect(deluge::ports::clip_edits().create_drum(r3, project::DrumType::GATE).value_or(false)).to_be_true();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4g"});
 		expect(ne::undo_steps()).to_equal(1);
 		expect(newest_step_type()).to_equal(kKitRowStep);
 
-		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE).value_or(true)).to_be_false();
+		expect(deluge::ports::clip_edits().create_drum(r3, project::DrumType::GATE).value_or(true)).to_be_false();
 		expect(ne::undo_steps()).to_equal(1);
 
 		undo();
@@ -493,7 +499,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		const project::NoteRowAddress gone{.clip = project::ClipId{current_clip().clip_id},
 		                                   .row = project::NoteRowId{99}};
 
-		expect(deluge::gui::shell_host::clip_edits().create_drum(gone, project::DrumType::MIDI).value_or(true)).to_be_false();
+		expect(deluge::ports::clip_edits().create_drum(gone, project::DrumType::MIDI).value_or(true)).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(ne::undo_steps()).to_equal(0);
 	});
@@ -505,7 +511,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin({Step::pad(kAudition, kAbove + 1, true), Step::press(ButtonId::Midi, true),
 		           Step::press(ButtonId::Midi, false), Step::pad(kAudition, kAbove + 1, false)});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4m"});
-		expect(deluge::gui::ui::note_edit::row_auditioned(kAbove)).to_be_true();
+		expect(deluge::ports::note_edit::row_auditioned(kAbove)).to_be_true();
 		run.feed({Step::press(ButtonId::Back, true), Step::press(ButtonId::Back, false)});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 
@@ -522,16 +528,16 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		const project::NoteRowAddress r1 = address_at(0);
 
-		expect(deluge::gui::shell_host::clip_edits().move_kit_row(r1, 1)).to_be_true();
+		expect(deluge::ports::clip_edits().move_kit_row(r1, 1)).to_be_true();
 		expect(rows()).to_equal(std::string{"r2:d2 r1:d1 r3:d3"});
 		expect(clip->yScroll).to_equal(1);
-		expect(deluge::gui::shell_host::clip_edits().move_kit_row(r1, 1)).to_be_true();
+		expect(deluge::ports::clip_edits().move_kit_row(r1, 1)).to_be_true();
 		expect(rows()).to_equal(std::string{"r2:d2 r3:d3 r1:d1"});
 		expect(clip->yScroll).to_equal(2);
 		expect(ne::undo_steps()).to_equal(2);
 		expect(newest_step_type()).to_equal(kKitRowStep);
 
-		expect(deluge::gui::shell_host::clip_edits().move_kit_row(r1, 1)).to_be_false();
+		expect(deluge::ports::clip_edits().move_kit_row(r1, 1)).to_be_false();
 		expect(ne::undo_steps()).to_equal(2);
 
 		undo();
@@ -546,7 +552,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
-		expect(deluge::gui::shell_host::clip_edits().reorder_kit_row(address_at(2), address_at(0))).to_be_true();
+		expect(deluge::ports::clip_edits().reorder_kit_row(address_at(2), address_at(0))).to_be_true();
 
 		expect(rows()).to_equal(std::string{"r3:d3 r1:d1 r2:d2"});
 		expect(ne::undo_steps()).to_equal(1);
@@ -558,13 +564,13 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		const project::NoteRowAddress r3 = address_at(2);
 
-		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1).value_or(std::nullopt)).to_equal(std::optional<project::KitRowId>{});
+		expect(deluge::ports::clip_edits().flip_drum(r3, 1).value_or(std::nullopt)).to_equal(std::optional<project::KitRowId>{});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{});
-		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1).value_or(std::nullopt)).to_equal(std::optional{project::KitRowId{3}});
+		expect(deluge::ports::clip_edits().flip_drum(r3, 1).value_or(std::nullopt)).to_equal(std::optional{project::KitRowId{3}});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{3});
-		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, -1).value_or(std::nullopt)).to_equal(std::optional<project::KitRowId>{});
+		expect(deluge::ports::clip_edits().flip_drum(r3, -1).value_or(std::nullopt)).to_equal(std::optional<project::KitRowId>{});
 		expect(ne::undo_steps()).to_equal(3);
 		expect(newest_step_type()).to_equal(kKitRowStep);
 
@@ -575,7 +581,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("a song save leaves the song unchanged: the history, the kit's rows and a drum no row plays", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		expect(deluge::ports::clip_edits().delete_kit_row(address_at(2))).to_be_true();
 		const int32_t steps = ne::undo_steps();
 		const std::vector<uint32_t> record = record_rows();
 		const int64_t drums = kit_drums();
@@ -588,7 +594,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("saves the song's file, a drum no row plays left out of it", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		expect(deluge::ports::clip_edits().delete_kit_row(address_at(2))).to_be_true();
 		const std::string text = saved_song();
 		if (deluge::test::golden::updating()) {
 			(void)deluge::test::golden::write_if_changed(kPrunedKitSave, text);
@@ -599,7 +605,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("a row deleted, the song saved and the delete undone, plays its drum, and the next save names it", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		expect(deluge::ports::clip_edits().delete_kit_row(address_at(2))).to_be_true();
 		const std::string pruned = saved_song();
 		undo();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
@@ -613,7 +619,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
-		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		expect(deluge::ports::clip_edits().delete_kit_row(address_at(2))).to_be_true();
 
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2"});
 		expect(kit_drums()).to_equal(3);
@@ -628,12 +634,12 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("deletes the rows with no notes in one step, the rows scrolled to the lowest, and reports it", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
+		(void)deluge::ports::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
 		                                                            project::DrumType::MIDI);
 		getCurrentInstrumentClip()->yScroll = 1;
 		(void)run.popups();
 
-		expect(std::to_underlying(deluge::gui::shell_host::clip_edits().delete_unused_kit_rows(current_clip())))
+		expect(std::to_underlying(deluge::ports::clip_edits().delete_unused_kit_rows(current_clip())))
 		    .to_equal(std::to_underlying(bind::RowSweep::Deleted));
 
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
@@ -647,14 +653,14 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
 
-		deluge::gui::shell_host::clip_edits().remove_drum(current_clip(), project::KitRowId{3});
+		deluge::ports::clip_edits().remove_drum(current_clip(), project::KitRowId{3});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
 		expect(kit_drums()).to_equal(2);
 		expect(ne::undo_steps()).to_equal(0);
 
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
+		(void)deluge::ports::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
 		                                                            project::DrumType::MIDI);
-		deluge::gui::shell_host::clip_edits().remove_drum(current_clip(), project::KitRowId{4});
+		deluge::ports::clip_edits().remove_drum(current_clip(), project::KitRowId{4});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
 		expect(ne::undo_steps()).to_equal(1);
 	});
@@ -765,7 +771,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false)});
 		const int32_t steps = ne::undo_steps();
-		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip()).value_or(false)).to_be_true();
+		expect(deluge::ports::clip_edits().add_kit_row(current_clip()).value_or(false)).to_be_true();
 		const std::optional<uint32_t> made = selected_drum();
 		RecordingClipEdits fake;
 		const Routed routed{fake};
@@ -781,7 +787,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	// The host builds each kit-row, scale and instrument edit from the model, so its object names no instrument clip
 	// view member.
 	it("links against no instrument clip view member for the kit rows", _ {
-		const std::string object = deluge::test::app_object_dir().string() + "/gui/ui/shell_host/clip_edits.cpp.o";
+		const std::string object = deluge::test::app_object_dir().string() + "/ports/clip_edits.cpp.o";
 		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
 		std::vector<std::string> members;
 		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {

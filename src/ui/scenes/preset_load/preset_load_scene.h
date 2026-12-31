@@ -93,8 +93,9 @@ public:
 	}
 	deluge::ui::shell::GridPadClaim grid_pad_claim() const override { return deluge::ui::shell::GridPadClaim::All; }
 	bool occludes_grid() const override { return false; }
-	/// `LoadInstrumentPresetUI` is a plain `UI`: the playhead stops under the browser.
-	bool stops_root_animation() const override { return true; }
+	/// Over the keyboard the greyout lands at once (`LoadInstrumentPresetUI::opened`'s `skipGreyoutFade`); over any
+	/// other view it fades in.
+	[[nodiscard]] bool greyout_changes_instantly() const override { return ctx_.root_view == menu::RootView::Keyboard; }
 	/// Until its first folder lands the browser has nothing of its own to show, and the screen beneath shows, as
 	/// it did while main's listing blocked.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return !browse_.shown(); }

@@ -1,8 +1,5 @@
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/session_edits.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -16,6 +13,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/sample_writes.h"
 #include "model/edits/scale_change_request.h"
@@ -29,22 +27,26 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_set.h"
+#include "ports/host_ports.h"
+#include "ports/session_edits.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/clip_address.h"
 #include "project/doc_clip_fields.h"
 #include "project/lane_write_scope.h"
 #include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/root_view_is.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/render_model_writes.h"
 
 #include <cstddef>
@@ -57,6 +59,7 @@
 #include "support/spec_main.h"
 
 import deluge.serialization.value;
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -91,7 +94,7 @@ bool rename(const InstrumentClip& clip, const std::string& name) {
 	const bind::Target target{
 	    .kind = bind::Target::Kind::MODEL, .path = "name", .group = project::SettingGroupId::CLIP};
 	const bind::Addresses where{.clip = project::ClipAddress{.clip_id = clip.id()}};
-	return deluge::gui::shell_host::host_ports().writes->write_text(target, where, name);
+	return deluge::ports::host_ports().writes->write_text(target, where, name);
 }
 
 bool undo() {
@@ -125,13 +128,13 @@ struct Rig {
 	Song* saved = currentSong;
 	explicit Rig(spec::SongFixture fixture = spec::make_synth_song()) : f{std::move(fixture)} {
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::channel::forget_recording_changes_of(*f.song);
 		actionLogger.deleteAllLogs();
 	}
 	~Rig() {
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		spec::make_current(saved);
 	}
 	Rig(const Rig&) = delete;
@@ -166,7 +169,8 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		uint32_t allocations = 0;
 		{
 			// An edit's frame and scope open on the UI thread as the render comes in
-			project::VersionCapture frame{r.f.song->project};
+			deluge::project::Transaction transaction{r.f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			allocations = deluge::render_model_allocations();
 			deluge::memory::noteRenderBlock(true);
@@ -176,7 +180,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 			                                        .new_length = static_cast<uint32_t>(length * 2)});
 			deluge::memory::noteRenderBlock(false);
 			allocations = deluge::render_model_allocations() - allocations;
-			noted = frame.take().of<project::ClipFieldRecords>().size();
+			noted = transaction.take().of<project::ClipFieldRecords>().size();
 		}
 		expect(allocations).to_equal(0U);
 		expect(noted).to_equal(0UZ);
@@ -210,7 +214,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 	it("undoes a colour step after a later write of another field that no step holds", _ {
 		const Rig r;
 		const int16_t before = r.f.clip->colourOffset();
-		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(
+		expect(deluge::ports::host_ports().clip_writes->recolour_clip(
 		           project::ClipAddress{.clip_id = r.f.clip->id()}, 2))
 		    .to_be_true();
 		{
@@ -226,7 +230,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const Rig r{spec::make_midi_song()};
 		const uint8_t program = r.f.clip->midiPGM;
 		const ArpMode mode = r.f.clip->arpSettings.mode;
-		auto& sink = *deluge::gui::shell_host::host_ports().writes;
+		auto& sink = *deluge::ports::host_ports().writes;
 		const bind::Addresses where{.clip = project::ClipAddress{.clip_id = r.f.clip->id()}};
 		const auto menu = [&](project::SettingGroupId group, std::string_view path, int32_t value) {
 			return sink.write({.target = {.kind = bind::Target::Kind::MODEL, .path = path, .group = group},
@@ -270,7 +274,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 
 	it("leaves a MIDI clip's arp playing on as a colour undo puts the colour back", _ {
 		const Rig r{spec::make_midi_song()};
-		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(
+		expect(deluge::ports::host_ports().clip_writes->recolour_clip(
 		           project::ClipAddress{.clip_id = r.f.clip->id()}, 2))
 		    .to_be_true();
 		r.f.clip->arpSettings.flagForceArpRestart = false;
@@ -295,14 +299,14 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 	it("gives a clip that comes back from its deletion the fields its record holds", _ {
 		const Rig r;
 		const uint32_t id = r.f.clip->id();
-		const auto made = deluge::gui::shell_host::session_edits().clone_clip(project::ClipAddress{.clip_id = id},
+		const auto made = deluge::ports::session_edits().clone_clip(project::ClipAddress{.clip_id = id},
 		                                                                      bind::ClipPlace{.row = 1});
 		expect(made.has_value()).to_be_true();
 		if (!made) {
 			return;
 		}
 		currentSong->setCurrentClip(currentSong->clipForId(made->clip_id)); // the view leaves the clip, which goes
-		expect(deluge::gui::shell_host::session_edits().delete_clip(project::ClipAddress{.clip_id = id}).has_value())
+		expect(deluge::ports::session_edits().delete_clip(project::ClipAddress{.clip_id = id}).has_value())
 		    .to_be_true();
 		r.f.clip->docClip_->fields.name = "KEPT"; // its record, written while no list holds the clip
 		expect(undo()).to_be_true();
@@ -312,7 +316,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 	it("gives a cloned clip fields of its own", _ {
 		const Rig r;
 		const std::string old_name = r.f.clip->fields().name;
-		const auto made = deluge::gui::shell_host::session_edits().clone_clip(
+		const auto made = deluge::ports::session_edits().clone_clip(
 		    project::ClipAddress{.clip_id = r.f.clip->id()}, bind::ClipPlace{.row = 1});
 		expect(made.has_value()).to_be_true();
 		if (!made) {
@@ -403,7 +407,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const Rig r;
 		const int16_t before = r.f.clip->colourOffset();
 		const std::size_t held = steps();
-		auto& writes = *deluge::gui::shell_host::host_ports().clip_writes;
+		auto& writes = *deluge::ports::host_ports().clip_writes;
 		for (int n = 0; n < 3; n++) {
 			expect(writes.recolour_clip(project::ClipAddress{.clip_id = r.f.clip->id()}, 1)).to_be_true();
 		}
@@ -417,7 +421,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const int16_t before = r.f.clip->colourOffset();
 		const std::size_t held = steps();
 		for (int n = 0; n < 2; n++) {
-			deluge::gui::shell_host::host_ports().clip_edits->shift_colour(project::ClipAddress{.clip_id = r.f.clip->id()}, 1);
+			deluge::ports::host_ports().clip_edits->shift_colour(project::ClipAddress{.clip_id = r.f.clip->id()}, 1);
 		}
 		expect(steps()).to_equal(held + 1);
 		expect(undo()).to_be_true();
@@ -440,7 +444,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const Rig r;
 		const uint32_t id = r.f.clip->id();
 		const std::string old_name = r.f.clip->fields().name;
-		const auto made = deluge::gui::shell_host::session_edits().clone_clip(project::ClipAddress{.clip_id = id},
+		const auto made = deluge::ports::session_edits().clone_clip(project::ClipAddress{.clip_id = id},
 		                                                                      bind::ClipPlace{.row = 1});
 		expect(made.has_value()).to_be_true();
 		if (!made) {
@@ -448,7 +452,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		}
 		currentSong->setCurrentClip(currentSong->clipForId(made->clip_id)); // the view leaves the clip, which goes
 		expect(rename(*r.f.clip, "VERSE")).to_be_true();
-		expect(deluge::gui::shell_host::session_edits().delete_clip(project::ClipAddress{.clip_id = id}).has_value())
+		expect(deluge::ports::session_edits().delete_clip(project::ClipAddress{.clip_id = id}).has_value())
 		    .to_be_true();
 		expect(undo()).to_be_true();
 		expect(undo()).to_be_true();
@@ -462,7 +466,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 
 	it("undoes a setting of a clip that is not current", _ {
 		const Rig r;
-		const auto made = deluge::gui::shell_host::session_edits().clone_clip(
+		const auto made = deluge::ports::session_edits().clone_clip(
 		    project::ClipAddress{.clip_id = r.f.clip->id()}, bind::ClipPlace{.row = 1});
 		expect(made.has_value()).to_be_true();
 		if (!made) {
@@ -471,13 +475,13 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		auto* other = static_cast<InstrumentClip*>(currentSong->clipForId(made->clip_id));
 		const Clip* current = currentSong->getCurrentClip();
 		expect(current).not_().to_equal(static_cast<const Clip*>(other));
-		const RootUI* root = getRootUI();
+		const auto root = deluge::ui::scenes::spec::app_root_kind();
 		set_clip(*other, project::SettingGroupId::CLIP, "sequenceDirection",
 		         deluge::serialization::Value::make_text(std::string{project::to_string(SequenceDirection::REVERSE)}));
 		expect(undo()).to_be_true();
 		expect(other->sequenceDirectionMode).to_equal(SequenceDirection::FORWARD);
 		expect(currentSong->getCurrentClip()).to_equal(current);
-		expect(getRootUI()).to_equal(root);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(root);
 	});
 	it("undoes a clip's section by the step's clip pair", _ {
 		const Rig r;
@@ -486,7 +490,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 			r.f.clip->setSection(3);
 		}
 		const uint8_t before = r.f.clip->section();
-		expect(deluge::gui::shell_host::host_ports().launch->cycle_clip_section(project::ClipAddress{.clip_id = r.f.clip->id()}))
+		expect(deluge::ports::host_ports().launch->cycle_clip_section(project::ClipAddress{.clip_id = r.f.clip->id()}))
 		    .to_be_true();
 		expect(r.f.clip->section()).not_().to_equal(before);
 		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
@@ -503,7 +507,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const uint8_t before = r.f.clip->section();
 		const std::size_t held = steps();
 		for (int n = 0; n < 3; n++) {
-			(void)deluge::gui::shell_host::host_ports().launch->cycle_clip_section(project::ClipAddress{.clip_id = r.f.clip->id()});
+			(void)deluge::ports::host_ports().launch->cycle_clip_section(project::ClipAddress{.clip_id = r.f.clip->id()});
 		}
 		expect(steps()).to_equal(held + 1);
 		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
@@ -515,7 +519,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const Rig r;
 		const LaunchStyle before = r.f.clip->launchStyle();
 		const LaunchStyle style = before == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::FILL;
-		deluge::gui::shell_host::host_ports().launch->set_launch_style(project::ClipAddress{.clip_id = r.f.clip->id()}, style);
+		deluge::ports::host_ports().launch->set_launch_style(project::ClipAddress{.clip_id = r.f.clip->id()}, style);
 		expect(r.f.clip->launchStyle()).to_equal(style);
 		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
 		expect(undo()).to_be_true();
@@ -547,7 +551,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 	it("undoes a scale change's clip colour offsets by the clip pairs", _ {
 		ne::Rig rig{ne::SongKind::SYNTH};
 		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const int16_t before = clip.colourOffset();
@@ -558,7 +562,7 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		expect(undo()).to_be_true();
 		expect(clip.colourOffset()).to_equal(before);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes an audio take's rename by the clip pair", _ {

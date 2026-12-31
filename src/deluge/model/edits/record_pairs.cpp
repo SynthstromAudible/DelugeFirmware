@@ -18,6 +18,7 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/containers.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_note_row.h"
@@ -34,10 +35,11 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
+#include "project/unrecorded.h"
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.project.step_retain;
 
 namespace deluge::edits {
 
@@ -130,6 +132,20 @@ template <class S>
 	}
 }
 
+/// @return Why @p key may not go back to @p back, the step's pairs being @p pairs: Error::TooManyPatchCables where it
+///         leaves a set past a voice's routes (Follow<S>::fits), Error::UNSPECIFIED where the store refuses it
+///         (admitted), else Error::NONE.
+template <class S>
+[[nodiscard]] Error admission(const Context& ctx, const typename S::Key& key,
+                              const project::Shared<typename S::Record>& back, const project::PairsOf<S>& pairs) {
+	if constexpr (requires { Follow<S>::fits(ctx, key, back, pairs); }) {
+		if (!Follow<S>::fits(ctx, key, back, pairs)) {
+			return Error::TooManyPatchCables;
+		}
+	}
+	return admitted<S>(ctx, key, back, pairs) ? Error::NONE : Error::UNSPECIFIED;
+}
+
 /// @brief Each pair of @p pairs, its outcome in @p ctx: the version the record goes back to, and the one it holds
 ///        now. False for a clash.
 template <class S>
@@ -141,17 +157,17 @@ template <class S>
 		std::optional<project::Shared<typename S::Record>> back =
 		    lenient_depth > 0 ? std::optional{lenient_outcome(pair.before, pair.after, judged)}
 			                  : outcome(pair.before, pair.after, judged);
-		if (back && lenient_depth > 0 && !admitted<S>(ctx, pair.key, *back, pairs)) {
+		if (back && lenient_depth > 0 && admission<S>(ctx, pair.key, *back, pairs) != Error::NONE) {
 			++lenient_kept;
 			back = now; // a put-back the record cannot take: it stands
 		}
-		if (!back || !admitted<S>(ctx, pair.key, *back, pairs)) {
+		if (!back || admission<S>(ctx, pair.key, *back, pairs) != Error::NONE) {
 			return false;
 		}
 		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
 		// A record the revert leaves as it found it (a step's other record already put it there) holds nothing for
 		// the way back
-		if (now == settled || (now && settled && project::VersionCapture::same_record<S>(*now, *settled))) {
+		if (now == settled || (now && settled && project::same_record<S>(*now, *settled))) {
 			continue;
 		}
 		out.push_back({.key = pair.key, .before = std::move(now), .after = std::move(settled)});
@@ -162,18 +178,21 @@ template <class S>
 /// @brief Judges each pair of @p pairs against what @p states says its record will hold (the live record where it
 ///        says nothing), writing what this revert leaves back into @p states. False for a clash.
 template <class S>
-[[nodiscard]] bool judge(const Context& ctx, const project::PairsOf<S>& pairs, RecordStates& states) {
+[[nodiscard]] Error judge(const Context& ctx, const project::PairsOf<S>& pairs, RecordStates& states) {
 	for (const auto& pair : pairs) {
 		const project::Shared<typename S::Record>* held = states.find<S>(pair.key);
 		const project::Shared<typename S::Record> current = held != nullptr ? *held : S::live(ctx.model, pair.key);
 		std::optional<project::Shared<typename S::Record>> back =
 		    outcome(pair.before, pair.after, Follow<S>::judged(ctx, pair.key, current, pair.after));
-		if (!back || !admitted<S>(ctx, pair.key, *back, pairs)) {
-			return false;
+		if (!back) {
+			return Error::UNSPECIFIED;
+		}
+		if (const Error refused = admission<S>(ctx, pair.key, *back, pairs); refused != Error::NONE) {
+			return refused;
 		}
 		states.set<S>(pair.key, Follow<S>::settled(ctx, pair.key, std::move(*back), current));
 	}
-	return true;
+	return Error::NONE;
 }
 
 /// @return The bytes a version of a record of no parts holds: the record, and the entries its list holds.
@@ -326,37 +345,60 @@ project::DocBaselines moved_by(project::DocBaselines table, const project::DocBa
 	return table;
 }
 
+/// @return What each baseline of @p table, moved as a save moved its owner's from @p before to @p after (moved_by),
+///         cannot hold in an int32: the rest past the rail it saturates at. The owner is left for the caller.
+std::vector<BaselineOverflow> overflow_of(const project::DocBaselines& table, const project::DocBaselines& before,
+                                          const project::DocBaselines& after) {
+	std::vector<BaselineOverflow> overflow;
+	const auto rest_of = [](int64_t moved) {
+		return moved
+		       - std::clamp<int64_t>(moved, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max());
+	};
+	const auto value_in = [](const auto& map, const auto& key) {
+		const auto found = map.find(key);
+		return found != map.end() ? int64_t{found->second} : int64_t{0};
+	};
+	const auto amount_in = [](const auto& routes, plugin::ParamId id) {
+		const auto found = routes.find(id);
+		return found != routes.end() ? int64_t{found->second.amount} : int64_t{0};
+	};
+	const auto note = [&](project::ParamSpace space, plugin::ParamId id, int64_t held, int64_t from, int64_t to) {
+		if (const int64_t rest = rest_of(held + to - from); rest != 0) {
+			overflow.push_back({.space = space, .id = id, .rest = rest});
+		}
+	};
+	const auto each_key = [](const auto& from, const auto& to, const auto& visit) {
+		for (const auto& [key, value] : from) {
+			visit(key);
+		}
+		for (const auto& [key, value] : to) {
+			if (!from.contains(key)) {
+				visit(key);
+			}
+		}
+	};
+	each_key(before.params, after.params, [&](plugin::ParamId id) {
+		note(project::ParamSpace::ENGINE, id, value_in(table.params, id), value_in(before.params, id),
+		     value_in(after.params, id));
+	});
+	each_key(before.ccs, after.ccs, [&](uint8_t cc) {
+		note(project::ParamSpace::MIDI_CC, plugin::ParamId{cc}, value_in(table.ccs, cc), value_in(before.ccs, cc),
+		     value_in(after.ccs, cc));
+	});
+	each_key(before.routes, after.routes, [&](plugin::ParamId id) {
+		note(project::ParamSpace::ENGINE, id, amount_in(table.routes, id), amount_in(before.routes, id),
+		     amount_in(after.routes, id));
+	});
+	return overflow;
+}
+
 } // namespace
 
 RecordPairs::RecordPairs(project::CapturedVersions pairs, ::Song* song) : pairs_{std::move(pairs)} {
 	count();
 	if (song != nullptr) {
-		hold_rows(*song);
-		hold_outputs(*song);
+		retain(*song);
 	}
-}
-
-RecordPairs::~RecordPairs() {
-	for (const project::KitRowId id : held_) {
-		song_->live.drum_hibernation.release(*song_, id);
-	}
-	for (const project::TrackId id : held_outputs_) {
-		song_->live.parked.release(*song_, id);
-	}
-}
-
-void RecordPairs::hold_outputs(::Song& song) {
-	project::model_vector<project::TrackId> named;
-	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
-		if (!pair.before != !pair.after && !std::ranges::contains(named, pair.key)) {
-			named.push_back(pair.key);
-		}
-	}
-	song.live.parked.hold(named);
-	for (const project::TrackId id : held_outputs_) {
-		song.live.parked.release(song, id);
-	}
-	held_outputs_ = std::move(named);
 }
 
 void RecordPairs::drop_passed_drums(const ::Song& song) {
@@ -382,36 +424,8 @@ void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
 	count();
 }
 
-void RecordPairs::hold_rows(::Song& song) {
-	project::model_vector<project::KitRowId> named;
-	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
-		// A track whose kit the step left gives back the rows it holds (restore3 takes its device as it is): no row
-		// comes back by it
-		if (pair.before && pair.after && pair.before->device == pair.after->device) {
-			continue;
-		}
-		for (const project::Shared<project::Track>* version : {&pair.before, &pair.after}) {
-			if (!*version || !(*version)->device.kit) {
-				continue;
-			}
-			for (const project::KitRow& row : (*version)->device.kit->rows) {
-				if (!std::ranges::contains(named, row.id)) {
-					named.push_back(row.id);
-				}
-			}
-		}
-	}
-	// A drum whose record a pair holds stays while the step does: its record goes back with it there
-	for (const auto& pair : pairs_.of<project::DrumRecords>()) {
-		if (const project::KitRowId id{pair.key}; !std::ranges::contains(named, id)) {
-			named.push_back(id);
-		}
-	}
-	song.live.drum_hibernation.hold(named);
-	for (const project::KitRowId id : held_) {
-		song_->live.drum_hibernation.release(*song_, id);
-	}
-	held_ = std::move(named);
+void RecordPairs::retain(::Song& song) {
+	retain_.take(project::StepRetain{song.live.retains, pairs_}); // retains first: a key both name stays retained
 	song_ = &song;
 }
 
@@ -440,7 +454,7 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 		restore_and_follow(ctx, next);
 	} catch (deluge::exception&) {
 		// Part restored, with no room for the rest: no step can walk back over it (the empty inverse breaks the
-		// history)
+		// history). The feed is given nothing: no follower hears what was restored before the throw
 		return Inverse{};
 	}
 	Inverse back = make_inverse<RecordPairs>(std::move(next), &ctx.song);
@@ -460,16 +474,24 @@ void RecordPairs::end_baselines(const project::Baselines& from, project::Baselin
 		const project::Shared<project::DocBaselines> now =
 		    into.by_owner.contains(pair.key) ? into.by_owner.version(pair.key) : from.by_owner.version(pair.key);
 		if (std::optional<project::Shared<project::DocBaselines>> back = outcome(pair.before, pair.after, now)) {
-			into.by_owner.restore(pair.key, std::move(*back));
+			into.by_owner.restore(pair.key, std::move(*back), project::kUnrecorded);
 		}
 	}
 }
 
-void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
-                                 const project::DocBaselines& after) {
+std::vector<BaselineOverflow> RecordPairs::keep_baselines(const project::OwnerId& owner,
+                                                          const project::DocBaselines& before,
+                                                          const project::DocBaselines& after) {
+	std::vector<BaselineOverflow> overflow;
 	for (auto& pair : pairs_.of<project::BaselineRecords>()) {
 		if (pair.key != owner) {
 			continue;
+		}
+		if (pair.before) {
+			for (BaselineOverflow& rest : overflow_of(*pair.before, before, after)) {
+				rest.owner = owner;
+				overflow.push_back(rest);
+			}
 		}
 		for (project::Shared<project::DocBaselines>* version : {&pair.before, &pair.after}) {
 			if (*version) {
@@ -478,6 +500,22 @@ void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::D
 		}
 	}
 	count();
+	return overflow;
+}
+
+bool RecordPairs::shift_lane_before(const project::ParamAddress& address, int64_t shift) {
+	auto& lanes = pairs_.of<project::ParamLaneRecords>();
+	const auto held = std::ranges::find(lanes, address, &project::PairsOf<project::ParamLaneRecords>::value_type::key);
+	if (held == lanes.end()) {
+		return false;
+	}
+	if (held->before && shift != 0) {
+		project::DocAutoParam moved = *held->before;
+		moved.clip_offset = project::add_saturating(moved.clip_offset, shift);
+		held->before = project::Shared<project::DocAutoParam>::make(std::move(moved));
+		count();
+	}
+	return true;
 }
 
 namespace {
@@ -553,9 +591,13 @@ Error RecordPairs::refusal(Context& ctx) const {
 			}
 		}
 	}
-	bool ok = true;
-	project::for_each_store(project::CapturedStores{},
-	                        [&]<class S>(S /*store*/) { ok = ok && judge<S>(ctx, pairs_.of<S>(), states); });
+	Error refused = Error::NONE;
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		if (refused == Error::NONE) {
+			refused = judge<S>(ctx, pairs_.of<S>(), states);
+		}
+	});
+	const bool ok = refused == Error::NONE;
 	// An older lane record of the step is judged by the lane as these pairs leave it
 	if (ok && ctx.lane_states != nullptr) {
 		for (const auto& pair : lanes) {
@@ -564,7 +606,7 @@ Error RecordPairs::refusal(Context& ctx) const {
 			}
 		}
 	}
-	return ok ? Error::NONE : Error::UNSPECIFIED;
+	return refused;
 }
 
 void RecordPairs::count() noexcept {
@@ -579,12 +621,12 @@ void RecordPairs::count() noexcept {
 
 std::size_t RecordPairs::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + pair_bytes_;
-	// The records of a drum a row it holds names: they stay while this does (the drum itself is not kept)
-	for (const project::KitRowId id : held_) {
+	// The records of a drum a row it retains names: they stay while this does (the drum itself is not kept)
+	for (const project::KitRowId id : retain_.drums()) {
 		bytes += sizeof(id) + song_->live.drum_hibernation.record_bytes(*song_, id);
 	}
 	// An output a track it makes or erases names: it stays while this does
-	for (const project::TrackId id : held_outputs_) {
+	for (const project::TrackId id : retain_.tracks()) {
 		bytes += sizeof(id) + song_->live.parked.memory_bytes(id);
 	}
 	return bytes;
@@ -611,8 +653,7 @@ project::CapturedVersions RecordPairs::fold(project::CapturedVersions newer, ::S
 	});
 	drop_passed_drums(song);
 	count();
-	hold_rows(song);
-	hold_outputs(song);
+	retain(song);
 	return rest;
 }
 

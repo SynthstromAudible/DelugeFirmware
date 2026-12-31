@@ -5,9 +5,9 @@
 
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
 #include "model/project_bridge/param_held.h"
 #include "model/session/output_swaps.h"
+#include "ports/engine_host.h"
 #include "storage/load/preset_follow_ups.h"
 #include "storage/preset_acquisition.h"
 #include "support/outcome_capture.h"
@@ -163,7 +163,7 @@ describe preset_acquirer("the preset acquirer", $ {
 		uitest::OutcomeCapture outcomes;
 		expect(presetAcquirer.dispatch({.consumer = PresetConsumer::ArrangerNewInstrument})).to_be_true();
 		run_out();
-		deluge::gui::shell_host::installEngineHost(); // the host's own follow-ups again
+		deluge::ports::installEngineHost(); // the host's own follow-ups again
 		expect(g_follow_up_runs).to_equal(1);
 		expect(g_follow_up_saw).not_().to_equal(std::string{}); // read while still alive
 		const auto found = std::ranges::find(outcomes.seen(), deluge::base::notify::OutcomeKind::InstrumentReplaced,

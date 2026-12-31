@@ -1356,11 +1356,16 @@ deluge::modulation::CableStructure PatchCableSet::cableStructure() const {
 
 void PatchCableSet::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+	// Each cable's depth lane, the depth lists looked up once, so @p visit must not write them
+	const std::array<const std::vector<deluge::project::DocCableDepth>*, 2> tables{&depths(), &derivedDepths_};
 	for (int32_t c = 0; c < numPatchCables; c++) {
-		const int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-		const deluge::project::DocAutoParam* lane = readDocParamForKey(paramId);
-		if (lane != nullptr) {
-			visit(paramId, *lane);
+		const deluge::plugin::ParamId id = deluge::bridge::cable_depth(patchCables[c].from, patchCables[c].destination);
+		for (const std::vector<deluge::project::DocCableDepth>* table : tables) {
+			const auto lane = std::ranges::find(*table, id, &deluge::project::DocCableDepth::depth);
+			if (lane != table->end()) {
+				visit(getParamId(patchCables[c].destination, patchCables[c].from), lane->amount);
+				break;
+			}
 		}
 	}
 }

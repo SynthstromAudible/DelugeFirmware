@@ -7,11 +7,8 @@
 /// The writes are observed from outside the dispatch: the undo log lists each param written, in write order, and every
 /// value is read back through the param's address. Nothing here reads an owner's knob list.
 
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/param_names.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/views/session_root.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -23,6 +20,7 @@
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -42,10 +40,14 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/param_names.h"
+#include "ports/session_root.h"
+#include "ports/shell_guest_services.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/lane_view.h"
 #include "project/lane_write_scope.h"
@@ -191,7 +193,7 @@ int32_t valueForKnobPos(Song& song, const ParamAddress& address, int32_t pos) {
 
 /// @brief Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && !lane->nodes().empty();
 }
 
@@ -506,9 +508,9 @@ struct ArrangementRecording {
 struct ShellShift {
 	explicit ShellShift(bool on) {
 		deluge::gui::ui::installUiReceivers();
-		deluge::gui::ui::shellRuntime().shell().lowering().toggle_shift(on, 0);
+		deluge::app::ui_host().shell().lowering().toggle_shift(on, 0);
 	}
-	~ShellShift() { deluge::gui::ui::shellRuntime().shell().lowering().clear_shift_sticky(); }
+	~ShellShift() { deluge::app::ui_host().shell().lowering().clear_shift_sticky(); }
 	ShellShift(const ShellShift&) = delete;
 	ShellShift& operator=(const ShellShift&) = delete;
 };
@@ -725,7 +727,7 @@ describe learned_cc_takeover("a learned CC through takeover (ui::controls::knob_
 			// as #5425's leg sets it: no 64 first, which would read the route
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				f.song->project.mappings.learn(*entry).relative = false;
+				f.song->project.mappings.learn(*entry, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project)).relative = false;
 			}
 		}
 		const PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
@@ -1088,9 +1090,9 @@ describe learned_shared_number("one engine number, portamento to a sound and the
 			written_lanes += (written_lanes.empty() ? "" : " ") + (lane != lanes.end() ? lane->name : "other");
 		}
 		expect(written_lanes).to_equal(std::string{"synth kit audio"});
-		expect(std::string{deluge::gui::shell_host::getParamDisplayName({params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO})})
+		expect(std::string{deluge::ports::getParamDisplayName({params::Kind::UnpatchedSound, params::UNPATCHED_PORTAMENTO})})
 		    .to_equal(std::string{"Portamento"});
-		expect(std::string{deluge::gui::shell_host::getParamDisplayName({params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE})})
+		expect(std::string{deluge::ports::getParamDisplayName({params::Kind::UnpatchedGlobal, params::UNPATCHED_MOD_FX_RATE})})
 		    .to_equal(std::string{"MOD FX rate"});
 	});
 });

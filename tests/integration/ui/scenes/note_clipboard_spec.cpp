@@ -12,6 +12,7 @@
 /// The synth song's rows r1, r2 and r3 are pitches 62, 65 and 69 on pad rows 1, 3 and 5, a square 24 ticks and the
 /// clip 384 long: r1 has notes at 48, 72 and 336, r2 at 120 and 288, r3 at 216, each a square long.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
 #include "model/project_bridge/lane_target.h"
@@ -20,12 +21,6 @@
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
 
-#include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -34,6 +29,11 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "ports/automation_edits.h"
+#include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/note_clipboard.h"
+#include "ports/root_knobs.h"
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
@@ -57,6 +57,7 @@
 #include <tuple>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"
@@ -75,12 +76,12 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 namespace cn = deluge::ui::test::clip_note;
 namespace fx = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
-namespace host = deluge::gui::shell_host;
+namespace host = deluge::ports;
 using cn::Steps;
 using deluge::ui::scenes::spec::RecordingNoteClipboard;
 using deluge::ui::shell::ButtonId;
@@ -141,7 +142,7 @@ constexpr const char* kResonancePasted =
 ///        routed as the button routine routes them, the popups recorded.
 struct KnobRun {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	cn::LiveSide live{rig};
+	cn::AppSide live{rig};
 	uint32_t at_ms = 0;
 	std::optional<fx::PopupCapture> capture;
 
@@ -151,7 +152,7 @@ struct KnobRun {
 	}
 	/// @brief @p steps fed, each 20 ms after the one before, a frame read after each.
 	void feed(const Steps& steps) {
-		for (const diff::Step& step : steps.s) {
+		for (const script::Step& step : steps.s) {
 			at_ms += 20;
 			live.feed(step, at_ms);
 			at_ms += step.wait_ms;
@@ -181,16 +182,12 @@ struct KnobRun {
 
 /// @brief The instrument clip scene's clipboard gestures sent to @p fake while it lives.
 struct Routed {
-	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingNoteClipboard& fake) {
 		ports.note_clipboard = &fake;
-		host::route_note_clipboard(&fake); // the gold knobs' pushes reach the clipboard through the host's routing
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
-	~Routed() {
-		host::route_note_clipboard(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::gui::shell_host::host_ports());
-	}
+	~Routed() { deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports()); }
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };
@@ -246,7 +243,7 @@ struct PatternScope {
 	PatternScope() { fx::write_card(); }
 	~PatternScope() {
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx::make_current(saved);
 	}
 	PatternScope(const PatternScope&) = delete;
@@ -256,7 +253,7 @@ struct PatternScope {
 	InstrumentClip& fresh(uint32_t zoom) {
 		synth.emplace(fx::make_synth_song());
 		fx::make_current(synth->song);
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
 		actionLogger.deleteAllLogs();
 		return *synth->clip;

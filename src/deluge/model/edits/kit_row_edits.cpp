@@ -21,6 +21,7 @@
 #include "model/clip/clip_array.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "project/arp_record.h"
 #include "project/lane_write_scope.h"
 
@@ -35,6 +36,7 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/param_set.h"
+#include "project/capture_stores.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -72,7 +74,8 @@ std::expected<project::KitRowId, Error> add_kit_row(Context& ctx, ::Kit& kit, in
 	const project::KitRowId row = id ? *id : project::KitRowId{ctx.song.generateNewDrumId()};
 	const project::DocDrum* held = ctx.model.drum_structure.find(std::to_underlying(row));
 	if (held == nullptr) {
-		*ctx.model.drum_structure.write(std::to_underlying(row)) = std::move(drum);
+		*ctx.model.drum_structure.write(std::to_underlying(row),
+		                                deluge::edits::sink<deluge::project::DrumRecords>(ctx.model)) = std::move(drum);
 	}
 	else if (!id) {
 		return std::unexpected(Error::BUG); // a minted id another record holds
@@ -176,7 +179,7 @@ namespace {
 /// The heap a held row's notes and expression set hold: the notes, the set and its lanes' nodes.
 [[nodiscard]] std::size_t held_row_bytes(NoteRow& row) noexcept {
 	std::size_t bytes = sizeof(NoteRow) + row.notes().memory_bytes();
-	if (ExpressionParamSet* set = row.paramManager.getExpressionParamSet(); set != nullptr) {
+	if (ExpressionParamSet* set = row.params().getExpressionParamSet(); set != nullptr) {
 		bytes += sizeof(ExpressionParamSet) + kNumExpressionDimensions * sizeof(AutoParam);
 		if (const project::DocParamSet* store = set->domStore(); store != nullptr) {
 			for (const project::DocAutoParam& lane : store->params) {
@@ -218,8 +221,10 @@ std::expected<Inverse, Error> RemoveKitRow::apply(Context& ctx) {
 	// What its arp generated as it played reaches its record, which stays with the hibernated drum
 	if (const Drum* drum = kit->drumWithId(std::to_underlying(id_)); drum != nullptr && record->arp) {
 		const project::LaneWriteScope scope{project::LaneWrite::Load}; // the record follows its drum
-		ctx.model.drum_structure.write(std::to_underlying(id_))->arp.write()->generated =
-		    bridge::generatedOf(drum->arpSettings);
+		ctx.model.drum_structure
+		    .write(std::to_underlying(id_), deluge::edits::sink<deluge::project::DrumRecords>(ctx.model))
+		    ->arp.write()
+		    ->generated = bridge::generatedOf(drum->arpSettings);
 	}
 	writes::remove_kit_row(ctx, *kit, id_);
 	return Inverse{};
@@ -327,8 +332,10 @@ std::expected<Inverse, Error> AdoptKitRowDrum::apply(Context& ctx) {
 	if (const Drum* old = kit->drumWithId(std::to_underlying(*replaces_));
 	    old != nullptr && ctx.model.drum_structure.find(std::to_underlying(*replaces_))->arp) {
 		const project::LaneWriteScope scope{project::LaneWrite::Load}; // the record follows its drum
-		ctx.model.drum_structure.write(std::to_underlying(*replaces_))->arp.write()->generated =
-		    bridge::generatedOf(old->arpSettings);
+		ctx.model.drum_structure
+		    .write(std::to_underlying(*replaces_), deluge::edits::sink<deluge::project::DrumRecords>(ctx.model))
+		    ->arp.write()
+		    ->generated = bridge::generatedOf(old->arpSettings);
 	}
 	writes::remove_kit_row(ctx, *kit, *replaces_);
 	// The kit's rows come back by the step's versions; its clips' rows' links by this
@@ -406,7 +413,7 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	model::RecordOperation operation{ctx.song};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row_stack = bridge::row_stack_at(memory, ctx.song, {.clip = clip_, .row = id_});
-	row.stopCurrentlyPlayingNote(row_stack);
+	clip->player().stop_row(*row_stack, row);
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
 	// The held row takes its notes back, and the record comes out of the pool holding none: nothing is copied

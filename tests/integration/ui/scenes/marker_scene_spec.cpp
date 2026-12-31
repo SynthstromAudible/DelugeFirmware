@@ -14,17 +14,20 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
-#include "board_config.h"
+#include "app/composition.h"
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/instrument_slot.h"
@@ -32,7 +35,11 @@
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
 #include "storage/flash_storage.h"
+#include "support/board_input.h"
+#include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -44,10 +51,12 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -64,13 +73,6 @@
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
 
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/model_stack.h"
@@ -80,6 +82,8 @@
 #include "model/song/song.h"
 #include "model/voice/voice_sample.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/shell_guest_services.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
@@ -89,10 +93,10 @@
 #include "integration/scenarios/slot_coherence.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
+#include "support/fake_song_ports.h"
 #include "support/global_guest_menu.h"
 #include "support/marker_scene_fixtures.h"
 #include "support/menu_over_root.h"
-#include "support/popup_capture.h"
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
@@ -135,11 +139,6 @@ import deluge.ui.gfx.palette;
 import deluge.ui.l10n.id;
 
 using deluge::ui::gfx::Color;
-
-/// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
 
 using deluge::project::SampleMarker;
 using namespace deluge::ui::scenes;
@@ -246,7 +245,7 @@ struct PadDiff {
 ///        inside its length, so under a remembered view it stands in for the host's info alone.
 /// @param length The length the fake answers in place of the host's, when given.
 bind::test::FakeWaveforms host_fake(const bind::WaveformAddress& at, std::optional<uint64_t> length = std::nullopt) {
-	const bind::Waveforms& host = *deluge::gui::shell_host::host_ports().waveforms;
+	const bind::Waveforms& host = *deluge::ports::host_ports().waveforms;
 	const int64_t whole = deluge::base::numeric::ceil_div(
 	    static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
 	    deluge::ui::views::waveform::kColumns);
@@ -269,12 +268,12 @@ bind::test::FakeWaveforms host_fake(const bind::WaveformAddress& at, std::option
 struct Counted final : bind::Waveforms {
 	mutable int32_t reads = 0;
 	[[nodiscard]] std::optional<bind::WaveformInfo> info(const bind::WaveformAddress& a) const override {
-		return deluge::gui::shell_host::host_ports().waveforms->info(a);
+		return deluge::ports::host_ports().waveforms->info(a);
 	}
 	[[nodiscard]] deluge::ui::views::waveform::PeakRead peaks(const bind::WaveformAddress& a,
 	                                                          deluge::ui::views::waveform::Window at) const override {
 		reads++;
-		return deluge::gui::shell_host::host_ports().waveforms->peaks(a, at);
+		return deluge::ports::host_ports().waveforms->peaks(a, at);
 	}
 	[[nodiscard]] std::optional<int64_t> play_position(const bind::WaveformAddress&) const override {
 		return std::nullopt;
@@ -332,7 +331,7 @@ struct FakeMarkerRig {
 			                                                  .zone = {.start = 0, .end = 1000}}}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
+			fakes.model.write_audio_clip(spec::FakeHostRig::kSynthClip, deluge::edits::recorder())->end_pos = 1000;
 		}
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;
@@ -384,12 +383,6 @@ struct FakeMarkerRig {
 
 // clang-format off
 describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
-
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
 
 	context("on fakes", _ {
 		it("refuses to open with no waveform at the range, and with no waveforms port", _ {
@@ -510,10 +503,30 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	it("draws the main pads only, leaving the sidebar to the view beneath", _ {
 		// `SampleMarkerEditor::renderMainPads` fills the main pads and `renderSidebar` defers to the
 		// root (`SampleMarkerEditor::renderSidebar`); `getGreyoutColsAndRows` is `0b10`.
+		Rig r;
+		r.open(SampleMarker::START);
 		const deluge::ui::shell::Scene& s = marker_scene();
 		expect(s.pad_regions()).to_equal(deluge::ui::shell::PadRegions::Main);
 		expect(static_cast<uint64_t>(s.greyout_mask().cols)).to_equal(uint64_t{0b10});
 		expect(static_cast<uint64_t>(s.greyout_mask().rows)).to_equal(uint64_t{0});
+	});
+
+	it("draws the clip's sidebar over the keyboard screen, whose own sidebar is its layout's", _ {
+		// `SampleMarkerEditor::renderSidebar`: over the keyboard, `instrumentClipView`'s sidebar.
+		Rig r;
+		deluge::ui::scenes::spec::FakePresetLoad clips;
+		bind::ClipSidebar sidebar{};
+		sidebar[2][1] = {.r = 10, .g = 20, .b = 30};
+		clips.sidebar = sidebar;
+		MenuContext c = r.ctx();
+		c.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
+		c.ports.preset_load = &clips;
+		marker_scene().open(c);
+		r.shell.init(SceneId{kMarkerSceneKind, static_cast<uint16_t>(SampleMarker::START)});
+		r.tick(0);
+		expect(marker_scene().pad_regions()).to_equal(deluge::ui::shell::PadRegions::All);
+		expect(r.fake.grid().grid().at(17, 2)).to_equal(deluge::ui::gfx::Color{.r = 10, .g = 20, .b = 30});
+		expect(r.fake.grid().grid().at(16, 2)).to_equal(deluge::ui::gfx::Color{});
 	});
 
 	it("claims every pad but the audition column, which the host hands to the clip view", _ {
@@ -748,7 +761,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		}
 
 		// A range below it: the locked range is now the source's second, and the new first holds the same file.
-		expect(deluge::gui::shell_host::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
 		auto* inserted = static_cast<MultisampleRange*>(r.source->ranges.getElement(0));
 		auto* moved = static_cast<MultisampleRange*>(r.source->ranges.getElement(1));
 		r.range = moved; // the source's vector moved it
@@ -784,7 +797,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.range->sampleHolder.loopEndPos = 8 * kZoomMax;
 		deluge::edits::recordRanges(*r.sound, 0); // the range set up here is the record's
 		// A range below the edited one, so the edited one is the source's second.
-		expect(deluge::gui::shell_host::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->insert_range(r.slot(), 0, 0, 40, std::nullopt)).to_be_true();
 		auto* below = static_cast<MultisampleRange*>(r.source->ranges.getElement(0));
 		below->sampleHolder.filePath = "SAMPLES/A.WAV";
 		below->sampleHolder.audioFile = r.sample;
@@ -797,7 +810,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		const uint64_t identity = r.range->identity();
 
 		// Deleting the range below moves the edited one down into its slot, by move-assignment.
-		expect(deluge::gui::shell_host::host_ports().sound_writes->delete_range(r.slot(), 0, 0, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().sound_writes->delete_range(r.slot(), 0, 0, std::nullopt)).to_be_true();
 		r.range = static_cast<MultisampleRange*>(r.source->ranges.getElement(0));
 		expect(r.range->identity()).to_equal(identity);
 
@@ -945,11 +958,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			r.tick(40);
 			r.pad(kDisplayWidth, 0, false, 45);
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 0}, 45);
-			currentUIMode = UI_MODE_AUDITIONING;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 255}, 50);
 			r.tick(50);
 			expect(on_stack(r)).to_be_true();
-			currentUIMode = UI_MODE_NONE;
+			deluge::ui::scenes::spec::stage({});
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 0}, 55);
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 255}, 60);
 			r.tick(60);
@@ -1004,11 +1017,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.pad(9, 3, false, 235);
 		r.x_enc_button(false, 240);
 		r.tick(240);
-		currentUIMode = UI_MODE_AUDITIONING; // a turn scrolls while auditioning
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // a turn scrolls while auditioning
 		const int64_t scroll = r.view().has_value() ? r.view()->scroll : -1;
 		r.turn_horizontal(1, 250);
 		r.tick(250);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(static_cast<int32_t>(marker_scene().x_zoom())).to_equal(zoomed);
 		expect(r.view().has_value()).to_be_true();
 		if (r.view().has_value()) {
@@ -1032,9 +1045,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("slides a zoom over 110 ms from the old view to the new one, refusing every input while it slides", _ {
-		// `WaveformBasicNavigator::zoom` and `PadLEDs::renderZoom`, drawn every 50 ms; under `UI_MODE_HORIZONTAL_ZOOM`
-		// the select encoder (`selectEncoderAction`), the horizontal encoder (`zoomUIModes`), BACK and the mute column
-		// (`!currentUIMode`), a pad press (`padAction`) and X_ENC (`buttonAction`) are all refused.
+		// `WaveformBasicNavigator::zoom` and `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`), drawn
+		// every 50 ms; under `UI_MODE_HORIZONTAL_ZOOM` the select encoder (`selectEncoderAction`), the horizontal
+		// encoder (`zoomUIModes`), BACK and the mute column (`!currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`)),
+		// a pad press (`padAction`) and X_ENC (`buttonAction`) are all refused.
 		Rig r;
 		r.range->sampleHolder.startPos = 4 * kZoomMax;
 		r.range->sampleHolder.endPos = 12 * kZoomMax;
@@ -1105,8 +1119,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("leaves no slide behind when it closes mid-slide, or when its waveform goes away", _ {
-		// Legacy's `currentUIMode` is dropped on the way out of every UI; a slide left running would refuse every
-		// input of the next visit, or of this one with nothing left to draw.
+		// Legacy's `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is dropped on the way out of every UI; a
+		// slide left running would refuse every input of the next visit, or of this one with nothing left to draw.
 		{
 		Rig r;
 		r.open(SampleMarker::START);
@@ -1165,11 +1179,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(static_cast<int>(r.top())).to_equal(static_cast<int>(kMarkerSceneKind));
 		const std::array<uint64_t, 4> after{h.startPos, h.endPos, h.loopStartPos, h.loopEndPos};
 		expect(after).to_equal(before);
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		r.pad(8, 7, true, 110); // LPF frequency while auditioning: the marker's own press
 		r.tick(110);
 		r.pad(8, 7, false, 115);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		r.tick(120);
 		expect(static_cast<int>(r.top())).to_equal(static_cast<int>(kMarkerSceneKind));
 		r.pad(8, 7, true, 130); // LPF frequency: the menu, on its page, focused on it
@@ -1264,16 +1278,16 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		Rig r;
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
-		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&instrumentClipRootView());
-		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
-		expect(spec::open_shortcut_over(&instrumentClipRootView(), r.song.clip, 0, 7)).to_be_true();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
+		expect(spec::open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, r.song.clip, 0, 7)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
-		expect(&shellHostUI.shell().stack().input_top()).to_equal(&marker_scene());
+		expect(&deluge::app::application().shell().stack().input_top()).to_equal(&marker_scene());
 		const int32_t before = r.song.clip->yScroll;
-		(void)shellHostUI.verticalEncoderAction(1);
+		deluge::ui::test::root_input::vertical(1);
 		expect(r.song.clip->yScroll).not_().to_equal(before);
 		const int32_t moved = r.song.clip->yScroll;
 		// With SHIFT or X_ENC held the clip view would move or transpose the notes on screen; the editor keeps the
@@ -1295,7 +1309,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		const int32_t colour = r.song.clip->colourOffset();
 		{
 			spec::ShiftHeld shift;
-			(void)shellHostUI.verticalEncoderAction(1);
+			deluge::ui::test::root_input::vertical(1);
 		}
 		expect(r.song.clip->yScroll).to_equal(moved);
 		expect(r.song.clip->colourOffset()).to_equal(colour); // the clip view would shift its colours
@@ -1303,10 +1317,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		if (r.song.clip->getNoteRowForYNote(note_y) != nullptr) {
 			expect(r.song.clip->getNoteRowForYNote(note_y)->hasNoNotes()).to_be_false();
 		}
-		const auto xy = deluge::hid::button::toXY(deluge::hid::button::X_ENC);
-		Buttons::buttonStates[xy.x][xy.y] = true;
-		(void)shellHostUI.verticalEncoderAction(1);
-		Buttons::buttonStates[xy.x][xy.y] = false;
+		deluge::ui::scenes::spec::board_hold(deluge::ui::shell::ButtonId::XEnc, true);
+		deluge::ui::test::root_input::vertical(1);
+		deluge::ui::scenes::spec::board_hold(deluge::ui::shell::ButtonId::XEnc, false);
 		NoteRow* still = r.song.clip->getNoteRowForYNote(note_y);
 		expect(still).not_().to_be_null();
 		if (still != nullptr) {
@@ -1316,9 +1329,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 
 	it("draws the playhead on every row with the flash cursor Slow, flashes it Fast, and shows nothing Off", _ {
 		// `graphicsRoutine` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`): `(pos - xScroll) / xZoom`, all
-		// eight rows, through `PadLEDs::setTickSquares`.
+		// eight rows, through `PadLEDs::setTickSquares` (`origin/main:src/deluge/hid/led/pad_leds.h`).
 		const uint8_t saved = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		Rig r;
 		bind::test::FakeWaveforms playing = host_fake(r.address());
 		r.waveforms = &playing;
@@ -1339,7 +1352,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		}
 		// Fast: nothing painted; the PIC flashes each row's square when it moves (`setTickSquares`' fast arm), and
 		// only then -- the square it is on was already handed over under Slow.
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		size_t from = r.fake.flashes_sent.size();
 		r.tick(40);
 		expect(r.fake.grid().grid().at(7, 0)).not_().to_equal(tick);
@@ -1353,7 +1366,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(at_nine).to_equal(size_t{8});
 		expect(r.fake.grid().grid().at(9, 0)).not_().to_equal(tick);
 		// Off: nothing, and nothing asked for.
-		FlashStorage::flashCursor = FLASH_CURSOR_OFF;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::OFF);
 		from = r.fake.flashes_sent.size();
 		playing.waveforms[0].position = 11 * kZoomMax;
 		r.tick(80);
@@ -1361,7 +1374,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(r.fake.flashes_sent.size()).to_equal(from);
 		expect(marker_scene().next_timer()).not_().to_equal(std::optional<uint32_t>{15});
 		// The voice ends under Slow: one more frame, which clears the playhead, and then no more.
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		playing.waveforms[0].position = 7 * kZoomMax;
 		r.tick(100);
 		r.tick(120);
@@ -1392,10 +1405,10 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("refuses a tap and the held pad's release once a note auditions under the hold", _ {
-		// `padAction` refuses a press unless `currentUIMode` is exactly AUDITIONING or HOLDING_SAMPLE_MARKER, and ends
-		// the hold only under HOLDING_SAMPLE_MARKER exactly (`SampleMarkerEditor::padAction`'s press and release arms).
-		// The hold assigns the mode in the same function, so an audition already sounding when the marker went down no
-		// longer counts.
+		// `padAction` refuses a press unless `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) is exactly
+		// AUDITIONING or HOLDING_SAMPLE_MARKER, and ends the hold only under HOLDING_SAMPLE_MARKER exactly
+		// (`SampleMarkerEditor::padAction`'s press and release arms). The hold assigns the mode in the same function,
+		// so an audition already sounding when the marker went down no longer counts.
 		Rig r;
 		r.range->sampleHolder.startPos = 2 * kZoomMax;
 		r.range->sampleHolder.endPos = 12 * kZoomMax;
@@ -1403,14 +1416,14 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(0);
 		r.pad(2, 3, true, 10); // hold START
 		r.tick(10);
-		currentUIMode = UI_MODE_AUDITIONING; // a note auditioned under the hold
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // a note auditioned under the hold
 		r.pad(6, 3, true, 20);
 		r.pad(6, 3, false, 25);
 		r.pad(2, 3, false, 30); // the held pad's release, refused too
 		r.tick(30);
 		expect(static_cast<int32_t>(r.range->sampleHolder.loopStartPos)).to_equal(0);
 		expect(marker_scene().holding_marker()).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("takes a tap and the held pad's release under an audition that was already sounding when the hold began", _ {
@@ -1419,7 +1432,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		q.range->sampleHolder.endPos = 12 * kZoomMax;
 		q.open(SampleMarker::START);
 		q.tick(0);
-		currentUIMode = UI_MODE_AUDITIONING; // already sounding when START goes down
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // already sounding when START goes down
 		q.pad(2, 3, true, 10);
 		q.tick(10);
 		q.pad(6, 3, true, 20);
@@ -1429,7 +1442,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		q.pad(2, 3, false, 30);
 		q.tick(30);
 		expect(marker_scene().holding_marker()).to_be_false();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("pops LOCK and then FREE as the loop lock toggles, and FREE as a loop marker is removed", _ {
@@ -1552,12 +1565,14 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("greys at once over the keyboard screen and fades in elsewhere", _ {
-		// `SampleMarkerEditor::opened`: `if (getRootUI() == &keyboardScreen) PadLEDs::skipGreyoutFade()`.
+		// `SampleMarkerEditor::opened`:
+		// `if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) PadLEDs::skipGreyoutFade()` (`origin/main:src/deluge/hid/led/pad_leds.h`).
+		// 
 		Rig r;
 		r.open(SampleMarker::START);
 		expect(marker_scene().greyout_changes_instantly()).to_be_false();
 		MenuContext c = r.ctx();
-		c.root_is_keyboard = true;
+		c.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
 		marker_scene().open(c);
 		expect(marker_scene().greyout_changes_instantly()).to_be_true();
 	});
@@ -1947,7 +1962,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.range->sampleHolder.endPos = 14 * kZoomMax;
 		r.open(SampleMarker::LOOP_START);
 		r.tick(0);
-		const bind::WaveformInfo info = *deluge::gui::shell_host::host_ports().waveforms->info(r.address());
+		const bind::WaveformInfo info = *deluge::ports::host_ports().waveforms->info(r.address());
 		const deluge::ui::views::oled::MarkerPosition d = marker_scene().present_position(info);
 		expect(d.label).to_equal(std::string_view{"Loop start"});
 		expect(d.loop_locked).to_be_false();
@@ -1962,7 +1977,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.range->sampleHolder.loopLocked = true;
 		r.open(SampleMarker::LOOP_END);
 		r.tick(0);
-		const bind::WaveformInfo info = *deluge::gui::shell_host::host_ports().waveforms->info(r.address());
+		const bind::WaveformInfo info = *deluge::ports::host_ports().waveforms->info(r.address());
 		const deluge::ui::views::oled::MarkerPosition locked = marker_scene().present_position(info);
 		expect(locked.label).to_equal(std::string_view{"Loop end"});
 		expect(locked.loop_locked).to_be_true();
@@ -2039,7 +2054,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 
 	it("presents the playhead's column on every row, painted with the flash cursor Slow", _ {
 		const uint8_t saved = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		Rig r;
 		r.open(SampleMarker::END);
 		r.tick(0);
@@ -2051,7 +2066,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		for (const deluge::ui::widgets::grid::TickSquare& t : d.per_row) {
 			expect(static_cast<int32_t>(t.col)).to_equal(7);
 		}
-		FlashStorage::flashCursor = FLASH_CURSOR_OFF;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::OFF);
 		const deluge::ui::views::grid::Playhead off = marker_scene().present_playhead(16, 7 * kZoomMax);
 		expect(off.paint).to_be_false();
 		expect(off.flash).to_be_false();

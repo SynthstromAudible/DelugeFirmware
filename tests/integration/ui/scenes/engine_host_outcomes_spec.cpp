@@ -2,17 +2,23 @@
 /// @brief The engine host's own arms: the UI modes, LEDs and model facts it sets at the raise, and what it does with an
 ///        outcome whose payload is not its kind's. What the presenters show is song_load_outcomes_spec's and the
 ///        presenter specs'.
+#include "app/hosts.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include "ports/engine_host.h"
+#include "ports/shell_guest_follow.h"
+#include "ports/view.h"
 #include "support/current_song.h"
+#include "support/held_gestures.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+
+#include "ui/shell/gesture.h"
+
+#include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -23,21 +29,11 @@ namespace notify = deluge::base::notify;
 using notify::OutcomeKind;
 
 void handle(OutcomeKind kind, notify::Payload payload = {}) {
-	deluge::gui::shell_host::handleOutcome({kind, payload});
+	deluge::ports::handleOutcome({kind, payload});
 }
 
 [[nodiscard]] int on(bool v) {
 	return v ? 1 : 0;
-}
-
-/// Whether @p led is blinking.
-bool blinking(IndicatorLED led) {
-	return indicator_leds::getLedBlinkerIndex(led) != 255;
-}
-
-/// Stop @p led blinking, so the next case starts from a still LED.
-void still(IndicatorLED led) {
-	indicator_leds::setLedState(led, false);
 }
 
 } // namespace
@@ -45,41 +41,32 @@ void still(IndicatorLED led) {
 // clang-format off
 describe engine_host_outcomes("the engine host's arms", $ {
 	after_each([] {
-		currentUIMode = UI_MODE_NONE;
-		still(IndicatorLED::RECORD);
-		still(IndicatorLED::SYNC_SCALING);
+		deluge::ui::scenes::spec::stage({});
 		(void)notify::dirty().drain();
 	});
 
-	it("blinks RECORD when the arrangement record arms, and not when it disarms", _ {
-		still(IndicatorLED::RECORD);
-		handle(OutcomeKind::RecordArmChanged, notify::FlagOutcome{false});
-		expect(blinking(IndicatorLED::RECORD)).to_be_false();
-		handle(OutcomeKind::RecordArmChanged, notify::FlagOutcome{true});
-		expect(blinking(IndicatorLED::RECORD)).to_be_true();
-	});
-
-	it("alerts on the sync-scaling LED when the scaling changes", _ {
-		still(IndicatorLED::SYNC_SCALING);
+	it("blinks SYNC SCALING on the shell's next tick when the sync-scaling clip refuses an edit", _ {
+		deluge::app::UiHost& runtime = deluge::app::ui_host();
 		handle(OutcomeKind::SyncScalingChanged);
-		expect(blinking(IndicatorLED::SYNC_SCALING)).to_be_true();
+		runtime.tick(runtime.now_ms(), runtime.current_host());
+		expect(deluge::ui::scenes::spec::led_blinking(deluge::ui::shell::ButtonId::SyncScaling)).to_be_true();
 	});
 
 	it("closes the loading gate for an import and opens only its own mode again", _ {
 		using notify::GateOwner;
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{true, GateOwner::FolderImport});
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Loading)).to_be_true();
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::FolderImport});
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(deluge::ports::view::none_held()).to_be_true();
 
-		currentUIMode = UI_MODE_STUTTERING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Stuttering});
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::SampleClaim});
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 	});
 
 	it("leaves the output's change unraised under a UI that is not the shell's", _ {
 		deluge::ui::scenes::spec::SongFixture song = deluge::ui::scenes::spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		(void)notify::dirty().drain();
 		handle(OutcomeKind::ViewFollowUp, notify::FollowUpOutcome{notify::FollowUp::OutputChangedUnderRoot, notify::kNoId});
 		expect(notify::dirty().drain().has(notify::Dirty::OutputChanged)).to_be_false();
@@ -107,14 +94,11 @@ describe engine_host_outcomes("the engine host's arms", $ {
 	});
 
 	it("does nothing with an outcome whose payload is not its kind's", _ {
-		currentUIMode = UI_MODE_STUTTERING;
-		still(IndicatorLED::RECORD);
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Stuttering});
 		handle(OutcomeKind::GateChanged);
-		handle(OutcomeKind::RecordArmChanged);
 		handle(OutcomeKind::ViewFollowUp);
 		handle(OutcomeKind::OutputTypeBlink);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
-		expect(blinking(IndicatorLED::RECORD)).to_be_false();
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 	});
 });
 // clang-format on

@@ -20,6 +20,7 @@
 #include "project/param_address.h"    // OwnerId
 #include "project/param_automation.h" // DocParamManager
 #include "project/param_store_map.h"
+#include "project/record_store.h"
 #include "project/shared.h"
 import std.compat;
 
@@ -47,6 +48,8 @@ struct BackedParamKey {
 /// cursor-holder. A component of `deluge::project::Song`.
 struct BackedParams {
 	ParamStoreMap<BackedParamKey> by_owner;
+	/// @brief What notes a write of the store's records (RecordStore::Noted).
+	using Noted = ParamStoreMap<BackedParamKey>::Noted;
 
 	/// @return The manager for exactly (@p owner, @p clip_id), to read, or nullptr. Valid until its next write.
 	[[nodiscard]] const DocParamManager* find(const OwnerId& owner, std::optional<uint32_t> clip_id) const {
@@ -54,20 +57,24 @@ struct BackedParams {
 	}
 	/// @return The manager for (@p owner, @p clip_id), to write (copied first while anything else holds it), or nullptr
 	/// when there is none.
-	[[nodiscard]] DocParamManager* writable(const OwnerId& owner, std::optional<uint32_t> clip_id) {
-		return by_owner.writable(BackedParamKey{.owner = owner, .clip_id = clip_id});
+	/// The version it replaces is noted first by @p by.
+	[[nodiscard]] DocParamManager* writable(const OwnerId& owner, std::optional<uint32_t> clip_id, const Noted& by) {
+		return by_owner.writable(BackedParamKey{.owner = owner, .clip_id = clip_id}, by);
 	}
 	/// @return The manager for (@p owner, @p clip_id), to write: an empty one made when there is none.
-	[[nodiscard]] DocParamManager& write(const OwnerId& owner, std::optional<uint32_t> clip_id) {
-		return *by_owner.write(BackedParamKey{.owner = owner, .clip_id = clip_id});
+	/// The version it replaces is noted first by @p by.
+	[[nodiscard]] DocParamManager& write(const OwnerId& owner, std::optional<uint32_t> clip_id, const Noted& by) {
+		return *by_owner.write(BackedParamKey{.owner = owner, .clip_id = clip_id}, by);
 	}
 	/// @brief The manager for @p key becomes @p manager.
-	void put(const BackedParamKey& key, DocParamManager manager) {
-		by_owner.restore(key, Shared<DocParamManager>::make(std::move(manager)));
+	/// The version it replaces is noted first by @p by.
+	void put(const BackedParamKey& key, DocParamManager manager, const Noted& by) {
+		by_owner.restore(key, Shared<DocParamManager>::make(std::move(manager)), by);
 	}
 	/// @brief Drop the manager for (@p owner, @p clip_id).
-	void remove(const OwnerId& owner, std::optional<uint32_t> clip_id) {
-		by_owner.erase(BackedParamKey{.owner = owner, .clip_id = clip_id});
+	/// The version it replaces is noted first by @p by.
+	void remove(const OwnerId& owner, std::optional<uint32_t> clip_id, const Noted& by) {
+		by_owner.erase(BackedParamKey{.owner = owner, .clip_id = clip_id}, by);
 	}
 	/// @return The keys of @p owner's managers, its clipless one first, then by clip.
 	[[nodiscard]] std::vector<BackedParamKey> keys_of(const OwnerId& owner) const {
@@ -86,9 +93,10 @@ struct BackedParams {
 
 	/// @brief Drop every manager for @p owner (all clip overrides): on an instrument's or drum's death.
 	/// @pre The owner's engine ParamManagers are gone, so nothing is still bound to these stores.
-	void removeOwner(const OwnerId& owner) {
+	/// Each version it lets go of is noted first by @p by.
+	void removeOwner(const OwnerId& owner, const Noted& by) {
 		for (const BackedParamKey& key : keys_of(owner)) {
-			by_owner.erase(key);
+			by_owner.erase(key, by);
 		}
 	}
 

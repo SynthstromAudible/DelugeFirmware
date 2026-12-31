@@ -97,8 +97,9 @@ struct InputSnapshot {
 	/// The clock an encoder's acceleration is timed on, in milliseconds, apart from `now_ms` as legacy keeps it
 	/// apart: 0 when the host gives none.
 	uint32_t acceleration_clock_ms = 0;
-	/// Is the Select button down? A level, like `shift`: legacy's `Buttons::isButtonPressed(SELECT_ENC)`, which a
-	/// value edit reads to use up the press it is turning under (`Value::selectEncoderAction`).
+	/// Is the Select button down? A level, like `shift`: legacy's
+	/// `Buttons::isButtonPressed(SELECT_ENC)` (`origin/main:src/deluge/hid/buttons.h`), which a value edit reads to use
+	/// up the press it is turning under (`Value::selectEncoderAction`).
 	bool select_held = false;
 	/// This tick's Select detents as the turns they came in, oldest first; their detents add up to `turn`. What an
 	/// accelerated select edit reads, timing each turn on its own time, as `main`'s `HorizontalMenu` times each turn

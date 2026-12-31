@@ -56,13 +56,13 @@ bool is_param_of(const MappingTarget& target, ControlsAddress owner) {
 
 } // namespace
 
-void MappingTable::restore(Mapping mapping) {
-	Entries& entries = *entries_.write();
+void MappingTable::restore(Mapping mapping, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	entries.push_back(std::move(mapping));
 }
 
-void MappingTable::restore_version(Shared<Entries> entries) {
-	entries_.restore(entries ? std::move(entries) : Shared<Entries>::make());
+void MappingTable::restore_version(Shared<Entries> entries, const Noted& by) {
+	entries_.restore(entries ? std::move(entries) : Shared<Entries>::make(), by);
 }
 
 bool MappingTable::holds(const Mapping& mapping) const {
@@ -78,8 +78,8 @@ bool MappingTable::holds(const Mapping& mapping) const {
 	return same != entries.end() && *same == learned;
 }
 
-Mapping& MappingTable::learn(Mapping mapping) {
-	Entries& entries = *entries_.write();
+Mapping& MappingTable::learn(Mapping mapping, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	const bool is_param = std::holds_alternative<OwnerParamTarget>(mapping.target);
 	if (is_param) {
 		mapping.relative = mapping.source.note_or_cc != kPitchBend;
@@ -94,12 +94,12 @@ Mapping& MappingTable::learn(Mapping mapping) {
 	return entries.emplace_back(std::move(mapping));
 }
 
-Mapping& MappingTable::relearn(const MidiCommand& old_source, Mapping mapping) {
-	Entries& entries = *entries_.write();
+Mapping& MappingTable::relearn(const MidiCommand& old_source, Mapping mapping, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	auto old = std::ranges::find_if(
 	    entries, [&](const Mapping& entry) { return entry.target == mapping.target && entry.source == old_source; });
 	if (old == entries.end() || !std::holds_alternative<OwnerParamTarget>(mapping.target)) {
-		return learn(std::move(mapping));
+		return learn(std::move(mapping), by);
 	}
 	mapping.relative = mapping.source.note_or_cc != kPitchBend;
 	*old = std::move(mapping);
@@ -119,11 +119,11 @@ Mapping& MappingTable::relearn(const MidiCommand& old_source, Mapping mapping) {
 	return *equal;
 }
 
-size_t MappingTable::unlearn(const MappingTarget& target) {
+size_t MappingTable::unlearn(const MappingTarget& target, const Noted& by) {
 	if (find(target) == nullptr) {
 		return 0; // nothing to remove: the record is left as it is
 	}
-	Entries& entries = *entries_.write();
+	Entries& entries = *entries_.write(by);
 	return std::erase_if(entries, [&](const Mapping& entry) { return entry.target == target; });
 }
 
@@ -139,12 +139,12 @@ const Mapping* MappingTable::find(const MappingTarget& target) const {
 	return found == entries.end() ? nullptr : &*found;
 }
 
-void MappingTable::retarget_output(uint32_t from, uint32_t to) {
+void MappingTable::retarget_output(uint32_t from, uint32_t to, const Noted& by) {
 	if (from == to) {
 		return;
 	}
-	Entries& entries = *entries_.write();
-	forget_output(to);
+	Entries& entries = *entries_.write(by);
+	forget_output(to, by);
 	for (Mapping& entry : entries) {
 		if (is_output_param(entry.target, from)) {
 			std::get<OwnerParamTarget>(entry.target).owner.id = to;
@@ -156,11 +156,11 @@ void MappingTable::retarget_output(uint32_t from, uint32_t to) {
 	}
 }
 
-void MappingTable::copy_params(uint32_t from, uint32_t to) {
+void MappingTable::copy_params(uint32_t from, uint32_t to, const Noted& by) {
 	if (from == to) {
 		return;
 	}
-	Entries& entries = *entries_.write();
+	Entries& entries = *entries_.write(by);
 	std::erase_if(entries, [&](const Mapping& entry) { return is_output_param(entry.target, to); });
 	const size_t count = entries.size();
 	for (size_t i = 0; i < count; i++) {
@@ -172,22 +172,22 @@ void MappingTable::copy_params(uint32_t from, uint32_t to) {
 	}
 }
 
-void MappingTable::copy_clip_mute(uint32_t from, uint32_t to) {
+void MappingTable::copy_clip_mute(uint32_t from, uint32_t to, const Noted& by) {
 	if (from == to) {
 		return;
 	}
 	const Mapping* source = find(ClipMuteTarget{from});
 	if (source == nullptr) {
-		unlearn(ClipMuteTarget{to});
+		unlearn(ClipMuteTarget{to}, by);
 		return;
 	}
 	Mapping copy = *source;
 	copy.target = ClipMuteTarget{to};
-	learn(std::move(copy));
+	learn(std::move(copy), by);
 }
 
-void MappingTable::set_params(ControlsAddress owner, std::span<const Mapping> knobs) {
-	Entries& entries = *entries_.write();
+void MappingTable::set_params(ControlsAddress owner, std::span<const Mapping> knobs, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	const auto first =
 	    std::ranges::find_if(entries, [&](const Mapping& entry) { return is_param_of(entry.target, owner); });
 	const auto at = static_cast<size_t>(first - entries.begin());
@@ -206,24 +206,24 @@ std::vector<Mapping> MappingTable::params_of(ControlsAddress owner) const {
 	return knobs;
 }
 
-void MappingTable::set_relative(size_t index, bool relative) {
-	Entries& entries = *entries_.write();
+void MappingTable::set_relative(size_t index, bool relative, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	if (index < entries.size() && std::holds_alternative<OwnerParamTarget>(entries[index].target)) {
 		entries[index].relative = relative;
 	}
 }
 
-void MappingTable::forget_clip(uint32_t clip_id) {
-	unlearn(ClipMuteTarget{clip_id});
+void MappingTable::forget_clip(uint32_t clip_id, const Noted& by) {
+	unlearn(ClipMuteTarget{clip_id}, by);
 }
 
-void MappingTable::forget_drum(uint32_t drum_id) {
-	Entries& entries = *entries_.write();
+void MappingTable::forget_drum(uint32_t drum_id, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	std::erase_if(entries, [&](const Mapping& entry) { return belongs_to_drum(entry.target, drum_id); });
 }
 
-void MappingTable::forget_output(uint32_t output_id) {
-	Entries& entries = *entries_.write();
+void MappingTable::forget_output(uint32_t output_id, const Noted& by) {
+	Entries& entries = *entries_.write(by);
 	std::erase_if(entries, [&](const Mapping& entry) { return belongs_to_output(entry.target, output_id); });
 }
 

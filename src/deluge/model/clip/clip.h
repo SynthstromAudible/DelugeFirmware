@@ -250,7 +250,10 @@ public:
 		}
 	}
 	/// @brief The clip's own fields (its record's DocClipFields), to read.
-	[[nodiscard]] const deluge::project::DocClipFields& fields() const { return docClip_->fields; }
+	[[nodiscard]] const deluge::project::DocClipFields& fields() const {
+		deluge::note_clip_field_read();
+		return docClip_->fields;
+	}
 	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
 	///        note_clip_fields), except on the render tier, whose writes (a take lengthening its clip) no step holds.
 	[[nodiscard]] deluge::project::DocClipFields& write_fields();
@@ -258,9 +261,10 @@ public:
 	///        changes one: a write that changes nothing is noted nowhere.
 	template <std::invocable<deluge::project::DocClipFields&> Change>
 	void update_fields(Change&& change) {
-		deluge::project::DocClipFields changed = fields();
+		const deluge::project::DocClipFields& current = fields();
+		deluge::project::DocClipFields changed = current;
 		std::forward<Change>(change)(changed);
-		if (!(changed == fields())) {
+		if (!(changed == current)) {
 			write_fields() = std::move(changed);
 		}
 	}

@@ -1,4 +1,5 @@
 #include "model/edits/owner_lanes.h"
+#include "model/edits/write_recorder.h"
 
 #include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
@@ -17,6 +18,7 @@
 #include "processing/players/playing_value.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -44,10 +46,12 @@ project::DocParamManager* model_sets(::Song& song, const project::OwnerKey& owne
 	case OwnerId::Kind::SONG:
 		return &song.project.master_params;
 	case OwnerId::Kind::CLIP:
-		return song.project.clip_params.writable(owner.owner.id);
+		return song.project.clip_params.writable(owner.owner.id,
+		                                         deluge::edits::sink<deluge::project::ClipParamRecords>(song.project));
 	case OwnerId::Kind::INSTRUMENT:
 	case OwnerId::Kind::DRUM:
-		return song.project.backed_params.writable(owner.owner, owner.clip_id);
+		return song.project.backed_params.writable(
+		    owner.owner, owner.clip_id, deluge::edits::sink<deluge::project::BackedParamRecords>(song.project));
 	case OwnerId::Kind::NOTE_ROW:
 		break;
 	}
@@ -110,7 +114,7 @@ void for_each_lane(::Song& song, const project::OwnerKey& owner, const LaneVisit
 		return;
 	}
 	::NoteRow* row = melodic_row(song, owner.owner);
-	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+	ExpressionParamSet* mpe = row != nullptr ? row->params().getExpressionParamSet() : nullptr;
 	if (mpe == nullptr) {
 		return;
 	}
@@ -130,7 +134,7 @@ std::optional<LaneOwnerSpan> row_owner(::Song& song, ::InstrumentClip& clip, ::N
 		}
 		return LaneOwnerSpan{.key = key_of(*key), .length = length};
 	}
-	if (row.paramManager.getExpressionParamSet() == nullptr) {
+	if (row.params().getExpressionParamSet() == nullptr) {
 		return std::nullopt;
 	}
 	return LaneOwnerSpan{.key = {.owner = OwnerId::note_row(clip.id(), row.y()), .clip_id = std::nullopt},
@@ -166,10 +170,10 @@ std::vector<LaneOwnerSpan> clip_wide_owners(::Song& song, ::Clip& clip) {
 
 project::DocAutoParam* lane_at(::Song& song, const project::ParamAddress& address) {
 	if (address.owner.kind != OwnerId::Kind::NOTE_ROW) {
-		return song.project.resolveParam(address);
+		return song.project.resolve_param(address, deluge::edits::recorder());
 	}
 	::NoteRow* row = melodic_row(song, address.owner);
-	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+	ExpressionParamSet* mpe = row != nullptr ? row->params().getExpressionParamSet() : nullptr;
 	if (mpe == nullptr || address.space != ParamSpace::EXPRESSION
 	    || address.id.value >= static_cast<uint32_t>(mpe->getNumParams())) {
 		return nullptr;
@@ -187,7 +191,7 @@ std::optional<bridge::LaneTarget> lane_target(::Song& song, const project::Param
 LanePlay lane_play(::Song& song, const project::ParamAddress& address) {
 	if (address.owner.kind == OwnerId::Kind::NOTE_ROW) {
 		::NoteRow* row = melodic_row(song, address.owner);
-		ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+		ExpressionParamSet* mpe = row != nullptr ? row->params().getExpressionParamSet() : nullptr;
 		if (mpe == nullptr) {
 			return {};
 		}
@@ -206,8 +210,8 @@ void end_takes(::Song& song, const project::OwnerKey& owner) {
 		return;
 	}
 	if (::NoteRow* row = melodic_row(song, owner.owner);
-	    row != nullptr && row->paramManager.getExpressionParamSet() != nullptr) {
-		modulation::endTake(*row->paramManager.getExpressionParamSet());
+	    row != nullptr && row->params().getExpressionParamSet() != nullptr) {
+		modulation::endTake(*row->params().getExpressionParamSet());
 	}
 }
 
@@ -217,10 +221,9 @@ void mark_lanes_changed(::Song& song, const project::OwnerKey& owner) {
 		return;
 	}
 	if (::NoteRow* row = melodic_row(song, owner.owner);
-	    row != nullptr && row->paramManager.getExpressionParamSet() != nullptr) {
-		row->paramManager.getExpressionParamSet()->refreshAutomationFlags(
-		    *row->paramManager.getExpressionParamSetSummary());
-		modulation::markLanesChanged(*row->paramManager.getExpressionParamSet());
+	    row != nullptr && row->params().getExpressionParamSet() != nullptr) {
+		row->params().getExpressionParamSet()->refreshAutomationFlags(*row->params().getExpressionParamSetSummary());
+		modulation::markLanesChanged(*row->params().getExpressionParamSet());
 	}
 }
 

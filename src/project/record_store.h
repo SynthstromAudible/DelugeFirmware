@@ -120,10 +120,10 @@ struct OwnHook {
 	~OwnHook() = default;
 };
 
-/// @brief A song's one record of a kind (the master chain, the mapping table): a Record whose writes and restores a
-/// capture frame (version_capture.h) is told of first, with the version it holds, as a RecordStore's are. Its key is
-/// std::monostate: there is one.
-template <class T>
+/// @brief A song's one record of a kind (the master chain, the mapping table): a Record each of whose writes and
+/// restores tells what notes it (a transaction's sink, transaction.cppm) first, with the version it holds, as a
+/// RecordStore's do. Its key is std::monostate: there is one.
+template <class T, ModelEdit kSwap = ModelEdit::Nodes>
 class NotedRecord {
 public:
 	/// @brief What runs before the record is written or restored, with the version it holds.
@@ -142,33 +142,28 @@ public:
 	/// @return Whether something else holds the record's version, so that a write copies it.
 	[[nodiscard]] bool held() const { return record_.held(); }
 
-	/// @brief The payload, to write (Record::write).
-	[[nodiscard]] RecordWriter<T> write() {
-		note();
+	/// @brief The payload, to write (Record::write), its version noted first by @p by.
+	[[nodiscard]] RecordWriter<T> write(const Noted& by) {
+		note(by);
 		return record_.write();
 	}
-	/// @brief The record holds @p version (Record::restore).
-	void restore(Shared<T> version) {
-		note();
+	/// @brief The record holds @p version (Record::restore), the version it held noted first by @p by.
+	void restore(Shared<T> version, const Noted& by) {
+		note(by);
 		record_.restore(std::move(version));
 	}
 
-	/// @brief @p noted runs before each write and restore. A copy of the record carries none.
-	/// @return The hook it replaces.
-	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
-
 private:
-	void note() const {
-		if (noted_.hook.note != nullptr) {
-			noted_.hook.note(std::monostate{}, record_.version(), noted_.hook.context);
+	void note(const Noted& by) const {
+		if (by.note != nullptr) {
+			by.note(std::monostate{}, record_.version(), by.context);
 		}
 		else {
 			note_unheld_record_edit();
 		}
 	}
 
-	Record<T> record_;
-	OwnHook<Noted> noted_;
+	Record<T, kSwap> record_;
 };
 
 /// @brief Owner records by key. A copy shares every record (a trial copy costs counts, not payloads); a copy or a
@@ -182,7 +177,8 @@ public:
 	/// @brief What the owner runs when a write of its record ends, or the record is restored or erased.
 	using Written = void (*)(const Key& key, void* context);
 	/// @brief What runs before a record is written, restored or erased, with the version it holds (none for a record
-	/// not yet made): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
+	/// not yet made): a transaction (transaction.cppm) keeps it, so the write's copy leaves it as it was. An empty one
+	/// notes the write nowhere and counts it, under an edit's scope, as an edit no step holds.
 	struct Noted {
 		void (*note)(const Key& key, const Shared<T>& before, void* context){nullptr};
 		void* context{nullptr};
@@ -234,9 +230,10 @@ public:
 	///         write to a payload nothing else holds keeps it.
 	[[nodiscard]] uint32_t stamp() const noexcept { return stamp_; }
 
-	/// @brief @p key's record, to write: made empty when absent, copied while anything else holds it.
+	/// @brief @p key's record, to write: made empty when absent, copied while anything else holds it; its version noted
+	/// first by @p by.
 	/// @throws The model's out-of-memory exception when the record cannot be made; the store is then unchanged.
-	[[nodiscard]] RecordWriter<T> write(const Key& key) {
+	[[nodiscard]] RecordWriter<T> write(const Key& key, const Noted& by) {
 		auto it = records_.find(key);
 		const bool made = it == records_.end();
 		if (made) {
@@ -244,7 +241,7 @@ public:
 			it = records_.try_emplace(key).first;
 		}
 		try {
-			note(it->first, it->second.version());
+			note(it->first, it->second.version(), by);
 			auto [payload, moved] = it->second.own();
 			if (moved) {
 				renew();
@@ -259,15 +256,15 @@ public:
 		}
 	}
 
-	/// @brief @p key's record, to write, copied first while anything else holds it; nullptr when the store has none
-	/// (it makes none).
+	/// @brief @p key's record, to write, copied first while anything else holds it, its version noted first by @p by;
+	/// nullptr when the store has none (it makes none).
 	/// @throws The model's out-of-memory exception when the record cannot be copied; the store is then unchanged.
-	[[nodiscard]] T* writable(const Key& key) {
+	[[nodiscard]] T* writable(const Key& key, const Noted& by) {
 		const auto it = records_.find(key);
 		if (it == records_.end()) {
 			return nullptr;
 		}
-		note(it->first, it->second.version());
+		note(it->first, it->second.version(), by);
 		auto [payload, moved] = it->second.own();
 		if (moved) {
 			renew();
@@ -275,14 +272,15 @@ public:
 		return &payload;
 	}
 
-	/// @brief @p key's record holds @p version; an empty version erases the record.
-	void restore(const Key& key, Shared<T> version) {
+	/// @brief @p key's record holds @p version, the version it held noted first by @p by; an empty version erases the
+	/// record.
+	void restore(const Key& key, Shared<T> version, const Noted& by) {
 		if (!version) {
-			erase(key);
+			erase(key, by);
 			return;
 		}
 		auto it = records_.find(key);
-		note(key, it == records_.end() ? Shared<T>{} : it->second.version());
+		note(key, it == records_.end() ? Shared<T>{} : it->second.version(), by);
 		if (it == records_.end()) {
 			const EditGuard guard{kMap};
 			it = records_.try_emplace(key).first;
@@ -292,14 +290,14 @@ public:
 		tell(it->first);
 	}
 
-	/// @brief Drop @p key's record; its version is freed when nothing else holds it.
-	void erase(const Key& key) {
+	/// @brief Drop @p key's record, the version it held noted first by @p by; it is freed when nothing else holds it.
+	void erase(const Key& key, const Noted& by) {
 		const auto it = records_.find(key);
 		if (it == records_.end()) {
 			return;
 		}
 		const Key erased = it->first;
-		note(erased, it->second.version());
+		note(erased, it->second.version(), by);
 		{
 			const EditGuard guard{kMap};
 			records_.erase(it);
@@ -314,10 +312,6 @@ public:
 		written_ = written;
 		context_ = context;
 	}
-
-	/// @brief @p noted runs before each write, restore and erase.
-	/// @return The hook it replaces.
-	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
 
 	/// @brief Reads the records in key order as (key, payload) pairs.
 	class Iterator {
@@ -350,9 +344,10 @@ private:
 	static void done(const void* key, void* store) noexcept {
 		static_cast<RecordStore*>(store)->tell(*static_cast<const Key*>(key));
 	}
-	void note(const Key& key, const Shared<T>& before) const {
-		if (noted_.hook.note != nullptr) {
-			noted_.hook.note(key, before, noted_.hook.context);
+	/// @brief Runs @p by with @p key's @p before; with none, the write is one no step holds (note_unheld_record_edit).
+	static void note(const Key& key, const Shared<T>& before, const Noted& by) {
+		if (by.note != nullptr) {
+			by.note(key, before, by.context);
 		}
 		else {
 			note_unheld_record_edit();
@@ -367,7 +362,6 @@ private:
 
 	Map records_;
 	uint32_t stamp_{detail::next_map_stamp()};
-	OwnHook<Noted> noted_;
 	Written written_{nullptr};
 	void* context_{nullptr};
 };

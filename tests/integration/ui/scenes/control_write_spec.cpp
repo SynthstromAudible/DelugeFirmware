@@ -2,15 +2,15 @@
 // edits (control_layer) and applies that layer's edit — the track's baseline under Track Link, the region a held pad
 // or a mod region covers, a take while the clip records, the lane's value otherwise.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/control_layer.h"
 #include "model/control_write.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
@@ -20,7 +20,9 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
+#include "ports/session_root.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
@@ -41,6 +43,8 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
@@ -59,14 +63,16 @@ namespace {
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -84,19 +90,20 @@ project::ParamAddress route_of(const Loaded& loaded, const Clip* clip) {
 }
 
 std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? std::optional{project::clip_value(project::baseline_for(song.project, address), *lane)}
 	                       : std::nullopt;
 }
 
 bool automated(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && !lane->nodes().empty();
 }
 
 /// Fill @p clip's set with cables of no route, to a voice's limit.
 void fill(Song& song, const Loaded& loaded, const Clip* clip) {
-	project::DocParamManager* set = song.project.backed_params.writable(loaded.owner, clip->id());
+	project::DocParamManager* set = song.project.backed_params.writable(
+	    loaded.owner, clip->id(), deluge::edits::sink<deluge::project::BackedParamRecords>(song.project));
 	for (uint32_t c = 0; set != nullptr && set->cables.size() < project::kMaxRoutesPerSet; c++) {
 		set->cables.push_back({.depth = deluge::plugin::ParamId{0x7F000000u + c}, .polarity = 1});
 	}
@@ -231,7 +238,7 @@ describe control_write("control_write", ${
 		const std::string before = deluge::ui::scenes::spec::param_store_digest(song.project);
 		const auto cable = [&](uint8_t polarity) {
 			return Run{[&, polarity](deluge::edits::Context& ctx) {
-				ctx.model.backed_params.write(loaded.owner, clip.id()).cables.push_back(
+				ctx.model.backed_params.write(loaded.owner, clip.id(), deluge::edits::sink<deluge::project::BackedParamRecords>(ctx.model)).cables.push_back(
 				    {.depth = deluge::plugin::ParamId{0x7F000000u}, .polarity = polarity});
 			}};
 		};

@@ -154,10 +154,12 @@ fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
 }
 
 /// Sets `cfg(dsp_bench)` when the C++ was built with the DSP bench, so a normal image carries none
-/// of the bench's boot path.
+/// of the bench's boot path. A DSP bench image spawns neither the USB nor the OLED task, so the link drops their task
+/// pools: `__sdram_app_tasks_absent` tells `linker/sdram_sections.x` not to require them in SDRAM.
 fn emit_bench_cfg(dsp_bench: bool) {
     if dsp_bench {
         println!("cargo::rustc-cfg=dsp_bench");
+        println!("cargo:rustc-link-arg=-Wl,--defsym=__sdram_app_tasks_absent=1");
     }
 }
 
@@ -287,12 +289,16 @@ fn sdram_sources(repo_root: &Path) -> Vec<String> {
 }
 
 /// The source an object relative to the app's object directory was built from, relative to
-/// `src/deluge/` with `/` separators: `gui/ui/ui.cpp.obj` (or `.o`) is `gui/ui/ui.cpp`.
+/// `src/deluge/` with `/` separators: `deluge.cpp.obj` (or `.o`) is `deluge.cpp`, and CMake's `__`
+/// for a source outside `src/deluge/` is `..` again (`__/app/app.cpp.obj` is `../app/app.cpp`).
 fn source_of_object(rel: &Path) -> String {
     let parts: Vec<String> = rel
         .with_extension("")
         .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .map(|c| match c.as_os_str().to_string_lossy() {
+            s if s == "__" => "..".to_owned(),
+            s => s.into_owned(),
+        })
         .collect();
     parts.join("/")
 }

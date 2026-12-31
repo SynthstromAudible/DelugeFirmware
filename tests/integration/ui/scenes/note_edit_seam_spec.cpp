@@ -1,6 +1,6 @@
 /// @file
-/// @brief The clip views' seam to the shell's one note-edit session (`gui/ui/note_edit_seam.h`), against the real
-///        session (`shared_note_edit_session()`) and the clip's root (`instrumentClipRootView()`).
+/// @brief The clip views' seam to the shell's one note-edit session (`ports/note_edit_seam.h`), against the real
+///        session (`shared_note_edit_session()`) and the clip's root (the instrument clip root view).
 ///
 /// **Covered:** a `Press` written through the seam reads back field for field from the session and from `at`;
 /// `count_on_row` and `leftmost` are the session's; `end_all` empties both; a main pad's press on the clip's root
@@ -12,36 +12,35 @@
 /// owner in the session view; a held audition's release goes to the root that took the press, a menu editor over it
 /// notwithstanding.
 
-#include "board_config.h"
+#include "app/composition.h"
 #include "board_layout.hpp"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/session_root.h"
+#include "ports/audition_voices.h"
+#include "ports/automation_view.h"
+#include "ports/note_edit_seam.h"
+#include "ports/shell_guest_note_session.h"
+#include "ports/shell_guest_services.h"
+#include "ports/view.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
+#include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_note_mode.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/engine_host.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_probability.h"
 #include "storage/load/randomize_drums.h"
 
+#include "support/board_input.h"
 #include "support/global_guest_menu.h"
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
@@ -58,22 +57,19 @@
 #include <optional>
 #include <variant>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 
-#include "gui/ui/shell_host/note_row_edits.h"
+#include "ports/note_row_edits.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-/// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
-
-namespace note_edit = deluge::gui::ui::note_edit;
+namespace note_edit = deluge::ports::note_edit;
 namespace services = deluge::ui::scenes::services;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::gui::ui::shared_note_edit_session;
 using deluge::ui::shell::ButtonId;
@@ -110,19 +106,6 @@ struct EndAllPresses {
 	EndAllPresses& operator=(const EndAllPresses&) = delete;
 };
 
-/// @brief Hold one legacy button for an example's lifetime, writing only what `isButtonPressed` reads.
-struct HeldButton {
-	deluge::hid::Button b;
-	explicit HeldButton(deluge::hid::Button button) : b(button) { set(true); }
-	~HeldButton() { set(false); }
-	HeldButton(const HeldButton&) = delete;
-	HeldButton& operator=(const HeldButton&) = delete;
-	void set(bool on) const {
-		const auto xy = deluge::hid::button::toXY(b);
-		::Buttons::buttonStates[xy.x][xy.y] = on;
-	}
-};
-
 /// @brief The shell's session put back however the example ends: every example shares it.
 struct RestoreSession {
 	services::NoteEditSession saved = shared_note_edit_session();
@@ -133,16 +116,16 @@ struct RestoreSession {
 ///        that opens on the instrument clip view; each input a tenth of a second after the last.
 struct LiveViews {
 	ne::Rig rig{ne::SongKind::SYNTH};
-	ne::LiveSide live{rig};
+	ne::AppSide live{rig};
 	uint32_t at_ms = 0;
 	LiveViews() { live.enter(); }
-	void feed(const diff::Step& step) { live.feed(step, at_ms += 100); }
+	void feed(const script::Step& step) { live.feed(step, at_ms += 100); }
 	void tap(ButtonId b) {
-		feed(diff::Step::press(b, true));
-		feed(diff::Step::press(b, false));
+		feed(script::Step::press(b, true));
+		feed(script::Step::press(b, false));
 	}
-	void down(uint8_t x, uint8_t y) { feed(diff::Step::pad(x, y, true)); }
-	void up(uint8_t x, uint8_t y) { feed(diff::Step::pad(x, y, false)); }
+	void down(uint8_t x, uint8_t y) { feed(script::Step::pad(x, y, true)); }
+	void up(uint8_t x, uint8_t y) { feed(script::Step::pad(x, y, false)); }
 	/// @brief Time passes to @p ms later and a frame is drawn: the timers due run (a transition's animation).
 	void settle(uint32_t ms) { (void)live.frame(at_ms += ms); }
 };
@@ -165,7 +148,7 @@ std::optional<deluge::project::RowAddress> selected_target() {
 } // namespace
 
 // clang-format off
-describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the shell's note-edit session", $ {
+describe note_edit_seam_group("ports::note_edit, the clip views' seam to the shell's note-edit session", $ {
 	it("reads a press written through the seam back field for field from the session and from at()", _ {
 		EndAllPresses presses;
 		const note_edit::Press written = sample_press(5, 3);
@@ -308,8 +291,8 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		    deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong));
 		expect(address.has_value()).to_be_true();
 
-		HeldButton y_encoder{deluge::hid::button::Y_ENC}; // a silent audition: no synth voice
-		(void)root_input::pad(kAuditionX, 0, 64);
+		deluge::ui::scenes::spec::BoardHeld y_encoder{deluge::ui::shell::ButtonId::YEnc}; // a silent audition: no synth voice
+		root_input::pad(kAuditionX, 0, 64);
 		expect(note_edit::row_auditioned(0)).to_be_true();
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{0});
@@ -317,17 +300,17 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(note_edit::silent()).to_be_true();
 
 		note_edit::set_row_velocity(0, uint8_t{90}); // as a sounding audition leaves it
-		(void)root_input::pad(kAuditionX, 0, 0);
+		root_input::pad(kAuditionX, 0, 0);
 		expect(note_edit::row_auditioned(0)).to_be_false();
 		expect(note_edit::row_velocity(0).has_value()).to_be_false();
 		expect(note_edit::silent()).to_be_false();
 
-		(void)root_input::pad(kAuditionX, 2, 64);
+		root_input::pad(kAuditionX, 2, 64);
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2});
 		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{clip->id()},
 		                                      .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(2, currentSong))};
 		expect(selected_target()).to_equal(std::optional<deluge::project::RowAddress>{pitch});
-		(void)root_input::pad(kAuditionX, 2, 0);
+		root_input::pad(kAuditionX, 2, 0);
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{0});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2}); // the selection outlives the audition
 	});
@@ -344,18 +327,18 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		const auto address_at = [&f](int32_t index) {
 			return std::optional<deluge::project::RowAddress>{deluge::bridge::address_of(*f.clip, f.clip->noteRows[index])};
 		};
-		deluge::gui::shell_host::select_shown_row(1);
+		deluge::ports::select_shown_row(1);
 		expect(selected_target()).to_equal(address_at(1));
 
-		(void)root_input::vertical(1);
+		root_input::vertical(1);
 		expect(f.clip->yScroll).to_equal(int32_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{1});
 		expect(selected_target()).to_equal(address_at(2));
 
 		auto synth = deluge::ui::scenes::spec::make_synth_song();
-		deluge::gui::shell_host::select_shown_row(2);
+		deluge::ports::select_shown_row(2);
 		expect(std::holds_alternative<deluge::project::PitchRow>(*selected_target())).to_be_true();
-		(void)deluge::gui::shell_host::create_note_row(
+		(void)deluge::ports::create_note_row(
 		    {.clip = deluge::project::ClipId{synth.clip->id()},
 		     .pitch = static_cast<int16_t>(synth.clip->getYNoteFromYDisplay(2, currentSong))});
 		expect(selected_target())
@@ -377,7 +360,8 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		    .to_be_true();
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 
-		deluge::gui::ui::noteModeLegacyCalls().noteEditorEditPad(0, 0, 0);
+		deluge::ui::test::root_input::pad(0, 0, 0); // the note editor hands the clip its edit pad's release
+		root_input::tick();
 		guard.pressed = false;
 		expect(note_edit::count()).to_equal(uint8_t{0});
 		expect(note_edit::remembered_count()).to_equal(uint8_t{1});
@@ -395,7 +379,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 			expect(targets[0].length).to_equal(note_edit::span_of(kept).length);
 		}
 
-		deluge::gui::ui::noteModeLegacyCalls().exitNoteEditor();
+		(void)deluge::app::application().shell().stack().remove(deluge::ui::shell::SceneKind::FirstApp); // the menu closes
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 	});
 
@@ -406,7 +390,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 
 		views.tap(ButtonId::Session);
 		views.settle(600);
-		expect(getRootUI()).to_equal(&sessionView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
 		expect(note_edit::owner().has_value()).to_be_false();
 		expect(note_edit::root_surface().has_value()).to_be_false();
 	});
@@ -414,7 +398,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 	it("gives them to the automation view's overview and to its note editor, as each is shown", _ {
 		LiveViews views;
 		views.tap(ButtonId::Clip); // the automation view, on its overview
-		expect(getRootUI()).to_equal(&automationView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		expect(automation_on_automation_overview()).to_be_true();
 		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_PARAMS});
 
@@ -424,7 +408,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
 		views.up(kShortcutX, kShortcutY);
 		views.up(kAuditionX, kRowY);
-		expect(getRootUI()).to_equal(&automationView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
 	});
 
@@ -434,11 +418,11 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		views.tap(ButtonId::SelectEnc);
 		expect(note_edit::owner()).to_equal(std::optional{Surface::MENU_NOTE});
 		expect(note_edit::root_surface()).to_equal(std::optional{Surface::CLIP_GRID});
-		expect(deluge::gui::ui::noteEditorOpen()).to_be_true();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_true();
 
 		views.up(5, kRowY);
 		views.tap(ButtonId::Back);
-		expect(deluge::gui::ui::noteEditorOpen()).to_be_false();
+		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
 		expect(note_edit::owner()).to_equal(std::optional{Surface::CLIP_GRID});
 	});
 
@@ -449,18 +433,18 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		{
 			LiveViews views;
 			views.down(kAuditionX, kRowY);
-			views.feed(diff::Step::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1)); // quantize begins
-			expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_true();
+			views.feed(script::Step::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1)); // quantize begins
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_true();
 			views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
 			views.up(kShortcutX, kShortcutY);
-			expect(getRootUI()).to_equal(&automationView);
+			expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 			expect(note_edit::root_surface()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
 			expect(note_edit::audition_owner(kRowY)).to_equal(std::optional{Surface::CLIP_GRID});
 
 			views.up(kAuditionX, kRowY); // the release ends the audition and quantize together, on the clip grid
 			expect(note_edit::row_auditioned(kRowY)).to_be_false();
 			expect(note_edit::audition_owner(kRowY).has_value()).to_be_false();
-			expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_false();
 		}
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, quantize);
 	});
@@ -486,9 +470,9 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		note_edit::end_auditions();
 		note_edit::audition_press(0, clip, std::nullopt, std::nullopt);
 		note_edit::audition_press(2, clip, std::nullopt, std::nullopt);
-		enterUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Auditioning);
 
-		const deluge::storage::load::RandomizeRequest request = deluge::gui::shell_host::randomize_request();
+		const deluge::storage::load::RandomizeRequest request = deluge::ports::randomize_request();
 		expect(request.auditioning).to_be_true();
 		expect(request.auditioned).to_equal(std::bitset<kDisplayHeight>{0b101});
 		note_edit::end_auditions();

@@ -31,6 +31,7 @@
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -46,6 +47,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -297,7 +299,9 @@ const project::DocAutoParam* lane_of(Song& song, const project::OwnerId& owner, 
 std::vector<std::pair<int32_t, uint8_t>> routes_of(Song& song, const project::OwnerId& owner) {
 	std::vector<std::pair<int32_t, uint8_t>> out;
 	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
-	for (const auto& [depth, route] : (*song.project.baselines.by_owner.write(owner)).routes) {
+	for (const auto& [depth, route] : (*song.project.baselines.by_owner.write(
+	                                       owner, deluge::edits::sink<deluge::project::BaselineRecords>(song.project)))
+	                                      .routes) {
 		out.emplace_back(route.amount, route.polarity);
 	}
 	std::ranges::sort(out);
@@ -314,7 +318,10 @@ std::vector<int64_t> depths_of(Song& song, const project::OwnerId& owner, uint32
 	for (const project::DocCableDepth& lane : store->cable_depths) {
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			out.push_back((*song.project.baselines.by_owner.write(owner)).routes[lane.depth].amount
+			out.push_back((*song.project.baselines.by_owner.write(
+			                   owner, deluge::edits::sink<deluge::project::BaselineRecords>(song.project)))
+			                  .routes[lane.depth]
+			                  .amount
 			              + lane.amount.clip_offset);
 		}
 	}
@@ -590,7 +597,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		NoteRow& note_row = *clip.noteRows.begin();
-		ExpressionParamSet* expression = note_row.paramManager.getExpressionParamSet();
+		ExpressionParamSet* expression = note_row.params().getExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		if (expression == nullptr) {
 			return;
@@ -600,7 +607,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0, true, 0}, {0x300, true, 0x10000000}};
 		expect(nodes_of(pressure.nodes())).to_equal(nodes);
 		// and its automation plays
-		ParamCollectionSummary* summary = note_row.paramManager.getExpressionParamSetSummary();
+		ParamCollectionSummary* summary = note_row.params().getExpressionParamSetSummary();
 		expect(summary).not_().to_be_null();
 		if (summary != nullptr) {
 			expect(summary->whichParamsAreAutomated[0] & 4U).to_equal(4U);
@@ -623,7 +630,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		}
 		auto& clip = *static_cast<InstrumentClip*>(loaded.clips[0]);
 		ExpressionParamSet* expression =
-		    clip.noteRows.empty() ? nullptr : clip.noteRows.begin()->paramManager.getExpressionParamSet();
+		    clip.noteRows.empty() ? nullptr : clip.noteRows.begin()->params().getExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		if (expression == nullptr) {
 			return;
@@ -713,14 +720,14 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		const project::DocBaselines before = (*song->project.baselines.by_owner.write(project::OwnerId::song()));
+		const project::DocBaselines before = (*song->project.baselines.by_owner.write(project::OwnerId::song(), deluge::edits::sink<deluge::project::BaselineRecords>(song->project)));
 		Song* again = spec::load_song(spec::saved_json(*song), deluge::storage::DocumentFormat::JSON);
 		expect(again).not_().to_be_null();
 		if (again == nullptr) {
 			return;
 		}
 		const deluge::project::LaneWriteScope seed3{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		const project::DocBaselines after = (*again->project.baselines.by_owner.write(project::OwnerId::song()));
+		const project::DocBaselines after = (*again->project.baselines.by_owner.write(project::OwnerId::song(), deluge::edits::sink<deluge::project::BaselineRecords>(again->project)));
 		expect(after.params.size()).to_equal(before.params.size());
 		for (const auto& [id, value] : before.params) {
 			expect(std::pair{id.value, again->project.baselines.param(project::OwnerId::song(), id)})
@@ -1071,7 +1078,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 				}
 				held++;
 				const deluge::project::LaneWriteScope seed4{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				const int64_t baseline = (*loaded.song->project.baselines.by_owner.write(loaded.owner)).routes[lane.depth].amount;
+				const int64_t baseline = (*loaded.song->project.baselines.by_owner.write(loaded.owner, deluge::edits::sink<deluge::project::BaselineRecords>(loaded.song->project))).routes[lane.depth].amount;
 				expect(baseline + lane.amount.clip_offset).to_equal(int64_t{0x17FFFFFFF});
 				const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0x60, false, 0x10000000}};
 				expect(nodes_of(lane.amount.nodes())).to_equal(nodes);

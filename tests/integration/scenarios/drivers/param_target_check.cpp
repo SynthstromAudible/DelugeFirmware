@@ -28,11 +28,11 @@
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_automation_glue.h"
 #include "host/chains/params.h"
 #include "instruments/classic/pages.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_ids.h"
@@ -44,7 +44,9 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable.h"
 #include "plugin/types/remote_controls.h"
+#include "ports/shell_automation_glue.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/fx_chain.h"
 #include "project/owner_plugin.h"
@@ -574,7 +576,9 @@ void checkChainKnobs(Checker& check) {
 	constexpr uint32_t kKit = 1;
 	constexpr uint32_t kClip = 1;
 	auto song = std::make_unique<project::Song>();
-	auto output = song->output_structure.write(kKit); // nothing else holds the record: it is written in place
+	auto output =
+	    song->output_structure.write(kKit, deluge::edits::sink<deluge::project::OutputRecords>(
+	                                           *song)); // nothing else holds the record: it is written in place
 	output->effects.write().emplace();
 
 	constexpr std::array kFilters{FilterType::Lpf, FilterType::Hpf, FilterType::Eq};
@@ -590,9 +594,12 @@ void checkChainKnobs(Checker& check) {
 			focus.owner = bind::SongFocus{};
 		}
 		project::FxChain& chain =
-		    clip ? *output->effects.write() : *song->master_effects.write(); // held by nothing else
+		    clip ? *output->effects.write()
+			     : *song->master_effects.write(
+		               deluge::edits::sink<deluge::project::MasterChainRecord>(*song)); // held by nothing else
 		for (int32_t m = 0; m < kNumModButtons; ++m) {
-			song->settings.write()->mod_knob_mode = static_cast<uint8_t>(m);
+			song->settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(*song))->mod_knob_mode =
+			    static_cast<uint8_t>(m);
 			output->mod_knob_mode = static_cast<uint8_t>(m);
 			for (int32_t k = 0; k < kNumPhysicalModKnobs; ++k) {
 				for (int32_t f = 0; f < 3; ++f) {

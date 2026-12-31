@@ -8,8 +8,6 @@
 /// param's address, and a feedback CC leaves the sample time it was sent at in `MidiFollow::timeLastCCSent`.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -20,6 +18,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/control_write.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -37,6 +36,8 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/plugin_id.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -147,7 +148,7 @@ void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 
 /// Whether the song holds @p address's lane with automation on it.
 bool automated(Song& song, const ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr && !lane->nodes().empty();
 }
 
@@ -635,7 +636,7 @@ describe midi_follow_descriptors("the controls' knob arithmetic for every param 
 			mismatches += " [no lane: " + name + "]";
 			return;
 		}
-		const plugin::ParamInfo* info = deluge::gui::shell_host::host_ports().controls->param_info(plugin, address.target());
+		const plugin::ParamInfo* info = deluge::ports::host_ports().controls->param_info(plugin, address.target());
 		std::vector<int32_t> words{INT32_MIN, INT32_MIN + 1, -0x40000000, -1, 0, 1, 0x40000000, INT32_MAX - 1, INT32_MAX,
 		                           0x12345678, -0x12345678};
 		for (int32_t pos = -64; pos <= 64; pos++) {

@@ -24,6 +24,9 @@
 import std.compat;
 
 class Action;
+namespace deluge::project {
+struct CapturedVersions;
+}
 class ActionLogger;
 class Song;
 
@@ -46,7 +49,7 @@ enum class VisitReversion : uint8_t {
 ///        the steps other gestures make meanwhile stand as their own. A commit links it as the history's newest step,
 ///        after those; a cancel puts back what it holds part by part, a part changed since standing.
 ///
-/// Only the visit's own writes are noted: write() and noting() open a capture frame for their call alone. Undo and
+/// Only the visit's own writes are noted: write() and noting() open a transaction for their call alone. Undo and
 /// redo are not refused while a visit is open, unless it was opened as one that refuses them (VisitReversion).
 class VersionVisit {
 public:
@@ -73,7 +76,7 @@ public:
 	/// @brief Applies @p edit now, its inverse (or, for a versioned edit, its versions) recorded in the held step.
 	/// @return The edit's error; Error::UNSPECIFIED with the visit not open.
 	[[nodiscard]] Error apply(Context& ctx, ReversibleEdit& edit);
-	/// @brief Runs @p fn under a capture frame whose noted versions go into the held step: for writes made through
+	/// @brief Runs @p fn under a transaction whose noted versions go into the held step: for writes made through
 	///        helpers that fold what they write (a setup write, setting_edit.h's settingFor).
 	/// @return @p fn's error; Error::UNSPECIFIED with the visit not open, @p fn not run.
 	Error noting(::Song& song, const std::function<Error()>& fn);
@@ -82,9 +85,13 @@ public:
 	/// @return Whether a step was taken: false with no preview open, or a newest step not the preview's.
 	[[nodiscard]] bool adopt_newest();
 
+	/// @brief Adds @p pairs, record versions a write noted in a transaction of its own, to the held step; nothing with
+	///        the visit not open.
+	void record(project::CapturedVersions pairs);
 	/// @brief [interaction] Links the held step as the history's newest, ending the redo history; a held step that
 	///        holds nothing is freed. Closes the visit.
-	void commit();
+	/// @return The linked step's id (Action::id); 0 when none was linked (it held nothing, or the visit was not open).
+	uint32_t commit();
 	/// @brief [interaction] Puts back what the held step holds, newest first, part by part, and frees it. Closes the
 	///        visit.
 	VisitCancel cancel();

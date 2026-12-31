@@ -371,7 +371,15 @@ new one, sharing the lanes that did not change, swaps it in with the render held
 next event forward so the render re-reads at its next block. A song is published before it is handed to the render (the load's arm, a cleared song's
 swap, the boot song). The replaced snapshot and lanes are retired (`AudioEngine::retireMemory`, freed two blocks on);
 a destroyed collection's are freed at once, being out of the render's reach with it. Out of memory, the old snapshot
-stays published and the collection stays marked.
+stays published and the collection stays marked. A publish reads its collection once: one walk of its stored lanes
+(`gatherRows`), with the store resolved once for the walk and the owner's baseline table once
+(`ParamCollection::BaselineReader`), gives a row per lane -- key, lane, clip offset, baseline -- sorted by key (a cable
+set walks in cable order); the comparison with the published snapshot and the new snapshot are both made from those
+rows. Before, a publish walked the lanes up to six times and resolved the store and two baseline maps on every probe.
+On the device, a Glitchy_2 arm publishes 148 collections in 26 ms (72 ms before), and its settle step takes 40 ms (84 ms
+before). The stream bench's `STREAM-BENCH-ARMED` line reports the arm publish's time and collection count
+(`arm_publish_us`, `arm_publishes`); the settle step is `STREAM-BENCH-LOADPHASE`'s `step_ms`. Out of memory for a
+collection's rows, its publish fails as above.
 
 The render writes no model lane. A node
 at or past a published lane's length is played without it, and a value set on
@@ -388,9 +396,10 @@ lane's node edits inside `LaneNodes`, `NodesAtIndex` or `NodeKernel`. None of th
 in progress is never seen, and a store a change replaces is freed at once. A read on the render that reaches one
 anyway is a fault (`renderModelReads`): it finds nothing and changes nothing, getting the unheld lane
 (`deluge::modulation::renderFaultLane()`). A recording's commit holds the render off for its hand-over
-(`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`),
-the topology (`Topology`) and the records (`Records`: the owners' record stores, the baselines tables, the topology's
-track list) still hold it off: the render walks them in the model.
+(`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`)
+and the records (`Records`: the owners' record stores, the baselines tables, the topology's track list) still hold it
+off: the render walks them in the model. The song's settings record (`Settings`, probe container `SETTINGS_RECORD`)
+does not: the render reads it only as the pass's batch published it.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of
@@ -422,7 +431,7 @@ chain (`Song::track_player()`; `Song::reads()` gives it on the render). A player
 by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
 `playedLane()` gives them (the working copy while recording, else the published snapshot's),
 bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
-Each instrument (a synth, a MIDI or CV track, a kit) also holds a `ClipPlayer` for its active clip: a block per set
+Each instrument (a synth, a MIDI or CV track, a kit) also holds an `ActiveClipSets` for its active clip: a block per set
 it plays outside the sound family, each on its own schedule since a row may play from its own position. A block's
 kind is data, the sink it reports to and how its slots are keyed: `kMonoExpression` (a clip's own expression),
 `kRowExpression` (each melodic row's and each kit row's, the receiver the row's drum), `kClipCCs` (a MIDI clip's CC
@@ -857,6 +866,11 @@ The instrument's patching (`synth::matrix::kParamRules`, `src/synth/matrix/descr
 chain, curve, `patching_bipolar` rule, neutral and range. They are not published: a host never sees how cables
 combine.
 
+A CV track's outputs follow its channel by one rule (`project::cv_play_modes`, `src/project/cv_mode.h`): on one,
+gate 1 and CV 1's pitch; on two, gate 2 and CV 2's pitch; on both, gate 1 with gate 2 as its trigger and CV 1's pitch;
+CV 2 carries its record's source (`cv2_source`), which a channel change sets to the channel's (aftertouch on both,
+`cv_channel_modes`). The engine (`CVInstrument`) and what the render plays from the records use it alike.
+
 ## The arpeggiator's params
 
 An arp's sixteen values (gate, rate, rhythm, sequence length, chord polyphony, ratchet amount, the probabilities, the
@@ -878,6 +892,9 @@ A knob may move an arp param on any owner: a MIDI knob is a song mapping to its 
 (`ControllerMapping::target`, the sound's `ModKnob::target`) is the arp's `ParamTarget` too, saved by the arp's file name.
 The instrument's knob pairs (`KnobPairs`) name the plugin's own params alone; `writeKnobPairs` keeps an arp knob its
 change leaves alone, and a page puts it in its slot as it is (`sound_page`).
+An arp in place (`ArpeggiatorSettings`) is its settings (`ArpSettings`: what its record holds, a value the render can
+be handed whole) and what it generated as it played (`ArpGeneratedState`: the randomizer's locked values, the note
+pattern), with the restart its next render takes; assigning the settings leaves what it generated alone.
 Saves keep their attributes: a sound's and a kit's in its param block, a MIDI or CV clip's and a MIDI or gate row's on
 its `<arpeggiator>` element (the unsigned values word + 2^31, `arp::word_of_field`).
 

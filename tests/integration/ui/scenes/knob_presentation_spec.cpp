@@ -5,25 +5,29 @@
 /// tagged entry, and each example asserts the exact sequence a turn, a push or a mod button produces. The values the
 /// gestures write are `mod_knobs_spec`'s subject, against legacy; this spec pins only the calls.
 
+#include "app/hosts.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_host/host_ports.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
+#include "ports/host_ports.h"
+#include "ports/legacy_ui_modes.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "support/lane_stacks.h"
+#include "support/spec_root.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/ui/shell_host/knob_focus.h"
+#include "ports/knob_focus.h"
 
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
@@ -31,9 +35,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_mode.h"
@@ -44,7 +45,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
 
-#include "support/popup_capture.h"
 #include "support/printers/param_address_printer.h"
 #include "support/song_fixture.h"
 
@@ -92,10 +92,6 @@ struct Recording final : KnobPresentation {
 		calls.push_back("show " + std::to_string(turn.new_knob_pos));
 	}
 	void value_written() override { calls.emplace_back("written"); }
-	void blink_indicator(int32_t knob, bool bipolar) override {
-		calls.push_back("blink " + std::to_string(knob) + (bipolar ? " bipolar" : ""));
-	}
-	void stop_blink_indicator(int32_t knob) override { calls.push_back("stop " + std::to_string(knob)); }
 	void indicators_changed() override { calls.emplace_back("indicators"); }
 	void mode_changed() override { calls.emplace_back("mode"); }
 	void vu_sidebar_changed() override { calls.emplace_back("vu"); }
@@ -109,9 +105,6 @@ struct Recording final : KnobPresentation {
 	void notification(std::string_view title, std::string_view /*value*/) override {
 		calls.push_back("notification " + std::string{title});
 	}
-	void setting_indicator(int32_t knob, int32_t knob_pos) override {
-		calls.push_back("setting " + std::to_string(knob) + " " + std::to_string(knob_pos));
-	}
 	void cancel_popup() override { calls.emplace_back("cancel"); }
 
 	/// @return The calls so far, and forget them.
@@ -121,22 +114,22 @@ struct Recording final : KnobPresentation {
 /// @brief The knobs' focus on @p clip's sound, as legacy's view resolves it.
 bind::KnobFocus focus_of(Song& song, InstrumentClip* clip) {
 	const ActiveModOwner active = clip->getActiveModOwner(deluge::gui::ui::root_is_song_or_arranger());
-	return deluge::gui::shell_host::knob_focus_from(song, active.timeline, active.owner);
+	return deluge::ports::knob_focus_from(song, active.timeline, active.owner);
 }
 
 /// @brief A synth song with the knobs on its clip, a recording presentation and a cleared notice queue.
 struct Rig {
 	spec::SongFixture f = spec::make_synth_song();
-	SceneRegistry reg = scene_registry();
+	spec::WithSpecRoot with_root;
+	SceneRegistry reg = with_root.registry();
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
 	ModKnobs knobs{overlay::param_popup_scene(), stack, lowering, kDelugeControls};
 	Recording out;
 
 	Rig() {
-		display = &deluge::ui::scenes::spec::quiet_display();
 		deluge::test::make_current(f.song);
-		knobs.set_ports(&deluge::gui::shell_host::host_ports());
+		knobs.set_ports(&deluge::ports::host_ports());
 		knobs.set_model(&f.song->project);
 		knobs.set_focus(focus_of(*f.song, f.clip), false);
 		knobs.set_mod_region();
@@ -150,7 +143,6 @@ struct Rig {
 			stack.pop(SceneKind::Null);
 		}
 		menu_scene().reset_process_state();
-		display = nullptr;
 		deluge::test::make_current(nullptr);
 	}
 
@@ -200,10 +192,12 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(rig.set_value(deluge::modulation::params::LOCAL_PAN, 0)).to_be_true();
 
 		rig.knobs.turn(0, 1, 1000, rig.out);
-		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 1", "written", "stop 0"}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 1", "written"}));
+		expect(rig.knobs.indicator_blinking(0)).to_be_false();
 
 		rig.knobs.turn(0, -1, 1010, rig.out);
-		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 0", "written", "blink 0 bipolar"}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 0", "written"}));
+		expect(rig.knobs.indicator_blinking(0)).to_be_true();
 	});
 
 	it("shows no popup when the presentation suppresses it, and still writes", _ {
@@ -212,7 +206,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(rig.set_value(deluge::modulation::params::LOCAL_PAN, 0)).to_be_true();
 		rig.out.suppress = true;
 		rig.knobs.turn(0, 1, 1000, rig.out);
-		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "written", "stop 0"}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "written"}));
 	});
 
 	it("asks only for the popup when a turn moves nothing", _ {
@@ -223,7 +217,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 64"}));
 	});
 
-	it("reports changed note tails between the write and the blink", _ {
+	it("reports changed note tails after the write", _ {
 		Rig rig;
 		rig.set_mode(2); // lower knob: envelope 1's release
 		expect(rig.set_value(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN, std::numeric_limits<int32_t>::min())).to_be_true();
@@ -243,7 +237,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		// The popup's position is the turn's; any shown position will do, but it must be a show.
 		const std::string shown = flip.size() > 1 ? flip[1] : std::string{};
 		expect(shown.starts_with("show ")).to_be_true();
-		expect(joined(flip)).to_equal(joined(Calls{"suppress", shown, "written", "tails", "stop 0"}));
+		expect(joined(flip)).to_equal(joined(Calls{"suppress", shown, "written", "tails"}));
 	});
 
 	it("shows a filter-knob push's setting as a notice, then re-levels the indicators", _ {
@@ -262,20 +256,20 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 
 	it("shows a mod button's popup, then its mode change; outside a clip minder the VU sidebar first", _ {
 		Rig rig;
-		rig.knobs.set_view_state({.root_is_clip_minder = true});
+		rig.with_root.set(rig.stack, {.clip_minder = true});
 		rig.knobs.section_button(1, true, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"popup_text", "mode"}));
 		rig.knobs.section_button(1, false, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"cancel"}));
 
-		rig.knobs.set_view_state({.root_is_clip_minder = false});
+		rig.with_root.set(rig.stack, {.clip_minder = false});
 		rig.knobs.section_button(1, true, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"vu", "popup_text", "mode"}));
 	});
 
 	it("ignores a mod button in the automation editor", _ {
 		Rig rig;
-		rig.knobs.set_view_state({.in_automation_editor = true});
+		rig.with_root.set(rig.stack, {.automation_editor = true});
 		rig.knobs.section_button(1, true, rig.out);
 		expect(joined(rig.out.take())).to_equal(std::string{});
 	});
@@ -285,18 +279,18 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		rig.set_mode(0);
 		rig.knobs.set_mod_region(0, 24);
 		rig.knobs.turn(0, 5, 1000, rig.out); // a region turn automates pan
-		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes().empty())
+		expect(rig.f.song->project.resolve_param(rig.patched(deluge::modulation::params::LOCAL_PAN), deluge::edits::recorder())->nodes().empty())
 		    .to_be_false();
 		(void)rig.out.take();
 
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		rig.knobs.push(0, true, {.shift = true}, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"popup automation_deleted"}));
-		expect(rig.f.song->project.resolveParam(rig.patched(deluge::modulation::params::LOCAL_PAN))->nodes().empty())
+		expect(rig.f.song->project.resolve_param(rig.patched(deluge::modulation::params::LOCAL_PAN), deluge::edits::recorder())->nodes().empty())
 		    .to_be_true();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("shows a song compressor turn as its knob's new position, then its setting's notification", _ {
@@ -311,8 +305,8 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 
 		rig.knobs.turn(1, 3, 1000, rig.out); // the threshold
 		const std::string title{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::Threshold)};
-		expect(joined(rig.out.take()))
-		    .to_equal(joined(Calls{"setting 1 " + std::to_string(before.non_existent_knob_pos + 3), "notification " + title}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"notification " + title}));
+		expect(rig.knobs.indicator_info(1).non_existent_knob_pos).to_equal(before.non_existent_knob_pos + 3);
 	});
 
 	it("reads no indicator with no song", _ {

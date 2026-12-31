@@ -1101,19 +1101,6 @@ job = "app"
 runtime_s = 5
 
 [[harness]]
-name = "ui-timer-deadline"
-template = "scenario"
-kind = "property"
-gates = "the \"ui routine\" job runs the UI timers at their deadlines instead of polling"
-areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
-scenario = "ui_timer_deadline"
-markers = ["UT-RATE", "UT-EARLIER"]
-result = "UT-RESULT failures=0"
-tier = "pr"
-job = "app"
-runtime_s = 60
-
-[[harness]]
 name = "idle-job-rates"
 template = "scenario"
 kind = "property"
@@ -2464,7 +2451,7 @@ level = "unit"
 runner = "script"
 kind = "unit"
 status = "gate"
-gates = "no gesture under src/deluge/gui or src/ui/scenes sets a bound sound's instrument state outside its Edit"
+gates = "no gesture under src/app, src/deluge/ports or src/ui/scenes sets a bound sound's instrument state outside its Edit"
 areas = ["ui", "tooling"]
 run = ["python3", "check_setting_menus.py"]
 tier = "pr"
@@ -2690,6 +2677,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_save_digest"]
 
 [[harness]]
+name = "corpus-harness-exit-selftest"
+template = "unittest"
+path = "tests/integration/corpus"
+gates = "a corpus run fails on the harness's own exit checks: a render read of the model, a value the records would play otherwise than the engine"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_harness_exit"]
+
+[[harness]]
 name = "layers-selftest"
 template = "unittest"
 path = "scripts"
@@ -2900,7 +2895,7 @@ requires = ["llvm-cxxfilt", "llvm-objcopy", "llvm-readelf"]
 name = "placement-selftest"
 template = "unittest"
 path = "tools"
-gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report"
+gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, vtables hot code loads, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 
@@ -3142,9 +3137,9 @@ paths = ["tests/harness/*.*", "tests/harness/golden_vt_render/**", "tests/harnes
 paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/unit/storage/**",
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
-paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
+paths = ["src/deluge/model/**", "src/project/**", "src/commands/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/host/midi/**",
-         "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
+         "tests/unit/project/**", "tests/unit/commands/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/host/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
@@ -3160,11 +3155,11 @@ paths = ["src/dsp/**", "tests/unit/dsp/**"]
 paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/host/**"]
 # The paths a song or preset load takes through the UI: the load and save browsers and the shell's input path.
 [area.ui-browser]
-paths = ["src/deluge/storage/browse/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/storage/load/**",
+paths = ["src/deluge/storage/browse/**", "src/deluge/ports/browser_host.*", "src/deluge/storage/load/**",
          "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
-paths = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/integration/ui/**",
-         "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
+paths = ["src/ui/**", "src/app/**", "src/deluge/ports/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/unit/app/**",
+         "tests/integration/ui/**", "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
          "tests/fixtures/*.card"]
 # The render gates' sources and records: songs, presets, wavetable pins, the stem export's hash.
 [area.render-data]
@@ -3185,7 +3180,7 @@ paths = ["tests/component/stress/**"]
 # The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
 # shape gate checks.
 [area.libraries]
-paths = ["src/base/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/note_devices/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
+paths = ["src/base/**", "src/commands/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/note_devices/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
 
 # What clang-tidy and the shape gate read besides the code: the tidy configuration (src/.clang-tidy inherits the root's),
 # the scope, the layer table and the baseline.

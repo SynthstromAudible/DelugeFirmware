@@ -3,15 +3,13 @@
 // stutter, and the song's own params edit the clip as they do unlinked. A sweep is one undo step; undoing it after a
 // preset save moved the baseline moves every clip back by what the turn did.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_stack.h"
@@ -19,7 +17,11 @@
 #include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "playback/playback_handler.h"
+#include "ports/host_ports.h"
+#include "ports/knob_focus.h"
+#include "ports/session_root.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
@@ -27,6 +29,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
+#include "support/held_gestures.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -42,6 +45,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 
@@ -63,14 +69,16 @@ constexpr const char* kAutomated = R"(lpfFrequency="0x21000000210000000000000030
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -80,25 +88,25 @@ project::ParamAddress lpf_of(const project::OwnerId& owner, const Clip* clip) {
 
 /// A gold knob's turn of @p address to @p value, through the app's sink.
 bool turn(const project::ParamAddress& address, int32_t value) {
-	return deluge::gui::shell_host::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
+	return deluge::ports::host_ports().controls_sink->write_param(address, value, 0, 0, Resolution::Knob);
 }
 
 /// The value @p address holds: its lane's clip value over its owner's baseline, unclamped; none without a lane.
 std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? std::optional{project::clip_value(project::baseline_for(song.project, address), *lane)}
 	                       : std::nullopt;
 }
 
 int64_t offset_of(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? lane->clip_offset : -1;
 }
 
 /// Each node's offset in @p address's lane.
 std::vector<int64_t> nodes_of(Song& song, const project::ParamAddress& address) {
 	std::vector<int64_t> out;
-	if (const project::DocAutoParam* lane = song.project.resolveParam(address)) {
+	if (const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder())) {
 		for (const project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back(node.offset());
 		}
@@ -115,11 +123,11 @@ void end_step() {
 struct Transport {
 	uint8_t state = playbackHandler.playbackState;
 	RecordingMode recording = playbackHandler.recording;
-	uint32_t ui_mode = currentUIMode;
+	const deluge::ui::shell::Gestures ui_mode = deluge::ui::scenes::spec::staged();
 	~Transport() {
 		playbackHandler.playbackState = state;
 		playbackHandler.recording = recording;
-		currentUIMode = ui_mode;
+		deluge::ui::scenes::spec::stage(ui_mode);
 	}
 };
 
@@ -170,14 +178,14 @@ describe track_link_params("Track Link (params)", ${
 		link(song, *loaded.synth);
 		const project::ParamAddress first = lpf_of(loaded.owner, loaded.clips[0]);
 		const auto armed_by = [&](Clip* knobs_on, int32_t value) {
-			deluge::gui::shell_host::focus_knobs_on(knobs_on, false);
+			deluge::ports::focus_knobs_on(knobs_on, false);
 			spec::forget_played_automation();
 			expect(turn(first, value)).to_be_true();
 			return spec::played_automation_arms_show();
 		};
 		expect(armed_by(loaded.clips[0], 0x30000000)).to_equal(true);
 		expect(armed_by(loaded.clips[1], 0x34000000)).to_equal(true);
-		deluge::gui::shell_host::release_knobs();
+		deluge::ports::release_knobs();
 		spec::make_current(nullptr);
 	});
 
@@ -288,7 +296,7 @@ describe track_link_params("Track Link (params)", ${
 		using deluge::serialization::Value;
 		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::make_integer(0));
 		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(1));
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		expect(deluge::bridge::stutterAt(song, rate, true)).to_be_true();
 		const int64_t before = offset_of(song, rate);
 		expect(turn(rate, 0x10000000)).to_be_true();
@@ -328,7 +336,7 @@ describe track_link_params("Track Link (params)", ${
 			return;
 		}
 		spec::make_current(song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		auto* audio = first_output<Output>(*song, OutputType::AUDIO);
 		Clip* clip = nullptr;
 		for (Clip* c : clips_of(*song, audio)) {
@@ -365,7 +373,7 @@ describe track_link_params("Track Link (params)", ${
 				return out;
 			}
 			spec::make_current(out.song);
-			changeRootUI(&sessionView);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			out.kit = first_output<Kit>(*out.song, OutputType::KIT);
 			out.clips = clips_of(*out.song, out.kit);
 			return out;
@@ -427,7 +435,7 @@ describe track_link_params("Track Link (params)", ${
 			    .affect_entire = true,
 			    .clip = project::ClipAddress{k.clips[0]->id()}};
 			constexpr bind::Target kLpf{.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency};
-			expect(deluge::gui::shell_host::host_ports().writes->write(
+			expect(deluge::ports::host_ports().writes->write(
 			           {.target = kLpf, .where = where, .param_value = 0x30000000}))
 			    .to_be_true();
 			for (std::size_t i = 0; i < drums.size(); i++) {
@@ -476,7 +484,7 @@ describe track_link_params("Track Link (params)", ${
 		expect(turn(first, 0x10000000)).to_be_true();
 		end_step();
 		// Clip 3 is past the range: its offset alone holds what it can't play
-		project::DocAutoParam* far = song.project.resolveParam(third);
+		project::DocAutoParam* far = song.project.resolve_param(third, deluge::edits::recorder());
 		expect(far).not_().to_be_null();
 		if (far == nullptr) {
 			return;

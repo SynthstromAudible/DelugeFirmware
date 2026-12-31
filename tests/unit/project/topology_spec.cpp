@@ -2,6 +2,7 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/unrecorded.h"
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -19,7 +20,8 @@ namespace {
 Topology with_tracks(std::initializer_list<uint32_t> ids) {
 	Topology t;
 	for (const uint32_t id : ids) {
-		(void)t.add_track(Track{.id = TrackId{id}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		(void)t.add_track(Track{.id = TrackId{id}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}},
+		                  deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 	}
 	return t;
 }
@@ -48,7 +50,7 @@ std::vector<uint32_t> order_ids(const Shared<TrackOrder>& order) {
 describe topology("the song's topology records", ${
 	it("finds a track by id and a clip's track", _ {
 		Topology t;
-		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		t.clips.emplace(ClipId{3}, TopologyClip{.id = ClipId{3}, .track = TrackId{7}});
 		expect(t.track(TrackId{7}) != nullptr).to_equal(true);
 		expect(t.track(TrackId{8}) == nullptr).to_equal(true);
@@ -58,14 +60,14 @@ describe topology("the song's topology records", ${
 
 	it("a re-read equal to the records keeps every track's version", _ {
 		Topology t;
-		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
-		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::KIT}, .instances = {}});
-		t.write_track(TrackId{9}).value()->instances.insert(Instance{.id = InstanceId{1}});
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
+		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::KIT}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
+		t.write_track(TrackId{9}, deluge::project::kUnrecorded).value()->instances.insert(Instance{.id = InstanceId{1}});
 		const Shared<Track> seven = t.track_version(TrackId{7});
 		const Shared<Track> nine = t.track_version(TrackId{9});
 		Topology read;
-		(void)read.add_track(*t.track(TrackId{7}));
-		(void)read.add_track(*t.track(TrackId{9}));
+		(void)read.add_track(*t.track(TrackId{7}), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
+		(void)read.add_track(*t.track(TrackId{9}), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		t.assign_lists(std::move(read));
 		expect(t.track_version(TrackId{7}).get()).to_equal(seven.get());
 		expect(t.track_version(TrackId{9}).get()).to_equal(nine.get());
@@ -73,13 +75,13 @@ describe topology("the song's topology records", ${
 
 	it("a re-read that changed one track gives only that one a new version", _ {
 		Topology t;
-		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
-		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
+		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		const Shared<Track> seven = t.track_version(TrackId{7});
 		const Shared<Track> nine = t.track_version(TrackId{9});
 		Topology read;
-		(void)read.add_track(*t.track(TrackId{7}));
-		(void)read.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::MIDI_OUT}, .instances = {}});
+		(void)read.add_track(*t.track(TrackId{7}), deluge::project::kUnrecorded, deluge::project::kUnrecorded);
+		(void)read.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::MIDI_OUT}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		t.assign_lists(std::move(read));
 		expect(t.track_version(TrackId{7}).get()).to_equal(seven.get());
 		expect(t.track_version(TrackId{9}).get()).not_().to_equal(nine.get());
@@ -88,9 +90,9 @@ describe topology("the song's topology records", ${
 
 	it("a held track version keeps its instances while the track is written", _ {
 		Topology t;
-		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
+		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		const Shared<Track> held = t.track_version(TrackId{7});
-		t.write_track(TrackId{7}).value()->instances.insert(Instance{.id = InstanceId{1}});
+		t.write_track(TrackId{7}, deluge::project::kUnrecorded).value()->instances.insert(Instance{.id = InstanceId{1}});
 		expect(std::pair{held->instances.size(), t.track(TrackId{7})->instances.size()})
 		    .to_equal(std::pair{std::size_t{0}, std::size_t{1}});
 	});
@@ -170,7 +172,7 @@ describe topology("the song's topology records", ${
 
 	it("adds a track at a place and the order names it there", _ {
 		Topology t = with_tracks({1, 2, 3});
-		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 1);
+		(void)t.add_track(Track{.id = TrackId{9}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 1, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		expect(order_ids(t.order_version())).to_equal(std::vector<uint32_t>{1, 9, 2, 3});
 		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 9, 2, 3});
 	});
@@ -179,17 +181,17 @@ describe topology("the song's topology records", ${
 		Topology t = with_tracks({1, 2, 3});
 		const Shared<TrackOrder> order = t.order_version();
 		const Shared<Track> two = t.track_version(TrackId{2});
-		t.remove_track(TrackId{2});
+		t.remove_track(TrackId{2}, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
 		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 3});
-		t.restore_track(TrackId{2}, two);
-		t.restore_order(order);
+		t.restore_track(TrackId{2}, two, deluge::project::kUnrecorded);
+		t.restore_order(order, deluge::project::kUnrecorded);
 		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 2, 3});
 		expect(order_ids(t.order_version())).to_equal(std::vector<uint32_t>{1, 2, 3});
 	});
 
 	it("moves a track to a place", _ {
 		Topology t = with_tracks({1, 2, 3});
-		t.move_track(TrackId{3}, 0);
+		t.move_track(TrackId{3}, 0, deluge::project::kUnrecorded);
 		expect(track_ids(t)).to_equal(std::vector<uint32_t>{3, 1, 2});
 		expect(order_ids(t.order_version())).to_equal(std::vector<uint32_t>{3, 1, 2});
 	});
@@ -197,8 +199,8 @@ describe topology("the song's topology records", ${
 	it("keeps a track an order omits last, in its place among the others", _ {
 		Topology t = with_tracks({1, 2});
 		const Shared<TrackOrder> order = t.order_version();
-		(void)t.add_track(Track{.id = TrackId{5}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 0);
-		t.restore_order(order);
+		(void)t.add_track(Track{.id = TrackId{5}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}}, 0, deluge::project::kUnrecorded, deluge::project::kUnrecorded);
+		t.restore_order(order, deluge::project::kUnrecorded);
 		expect(track_ids(t)).to_equal(std::vector<uint32_t>{1, 2, 5});
 	});
 

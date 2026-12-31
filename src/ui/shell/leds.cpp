@@ -20,7 +20,7 @@ ui::widgets::core::BlinkPhase phase_of(ui::widgets::core::BlinkRate rate,
 }
 
 /// @brief `blinkLed`'s first stretch for \p rate: `kFastFlashTime` for a fast blink, else `kInitialFlashTime` started
-///        lit or `kFlashTime` started dark (`indicator_leds.cpp`).
+///        lit or `kFlashTime` started dark (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 uint32_t first_stretch_ms(ui::widgets::core::BlinkRate rate, bool initially_on) {
 	if (rate == ui::widgets::core::BlinkRate::Fast) {
 		return ui::widgets::core::kFastFlashTime;
@@ -28,7 +28,7 @@ uint32_t first_stretch_ms(ui::widgets::core::BlinkRate rate, bool initially_on) 
 	return initially_on ? ui::widgets::core::kInitialFlashTime : ui::widgets::core::kFlashTime;
 }
 
-/// @brief `ledBlinkTimeout`'s toggle period for \p rate (`indicator_leds.cpp`).
+/// @brief `ledBlinkTimeout`'s toggle period for \p rate (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 uint32_t toggle_ms(ui::widgets::core::BlinkRate rate) {
 	return rate == ui::widgets::core::BlinkRate::Fast ? ui::widgets::core::kFastFlashTime
 	                                                  : ui::widgets::core::kFlashTime;
@@ -59,10 +59,9 @@ bool led_is_on(const widgets::core::LedState& s, uint32_t now_ms,
 		return false;
 	case widgets::core::LedState::Kind::Blink:
 		// The alert deadline wins: legacy's `blinksLeft` countdown ended with
-		// `setLedState(led, returnToState)` (`indicator_leds.cpp`), and every caller that
-		// used it passed an LED that was meant to be *on* afterwards -- `indicateAlertOnLed`
-		// blinks and leaves it lit. `until_ms == 0` is "blink for ever", which is what a plain
-		// `blinkLed(led)` (`numBlinks = 255`) did.
+		// `setLedState(led, returnToState)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`), and every caller
+		// that used it passed an LED that was meant to be *on* afterwards -- `indicateAlertOnLed` blinks and leaves it
+		// lit. `until_ms == 0` is "blink for ever", which is what a plain `blinkLed(led)` (`numBlinks = 255`) did.
 		//
 		// Difference form, not `now_ms >= s.until_ms`: `until_ms` is an absolute clock that wraps
 		// at ~49.7 days of uptime, and an absolute compare would read a blink armed across the wrap
@@ -78,7 +77,8 @@ bool led_is_on(const widgets::core::LedState& s, uint32_t now_ms,
 		}
 		if (s.first_ms != 0) {
 			// Lit for the first period from the origin, then toggling: off for the next `period_ms`, on for the one
-			// after (`indicator_leds::blinkLed`, `ledBlinkTimeout`).
+			// after (`indicator_leds::blinkLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`),
+			// `ledBlinkTimeout`).
 			const uint32_t elapsed = now_ms - s.origin_ms;
 			if (elapsed < s.first_ms) {
 				return true;
@@ -145,10 +145,12 @@ void LedCompose::compose(widgets::core::LedFrame& out, std::span<Service* const>
 }
 
 bool led_send_needed(const LedSurface& s, size_t board_led) {
-	if (board_led >= widgets::core::LedFrame::kMaxEntries || !s.desired_declared[board_led]) {
+	if (board_led >= widgets::core::LedFrame::kMaxEntries) {
 		return false;
 	}
-	return !s.sent_once[board_led] || s.last_on[board_led] != s.desired_on[board_led];
+	// An LED never sent is dark, as the board starts them.
+	const bool last = s.sent_once[board_led] && s.last_on[board_led];
+	return last != s.desired_on[board_led];
 }
 
 } // namespace deluge::ui::shell

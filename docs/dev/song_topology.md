@@ -376,7 +376,7 @@ pairs keep every row's oldest version; a lengthening right after resumes it. Run
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
 (`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
 interaction-tier writes are take frames (P5-5 B-iii-a): `edits::record_note_on` and `edits::record_note_end` write a
-take's notes under a capture frame (`edits::record_take_writes`) whose version pairs the take's pass's RECORD step
+take's notes in a transaction (`edits::record_take_writes`) whose version pairs the take's pass's RECORD step
 holds, so undo is right in whatever order a take's notes and its clip's length changes lie in the step; the instant
 stop and a tempoless take's length are `SetClipLength` without a resync (`set_recorded_length`).
 
@@ -566,8 +566,52 @@ repeats leave the clock's schedule alone. A take row that reaches its loop end g
 (`land_take_length`), and the render plays the record's length again once it takes the batch carrying it.
 
 Since the render reads none of them in place, a row's record and notes are edited with the render running
-(`ModelEdit::RowRecord`, probe container `ROW_RECORD`); an edit of a clip's row list still holds it off
-(`ModelEdit::Nodes`).
+(`ModelEdit::RowRecord`, probe container `ROW_RECORD`). An edit of a clip's row list holds it off only while the
+render walks that list ("Row players", below).
+
+### Row players (P5-5 plan B-iii-b-ii-b-ii)
+
+Each instrument clip owns a render-owned clip player (`players::ClipPlayer`, `InstrumentClip::player()`), which holds
+one row player per published row (`players::RowPlayer`): the row's id, its record and entry in the table the render
+took, and its play state (position, repeat count, the note it sounds); the clip player keeps the clip's probability
+memory, which its rows share. The render's take rebinds them (`ClipPlayer::take_rows`): a player is found by its row's
+id, a row the batch dropped has its sounding note ended and its player let go, and a row the batch made gets a player
+in room its publish made, so a take allocates nothing. A row of a list the render walks gets its player when it is
+bound (`InstrumentClip::claim_walked_row`), so the render plays it with its state from its first step; a row made
+since the table the render took, which a seek or step passed over, seeks where the clip stands when a take first
+finds it (`ClipPlayer::reseek_row`). A clip that is not its instrument's active clip has players too, so a pre-seek in the arrangement or
+a take's clone handing back to its original (`ClipPlayer::resume_row_from_clone_at_y`) moves the rows of a clip
+nothing plays yet. The interaction tier reads a row's play state as the render last observed it, by the row's id
+(`players::row_play_view`), or, for a clip its instrument does not play or a row past those observed, from its player
+with the render held; it reads and writes the players themselves only with the render held off (`ClipPlayer::find`,
+`ClipPlayer::claim`, counted per scene as `ROW-PLAY-AUDIT reads_unheld=` and `unheld=`).
+
+The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic
+clip's rows from their published records alone (`players::PlayedRow`): the render reads no melodic row list. A kit's
+rows (their drums), a take's rows and its source's, a linearly recording clip's and an arrangement-only clip's while
+the arrangement records are still walked in the model (`players::render_walks_rows`), until B-iii-b-ii-c and L5's W8.
+Each row list carries a walk flag (`NoteRowVector::render_walks()`), which the publish pass keeps
+(`InstrumentClip::sync_row_list_walk`, `RowPublishing::point_heard`): walked for those lists and for a clip that has
+handed the render no table yet. While a list is not walked, its inserts, erases, reorders and its rows' record
+handovers run with the render live (`ModelEdit::RowListUnwalked`, probe container `ROW_LIST`); while it is walked, or
+while the song records (`deluge_model_row_lists_walked`), they hold it off (`ModelEdit::RowList`). The interaction tier
+points such a list's rows at the table the render plays (`point_rows`), not the take. A seek of such a clip on the render
+(`setPos`, `setPosForParamManagers`, `reGetParameterAutomation`) moves its rows' sets through the instrument's row
+blocks (`ActiveClipSets::seek_rows_of`), not the rows' managers. The two seeks differ in one order: a walked list's
+managers seek before the rows with their own positions do (`ClipPlayer::seek_rows`), so a reversed or pingpong
+independent row's automation seeks with the direction the row had, as on next, while the row blocks seek after them,
+with the direction the row now has.
+
+A row's expression set rides its table entry (`ClipRows::Entry::expression`), so the instrument binds its row blocks
+from the players, by row id. A deleted row's set is marked gone with the render held for that alone, then waits in its
+song's publishing, linked through itself (`ParamCollection::RetireLink`), until the render has taken a batch past it
+(`model::retire_row_set`, `RowPublishing::reclaim_sets`): retiring allocates nothing, and runs from SRAM, since a
+manager's destructor, which the render reaches, calls it. The publishing is the one whose table named the set
+(`ParamCollection::tabled_by`), not the current song's, so a set of a song armed but not yet swapped in waits for that
+song's batches; where that publishing has gone with its song, every table it handed over went too, and the set is
+freed at once (`RowPublishing::is_live`). Only the interaction tier retires: a set a live publishing may name is never
+freed elsewhere (E493). In host builds a render reach into a list it does not walk
+is a counted fault (`render_row_list_read()`), reported per scene as `RENDER-ROW-LIST-READ` and failing the scene.
 
 ## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
 

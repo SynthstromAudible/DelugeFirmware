@@ -42,37 +42,40 @@
 ///     (LC-REFUSED). The host build has no allocator leak count, so a leak shows as the preset's synth left in the
 ///     song, an orphaned param manager or a held sample lease.
 
+#include "app/hosts.h"
 #include "base/notify/notice_queue.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load_browsers.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/display/display.h"
 #include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ports/clip_output.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/load_browser_opens.h"
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/load/cancel_result.h"
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
-#include "util/functions.h" // getInstrumentFolder
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -195,11 +198,9 @@ bool settled(bool met) {
 	return state == WaitState::Met;
 }
 
-/// BACK pressed and let go on the current UI, and the guest tick that delivers it to the browser.
+/// BACK pressed and let go on the board, and the ticks that deliver it to the browser.
 void pressBack() {
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
-	guestTick();
+	deluge::harness::guestPress(deluge::ui::shell::ButtonId::Back);
 }
 
 /// Ticks the browser while its listing runs, and says whether it still is.
@@ -231,7 +232,7 @@ int32_t countOutputs() {
 /// Every instrument in the song, active or hibernating, named @p name.
 int32_t instrumentsNamed(const char* name) {
 	int32_t found = 0;
-	for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+	for (Output* list : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 		for (Output* output = list; output != nullptr; output = output->next) {
 			found += (output->name == name) ? 1 : 0;
 		}
@@ -245,7 +246,7 @@ int32_t orphanedParamManagers() {
 	int32_t orphans = 0;
 	// Every owner the song holds, and whether a backup is one of theirs: by address once adopted, else by itself.
 	const auto heldBySong = [](auto matches) {
-		for (Output* list : {currentSong->live.media.first_output, currentSong->live.parked.parked().head()}) {
+		for (Output* list : {currentSong->live.media.first_output.head(), currentSong->live.parked.parked().head()}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
 				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;
@@ -278,6 +279,13 @@ int64_t leasesOn(const char* path) {
 
 bool loadingAnimationShown() {
 	return deluge::base::notify::working_up();
+}
+
+/// Whether the shell shows a popup now: a popup scene anywhere on its stack.
+bool popupShown() {
+	return std::ranges::any_of(deluge::harness::guestStack().scenes(), [](const deluge::ui::shell::Scene* scene) {
+		return scene->kind() == deluge::ui::shell::SceneKind::Popup;
+	});
 }
 
 /// The browser's selected entry's file name, its extension included; empty with nothing selected.
@@ -334,7 +342,7 @@ void backAndCheck(const char* stage, const char* name, const char* file) {
 	const bool browserStayed = browserOnTop() && currentFileName() == file && !preset_load_scene().listing_busy();
 	const bool dropped = !instrumentLoad.inFlight();
 	const bool animation = loadingAnimationShown();
-	g_popupSeen = display->hasPopup();
+	g_popupSeen = popupShown();
 	printf("LC-%s-BACK wasCurrent=%d cancels=%d dropped=%d browserStayed=%d file=%s kept=%d animation=%d popup=%d "
 	       "steps=%d\n",
 	       stage, wasCurrent ? 1 : 0, cancels, dropped ? 1 : 0, browserStayed ? 1 : 0, currentFileName().c_str(),
@@ -409,8 +417,8 @@ void stepFixture() {
 		return;
 	}
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipRootView());
-	currentUIMode = UI_MODE_NONE;
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::ui::scenes::spec::stage({});
 	auto* instrument = static_cast<Instrument*>(g_clip->output);
 	const bool opened =
 	    deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, g_clip) && preset_load_scene().is_open();
@@ -453,7 +461,7 @@ void stepStageWait() {
 }
 
 void stepStageAfter() {
-	g_popupSeen = g_popupSeen || display->hasPopup();
+	g_popupSeen = g_popupSeen || popupShown();
 	if (++g_steps < kAfterSteps) {
 		return;
 	}
@@ -482,7 +490,7 @@ void stepSamplesWait() {
 }
 
 void stepSamplesAfter() {
-	g_popupSeen = g_popupSeen || display->hasPopup();
+	g_popupSeen = g_popupSeen || popupShown();
 	if (++g_steps < kAfterSteps) {
 		return;
 	}
@@ -531,13 +539,13 @@ void stepQueuedSecond() {
 		g_report.fail("QUEUED BACK after a fast scroll left a scroll-load loading, or moved the browser");
 	}
 	deluge_audio_load_set_latency_ms(0);
-	g_popupSeen = display->hasPopup();
+	g_popupSeen = popupShown();
 	g_steps = 0;
 	g_stage = Stage::QueuedAfter;
 }
 
 void stepQueuedAfter() {
-	g_popupSeen = g_popupSeen || display->hasPopup();
+	g_popupSeen = g_popupSeen || popupShown();
 	if (++g_steps < kAfterSteps) {
 		return;
 	}
@@ -651,11 +659,11 @@ void stepRefusedStart() {
 	// Closed as its long-press BACK closes it: LCF stays, as nothing of the browser's is still loading.
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipRootView());
-	currentUIMode = UI_MODE_NONE;
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	deluge::ui::scenes::spec::stage({});
 	mark();
-	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
-	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+	(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,
+	                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 	const LoadTicket ticket = instrumentLoad.currentTicket();
 	const CancelResult result = instrumentLoad.cancel(ticket);
 	const bool stillInFlight =

@@ -1,11 +1,8 @@
 // The changes the render makes to a recording take, on the channel: noted in a fixed table, then recorded by id into
 // the take's RECORD step where no gesture holds one, as exact inverses; a note that waits for its row is made then.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
-#include "gui/views/session_root.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -45,11 +42,17 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "ports/session_root.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/played_row.h"
 #include "processing/sound/sound_drum.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
 #include "project/iterance.h"
+#include "support/menu_over_root_up.h"
 #include "util/render_model_writes.h"
 
 #include "project/lane_write_scope.h"
@@ -60,6 +63,7 @@
 #include "support/live_notes.h"
 #include "support/pattern_card.h"
 #include "support/resident_sample.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
@@ -71,6 +75,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -149,13 +155,6 @@ void finish_take(AudioClip& clip, const char* path, uint64_t start, uint64_t end
 	clip.sampleHolder.endPos = end;
 	deluge::channel::note_audio_take_finished(clip, pre_margin, record);
 }
-
-/// A menu over the root view: an undo step a gesture asks for under it is refused.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
 
 /// The render's extend of @p clip's take to @p length, as its loop end makes it: the render's own length, and the
 /// extend noted for the drain.
@@ -305,12 +304,13 @@ InstrumentClip* take_of(spec::SongFixture& f) {
 /// @brief Plays @p take's row at y 60 on the render from @p pos, its loop end: the row grows there.
 void grow_at_loop_end(spec::SongFixture& f, InstrumentClip& take, int32_t pos) {
 	NoteRow& row = *take.getNoteRowForYNote(60);
-	row.lastProcessedPosIfIndependent = pos;
+	deluge::ui::scenes::spec::row_playing::player_of(take, row).set_pos(pos);
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &take);
 	ModelStackWithNoteRow* rowStack = take.getNoteRowForYNote(60, stack);
 	deluge::memory::noteRenderBlock(true);
-	(void)row.processCurrentPos(rowStack, 0, nullptr);
+	deluge::players::PendingNoteOnList pending{};
+	(void)take.player().play_row(*rowStack, row, 0, pending);
 	deluge::memory::noteRenderBlock(false);
 }
 
@@ -383,7 +383,7 @@ RowNotes ended_pingpong_take(bool ahead) {
 
 void fresh(const Song& song) {
 	deluge::channel::forget_recording_changes_of(song);
-	changeRootUI(&sessionView);
+	deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 
@@ -568,14 +568,17 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
 		melodic.earlyNotes[60] = {.velocity = 90, .still_active = false};
 		melodic.earlyNotes[64] = {.velocity = 80, .still_active = false};
+		f.song->live.rows.settle(*f.song); // the render plays the rows as published
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		playbackHandler.recording = RecordingMode::NORMAL; // as a launch begins one: the song records
 		deluge::memory::noteRenderBlock(true);
 		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
 		deluge::memory::noteRenderBlock(false);
-		expect(f.clip->getNoteRowForYNote(60)->ignoreNoteOnsBefore_).to_equal(1U);
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *f.clip->getNoteRowForYNote(60)).ignore_note_ons_before()).to_equal(1U);
 		deluge::channel::record_recording_changes(*f.song);
-		expect(f.clip->getNoteRowForYNote(64)->ignoreNoteOnsBefore_).to_equal(1U);
+		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *f.clip->getNoteRowForYNote(64)).ignore_note_ons_before()).to_equal(1U);
 		fresh(*f.song);
 	});
 
@@ -815,7 +818,8 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(24);
 		NoteRow* moved = next->getNoteRowForYNote(64);
 		expect(moved != nullptr ? moved->notes().size() : 0UZ).to_equal(1UZ);
-		expect(moved != nullptr ? moved->ignoreNoteOnsBefore_ : 0U).to_equal(1U); // it sounds on from the take
+		expect(moved != nullptr ? deluge::ui::scenes::spec::row_playing::player_of(*next, *moved).ignore_note_ons_before() : 0U)
+		    .to_equal(1U); // it sounds on from the take
 		const Action* take = actionLogger.firstAction[BEFORE];
 		expect(take != nullptr ? take->nextAction : nullptr).to_be_null();
 		expect(records_in_newest_step()).to_equal(pairs_in(take).size());
@@ -1169,8 +1173,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 	it("records a take's change with a menu up: a recording is no menu's edit", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
-		MenuStub menu;
-		expect(openUI(&menu)).to_be_true();
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		render_extend(*f.clip, f.clip->loopLength() * 2);
 		deluge::channel::record_recording_changes(*f.song);
@@ -1643,7 +1646,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 			const uint32_t writes = deluge_render_note_row_writes();
 			take->lastProcessedPos = 10;
 			deluge::memory::noteRenderBlock(true);
-			rowStack->getNoteRow()->silentlyResumePlayback(rowStack);
+			take->player().silently_resume(*rowStack, *rowStack->getNoteRow());
 			deluge::memory::noteRenderBlock(false);
 			expect(deluge_render_note_row_writes()).to_equal(writes);
 			stop_recording(*take);

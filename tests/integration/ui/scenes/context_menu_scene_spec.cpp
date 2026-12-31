@@ -13,14 +13,14 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `menu_scene_spec.cpp` and
 ///       `rename_scene_spec.cpp` run under.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host_ui.h"
-#include "hid/display/screensaver.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "model/edits/write_recorder.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
+#include "ports/shell_action_dispatch.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/song.h"
@@ -43,7 +43,6 @@
 #include "ui/shell/shell.h"
 
 #include "base/error.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -59,6 +58,7 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "fakes.h"
+#include "project/capture_stores.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/context_menu_printer.h"
@@ -214,7 +214,7 @@ bool has_action(const Result& r, ShellAction::Kind k) {
 /// @brief A menu context with the host's ports and nothing else: what a reset needs to reach the app.
 MenuContext host_context() {
 	MenuContext ctx{};
-	ctx.ports = deluge::gui::shell_host::host_ports();
+	ctx.ports = deluge::ports::host_ports();
 	return ctx;
 }
 
@@ -251,8 +251,8 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 		model.scale.key.mode = deluge::test::preset_steps("dorian");
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed
-			model.settings.write()->disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: the current one
-			model.settings.write()->disabled_scales.add(deluge::test::preset("lydian"));
+			model.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(model))->disabled_scales.add(deluge::test::preset("dorian")); // listed anyway: the current one
+			model.settings.write(deluge::edits::sink<deluge::project::SongSettingsRecord>(model))->disabled_scales.add(deluge::test::preset("lydian"));
 		}
 		MenuContext ctx{};
 		ctx.model = &model;
@@ -565,23 +565,23 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 		const uint32_t horizontal = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus);
 		const MenuContext ctx = host_context(); // the app's menu context carries the host's ports
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, RuntimeFeatureStateToggle::On);
-		shellHostUI.shell().lowering().set_shift_is_sticky(true);
+		deluge::app::application().shell().lowering().set_shift_is_sticky(true);
 		// A SHIFT latched under the old setting: main's `shiftCurrentlyStuck`, which the reset leaves set.
-		shellHostUI.shell().lowering().seed_shift(/*pressed=*/false, /*stuck=*/true, 0);
+		deluge::app::application().shell().lowering().seed_shift(/*pressed=*/false, /*stuck=*/true, 0);
 		menu_scene().set_horizontal_menus(false);
 
 		(void)context_menu::descriptor(DescriptorId::ResetCommunityFeatures).accept(ctx, 0);
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky)).to_be_false(); // the default
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::HorizontalMenus)).to_be_true(); // the default
-		expect(shellHostUI.shell().lowering().shift_is_sticky()).to_be_false();
-		expect(shellHostUI.shell().lowering().sticky()).to_be_true(); // the latch outlives the reset, as in main
-		expect(shellHostUI.shell().lowering().shift()).to_be_true();
+		expect(deluge::app::application().shell().lowering().shift_is_sticky()).to_be_false();
+		expect(deluge::app::application().shell().lowering().sticky()).to_be_true(); // the latch outlives the reset, as in main
+		expect(deluge::app::application().shell().lowering().shift()).to_be_true();
 		expect(menu_scene().menu_context().horizontal_menus).to_be_true();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, sticky);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, horizontal);
-		shellHostUI.shell().lowering().set_shift_is_sticky(sticky == RuntimeFeatureStateToggle::On);
-		shellHostUI.shell().lowering().clear_shift_sticky();
+		deluge::app::application().shell().lowering().set_shift_is_sticky(sticky == RuntimeFeatureStateToggle::On);
+		deluge::app::application().shell().lowering().clear_shift_sticky();
 		restore(entry);
 		reset_globals();
 	});
@@ -596,8 +596,7 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 
 		(void)context_menu::descriptor(DescriptorId::ResetCommunityFeatures).accept(ctx, 0);
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners)).to_be_true(); // the default
-		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_false();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->rounded).to_be_false();
+		expect(deluge::app::application().shell().surfaces().oled()[0].style->rounded).to_be_false();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, rounded);
 		deluge::gui::ui::pushShellRoundedCorners();
@@ -616,20 +615,20 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::NO_INVERSION;
 		deluge::gui::ui::pushShellHighlighting();
 		FlashStorage::screensaverMode = ScreensaverMode::OFF;
-		deluge::hid::display::Screensaver::settingsChanged();
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t{0});
+		deluge::gui::ui::pushShellScreensaver();
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
 
 		(void)context_menu::descriptor(DescriptorId::ResetFlash).accept(ctx, 0);
-		expect(shellHostUI.shell().surfaces().oled()[0].style->highlighting)
+		expect(deluge::app::application().shell().surfaces().oled()[0].style->highlighting)
 		    .to_equal(deluge::ui::widgets::core::Highlighting::PartialInversion); // `resetSettings`' default
-		expect(shellHostUI.shell().screensaver_idle_ms())
-		    .to_equal(static_cast<uint32_t>(kDefaultScreensaverTimeoutMinutes) * 60000u); // a minute, as `arm()` counts
+		expect(deluge::app::application().shell().screensaver_idle_ms())
+		    .to_equal(static_cast<uint32_t>(kDefaultScreensaverTimeoutMinutes) * 60000u); // a minute, as the screensaver counts
 
 		FlashStorage::accessibilityMenuHighlighting = highlighting;
 		FlashStorage::screensaverMode = mode;
 		FlashStorage::screensaverTimeoutMinutes = minutes;
 		deluge::gui::ui::pushShellHighlighting();
-		deluge::hid::display::Screensaver::settingsChanged();
+		deluge::gui::ui::pushShellScreensaver();
 		restore(entry);
 		reset_globals();
 	});

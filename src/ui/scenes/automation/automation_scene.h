@@ -21,18 +21,22 @@
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/services/track_ops.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
@@ -63,9 +67,8 @@ class MidiLearn;
 
 namespace deluge::ui::scenes::automation {
 
-/// @brief The automation view's scene kind: `FirstApp + 19` (`registry.h`).
-inline constexpr shell::SceneKind kAutomationSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 19);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kAutomationSceneKind = deluge::ui::scenes::root_kind::kAutomation;
 
 /// @brief The toggle shortcuts' pads (SHIFT + the pad): interpolation, and pad-selection mode. Each flashes every
 ///        `kToggleFlashMs` while its toggle is on (`main`'s 3 s interpolation and pad-selection shortcut
@@ -126,12 +129,12 @@ using Editor = std::variant<Overview, ParamEditor, NoteEditor>;
 ///        last. None for an empty walk or no turn.
 [[nodiscard]] std::optional<size_t> walk_index(size_t size, std::optional<size_t> from, int32_t offset);
 
-class AutomationScene final : public shell::Scene {
+class AutomationScene final : public RootScene {
 public:
 	/// @brief Open on @p entry, over @p clip (none in the arrangement), the context rebuilt from the model.
 	void open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip, const project::Song* model);
 	/// @brief As a root view opens it: the entry the host last set (`AutomationEntry::Mode::RESUME` by default).
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	/// @brief @p entry the entry an `open` without one takes while @p switch_root runs, as the host's
 	///        `RootViews::to_automation` switches the root to the view: an entry no open took ends with the switch, so
 	///        a later open (an undo coming back) resumes.
@@ -151,6 +154,8 @@ public:
 		return pending_entry_ ? pending_entry_->from : resume_from_;
 	}
 	void set_ports(const bind::Ports* ports);
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	/// @brief MIDI learn, whose flash the clip sidebar's learnable pads show and which the view's mode keeps from
 	///        starting; none draws them unflashed.
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
@@ -159,7 +164,7 @@ public:
 	/// @brief Forget every hold and toggle, as a fresh boot finds the scene.
 	void reset();
 
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const;
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override;
 	[[nodiscard]] const AutomationContext& automation_context() const { return context_; }
 	[[nodiscard]] Mode mode() const;
 	[[nodiscard]] const Editor& editor() const { return editor_; }
@@ -209,12 +214,12 @@ public:
 	///        (`bind::AutomationSelection::knob_indicators`), declared in the next frame's LEDs; with @p unless_played,
 	///        not while the song plays the lane's automation.
 	void show_indicators(const project::ParamAddress& address, int32_t left, int32_t right, bool unless_played);
-	/// @return The indicators the editor last declared, as levels: what its knobs' columns show unless another writer
-	///         has drawn them since.
+	/// @return The indicators the editor last set, as levels: what its knobs' columns show while the param editor is
+	///         up.
 	[[nodiscard]] const std::optional<bind::KnobIndicators>& indicators_shown() const { return indicators_shown_; }
 	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, the
 	///        main pads sliding there as `main`'s `initiateXScroll` and `initiateXZoom` slide its view.
-	void navigation_restored();
+	void navigation_restored() override;
 	/// @brief Whether a restored navigation's slide is asked for or running.
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
 	/// @brief The slide asked for or running ends at once, as its last step would.
@@ -236,7 +241,16 @@ public:
 	[[nodiscard]] bool folded() const;
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kAutomationSceneKind; }
-	[[nodiscard]] bool is_root() const override { return true; }
+	/// @return The quantize turn, the held horizontal encoder, SCALE held for its chord, and on the arrangement a
+	///        track's audition pad held and RECORD showing the armed tracks.
+	[[nodiscard]] shell::Gestures gestures() const override;
+	[[nodiscard]] RootFacts root_facts() const override;
+	void root_opening() override;
+	void root_focus_regained() override;
+	void root_frame() override;
+	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
+	bool root_pad_claimed(int32_t x, int32_t y, int32_t velocity) override;
+	[[nodiscard]] bool root_takes_tempo_turn() const override { return takes_tempo_turn(); }
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
@@ -378,6 +392,9 @@ private:
 	shell::Result editor_knob(widgets::core::EncoderRole encoder, int8_t offset, const shell::UiContext& ctx);
 	/// @brief A gold knob's push in the param editor: copy with LEARN, paste with LEARN and SHIFT, delete with SHIFT.
 	shell::Result knob_push(bool on, const shell::UiContext& ctx);
+	/// @brief Gold knob @p which's push off the param editor: LEARN's press copies the knob's automation over the shown
+	///        window, with SHIFT pastes it; a release or a push without LEARN is the knobs'.
+	shell::Result learn_knob_push(uint8_t which, bool on, const shell::UiContext& ctx);
 	/// @brief The horizontal encoder's button: copy and paste, the audio clip's length to its sample's, the clip
 	///        doubled, else the zoom held.
 	shell::Result x_enc_button(bool on, const shell::UiContext& ctx);
@@ -557,7 +574,8 @@ private:
 	/// @brief The view's mode published again when the record-arming view opened or ended since @p was (the UI mode
 	///        follows it through the shared view's own hook).
 	void arming_follows(bool was);
-	/// @brief The view's mode, as `main`'s `currentUIMode` holds it, to the global controls and MIDI learn.
+	/// @brief The view's mode, as `main`'s `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`) holds it, to MIDI
+	///        learn.
 	void publish_mode() const;
 	/// @brief One frame of the arrangement under the context (`AutomationArrangement::arrangement_frame`); nothing in
 	///        a clip's context. `tick_at` paces it.
@@ -580,10 +598,11 @@ private:
 	void scale_release(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
 	/// @brief The pad row of the one row auditioned; none while no row or several are.
 	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y() const;
-	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
+	/// @brief No note pressed or row auditioned: what legacy's
+	///        `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) asks of the scene.
 	[[nodiscard]] bool idle() const;
-	/// @brief No note pressed and the horizontal encoder's button not held, an audition allowed: what legacy's
-	///        `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING` asks of the scene.
+	/// @brief No note pressed and the horizontal encoder's button not held, an audition allowed: what legacy's UI
+	///        mode none or auditioning (`currentUIMode`, `origin/main:src/deluge/gui/ui/ui.h`) asks of the scene.
 	[[nodiscard]] bool idle_but_auditions() const;
 	/// @brief Whether the arranger's audition of an arrangement row holds the UI's mode, a row with no track included.
 	[[nodiscard]] bool arranger_row_held() const;
@@ -609,6 +628,8 @@ private:
 		return ports_ != nullptr ? ports_->automation : nullptr;
 	}
 
+	/// @return The host's half of the view's steps, none before the ports are set.
+	[[nodiscard]] bind::AutomationRoot* host() const;
 	const bind::Ports* ports_ = nullptr;
 	services::MidiLearn* learn_ = nullptr;
 	services::GlobalControls* controls_ = nullptr;
@@ -654,10 +675,9 @@ private:
 	/// ends stay on the knob indicators until the hold ends or a change other than a param's write draws the screen
 	/// afresh.
 	bool indicators_by_input_ = false;
-	/// The indicators a gesture set, declared once in the next frame's LEDs: the shell leaves an undeclared indicator
-	/// as it was, as legacy's `setKnobIndicatorLevel` left it.
+	/// The indicators a gesture set, taken up by the next frame's LEDs.
 	std::optional<bind::KnobIndicators> pending_indicators_;
-	/// The indicators last declared.
+	/// The indicators a gesture last set, declared every frame while the param editor owns the knobs' columns.
 	std::optional<bind::KnobIndicators> indicators_shown_;
 	/// A CC's rename asked for: the next frame restarts the normal-rate blink, lit, as `main`'s `openUI` restarts it
 	/// on the way into `RenameMidiCCUI` (and a refused rename's focus coming back does the same).
@@ -714,7 +734,7 @@ private:
 	/// SCALE held: the default root note's flash (`main`'s `DEFAULT_ROOT_NOTE` timer).
 	services::RowBlink root_flash_{static_cast<uint32_t>(widgets::core::kFlashTime)};
 	/// When SCALE pressed on a kit began KIT's alert blink: it blinks for `services::GlobalControls::kAlertMs`, as
-	/// `indicator_leds::indicateAlertOnLed` blinks it.
+	/// `indicator_leds::indicateAlertOnLed` (`origin/main:src/deluge/hid/led/indicator_leds.h`) blinks it.
 	std::optional<uint32_t> kit_alert_from_ms_;
 	/// @brief Whether KIT's alert blinks at @p now_ms.
 	[[nodiscard]] bool kit_alerting(uint32_t now_ms) const;

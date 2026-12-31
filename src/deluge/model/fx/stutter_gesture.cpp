@@ -50,10 +50,12 @@ void set_stutter_allowed(bool allowed) {
 
 void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
                   const std::optional<project::OwnerKey>& key) {
-	if (!stutter_allowed_by_ui || playbackHandler.count_in_active() || stemExport.running()) {
+	SongStutter& stutter = currentSong->live.stutter;
+	// One stutter at a time, read here rather than from the UI's last decision, so one ended just before (a handover
+	// from one owner to the next) lets this begin.
+	if (!stutter_allowed_by_ui || stutter.active() || playbackHandler.count_in_active() || stemExport.running()) {
 		return;
 	}
-	SongStutter& stutter = currentSong->live.stutter;
 	const effects::StutterState& settings = owner.effects().stutter.use_song_stutter
 	                                            ? currentSong->live.master_channel.binding().effects().stutter
 	                                            : owner.effects().stutter;

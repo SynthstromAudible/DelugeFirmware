@@ -1,11 +1,11 @@
 #pragma once
 /// @file
-/// @brief The automation view's rig: a song for each of the view's contexts, the live side that drives the automation
-///        view (the scene's root view) through legacy's hooks, and the digests its examples assert.
+/// @brief The automation view's rig: a song for each of the view's contexts, the app's side that drives the automation
+///        view (the scene's root view) through the board, and the digests its examples assert.
 ///
 /// The rig stands on the note-editing rig (`note_edit_rig.h`): its songs (an instrument clip with notes on three rows,
-/// an audio clip after it in the session), its live side (the device's hooks, held buttons, due timers, the root's
-/// render hooks) and its undo and UI readers. This header adds the contexts the automation view has beyond that rig's
+/// an audio clip after it in the session), its app side (the board's input, held buttons, due timers, the shell's
+/// frame) and its undo and UI readers. This header adds the contexts the automation view has beyond that rig's
 /// (a CV clip, the audio clip, the arrangement), entered as the device enters them, and the automation digests.
 ///
 /// The digests read the song, the undo log and the view's public state, never a frame. `lane_digest` holds every
@@ -14,40 +14,33 @@
 /// `ui_digest` holds the mode, the context, the press count and held auditions in the note-edit session, the UI
 /// mode's bits, the root and current UI, the interpolation and pad-selection toggles, and the lit LEDs.
 
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
+#include "model/edits/write_recorder.h"
+#include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
+#include "support/held_gestures.h"
 #include "support/knob_indicators.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
-#include "unit/ui/widgets/support/frames.h"
 
 #include "board_config.h"
-#include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/clip_facts.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -58,6 +51,12 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
+#include "ports/clip_facts.h"
+#include "ports/host_ports.h"
+#include "ports/shell_guest_knobs.h"
+#include "ports/shell_guest_note_session.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
 #include "project/param_automation.h"
@@ -68,11 +67,10 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/led_frame.h"
 
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/owner_plugin.h"
@@ -98,7 +96,7 @@ import deluge.ui.gfx.color;
 
 namespace deluge::ui::test::automation {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -137,7 +135,7 @@ inline void make_audio_clip_current() {
 		if (clip->type == ClipType::AUDIO) {
 			clip->onAutomationClipView = true;
 			currentSong->setCurrentClip(clip);
-			deluge::gui::shell_host::focus_knobs_on(clip, false);
+			deluge::ports::focus_knobs_on(clip, false);
 			return;
 		}
 	}
@@ -209,8 +207,7 @@ struct Rig {
 
 /// @brief The current clip's navigation as the scene reads it for its lanes and its velocity columns.
 [[nodiscard]] inline deluge::ui::scenes::bind::LaneWindow clip_window() {
-	const std::optional<deluge::ui::scenes::bind::ClipNavigation> nav =
-	    deluge::gui::shell_host::clip_facts().clip_navigation();
+	const std::optional<deluge::ui::scenes::bind::ClipNavigation> nav = deluge::ports::clip_facts().clip_navigation();
 	if (!nav) {
 		return {};
 	}
@@ -224,7 +221,8 @@ struct Rig {
 ///        offset and its own offset), ascending by position; none where the song holds no such lane.
 inline std::vector<deluge::project::ParamNode> nodes_of(const deluge::project::ParamAddress& address) {
 	std::vector<deluge::project::ParamNode> out;
-	if (const deluge::project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
+	if (const deluge::project::DocAutoParam* lane =
+	        currentSong->project.resolve_param(address, deluge::edits::recorder())) {
 		const int32_t baseline = deluge::project::baseline_for(currentSong->project, address);
 		for (const deluge::project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back({.pos = node.pos,
@@ -306,7 +304,7 @@ inline std::string selection_text(const std::optional<deluge::project::PluginPar
 		if (clip->type == ClipType::INSTRUMENT) {
 			auto& rows = static_cast<InstrumentClip*>(clip)->noteRows;
 			for (int32_t r = 0; r < std::ssize(rows); ++r) {
-				detail::append_lanes(out, std::format("c{}r{}", i, r), rows[r].paramManager);
+				detail::append_lanes(out, std::format("c{}r{}", i, r), rows[r].params());
 			}
 		}
 	}
@@ -327,7 +325,7 @@ inline std::string selection_text(const std::optional<deluge::project::PluginPar
 		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
 			out += std::format("{}{}{}{}", k != 0 ? "," : "", deluge::ui::test::indicator_level(k),
 			                   deluge::ui::test::indicator_shown(k).bipolar ? "b" : "",
-			                   indicator_leds::isKnobIndicatorBlinking(k) ? "*" : "");
+			                   deluge::gui::ui::sharedModKnobs().indicator_blinking(k) ? "*" : "");
 		}
 	}
 	return out;
@@ -410,7 +408,7 @@ template <typename Lit>
 [[nodiscard]] inline std::string menu_root_text() {
 	using deluge::ui::scenes::menu::MenuScene;
 	auto& menu = deluge::ui::scenes::menu_scene();
-	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &menu) {
+	if (&deluge::app::ui_host().shell().stack().input_top() != &menu) {
 		return {};
 	}
 	const deluge::ui::scenes::menu::Node* const root = menu.state().path[0];
@@ -423,34 +421,25 @@ template <typename Lit>
 	return std::format(" menu_root={} depth={}", index, static_cast<int>(menu.state().depth));
 }
 
-/// @brief RECORD's press time, as the button matrix stamps it for the step @p s fed at the clock now: the arranger's
-///        500 ms under another root count from it.
-inline void stamp_record_press(const diff::Step& s) {
-	if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::Record && s.down) {
-		Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
-	}
-}
-
-/// @brief The arranger's scene as each case starts: no hold, no record-arming view and RECORD up. The view runs its
+/// @brief The arranger's scene as each case starts: no hold and no record-arming view. The view runs its
 ///        frame in the arrangement context, so nothing of one case reaches the next.
 inline void reset_arranger_scene() {
 	deluge::ui::scenes::arranger::arranger_scene().reset();
-	Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
 }
 
-/// @brief The automation view, the scene's root view (`automationView`), driven through the device's hooks as its
+/// @brief The automation view, the scene's root view, on the app's shell as the board's
 ///        input reaches it: each frame's model the automation digests, read from the scene through the root's free
-///        functions, its LEDs off the shared shell (a blink the shell's own or legacy's blinker).
+///        functions, its LEDs off the app's shell.
 ///
 /// One popup capture is in force at a time, the last made: `share_popups` points this side's frames at a capture
 /// made after it.
-class ShimSide final : public diff::Side {
+class AppSide final : public script::Side {
 public:
 	/// @param rig The context's song.
-	explicit ShimSide(Rig& rig) : rig_(rig), live_(rig.base) {}
-	~ShimSide() override { scene().reset(); }
-	ShimSide(const ShimSide&) = delete;
-	ShimSide& operator=(const ShimSide&) = delete;
+	explicit AppSide(Rig& rig) : rig_(rig), live_(rig.base) {}
+	~AppSide() override { scene().reset(); }
+	AppSide(const AppSide&) = delete;
+	AppSide& operator=(const AppSide&) = delete;
 
 	/// @brief The popups this side records.
 	[[nodiscard]] deluge::ui::scenes::spec::PopupCapture& popups() {
@@ -466,10 +455,6 @@ public:
 
 	/// @brief The velocity this side's pad presses strike at from here on (64 unless set).
 	void strike_at(uint8_t velocity) { live_.strike_at(velocity); }
-	/// @brief Draw the OLED of a scene the shared shell holds over the view as the shell shows it, and the view's own
-	///        main pads beneath it, rather than "a UI over the view": for a spec comparing that scene against legacy's
-	///        frames of the UI it stands for, which hold the view's pads under it.
-	void show_screens_over() { screens_over_ = true; }
 
 	/// @brief How many times the scene ran the arrangement's frame over its ticks every millisecond from @p first_ms
 	///        to @p last_ms after the shell's clock now, the host's frame counted on its way through.
@@ -491,16 +476,16 @@ public:
 			[[nodiscard]] bool vu_meter_on() const override { return inner->vu_meter_on(); }
 			[[nodiscard]] bool row_audition_held() const override { return inner->row_audition_held(); }
 		};
-		deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
+		deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 		Counting counting;
 		counting.inner = ports.automation_arrangement;
 		ports.automation_arrangement = &counting;
 		scene().set_ports(&ports);
-		const uint32_t now = deluge::gui::ui::shellRuntime().nowMs();
+		const uint32_t now = deluge::app::ui_host().now_ms();
 		for (uint32_t ms = first_ms; ms <= last_ms; ++ms) {
 			scene().tick_at(now + ms, 1);
 		}
-		scene().set_ports(&deluge::gui::shell_host::host_ports());
+		scene().set_ports(&deluge::ports::host_ports());
 		return counting.frames;
 	}
 
@@ -509,120 +494,88 @@ public:
 		reset_arranger_scene();
 		// The scene as a boot finds it: nothing selected, no entry waiting, its ports the host's.
 		scene().reset();
-		scene().set_ports(&deluge::gui::shell_host::host_ports());
+		scene().set_ports(&deluge::ports::host_ports());
 		live_.enter();
 		if (rig_.kind == SongKind::ARRANGEMENT) {
 			// The arranger's CLIP with no UI mode: the song's lanes in the automation view.
-			live_.feed(diff::Step::press(ButtonId::Clip, true), 0);
-			live_.feed(diff::Step::press(ButtonId::Clip, false), 0);
+			live_.feed(script::Step::press(ButtonId::Clip, true), 0);
+			live_.feed(script::Step::press(ButtonId::Clip, false), 0);
 		}
 		popups().clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		if (s.kind == diff::Step::Kind::Button && (s.button == ButtonId::ModEnc0 || s.button == ButtonId::ModEnc1)) {
-			// The device's matrix button: the current UI's button first (the root view hands the scene its press),
-			// then `Buttons::buttonAction`'s tail hands the push to the current UI.
-			const bool lower = s.button == ButtonId::ModEnc0;
-			(void)::Buttons::buttonAction(
-			    lower ? deluge::hid::button::MOD_ENCODER_0 : deluge::hid::button::MOD_ENCODER_1, s.down);
-			live_.feed(diff::Step::turn(ne::kIdle, 0), at_ms); // settled as a step is
-			return;
-		}
-		live_.feed(s, at_ms);
-		stamp_record_press(s);
-	}
+	void feed(const script::Step& s, uint32_t at_ms) override { live_.feed(s, at_ms); }
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		// The UI timers and the transport's ticks due by the frame run first; then the shell's popups are recorded and
 		// taken down (a frame's screen carries none), and the screen drawn again at the frame, so each frame holds the
 		// view's screen drawn afresh: a value read at the play position is the frame's, not a tick's before.
-		const diff::Frame first = live_.frame(at_ms);
+		const script::Frame first = live_.frame(at_ms);
 		take_shell_popups();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
-		diff::Frame out = live_.frame(at_ms);
+		script::Frame out = live_.frame(at_ms);
 		out.popups = first.popups + out.popups;
 		if (shared_popups_ != nullptr) {
-			out.popups = diff::popups_text(shared_popups_->events());
+			out.popups = script::popups_text(shared_popups_->events());
 			shared_popups_->clear();
 		}
-		const bool root = automation_is(getRootUI());
-		// A scene the shared shell holds over the view's (the menu, the rename) is the UI over it, as the guest is
-		// on legacy's side.
+		const bool root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
+		// A scene the shell holds over the view's (the menu, the rename) is the UI over it.
 		const bool shell_over = root && shell_holds_over_view();
-		// While a pad animation runs (SESSION's collapse, an implode) the animation owns the pads, as legacy's
-		// `renderMainPads` answers by drawing nothing then.
-		if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+		// While a pad animation runs (SESSION's collapse, an implode) the animation owns the pads, and the view's
+		// own frame holds none.
+		if (deluge::ui::scenes::spec::transition_leaving()) {
 			out.pads = {};
 		}
-		if (screens_over_ && shell_over) {
-			// Legacy's frames under a UI over the view hold the view's own main pads, drawn by it alone.
-			deluge::ui::test::GridRig g;
-			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
-			scene().render_grid(g.frame);
-			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
-				for (uint8_t x = 0; x < kDisplayWidth; ++x) {
-					const gfx::Color c = g.grid.at(x, y);
-					out.pads[y][x] = {c.r, c.g, c.b};
-				}
-			}
-		}
-		if ((getCurrentUI() != getRootUI() || !root || shell_over) && !(screens_over_ && shell_over)) {
-			// A UI over the view is the shared shell's guest on every side: the menu and browser specs compare it.
+		if ((!deluge::ports::view::root_takes_input() || !root || shell_over)) {
+			// A UI over the view is the app's guest: the menu and browser specs assert it.
 			out.oled = session::kUiOverView;
 			out.pads = {};
 		}
 		ViewState v{.arrangement = automation_on_arranger_view(),
-		            .root = ne::ui_letter(getRootUI()),
-		            .current = shell_over ? ne::ui_letter(&shellHostUI) : ne::ui_letter(getCurrentUI()),
+		            .root = ne::ui_letter(deluge::app::ui_host().root_host()),
+		            .current = shell_over ? ne::ui_letter(deluge::app::Host::Guest)
+		                                  : ne::ui_letter(deluge::app::ui_host().current_host()),
 		            .interpolation = scene().interpolation(),
 		            .pad_selection = scene().pad_selection_mode(),
 		            .menu_view = automation_on_menu_view()};
 		if (root) {
 			v.mode = automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
 		}
-		v.leds = shell_owned_leds(automation_is(getCurrentUI()) && !shell_over);
+		v.leds = board_owned_leds();
 		const char type = !root ? '-' : automation_in_note_editor() ? 'V' : 'P';
 		out.model = lane_digest(type) + " | " + ui_digest(v) + (root ? menu_root_text() : std::string{});
 		return out;
 	}
 
 private:
-	/// @brief The popups the shared shell put up over the view recorded and taken down.
+	/// @brief The popups the shell put up over the view recorded and taken down.
 	void take_shell_popups() {
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
 			popups().shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
 			stack.pop(deluge::ui::shell::SceneKind::Popup);
 		}
 	}
 
-	/// @brief Whether the shared shell holds a scene over the view's own as the one input goes to.
+	/// @brief Whether the shell holds a scene over the view's own as the one input goes to.
 	[[nodiscard]] static bool shell_holds_over_view() {
-		return deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
+		return deluge::app::ui_host().shell().stack().has_input_scene_above_root();
 	}
 
-	/// @brief The owned LEDs on the shared shell: the indicators the root view writes, a blink legacy's blinker or,
-	///        while the view is the current UI, the shell's (a UI over it, the guest, drives its own, drawn as legacy's
-	///        indicators).
-	[[nodiscard]] static std::string shell_owned_leds(bool view_current) {
-		return owned_leds([view_current](ButtonId b) -> char {
-			const auto xy = deluge::hid::button::toXY(session::legacy_button(b));
-			const auto led = static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y));
-			if (indicator_leds::getLedBlinkerIndex(led) != 255
-			    || (view_current
-			        && deluge::gui::ui::shellRuntime().shell().led_blinking(
-			            static_cast<deluge::ui::widgets::core::LedId>(b)))) {
+	/// @brief The owned LEDs as the board shows them: `*` for a blink, `1` for lit.
+	[[nodiscard]] static std::string board_owned_leds() {
+		return owned_leds([](ButtonId b) -> char {
+			if (deluge::ui::scenes::spec::led_blinking(b)) {
 				return '*';
 			}
-			return indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : 0;
+			return deluge::ui::scenes::spec::led_lit(b) ? '1' : 0;
 		});
 	}
 
 	Rig& rig_;
-	ne::LiveSide live_;
+	ne::AppSide live_;
 	deluge::ui::scenes::spec::PopupCapture* shared_popups_ = nullptr;
-	bool screens_over_ = false;
 };
 
 /// @brief The editor's param type as `lane_digest` names it: `V` in the note editor, `P` elsewhere.
@@ -634,9 +587,9 @@ private:
 ///        ready by a case's own setup), a frame after each, the popups every frame raised kept in order.
 struct RootRun {
 	Rig rig;
-	ShimSide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
-	diff::Frame last;
+	AppSide side{rig};
+	uint32_t at_ms = script::kFirstFrameMs;
+	script::Frame last;
 	std::string popups;
 
 	explicit RootRun(SongKind kind, bool playing = false, void (*prepare)() = nullptr) : rig(kind) {
@@ -648,7 +601,7 @@ struct RootRun {
 	/// @brief Each of @p steps' steps fed (`Steps::s`), a frame after each.
 	template <typename StepsT>
 	void feed(const StepsT& steps) {
-		for (const diff::Step& step : steps.s) {
+		for (const script::Step& step : steps.s) {
 			at_ms += 1;
 			side.feed(step, at_ms);
 			at_ms += step.wait_ms;
@@ -656,7 +609,7 @@ struct RootRun {
 		}
 	}
 	/// @brief One step fed, then a frame.
-	void step(const diff::Step& step) {
+	void step(const script::Step& step) {
 		at_ms += 1;
 		side.feed(step, at_ms);
 		at_ms += step.wait_ms;
@@ -668,10 +621,10 @@ struct RootRun {
 		take(side.frame(at_ms));
 	}
 	void forget_popups() { popups.clear(); }
-	[[nodiscard]] static deluge::ui::scenes::automation::AutomationScene& scene() { return ShimSide::scene(); }
+	[[nodiscard]] static deluge::ui::scenes::automation::AutomationScene& scene() { return AppSide::scene(); }
 
 private:
-	void take(const diff::Frame& frame) {
+	void take(const script::Frame& frame) {
 		last = frame;
 		popups += frame.popups;
 	}

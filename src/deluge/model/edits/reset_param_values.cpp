@@ -16,6 +16,7 @@
  */
 
 #include "model/edits/reset_param_values.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/edits/set_song_settings.h"
 
@@ -24,18 +25,22 @@
 #include "model/action/action_logger.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_changes.h"
+#include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/structure_follow.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "project/param_node.h"
 #include "project/preset_baselines.h"
 #include "project/song.h"
 
@@ -51,10 +56,11 @@ project::DocParamManager* lanes_of(project::Song& model, const project::OwnerKey
 	case project::OwnerId::Kind::SONG:
 		return &model.master_params;
 	case project::OwnerId::Kind::CLIP:
-		return model.clip_params.writable(set.owner.id);
+		return model.clip_params.writable(set.owner.id, deluge::edits::sink<deluge::project::ClipParamRecords>(model));
 	case project::OwnerId::Kind::INSTRUMENT:
 	case project::OwnerId::Kind::DRUM:
-		return model.backed_params.writable(set.owner, set.clip_id);
+		return model.backed_params.writable(set.owner, set.clip_id,
+		                                    deluge::edits::sink<deluge::project::BackedParamRecords>(model));
 	case project::OwnerId::Kind::NOTE_ROW:
 		return nullptr;
 	}
@@ -122,6 +128,10 @@ void follow_param_set(::Song& song, const project::OwnerKey& set, const project:
 			cables_moved = true;
 		}
 	}
+	// The engine's expression set follows its part coming or going
+	if (bridge::holds_expression_part(before) != bridge::holds_expression_part(*now)) {
+		bridge::follow_expression_set(song, set);
+	}
 	if (before.midi_params.size() != now->midi_params.size()) {
 		modulation::markStructureChanged(song, set, modulation::StructureKind::Ccs);
 		modulation::followStructureNow(song, set, modulation::StructureKind::Ccs);
@@ -132,70 +142,33 @@ void follow_param_set(::Song& song, const project::OwnerKey& set, const project:
 	}
 }
 
-std::expected<Inverse, Error> RestoreParamSet::apply(Context& ctx) {
-	project::DocParamManager* lanes = lanes_of(ctx.model, set_);
-	if (lanes == nullptr) {
-		return std::unexpected(Error::BUG);
+Error ResetParamValues::apply(Context& ctx) {
+	if (read_lanes_of(ctx.model, set_) == nullptr) {
+		return Error::BUG;
 	}
-	Inverse inverse = make_inverse<RestoreParamSet>(set_, *lanes);
-	const project::DocParamManager before = *lanes;
-	{
-		// The whole set is replaced: lists the render scans are reshaped and may reallocate
-		const project::EditGuard guard{project::ModelEdit::ParamStore};
-		*lanes = lanes_;
-	}
-	follow_param_set(ctx.song, set_, before);
-	return inverse;
-}
-
-void RestoreParamSet::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
-                                  const project::DocBaselines& after) {
-	if (set == set_) {
-		project::keep_values(lanes_, before, after);
-	}
-}
-
-std::size_t RestoreParamSet::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(*this);
-	const auto lane_bytes = [](const project::DocAutoParam& lane) {
-		return lane.nodes().size() * sizeof(project::RelativeParamNode);
-	};
-	for (const std::optional<project::DocParamSet>& block : lanes_.engine_params) {
-		if (block.has_value()) {
-			bytes += block->params.size() * sizeof(project::DocAutoParam);
-			for (const project::DocAutoParam& lane : block->params) {
-				bytes += lane_bytes(lane);
-			}
-		}
-	}
-	for (const project::DocCableDepth& depth : lanes_.cable_depths) {
-		bytes += sizeof(depth) + lane_bytes(depth.amount);
-	}
-	for (const project::DocMidiParam& cc : lanes_.midi_params) {
-		bytes += sizeof(cc) + lane_bytes(cc.param);
-	}
-	bytes += lanes_.cables.size() * sizeof(project::DocCable);
-	return bytes;
-}
-
-std::expected<Inverse, Error> ResetParamValues::apply(Context& ctx) {
-	project::DocParamManager* lanes = lanes_of(ctx.model, set_);
-	if (lanes == nullptr) {
-		return std::unexpected(Error::BUG);
-	}
-	const project::DocParamManager before = *lanes;
+	// Each lane as it stands, so the step's lane pairs give back the values, cables and CCs the reset takes
+	for_each_lane(ctx.song, set_, [&](const project::ParamAddress& address, project::DocAutoParam& lane) {
+		note_lane(ctx, address, lane);
+	});
+	const project::DocParamManager before = *read_lanes_of(ctx.model, set_);
 	bool reset = false;
 	{
+		// The manager's write is noted though the edit runs in a shielded step: its pair gives back the cables and
+		// CCs
+		const PastShields<project::ClipParamRecords, project::BackedParamRecords> noted;
+		project::DocParamManager* lanes = lanes_of(ctx.model, set_);
+		if (lanes == nullptr) {
+			return Error::BUG;
+		}
 		// It drops the cables and CCs that play nothing from lists the render scans
 		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		reset = project::reset_offsets(*lanes, ctx.model.baselines, project::baseline_owner_of(ctx.model, set_),
 		                               bridge::depthOfCableWord);
 	}
-	if (!reset) {
-		return Inverse{make_inverse<RestoreParamSet>(set_, before)};
+	if (reset) {
+		follow_param_set(ctx.song, set_, before);
 	}
-	follow_param_set(ctx.song, set_, before);
-	return Inverse{make_inverse<RestoreParamSet>(set_, before)};
+	return Error::NONE;
 }
 
 bool ResetParamValues::changes(Context& ctx, const project::OwnerKey& set) {

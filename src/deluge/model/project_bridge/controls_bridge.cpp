@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/controls_bridge.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "base/function_ref.h"
@@ -54,6 +55,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -169,7 +171,7 @@ bool writeKnobPairs(
 		// The record resolved but its owner did not: write both copies, so they stay equal.
 		model_log::info("controls refused: knobs written directly"_f);
 		applyControls(sound, controls);
-		*song.project.resolveControls(*address) = std::move(controls);
+		*song.project.write_controls(*address, deluge::edits::recorder()) = std::move(controls);
 	}
 	return true;
 }
@@ -202,7 +204,9 @@ void refreshControls(::Song& song) {
 				auto& sound = *static_cast<SoundDrum*>(drum);
 				if (song.project.drum_structure.find(*drum->id()) != nullptr) {
 					auto controls = controlsOf(sound);
-					song.project.drum_structure.write(*drum->id())->controls.write() = std::move(controls);
+					song.project.drum_structure
+					    .write(*drum->id(), deluge::edits::sink<deluge::project::DrumRecords>(song.project))
+					    ->controls.write() = std::move(controls);
 				}
 			}
 			break;
@@ -388,8 +392,8 @@ void recordOutputControls(::Output& output, ::Song& song) {
 	if (output.doc() == nullptr || !output.id()) {
 		return;
 	}
-	std::vector<ControllerMapping>* record =
-	    song.project.resolveControls({deluge::project::ControlsAddress::Kind::OUTPUT, *output.id()});
+	std::vector<ControllerMapping>* record = song.project.write_controls(
+	    {deluge::project::ControlsAddress::Kind::OUTPUT, *output.id()}, deluge::edits::recorder());
 	if (deluge::model::is_none(ownControlsOf(output)) || record == nullptr) {
 		return;
 	}
@@ -402,7 +406,7 @@ namespace {
 /// A sound element's instrument, read onto a new synth's state as a load reads it: a new sound's state follows the song
 /// of @p tick_magnitude (its delay and sidechain sync), and a file that leaves those out keeps them.
 deluge::plugin::StateHandle decodeInstrument(const deluge::serialization::Value& element, int32_t tick_magnitude,
-                                             const FirmwareVersion& firmware) {
+                                             const serialization::version::FirmwareVersion& firmware) {
 	deluge::instruments::classic::SoundState state = deluge::instruments::classic::with_song_defaults(
 	    deluge::instruments::classic::SoundState{}, deluge::model::songDefaults(tick_magnitude));
 	(void)readSoundElement(element, state, tick_magnitude, firmware);

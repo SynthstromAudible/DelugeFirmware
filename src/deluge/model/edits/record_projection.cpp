@@ -17,11 +17,10 @@
 
 #include "model/edits/record_projection.h"
 
-#include "base/notify/dirty_set.h"
-#include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
 #include "model/project_bridge/lane_access.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "modulation/automation/working_copies.h"
@@ -30,13 +29,11 @@
 #include "processing/players/playing_value.h"
 
 #include "model/baselines.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
-#include "model/edits/reset_param_values.h"
 #include "model/edits/runtime_follow_ups.h"
-#include "model/fx/effects_owner.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -50,19 +47,20 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
-#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
+
+import deluge.project.change_feed;
 
 namespace deluge::edits {
 
@@ -92,6 +90,15 @@ bool Follow<project::BaselineRecords>::admits(const Context& ctx, const project:
 	return !back || key.kind != project::OwnerId::Kind::INSTRUMENT || output_there(ctx, key.id);
 }
 
+bool Follow<project::BaselineRecords>::fits(const Context& ctx, const project::OwnerId& key,
+                                            const project::Shared<project::DocBaselines>& back,
+                                            const project::PairsOf<project::BaselineRecords>& /*pairs*/) {
+	if (!back || ctx.step_end == nullptr || ctx.step_end->of(key) == nullptr) {
+		return true;
+	}
+	return project::routes_still_fit(ctx.model, key, ctx.model.baselines, *ctx.step_end, bridge::depthOfCableWord);
+}
+
 project::Shared<project::DocBaselines>
 Follow<project::BaselineRecords>::settled(const Context& ctx, const project::OwnerId& key,
                                           project::Shared<project::DocBaselines> back,
@@ -102,30 +109,6 @@ Follow<project::BaselineRecords>::settled(const Context& ctx, const project::Own
 bool Follow<project::TrackRecords>::admits(const Context& ctx, const project::TrackId& key,
                                            const project::Shared<project::Track>& back) {
 	return !back || output_there(ctx, std::to_underlying(key));
-}
-
-void Follow<project::OutputRecords>::restored(Context& ctx, const project::PairsOf<project::OutputRecords>& restored) {
-	for (const auto& pair : restored) {
-		// A parked output follows its record too: the track list re-lists it as it is
-		Output* output = ctx.song.outputForId(pair.key);
-		if (output == nullptr) {
-			output = ctx.song.live.parked.find(project::TrackId{pair.key});
-		}
-		if (output != nullptr && output->doc() != nullptr) {
-			output->projectRecord(ctx.song);
-		}
-	}
-}
-
-void Follow<project::BaselineRecords>::restored(Context& ctx,
-                                                const project::PairsOf<project::BaselineRecords>& restored) {
-	for (const auto& pair : restored) {
-		model::follow_baselines(ctx.song, pair.key);
-	}
-	if (!restored.empty()) {
-		// The reverb's sidechain copies some of a sound's params and routes: they are read again before the next render
-		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-	}
 }
 
 void Follow<project::TrackRecords>::restore(Context& ctx, const project::PairsOf<project::TrackRecords>& pairs) {
@@ -143,7 +126,7 @@ namespace {
 [[nodiscard]] bool drum_there(const Context& ctx, uint32_t id) {
 	const project::KitRowId row{id};
 	return ctx.song.drumForId(id) != nullptr || ctx.song.live.drum_hibernation.holds(row)
-	       || ctx.song.live.drum_hibernation.held(row);
+	       || ctx.song.live.retains.drums.retained(row);
 }
 
 } // namespace
@@ -159,26 +142,11 @@ Follow<project::DrumRecords>::settled(const Context& ctx, const uint32_t& key, p
 	return back || !drum_there(ctx, key) ? back : current;
 }
 
-void Follow<project::DrumRecords>::restored(Context& ctx, const project::PairsOf<project::DrumRecords>& restored) {
-	for (const auto& pair : restored) {
-		if (Drum* drum = ctx.song.drumForId(pair.key); drum != nullptr) {
-			drum->projectRecord();
-		}
-	}
-}
-
 namespace {
 
 /// @return Whether the clip @p id is there: listed in @p ctx's song, or kept unlisted for an undo.
 [[nodiscard]] bool clip_there(const Context& ctx, uint32_t id) {
 	return ctx.song.clipForId(id) != nullptr || ctx.song.live.unlisted_clips.holds(project::ClipId{id});
-}
-
-/// @brief The sets bound to @p set follow its manager, which was @p before (none: an empty one).
-void follow_manager(Context& ctx, const project::OwnerKey& set,
-                    const project::Shared<project::DocParamManager>& before) {
-	static const project::DocParamManager kNone;
-	follow_param_set(ctx.song, set, before ? *before : kNone);
 }
 
 } // namespace
@@ -219,7 +187,8 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 	const auto restore_each = [&](Way way) {
 		for (std::size_t i = 0; i < pairs.size(); i++) {
 			if (ways[i] == way) {
-				project::NoteRowRecords::restore(ctx.model, pairs[i].key, pairs[i].after);
+				project::NoteRowRecords::restore(ctx.model, pairs[i].key, pairs[i].after,
+				                                 deluge::edits::sink<project::NoteRowRecords>(ctx.model));
 			}
 		}
 	};
@@ -249,25 +218,9 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 	restore_each(Way::Make);
 }
 
-void Follow<project::NoteRowRecords>::restored(Context& ctx,
-                                               const project::PairsOf<project::NoteRowRecords>& restored) {
-	for (const auto& pair : restored) {
-		if (::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, pair.key.clip)) {
-			clip->expectEvent();
-		}
-	}
-}
-
 bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,
                                                const project::Shared<project::DocParamManager>& back) {
 	return !back || clip_there(ctx, key);
-}
-
-void Follow<project::ClipParamRecords>::restored(Context& ctx,
-                                                 const project::PairsOf<project::ClipParamRecords>& restored) {
-	for (const auto& pair : restored) {
-		follow_manager(ctx, {.owner = project::OwnerId::clip(pair.key), .clip_id = std::nullopt}, pair.before);
-	}
 }
 
 bool Follow<project::BackedParamRecords>::admits(const Context& ctx, const project::BackedParamKey& key,
@@ -279,11 +232,27 @@ bool Follow<project::BackedParamRecords>::admits(const Context& ctx, const proje
 	                                                      : output_there(ctx, key.owner.id);
 }
 
-void Follow<project::BackedParamRecords>::restored(Context& ctx,
-                                                   const project::PairsOf<project::BackedParamRecords>& restored) {
-	for (const auto& pair : restored) {
-		follow_manager(ctx, {.owner = pair.key.owner, .clip_id = pair.key.clip_id}, pair.before);
+bool Follow<project::BackedParamRecords>::fits(const Context& ctx, const project::BackedParamKey& key,
+                                               const project::Shared<project::DocParamManager>& back,
+                                               const project::PairsOf<project::BackedParamRecords>& pairs) {
+	if (!back) {
+		return true;
 	}
+	const auto pair = std::ranges::find(pairs, key, &project::PairsOf<project::BackedParamRecords>::value_type::key);
+	if (pair != pairs.end() && pair->before && pair->before->cables == back->cables) {
+		return true; // the set goes back to a list it held
+	}
+	const std::optional<project::OwnerId> owner =
+	    project::baseline_owner_of(ctx.model, {.owner = key.owner, .clip_id = key.clip_id});
+	if (!owner) {
+		return true;
+	}
+	const project::Baselines& after =
+	    ctx.step_end != nullptr && ctx.step_end->of(*owner) != nullptr ? *ctx.step_end : ctx.model.baselines;
+	const project::Shared<project::DocParamManager> now = project::BackedParamRecords::live(ctx.model, key);
+	const std::span<const project::DocCable> held =
+	    now ? std::span<const project::DocCable>{now->cables} : std::span<const project::DocCable>{};
+	return project::set_still_fits(ctx.model.baselines, held, after, back->cables, *owner, bridge::depthOfCableWord);
 }
 
 void Follow<project::ParamLaneRecords>::restore(Context& ctx,
@@ -296,7 +265,8 @@ void Follow<project::ParamLaneRecords>::restore(Context& ctx,
 				bridge::note_played(pair.key, *leaving, players::shownValue(*lane->collection, lane->param_id));
 			}
 		}
-		project::ParamLaneRecords::restore(ctx.model, pair.key, pair.after);
+		project::ParamLaneRecords::restore(ctx.model, pair.key, pair.after,
+		                                   deluge::edits::sink<project::ParamLaneRecords>(ctx.model));
 		// A lane the restore made has a player only now
 		const std::optional<bridge::LaneTarget> now = lane ? lane : bridge::lane_exact_found(ctx.song, pair.key);
 		if (now) {
@@ -305,115 +275,10 @@ void Follow<project::ParamLaneRecords>::restore(Context& ctx,
 	}
 }
 
-void Follow<project::ParamLaneRecords>::restored(Context& ctx,
-                                                 const project::PairsOf<project::ParamLaneRecords>& restored) {
-	for (const auto& pair : restored) {
-		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(ctx.song, pair.key);
-		if (!lane) {
-			continue;
-		}
-		const project::DocAutoParam* now = ctx.model.read_lane(pair.key);
-		if (now == nullptr) {
-			continue;
-		}
-		const bool automated_now = !now->nodes().empty();
-		// What played before the lane went back (noted as restore() took it away), else what its player plays still
-		const std::optional<int32_t> was = pair.before ? bridge::played_at(pair.key, *pair.before) : std::nullopt;
-		const int32_t before = was.value_or(players::shownValue(*lane->collection, lane->param_id));
-		// What played while it last held this version, where a frame or a revert noted it (an expression lane plays a
-		// note's value); else an unautomated lane plays its value, an automated one from the playhead once its player
-		// looks again
-		const std::optional<int32_t> played = bridge::played_at(pair.key, *now);
-		const int32_t after = played           ? *played
-		                      : !automated_now ? project::base_value(bridge::frame_of(*lane).baseline, *now,
-		                                                             lane->collection->paramRange())
-		                                       : before;
-		lane->collection->notifyParamModifiedInSomeWay(
-		    *lane, {.before = before,
-			        .after = after,
-			        .automation_changed = true,
-			        .automated_before = pair.before && !pair.before->nodes().empty(),
-			        .automated_now = automated_now});
-	}
-}
-
-void Follow<project::ClipModeRecords>::restored(Context& /*ctx*/,
-                                                const project::PairsOf<project::ClipModeRecords>& restored) {
-	if (!restored.empty()) {
-		base::notify::raise(base::notify::Dirty::RowColours);
-	}
-}
-
-void Follow<project::ClipFieldRecords>::restored(Context& ctx,
-                                                 const project::PairsOf<project::ClipFieldRecords>& restored) {
-	for (const auto& pair : restored) {
-		::Clip* clip = ctx.song.clipForId(pair.key);
-		if (clip == nullptr) {
-			continue; // kept unlisted for an undo: it follows its record as it comes back (clip_reconciler's take_back)
-		}
-		bridge::project_clip_fields(ctx.song, *clip);
-		if (pair.before && pair.after && pair.before->loop_length != pair.after->loop_length) {
-			// The output follows the length, and a playing clip resyncs to it
-			runtime::clip_length_changed(ctx.song, *clip, static_cast<uint32_t>(pair.before->loop_length), true);
-		}
-		const bool timing = !pair.before || !pair.after || pair.before->loop_length != pair.after->loop_length
-		                    || pair.before->sequence_direction != pair.after->sequence_direction;
-		if (timing) {
-			clip->expectEvent();
-		}
-		if (!pair.before || !pair.after || pair.before->colour_offset != pair.after->colour_offset) {
-			clip->notify_content_changed();
-		}
-	}
-}
-
-void Follow<project::AudioClipRecords>::restored(Context& ctx,
-                                                 const project::PairsOf<project::AudioClipRecords>& restored) {
-	for (const auto& pair : restored) {
-		::Clip* found = ctx.song.clipForId(pair.key);
-		if (found == nullptr || found->type != ClipType::AUDIO) {
-			continue; // its clip went, and its sample with it
-		}
-		runtime::sample_restored(ctx.song, *static_cast<::AudioClip*>(found));
-	}
-}
-
-void Follow<project::MasterChainRecord>::restored(Context& ctx,
-                                                  const project::PairsOf<project::MasterChainRecord>& restored) {
-	if (!restored.empty()) {
-		model::followRecord(*ctx.song.live.master_channel.effectsOwner());
-	}
-}
-
 bool Follow<project::SongSettingsRecord>::admits(const Context& ctx, const std::monostate& /*key*/,
                                                  const project::Shared<project::SongSettings>& back) {
 	const std::optional<uint32_t> clip = back ? back->sync_scaling.clip_id : std::nullopt;
 	return !clip || ctx.song.clipForId(*clip) != nullptr;
-}
-
-void Follow<project::SongSettingsRecord>::restored(Context& ctx,
-                                                   const project::PairsOf<project::SongSettingsRecord>& restored) {
-	const auto bpm_of = [&](uint64_t samples_per_timer_tick_big) {
-		return ctx.song.calculateBPM(static_cast<float>(samples_per_timer_tick_big) / 4294967296.0F);
-	};
-	for (const auto& pair : restored) {
-		const project::SongSettings& before = *pair.before;
-		bridge::project_song_settings(ctx.song, before);
-		// The set tempo the undo leaves and the one it restores: what tempo automation plays is not the undo's
-		const uint64_t left = before.samples_per_timer_tick_big;
-		const uint64_t now = ctx.song.settings().samples_per_timer_tick_big;
-		if (&ctx.song == currentSong && left != now && bpm_of(left) >= 1000 && bpm_of(now) < 1000
-		    && playbackHandler.recording != RecordingMode::ARRANGEMENT) {
-			playbackHandler.forceResetPlayPos(&ctx.song);
-		}
-	}
-}
-
-void Follow<project::MappingRecords>::restored(Context& ctx,
-                                               const project::PairsOf<project::MappingRecords>& restored) {
-	for (const auto& pair : restored) {
-		bridge::followRestoredTable(ctx.song, *pair.before, *pair.after);
-	}
 }
 
 void restore_and_follow(Context& ctx, const project::CapturedVersions& restored) {
@@ -424,12 +289,7 @@ void restore_and_follow(Context& ctx, const project::CapturedVersions& restored)
 		project::for_each_store(project::CapturedStores{},
 		                        [&]<class S>(S /*store*/) { Follow<S>::restore(ctx, restored.template of<S>()); });
 	}
-	project_restored(ctx, restored);
-}
-
-void project_restored(Context& ctx, const project::CapturedVersions& restored) {
-	project::for_each_store(project::CapturedStores{},
-	                        [&]<class S>(S /*store*/) { Follow<S>::restored(ctx, restored.template of<S>()); });
+	ctx.song.live.feed.deliver(project::Change{restored, project::Cause::Restore});
 }
 
 } // namespace deluge::edits

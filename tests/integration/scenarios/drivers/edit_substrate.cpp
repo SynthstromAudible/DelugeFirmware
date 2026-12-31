@@ -23,6 +23,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
@@ -536,7 +537,7 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	check(addrOpt.has_value(), "equivalence: audio-clip edit has a resolvable ParamAddress");
 	deluge::project::ParamAddress addr = *addrOpt;
 	deluge::project::DocAutoParam* store = ms->doc();
-	check(store != nullptr && ctx.model.resolveParam(addr) == store,
+	check(store != nullptr && ctx.model.resolve_param(addr, deluge::edits::recorder()) == store,
 	      "equivalence: address resolves to the same store doc() uses");
 
 	// SCALAR via applyPatch (region absent): reproduces the in-line poke's scalar transition.
@@ -582,7 +583,8 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	check(addrOpt.has_value(), "region-flip: resolvable address");
 	deluge::project::ParamAddress addr = *addrOpt;
 	deluge::project::DocAutoParam* store = ms->doc(); // relocate the lane into the model tree
-	check(store != nullptr && ctx.model.resolveParam(addr) == store, "region-flip: store resolves (model-first path)");
+	check(store != nullptr && ctx.model.resolve_param(addr, deluge::edits::recorder()) == store,
+	      "region-flip: store resolves (model-first path)");
 
 	// Seed a scalar baseline in the store so the region's far-edge
 	// node value and the undo target are predictable.
@@ -626,7 +628,8 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	check(addrOpt.has_value(), "scalar-flip: resolvable address");
 	deluge::project::ParamAddress addr = *addrOpt;
 	deluge::project::DocAutoParam* store = ms->doc(); // relocate the lane into the model tree
-	check(store != nullptr && ctx.model.resolveParam(addr) == store, "scalar-flip: store resolves (model-first path)");
+	check(store != nullptr && ctx.model.resolve_param(addr, deluge::edits::recorder()) == store,
+	      "scalar-flip: store resolves (model-first path)");
 
 	int32_t oldValue = deluge::players::shownValue(*ms);
 	int32_t newValue = oldValue + 12345;
@@ -985,34 +988,35 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 // kit's, one bound outside the load) keeps its record to itself.
 void testDrumIdsAreUnique(deluge::edits::Context& ctx) {
 	const uint32_t next = ctx.song.generateNewDrumId();
-	(void)ctx.model.drum_structure.write(next + 1);
+	(void)ctx.model.drum_structure.write(next + 1, deluge::edits::sink<deluge::project::DrumRecords>(ctx.model));
 	const uint32_t minted = ctx.song.generateNewDrumId();
 	check(minted != next + 1, "drum ids: a new id is not one a record already holds");
 	check(ctx.model.drum_structure.find(minted) == nullptr, "drum ids: the new id has no record yet");
-	ctx.model.drum_structure.remove(next + 1);
+	ctx.model.drum_structure.remove(next + 1, deluge::edits::sink<deluge::project::DrumRecords>(ctx.model));
 
 	const uint32_t nextOutput = ctx.song.generateNewOutputId();
-	(void)ctx.model.output_structure.write(nextOutput + 1);
+	(void)ctx.model.output_structure.write(nextOutput + 1,
+	                                       deluge::edits::sink<deluge::project::OutputRecords>(ctx.model));
 	const uint32_t mintedOutput = ctx.song.generateNewOutputId();
 	check(mintedOutput != nextOutput + 1, "output ids: a new id is not one a record already holds");
-	ctx.model.output_structure.remove(nextOutput + 1);
+	ctx.model.output_structure.remove(nextOutput + 1, deluge::edits::sink<deluge::project::OutputRecords>(ctx.model));
 }
 
 // Removing a drum or an output from a song drops its record only when the record is its own: an object of another
 // song (the outgoing one, torn down after a swap) that shares an id leaves this song's record alone.
 void testRemovalDropsOnlyOwnRecords(deluge::edits::Context& ctx) {
 	const uint32_t id = ctx.song.generateNewDrumId();
-	(void)ctx.model.drum_structure.write(id);
+	(void)ctx.model.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(ctx.model));
 	const auto ours = ctx.model.drum_structure.version(id);
 	deluge::project::Song theirs; // another song's model, holding a record under the same id
-	(void)theirs.drum_structure.write(id);
+	(void)theirs.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(theirs));
 	Drum* stranger = StorageManager::createNewDrum(DrumType::SOUND);
 	stranger->setId(id);
 	stranger->bindModel(theirs);
 	ctx.song.removeDocDrum(stranger);
 	check(ctx.model.drum_structure.version(id) == ours, "removal: another song's drum leaves this song's record");
 	stranger->unbindModel();
-	ctx.model.drum_structure.remove(id);
+	ctx.model.drum_structure.remove(id, deluge::edits::sink<deluge::project::DrumRecords>(ctx.model));
 	AudioEngine::retire(static_cast<SoundDrum*>(stranger));
 
 	// A drum adopted into a running song with an id another drum's record already holds (a preset that carries ids)
@@ -1030,17 +1034,17 @@ void testRemovalDropsOnlyOwnRecords(deluge::edits::Context& ctx) {
 	ParamManagerForTimeline paramManager;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	const uint32_t outputId = ctx.song.generateNewOutputId();
-	(void)ctx.model.output_structure.write(outputId);
+	(void)ctx.model.output_structure.write(outputId, deluge::edits::sink<deluge::project::OutputRecords>(ctx.model));
 	const auto ourOutput = ctx.model.output_structure.version(outputId);
 	deluge::project::Song theirModel;
-	(void)theirModel.output_structure.write(outputId);
+	(void)theirModel.output_structure.write(outputId, deluge::edits::sink<deluge::project::OutputRecords>(theirModel));
 	synth->setId(outputId);
 	synth->bindModel(theirModel);
 	ctx.song.removeDocOutput(synth);
 	check(ctx.model.output_structure.version(outputId) == ourOutput,
 	      "removal: another song's output leaves this song's record");
 	synth->unbindModel();
-	ctx.model.output_structure.remove(outputId);
+	ctx.model.output_structure.remove(outputId, deluge::edits::sink<deluge::project::OutputRecords>(ctx.model));
 }
 
 // A blank DX7 synth, as a new clip's synth is set up, is a DX7-mode sound on the init voice: in its state, its runtime
@@ -1159,7 +1163,7 @@ void testSetControls(deluge::edits::Context& ctx) {
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	const deluge::project::ControlsAddress address =
 	    deluge::bridge::controlsAddressOf(sound).value_or(deluge::project::ControlsAddress{});
-	std::vector<ControllerMapping>* record = ctx.model.resolveControls(address);
+	std::vector<ControllerMapping>* record = ctx.model.write_controls(address, deluge::edits::recorder());
 	check(record != nullptr && *record == deluge::bridge::controlsOf(sound),
 	      "controls: an added synth's record holds its knobs");
 	if (record == nullptr) {
@@ -1915,7 +1919,7 @@ void test_render_topology(deluge::edits::Context& ctx) {
 		order.push_back(output);
 	}
 	const auto relink = [&](const std::vector<Output*>& outputs) {
-		Output** at = &ctx.song.live.media.first_output;
+		Output** at = ctx.song.live.media.first_output.link();
 		for (Output* output : outputs) {
 			*at = output;
 			at = &output->next;

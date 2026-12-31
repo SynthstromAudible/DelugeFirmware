@@ -1,13 +1,8 @@
 // A clip-wide edit's lanes through undo and redo: each lane it changed comes back node for node and in its clip value,
 // a run of the edit merged into one step comes back as one, and a lane changed behind the record refuses the undo,
 // left as it is.
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/automation_edits.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -27,6 +22,7 @@
 #include "model/edits/multiply_clip.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_value.h"
 #include "model/edits/set_euclidean_events.h"
@@ -36,6 +32,7 @@
 #include "model/edits/shift_clip.h"
 #include "model/edits/shift_lane.h"
 #include "model/edits/shift_note_row.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -52,6 +49,9 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/arrangement_edits.h"
+#include "ports/automation_edits.h"
+#include "ports/host_ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
@@ -69,7 +69,6 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
-#include "project/version_capture.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
 #include "support/song_fixture.h"
@@ -97,10 +96,13 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -125,7 +127,7 @@ std::ostream& operator<<(std::ostream& out, const LaneSeen& lane) {
 }
 
 LaneSeen seen(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	if (lane == nullptr) {
 		return {.nodes = {}, .clip_offset = -1};
 	}
@@ -191,8 +193,8 @@ Error shift_clip(spec::SongFixture& f, int32_t amount) {
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
-	~ViewUp() { nullifyUIs(); }
+	ViewUp() { deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); }
+	~ViewUp() { deluge::app::take_down_uis(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
@@ -323,7 +325,7 @@ std::size_t manager_pairs_in(const Action* step) {
 /// @brief Moves @p address's clip offset by a write no step holds (a value the instrument sets as it plays).
 /// @return The lane as the write leaves it.
 LaneSeen offset_behind(Song& song, const project::ParamAddress& address) {
-	if (project::DocAutoParam* lane = song.project.resolveParam(address)) {
+	if (project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder())) {
 		const project::LaneWriteScope scope{project::LaneWrite::Runtime};
 		lane->clip_offset += 1000;
 	}
@@ -357,7 +359,7 @@ void note_at(spec::SongFixture& f, int32_t pitch, int32_t pos, int32_t length) {
 /// The MPE lane (dimension 0) of @p f's clip's row at @p pitch, made with the row's set; null for no row.
 project::DocAutoParam* mpe_lane(spec::SongFixture& f, int32_t pitch) {
 	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
-	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+	ExpressionParamSet* mpe = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
 	return mpe != nullptr ? mpe->docForParam(0) : nullptr;
 }
 
@@ -381,14 +383,14 @@ void mpe_nodes(spec::SongFixture& f, int32_t pitch, std::initializer_list<int32_
 		}
 	}
 	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
-	row->paramManager.getExpressionParamSet()->refreshAutomationFlags(
-	    *row->paramManager.getExpressionParamSetSummary()); // as a write flags it
+	row->params().getExpressionParamSet()->refreshAutomationFlags(
+	    *row->params().getExpressionParamSetSummary()); // as a write flags it
 }
 
 /// What undo and redo must give back of the MPE lane of @p f's clip's row at @p pitch: none for no row.
 LaneSeen mpe_seen(spec::SongFixture& f, int32_t pitch) {
 	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
-	ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+	ExpressionParamSet* mpe = row != nullptr ? row->params().getExpressionParamSet() : nullptr;
 	return mpe != nullptr ? seen_lane(*mpe->docForParam(0)) : LaneSeen{.nodes = {}, .clip_offset = -1};
 }
 
@@ -576,7 +578,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		const LaneSeen before = seen(*f.song, lanes[0]);
-		deluge::gui::shell_host::automation_edits().shift(lanes[0], 5);
+		deluge::ports::automation_edits().shift(lanes[0], 5);
 		const LaneSeen after = seen(*f.song, lanes[0]);
 		expect(after).not_().to_equal(before);
 		expect(undo()).to_equal(true);
@@ -595,7 +597,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		expect(shift_clip(f, 5)).to_equal(Error::NONE);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		project::DocAutoParam* lane = f.song->project.resolveParam(lanes[0]);
+		project::DocAutoParam* lane = f.song->project.resolve_param(lanes[0], deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
 			{
@@ -762,7 +764,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		deluge::edits::SetClipLength first{{f.clip->id()}, static_cast<uint32_t>(automated.nodes[2].pos)};
 		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
-		expect(deluge::edits::apply(ctx, volume, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, volume)).to_equal(Error::NONE);
 		// Short enough that one node would remain: the trim clears the lane, keeping what plays as its base
 		deluge::edits::SetClipLength second{{f.clip->id()}, static_cast<uint32_t>(automated.nodes[1].pos)};
 		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
@@ -796,15 +798,15 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			return;
 		}
 		deluge::edits::SetClipValue first{lanes[0], 0x10000000};
-		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, first)).to_equal(Error::NONE);
 		deluge::edits::SetClipLength shorten{{f.clip->id()}, 36};
 		expect(deluge::edits::apply(ctx, shorten, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue volume{song_volume(), 0x10000000};
-		expect(deluge::edits::apply(ctx, volume, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, volume)).to_equal(Error::NONE);
 		deluge::edits::ShiftLane shift{lanes[1], 12, 36};
 		expect(deluge::edits::apply(ctx, shift, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue second{lanes[0], 0x20000000};
-		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
+		expect(deluge::edits::apply(ctx, second)).to_equal(Error::NONE);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		const std::vector<LaneSeen> after = seen_all(*f.song, lanes);
 		expect(undo()).to_equal(true);
@@ -1041,7 +1043,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		ModelStackWithNoteRow* stack =
 		    f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip));
 		NoteRow* row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
-		ExpressionParamSet* mpe = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+		ExpressionParamSet* mpe = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
 		expect(mpe).not_().to_be_null();
 		if (mpe != nullptr) {
 			project::DocAutoParam& lane = *mpe->docForParam(0);
@@ -1050,7 +1052,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 				std::ignore = lane.write_nodes().insertSorted(0);
 				std::ignore = lane.write_nodes().insertSorted(24);
 			}
-			mpe->refreshAutomationFlags(*row->paramManager.getExpressionParamSetSummary()); // as a write flags it
+			mpe->refreshAutomationFlags(*row->params().getExpressionParamSetSummary()); // as a write flags it
 			const LaneSeen before = seen_lane(lane);
 			const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*f.clip, *row);
 			expect(address.has_value()).to_equal(true);
@@ -1111,7 +1113,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 		expect(automate(*f.song, cable, 0x10000000, 0x30000000)).to_equal(true);
 		// A depth of nothing under the automation: the clear leaves the cable nothing, and it goes
-		if (project::DocAutoParam* lane = f.song->project.resolveParam(cable)) {
+		if (project::DocAutoParam* lane = f.song->project.resolve_param(cable, deluge::edits::recorder())) {
 			const project::LaneWriteScope scope{project::LaneWrite::Load};
 			project::set_base(*lane, project::baseline_for(f.song->project, cable), 0);
 		}
@@ -1201,7 +1203,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*f.song, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*f.song, volume);
-		deluge::gui::shell_host::automation_edits().clear_all(
+		deluge::ports::automation_edits().clear_all(
 		    deluge::ui::scenes::bind::LaneOwner{.owner = project::OwnerId::song()});
 		const LaneSeen after = seen(*f.song, volume);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
@@ -1216,14 +1218,14 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 
 	it("restores the arrangement's instances and the song's lanes on undo of its clear", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const bool saved = FlashStorage::automationClear;
 		FlashStorage::automationClear = false;
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*currentSong, volume);
 		const std::size_t instances = ar::instances(0).size();
-		deluge::gui::shell_host::arrangement_edits().clear_arrangement();
+		deluge::ports::arrangement_edits().clear_arrangement();
 		const LaneSeen after = seen(*currentSong, volume);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
 		expect(ar::instances(0).size()).to_equal(std::size_t{0});
@@ -1243,7 +1245,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		deluge::edits::ClearClip edit{{f.clip->id()}, true, true};
 		expect(clear(*f.song, edit)).to_equal(Error::NONE);
-		project::DocAutoParam* lane = f.song->project.resolveParam(lanes[0]);
+		project::DocAutoParam* lane = f.song->project.resolve_param(lanes[0], deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
 			{
@@ -1373,7 +1375,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			expect(target.has_value()).to_equal(true);
 			if (step != nullptr && target) {
 				const project::LaneWriteScope scope{project::LaneWrite::Edit};
-				const project::ParamStoresShield own_records{f.song->project}; // its step's consequence holds the lane
+				const deluge::edits::ParamStoresShield own_records{f.song->project}; // its step's consequence holds the lane
 				deluge::automation::delete_automation(*target, step, true);
 			}
 			actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
@@ -1388,7 +1390,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 	});
 	it("undoes an arrangement record's trim of the song's lanes after the take records over them", _ {
 		ar::Rig rig{ar::SongKind::ARRANGED};
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		const project::ParamAddress volume = song_volume();
 		expect(automate(*currentSong, volume, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*currentSong, volume);
@@ -1401,7 +1403,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			{
 				deluge::edits::LaneCapture commit{*currentSong};
 				const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
-				project::DocAutoParam* lane = currentSong->project.resolveParam(volume);
+				project::DocAutoParam* lane = currentSong->project.resolve_param(volume, deluge::edits::recorder());
 				expect(lane).not_().to_be_null();
 				if (lane != nullptr) {
 					if (const auto at = lane->write_nodes().insertSorted(2)) {
@@ -1523,7 +1525,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		const LaneSeen mpe = mpe_seen(f, 60);
 		const int16_t colour = f.clip->colourOffset();
-		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = f.clip->id()}, 2)).to_be_true();
+		expect(deluge::ports::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = f.clip->id()}, 2)).to_be_true();
 		expect(move_notes(f, {{.from = 60, .pos = 0, .to = 62}, {.from = 64, .pos = 24, .to = 66}})).to_equal(Error::NONE);
 		expect(notes_on(f, 62)).to_equal(1UZ);
 		expect(undo()).to_equal(true);
@@ -1706,7 +1708,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		mpe_nodes(f, 60, {30, 33});
 		actionLogger.deleteAllLogs();
 		expect(nudge(f, 60, 30, 1)).to_equal(Error::NONE);
-		project::DocAutoParam* lane = f.song->project.resolveParam(lpf);
+		project::DocAutoParam* lane = f.song->project.resolve_param(lpf, deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane != nullptr) {
 			{

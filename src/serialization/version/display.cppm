@@ -5,7 +5,7 @@ export module deluge.serialization.version:display;
 import std.compat;
 import :semver;
 
-export namespace deluge::serialization {
+export namespace deluge::serialization::version {
 
 /// @brief A firmware version string, held without the heap.
 class DisplayVersion {
@@ -35,4 +35,4 @@ private:
 [[nodiscard]] DisplayVersion display_version(SemVer version, std::string_view prerelease, bool is_release,
                                              std::string_view commit, bool dirty) noexcept;
 
-} // namespace deluge::serialization
+} // namespace deluge::serialization::version

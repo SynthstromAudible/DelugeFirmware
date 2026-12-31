@@ -3,6 +3,8 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_LIST_DIR}/*.S
   ${CMAKE_CURRENT_LIST_DIR}/*.c
   ${CMAKE_CURRENT_LIST_DIR}/*.cpp
+  # The application object and its composition (src/app): the shell's host, built with the app.
+  ${CMAKE_CURRENT_LIST_DIR}/../app/*.cpp
 )
 
 # The DSP benchmark (bench/) is in the app only on a device build with DELUGE_DSP_BENCH. Its boot hook,
@@ -10,11 +12,14 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
 # their spec only (tests/unit/deluge/bench); the PMU counters program CP15, which only the device has.
 list(FILTER deluge_SOURCES EXCLUDE REGEX .*/bench/.*)
 list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/app_bench.cpp)
-# The streaming benchmark (bench/stream_bench.h) is in the app only on a device build with DELUGE_STREAM_BENCH.
+# The streaming benchmark (bench/stream_bench.h) runs only on a device build with DELUGE_STREAM_BENCH. Every device
+# build compiles its driver, an SDRAM source, as the Robin build does; it is code only with DELUGE_STREAM_BENCH.
 set(_stream_bench_on FALSE)
-if(DELUGE_STREAM_BENCH AND NOT DELUGE_HOST)
-  set(_stream_bench_on TRUE)
+if(NOT DELUGE_HOST)
   list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/stream_bench.cpp)
+  if(DELUGE_STREAM_BENCH)
+    set(_stream_bench_on TRUE)
+  endif()
 endif()
 # The float wavetable load check (bench/wavetable_load_bench.h): a device build with DELUGE_WAVETABLE_LOAD_BENCH.
 set(_wavetable_load_bench_on FALSE)
@@ -141,6 +146,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_base
     deluge_midi
     deluge_project   # the project model (deluge::project::Song)
+    deluge_commands  # the history's API (deluge::commands::History)
     deluge_host_midi # the host's MIDI runtime: the dispatcher (deluge.host.midi.control)
     deluge_ui_controls # the gold knobs' focus
     deluge_plugin_types # the host–plugin contract's data-only types

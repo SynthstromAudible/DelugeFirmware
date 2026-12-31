@@ -1,4 +1,5 @@
 #include "model/edits/lane_changes.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/edits/edit.h"
 #include "model/edits/owner_lanes.h"
@@ -49,7 +50,7 @@ bool trim_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, uint32_t le
 }
 
 void note_lane(Context& ctx, const project::ParamAddress& address, const project::DocAutoParam& lane) {
-	ctx.model.note_lane(address, lane);
+	ctx.model.note_lane(address, lane, deluge::edits::recorder());
 }
 
 bool clear_lane(Context& ctx, const project::ParamAddress& address, project::DocAutoParam& lane) {

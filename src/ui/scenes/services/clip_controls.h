@@ -38,8 +38,9 @@ public:
 	///        hold itself; without them the hold is the host screen's.
 	void set_controls(GlobalControls* controls) { controls_ = controls; }
 
-	/// @brief A button the clip screen did not take. @p idle is legacy's `currentUIMode == UI_MODE_NONE` as the screen
-	///        knows it (no note auditioned, no hold of its own).
+	/// @brief A button the clip screen did not take. @p idle is legacy's
+	///        `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) as the screen knows it (no note
+	/// auditioned, no hold of its own).
 	/// @return Whether one of the minder's arms took it.
 	bool button(shell::ButtonId b, bool on, const shell::UiContext& ctx, const bind::KeyboardClip& clip, bool idle);
 

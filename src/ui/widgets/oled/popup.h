@@ -9,9 +9,9 @@ namespace deluge::ui::widgets::oled {
 
 /// @brief Legacy's `PopupType`, reduced to the three that differ in *pixels*.
 ///
-///  - `Framed` is `setupPopup` with anything but `PopupType::NOTIFICATION`: cleared interior plus
+///  - `Framed` is `setupPopup` with anything but `PopupType::Notification`: cleared interior plus
 ///    a rounded border.
-///  - `Notification` is `PopupType::NOTIFICATION`: the same cleared interior and **no border at
+///  - `Notification` is `PopupType::Notification`: the same cleared interior and **no border at
 ///    all**.
 ///  - `Permanent` is `drawPermanentPopupLookingText`, which draws a **square** rectangle rather
 ///    than a rounded one and centres its box with a different (mirrored) arithmetic; see
@@ -275,7 +275,7 @@ void count_window(OledFrame& f, std::string_view heading, std::string_view value
 /// @param den  Denominator; zero or less draws the empty outline.
 void progress(OledFrame& f, gfx::oled::Rect rect, int32_t num, int32_t den);
 
-/// @brief Ports legacy `OLED::displayNotification` (`hid/display/oled.cpp`): the one-line
+/// @brief Ports legacy `OLED::displayNotification` (`origin/main:src/deluge/hid/display/oled.cpp`): the one-line
 ///        "title: value" strip pinned to the top of the panel -- the mod-encoder value popup and
 ///        every other plain text/value notification.
 ///

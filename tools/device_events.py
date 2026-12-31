@@ -92,9 +92,14 @@ DECLARED: tuple[Event, ...] = (
         "phase osc_cpb sample_cpb fm_cpb ringmod_cpb osc_vf sample_vf fm_vf ringmod_vf note_on_cyc",
     ),
     _event("STREAM-BENCH-LOADPHASE", "phase steps step_ms span_ms"),
+    _event(
+        "STREAM-BENCH-OUTPUT",
+        "phase fires fires_per_s timer_fires fires_idle retries_cv retries_gate retries_din retries_computer "
+        "retries_computer_full retries_hosted",
+    ),
     _event("STREAM-BENCH-LOADED", "song ok"),
     _event("STREAM-BENCH-BEGIN", "first second"),
-    _event("STREAM-BENCH-ARMED", "ms"),
+    _event("STREAM-BENCH-ARMED", "ms arm_publish_us arm_publishes"),
     _event("STREAM-BENCH-DONE", "failures"),
     # A failure's text is its message; the sites name what failed differently.
     _event("STREAM-BENCH-FAIL", optional="what asked got"),
@@ -109,7 +114,7 @@ DECLARED: tuple[Event, ...] = (
     _event("STREAM-BENCH-BUILD", "begin_ms bind_ms geometry_ms finish_ms kib path"),
     _event("LOAD-STAGE", "parse_ms"),
     _event("LOAD-BEGIN", "teardown_ms construct_ms read_ms claim_ms"),
-    # The boot, settings and memory reports (src/deluge/deluge.cpp, hid/display/oled.cpp, storage/, memory/), read by
+    # The boot, settings and memory reports (src/deluge/deluge.cpp, app/ui_host.cpp, storage/, memory/), read by
     # tools/device_check.py and, for BOOT-MAIN-LOOP, tools/rig_session.py.
     _event("BOOT-MAIN-LOOP"),
     _event("BOOT-FIRST-FRAME"),
@@ -124,8 +129,11 @@ DECLARED: tuple[Event, ...] = (
     # fails a run on it.
     _event("COLLISION", "at"),
     # The playhead and automation edits' render holds (src/deluge/playback/move_section.cpp) at each stop, which the
-    # device ui-scripts d02 and d04 report: each masked section site's longest hold, and the published lanes' bytes.
-    _event("PM-SPAN", "site longest_us count"),
+    # device ui-scripts d02 and d04 report: each masked section site's longest hold, the spans that found no room, and
+    # the published lanes' bytes. On the host a record operation's or record hold's span also names the source line
+    # that opened it (at, line); the device keeps no site, so never prints them.
+    _event("PM-SPAN", "site longest_us count", "at line"),
+    _event("PM-SPAN-DROPPED", "n"),
     _event("LANES-MEM", "bytes"),
     # The wavetable load bench (src/deluge/bench/wavetable_load_bench.cpp): one WT-LOAD per kind and pass, ok=0 with
     # the error, ok=1 with the table's note, frames and phase times.

@@ -43,6 +43,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/shift_clip.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
@@ -842,9 +843,8 @@ void clipCases(Song* song) {
 		for (int32_t i = 0; i < std::ssize(kit->noteRows) && row == nullptr; i++) {
 			NoteRow& nr = kit->noteRows[i];
 			if (nr.drum != nullptr && nr.drum->type == DrumType::SOUND) {
-				row = setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, kit, kit->getNoteRowId(&nr, i), &nr,
-				                                                         deluge::model::owner_of(*nr.drum),
-				                                                         &nr.paramManager)
+				row = setupModelStackWithThreeMainThingsIncludingNoteRow(
+				          m, song, kit, kit->getNoteRowId(&nr, i), &nr, deluge::model::owner_of(*nr.drum), &nr.params())
 				          ->getPatchedAutoParamFromId(params::LOCAL_LPF_FREQ);
 			}
 		}
@@ -988,7 +988,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	{
 		deluge::project::ParamAddress addr = deluge::bridge::addressOf(
 		    deluge::project::OwnerId::song(), msap->paramCollection->getParamKind(), params::UNPATCHED_VOLUME);
-		deluge::project::DocAutoParam* viaAddress = song->project.resolveParam(addr);
+		deluge::project::DocAutoParam* viaAddress = song->project.resolve_param(addr, deluge::edits::recorder());
 		if (viaAddress == nullptr || viaAddress != msap->doc()) {
 			std::fprintf(io.err, "S1 FAIL: song-global not id-addressed (resolveParam=%p doc=%p)\n", (void*)viaAddress,
 			             (void*)msap->doc());

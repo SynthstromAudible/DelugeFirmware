@@ -3,10 +3,6 @@
 ///        does to the song, its instrument and the undo log.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/clip_edits.h"
-#include "gui/ui/shell_host/clip_notes.h"
-#include "gui/ui/shell_host/keyboard_facts.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -18,6 +14,10 @@
 #include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/clip_edits.h"
+#include "ports/clip_notes.h"
+#include "ports/keyboard_facts.h"
+#include "ports/shell_guest_services.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
@@ -25,6 +25,7 @@
 #include "project/track_kind.h"
 #include "support/feature_setting.h"
 #include "support/midi_live_group.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -51,7 +52,7 @@ import deluge.music.core;
 #include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
-namespace host = deluge::gui::shell_host;
+namespace host = deluge::ports;
 using deluge::ui::scenes::bind::NoteOnCause;
 using deluge::ui::scenes::bind::PadNote;
 
@@ -143,9 +144,10 @@ describe keyboard_ports("the host's keyboard ports", $ {
 	it("does not sound a pad whose row plays its sequence", _ {
 		spec::SongFixture f = fresh();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip))
-		    ->getNoteRow()
-		    ->sequenced = true;
+		NoteRow* row =
+		    f.clip->getOrCreateNoteRowForYNote(60, setupModelStackWithTimelineCounter(memory, f.song, f.clip))
+		        ->getNoteRow();
+		deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).set_sounding(true);
 		expect(host::clip_notes().note_on({.clip = address(f), .note = 60}, 100, {}, NoteOnCause::Press).sounded)
 		    .to_be_false();
 		expect(static_cast<MelodicInstrument*>(f.instrument)->notesAuditioned.contains(60)).to_equal(false);

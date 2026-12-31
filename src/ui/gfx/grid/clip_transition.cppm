@@ -18,7 +18,8 @@ inline constexpr size_t kMarginedCols = 18;
 /// @brief A destination's image with the rows just off the screen: row 0 is above the screen, rows 1..8 the screen,
 ///        row 9 below.
 ///
-/// Legacy's transition store (`PadLEDs::imageStore` with `occupancyMaskStore`), as session and arranger fill it.
+/// Legacy's transition store (`PadLEDs::imageStore` (`origin/main:src/deluge/hid/led/pad_leds.h`) with
+/// `occupancyMaskStore`), as session and arranger fill it.
 struct MarginedImage {
 	std::array<std::array<Color, kMarginedCols>, kMarginedRows> pads{};
 	/// Each pad's occupancy, 0..64: a pad at 0 is skipped however it is coloured, so a black pad can still be drawn.

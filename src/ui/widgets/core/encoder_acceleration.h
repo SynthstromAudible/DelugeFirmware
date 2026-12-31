@@ -2,8 +2,8 @@
 
 /// @file
 /// @brief Encoder acceleration: how fast a turn moves a value, from how quickly the turns come. One curve,
-///        shared by the legacy encoders (`hid/encoders.h`), the shell's gold knobs and the menu's
-///        horizontal pages.
+///        shared by the shell's knobs and the menu's horizontal pages, as main's encoders shared it
+///        (`origin/main:src/deluge/hid/encoders.h`).
 
 import std.compat;
 

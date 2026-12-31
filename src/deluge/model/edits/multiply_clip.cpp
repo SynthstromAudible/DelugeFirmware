@@ -8,12 +8,12 @@
 #include "model/edits/edit.h"
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
-#include "project/version_capture.h"
 
 import std.compat;
 
@@ -30,7 +30,7 @@ InstrumentClip* instrument_clip(::Song& song, project::ClipAddress address) {
 } // namespace
 
 std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
