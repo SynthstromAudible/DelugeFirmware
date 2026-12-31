@@ -26,6 +26,7 @@
 #include "model/edits/reset_param_values.h"
 #include "model/edits/runtime_follow_ups.h"
 #include "model/fx/effects_owner.h"
+#include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_access.h"
@@ -171,8 +172,16 @@ void follow_mutes(::Song& song, const project::PairsOf<project::NoteRowRecords>&
 /// Each clip a row went back in plays it from its next tick.
 void restored(::Song& song, const project::PairsOf<project::NoteRowRecords>& restored) {
 	for (const auto& pair : restored) {
-		if (::InstrumentClip* clip = bridge::instrument_clip_at(song, pair.key.clip)) {
-			clip->expectEvent();
+		::InstrumentClip* clip = bridge::instrument_clip_at(song, pair.key.clip);
+		if (clip == nullptr) {
+			continue;
+		}
+		clip->expectEvent();
+		// A kit row whose link went back plays another drum (the reconciler relinked it): a held arp note of the
+		// drum it played ends, as SetNoteRowKitRow's apply ends it
+		if (pair.before && pair.after && pair.before->kit_row != pair.after->kit_row && clip->output != nullptr
+		    && clip->output->type == OutputType::KIT) {
+			static_cast<::Kit&>(*clip->output).rederive_arp_after_rows(*clip);
 		}
 	}
 }

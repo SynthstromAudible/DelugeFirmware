@@ -1,4 +1,5 @@
 #include "effects/words.h"
+import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
@@ -9,8 +10,6 @@
 #include "support/fake_voice_host.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/unison.h"
 
 #include <cstdint>
 #include <functional>
@@ -82,14 +81,14 @@ struct Change {
 describe deluge_synth("the Deluge synth's config and its changed parts", ${
 	it("derives every value its voices read from the state", _ {
 		const SoundState s = fm_state();
-		const deluge::synth::SoundConfig c = DelugeSynth::derive(s);
+		const deluge::instruments::classic::audio::voicing::SoundConfig c = DelugeSynth::derive(s);
 		expect(c.voicing.priority).to_equal(deluge::plugin::VoicePriority::High);
 		expect(c.voicing.polyphony).to_equal(PolyphonyMode::Mono);
 		expect(int{c.voicing.max_voices}).to_equal(3);
 		expect(int{c.voicing.transpose}).to_equal(5);
 		expect(int{c.voicing.cents}).to_equal(-17);
 		expect(same_tune(c.voicing.tune, FineTune::of_cents(-17))).to_equal(true);
-		expect(c.voicing.unison).to_equal(deluge::synth::derive_unison(5, 30, 25));
+		expect(c.voicing.unison).to_equal(deluge::instruments::classic::audio::voicing::derive_unison(5, 30, 25));
 		expect(int{c.voicing.unison_detune}).to_equal(30);
 		expect(int{c.voicing.unison_spread}).to_equal(25);
 		expect(c.engine.mode).to_equal(SynthMode::Fm);
@@ -152,7 +151,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		synth.configure(fm_state());
 		expect(synth.config().engine.mode).to_equal(SynthMode::Fm);
 		expect(int{synth.config().voicing.max_voices}).to_equal(3);
-		expect(synth.config().voicing.unison).to_equal(deluge::synth::derive_unison(5, 30, 25));
+		expect(synth.config().voicing.unison).to_equal(deluge::instruments::classic::audio::voicing::derive_unison(5, 30, 25));
 	});
 });
 // clang-format on

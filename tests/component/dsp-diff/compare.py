@@ -29,6 +29,10 @@ from pathlib import Path
 MISSING = "<missing>"
 END = "<end>"
 ROOT = Path(__file__).resolve().parents[3]
+
+sys.path.insert(0, str(ROOT / "scripts/tasks"))
+import test_builds as tb
+
 # Each tree's ctest arguments beyond the name filter: the host tree is multi-config.
 CTEST_CONFIG = {"host": ["-C", "Debug"], "arm": []}
 
@@ -82,7 +86,8 @@ def differences(host: Path, arm: Path) -> list[Difference]:
 
 
 def run_ctests(tree: Path, config: list[str]) -> int:
-    """Run `tree`'s dsp_diff ctests, which write its outputs."""
+    """Run `tree`'s dsp_diff ctests, which write its outputs, holding the tree's build lock shared as every reader of a
+    test tree does (test_builds.tree_hold): no build relinks a program under them."""
     command = [
         "ctest",
         "--test-dir",
@@ -94,7 +99,7 @@ def run_ctests(tree: Path, config: list[str]) -> int:
         "--no-tests=error",
         "--output-on-failure",
     ]
-    return subprocess.run(command, check=False).returncode
+    return subprocess.run(tb.tree_hold(tree, command), check=False).returncode
 
 
 def main(argv: list[str]) -> int:

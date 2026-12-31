@@ -14,12 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
-#include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
-#include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/voice/unison.h"
+import deluge.instruments.classic.audio.ports;
+import deluge.instruments.classic.audio.voicing;
 
 #include <array>
 #include <cstddef>
@@ -38,6 +38,8 @@ import deluge.dsp.core;
 import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::voicing;
+using namespace deluge::instruments::classic::audio::ports;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;

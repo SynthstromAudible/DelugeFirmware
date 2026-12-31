@@ -220,7 +220,8 @@ void SourceResources::reconcileLiveInputs(OscType type) {
 	if (liveInputs.holds_for(type)) {
 		return;
 	}
-	deluge::synth::LiveInputStore next = deluge::synth::LiveInputStore::for_type(type, deluge::memory::pluginMemory());
+	deluge::instruments::classic::audio::ports::LiveInputStore next =
+	    deluge::instruments::classic::audio::ports::LiveInputStore::for_type(type, deluge::memory::pluginMemory());
 	{
 		AudioExcludedSection section; // the render reads the histories each block
 		liveInputs.swap(next);

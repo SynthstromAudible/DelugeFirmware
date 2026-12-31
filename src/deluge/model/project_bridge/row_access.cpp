@@ -156,6 +156,8 @@ void reorder(project::Song& /*song*/, project::ClipId id, const project::RowOrde
 		}
 		placed++;
 	}
+	// A kit row's place is no record's: the clip's rows are handed over again in their new order
+	static_cast<::Song*>(context)->live.rows.mark(id, std::nullopt);
 }
 
 } // namespace

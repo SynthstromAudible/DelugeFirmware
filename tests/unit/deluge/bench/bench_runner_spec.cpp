@@ -163,6 +163,9 @@ void capture(const Result& result) {
 /// Each read() costs `read_cost`, as a real counter read costs cycles; each fake block charges its own cost with
 /// charge(). The runner's calibration therefore measures exactly one read_cost, which it must subtract.
 ///
+/// Its wrapped() counts what was charged since start() apart from that offset, so it reports a counter that truly
+/// counted 2^32 or more since start(), as the device's overflow flags do.
+///
 /// The second read since reset() also charges `cold_cost`, once: the first measurement's code runs from cold caches
 /// on the device, so its first timed region costs more than every later one.
 class FakeCounters final : public Counters {
@@ -180,11 +183,17 @@ public:
 		reads_ = 0;
 		now_ = {};
 		started_ = false;
+		since_start_ = {};
 	}
 
 	void start() override {
 		++starts;
 		started_ = true;
+		since_start_ = {};
+	}
+
+	[[nodiscard]] bool wrapped() const override {
+		return std::ranges::any_of(since_start_, [](uint64_t count) { return count >= (uint64_t{1} << 32); });
 	}
 
 	[[nodiscard]] Sample read() override {
@@ -204,13 +213,16 @@ public:
 
 	void charge(const Sample& cost) {
 		now_.cycles += cost.cycles;
+		since_start_[0] += cost.cycles;
 		for (std::size_t i = 0; i < kEventCount; ++i) {
 			now_.events[i] += cost.events[i];
+			since_start_[i + 1] += cost.events[i];
 		}
 	}
 
 private:
 	Sample now_{};
+	std::array<uint64_t, kEventCount + 1> since_start_{}; ///< The cycles, then each event, charged since start().
 	bool started_ = false;
 	std::size_t reads_ = 0;
 };
@@ -270,6 +282,12 @@ struct PerSampleCost {
 struct CheaperThanCalibration {
 	void setup(std::size_t /*n*/) { counters.read_cost = {.cycles = 2, .events = {0, 0, 0, 0, 0}}; }
 	void block(std::size_t /*n*/) {}
+};
+
+/// A component whose block costs 2^27 cycles: 68 blocks (4 warm-up and 64 timed at 128) count past 2^32.
+struct Heavy {
+	void setup(std::size_t /*n*/) {}
+	void block(std::size_t /*n*/) { counters.charge({.cycles = uint32_t{1} << 27, .events = {10, 10, 10, 10, 10}}); }
 };
 
 constexpr std::array<std::size_t, 3> kSizes{32, 64, 128};
@@ -515,6 +533,7 @@ const std::vector<std::string_view> kModMatrixCaseNames{
     "note_insert_long",
     "note_undo_long",
     "note_row_play_long",
+    "kit_row_play_long",
 };
 
 /// The virtual-analog shapes list's names, in order.
@@ -1443,6 +1462,17 @@ describe bench_runner("The DSP benchmark runner", ${
 		const RunConfig config{.block_sizes = sizes};
 		std::ignore = run(cases, config, counters, capture);
 		expect(lines[1]).to_equal(expected_line("cheap", 32, 64, Sample{.cycles = 0, .events = {}}));
+	});
+
+	it("halves the blocks it times until no counter counts past 2^32, and calibrates at the blocks it times", _ {
+		Heavy heavy;
+		const std::array cases{make_case("heavy", heavy)};
+		const std::array<std::size_t, 1> sizes{128};
+		const RunConfig config{.block_sizes = sizes};
+		std::ignore = run(cases, config, counters, capture);
+		// 4 + 32 blocks still count past 2^32; 4 + 16 do not. The calibration at 16 blocks is one read, as at 64.
+		expect(lines[1]).to_equal(expected_line(
+		    "heavy", 128, 16, {.cycles = uint32_t{1} << 31, .events = {160, 160, 160, 160, 160}}));
 	});
 
 	context("the case list", _ {

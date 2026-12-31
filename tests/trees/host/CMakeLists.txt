@@ -187,14 +187,14 @@ add_library(deluge_spec STATIC
 # engine's and the sample recorder's headers import deluge.dsp.fp.dynamics. deluge_synth_voice: the audio engine's and the
 # sound's headers import deluge.synth.voice. deluge_instruments_classic_public: definitions_cxx.hpp imports the
 # instrument's words. deluge_note_devices_arp: the param sets' and the players' headers import
-# deluge.note_devices.arp.params. deluge_project: the project headers the guest's ports reach import
-# deluge.project.row_order.
+# deluge.note_devices.arp.params. deluge_instruments_classic_audio: the instrument's sound state imports its engine
+# table. deluge_project: the project headers the guest's ports reach import deluge.project.row_order.
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_midi deluge_serialization
   deluge_ui_widgets_oled deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid
   deluge_ui_shell deluge_base_notify deluge_rust_rs deluge_music deluge_base_log deluge_base_numeric
   deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n deluge_synth_voice
-  deluge_note_devices_arp deluge_instruments_classic_public deluge_project)
+  deluge_note_devices_arp deluge_instruments_classic_public deluge_instruments_classic_audio deluge_project)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
 # The paths its sources read and write (support/test_paths.h).

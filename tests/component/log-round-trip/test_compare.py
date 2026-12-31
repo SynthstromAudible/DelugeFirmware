@@ -7,10 +7,14 @@
 Gate log-round-trip-selftest:
     the round trip's comparison keeps a decoded stream's log events only, and reports no records, a count unlike the
     fixture's calls, or a record whose channel, level, text or fields differ from the host's, or that is located
-    anywhere but its fixture call's line
+    anywhere but its fixture call's line; its host half builds the host test tree holding the tree's build lock, and
+    runs it holding the lock shared
 """
 
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import compare
 
@@ -74,6 +78,37 @@ class Compare(unittest.TestCase):
     def test_call_lines_are_the_fixture_calls(self):
         lines = compare.call_lines("x\n\tfixture::info(1);\ny\n\tfixture::warn(2);\n")
         self.assertEqual(lines, [2, 4])
+
+
+class RunCtests(unittest.TestCase):
+    def setUp(self):
+        # Trees that exist, as a missing one is not held.
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("HOST_TREE", "ARM_TREE"):
+            (scratch / name).mkdir()
+            self.enterContext(mock.patch.object(compare, name, scratch / name))
+
+    def commands(self, flock: str | None) -> list[list[str]]:
+        with (
+            mock.patch.object(compare.shutil, "which", return_value=flock),
+            mock.patch.object(compare.subprocess, "run") as run,
+        ):
+            compare.run_ctests()
+        return [c.args[0] for c in run.call_args_list]
+
+    def test_each_tree_s_build_holds_its_lock_and_its_ctest_holds_it_shared(self):
+        host = str(compare.HOST_TREE / ".build.lock")
+        arm = str(compare.ARM_TREE / ".build.lock")
+        build, host_run, device_run = self.commands("/usr/bin/flock")
+        self.assertEqual(build[:5], ["flock", "-o", host, "cmake", "--build"])
+        self.assertEqual(host_run[:5], ["flock", "-s", "-o", host, "ctest"])
+        self.assertEqual(device_run[:5], ["flock", "-s", "-o", arm, "ctest"])
+
+    def test_without_flock_they_run_bare(self):
+        build, host_run, device_run = self.commands(None)
+        self.assertEqual(build[:2], ["cmake", "--build"])
+        self.assertEqual(host_run[0], "ctest")
+        self.assertEqual(device_run[0], "ctest")
 
 
 if __name__ == "__main__":

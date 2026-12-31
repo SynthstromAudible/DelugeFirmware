@@ -13,11 +13,11 @@
 #include "patch_cases.h"
 #include "raw_matrix.h"
 
-#include "synth/matrix/compiler.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/matrix/matrix_fixed.h"
-#include "synth/matrix/program.h"
+#include "instruments/classic/audio/matrix/compiler.h"
+#include "instruments/classic/audio/matrix/evaluator.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/matrix/matrix_fixed.h"
+#include "instruments/classic/audio/matrix/program.h"
 
 #include <algorithm>
 #include <array>

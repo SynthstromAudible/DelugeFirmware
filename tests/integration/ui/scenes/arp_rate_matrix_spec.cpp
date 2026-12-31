@@ -3,6 +3,10 @@
 // cable's sources with one.
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/descriptors.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/matrix/matrix_fixed.h"
+#include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/cables.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -18,16 +22,12 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
-#include "synth/matrix/descriptors.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/matrix/matrix_fixed.h"
-#include "synth/matrix/param_format.h"
 
 #include "support/song_fixture.h"
 
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "processing/players/player_commands.h"
 #include "support/current_song.h"
-#include "synth/modulation/patch_routing.h"
 
 #include <cstdint>
 #include <optional>

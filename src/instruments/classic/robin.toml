@@ -6,6 +6,6 @@ deps = ["plugin_types", "dsp_core", "dsp_fixed", "effects", "numeric"]
 
 [library.instruments_classic]
 use = ["app_warnings", "library_warnings"]
-sources = ["*.cpp", "schema/*.cpp"]
+sources = ["*.cpp", "schema/*.cpp", "drawing.cppm", "drawing/*.cppm", "drawing/*.cpp"]
 public.include_dirs = ["../..", "../../deluge"]
-deps = ["instruments_classic_public", "plugin", "effects", "numeric", "dsp_core", "dsp_fixed", "contract", "text", "synth_voice", "serialization"]
+deps = ["instruments_classic_public", "plugin", "effects", "numeric", "dsp_core", "dsp_fixed", "contract", "text", "synth_voice", "synth_source", "serialization", "instruments_classic_audio"]

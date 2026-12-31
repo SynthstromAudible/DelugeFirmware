@@ -337,9 +337,11 @@ void RemoveNoteRow::take_row(::Song& song, ::InstrumentClip& clip, int32_t index
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row_stack = bridge::row_stack_of(memory, song, clip, row);
 	clip.player().stop_row(*row_stack, row);
+	clip.player().drop_row_sets(row); // the render plays nothing of the sets parked now, until its take drops the row
 	row.setDrum(nullptr, static_cast<::Kit*>(clip.output), row_stack); // its params to the backup, under its drum
 	(void)clip.unbindNoteRowStructure(row);                            // its record erased
 	clip.noteRows.deleteNoteRowAtIndex(index);
+	static_cast<::Kit&>(*clip.output).rederive_arp_after_rows(clip); // a held note of the row's ends
 	clip.expectEvent();
 }
 
@@ -356,6 +358,8 @@ std::expected<Inverse, Error> MoveNoteRow::apply(Context& ctx) {
 	for (int32_t at = *from; at != to; at += to > at ? 1 : -1) {
 		clip->noteRows.swapRows(at, at + (to > at ? 1 : -1));
 	}
+	// A kit row's place is no record's: the clip's rows are handed over again in their new order
+	ctx.song.live.rows.mark(clip_, std::nullopt);
 	return Inverse{};
 }
 
@@ -368,6 +372,7 @@ std::expected<Inverse, Error> SetNoteRowKitRow::apply(Context& ctx) {
 	if (const Error error = writes::set_note_row_kit_row(ctx, *clip, id_, kit_row_); error != Error::NONE) {
 		return std::unexpected(error);
 	}
+	static_cast<::Kit&>(*clip->output).rederive_arp_after_rows(*clip); // a held note of the row's old drum ends
 	return Inverse{};
 }
 

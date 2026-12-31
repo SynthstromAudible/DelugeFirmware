@@ -27,7 +27,7 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
           ${DELUGE_DSP_SPEC_ASM}
   # deluge_ui_gfx_oled, deluge_instruments_classic_public: the references include definitions_cxx.hpp, which imports
   # deluge.ui.gfx.oled.font and deluge.instruments.classic.types.
-  LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
+  LIBRARIES deluge_instruments_classic_audio $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
             deluge_ui_gfx_oled deluge_instruments_classic_public etl::etl deluge_host_memory
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
@@ -35,10 +35,10 @@ if(TARGET dsp_specs)
   deluge_dsp_spec_flags(dsp_specs)
 endif()
 
-# Standalone-link proof for the synth core (x86 only: the closure is arch-agnostic). The synth TUs and only their
+# Standalone-link proof for classic's render-tier core (x86 only: the closure is arch-agnostic). Its TUs and only their
 # gui-free dependency TUs link into an executable with nothing from the app; a successful link (no undefined symbols,
-# no gui/model/processing/storage objects) proves libdeluge-synth is self-contained. This is the link-time companion
-# to scripts/check_layers.py's transitive synth-boundary rule. The source set is the `nm -u` closure of the synth
+# no gui/model/processing/storage objects) proves the core is self-contained. This is the link-time companion to
+# scripts/check_layers.py's transitive classic-audio-boundary rule. The source set is the `nm -u` closure of the core's
 # objects: param-math (param_functions), the numeric LUTs, interpolation, the noise stream (synth_noise), the routing
 # compile (patch_routing) and the matrix (compiler, evaluator). It is listed by hand, not linked from the libraries:
 # the list is what the proof states. The fixed backend is linked for its modules' interfaces, which the listed sources
@@ -46,15 +46,15 @@ endif()
 if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   add_executable(synth_link_test
     ${CMAKE_CURRENT_LIST_DIR}/synth_link_main.cpp
-    ${DELUGE_REPO_ROOT}/src/synth/matrix/compiler.cpp
-    ${DELUGE_REPO_ROOT}/src/synth/matrix/evaluator.cpp
-    ${DELUGE_REPO_ROOT}/src/synth/modulation/envelope.cpp
-    ${DELUGE_REPO_ROOT}/src/synth/modulation/lfo.cpp
-    ${DELUGE_REPO_ROOT}/src/synth/matrix/param_functions.cpp
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/matrix/compiler.cpp
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/matrix/evaluator.cpp
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/envelope.cpp
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/lfo.cpp
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/matrix/param_functions.cpp
     ${DELUGE_REPO_ROOT}/src/dsp/fixed/interpolation/table_interpolation.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/synth_noise.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
-    ${DELUGE_REPO_ROOT}/src/synth/modulation/patch_routing.cpp
+    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/patch_routing.cpp
   )
   target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed
                                               deluge_instruments_classic_public)

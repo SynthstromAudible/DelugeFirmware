@@ -87,6 +87,9 @@ struct RecordingChange {
 	int32_t end_pos = 0;            ///< ARRANGEMENT_TAKE_ENDED: where the take ended, in the arrangement.
 	uint32_t time_remainder = 0;    ///< ARRANGEMENT_TAKE_ENDED: the time past @ref end_pos's tick it ended at.
 	Note after;                     ///< NOTE_ADDED, NOTE_DEFERRED: the note to add.
+	/// NOTE_DEFERRED in a kit: the clip row of this kit row, in place of @ref y (the render, playing a kit's rows as
+	/// published, knows a drum's kit row, not its row's place).
+	std::optional<project::KitRowId> kit_row;
 };
 
 /// @brief [audio] [interaction] Notes @p change. A full table counts it lost (recording_changes_lost()): the take

@@ -7,16 +7,16 @@
 #include "base/panic.h"
 #include "bench/mod_matrix_workload.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/evaluator.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/matrix/matrix_fixed.h"
+#include "instruments/classic/audio/modulation/param_plane.h"
 #include "memory/heaps.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/matrix/matrix_fixed.h"
-#include "synth/modulation/param_plane.h"
 
 import std.compat;
 import deluge.base.contract;

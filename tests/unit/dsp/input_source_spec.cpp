@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// A live input's source (synth/sources/input/input_source.h) and the host's shifter pool: a pitch-shifted voice takes
-// its shifter's block from the pool and gives it back, and renders silence while the pool has no block free.
+// A live input's source (instruments/classic/audio/sources/input/input_source.h) and the host's shifter pool: a
+// pitch-shifted voice takes its shifter's block from the pool and gives it back, and renders silence while the pool has
+// no block free.
 
+#include "instruments/classic/audio/sources/input/input_source.h"
 #include "plugin/memory_service.h"
-#include "synth/sources/input/input_source.h"
 
 #include <array>
 #include <cstddef>
@@ -27,10 +28,9 @@
 #include <vector>
 
 #include "host/memory/host_memory.h"
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.ports;
 #include "support/memory/test_platform.h"
-#include "synth/sources/backend.h"
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/live/live_inputs.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -39,15 +39,15 @@ import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.types;
 
 namespace {
+using deluge::instruments::classic::audio::ports::LiveInputStore;
 using deluge::instruments::classic::types::OscType;
-using deluge::synth::LiveInputStore;
 
 /// The unity phase increment: the input at its natural rate.
 constexpr uint32_t kUnity = 16777216;
 constexpr int32_t kFrames = 16;
 
 /// A live input whose ring holds a steady signal, counting the refusals it is told of.
-class SteadyPort final : public deluge::synth::AudioInputPort {
+class SteadyPort final : public deluge::instruments::classic::audio::ports::AudioInputPort {
 public:
 	[[nodiscard]] uint32_t sample_time() const override { return 0; }
 	[[nodiscard]] bool stereo_input_available() const override { return false; }
@@ -85,7 +85,7 @@ struct Voice {
 	/// @return The buffer.
 	std::array<deluge::dsp::Q<31>, kFrames> render(uint32_t phase_increment) {
 		std::array<deluge::dsp::Q<31>, kFrames> out{};
-		deluge::synth::SourceBlock block{};
+		deluge::instruments::classic::audio::backend::SourceBlock block{};
 		block.osc_buffer = out.data();
 		block.num_samples = kFrames;
 		block.source_amplitude = deluge::dsp::Q<31>::from_raw(0x4000'0000);

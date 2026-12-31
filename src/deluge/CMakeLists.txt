@@ -95,7 +95,7 @@ add_library(deluge_app OBJECT
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 set(_deluge_cold_sources ${deluge_SOURCES})
 list(FILTER _deluge_cold_sources INCLUDE REGEX
-  "/src/deluge/(gui|hid|storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
+  "/src/deluge/(storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
 list(FILTER _deluge_cold_sources EXCLUDE REGEX "/src/deluge/storage/(audio|cluster|multi_range)/")
 
 # The sources that run from SDRAM (sdram_sources.txt): built for size, and on the device without LTO.
@@ -140,7 +140,7 @@ target_include_directories(deluge_app PUBLIC
 target_link_libraries(deluge_app PUBLIC
     eyalroz_printf
     deluge_dsp # the clean L0 library primitives migrate into (synth untangling Phase 1)
-    deluge_synth # the synth library: sources and the modulation core
+    deluge_instruments_classic_audio # the Deluge instrument's render tier: sources, engines, voice and modulation
     argon_module # Argon, imported as the module argon
     etl::etl
     deluge_base
@@ -220,7 +220,7 @@ if(_dsp_bench_on)
     # The app's include roots and the libraries the cases render, as the bench spec builds them
     # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
     target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)
-    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon
+    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_instruments_classic_audio deluge_base argon
                           deluge_instruments_modern_audio)
     target_link_libraries(deluge_app PUBLIC deluge_bench_dsp_fixed_cases)
     if(DELUGE_DSP_BENCH_CASES STREQUAL "lanes")

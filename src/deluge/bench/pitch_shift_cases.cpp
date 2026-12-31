@@ -25,13 +25,10 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
+import deluge.instruments.classic.audio.ports;
 #include "memory/plugin_memory.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/input_ring.h"
-#include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/pitch_shifter.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -147,7 +144,7 @@ constexpr int32_t percussive_channel(uint32_t n, const std::array<uint32_t, 5>& 
 
 /// The input port as the app's adapter gives it: the frame clock, the codec ring at the block's frames, stereo input
 /// present; and the case's live input, as an oscillator's store hands it to its voices.
-class BenchInputPort final : public synth::AudioInputPort {
+class BenchInputPort final : public instruments::classic::audio::ports::AudioInputPort {
 public:
 	[[nodiscard]] uint32_t sample_time() const override { return time_; }
 	[[nodiscard]] bool stereo_input_available() const override { return true; }
@@ -159,7 +156,7 @@ public:
 	void report_hops(int32_t /*hops_ended*/) override {}
 	void report_shifter_refusal() override {}
 	/// The case's live input, and the host's shifter pool.
-	[[nodiscard]] synth::LiveInputs inputs() const {
+	[[nodiscard]] instruments::classic::audio::ports::LiveInputs inputs() const {
 		return {.mono = mono_, .stereo = stereo_, .memory = &memory::pluginMemory(), .shifters = shifters_};
 	}
 
@@ -167,7 +164,8 @@ public:
 	void make_input(bool stereo) {
 		drop_input();
 		time_ = 0;
-		shifters_ = memory::pluginMemory().pool(synth::kShifterBytes, synth::kShifterAlign);
+		shifters_ = memory::pluginMemory().pool(instruments::classic::audio::ports::kShifterBytes,
+		                                        instruments::classic::audio::ports::kShifterAlign);
 		// Placed in the storage above, destroyed by drop_input
 		if (stereo) {
 			stereo_input_storage.fill(0);
@@ -201,7 +199,7 @@ private:
 /// The rig shared by the shifter cases: the port with its input, the shifter, the voice's noise and its output.
 struct ShifterRig {
 	BenchInputPort port;
-	synth::PitchShifter shifter{};
+	instruments::classic::audio::ports::PitchShifter shifter{};
 	dsp::fixed::Cong noise{0x1234'5678};
 	std::array<dsp::Q<31>, kMaxBlock * 2> out{};
 };
@@ -278,9 +276,10 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 
 void PitchShiftCase::block(std::size_t n) {
 	ShifterRig& rig = shifter_rig();
-	std::ignore = rig.shifter.render(rig.out.data(), static_cast<int32_t>(n), config_.phase_increment,
-	                                 dsp::Q<31>::from_raw(kShifterAmplitude), dsp::Q<31>{}, kInterpolationMaxNumSamples,
-	                                 synth::ring_of(rig.port), rig.port.inputs(), rig.noise);
+	std::ignore =
+	    rig.shifter.render(rig.out.data(), static_cast<int32_t>(n), config_.phase_increment,
+		                   dsp::Q<31>::from_raw(kShifterAmplitude), dsp::Q<31>{}, kInterpolationMaxNumSamples,
+		                   instruments::classic::audio::ports::ring_of(rig.port), rig.port.inputs(), rig.noise);
 	rig.port.advance(n);
 }
 
