@@ -122,20 +122,22 @@ pub struct Stats {
     pub dropped: u32,
     /// CV words among `late`.
     pub cv_late: u32,
-    /// Fires: after every submit and at every output timer interrupt. This and the counts below wrap.
+    /// Fires: after every submit (a stats read too) and at every output timer interrupt. This and the counts below
+    /// wrap.
     pub fires: u32,
-    /// Fires that left nothing queued.
+    /// Fires that left nothing scheduled (messages held behind an open SysEx wait on its end, not on a fire).
     pub fires_idle: u32,
-    /// Fires that come back at a retry because a due CV word found the bus busy.
+    /// Fires that left a retry pending because a due CV word found the bus busy. The fire may come back sooner, for
+    /// something due before the retry; so for the counts below.
     pub retries_cv: u32,
-    /// Fires that come back at a retry because a due gate edge waits for its CV word.
+    /// Fires that left a retry pending because a due gate edge waits for its CV word.
     pub retries_gate: u32,
-    /// Fires that come back at a retry for DIN: its link short of room, its share of the fire spent, or held messages
+    /// Fires that left a retry pending for DIN: its link short of room, its share of the fire spent, or held messages
     /// released.
     pub retries_din: u32,
     /// The same for the computer's port.
     pub retries_computer: u32,
-    /// Those of `retries_computer` whose link had no room, retried a USB frame on.
+    /// Those of `retries_computer` whose link had no room, its retry a USB frame on.
     pub retries_computer_full: u32,
     /// The same for any hosted port.
     pub retries_hosted: u32,
@@ -405,24 +407,21 @@ where
         }
 
         let timeline = Timeline { config, now };
+        // Which kinds of port asked to be tried again, by these indices
+        const DIN: usize = 0;
+        const COMPUTER: usize = 1;
+        const HOSTED: usize = 2;
         let mut room = [false; 3];
-        let computer = self.computer.pump(&timeline);
-        // Room is all a full link lacks, and its host frees none before its next read
-        let computer_full = matches!(computer, Next::Room(_)) && self.computer.link().free() == 0;
-        let computer_retry = if computer_full {
-            USB_FRAME_MICROS
-        } else {
-            RETRY_MICROS
-        };
+        let mut computer_full = false;
         let pumped = [
-            (self.din.pump(&timeline), RETRY_MICROS, 0),
-            (computer, computer_retry, 1),
+            (self.din.pump(&timeline), RETRY_MICROS, DIN),
+            (self.computer.pump(&timeline), RETRY_MICROS, COMPUTER),
         ]
         .into_iter()
         .chain(
             self.hosted
                 .iter_mut()
-                .map(|h| (h.pump(&timeline), USB_FRAME_MICROS, 2)),
+                .map(|h| (h.pump(&timeline), USB_FRAME_MICROS, HOSTED)),
         );
         for (pump, retry, kind) in pumped {
             match pump {
@@ -431,6 +430,10 @@ where
                 // Room is short, a port's share of the fire is spent, or held messages were released
                 Next::Room(wait) => {
                     room[kind] = true;
+                    // Room is all a full computer link lacks, and its host frees none before its next read
+                    let full = kind == COMPUTER && self.computer.link().free() == 0;
+                    computer_full |= full;
+                    let retry = if full { USB_FRAME_MICROS } else { retry };
                     next = next.min(wait.map_or(retry, |wait| wait.min(retry)));
                 }
             }
@@ -441,10 +444,10 @@ where
         let counts = [
             (cv_blocked, &mut self.stats.retries_cv),
             (gate_waits, &mut self.stats.retries_gate),
-            (room[0], &mut self.stats.retries_din),
-            (room[1], &mut self.stats.retries_computer),
+            (room[DIN], &mut self.stats.retries_din),
+            (room[COMPUTER], &mut self.stats.retries_computer),
             (computer_full, &mut self.stats.retries_computer_full),
-            (room[2], &mut self.stats.retries_hosted),
+            (room[HOSTED], &mut self.stats.retries_hosted),
             (next == u64::MAX, &mut self.stats.fires_idle),
         ];
         for (hit, count) in counts {

@@ -1044,21 +1044,68 @@ fn a_full_computer_link_does_not_delay_what_is_due_sooner() {
 }
 
 #[test]
-fn a_reading_host_gets_everything_queued_for_it() {
+fn a_host_that_catches_up_after_a_full_link_gets_everything_in_order() {
     let mut r = Rec::new();
     let mut s = service(&r);
-    for _ in 0..1000 {
-        assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    r.usb_room(0);
+    for i in 0..1000u32 {
+        assert!(push(
+            &mut s,
+            Port::Computer,
+            &[msg(0x90, (i % 128) as u8, 100)],
+            STAMP_NOW
+        ));
     }
-    // The host reads 64 packets a frame: room comes back each frame, and every packet goes out
-    let mut micros = 0;
-    for _ in 0..10_000 {
-        r.usb_room(64);
-        match s.fire(&CFG, at(0, micros), &mut r) {
-            None => break,
-            Some(next) => micros = next,
+    // The host reads 64 packets at each USB frame: between reads the link fills, and a fire waits for the next frame
+    let (mut micros, mut frame) = (0u64, 0u64);
+    let (mut waited_a_frame, mut came_back_soon) = (false, false);
+    for _ in 0..100_000 {
+        if micros / USB_FRAME_MICROS > frame {
+            frame = micros / USB_FRAME_MICROS;
+            r.usb_room(64);
         }
+        let Some(next) = s.fire(&CFG, at(0, micros), &mut r) else {
+            break;
+        };
+        waited_a_frame |= next - micros == USB_FRAME_MICROS;
+        came_back_soon |= next - micros == RETRY_MICROS;
+        micros = next;
     }
-    assert_eq!(r.usb().len(), 1000);
+    let notes: std::vec::Vec<u8> = r.usb().iter().map(|packet| packet[2]).collect();
+    let expected: std::vec::Vec<u8> = (0..1000u32).map(|i| (i % 128) as u8).collect();
+    assert_eq!(notes, expected);
     assert_eq!(s.stats().dropped, 0);
+    assert!(waited_a_frame, "a fire on the full link waits a frame");
+    assert!(
+        came_back_soon,
+        "a fire whose share is spent with room left comes back soon"
+    );
+}
+
+#[test]
+fn held_messages_released_onto_a_full_computer_link_wait_a_frame() {
+    let mut r = Rec::new();
+    let mut s = service(&r);
+    assert!(push(
+        &mut s,
+        Port::Computer,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        STAMP_NOW
+    ));
+    // Held behind the open SysEx of its group
+    assert!(push(&mut s, Port::Computer, &[note(0)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    r.usb_room(0);
+    assert!(push(
+        &mut s,
+        Port::Computer,
+        &[sysex7(0, Sysex7Status::End, &[7])],
+        STAMP_NOW
+    ));
+    let before = s.stats().retries_computer_full;
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(USB_FRAME_MICROS));
+    assert_eq!(s.stats().retries_computer_full - before, 1);
+    r.usb_room(16);
+    drain(&mut s, &mut r);
+    assert_eq!(r.usb()[2..], [[0x07, 6, 7, 0xF7], [0x09, 0x90, 0x3C, 0x40]]);
 }
