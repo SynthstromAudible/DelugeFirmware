@@ -28,7 +28,6 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
-#include "model/edits/set_baseline.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_controls.h"
@@ -300,7 +299,7 @@ void HostEditSink::write_cable_target(const WriteRequest& request) {
 	// A polarity edit changes the clip's own cable, under Track Link too
 	if (request.polarity_only) {
 		edits::SetCablePolarity edit{*address, polarity};
-		counted_apply(edit);
+		counted_setting(edit, deluge::model::cable_run(*address));
 		return;
 	}
 	// No MIDI-follow feedback: legacy's strength page sends none, and no CC follows a cable.
@@ -413,8 +412,12 @@ bool HostEditSink::delete_automation(const project::ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return false;
 	}
-	edits::DeleteParamAutomation edit{address};
-	return counted_apply(edit);
+	edits::Context ctx{*currentSong, currentSong->project};
+	if (edits::delete_param_automation(ctx, address) != Error::NONE) {
+		refusals_++;
+		return false;
+	}
+	return true;
 }
 
 std::expected<void, deluge::ui::scenes::bind::ResetRefusal>
@@ -694,7 +697,7 @@ bool HostEditSink::write_controls(project::ControlsAddress owner, std::vector<pr
 		return false;
 	}
 	edits::SetControls edit{owner, std::move(controls)};
-	return counted_apply(edit);
+	return counted_setting(edit, setting_run(std::pair{owner, std::string{"controls"}}));
 }
 
 bool HostEditSink::stutter(const deluge::ui::controls::KnobFocus& focus, bool begin) {
@@ -764,8 +767,16 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 }
 
 bool HostEditSink::delete_knob_automation(const project::ParamAddress& address) {
-	edits::DeleteParamAutomation edit{address, ActionAddition::NOT_ALLOWED, edits::SetParamValue::Resolve::WRITE};
-	return currentSong != nullptr && counted_apply(edit);
+	if (currentSong == nullptr) {
+		return false;
+	}
+	edits::Context ctx{*currentSong, currentSong->project};
+	if (edits::delete_param_automation(ctx, address, ActionAddition::NOT_ALLOWED, edits::SetParamValue::Resolve::WRITE)
+	    != Error::NONE) {
+		refusals_++;
+		return false;
+	}
+	return true;
 }
 
 bool HostEditSink::instrument_edited(const deluge::ui::controls::KnobFocus& focus) {

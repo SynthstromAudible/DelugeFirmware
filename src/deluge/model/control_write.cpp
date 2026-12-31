@@ -31,6 +31,7 @@
 #include "model/edits/set_kit_param_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
@@ -64,6 +65,12 @@ import deluge.instruments.classic.patch;
 namespace deluge::model {
 
 namespace {
+
+/// What a cable menu's run is of: one cable of one owner's set, in one clip.
+struct CableRun {
+	project::ParamAddress address;
+	[[nodiscard]] bool operator==(const CableRun&) const = default;
+};
 
 /// @p value as the int32 lane value the existing edits take.
 int32_t narrowed(int64_t value) {
@@ -217,7 +224,7 @@ Error write_lane(::Song& song, const ControlWrite& write, const ControlContext& 
 	case ControlSource::CableMenu: {
 		edits::SetPatchCable edit{write.address, value,
 		                          write.polarity.value_or(instruments::classic::Polarity::Bipolar), while_recording};
-		return edits::apply(ctx, edit);
+		return edits::apply(ctx, edit, edits::setting_step(cable_run(write.address)));
 	}
 	case ControlSource::Menu: {
 		edits::SetParamValue edit{write.address, value, while_recording};
@@ -277,6 +284,10 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 }
 
 } // namespace
+
+uint64_t cable_run(const project::ParamAddress& address) {
+	return edits::setting_run(CableRun{address});
+}
 
 Error control_write(::Song& song, const ControlWrite& write, const ControlContext& context,
                     project::WhileRecording while_recording) {

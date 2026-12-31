@@ -10,47 +10,32 @@ import std.compat;
 
 namespace deluge::edits {
 
-/// @brief One lane's automation cleared, as an inverse-making edit: the lane keeps the value it showed where it does
-///        not reveal its clip value, and its players are told.
-class DeleteLaneAutomation final : public ReversibleEdit {
+/// @brief One lane's automation cleared: the lane keeps the value it showed where it does not reveal its clip value,
+///        and its players are told. Its step's lane record holds the clear.
+class DeleteLaneAutomation final : public Edit {
 public:
 	/// @param address The param's address.
 	/// @param resolve How apply() finds the param.
 	DeleteLaneAutomation(project::ParamAddress address, SetParamValue::Resolve resolve)
 	    : address_(address), resolve_(resolve) {}
 
-	/// @return No inverse: the step's lane record holds the lane's clear; Error::UNSPECIFIED where the song holds no
-	///         such param.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record, as pairs of what they were and are.
-	[[nodiscard]] bool versioned() const noexcept override { return true; }
-	/// @return Its own bytes.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-
-private:
-	project::ParamAddress address_;
-	SetParamValue::Resolve resolve_;
-};
-
-/// @brief [interaction] Clear a param's automation in an AUTOMATION_DELETE step of its own (DeleteLaneAutomation).
-class DeleteParamAutomation final : public Edit {
-public:
-	/// @brief The param at @p address, which apply() finds in the song itself as @p resolve says (an address that
-	/// names no param is refused); a knob's delete resolves as a write, the take's while the arrangement records.
-	/// @param address  The param's address.
-	/// @param addition The step-joining policy (tempo passes ALLOWED; others NOT_ALLOWED).
-	/// @param resolve  How apply() finds the param.
-	explicit DeleteParamAutomation(project::ParamAddress address, ActionAddition addition = ActionAddition::NOT_ALLOWED,
-	                               SetParamValue::Resolve resolve = SetParamValue::Resolve::READ)
-	    : address_(address), addition_(addition), resolve_(resolve) {}
-
-	/// @copydoc Edit::apply
+	/// @return Error::UNSPECIFIED where the song holds no such param.
 	Error apply(Context& ctx) override;
 
 private:
 	project::ParamAddress address_;
-	ActionAddition addition_;
 	SetParamValue::Resolve resolve_;
 };
+
+/// [interaction] Clears the param's automation at @p address, found as @p resolve says, in an AUTOMATION_DELETE step
+/// joined as @p addition allows; a cable left with nothing then goes.
+/// @param address  The param's address; one that names no param is refused.
+/// @param addition The step-joining policy (tempo passes ALLOWED; others NOT_ALLOWED).
+/// @param resolve  How the param is found: a knob's delete resolves as a write, the take's while the arrangement
+///                 records.
+/// @return Error::UNSPECIFIED where the song holds no such param.
+[[nodiscard]] Error delete_param_automation(Context& ctx, project::ParamAddress address,
+                                            ActionAddition addition = ActionAddition::NOT_ALLOWED,
+                                            SetParamValue::Resolve resolve = SetParamValue::Resolve::READ);
 
 } // namespace deluge::edits

@@ -203,8 +203,7 @@ std::optional<ParamAddress> made_cable(spec::SongFixture& synth, PatchSource sou
 /// Clears the lane at @p address by the Edit the views make.
 Error clear(Song& song, const ParamAddress& address) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::DeleteParamAutomation edit{address};
-	return deluge::edits::apply(ctx, edit);
+	return deluge::edits::delete_param_automation(ctx, address);
 }
 
 /// The address of @p midi's lane for CC @p cc in @p clip, as the input routing finds it.
@@ -318,8 +317,7 @@ describe param_by_address("a param set by its address", ${
 			expect(record->nodes().empty()).to_be_false();
 		}
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::DeleteParamAutomation clear{lpf};
-		expect(deluge::edits::apply(ctx, clear)).to_equal(Error::NONE);
+		expect(deluge::edits::delete_param_automation(ctx, lpf)).to_equal(Error::NONE);
 		expect(f.song->project.resolve_param(lpf, deluge::edits::recorder())->nodes().empty()).to_be_true();
 	});
 

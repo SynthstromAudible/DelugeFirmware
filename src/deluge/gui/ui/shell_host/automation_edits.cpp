@@ -421,8 +421,8 @@ public:
 			return lane_makeable(at);
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::DeleteParamAutomation edit{at, ActionAddition::NOT_ALLOWED, edits::SetParamValue::Resolve::EXACT};
-		(void)edits::apply(ctx, edit);
+		(void)edits::delete_param_automation(ctx, at, ActionAddition::NOT_ALLOWED,
+		                                     edits::SetParamValue::Resolve::EXACT);
 		return true;
 	}
 

@@ -3471,9 +3471,8 @@ void Song::setTempoLane(float tempoBPM) {
 
 void Song::clearTempoAutomation() {
 	deluge::edits::Context editCtx{*this, this->project};
-	deluge::edits::DeleteParamAutomation edit{tempoAddress(), ActionAddition::ALLOWED,
-	                                          deluge::edits::SetParamValue::Resolve::EXACT};
-	deluge::edits::apply(editCtx, edit);
+	(void)deluge::edits::delete_param_automation(editCtx, tempoAddress(), ActionAddition::ALLOWED,
+	                                             deluge::edits::SetParamValue::Resolve::EXACT);
 }
 
 void Song::setBPMInner(float tempoBPM) {

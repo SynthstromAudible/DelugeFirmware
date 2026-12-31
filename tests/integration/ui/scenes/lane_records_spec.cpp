@@ -1085,8 +1085,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const std::vector<project::ParamAddress> lanes = automated_synth(f);
 		const LaneSeen before = seen(*f.song, lanes[0]);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::DeleteParamAutomation edit{lanes[0]};
-		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
+		expect(deluge::edits::delete_param_automation(ctx, lanes[0])).to_equal(Error::NONE);
 		const LaneSeen after = seen(*f.song, lanes[0]);
 		expect(after.nodes.size()).to_equal(std::size_t{0});
 		expect(undo()).to_equal(true);
@@ -1118,8 +1117,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 			project::set_base(*lane, project::baseline_for(f.song->project, cable), 0);
 		}
 		const LaneSeen before = seen(*f.song, cable);
-		deluge::edits::DeleteParamAutomation edit{cable};
-		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
+		expect(deluge::edits::delete_param_automation(ctx, cable)).to_equal(Error::NONE);
 		expect(seen(*f.song, cable).clip_offset).to_equal(-1);
 		expect(undo()).to_equal(true);
 		expect(seen(*f.song, cable)).to_equal(before);
@@ -1270,8 +1268,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		deluge::edits::SetParamValue write{lanes[0], 0x20000000, deluge::project::WhileRecording::Record, 48, 12};
 		expect(deluge::edits::apply(ctx, write)).to_equal(Error::NONE);
 		const LaneSeen written = seen(*f.song, lanes[0]);
-		deluge::edits::DeleteParamAutomation remove{lanes[0]};
-		expect(deluge::edits::apply(ctx, remove)).to_equal(Error::NONE);
+		expect(deluge::edits::delete_param_automation(ctx, lanes[0])).to_equal(Error::NONE);
 		const LaneSeen removed = seen(*f.song, lanes[0]);
 		expect(undo()).to_equal(true);
 		expect(undo()).to_equal(true);

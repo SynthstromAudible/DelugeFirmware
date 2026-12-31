@@ -17,31 +17,31 @@ import std;
 
 namespace deluge::edits {
 
-std::expected<Inverse, Error> DeleteLaneAutomation::apply(Context& ctx) {
+Error DeleteLaneAutomation::apply(Context& ctx) {
 	project::ParamAddress address = address_;
 	const std::optional<bridge::LaneTarget> lane = lane_for(ctx.song, address, resolve_);
 	if (!lane) {
-		return std::unexpected(Error::UNSPECIFIED);
+		return Error::UNSPECIFIED;
 	}
 	const ParamStoresShield sets{ctx.model}; // the step holds the lane, not its set
 	if (const project::DocAutoParam* doc = lane_at(ctx.song, address)) {
 		note_lane(ctx, address, *doc);
 	}
 	(void)automation::delete_automation_changed(*lane);
-	return Inverse{}; // the lane is all it changes: the step's lane record holds it
+	return Error::NONE; // the lane is all it changes: the step's lane record holds it
 }
 
-Error DeleteParamAutomation::apply(Context& ctx) {
-	DeleteLaneAutomation edit{address_, resolve_};
-	const Error error =
-	    edits::apply(ctx, edit, StepOpening{.type = ActionType::AUTOMATION_DELETE, .addition = addition_});
+Error delete_param_automation(Context& ctx, project::ParamAddress address, ActionAddition addition,
+                              SetParamValue::Resolve resolve) {
+	DeleteLaneAutomation edit{address, resolve};
+	const Error error = edits::apply(
+	    ctx, edit, StepOpening{.type = ActionType::AUTOMATION_DELETE, .addition = addition, .from_menu = true});
 	if (error != Error::NONE) {
 		return error;
 	}
 	// A cable left with nothing goes once the step holds the clear: undo puts the cable back before the step's lane
 	// record restores its lane, and redo takes it after
-	project::ParamAddress address = address_;
-	if (const std::optional<bridge::LaneTarget> lane = lane_for(ctx.song, address, resolve_)) {
+	if (const std::optional<bridge::LaneTarget> lane = lane_for(ctx.song, address, resolve)) {
 		settleCableDepth(*lane);
 	}
 	return Error::NONE;

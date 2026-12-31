@@ -75,4 +75,8 @@ Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, con
 [[nodiscard]] std::optional<int32_t> control_value(::Song& song, const project::ParamAddress& address,
                                                    const ControlContext& context);
 
+/// @return The setting run (edits::setting_run()) a cable menu's write of @p address belongs to: a run of writes to one
+///         cable, its strength's or its polarity's, is one undo step, ended by leaving the menu.
+[[nodiscard]] uint64_t cable_run(const project::ParamAddress& address);
+
 } // namespace deluge::model

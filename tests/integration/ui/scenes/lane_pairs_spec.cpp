@@ -442,8 +442,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		automate_volume_kept(*f.song);
 		const project::NodeStateId automated = f.song->project.read_param(kVolume)->node_state();
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::DeleteParamAutomation clear{kVolume};
-		expect(clear.apply(ctx)).to_equal(Error::NONE);
+		expect(deluge::edits::delete_param_automation(ctx, kVolume)).to_equal(Error::NONE);
 		actionLogger.closeAction(ActionType::AUTOMATION_DELETE);
 		expect(undo()).to_equal(true);
 		expect(f.song->project.read_param(kVolume)->node_state()).to_equal(automated);

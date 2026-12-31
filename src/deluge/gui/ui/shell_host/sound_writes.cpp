@@ -243,7 +243,7 @@ public:
 			return false;
 		}
 		edits::SetVelocityToLevelEverywhere edit{*cable};
-		return applied(edit);
+		return applied(edit, edits::setting_step(edits::next_setting_run())); // the menu's "for everything": its step
 	}
 
 private:
