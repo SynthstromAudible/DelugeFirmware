@@ -5,7 +5,8 @@ Gate placement-selftest:
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
     instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
     bit, keeps each vtable's words and range by its symbol (two classes of one name keep their own), reports and
-    allows a vtable by its class's demangled name, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
+    allows a vtable by its class's demangled name, roots the hot walk at every vtable entry for a
+    `[hot] dispatch` method, in SRAM or SDRAM, but not in a bench image, and fails a dispatch method no vtable names, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
     its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
     the frame limit
 """
@@ -336,6 +337,85 @@ class VirtualReachTests(unittest.TestCase):
         fns = cp.parse_functions(VT_OBJDUMP)
         self.assertEqual(
             cp.vtable_edges(fns, [(0x20400000, 0x20400010, {"Edit::apply"})]), {}
+        )
+
+
+DISPATCH_OBJDUMP = """
+20090000 <Session::doTickForward(long)>:
+20090000:      \tbl\t0x0c200200 <menu_redraw> @ imm = #0x0
+
+20090040 <Arrangement::doTickForward(long)>:
+20090040:      \tbx\tlr
+
+20090080 <Session::render()>:
+20090080:      \tbx\tlr
+
+Disassembly of section .sdram_init:
+
+0c200200 <menu_redraw>:
+0c200200:      \tbx\tlr
+
+0c200240 <Recorder::doTickForward(long)>:
+0c200240:      \tbx\tlr
+"""
+
+DISPATCH_SYMS = {
+    "_ZTV7Session": (0x20300000, 8),
+    "_ZTV11Arrangement": (0x20300010, 4),
+    "_ZTV8Recorder": (0x0C400000, 4),
+}
+DISPATCH_WORDS = {
+    "_ZTV7Session": [0x20090001, 0x20090081],
+    "_ZTV11Arrangement": [0x20090041],
+    "_ZTV8Recorder": [0x0C200241],
+}
+
+
+class DispatchRootTests(unittest.TestCase):
+    """The render calls some virtuals on objects built elsewhere: every vtable entry for one of them is a hot root."""
+
+    def roots(self, patterns):
+        fns = cp.parse_functions(DISPATCH_OBJDUMP)
+        ranges = cp.vtable_ranges(DISPATCH_SYMS, DISPATCH_WORDS, fns)
+        return cp.dispatch_roots(ranges, patterns, {n: n for n in fns})
+
+    def test_every_classs_entry_for_a_named_method_is_a_root(self):
+        self.assertEqual(
+            self.roots([r"::doTickForward\("]),
+            [
+                "Arrangement::doTickForward(long)",
+                "Recorder::doTickForward(long)",
+                "Session::doTickForward(long)",
+            ],
+        )
+
+    def test_a_method_no_vtable_names_is_an_error(self):
+        with self.assertRaises(cp.ConfigError):
+            self.roots([r"::doTickForward\(", r"::considerLaunchEvent\("])
+
+    def test_a_vtable_linked_in_sdram_has_its_words_read_for_the_roots(self):
+        blobs = [_blob(0x0C400000, [0x0C200241])]
+        self.assertEqual(
+            cp.vtable_words(blobs, DISPATCH_SYMS, lo=0), {"_ZTV8Recorder": [0x0C200241]}
+        )
+        self.assertEqual(cp.vtable_words(blobs, DISPATCH_SYMS), {})
+
+    def test_the_hot_walk_from_a_dispatch_root_reaches_what_it_calls(self):
+        fns = cp.parse_functions(DISPATCH_OBJDUMP)
+        roots = self.roots([r"^Session::doTickForward\("])
+        found = cp.sdram_reached(
+            fns, cp.reach(cp.call_graph(fns), roots), 0x0C000000, 0x10000000
+        )
+        self.assertEqual(
+            [(v.function, v.chain) for v in found],
+            [("menu_redraw", ["Session::doTickForward(long)", "menu_redraw"])],
+        )
+
+    def test_a_bench_image_takes_no_dispatch_roots(self):
+        config = {"hot": {"roots": [], "dispatch": [r"::doTickForward\("]}}
+        self.assertEqual(cp.dispatch_patterns(config, bench_image=True), [])
+        self.assertEqual(
+            cp.dispatch_patterns(config, bench_image=False), [r"::doTickForward\("]
         )
 
 

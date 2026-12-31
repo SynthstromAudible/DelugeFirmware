@@ -33,6 +33,15 @@ app_roots = [
   'TaskStorage<deluge_platform_device::audio::render::__render_task_task::.*>>::poll$',
   'TaskStorage<deluge_platform_device::storage::streaming_loader::__streaming_fill_task_task::.*>>::poll$',
 ]
+# Virtuals the render calls on an object built elsewhere, which no direct branch or loaded vtable leads the walk to:
+# every vtable entry naming one is a hot root (matched by name, so an unrelated class's method of that name only adds
+# roots). The playback modes' tick: PlaybackHandler::actionSwungTick calls them through currentPlaybackMode, from the
+# audio engine's tick. Skipped in a DSP bench image (check_placement.py --bench-image), which links no playback mode.
+dispatch = [
+  '::considerLaunchEvent\(',
+  '::doTickForward\(',
+  '::resetPlayPos\(',
+]
 
 [frame]
 # The most stack one function may reserve. The program stack is 32 KB (PROGRAM_STACK_SIZE, linker/memory.x); start's
