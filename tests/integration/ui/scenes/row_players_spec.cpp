@@ -21,9 +21,11 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/row_play_hold.h"
 #include "processing/players/row_player.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
@@ -37,6 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -149,6 +152,18 @@ public:
 private:
 	uint32_t saved_;
 };
+
+/// The "row-player hold" spans timed since boot.
+uint32_t row_player_holds() {
+	static uint32_t count = 0;
+	count = 0;
+	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& site) {
+		if (std::string_view{site.name} == "row-player hold") {
+			count += site.count;
+		}
+	});
+	return count;
+}
 
 /// Whether @p row's player sounds a note, read held: the render may be rewriting it, and the observation it leaves
 /// for an unheld reader lags until its next block.
@@ -336,7 +351,8 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t faults = deluge::render_row_list_read_faults();
 		const Playing playing{f};
 		play_until(2 * static_cast<int64_t>(f.clip->loopLength()));
-		expect(std::tuple{deluge::render_row_list_read_faults() - faults, note_ons_sent(60)}).to_equal(std::tuple{0u, 2});
+		expect(std::tuple{deluge::render_row_list_read_faults() - faults, note_ons_sent(60)})
+		    .to_equal(std::tuple{0u, 2});
 	});
 
 	it("late-starts the note under the play position at an unmute, before the batch is taken", ${
@@ -370,6 +386,24 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		    .to_equal(std::tuple{0, 1, false, 0u});
 	});
 
+	it("times one row-player hold for a held stop inside an outer hold", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 96);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		ModelStackWithNoteRow* stack = f.clip->getNoteRowForYNote(60, clip_stack);
+		const uint32_t before = row_player_holds();
+		{
+			const deluge::players::RowPlayHold outer;
+			f.clip->player().stop_row(*stack, *row);
+		}
+		expect(row_player_holds() - before).to_equal(1u);
+	});
+
 	it("late-starts a note placed under the play position, its row sounding it, with CatchNotes on", ${
 		spec::SongFixture f = spec::make_midi_song();
 		NoteRow* row = row_of(f, *f.clip, 60);
@@ -382,7 +416,8 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
 		deluge::edits::runtime::note_placed(*f.song, *f.clip, *row, 38);
 		const uint32_t writes_unheld = deluge::players::rowPlayWritesUnheld() - unheld;
-		expect(std::tuple{note_ons_sent(60), sounding_held(*f.clip, *row), writes_unheld}).to_equal(std::tuple{1, true, 0u});
+		expect(std::tuple{note_ons_sent(60), sounding_held(*f.clip, *row), writes_unheld})
+		    .to_equal(std::tuple{1, true, 0u});
 	});
 
 	it("ends a kit row's note on its own drum after the row moves", ${

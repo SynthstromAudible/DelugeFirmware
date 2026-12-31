@@ -78,6 +78,7 @@
 #include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_play_hold.h"
 #include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -141,7 +142,7 @@ namespace {
 ///        its strike. The row's play state is the render's, so it is written with the render held; a claim unheld
 ///        while the render plays the clip goes nowhere (players::ClipPlayer::claim()).
 void ignore_note_ons_before(InstrumentClip& clip, const NoteRow& row, uint32_t pos) {
-	const AudioExcludedSection held;
+	const deluge::players::RowPlayHold held;
 	if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
 		player->set_ignore_note_ons_before(pos);
 	}
@@ -2231,10 +2232,7 @@ void InstrumentClip::deleteNoteRow(ModelStackWithTimelineCounter* modelStack, in
 
 	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(getNoteRowId(noteRow, noteRowIndex), noteRow);
 
-	{
-		const AudioExcludedSection section; // the render may be playing the row's player: its stop writes it
-		player_.stop_row(*modelStackWithNoteRow, *noteRow);
-	}
+	player_.stop_row(*modelStackWithNoteRow, *noteRow);
 
 	noteRow->setDrum(nullptr, (Kit*)output, modelStackWithNoteRow);
 	unbindNoteRowStructure(noteRows[noteRowIndex]);
@@ -2849,7 +2847,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
-				const AudioExcludedSection section; // the row's play state is the render's
+				const deluge::players::RowPlayHold hold; // the row's play state is the render's
 				if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row)) {
 					player->set_sounding(true);
 				}
