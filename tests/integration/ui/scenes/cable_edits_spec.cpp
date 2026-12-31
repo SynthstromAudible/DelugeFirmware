@@ -12,7 +12,6 @@
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_edit.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
@@ -54,6 +53,7 @@
 
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "support/step_records.h"
 
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
@@ -79,6 +79,7 @@ import deluge.instruments.classic.patch;
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
 using deluge::project::ParamAddress;
+using deluge::ui::scenes::spec::inverses_in;
 namespace params = deluge::modulation::params;
 
 namespace {
@@ -208,18 +209,6 @@ std::optional<int64_t> published_strength(Song& song, PatchCableSet& set, PatchS
 
 Polarity other_than(Polarity polarity) {
 	return polarity == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
-}
-
-/// @return How many of @p step's records hold an Edit's own way back rather than record pairs (as a structure delta
-///         did): none, where the step holds what it changed as versions.
-std::size_t inverses_in(const Action* step) {
-	std::size_t count = 0;
-	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
-		const deluge::edits::ReversibleEdit* inverse =
-		    c->type == Consequence::CONSEQUENCE_EDIT ? static_cast<const ConsequenceEdit*>(c)->inverse() : nullptr;
-		count += inverse == nullptr || inverse->merge_key() != deluge::edits::MergeKey::RECORD_PAIRS ? 1 : 0;
-	}
-	return count;
 }
 
 /// @p ids in order.

@@ -24,13 +24,11 @@
 #include "model/clip/clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
-#include "model/edits/lane_changes.h"
-#include "model/edits/lane_states.h"
-#include "model/edits/record_states.h"
-#include "model/edits/reversible_edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_collection.h"
@@ -49,7 +47,6 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
-#include "project/shared.h"
 #include "project/song.h"
 
 import std.compat;
@@ -71,6 +68,18 @@ std::pair<PatchSource, instruments::classic::patch::CableTarget> ends_of(const p
 	return {source, target};
 }
 
+/// @brief Note, as they stand, the depth lanes of the cables @p set lists and of the route @p address: a cable added or
+///        taken out makes, moves or drops them, so the step's lane pairs hold each as the manager's pair does.
+void note_cable_lanes(::Song& song, const project::ParamAddress& set, const project::ParamAddress& address) {
+	for (const instruments::classic::patch::CableRecord& cable :
+	     cables::records_of(cables::list_at(song, set)).records()) {
+		song.project.note_lane_as_is(
+		    {set.owner, project::ParamSpace::ENGINE, bridge::cable_depth(cable.source, cable.target), set.clip_id},
+		    deluge::edits::recorder());
+	}
+	song.project.note_lane_as_is(address, deluge::edits::recorder());
+}
+
 /// Have the set @p set, whose cable list changed, patch as its list now says, so its depth lanes resolve at once.
 void follow_cables(::Song& song, const project::ParamAddress& set) {
 	modulation::followStructureNow(song, project::OwnerKey::of(set), modulation::StructureKind::Cables);
@@ -78,71 +87,25 @@ void follow_cables(::Song& song, const project::ParamAddress& set) {
 
 } // namespace
 
-Error SetClipValue::refusal(Context& ctx) const {
-	if (ctx.record_states == nullptr) {
-		return Error::NONE;
-	}
-	const project::Shared<project::DocAutoParam>* held = ctx.record_states->find<project::ParamLaneRecords>(address_);
-	const project::Shared<project::DocAutoParam> now =
-	    held != nullptr ? *held : project::ParamLaneRecords::live(ctx.model, address_);
-	if (!now) {
-		return Error::NONE;
-	}
-	// The step's newer records leave the lane at nodes other than these: an older lane pair is judged by their id
-	if (ctx.lane_states != nullptr && held == nullptr) {
-		if (const LaneStates::Held* nodes = ctx.lane_states->find(address_);
-		    nodes != nullptr && nodes->id != std::optional{now->node_state()}) {
-			return Error::NONE;
-		}
-	}
-	project::DocAutoParam left = *now;
-	if (is_offset_) {
-		left.clip_offset = amount_;
-	}
-	else {
-		project::set_clip_value(left, project::baseline_for(ctx.model, address_), amount_);
-	}
-	ctx.record_states->set<project::ParamLaneRecords>(address_,
-	                                                  project::Shared<project::DocAutoParam>::make(std::move(left)));
-	return Error::NONE;
-}
-
-std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
+Error SetClipValue::apply(Context& ctx) {
 	::Song& song = ctx.song;
 	project::Song& model = ctx.model;
 	const project::ParamAddress set{.owner = address_.owner, .clip_id = address_.clip_id};
 	const bool route = is_route(address_);
 
-	// A route: what the set holds of it before, made where it lacks it
-	bool present_before = true;
-	std::optional<uint8_t> polarity_before;
+	// A route the set lacks is made. Its manager's pair holds the cable list (past the shield a plain Edit's owner step
+	// keeps the managers under), so the step's undo takes the route out again
 	if (route) {
 		const auto [source, target] = ends_of(address_);
-		const auto cables = cables::list_at(song, set);
-		const std::optional<std::size_t> index = cables::index_in(cables, source, target);
-		present_before = index.has_value();
-		if (present_before) {
-			polarity_before = cables[*index].polarity;
-			// An undo puts back the polarity the route had: a run through zero made it again at its source's default
-			if (is_offset_ && polarity_ && *polarity_ != *polarity_before) {
-				if (!cables::set_polarity(song, set, *index,
-				                          static_cast<instruments::classic::patch::CablePolarity>(*polarity_))) {
-					return std::unexpected(Error::UNSPECIFIED);
-				}
-				follow_cables(song, set);
-			}
-		}
-		else if (removes_route_) {
-			// Gone already: its undo has nothing to put back
-			return make_inverse<SetClipValue>(Undo{}, address_, amount_, polarity_, true);
-		}
-		else {
+		if (!cables::index_in(cables::list_at(song, set), source, target)) {
+			const PastShields<project::ClipParamRecords, project::BackedParamRecords> noted;
+			note_cable_lanes(song, set, address_);
 			const uint8_t polarity = polarity_.value_or(std::to_underlying(PatchCable::getDefaultPolarity(source)));
 			if (!cables::add(song, set,
 			                 {.source = source,
 			                  .target = target,
 			                  .polarity = static_cast<instruments::classic::patch::CablePolarity>(polarity)})) {
-				return std::unexpected(Error::TooManyPatchCables);
+				return Error::TooManyPatchCables;
 			}
 			follow_cables(song, set);
 		}
@@ -156,19 +119,14 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 	}
 	project::DocAutoParam* doc = model.resolve_param(address_, deluge::edits::recorder());
 	if (!lane || doc == nullptr) {
-		return std::unexpected(Error::UNSPECIFIED);
+		return Error::UNSPECIFIED;
 	}
 	const int32_t baseline = project::baseline_for(model, address_);
 	const project::ParamRange range = route ? project::kCableDepthRange : project::kFullRange;
 	const int64_t old_offset = doc->clip_offset;
 	const int32_t before = players::shownValue(*lane);
 	const bool automated = !doc->nodes().empty();
-	if (is_offset_) {
-		doc->clip_offset = amount_;
-	}
-	else {
-		project::set_clip_value(*doc, baseline, amount_);
-	}
+	project::set_clip_value(*doc, baseline, value_);
 	modulation::markLanesChanged(*lane->collection);
 	// The curve moved by what the clip value did: what plays (a ramp, or a pad's value latched) moves with it, its
 	// offset over the clip value kept (#5425's clipValueChangedLocally). Played at a rail of the range while the song
@@ -195,39 +153,22 @@ std::expected<Inverse, Error> SetClipValue::apply(Context& ctx) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}
 
-	// A route holding nothing — no strength, no automation, no baseline under it — goes, on the clip its output plays
+	// A route holding nothing — no strength, no automation, no baseline under it — goes, on the clip its output plays;
+	// its manager's pair keeps its polarity for the undo
 	if (route) {
 		const bool holds_nothing = doc->clip_offset == 0 && baseline == 0 && doc->nodes().empty();
 		const bool clip_active = lane->timeline == nullptr || static_cast<Clip*>(lane->timeline)->isActiveOnOutput();
-		if (removes_route_ || (holds_nothing && clip_active)) {
+		if (holds_nothing && clip_active) {
 			const auto [source, target] = ends_of(address_);
 			if (const std::optional<std::size_t> index = cables::index_in(cables::list_at(song, set), source, target)) {
+				const PastShields<project::ClipParamRecords, project::BackedParamRecords> noted;
+				note_cable_lanes(song, set, address_);
 				(void)cables::remove(song, set, *index);
 				follow_cables(song, set);
 			}
 		}
 	}
-
-	// The undo: the offset back; a route this made taken out again, one this took out made again at its polarity
-	if (route && !present_before) {
-		return make_inverse<SetClipValue>(Undo{}, address_, old_offset, std::nullopt, true);
-	}
-	return make_inverse<SetClipValue>(Undo{}, address_, old_offset, polarity_before, false);
-}
-
-uint64_t SetClipValue::merge_scope() const noexcept {
-	return lane_scope(address_);
-}
-
-void SetClipValue::keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
-                               const project::DocBaselines& after) {
-	if (!is_offset_ || set != project::OwnerKey::of(address_)) {
-		return;
-	}
-	// The set kept its values while the baseline moved: the offset that gives back the value it held moves against it
-	const int64_t moved = int64_t{project::baseline_in(after, address_.space, address_.id)}
-	                      - project::baseline_in(before, address_.space, address_.id);
-	amount_ = project::add_saturating(amount_, -moved);
+	return Error::NONE;
 }
 
 } // namespace deluge::edits
