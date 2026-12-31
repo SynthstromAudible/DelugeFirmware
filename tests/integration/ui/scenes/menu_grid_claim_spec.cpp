@@ -7,12 +7,12 @@
 /// scene which never overrides the virtual (the context menu, stood in for every scene that does not override it)
 /// answers the safe default, `All`.
 ///
-/// What it deliberately cannot see: the forwarding path (`ShellHostUI::claimsGridPad` in `gui/ui/shell_host_ui.cpp`,
-/// which reads `grid_pad_claim()`) and any grid-pad test through a `Shell`. This file only opens a real `MenuScene` on
-/// a real root (`MenuScene::open` writes `ctx_` and resets `st_` without needing a `Shell` at all, in
-/// `ui/scenes/menu/menu_scene.cpp`) and reads the new virtual straight off it.
+/// What it deliberately cannot see: the routing of an arriving pad (`Shell::take_arriving_pad` and `Shell::claims_pad`
+/// in `ui/shell/shell.cpp`, which read `grid_pad_claim()`) and any grid-pad test through a `Shell`. This file only
+/// opens a real `MenuScene` on a real root (`MenuScene::open` writes `ctx_` and resets `st_` without needing a `Shell`
+/// at all, in `ui/scenes/menu/menu_scene.cpp`) and reads the new virtual straight off it.
 
-#include "gui/ui/menu_view_of.h"
+#include "ports/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/note.h"
@@ -49,7 +49,7 @@ MenuContext sound_context(spec::SongFixture& fx) {
 
 // clang-format off
 describe menu_grid_claim("MenuScene::grid_pad_claim -- SoundEditor::padAction's gate at "
-                         "`gui/ui/sound_editor.cpp`, declared", $ {
+                         "`origin/main:src/deluge/gui/ui/sound_editor.cpp`, declared", $ {
 	it("answers ShortcutsOnly on a sound root", _ {
 		// `padAction`'s three predicates are all false on a sound root, so the
 		// `potentialShortcutPadAction` runs and claims -- the shortcut-only half of the port.

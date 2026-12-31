@@ -13,9 +13,9 @@
 #
 # Boot lands in `InstrumentClipView`, not the session view -- `boot.state` shows `led Clip on`
 # and `led Synth on`, and a `SoundEditor::setup` breakpoint on the SELECT press below stops with
-# `InstrumentClipMinder::buttonAction` one frame up (`model/clip/instrument_clip_minder.cpp`: its select-encoder arm
-# gates on `currentUIMode == UI_MODE_NONE` and calls `openMenu`). That is **site 6** of the
-# fourteen in `gui/ui/menu_entry.cpp`'s table, the site whose root is `soundEditorRootMenu` /
+# `InstrumentClipMinder::buttonAction` one frame up (`origin/main:src/deluge/model/clip/instrument_clip_minder.cpp`: its select-encoder arm
+# gates on `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) and calls `openMenu`). That is **site 6** of the
+# fourteen in `ports/menu_entry.cpp`'s table, the site whose root is `soundEditorRootMenu` /
 # `MenuContext::Root::Sound`.
 #
 # **Why a clip-carrying site.** `main`'s `SoundEditor::setup` assigns `newSound` only inside its
@@ -43,15 +43,14 @@
 900    snapshot menu-scrolled
 
 # One edit gesture, and the popup it raises. `GoldUpper` is encoder index 4 = mod1 = the UPPER gold
-# knob (`tests/harness/level3/host_script_tables.c`'s `k_encoder_roles`). `ShellHostUI::modEncoderAction`
-# routes the lowered turn to `services::ModKnobs` (`Shell::route_lowered_turn`), as `main`'s
-# `SoundEditor::modEncoderAction` hands it to `View::modEncoderAction`.
+# knob (`tests/harness/level3/host_script_tables.c`'s `k_encoder_roles`). The shell routes the turn to
+# `services::ModKnobs`, as `main`'s `SoundEditor::modEncoderAction` hands it to `View::modEncoderAction`.
 1000   encoder GoldUpper +2
 1200   snapshot gold-turn
 
 # Back out. A SHORT Back, which is the exit a user actually performs: the long press goes through
-# `TimerName::BACK_MENU_EXIT` -> `exitUI()` (`Buttons::buttonAction` in `hid/buttons.cpp`,
-# `UITimerManager::routine` in `gui/ui_timer_manager.cpp`), and the short one does not. A menu that mishandles it is
+# `TimerName::BACK_MENU_EXIT` -> `exitUI()` (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`,
+# `UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`), and the short one does not. A menu that mishandles it is
 # left wedged here with an empty shell stack and every later press swallowed.
 1300   button Back down
 1320   button Back up
@@ -61,8 +60,8 @@
 # **One MenuAction verb, performed end to end, from a real press.**
 #
 # Everything above is the *shape* of a menu visit. Everything below drives
-# `MenuAction::SetClipLengthToSampleLength` through `gui::ui::dispatchShellActions`'s arm
-# (`gui/ui/shell_action_dispatch.cpp`) and photographs the popup it raises, the popup `main`'s
+# `MenuAction::SetClipLengthToSampleLength` through `MenuScene::perform`
+# (`ui/scenes/menu/menu_scene.cpp`) and photographs the popup it raises, the popup `main`'s
 # `audio_clip::SetClipLengthEqualToSampleLength::selectButtonPress` raises for the same verb.
 #
 # **Why this verb.** Of `MenuAction`'s five verbs, three sit in roots only the null-clip sites open
@@ -80,9 +79,9 @@
 # **The timings below are not padding, and three of them are load-bearing.**
 #
 #   * **1700 -> 2900 before the first pad.** `SessionView::padAction`'s clip arm is gated on
-#     `currentUIMode == UI_MODE_NONE` (`SessionView::padAction`), and the clip-view -> song-view
-#     transition holds `UI_MODE_ANIMATION_FADE` (44, `gui/ui/ui.h`) for about a second. A pad
-#     pressed inside that window is swallowed silently -- measured: `currentUIMode == 44` at a
+#     `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) (`SessionView::padAction`), and the clip-view -> song-view
+#     transition holds `UI_MODE_ANIMATION_FADE` (44, `origin/main:src/deluge/gui/ui/ui.h`) for about a second. A pad
+#     pressed inside that window is swallowed silently -- measured: `currentUIMode == 44` (`origin/main:src/deluge/gui/ui/ui.h`) at a
 #     `padAction` breakpoint 400 ms after the SESSION press.
 #   * **pad 0 7, not pad 0 0.** `songViewYScroll` is -7 on a fresh song, so `getClipOnScreen(yDisplay)` is
 #     `sessionClips[yDisplay - 7]`: row 7 is the song's one clip and row 0 is nothing. Pressing row 0 falls into the
@@ -115,7 +114,7 @@
 4020   button Clip up
 4800   snapshot audio-clip-view
 
-# Site 5 of the fourteen (`gui/ui/menu_entry.cpp`): SELECT from the audio clip view ->
+# Site 5 of the fourteen (`ports/menu_entry.cpp`): SELECT from the audio clip view ->
 # `soundEditorRootMenuAudioClip` / `MenuContext::Root::AudioClip`. No snapshot above covers this
 # root -- every one is `Root::Sound`.
 5000   button SelectEnc down
@@ -129,7 +128,7 @@
 
 # Three detents onto SET CLIP LENGTH EQUAL TO SAMPLE LENGTH (RENAME is first, then #5425's RESET PARAM VALUES and TRACK
 # LINK), then the press that performs the verb: `MenuScene`'s `ActionItem` files `MenuAction::SetClipLengthToSampleLength`
-# (`ui/scenes/menu/nodes/actions.h`) and `dispatchShellActions` makes the audio clip scene's edit, the one `main`'s
+# (`ui/scenes/menu/nodes/actions.h`) and `MenuScene::perform` makes the audio clip scene's edit, the one `main`'s
 # `selectButtonPress` makes through `audioClipView.setClipLengthEqualToSampleLength()`.
 6000   encoder Select +3
 6100   snapshot set-clip-length
@@ -153,7 +152,7 @@
 # confines the MenuAction verb above to one arm of five.
 #
 # **The gesture is legacy's own**: hold an audition pad on a synth clip and press LOAD.
-# `InstrumentClipView::buttonAction`'s arm is `currentUIMode == UI_MODE_AUDITIONING && (b == LOAD ||
+# `InstrumentClipView::buttonAction`'s arm is `currentUIMode == UI_MODE_AUDITIONING && (b == LOAD || (`origin/main:src/deluge/gui/ui/ui.h`)
 # b == KIT)`, whose synth half is the one that opens the file selector. The audition pads are sidebar column
 # `kDisplayWidth + 1` = 17 (`InstrumentClipView::auditionPadAction`).
 #
@@ -215,7 +214,7 @@
 
 # **The claim.** A select press on the file is `BrowserScene`'s deferred choice (`main`'s
 # `SampleBrowser::enterKeyPress` file arm in `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) going through
-# `ShellBrowserHost` -> `claimSampleFile` (`gui/ui/browser_host.cpp`), whose completion
+# `ShellBrowserHost` -> `claimSampleFile` (`ports/browser_host.cpp`), whose completion
 # (`deliverSampleClaimDone`) re-roots the menu onto the source page on success.
 #
 # **The landing page is not photographed here.** The menu lands on the page and column `main` lands on. The file column
@@ -259,7 +258,7 @@
 17800  snapshot pad-audition-forwarded
 
 # Released before the next press ON PURPOSE. The audition press latches `UI_MODE_AUDITIONING`, and
-# the tail of `SoundEditor::padAction` is gated on `currentUIMode == UI_MODE_NONE` -- so with the pad still held, the
+# the tail of `SoundEditor::padAction` is gated on `currentUIMode == UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`) -- so with the pad still held, the
 # main-grid press below would not close the menu, and this script would be pinning the wrong
 # reason for the right picture.
 18000  pad 17 4 up
@@ -272,7 +271,7 @@
 19000  snapshot pad-menu-closed
 
 # ---------------------------------------------------------------------------------------------
-# **Sites 12 and 13 of `gui/ui/menu_entry.cpp`'s table, the note editor
+# **Sites 12 and 13 of `ports/menu_entry.cpp`'s table, the note editor
 # and the note-row editor.** The menu reaches each one here.
 #
 # Root here is `InstrumentClipView` with no menu open, and the clip has no notes: `pad-menu-closed`

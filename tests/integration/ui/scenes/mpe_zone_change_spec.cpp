@@ -19,7 +19,6 @@
 // zone change releases exactly the notes held on the channels whose owner changed, leaving or joining (fix 2).
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/midi_devices.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
@@ -31,6 +30,7 @@
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/midi_devices.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
@@ -267,7 +267,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		Rig::note_on(mpe, 3, 60);
 		expect(live.held(3, 60)).to_be_true();
 		expect(holds(*rig.zoned, 60)).to_be_true();
-		deluge::ui::scenes::bind::MidiDevices& devices = deluge::gui::shell_host::midi_devices();
+		deluge::ui::scenes::bind::MidiDevices& devices = deluge::ports::midi_devices();
 		const deluge::midi::DeviceId id = deluge::midi::id_of(mpe);
 		const auto was = devices.settings(id);
 		expect(was.has_value()).to_be_true();

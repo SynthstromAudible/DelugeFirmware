@@ -213,7 +213,9 @@ describe midi_learn_fakes("scenes::services::MidiLearn -- learns through its ins
 	it("restarts the fast blink lit at LEARN's press, once, as blinkLed restarts its phase where it is called", _ {
 		Rig rig;
 		(void)rig.button(ButtonId::Learn, true);
-		// `View::startMIDILearn`'s `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)`: `ledBlinkState[1] = true`.
+		// `View::startMIDILearn`'s
+		// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.h`):
+		// `ledBlinkState[1] = true`.
 		deluge::ui::widgets::core::LedFrame first;
 		rig.ml.leds(first);
 		expect(first.restart_requested(deluge::ui::widgets::core::BlinkRate::Fast)).to_equal(std::optional{true});

@@ -19,7 +19,7 @@
 
 // For the panel band `drawBlock` clips to, which lives on `Rainfall` because that is where it
 // lived before the move. Legacy has exactly one `drawBlock`, shared by both animations
-// (`hid/display/screensaver.cpp`), so both draw calls share one clip here too.
+// (`origin/main:src/deluge/hid/display/screensaver.cpp`), so both draw calls share one clip here too.
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/rainfall.h"
@@ -77,7 +77,7 @@ Starfield::Projected Starfield::project(size_t i) const {
 }
 
 void draw_starfield(OledFrame& f, const Starfield& field) {
-	// `Screensaver::renderStarfield`, `hid/display/screensaver.cpp`. Same band and same
+	// `Screensaver::renderStarfield`, `origin/main:src/deluge/hid/display/screensaver.cpp`. Same band and same
 	// block helper as `draw_rainfall`; see its `band_of` for why the band is the animation's own
 	// and not the frame's panel.
 	const gfx::oled::Rect band{-f.origin.x, -f.origin.y + Rainfall::kTopmost, Rainfall::kWidth,

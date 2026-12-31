@@ -37,7 +37,8 @@ uint8_t popup_type_of(uint8_t raw) {
 inline constexpr uint32_t kPopupTimeoutMs = 800;
 
 /// @name Legacy's console, in its own units
-/// `hid/display/oled.cpp`: an item's life before it starts to go ("1 and a bit seconds"), one animation step
+/// `origin/main:src/deluge/hid/display/oled.cpp`: an item's life before it starts to go ("1 and a bit seconds"), one
+/// animation step
 /// (`CONSOLE_ANIMATION_FRAME_TIME_SAMPLES`), the strip's inset from the panel's sides, and `consoleText`'s text.
 /// @{
 inline constexpr uint32_t kConsoleLifeSamples = 52000;
@@ -67,14 +68,6 @@ constexpr uint32_t samples_at(uint32_t ms) {
 inline constexpr int16_t kErrorNone = 0;
 inline constexpr int16_t kErrorAbortedByUser = 19;
 /// @}
-
-using LegacyPopupCancel = void (*)();
-
-/// The hook `set_legacy_popup_cancel` installs.
-LegacyPopupCancel& legacy_popup_cancel() {
-	static LegacyPopupCancel cancel = nullptr;
-	return cancel;
-}
 
 } // namespace
 
@@ -390,6 +383,10 @@ void WorkingScene::render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& f
 	ui::widgets::oled::working(frame, frame.bounds(), word_, blink_);
 }
 
+void Notices::cancel_popup() {
+	take_slot_for(SceneKind::Null);
+}
+
 void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 	base::notify::Notice n;
 	while (queue.pop(n)) {
@@ -407,9 +404,9 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			if (n.error_code == kErrorNone || n.error_code == kErrorAbortedByUser) {
 				break;
 			}
-			// Otherwise `displayPopup` runs with its default `type = PopupType::GENERAL` (`Display::displayPopup`'s
-			// default in `hid/display/display.h`) -- always General, never `n.popup_type` -- and the ordinary
-			// (non-persistent) timeout: `Display::displayError` never reads severity.
+			// Otherwise `displayPopup` runs with its default `type = PopupType::General` (`Display::displayPopup`'s
+			// default in `origin/main:src/deluge/hid/display/display.h`) -- always General, never `n.popup_type` -- and
+			// the ordinary (non-persistent) timeout: `Display::displayError` never reads severity.
 			show_popup_with_timeout(profile_.error_text_or_digits(n.error_code, scratch), kPopupTypeGeneral, now_ms,
 			                        timeout_for(kPopupTypeGeneral), base::notify::Notice::Kind::Error, 0);
 			break;
@@ -417,8 +414,8 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			const std::string_view text =
 			    n.string_id ? profile_.text_or_digits(n.string_id, scratch) : std::string_view{n.text};
 			const uint8_t type = popup_type_of(n.popup_type);
-			// A persistent popup never sets the DISPLAY timer (`OLED::popupText`, `oled.cpp`); every other keeps the
-			// ordinary timeout_for() duration.
+			// A persistent popup never sets the DISPLAY timer (`OLED::popupText`,
+			// `origin/main:src/deluge/hid/display/oled.cpp`); every other keeps the ordinary timeout_for() duration.
 			const uint32_t timeout_ms = n.persistent ? 0 : timeout_for(type);
 			show_popup_with_timeout(text, type, now_ms, timeout_ms, base::notify::Notice::Kind::Text, n.token);
 			break;
@@ -427,7 +424,7 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			const std::string_view text =
 			    n.string_id ? profile_.text_or_digits(n.string_id, scratch) : std::string_view{n.text};
 			console_.append(text, now_ms, n.popup_type);
-			// Legacy has no scene stack at all: `OLED::sendMainImage` (`oled.cpp`)
+			// Legacy has no scene stack at all: `OLED::sendMainImage` (`origin/main:src/deluge/hid/display/oled.cpp`)
 			// unconditionally composites the console strip into every frame, so a console line is
 			// always potentially visible the instant it is appended. The port's equivalent is
 			// making this scene's OWN presence self-managing, exactly as the `Popup`/`Working`
@@ -474,7 +471,8 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// every existing raise.
 			working_.clear();
 			// `OLED::removeWorkingAnimation` also takes down a `NOTIFICATION` popup
-			// (`oled.cpp`), so the banner goes with it -- a no-op when none is stacked.
+			// (`origin/main:src/deluge/hid/display/oled.cpp`), so the banner goes with it -- a no-op when none is
+			// stacked.
 			stack_.remove(SceneKind::Notification);
 			break;
 		case base::notify::Notice::Kind::CancelPopup:
@@ -483,35 +481,34 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// took input) and must not be taken down just because the popup itself is being
 			// cancelled. `remove(kind)` excises only the popup and closes the gap; a no-op when
 			// no popup is stacked at all.
-			// Legacy's `cancelPopup()` is `removePopup()` (`oled.h`), which clears the one popup
-			// slot whatever its type (`oled.cpp`) -- so it takes the banner and the knob popup down too.
-			take_slot_for(SceneKind::Null);
-			if (const LegacyPopupCancel cancel = legacy_popup_cancel(); cancel != nullptr) {
-				cancel();
-			}
+			// Legacy's `cancelPopup()` is `removePopup()` (`origin/main:src/deluge/hid/display/oled.h`), which clears
+			// the one popup slot whatever its type (`origin/main:src/deluge/hid/display/oled.cpp`) -- so it takes the
+			// banner and the knob popup down too.
+			cancel_popup();
 			break;
 		case base::notify::Notice::Kind::Notification: {
 			// Legacy's `display->displayNotification(title, value)` (`HorizontalMenu::displayNotification` in
 			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
 			notification_.show(n.notification_title(), n.notification_value(), now_ms);
-			// One popup slot: `OLED::displayNotification`'s `setupPopup(PopupType::NOTIFICATION, ...)` overwrites
+			// One popup slot: `OLED::displayNotification`'s `setupPopup(PopupType::Notification, ...)` overwrites
 			// whatever popup held it, so a live `PopupScene` or knob popup goes.
 			take_slot_for(SceneKind::Notification);
 			// Pushed -- and, when a banner is already up, removed first and pushed again, where the
 			// popup case re-targets its entry in place. Legacy's replacement is a redraw as well as a
-			// rewrite (`displayNotification` ends in `markChanged()`, `oled.cpp`), and a stack
-			// change is what makes the shell repaint on a tick with no input
+			// rewrite (`displayNotification` ends in `markChanged()`, `origin/main:src/deluge/hid/display/oled.cpp`),
+			// and a stack change is what makes the shell repaint on a tick with no input
 			// (`Shell::tick`'s `changed_since_last_query`); an in-place rewrite would leave the old
 			// title on the panel until something else asked for a frame. It also lands the banner on
-			// top, where legacy composites its popup: after the console, last (`OLED::sendMainImage` in `oled.cpp`).
-			// `remove` is a no-op, and flags nothing, when no banner is stacked.
+			// top, where legacy composites its popup: after the console, last (`OLED::sendMainImage` in
+			// `origin/main:src/deluge/hid/display/oled.cpp`). `remove` is a no-op, and flags nothing, when no banner is
+			// stacked.
 			stack_.remove(SceneKind::Notification);
 			stack_.push(SceneId{SceneKind::Notification});
 			break;
 		}
 		case base::notify::Notice::Kind::CancelNotification: {
 			// Legacy's guarded cancel,
-			// `if (display->hasPopupOfType(PopupType::NOTIFICATION)) { display->cancelPopup(); }`
+			// `if (display->hasPopupOfType(PopupType::Notification)) { display->cancelPopup(); }`
 			// (`HorizontalMenu::switchHorizontalMenu` and `::endSession` in
 			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`). Removing the banner is the same guard: it
 			// can only ever take down a notification, never a `PopupScene` or a console line.
@@ -568,14 +565,14 @@ void Notices::show_popup_with_timeout(std::string_view text, uint8_t popup_type,
 	last_notice_kind_ = kind;
 	shown_token_ = token;
 	// One popup slot: `popupText` -> `setupPopup` overwrites a `NOTIFICATION` popup like any other
-	// (`oled.cpp`), so a live banner or knob popup goes.
+	// (`origin/main:src/deluge/hid/display/oled.cpp`), so a live banner or knob popup goes.
 	take_slot_for(SceneKind::Popup);
 	// `PopupScene::show` fully overwrites text/type/timeout on every call, whatever the previous
 	// call's persistence was -- exactly as legacy's OLED::popupText unconditionally sets or unsets
-	// TimerName::DISPLAY for *this* call (`oled.cpp`), never consulting the popup's prior
-	// state. A later non-persistent notice replacing a still-persistent one therefore ends the
-	// persistence the same way legacy does: not by any special "cancel persistence" step, but
-	// because the replacement simply never re-arms it.
+	// TimerName::DISPLAY for *this* call (`origin/main:src/deluge/hid/display/oled.cpp`), never consulting the popup's
+	// prior state. A later non-persistent notice replacing a still-persistent one therefore ends the persistence the
+	// same way legacy does: not by any special "cancel persistence" step, but because the replacement simply never
+	// re-arms it.
 	popup_.show(text, popup_type, now_ms, timeout_ms);
 	// Re-targets the existing popup entry wherever it sits, rather than testing only `top()`: a
 	// scene may have been legitimately `Push`ed above a live popup (it is `input_transparent()`, so
@@ -628,9 +625,11 @@ void Notices::tick(uint32_t now_ms, uint32_t dt_ms) {
 		stack_.remove(SceneKind::Console);
 	}
 	// The banner's 2000 ms `DISPLAY` timer: `OLED::timerRoutine`'s `removePopup()` on expiry
-	// (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`), which runs only when no working animation is running
-	// (`oled.cpp`) -- while one is, the banner stays until `removeWorkingAnimation` takes it
-	// down (`OLED::removeWorkingAnimation`), `drain()`'s `ClearWorking` case. A no-op when no banner is stacked.
+	// (`UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`), which runs only when no working
+	// animation is running
+	// (`origin/main:src/deluge/hid/display/oled.cpp`) -- while one is, the banner stays until `removeWorkingAnimation`
+	// takes it down (`OLED::removeWorkingAnimation`), `drain()`'s `ClearWorking` case. A no-op when no banner is
+	// stacked.
 	if (!working_.armed() && notification_.expired(now_ms)) {
 		stack_.remove(SceneKind::Notification);
 	}
@@ -676,10 +675,6 @@ std::optional<Notices::ShownPopup> Notices::shown_popup(uint32_t now_ms) const {
 uint32_t Notices::timeout_for(uint8_t popup_type) const {
 	(void)popup_type; // Flat across every PopupType -- see this method's doc for the citation.
 	return kPopupTimeoutMs;
-}
-
-void set_legacy_popup_cancel(void (*cancel)()) {
-	legacy_popup_cancel() = cancel;
 }
 
 } // namespace deluge::ui::shell

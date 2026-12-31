@@ -21,13 +21,13 @@
 ///
 /// Gate idle-job-rates:
 ///     an idle app runs each job only as often as it has work: booted on an empty card, settled for 2 s, then over 10 s
-///     of the app clock every job's runs are printed as a rate (IR-JOB). The jobs with no gap -- encoders, reclaim,
-///     buttons and pads, every storage machine, settings io, the startup fail-safe, stem export, SysEx, and the
-///     playback slow routine -- must not run at all, since nothing wakes or requests them; a job turned back into a
-///     poll fails here. The ui routine must run between 30 and 400 times a second (the graphics routine's 15 ms timer
-///     plus its re-checks while the sample clock reaches a deadline). The gapped jobs are printed, not bounded: each
-///     runs once per gap (playback and midi 1.5 ms, audio slow 6 ms, pending UI 20 ms, audio recorder slow 100 ms,
-///     audio file slow 200 ms).
+///     of the app clock every job's runs are printed as a rate (IR-JOB). The jobs with no gap -- the ui pass (the
+///     board's input and the encoders), reclaim, every storage machine, settings io, the startup fail-safe, stem
+///     export, SysEx, and the playback slow routine -- must not run at all, since nothing wakes or requests them; a job
+///     turned back into a poll fails here. The ui tick must run between 30 and 400 times a second (the graphics
+///     routine's 15 ms frame plus the shell's own wakes and the drivers' timers). The gapped jobs are printed, not
+///     bounded: each gapped job runs once per gap (playback and midi 1.5 ms, audio slow 6 ms, pending UI 20 ms, audio
+///     recorder slow 100 ms, input signals 100 ms, audio file slow 200 ms).
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -60,9 +60,8 @@ constexpr Micros kSettleUs = 2'000'000;
 constexpr Micros kWindowUs = 10'000'000;
 /// The jobs with no gap that only a wake or a request runs. On an idle app nothing asks for any of them.
 constexpr std::array kWakeDriven = {
-    "interpret encoders",
+    "ui",
     "reclaim retired",
-    "buttons and pads",
     "song load",
     "document save",
     "sample claim",
@@ -75,11 +74,9 @@ constexpr std::array kWakeDriven = {
     "Handle pending SysEx traffic.",
     "playback slow routine",
 };
-/// The job whose rate is bounded rather than zero.
-constexpr const char* kUiJob = "ui routine";
-/// The ui routine's bounds, in runs per second: the graphics routine's 15 ms timer alone is about 67 a second, and a
-/// deadline can take a few runs, since the sample clock moves a block (2.9 ms) at a time (ui-timer-deadline's UT-RATE
-/// bounds).
+/// The job whose rate is bounded rather than zero: the ui tick.
+constexpr const char* kUiJob = "ui tick";
+/// The ui tick's bounds, in runs per second: the graphics routine's 15 ms frame alone is about 67 a second.
 constexpr double kUiMinPerSecond = 30.0;
 constexpr double kUiMaxPerSecond = 400.0;
 
@@ -133,7 +130,7 @@ void report(Micros elapsedUs) {
 	}
 	if (!isRegistered(kUiJob)) {
 		printf("IR-MISSING job=%s\n", kUiJob);
-		g_report.fail("the ui routine is not registered");
+		g_report.fail("the ui tick is not registered");
 	}
 	for (JobId id = 0; id < appLoop.size(); ++id) {
 		const auto s = appLoop.stats(id);
@@ -144,7 +141,7 @@ void report(Micros elapsedUs) {
 			g_report.fail("job=%s: a wake-driven job ran on an idle app: something polls it", s.name);
 		}
 		if (std::strcmp(s.name, kUiJob) == 0 && (perSecond < kUiMinPerSecond || perSecond > kUiMaxPerSecond)) {
-			g_report.fail("the ui routine ran outside its timers' rate");
+			g_report.fail("the ui tick ran outside its frame's rate");
 		}
 	}
 }

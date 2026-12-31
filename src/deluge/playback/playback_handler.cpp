@@ -21,10 +21,9 @@
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
+#include "base/notify/popup_type.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
-#include "hid/display/display.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
@@ -44,7 +43,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
@@ -76,6 +74,7 @@
 #include "playback/take_handler.h"
 #include "playback/trigger_clock_input.h"
 #include "plugin/types/sync.h"
+#include "ports/arranger_root.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -2241,7 +2240,8 @@ void PlaybackHandler::commandDisplaySwingInterval() {
 	}
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
-	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
+	swing_popup_ = deluge::base::notify::notice_popup(
+	    text.c_str(), std::to_underlying(deluge::base::notify::PopupType::Swing), false);
 }
 
 void PlaybackHandler::commandClearTempoAutomation() {
@@ -2261,7 +2261,8 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 	}
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(clock_.swing_interval), text, currentSong->getInputTickMagnitude());
-	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
+	swing_popup_ = deluge::base::notify::notice_popup(
+	    text.c_str(), std::to_underlying(deluge::base::notify::PopupType::Swing), false);
 }
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {

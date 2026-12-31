@@ -3,10 +3,8 @@
 // record and is not an undo step, as legacy's polarity switch is not; a full cable set refuses a new cable; and the
 // reverb recomputes after a write to the cable it copies, the sidechain's to its send.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/sound_facts.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -39,6 +37,7 @@
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "plugin/types/param.h"
+#include "ports/sound_facts.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -71,6 +70,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -316,7 +317,7 @@ describe cable_edits("a patch cable set by its address", ${
 		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, made)).to_equal(Error::NONE);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		deluge::edits::SetPatchCable turned{address, 0x03000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, turned)).to_equal(Error::NONE);
@@ -329,7 +330,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(cableValueForTest(cables_of(f), *engine_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)))
 		    .to_equal(0x01000000);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("flips an existing cable's polarity in the engine and the record, as an undo step", _ {
@@ -337,7 +338,7 @@ describe cable_edits("a patch cable set by its address", ${
 		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 		expect(apply(f, made)).to_equal(Error::NONE);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 		expect(apply(f, flip)).to_equal(Error::NONE);
@@ -349,7 +350,7 @@ describe cable_edits("a patch cable set by its address", ${
 		if (entry) {
 			expect(entry->polarity).to_equal(Polarity::Unipolar);
 		}
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("writes a flip to the record for a cable the record has not taken yet", _ {
@@ -424,7 +425,7 @@ describe cable_edits("a patch cable set by its address", ${
 	it("writes a new cable's depth before the publish, and one undo takes back the cable and the write", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet& set = cables_of(f);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const std::optional<deluge::bridge::LaneTarget> lane =
 		    deluge::edits::cableDepthLaneForEdit(*f.song, owner_of(f), kCutoff.source, kCutoff.target);
@@ -442,13 +443,13 @@ describe cable_edits("a patch cable set by its address", ${
 			expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255});
 		}
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("finds a cable added by address for a depth write in the same job, before the publish", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet& set = cables_of(f);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(deluge::edits::cables::add(*f.song, owner_of(f), kCutoff).has_value()).to_be_true();
 		const std::optional<deluge::bridge::LaneTarget> lane =
@@ -463,7 +464,7 @@ describe cable_edits("a patch cable set by its address", ${
 		}
 		expect(deluge::test::cables_follow_list(set)).to_be_true();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("shows the automation view a cable added before the publish", _ {
@@ -548,7 +549,7 @@ describe cable_edits("a patch cable set by its address", ${
 		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
 		const uint32_t depth = deluge::bridge::cable_depth(PatchSource::Envelope1, just(params::LOCAL_LPF_RESONANCE)).value;
 		std::vector<std::pair<uint32_t, Polarity>> menu;
-		for (const auto& listed_cable : deluge::gui::shell_host::sound_facts().cables(owner_of(f))) {
+		for (const auto& listed_cable : deluge::ports::sound_facts().cables(owner_of(f))) {
 			menu.emplace_back(listed_cable.depth.value, listed_cable.polarity);
 		}
 		expect(menu).to_contain(std::pair{depth, Polarity::Unipolar});
@@ -675,7 +676,7 @@ describe cable_edits("a patch cable set by its address", ${
 	it("joins a cable made while no step may open to the open step, whose undo takes back both", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		make_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST, 0x01000000);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::SetCablePolarity flip{cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST), Polarity::Unipolar};
 		expect(apply(f, flip)).to_equal(Error::NONE);
@@ -690,12 +691,12 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(recorded(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)->polarity).to_equal(Polarity::Bipolar);
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes and redoes a cable add, the list and its depth lane back exactly", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
 		expect(apply(f, add)).to_equal(Error::NONE);
@@ -712,7 +713,7 @@ describe cable_edits("a patch cable set by its address", ${
 		deluge::modulation::followPendingStructure(*f.song).finish();
 		expect(sorted(compiled(cables_of(f)))).to_equal(sorted(listed(cables_of(f))));
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes and redoes a cable removal, its depth lane back", _ {
@@ -720,7 +721,7 @@ describe cable_edits("a patch cable set by its address", ${
 		make_cable(f, kCutoff.source, params::LOCAL_LPF_FREQ, 0x01000000);
 		const std::optional<Recorded> before = recorded(f, kCutoff.source, params::LOCAL_LPF_FREQ);
 		expect(before.has_value()).to_be_true();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		const std::optional<size_t> index =
 		    deluge::edits::cables::index_in(cables_of(f).cableList(), kCutoff.source, kCutoff.target);
@@ -737,14 +738,14 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(recorded(f, kCutoff.source, params::LOCAL_LPF_FREQ).has_value()).to_be_false();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes and redoes a reroute, the depth lane under its old id again", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		make_cable(f, kCutoff.source, params::LOCAL_LPF_FREQ, 0x01000000);
 		const std::optional<Recorded> before = recorded(f, kCutoff.source, params::LOCAL_LPF_FREQ);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		const std::optional<size_t> index =
 		    deluge::edits::cables::index_in(cables_of(f).cableList(), kCutoff.source, kCutoff.target);
@@ -762,13 +763,13 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(moved ? moved->amount : 0).to_equal(before ? before->amount : -1);
 		expect(recorded(f, kCutoff.source, params::LOCAL_LPF_FREQ).has_value()).to_be_false();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes and redoes a polarity flip", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		make_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST, 0x01000000);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::SetCablePolarity flip{cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST), Polarity::Unipolar};
 		expect(apply(f, flip)).to_equal(Error::NONE);
@@ -779,13 +780,13 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(recorded(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)->polarity).to_equal(Polarity::Unipolar);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes a cable add after a value no step holds moved another cable's depth lane", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		make_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST, 0x01000000);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
 		expect(apply(f, add)).to_equal(Error::NONE);
@@ -797,12 +798,12 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(listed(cables_of(f))).not_().to_contain(depth_of(kCutoff.source, params::LOCAL_LPF_FREQ));
 		expect(model_offset(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)).to_equal(std::optional<int64_t>{12345});
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes a later step that automated a new cable's depth, then the add, and redoes both", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
 		expect(apply(f, add)).to_equal(Error::NONE);
@@ -823,13 +824,13 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(deluge::players::shownValue(cables_of(f), PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
 		    .to_equal(1 << 28);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("undoes a strength edit that made the owner's route the clip's own, and redoes it at its strength", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		set_route(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE, 0x20000000, Polarity::Unipolar);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::SetPatchCable edit{cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE), 0x30000000,
 		                                  Polarity::Bipolar, deluge::project::WhileRecording::Record};
@@ -847,13 +848,13 @@ describe cable_edits("a patch cable set by its address", ${
 		const PatchCable* own = engine_cable(f, PatchSource::Envelope1, params::LOCAL_LPF_RESONANCE);
 		expect(own != nullptr ? cableValueForTest(cables_of(f), *own) : 0).to_equal(0x30000000);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 	it("undoes a depth written to 0 that took its cable away, the cable and its depth back, redo and undo again", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip));
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(deluge::edits::cableDepthLaneForEdit(*f.song, owner_of(f), kCutoff.source, kCutoff.target).has_value())
 		    .to_be_true();
@@ -878,11 +879,11 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(deluge::players::shownValue(cables_of(f), PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
 		    .to_equal(1 << 28);
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 	it("puts a cable a recording knob makes into the pass's step, one undo taking it back and a redo bringing it", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		std::optional<std::pair<int64_t, size_t>> turned;
 		{
@@ -907,11 +908,11 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(turned.has_value()).to_be_true();
 		expect(lane_state(f, kCutoff.source, params::LOCAL_LPF_FREQ)).to_equal(turned); // the lane as the take left it
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 	it("leaves an empty history empty for a cable made while no step may open", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step may open
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
@@ -921,7 +922,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(actionLogger.firstAction[AFTER]).to_be_null();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 });
 

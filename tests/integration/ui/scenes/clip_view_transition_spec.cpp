@@ -8,23 +8,21 @@
 /// Each record ends with where the transition landed: the root it left the UI on, the UI mode, and whether the shell is
 /// still playing it.
 
+#include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_runtime.h"
+#include "ports/shell_guest_follow.h"
+#include "ports/view.h"
+#include "support/held_gestures.h"
+#include "support/root_view_is.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/clip_transition.h"
 
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
+#include "ports/automation_view.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 
 #include "support/note_edit_rig.h"
@@ -45,7 +43,7 @@ import deluge.ui.gfx.color;
 
 using deluge::ui::gfx::Color;
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 namespace ne = deluge::ui::test::note_edit;
 using deluge::ui::shell::ButtonId;
 
@@ -63,11 +61,11 @@ constexpr uint32_t kSamplesPerMs = 44;
 /// @brief A case's steps: the clip's pad (the grid's section pad first), its animation run out, then SESSION tapped.
 ///        In the session the audio clip is the instrument clip's neighbour: the row above it, the track right of it;
 ///        the arranger has the one clip arranged at its start, its track on the bottom row.
-std::vector<diff::Step> case_steps(S start, bool audio) {
-	std::vector<diff::Step> s;
+std::vector<script::Step> case_steps(S start, bool audio) {
+	std::vector<script::Step> s;
 	const auto pad = [&](uint8_t x, uint8_t y) {
-		s.push_back(diff::Step::pad(x, y, true));
-		s.push_back(diff::Step::pad(x, y, false));
+		s.push_back(script::Step::pad(x, y, true));
+		s.push_back(script::Step::pad(x, y, false));
 	};
 	if (start == S::ARRANGER || start == S::ARRANGER_AUDIO) {
 		pad(4, 0);
@@ -79,9 +77,9 @@ std::vector<diff::Step> case_steps(S start, bool audio) {
 	else {
 		pad(3, audio ? 7 : 6);
 	}
-	s.push_back(diff::Step::turn(ne::kIdle, 0).then_wait(kWatchMs + 100));
-	s.push_back(diff::Step::press(ButtonId::Session, true));
-	s.push_back(diff::Step::press(ButtonId::Session, false));
+	s.push_back(script::Step::turn(ne::kIdle, 0).then_wait(kWatchMs + 100));
+	s.push_back(script::Step::press(ButtonId::Session, true));
+	s.push_back(script::Step::press(ButtonId::Session, false));
 	return s;
 }
 
@@ -96,17 +94,10 @@ Triggers triggers(S start, bool back_on_release) {
 	return start == S::SESSION_GRID ? Triggers{3, 5 + release} : Triggers{1, 3 + release};
 }
 
-/// @brief What the pads show: the shell's grid while it plays a transition, else the root's frame as it renders it.
+/// @brief What the pads show: the shell's grid, a transition's frame while one plays.
 std::string pads_text() {
-	Color pads[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-	if (deluge::ui::scenes::services::clip_transition().running()) {
-		deluge::gui::ui::shellRuntime().copyGrid(0xFFFFFFFFu, pads, 0, kDisplayWidth + kSideBarWidth);
-	}
-	else if (RootUI* const root = getRootUI(); root != nullptr) {
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)root->renderMainPads(0xFFFFFFFFu, pads, occupancy, true);
-		(void)root->renderSidebar(0xFFFFFFFFu, pads, occupancy);
-	}
+	std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> pads{};
+	deluge::ui::scenes::spec::shell_pads(pads);
 	std::string s;
 	for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
@@ -122,14 +113,14 @@ std::string pads_text() {
 ///        pads watched as they change.
 struct Walk {
 	ne::Rig rig{K::SYNTH};
-	ne::LiveSide live{rig};
+	ne::AppSide live{rig};
 
 	/// @return The frames the pads show from the trigger on, each with the ms it first showed at; @p during, if given,
 	///         runs once the watch reaches @p during_ms.
-	std::string watch(const std::vector<diff::Step>& steps, size_t trigger, uint32_t during_ms = 0,
+	std::string watch(const std::vector<script::Step>& steps, size_t trigger, uint32_t during_ms = 0,
 	                  void (*during)() = nullptr) {
 		live.enter();
-		uint32_t at = diff::kFirstFrameMs;
+		uint32_t at = script::kFirstFrameMs;
 		(void)live.frame(at);
 		for (size_t i = 0; i < trigger; ++i) {
 			at += 1;
@@ -152,15 +143,17 @@ struct Walk {
 				last = now;
 			}
 		}
-		const UI* const root = getRootUI();
-		const char* const root_name = root == &sessionView              ? "session"
-		                              : root == &keyboardScreen         ? "keyboard"
-		                              : root == &instrumentClipView     ? "instrument clip"
-		                              : root == &audioClipView          ? "audio clip"
-		                              : root == &automation_root_view() ? "automation"
-		                              : root == &arrangerView           ? "arranger"
-		                                                                : "other";
-		out += std::format("landed on {}, mode {}, {}\n", root_name, static_cast<uint32_t>(currentUIMode),
+		const const std::optional<deluge::app::Host> root = deluge::app::ui_host().root_host();
+		const char* const root_name =
+		    deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)    ? "session"
+			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kKeyboard) ? "keyboard"
+			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)
+		        ? "instrument clip"
+		    : deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kAudioClip)  ? "audio clip"
+		    : deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kAutomation) ? "automation"
+		    : deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kArranger)   ? "arranger"
+		                                                                                               : "other";
+		out += std::format("landed on {}, mode {}, {}\n", root_name, deluge::ports::view::gestures().bits(),
 		                   deluge::ui::scenes::services::clip_transition().running() ? "still playing" : "done");
 		return out;
 	}
@@ -234,7 +227,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 					w.rig.opens_in = o;
 					w.rig.playing = false;
 					w.rig.prepare = nullptr;
-					const std::vector<diff::Step> steps = case_steps(start, false);
+					const std::vector<script::Step> steps = case_steps(start, false);
 					const Triggers t = triggers(start, o == O::INSTRUMENT_CLIP);
 					const std::string open = w.watch(steps, t.open);
 					const std::string back = w.watch(steps, t.back);
@@ -252,7 +245,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 				w.rig.opens_in = O::INSTRUMENT_CLIP;
 				w.rig.playing = false;
 				w.rig.prepare = sample ? nullptr : &without_sample;
-				const std::vector<diff::Step> steps = case_steps(start, true);
+				const std::vector<script::Step> steps = case_steps(start, true);
 				const Triggers t = triggers(start, true);
 				const std::string open = w.watch(steps, t.open);
 				const std::string back = w.watch(steps, t.back);
@@ -267,7 +260,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 			w.rig.opens_in = O::INSTRUMENT_CLIP;
 			w.rig.playing = false;
 			w.rig.prepare = &audio_in_automation;
-			const std::vector<diff::Step> steps = case_steps(start, true);
+			const std::vector<script::Step> steps = case_steps(start, true);
 			const Triggers t = triggers(start, false);
 			const std::string open = w.watch(steps, t.open);
 			const std::string back = w.watch(steps, t.back);
@@ -287,7 +280,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 				w.rig.opens_in = o;
 				w.rig.playing = false;
 				w.rig.prepare = nullptr;
-				const std::vector<diff::Step> steps = case_steps(S::ARRANGER, false);
+				const std::vector<script::Step> steps = case_steps(S::ARRANGER, false);
 				const Triggers t = triggers(S::ARRANGER, o == O::INSTRUMENT_CLIP);
 				const std::string open = w.watch(steps, t.open);
 				const std::string back = w.watch(steps, t.back);
@@ -302,7 +295,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 			w.rig.opens_in = O::INSTRUMENT_CLIP;
 			w.rig.playing = false;
 			w.rig.prepare = automation ? &audio_in_automation : nullptr;
-			const std::vector<diff::Step> steps = case_steps(S::ARRANGER_AUDIO, true);
+			const std::vector<script::Step> steps = case_steps(S::ARRANGER_AUDIO, true);
 			const Triggers t = triggers(S::ARRANGER_AUDIO, !automation);
 			const std::string open = w.watch(steps, t.open);
 			const std::string back = w.watch(steps, t.back);
@@ -318,9 +311,9 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 		w.rig.start = S::SESSION_ROWS;
 		w.rig.opens_in = O::INSTRUMENT_CLIP;
 		w.rig.playing = false;
-		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		const std::vector<script::Step> steps = case_steps(S::SESSION_ROWS, false);
 		const std::string walked = w.watch(steps, triggers(S::SESSION_ROWS, true).open, 50,
-		                                   [] { currentUIMode = UI_MODE_NONE; });
+		                                   [] { deluge::ui::scenes::spec::stage({}); });
 		expect(landing(walked)).to_equal(std::string{"landed on session, mode 0, done\n"});
 	});
 
@@ -330,7 +323,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 		w.rig.start = S::ARRANGER;
 		w.rig.opens_in = O::INSTRUMENT_CLIP;
 		w.rig.playing = false;
-		const std::vector<diff::Step> steps = case_steps(S::ARRANGER, false);
+		const std::vector<script::Step> steps = case_steps(S::ARRANGER, false);
 		const Triggers t = triggers(S::ARRANGER, true);
 		(void)w.watch(steps, t.open);
 		const std::string faded = w.watch(steps, t.back);

@@ -28,7 +28,6 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/engine_view.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -557,17 +556,6 @@ template <std::invocable TempoNow>
 
 /// @name The indicators' and the root view's cases.
 /// @{
-
-/// @brief Clearing the tick squares changes no fact of the transport.
-[[nodiscard]] inline bool clearing_ticks_keeps_the_transport(Indicators& indicators, const Transport& transport) {
-	const auto facts = [&] {
-		return std::tuple{transport.playing(),      transport.clocks_active(),    transport.recording(),
-		                  transport.metronome_on(), transport.overdubs_pending(), transport.count_in_visual()};
-	};
-	const auto before = facts();
-	indicators.clear_tick_squares();
-	return facts() == before;
-}
 
 /// @brief With nothing auditioning, ending an audition of every kind changes no fact of the UI.
 [[nodiscard]] inline bool ending_no_audition_changes_nothing(ViewActions& view, const UiFacts& ui) {

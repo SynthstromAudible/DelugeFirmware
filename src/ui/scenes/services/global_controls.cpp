@@ -22,6 +22,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -29,25 +30,33 @@
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/overlay/stem_export_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/pad_timing_notices.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n;
 import deluge.ui.l10n.id;
 
 import deluge.base.text.number_format;
@@ -87,6 +96,10 @@ constexpr uint16_t sid(TextId s) {
 	return std::to_underlying(s);
 }
 
+/// The song's threshold-recording modes at the ends of their range, as `bind::AudioFacts::song_threshold_recording`
+/// indexes them: off, then low, medium and high.
+constexpr int32_t kThresholdOff = 0;
+constexpr int32_t kThresholdHigh = 3;
 constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
 
@@ -98,6 +111,14 @@ constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::Led
 /// @return The LED id.
 constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
 	return static_cast<deluge::ui::widgets::core::LedId>(b);
+}
+
+/// @brief The low battery's blink, toggling every this many ms: faster the lower @p mv is
+///        (`origin/main:src/deluge/deluge.cpp`, `batteryLEDBlink`).
+/// @param mv The battery's voltage in millivolts.
+/// @return The toggle period, 60 to 500 ms.
+constexpr uint16_t battery_blink_ms(int32_t mv) {
+	return static_cast<uint16_t>(std::clamp<int32_t>((mv - 2630) * 3, 60, 500));
 }
 
 /// @brief Append a `displayPopup` to @p r -- the port of `display->displayPopup(...)`, which
@@ -146,8 +167,8 @@ uint32_t GlobalControls::song_opens_total() const {
 }
 
 GlobalControls::UiMode GlobalControls::effective_ui_mode() const {
-	// Legacy has one `currentUIMode`; this reassembles it from its three owners. `MidiLearn` first
-	// because that is the value `View::buttonAction`'s own arms test first, and
+	// Legacy has one `currentUIMode` (`origin/main:src/deluge/gui/ui/ui.h`); this reassembles it from its three owners.
+	// `MidiLearn` first because that is the value `View::buttonAction`'s own arms test first, and
 	// because `View::startMIDILearn` only enters the mode from `UI_MODE_NONE` or from
 	// itself -- so a learn-active mode can never be one of the others.
 	if (learn_.active()) {
@@ -167,7 +188,24 @@ GlobalControls::UiMode GlobalControls::effective_ui_mode() const {
 	    audio != nullptr && audio->stem_export().value_or(bind::StemExportProgress{.running = false}).running) {
 		return UiMode::StemExport;
 	}
-	return view_.ui_mode;
+	switch (root_facts_of(stack_).mode) {
+	case RootMode::None:
+		return UiMode::None;
+	case RootMode::Auditioning:
+		return UiMode::Auditioning;
+	case RootMode::Other:
+		return UiMode::Other;
+	}
+	return UiMode::Other;
+}
+
+bool GlobalControls::clip_minder_current() const {
+	return root_takes_input(stack_) && root_facts_of(stack_).clip_minder;
+}
+
+bool GlobalControls::song_loading() const {
+	const bind::CardFacts* const card = bind::port_of(ports_, &bind::Ports::card);
+	return card != nullptr && card->song_loading();
 }
 
 // -- `View::buttonAction` ----------------------------------------------------------------------------
@@ -181,7 +219,7 @@ bool GlobalControls::load_save_allowed(const UiContext& ctx) const {
 		return false;
 	}
 	// KEYBOARD blocks it only in performance view.
-	return !(view_.root_is_performance && ctx.held.has(ButtonId::Keyboard));
+	return !(root_facts_of(stack_).performance && ctx.held.has(ButtonId::Keyboard));
 }
 
 void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) {
@@ -192,10 +230,11 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 		// Press down: only from a clean mode, and never with shift (which is the
 		// SAVE-as-a-modifier gesture other UIs read).
 		if (effective_ui_mode() == UiMode::None && !ctx.shift) {
-			holding_save_ = true; // `currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON`
+			holding_save_ =
+			    true; // `currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON` (`origin/main:src/deluge/gui/ui/ui.h`)
 			save_pressed_ms_ = ctx.now_ms;
-			// `indicator_leds::setLedState(IndicatorLED::SAVE, true)` -- `leds()` recomputes
-			// it from `holding_save_`.
+			// `setLedState(IndicatorLED::SAVE, true)` (`origin/main:src/deluge/hid/led/indicator_leds.h`) -- `leds()`
+			// recomputes it from `holding_save_`.
 		}
 		return;
 	}
@@ -206,7 +245,7 @@ void GlobalControls::handle_save(bool on, const UiContext& ctx, Result& result) 
 		// every tick. Nothing else happens.
 		return;
 	}
-	holding_save_ = false; // `currentUIMode = UI_MODE_NONE`
+	holding_save_ = false; // `currentUIMode = UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`)
 	if (static_cast<uint32_t>(ctx.now_ms - save_pressed_ms_) >= kShortPressMs) {
 		// A long press just drops the LED, which `leds()` now does.
 		return;
@@ -234,7 +273,7 @@ void GlobalControls::handle_load(bool on, const UiContext& ctx) {
 			open_song_ui(SongOpen::ClearSong);
 			return;
 		}
-		holding_load_ = true;          // `currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON`
+		holding_load_ = true; // `currentUIMode = UI_MODE_HOLDING_LOAD_BUTTON` (`origin/main:src/deluge/gui/ui/ui.h`)
 		save_pressed_ms_ = ctx.now_ms; // Legacy really does reuse `timeSaveButtonPressed`
 		// Sets the LOAD LED; `leds()` recomputes it from `holding_load_`.
 		return;
@@ -285,10 +324,11 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 
 	bind::WriteSink* const writes = bind::port_of(ports_, &bind::Ports::writes);
 	if (!model_->settings.get()->sync_scaling.clip_id) {
-		if (!view_.current_ui_is_clip_minder) {
-			// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)`, which is
-			// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`). Here that is a deadline
-			// `leds()` declares a fast blink until; see `kAlertMs`.
+		if (!clip_minder_current()) {
+			// `indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`origin/main:src/deluge/hid/led/indicator_leds.h`), which
+			// is `blinkLed(led, 3, 1)`
+			// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Here that is a deadline `leds()` declares a fast
+			// blink until; see `kAlertMs`.
 			clip_view_alert_until_ms_ = ctx.now_ms + kAlertMs;
 			return;
 		}
@@ -333,19 +373,19 @@ void GlobalControls::handle_settings_menu(Result& result) {
 	//
 	// `SoundEditor::setup`'s default `clip` argument is `nullptr` (`origin/main:src/deluge/gui/ui/sound_editor.h`), so
 	// this call always takes the `else` in `SoundEditor::setup`, and both of that branch's
-	// view tests are `&& !Buttons::isShiftButtonPressed()` (the performance-view and song-view ones) -- which is false
-	// here by construction, because this arm's own condition is `b == SELECT_ENC &&
-	// Buttons::isShiftButtonPressed()` (`View::buttonAction`). So the root is `settingsRootMenu`
-	// (its final `else`) whatever view is on screen, and `context_for`'s two matching arguments are passed
-	// false for exactly that reason rather than because the view is unknown here.
-	// The menu binds through the installed set, whose device port the settings root reads; with none installed it
-	// reads every row's default.
+	// view tests are `&& !Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`) (the
+	// performance-view and song-view ones) -- which is false here by construction, because this arm's own condition is
+	// `b == SELECT_ENC && Buttons::isShiftButtonPressed()` (`origin/main:src/deluge/hid/buttons.h`)
+	// (`View::buttonAction`). So the root is `settingsRootMenu` (its final `else`) whatever view is on screen, and
+	// `context_for`'s two matching arguments are passed false for exactly that reason rather than because the view is
+	// unknown here. The menu binds through the installed set, whose device port the settings root reads; with none
+	// installed it reads every row's default.
 	menu::MenuContext menu_ctx = menu::context_for(*model_, ports_, services::MenuView{}, /*source_index=*/0,
 	                                               /*performance_view=*/false,
 	                                               /*session_or_arranger_root=*/false,
 	                                               /*session_view_root=*/false, /*kit_global_fx=*/false);
 	// The greyout still follows the root view under the menu (`getGreyoutColsAndRows`).
-	menu_ctx.root_greyout = view_.root_greyout;
+	menu_ctx.root_greyout = root_facts_of(stack_).greyout;
 	const std::span<const menu::Node* const> roots = menu::MenuScene::roots();
 	const size_t i = static_cast<size_t>(menu::MenuContext::Root::Settings);
 	if (i >= roots.size() || roots[i] == nullptr) {
@@ -400,9 +440,9 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 		if (mode == UiMode::MidiLearn) {
 			// The PLAY and RECORD arms: under learn these two buttons ARE learn targets and
 			// nothing else. `MidiLearn`'s. Unhandled -- and note that legacy's arms are guarded by
-			// `&& currentUIMode == UI_MODE_MIDI_LEARN`, so outside learn the chain falls to
-			// the final `NOT_DEALT_WITH` return and `Buttons::buttonAction`'s tail runs. That is the
-			// `break` below.
+			// `&& currentUIMode == UI_MODE_MIDI_LEARN` (`origin/main:src/deluge/gui/ui/ui.h`), so outside learn the
+			// chain falls to the final `NOT_DEALT_WITH` return and
+			// `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s tail runs. That is the `break` below.
 			return ViewArm::LearnOwns;
 		}
 		break; // not a `View::buttonAction` arm outside learn -- the tail has them
@@ -449,13 +489,13 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 	return ViewArm::NotAnArm; // `return ActionResult::NOT_DEALT_WITH`
 }
 
-// -- `Buttons::buttonAction`'s tail (`hid/buttons.cpp`) ----------------------------------
+// -- `Buttons::buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`) ----------------------------------
 
 Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiContext& ctx) {
 	Result r;
 
 	switch (button) {
-	case ButtonId::Play: { // `Buttons::buttonAction` (`hid/buttons.cpp`)
+	case ButtonId::Play: { // `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`)
 		if (!on) {
 			r.handled = true; // the arm is `if (on)`-only, and the tail always ends `dealtWith`
 			return r;
@@ -487,9 +527,9 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			}
 		}
 		// `recordButtonPressUsedUp = true` sits INSIDE `if (on)` and OUTSIDE the if/else above (by the braces of
-		// `Buttons::buttonAction`'s PLAY arm in `hid/buttons.cpp`). The bit belongs to the button whose *release* it
-		// suppresses, which is RECORD, not PLAY -- exactly as `InputLowering::mark_press_used_up`'s
-		// own note says.
+		// `Buttons::buttonAction`'s PLAY arm in `origin/main:src/deluge/hid/buttons.cpp`). The bit belongs to the
+		// button whose *release* it suppresses, which is RECORD, not PLAY -- exactly as
+		// `InputLowering::mark_press_used_up`'s own note says.
 		lowering_.mark_press_used_up(ButtonId::Record);
 		r.handled = true;
 		return r;
@@ -502,7 +542,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 		r.handled = true;
 		return r;
 
-	case ButtonId::Record: // `Buttons::buttonAction`'s RECORD arm
+	case ButtonId::Record: // `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`)'s RECORD arm
 		if (on) {
 			// The press is the tail's: its release may toggle recording. A press a scene takes never reaches here.
 			record_press_ms_ = lowering_.last_press_ms(ButtonId::Record);
@@ -519,14 +559,12 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			}
 		}
 		else {
-			// `display->hasPopupOfType(PopupType::THRESHOLD_RECORDING_MODE)` ->
-			// `cancelPopup()`.
-			//
-			// @warning **Not ported, and this one changes behaviour.** That popup is raised by
-			//          model code straight to the legacy display (`model/song/song.cpp`),
-			//          never through `notify::` or `shell::PopupScene`, so this layer has no way to
-			//          ask. Legacy's short RECORD tap with that popup up dismisses it and does
-			//          nothing else; here it falls through and toggles recording.
+			// The threshold readout up: the release takes it down and does nothing else.
+			if (base::notify::popup_up(threshold_readout_)) {
+				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+				r.handled = true;
+				return r;
+			}
 			// Only the release of a press the tail took toggles: the sample browser's RECORD and the recorder's stop
 			// take their press, and their release must not arm or disarm recording.
 			const bool own_press =
@@ -563,13 +601,11 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 					a->show_swing_interval();
 				}
 			}
-			else if (!view_.loading_song && !view_.current_ui_is_song_or_arranger) {
-				// Legacy's `isOLEDSessionView` is `currentUI == &sessionView ||
-				// currentUI == &arrangerView`, injected here because `src/ui/scenes` may not
-				// read the root UI.
-				if (a != nullptr) {
-					a->show_tempo();
-				}
+			else if (a != nullptr && !song_loading()
+			         && !(root_takes_input(stack_) && root_facts_of(stack_).song_or_arranger)) {
+				// No tempo popup over the session or the arranger, which show the tempo themselves, nor while a song
+				// loads.
+				a->show_tempo();
 			}
 		}
 		r.handled = true;
@@ -577,10 +613,10 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 
 	case ButtonId::ModEnc0:
 	case ButtonId::ModEnc1:
-		// `getCurrentUI()->modEncoderButtonAction(n, on)`. These never reach this service: `Router::route`'s
-		// `is_mod_or_gold` sends them to `services.mod_knobs` one step earlier (`ui/shell/router.cpp`), which is where
-		// `View::modEncoderButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`) is ported. Listed so the tail's
-		// arm census is complete.
+		// `getCurrentUI()->modEncoderButtonAction(n, on)` (`origin/main:src/deluge/gui/ui/ui.h`). These never reach
+		// this service: `Router::route`'s `is_mod_or_gold` sends them to `services.mod_knobs` one step earlier
+		// (`ui/shell/router.cpp`), which is where `View::modEncoderButtonAction`
+		// (`origin/main:src/deluge/gui/views/view.cpp`) is ported. Listed so the tail's arm census is complete.
 		return r;
 
 	default:
@@ -629,28 +665,113 @@ Result GlobalControls::tempo_turn(const UiEvent& event, const UiContext& ctx) {
 		                                            project::device_path::feature(project::Feature::FINE_TEMPO_KNOB));
 		const bool pushed = ctx.held.has(ButtonId::TempoEnc);
 		a->turn_tempo(one, feature == pushed ? bind::TempoStep::Coarse : bind::TempoStep::Fine,
-		              view_.shows_song_screen);
+		              root_takes_input(stack_) && root_facts_of(stack_).song_screen);
 	}
 	return r;
+}
+
+void GlobalControls::threshold_turn(int32_t delta) {
+	const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	if (audio == nullptr) {
+		return;
+	}
+	int32_t mode = audio->song_threshold_recording();
+	// A turn edits the mode only while it is on show.
+	if (base::notify::popup_up(threshold_readout_)) {
+		mode = std::clamp(mode + delta, kThresholdOff, kThresholdHigh);
+		if (bind::WriteSink* const writes = bind::port_of(ports_, &bind::Ports::writes); writes != nullptr) {
+			writes->set_song_threshold_recording(mode);
+		}
+	}
+	static constexpr std::array kModeNames{l10n::TextId::Disabled, l10n::TextId::Low, l10n::TextId::Medium,
+	                                       l10n::TextId::High};
+	std::array<char, 40> text{};
+	std::string_view shown = "Threshold: ";
+	auto out = std::ranges::copy(shown, text.begin()).out;
+	if (mode >= kThresholdOff && mode <= kThresholdHigh) {
+		const std::string_view name = deluge::ui::l10n::c_str(kModeNames[static_cast<size_t>(mode)]);
+		out = std::ranges::copy(name.substr(0, static_cast<size_t>(text.end() - out)), out).out;
+	}
+	threshold_readout_ =
+	    base::notify::notice_popup(std::string_view{text.begin(), out}, shell::kPopupTypeThresholdRecordingMode, true);
+}
+
+GlobalControls::PreArm GlobalControls::pre_arm(const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
+	return {.cancel_popup = event.kind == UiEvent::Kind::Button && event.button == ButtonId::AffectEntire && event.on};
+}
+
+void GlobalControls::on_outcome(const base::notify::Outcome& outcome) {
+	if (outcome.kind != base::notify::OutcomeKind::UsbHostChanged) {
+		return;
+	}
+	const auto* const usb = base::notify::payload_of<base::notify::UsbHostOutcome>(outcome);
+	if (usb == nullptr) {
+		return;
+	}
+	// Main's USB host lines (`origin/main:src/deluge/io/midi/midi_device_manager.cpp`), on the console.
+	l10n::TextId text = l10n::TextId::UsbHubAttached;
+	switch (usb->event) {
+	case base::notify::UsbHostEvent::HubAttached:
+		text = l10n::TextId::UsbHubAttached;
+		break;
+	case base::notify::UsbHostEvent::DeviceDetached:
+		text = l10n::TextId::UsbDeviceDetached;
+		break;
+	case base::notify::UsbHostEvent::DeviceNotRecognized:
+		text = l10n::TextId::UsbDeviceNotRecognized;
+		break;
+	case base::notify::UsbHostEvent::DevicesMax:
+		text = l10n::TextId::UsbDevicesMax;
+		break;
+	}
+	base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(text)), base::notify::Notice::Kind::Console);
 }
 
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Tempo) {
 		return tempo_turn(event, ctx);
 	}
+	// Turns main's encoder task takes ahead of the current UI (`origin/main:src/deluge/hid/encoder_input.cpp`): select
+	// with CLIP held steps the pads' refresh time, with RECORD held the threshold readout; vertical with SHIFT and
+	// LEARN held steps the pads' dimmer.
+	if (event.kind == UiEvent::Kind::Encoder) {
+		bind::DeviceActions* const device = bind::port_of(ports_, &bind::Ports::device_actions);
+		const bool select = event.encoder == widgets::core::EncoderRole::Select;
+		Result r;
+		r.handled = true;
+		if (select && ctx.held.has(ButtonId::Clip)) {
+			if (device != nullptr) {
+				if (const std::optional<int32_t> ms = device->step_pad_refresh_time(event.delta)) {
+					show_pad_refresh_time(*ms);
+				}
+			}
+			return r;
+		}
+		if (select && ctx.held.has(ButtonId::Record)) {
+			threshold_turn(event.delta);
+			return r;
+		}
+		if (event.encoder == widgets::core::EncoderRole::Vertical && ctx.shift && ctx.held.has(ButtonId::Learn)) {
+			if (device != nullptr) {
+				show_pad_brightness(device->step_pad_dimmer(event.delta));
+			}
+			return r;
+		}
+	}
 	if (event.kind != UiEvent::Kind::Button && event.kind != UiEvent::Kind::EncoderButton) {
 		return {};
 	}
 
-	// `View::buttonAction` first, because `Buttons::buttonAction` calls it first (at
-	// `hid/buttons.cpp`) and skips the tail when it dealt with the event.
+	// `View::buttonAction` first, because `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.h`) calls it
+	// first (at `origin/main:src/deluge/hid/buttons.cpp`) and skips the tail when it dealt with the event.
 	//
 	// **Gated on the input-taking scene being a ROOT scene**, because `View::buttonAction` is the
 	// root view's fallback and only the root view's -- see `Scene::is_root`'s doc for the two-line
 	// proof (in `main`, `grep "public RootUI"` finds exactly `TimelineView` and `KeyboardScreen`, and both
 	// forward). A non-root current UI returns `NOT_DEALT_WITH` from its own `buttonAction` and
 	// legacy goes straight to the tail, which is what `ViewArm::NotAnArm` means here. The tail
-	// itself is deliberately **not** gated: `Buttons::buttonAction` (`hid/buttons.cpp`) runs it for any current UI
+	// itself is deliberately **not** gated: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`) runs it
+	// for any current UI
 	// that declined, root or not.
 	Result r;
 	const ViewArm arm =
@@ -669,9 +790,6 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 		return Result::unhandled();
 	case ViewArm::NotAnArm:
 		break;
-	}
-	if (host_runs_tail_) {
-		return Result::unhandled();
 	}
 	return tail_button_action(event.button, event.on, ctx);
 }
@@ -767,27 +885,50 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PlaybackHandler::setLedStates` (`playback/playback_handler.cpp`).
 	(void)frame.set(led(ButtonId::Play), playing() ? kOn : kOff);
 
-	// The device's own output being recorded blinks RECORD fast from the recording's start to the recorder's settling
-	// (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`: `beginOutputRecording` blinks it, the settling sets it to
-	// the record mode), starting lit as each `blinkLed` does. Recording to the arrangement is the other owner: legacy
-	// declares nothing then, except that a recording begun and ended under it leaves the LED off, as the settling
-	// sets it to the record mode, which is not the arrangement's.
+	// SHIFT lights while it is held, where the Light Shift feature asks for it (`main`'s button handler lit it).
+	if (bind::read_device_flag(bind::port_of(ports_, &bind::Ports::device),
+	                           project::device_path::feature(project::Feature::LIGHT_SHIFT_LED))) {
+		(void)frame.set(led(ButtonId::Shift), lowering_.shift() ? kOn : kOff);
+	}
+
+	// RECORD blinks fast while the device's own output is recorded (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`:
+	// `beginOutputRecording` blinks it) and while the arrangement records (`blinkLed(RECORD, 255, 1)` as it arms),
+	// starting lit as each `blinkLed` does; otherwise it shows the record mode (`PlaybackHandler::setLedStates`).
+	// Main's recorder, settling under an arrangement recording, set the LED to the record mode and so put it out while
+	// the arrangement still recorded; here it blinks until the arrangement recording ends.
 	const bind::TransportRecording mode = recording();
-	const bool recording_output = foreground() == bind::ForegroundRecording::INTERNAL;
-	if (recording_output) {
-		if (!last_recording_output_) {
+	const bool fast_record =
+	    foreground() == bind::ForegroundRecording::INTERNAL || mode == bind::TransportRecording::ARRANGEMENT;
+	if (fast_record) {
+		if (!last_fast_record_) {
 			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast);
 		}
 		(void)frame.set(led(ButtonId::Record),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 	}
-	else if (mode != bind::TransportRecording::ARRANGEMENT) {
+	else {
 		(void)frame.set(led(ButtonId::Record), mode == bind::TransportRecording::NORMAL ? kOn : kOff);
 	}
-	else if (last_recording_output_) {
-		(void)frame.set(led(ButtonId::Record), kOff);
+	last_fast_record_ = fast_record;
+	// The battery LED: blinking while low, lit on battery, out when charged.
+	if (const bind::UiFacts* const ui = bind::port_of(ports_, &bind::Ports::ui); ui != nullptr) {
+		const auto battery = static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::SignalLed::Battery);
+		switch (ui->battery_level()) {
+		case bind::BatteryLevel::Low:
+			(void)frame.set(battery, deluge::ui::widgets::core::LedState{
+			                             .kind = deluge::ui::widgets::core::LedState::Kind::Blink,
+			                             .period_ms = battery_blink_ms(ui->battery_millivolts()),
+			                             .until_ms = 0,
+			                         });
+			break;
+		case bind::BatteryLevel::Ok:
+			(void)frame.set(battery, kOn);
+			break;
+		case bind::BatteryLevel::Charged:
+			(void)frame.set(battery, kOff);
+			break;
+		}
 	}
-	last_recording_output_ = recording_output;
 	// The tail's `deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)` has no `LedId`; see the
 	// class doc.
 	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);
@@ -808,14 +949,23 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 	// `View::setTimeBaseScaleLedState`, which is the whole of
 	// `View::setLedStates`.
-	if (fill_held_on_button()) {
+	const auto alerting = [this](const std::optional<uint32_t>& until) {
+		return until.has_value() && static_cast<int32_t>(now_ms_ - *until) < 0;
+	};
+	if (alerting(sync_scaling_alert_until_ms_)) {
+		// `indicateAlertOnLed(IndicatorLED::SYNC_SCALING)` when the sync-scaling clip refuses an edit, over the state
+		// the LED shows otherwise; see the CLIP alert below.
+		(void)frame.set(led(ButtonId::SyncScaling),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
+	else if (fill_held_on_button()) {
 		// `Song::changeFillMode` in `origin/main:src/deluge/model/song/song.cpp` sets the LED to the fill state when
 		// the button's action is fill, over whatever the view showed.
 		(void)frame.set(led(ButtonId::SyncScaling), kOn);
 	}
 	else if (blinking_sync_scaling()) {
-		// `indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING)` -- the defaults are
-		// `numBlinks` 255 (forever) on the normal blink every `blinkingType` 0 LED shares.
+		// `indicator_leds::blinkLed(IndicatorLED::SYNC_SCALING)` (`origin/main:src/deluge/hid/led/indicator_leds.h`) --
+		// the defaults are `numBlinks` 255 (forever) on the normal blink every `blinkingType` 0 LED shares.
 		//
 		// A sync-scaling clip must exist: legacy's `getCurrentClip() == getSyncScalingClip()` is also true when both
 		// are null, which the device never reaches (a clip minder always has a clip).
@@ -841,17 +991,11 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal));
 	}
 
-	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`) =
-	// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`): FIVE half-periods of
-	// `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --
+	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`origin/main:src/deluge/hid/led/indicator_leds.h`)
+	// (`View::buttonAction`) = `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): FIVE
+	// half-periods of `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --
 	// then `setLedState(led, returnToState)`, the state the LED had when the alert began.
-	// Declared only while alerting: once nothing declares it the shell hands the LED back
-	// (`SurfaceSet::release_led`), which under the guest restores legacy's state from before the
-	// alert -- lit over a clip view, as `SoundEditor::setLedStates` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
-	// never touches it.
-	const auto alerting = [this](const std::optional<uint32_t>& until) {
-		return until.has_value() && static_cast<int32_t>(now_ms_ - *until) < 0;
-	};
+	// Declared only while alerting: then the LED shows whatever the scenes beneath declare (lit over a clip view).
 	if (alerting(clip_view_alert_until_ms_)) {
 		(void)frame.set(led(ButtonId::Clip),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
@@ -943,7 +1087,7 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	}
 
 	for (std::optional<uint32_t>* until :
-	     {&clip_view_alert_until_ms_, &play_alert_until_ms_, &session_alert_until_ms_}) {
+	     {&clip_view_alert_until_ms_, &play_alert_until_ms_, &session_alert_until_ms_, &sync_scaling_alert_until_ms_}) {
 		if (until->has_value() && static_cast<int32_t>(now_ms - **until) >= 0) {
 			until->reset();
 		}
@@ -951,8 +1095,26 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	if (std::exchange(play_alert_requested_, false) && !play_alert_until_ms_.has_value()) {
 		alert_play(now_ms);
 	}
+	if (std::exchange(sync_scaling_alert_requested_, false)) {
+		sync_scaling_alert_until_ms_ = now_ms + kAlertMs;
+	}
 	if (std::exchange(count_in_changed_, false)) {
 		show_count_in();
+	}
+	show_stem_export();
+}
+
+void GlobalControls::show_stem_export() {
+	const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	const bool exporting = audio != nullptr && audio->stem_export().has_value();
+	const bool stacked = std::ranges::any_of(stack_.scenes(), [](const deluge::ui::shell::Scene* scene) {
+		return scene->kind() == overlay::kStemExportSceneKind;
+	});
+	if (exporting && !stacked && stack_.input_top().is_root()) {
+		(void)stack_.push(SceneId{.kind = overlay::kStemExportSceneKind});
+	}
+	else if (!exporting && stacked) {
+		(void)stack_.remove(overlay::kStemExportSceneKind);
 	}
 }
 
@@ -994,7 +1156,7 @@ bool GlobalControls::fill_held_on_button() const {
 
 bool GlobalControls::blinking_sync_scaling() const {
 	// The sync-scaling clip is the one the view has open (`View::setTimeBaseScaleLedState`).
-	if (!view_.current_ui_is_clip_minder || model_ == nullptr) {
+	if (!clip_minder_current() || model_ == nullptr) {
 		return false;
 	}
 	const std::optional<uint32_t> sync_clip = model_->settings.get()->sync_scaling.clip_id;

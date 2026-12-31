@@ -4,14 +4,12 @@
 ///        (`MenuItem::selectEncoderActionEditsInstrument`), when there is a sound to edit, never in the settings menu.
 ///
 /// The menu is opened on the global guest over the instrument clip view, as `openMenu` leaves it, and every turn
-/// arrives through `ShellHostUI::selectEncoderAction`, the hook the firmware calls.
+/// arrives through `Guest::take_encoder`, the hook the firmware calls.
 
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/learn_mapping.h"
@@ -23,6 +21,8 @@
 #include "model/song/song.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/menu_view_of.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/controller_mapping.h"
@@ -30,8 +30,9 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
+#include "support/root_input.h"
 
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
@@ -48,6 +49,7 @@
 #include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
@@ -85,24 +87,24 @@ void activate(spec::SongFixture& f) {
 
 /// @brief Open @p node with @p ctx on the global guest over the instrument clip view, and let it draw.
 bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
-	setRootUILowLevel(&instrumentClipRootView());
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, ctx);
-	shellHostUI.setInitialScene(
+	deluge::app::guest().set_initial_scene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::app::open_guest()) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 	}
 	return true;
 }
 
 /// @brief One select detent through the guest, and the tick that acts on it.
 void select_turn() {
-	shellHostUI.selectEncoderAction(1);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::select(1);
+	deluge::ui::test::root_input::tick();
 }
 
 /// @brief A synth built the way a preset load builds one, its params backed up with the song, not yet in it.
@@ -340,7 +342,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		expect(open_on_guest(nodes::synth_mode, spec::menu_context_at(fx, menu::MenuContext::Root::Sound))).to_be_true();
 		select_turn();
 		spec::GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		Instrument* edited = fx.instrument;
 		fx.song->replaceInstrument(edited, loose_synth(*fx.song)); // `Song::replaceInstrument`, a preset scroll's
 		expect(fx.song->live.parked.parked().head()).to_equal(edited);
@@ -354,7 +356,7 @@ describe menu_edited_guest("the menu scene marks the instrument it edits, as Sou
 		activate(fx);
 		expect(open_on_guest(nodes::synth_mode, spec::menu_context_at(fx, menu::MenuContext::Root::Sound))).to_be_true();
 		spec::GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		fx.song->replaceInstrument(fx.instrument, loose_synth(*fx.song));
 		expect(fx.song->live.parked.parked().head()).to_be_null();
 	});
@@ -438,7 +440,7 @@ describe menu_edited_unlearn("MenuItemWithCCLearning::unlearnAction through the 
 		deluge::edits::learnMappingFor(deluge::project::MidiCommand{.channel_or_zone = 1, .note_or_cc = 74}, knob);
 		expect(fx.song->project.mappings.find(knob)).not_().to_be_null();
 		fx.instrument->editedByUser = false;
-		expect(deluge::gui::shell_host::host_ports().learn->learn(knob, std::nullopt, std::nullopt)).to_be_true();
+		expect(deluge::ports::host_ports().learn->learn(knob, std::nullopt, std::nullopt)).to_be_true();
 		expect(fx.instrument->editedByUser).to_be_true();
 	});
 

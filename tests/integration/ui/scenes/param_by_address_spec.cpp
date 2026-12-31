@@ -4,10 +4,9 @@
 // record, a turn while recording records automation, and an address naming nothing is refused. Their undo steps are
 // edit-substrate's (an Action opens only with a UI on the hierarchy).
 
+#include "app/hosts.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -36,6 +35,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -52,6 +52,8 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -395,7 +397,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress lpf = address_of(OwnerId::instrument(*synth.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, synth.clip->id());
 		expect(automate_and_position(*synth.song, lpf)).to_be_true();
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(clear(*synth.song, lpf)).to_equal(Error::NONE);
 		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();
@@ -410,7 +412,7 @@ describe param_by_address("a param set by its address", ${
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("finds a cable's depth on a synth and on a kit row", _ {

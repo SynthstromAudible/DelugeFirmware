@@ -3,8 +3,8 @@
 // MENU-WRITE-PROFILE lines, each phase's total per kit write; the batch Edit's shape is judged from them.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/host_ports.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/bind/dispatch.h"
@@ -141,8 +141,7 @@ void write_phased(Phases& phases, Song& song, Kit& kit, std::string_view path, i
 		const auto slot =
 		    phases.time("slot_address", [&] { return deluge::bridge::slotAddressOf(*static_cast<SoundDrum*>(drum)); });
 		const auto shown = phases.time("view", [&] {
-			return bind::view(target, &song.project, bind::Addresses{.slot = slot},
-			                  deluge::gui::shell_host::host_ports());
+			return bind::view(target, &song.project, bind::Addresses{.slot = slot}, deluge::ports::host_ports());
 		});
 		if (!slot || !shown || !shown->applies) {
 			continue;

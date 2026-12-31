@@ -130,14 +130,14 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "host/chains/params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/host_ports.h"
+#include "ports/menu_view_of.h"
+#include "ports/note_edit_seam.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/dispatch.h"
@@ -394,7 +394,7 @@ void select_bottom_row(InstrumentClip& clip) {
 	else {
 		return;
 	}
-	deluge::gui::ui::note_edit::select_row(kBottomRow, deluge::project::ClipId{clip.id()}, row, pitch);
+	deluge::ports::note_edit::select_row(kBottomRow, deluge::project::ClipId{clip.id()}, row, pitch);
 }
 
 /// @brief The contexts a names hook, a range hook and a value's spelling are asked in: an otherwise empty one per
@@ -420,7 +420,7 @@ void build_names_contexts() {
 			continue;
 		}
 		// The song the app plays, which the app's ports act on.
-		menu::MenuContext ctx = menu::context_for(currentSong->project, &deluge::gui::shell_host::host_ports(),
+		menu::MenuContext ctx = menu::context_for(currentSong->project, &deluge::ports::host_ports(),
 		                                          deluge::gui::menuViewOf(clip), 0, false, false, false,
 		                                          /*kit_global_fx=*/false);
 		ctx.root = menu::MenuContext::Root::NoteRowEditor;

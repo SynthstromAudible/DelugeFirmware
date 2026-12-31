@@ -15,7 +15,7 @@ CAUTION: notifyPlaybackBegun()/playbackEnded()/notifyActiveClipChangedOnOutput()
 redraw requests -- their RootUI/ArrangerView overrides also mutate state (audition
 reassessment, ArrangerView::mustRedrawTickSquares + endAudition, auto-scroll-on-stop, the held
 row's mod-controllable target). Converting a call site to a bare raise() only stays correct
-because gui/ui/notify_drain.cpp's drain_notifications() separately re-dispatches those hooks
+because ports/notify_drain.cpp's drain_notifications() separately re-dispatches those hooks
 itself whenever it sees the matching Dirty bit (PlaybackState / OutputChanged) -- see the
 "Legacy PlaybackHandler::.../Legacy Arrangement playback..." comments there. If that drain-side
 dispatch is ever removed, these three rules must not be applied blindly again without restoring

@@ -1,7 +1,7 @@
 /// @file
 /// @brief Undo's navigation is the UI's: the action logger names each step by its id and tells the UI's step views
 ///        (`model::StepViews`) when one opens, updates, goes and reverts; the UI keeps where each was made
-///        (`gui/ui/undo_record.h`) and takes the user back there (`gui/ui/undo_navigation.h`).
+///        (`ports/undo_record.h`) and takes the user back there (`ports/undo_navigation.h`).
 ///
 /// Main's step held its root view, the scrolls and zooms, triplets, affect-entire and each clip's view state, and its
 /// revert navigated from them (`origin/main:src/deluge/model/action/action_logger.cpp` `revertAction`). The examples
@@ -9,18 +9,10 @@
 /// record's exception, and the two gates main read the step's root for (joining the open step; refusing a revert
 /// that would change the view while a UI mode is on).
 
+#include "app/hosts.h"
+#include "app/root_view.h"
+#include "app/ui_host.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/engine_host.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/ui/undo_navigation.h"
-#include "gui/ui/undo_record.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_views.h"
@@ -32,11 +24,21 @@
 #include "model/edits/set_song_settings.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/arranger_root.h"
+#include "ports/engine_host.h"
+#include "ports/session_root.h"
+#include "ports/undo_navigation.h"
+#include "ports/undo_record.h"
+#include "ports/view.h"
 #include "project/topology/ids.h"
 #include "support/current_song.h"
+#include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "support/scale_presets.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
 #include <cstdint>
@@ -50,7 +52,7 @@
 namespace {
 
 namespace session_rig = deluge::ui::test::session;
-namespace shell_host = deluge::gui::shell_host;
+namespace ports = deluge::ports;
 
 [[nodiscard]] int yes(bool v) {
 	return v ? 1 : 0;
@@ -58,17 +60,16 @@ namespace shell_host = deluge::gui::shell_host;
 
 /// @brief Takes the UIs down after each example, and puts the UI's step views back.
 struct Guard {
-	Guard() { shell_host::installEngineHost(); }
+	Guard() { ports::installEngineHost(); }
 	Guard(const Guard&) = delete;
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		actionLogger.deleteAllLogs();
-		shell_host::installEngineHost();
+		ports::installEngineHost();
 	}
 };
 
@@ -79,14 +80,14 @@ struct Guard {
 
 /// @brief The song view as the root, opened.
 bool session_root() {
-	setRootUILowLevel(&sessionView);
-	return sessionView.opened();
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
+	return deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 }
 
 /// @brief The instrument clip view as the root, on @p clip.
 void clip_root(::Clip* clip) {
 	currentSong->setCurrentClip(clip);
-	setRootUILowLevel(&instrumentClipRootView());
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 /// @brief A step of @p type opened now, as an edit opens one.
@@ -112,10 +113,10 @@ int32_t redo_steps() {
 	return n;
 }
 
-/// @return The root the record keeps step @p step made under; null when it keeps no view for it.
-const RootUI* made_under(const Action& step) {
+/// @return The root the record keeps step @p step made under; none when it keeps no view for it.
+std::optional<deluge::ui::shell::SceneKind> made_under(const Action& step) {
 	const deluge::gui::ui::UndoView* const view = deluge::gui::ui::undo_view(step);
-	return view != nullptr ? view->root : nullptr;
+	return view != nullptr ? view->root : std::nullopt;
 }
 
 /// @brief Step views that log what the logger tells them and keep nothing: the logger's half alone.
@@ -159,7 +160,7 @@ struct ViewsInstalled {
 		actionLogger.set_step_views(views);
 		actionLogger.set_step_gates(std::nullopt);
 	}
-	~ViewsInstalled() { shell_host::installEngineHost(); }
+	~ViewsInstalled() { ports::installEngineHost(); }
 	ViewsInstalled(const ViewsInstalled&) = delete;
 	ViewsInstalled& operator=(const ViewsInstalled&) = delete;
 };
@@ -294,26 +295,26 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		currentSong->setCurrentClip(clip_at(0));
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		expect(open_step(ActionType::CLIP_INSTANCE_EDIT)).not_().to_be_null();
 		clip_root(clip_at(0));
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(arrangerIs(getRootUI())).to_equal(true);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)).to_be_true();
 	});
 
 	it("goes back to the keyboard for a step made there, and leaves it for one made in the clip view", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		currentSong->setCurrentClip(clip_at(0));
-		setRootUILowLevel(&keyboardScreen);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(open_step()).not_().to_be_null();
 		clip_root(clip_at(0));
 		expect(open_step()).not_().to_be_null();
-		setRootUILowLevel(&keyboardScreen);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(getRootUI()).to_equal(&instrumentClipRootView(), "out of the keyboard");
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip}, "out of the keyboard");
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(getRootUI()).to_equal(&keyboardScreen, "into the keyboard");
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kKeyboard}, "into the keyboard");
 	});
 
 	// An arrangement record's undo stays in the song view or the arranger (A5), and the arranger keeps its scroll.
@@ -325,14 +326,14 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		expect(step).not_().to_be_null();
 		expect(session_root()).to_equal(true);
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(getRootUI()).to_equal(&sessionView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
 		expect(session_rig::view_digest()).to_contain(std::string{"anim=-"});
-		expect(made_under(*step)).to_equal(&sessionView, "the record now names the song view");
+		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession}, "the record now names the song view");
 
-		setRootUILowLevel(&arrangerView);
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger);
 		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 768;
 		expect(actionLogger.revert(AFTER)).to_equal(true);
-		expect(arrangerIs(getRootUI())).to_equal(true);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)).to_be_true();
 		expect(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]).to_equal(768);
 	});
 
@@ -348,14 +349,15 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		currentSong->setCurrentClip(clip_at(2));
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 192;
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(getRootUI()).to_equal(&sessionView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
 		expect(session_rig::view_digest()).to_contain(std::string{"anim=-"});
 		expect(currentSong->getCurrentClip()).to_equal(clip_at(0));
 		expect(currentSong->persistentView.xScroll[NAVIGATION_CLIP]).to_equal(192);
 	});
 
 	// A menu's own edit opens its step with the menu up; the step is the root's under it, as main's took
-	// `getRootUI()`. A MIDI-made step opens through the same `getNewAction` and takes the root the same way.
+	// `getRootUI()` (`origin/main:src/deluge/gui/ui/ui.h`). A MIDI-made step opens through the same `getNewAction` and
+	// takes the root the same way.
 	it("keeps the root under a menu as the view a menu's edit was made in", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
@@ -364,7 +366,7 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		Action* const step =
 		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::ALLOWED);
 		expect(step).not_().to_be_null();
-		expect(made_under(*step)).to_equal(&instrumentClipRootView());
+		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 	});
 
 	// A2: the open step takes more only under the root it was made in.
@@ -391,24 +393,24 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		expect(open_step()).not_().to_be_null();
 		expect(session_root()).to_equal(true);
 		expect(open_step()).not_().to_be_null();
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ClipHeld});
 		expect(actionLogger.revert(BEFORE)).to_equal(true, "the song view's own step");
 		expect(actionLogger.revert(BEFORE)).to_equal(false, "the clip view's, refused");
 		expect(undo_steps()).to_equal(1);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(actionLogger.revert(BEFORE)).to_equal(true, "allowed with no mode");
 	});
 
 	it("lets an undo or redo run only from an unobstructed root, in the modes that allow one", _ {
 		Guard guard;
 		session_rig::Rig r{session_rig::SongKind::EightClips};
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		expect(actionLogger.allowedToDoReversion()).to_equal(true, "the root, no mode");
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(actionLogger.allowedToDoReversion()).to_equal(true, "auditioning");
-		currentUIMode = UI_MODE_HORIZONTAL_ZOOM;
-		expect(actionLogger.allowedToDoReversion()).to_equal(false, "a mode that refuses");
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
+		expect(actionLogger.allowedToDoReversion()).to_equal(false, "a gesture that refuses");
+		deluge::ui::scenes::spec::stage({});
 		expect(actionLogger.allowedToDoReversion()).to_equal(true);
 	});
 
@@ -451,8 +453,8 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		clip_root(clip_at(0));
 		Action* const step = open_step();
 		expect(step).not_().to_be_null();
-		nullifyUIs();
-		expect(made_under(*step)).to_equal(&instrumentClipRootView());
+		deluge::app::take_down_uis();
+		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 		actionLogger.deleteAllLogs();
 		expect(deluge::gui::ui::undo_record().size()).to_equal(std::size_t{0});
 	});
@@ -469,7 +471,7 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 192;
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(getRootUI()).to_equal(&sessionView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
 		expect(session_rig::view_digest()).to_contain(std::string{"anim=-"});
 		expect(currentSong->getCurrentClip()).to_equal(clip_at(0));
 		expect(currentSong->persistentView.xScroll[NAVIGATION_CLIP]).to_equal(0);

@@ -5,6 +5,8 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/performance.h"
@@ -34,21 +36,19 @@ class GlobalControls;
 
 namespace deluge::ui::scenes::performance {
 
-/// @brief The scene's kind: the next free application kind.
-inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind =
-    static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 14);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind = deluge::ui::scenes::root_kind::kPerformance;
 
-class PerformanceScene final : public deluge::ui::shell::Scene {
+class PerformanceScene final : public RootScene {
 public:
 	/// @brief Bind the scene for a visit: the song's model (the root host's contract; the clip is kept only for it).
 	///        The first visit of a boot starts on the default layout and asks for the card's layout file; later visits
 	///        find the columns, presses and edits as they were left.
-	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
+	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model) override;
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes, which
 	///        here only rebinds.
-	[[nodiscard]] const std::optional<deluge::project::ClipAddress>& clip() const { return clip_; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return clip_; }
 	/// @brief Nothing: the view does not scroll or zoom (the root host's contract).
-	void navigation_restored() {}
 	/// @brief The view opened from KEYBOARD going down at @p now_ms (the shell's clock) in the session, arranger or
 	///        automation view: its release after the hold time leaves again (`timeKeyboardShortcutPress`).
 	void keyboard_peek_from(uint32_t now_ms) { keyboard_peek_from_ = now_ms; }
@@ -56,6 +56,8 @@ public:
 	void reset() { initialised_ = false; }
 	/// @brief The app's ports, through which the scene reads and writes the song.
 	void set_ports(const deluge::ui::scenes::bind::Ports* ports) { ports_ = ports; }
+	/// @return The ports it runs over, none before they are set.
+	[[nodiscard]] const deluge::ui::scenes::bind::Ports* ports() const { return ports_; }
 	/// @brief The global controls whose SAVE and LOAD holds the layout chords end.
 	void set_global_controls(deluge::ui::scenes::services::GlobalControls* controls) { global_controls_ = controls; }
 
@@ -74,6 +76,10 @@ public:
 	///        mod 6's upper) lets a stutter go first; while a held stutter column stutters, the push is the view's.
 	/// @return Whether the push is the view's (the knobs then do nothing with it).
 	bool mod_knob_pushed(bool on, bool stutter_knob);
+	/// @brief Gold knob @p which pushed (@p on) or let go, through `mod_knob_pushed` with whether it is the stutter
+	///        knob; a stutter's release redraws the view's pads and display.
+	/// @return Whether the push is the view's.
+	bool gold_knob_pushed(uint8_t which, bool on);
 	/// @brief The next whole-screen render is the one an outside write's FX display asked for (legacy's
 	///        `renderFXDisplay` drew it directly), not one that draws the view's own display.
 	void expect_own_render() { own_render_pending_ = true; }
@@ -95,7 +101,10 @@ public:
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
-	bool is_root() const override { return true; }
+	[[nodiscard]] RootFacts root_facts() const override;
+	void root_focus_regained() override;
+	void root_frame() override;
+	void root_knob_turned() override;
 	/// @brief The session's or arranger's timers beneath (a section pad's hold opening the repeats editor, the arming
 	///        view's blink).
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
@@ -115,7 +124,7 @@ public:
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where `PerformanceView::renderOLED` drew the
 	///        view's own display: an FX display, and a held arranger track's names, last only until then.
 	/// @return Whether the display changed.
-	bool whole_screen_rendered();
+	bool whole_screen_rendered(uint32_t now_ms) override;
 	bool is_grid_overlay() const override { return false; }
 	bool occludes_grid() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }

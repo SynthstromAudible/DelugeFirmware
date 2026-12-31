@@ -9,14 +9,14 @@
 /// colour or a pixel: a spec asserts what a gesture does to the song, which modes are up and what an undo restores.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/session_facts.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_facts.h"
+#include "ports/shell_guest_knobs.h"
 #include "storage/flash_storage.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
@@ -35,7 +35,7 @@
 namespace deluge::ui::test::session_behaviour {
 
 namespace ss = deluge::ui::test::session;
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -134,19 +134,19 @@ public:
 
 	/// @name Gestures
 	/// @{
-	Play& hold(ButtonId b) { return step(diff::Step::press(b, true)); }
-	Play& release(ButtonId b) { return step(diff::Step::press(b, false)); }
+	Play& hold(ButtonId b) { return step(script::Step::press(b, true)); }
+	Play& release(ButtonId b) { return step(script::Step::press(b, false)); }
 	Play& tap(ButtonId b) { return hold(b).release(b); }
-	Play& down(uint8_t x, uint8_t y) { return step(diff::Step::pad(x, y, true)); }
-	Play& up(uint8_t x, uint8_t y) { return step(diff::Step::pad(x, y, false)); }
+	Play& down(uint8_t x, uint8_t y) { return step(script::Step::pad(x, y, true)); }
+	Play& up(uint8_t x, uint8_t y) { return step(script::Step::pad(x, y, false)); }
 	Play& pad(uint8_t x, uint8_t y) { return down(x, y).up(x, y); }
 	/// @brief A pad pressed and still held @p ms later.
-	Play& down_for(uint8_t x, uint8_t y, uint16_t ms) { return step(diff::Step::pad(x, y, true).then_wait(ms)); }
+	Play& down_for(uint8_t x, uint8_t y, uint16_t ms) { return step(script::Step::pad(x, y, true).then_wait(ms)); }
 	/// @brief A pad pressed, held @p ms and let go.
 	Play& long_pad(uint8_t x, uint8_t y, uint16_t ms) { return down_for(x, y, ms).up(x, y); }
 	/// @brief A button pressed and still held @p ms later.
-	Play& hold_for(ButtonId b, uint16_t ms) { return step(diff::Step::press(b, true).then_wait(ms)); }
-	Play& turn(EncoderRole role, int8_t detents) { return step(diff::Step::turn(role, detents)); }
+	Play& hold_for(ButtonId b, uint16_t ms) { return step(script::Step::press(b, true).then_wait(ms)); }
+	Play& turn(EncoderRole role, int8_t detents) { return step(script::Step::turn(role, detents)); }
 	/// @brief @p ms pass with no input: the shell ticks, and a due timer fires.
 	Play& wait(uint16_t ms) {
 		at_ += ms;
@@ -160,7 +160,7 @@ public:
 	/// @brief The grid layout's column of clip @p index's track, and its row (the clip's section from the bottom, less
 	///        the grid's scroll): the pad that is the clip's.
 	[[nodiscard]] uint8_t grid_x(int32_t index) const {
-		const auto tracks = deluge::gui::shell_host::session_facts().grid_tracks();
+		const auto tracks = deluge::ports::session_facts().grid_tracks();
 		const uint32_t id = clip(index)->output->id().value_or(0);
 		for (size_t i = 0; i < tracks.size(); ++i) {
 			if (tracks[i] == id) {
@@ -174,7 +174,7 @@ public:
 	}
 	/// @brief The grid's tracks.
 	[[nodiscard]] int32_t grid_tracks() const {
-		return static_cast<int32_t>(deluge::gui::shell_host::session_facts().grid_tracks().size());
+		return static_cast<int32_t>(deluge::ports::session_facts().grid_tracks().size());
 	}
 	/// @brief The grid layout's Launch or Edit mode, chosen by its mode pad.
 	Play& launch_mode() { return pad(17, 7); }
@@ -251,7 +251,7 @@ public:
 	ss::Rig& rig() { return rig_; }
 
 private:
-	Play& step(const diff::Step& s) {
+	Play& step(const script::Step& s) {
 		at_ += 1;
 		side_->feed(s, at_);
 		at_ += s.wait_ms;
@@ -259,7 +259,7 @@ private:
 		return *this;
 	}
 	void frame() {
-		const diff::Frame f = side_->frame(at_);
+		const script::Frame f = side_->frame(at_);
 		popups_seen_ += f.popups;
 		over_ = f.oled == ss::kUiOverView;
 	}
@@ -267,7 +267,7 @@ private:
 	ss::Rig rig_;
 	deluge::ui::scenes::spec::PopupCapture popups_;
 	std::optional<ss::SceneSide> side_;
-	uint32_t at_ = diff::kFirstFrameMs;
+	uint32_t at_ = script::kFirstFrameMs;
 	std::string popups_seen_;
 	bool over_ = false;
 };

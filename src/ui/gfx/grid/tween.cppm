@@ -131,8 +131,8 @@ void smear_scroll_vertical(const PadGrid& from, const PadGrid& incoming, int32_t
 // ---------------------------------------------------------------------------------------------
 /// @brief Horizontal zoom cross-fade between two frames at different zoom levels.
 ///
-/// @note Ports legacy `PadLEDs::renderZoom` and the `renderZoomWithProgress` /
-///       `renderZoomedSquare` pair it drives.
+/// @note Ports legacy `PadLEDs::renderZoom` (`origin/main:src/deluge/hid/led/pad_leds.h`) and the
+///       `renderZoomWithProgress` / `renderZoomedSquare` pair it drives.
 ///
 /// Zoom direction is derived from the parameters: zooming in when `new_zoom < old_zoom`. The zoom
 /// magnitude is `ZoomParams::magnitude` where given, else `abs(bit_width(new_zoom) - bit_width(old_zoom))` --
@@ -188,7 +188,7 @@ void zoom(const PadGrid& from, const PadGrid& to, ZoomParams params, PadGrid& ou
 /// @brief Explode / implode the lit pads of `from` outward from (or inward toward) an origin
 ///        point.
 ///
-/// @note Ports legacy `PadLEDs::renderExplodeAnimation`.
+/// @note Ports legacy `PadLEDs::renderExplodeAnimation` (`origin/main:src/deluge/hid/led/pad_leds.h`).
 ///
 /// Each lit source pad is spread bilinearly across the (up to) four destination pads its scaled
 /// position straddles, accumulated with `draw_square`'s occupancy-weighted blend. `out` starts

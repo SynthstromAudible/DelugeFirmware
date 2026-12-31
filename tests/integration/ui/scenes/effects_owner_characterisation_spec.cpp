@@ -10,7 +10,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/ui.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
@@ -28,6 +27,7 @@
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
@@ -35,6 +35,7 @@
 #include "project/param_address.h"
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
+#include "support/held_gestures.h"
 #include "support/param_values.h"
 
 #include <cstddef>
@@ -46,6 +47,7 @@
 #include "support/song_fixture.h"
 
 #include "support/printers/effect_sections_printer.h"
+#include "ui/shell/gesture.h"
 #include "util/functions.h"
 
 #include "cppspec.hpp"
@@ -73,7 +75,7 @@ void setSongStutterQuantized(Song& song, bool quantized) {
 /// @brief Whether the stutter-rate knob of the owner @p stack holds shows its middle position.
 bool middleShown(ModelStackWithThreeMainThings* stack) {
 	return deluge::model::stutterRateIndicatesMiddle(deluge::model::effects_owner_of(stack->owner)->effects().stutter,
-	                                                 isUIModeActive(UI_MODE_STUTTERING));
+	                                                 deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering));
 }
 
 /// @brief A synth built as a preset preview builds one: its own params, never in the song.
@@ -96,12 +98,8 @@ ModelStackWithAutoParam* looseParam(Song& song, LooseSynth& loose, int32_t p, vo
 	    ->getPatchedAutoParamFromId(p);
 }
 
-/// @brief Saves and restores the UI mode around a case.
-struct UiMode {
-	uint32_t saved = currentUIMode;
-	explicit UiMode(uint32_t mode) { currentUIMode = mode; }
-	~UiMode() { currentUIMode = saved; }
-};
+/// @brief @p held staged for a case, and what was staged put back.
+using UiMode = deluge::ui::scenes::spec::HeldGestures;
 
 project::ParamAddress songAddress() {
 	return project::ParamAddress{.owner = project::OwnerId::song()};
@@ -129,7 +127,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			setSongStutterQuantized(*f.song, true);
 			expect(middleShown(f.song->setupModelStackWithSongAsTimelineCounter(memory))).to_be_false();
 			{
-				UiMode stuttering{UI_MODE_STUTTERING};
+				const UiMode stuttering{deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::Stuttering}};
 				expect(middleShown(f.song->setupModelStackWithSongAsTimelineCounter(memory))).to_be_true();
 			}
 			spec::make_current(nullptr);
@@ -148,7 +146,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::make_integer(1));
 			expect(middleShown(stack())).to_be_false();
 			{
-				UiMode stuttering{UI_MODE_STUTTERING};
+				const UiMode stuttering{deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::Stuttering}};
 				expect(middleShown(stack())).to_be_true();
 			}
 			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::make_integer(0));
@@ -233,12 +231,12 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 		it("begins and ends on the song's master", _ {
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
-			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+			const UiMode idle{deluge::ui::shell::Gestures{}};
 			expect(deluge::bridge::stutterAt(*f.song, songAddress(), true)).to_be_true();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 			expect(f.song->live.stutter.isStuttering(f.song->live.master_channel.core())).to_be_true();
 			expect(deluge::bridge::stutterAt(*f.song, songAddress(), false)).to_be_true();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 			expect(f.song->live.stutter.active()).to_be_false();
 			spec::make_current(nullptr);
 		});
@@ -252,13 +250,13 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
 			const int32_t began_at = deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20);
 			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
-			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+			const UiMode idle{deluge::ui::shell::Gestures{}};
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), true)).to_be_true();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 			expect(f.song->live.stutter.isStuttering(kit.channel().core())).to_be_true();
 			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, 0);
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), false)).to_be_true();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 			expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
 			spec::make_current(nullptr);
 		});
@@ -266,12 +264,12 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 		it("begins and ends on an audio track", _ {
 			spec::AudioSongFixture f = spec::make_audio_clip_song();
 			spec::make_current(f.song);
-			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+			const UiMode idle{deluge::ui::shell::Gestures{}};
 			expect(deluge::bridge::stutterAt(*f.song, audioAddress(f), true)).to_be_true();
 			expect(f.song->live.stutter.isStuttering(f.output->channel().core())).to_be_true();
 			expect(deluge::bridge::stutterAt(*f.song, audioAddress(f), false)).to_be_true();
 			expect(f.song->live.stutter.active()).to_be_false();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 			spec::make_current(nullptr);
 		});
 
@@ -280,10 +278,10 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 			deluge::edits::changeEffect(*f.song, &synth, "stutter/useSongStutter", Value::make_integer(0));
-			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+			const UiMode idle{deluge::ui::shell::Gestures{}};
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), true)).to_be_true();
 			expect(f.song->live.stutter.isStuttering(synth.core())).to_be_true();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), false)).to_be_true();
 			expect(f.song->live.stutter.active()).to_be_false();
 			spec::make_current(nullptr);
@@ -292,10 +290,10 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 		it("does not begin outside the modes a stutter begins in", _ {
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
-			UiMode scrolling{UI_MODE_HORIZONTAL_SCROLL};
+			const UiMode saving{deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SaveHeld}};
 			(void)deluge::bridge::stutterAt(*f.song, songAddress(), true);
 			expect(f.song->live.stutter.active()).to_be_false();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 			spec::make_current(nullptr);
 		});
 	});
@@ -305,11 +303,11 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::SongFixture f = spec::make_kit_song();
 			spec::make_current(f.song);
 			auto& kit = *static_cast<Kit*>(f.instrument);
-			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+			const UiMode idle{deluge::ui::shell::Gestures{}};
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), true)).to_be_true();
 			kit.prepareForHibernationOrDeletion();
 			expect(f.song->live.stutter.active()).to_be_false();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 			spec::make_current(nullptr);
 		});
 
@@ -317,13 +315,12 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::AudioSongFixture f = spec::make_audio_clip_song();
 			spec::make_current(f.song);
 			auto* other = spec::detail::place<AudioOutput>();
-			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+			const UiMode idle{deluge::ui::shell::Gestures{}};
 			expect(int(f.song->live.stutter.begin(other->channel().core(), effectsOf(other).stutter, 1 << 24)))
 			    .to_equal(int(Error::NONE), "the stutter's start");
-			enterUIMode(UI_MODE_STUTTERING);
 			other->~AudioOutput();
 			expect(f.song->live.stutter.active()).to_be_false();
-			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 			spec::make_current(nullptr);
 		});
 	});

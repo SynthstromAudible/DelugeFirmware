@@ -4,15 +4,11 @@
 ///        learned members, and the facts a dispatch reads (the playing outputs, a kit's sound rows, the takeover's
 ///        inputs, the held step region, a param that does not exist yet).
 
+#include "app/hosts.h"
+#include "app/root_view.h"
+#include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-#include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_engine.h"
@@ -41,6 +37,10 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/plugin_id.h"
+#include "ports/automation_view.h"
+#include "ports/host_ports.h"
+#include "ports/session_root.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -51,6 +51,7 @@
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/root_input.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
@@ -75,6 +76,8 @@
 
 #include "processing/players/playing_value.h"
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -94,8 +97,6 @@ using project::ParamSpace;
 using Resolve = deluge::edits::SetParamValue::Resolve;
 using Kind = ControlsAddress::Kind;
 using namespace deluge::ui::scenes::spec::learned;
-
-extern uint32_t whichMainRowsNeedRendering; // ui.cpp: the main pad rows marked for rendering
 
 namespace {
 
@@ -326,7 +327,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const ParamAddress lpf = filterOf(f, deluge::instruments::classic::params::kLpfFrequency, *f.clip);
 		const ParamAddress cable = cableOf(f, *f.clip);
 		RootView root;
-		controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 		expect(sink.write_param(cable, 1 << 26, 0, 0, controls::Resolution::Learned)).to_be_true();
 		expect(valueOf(*f.song, cable)).to_equal(std::optional<int32_t>{1 << 26}, "the cable depth");
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_false();
@@ -341,7 +342,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		deluge::ui::scenes::spec::make_current(f.song);
 		activate(*f.song, *f.instrument, *f.clip);
 		RootView root;
-		controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 		const uint32_t output = *f.instrument->id();
 		expect(sink.take_for(output)).to_equal(std::optional<uint32_t>{f.clip->id()}, "the output's take");
 		expect(sink.take_for(output + 1000).has_value()).to_be_false();
@@ -371,7 +372,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		deluge::ui::scenes::spec::make_current(f.song);
 		activate(*f.song, *f.instrument, *f.clip);
 		RootView root;
-		controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 		const ParamAddress cable = cableOf(f, *f.clip);
 		expect(valueOf(*f.song, cable).has_value()).to_be_false();
 		expect(sink.make_param(cable)).to_be_true();
@@ -405,11 +406,11 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		};
 		expect(relative(target)).to_be_true("the target's relative flag");
 		expect(relative(other)).to_be_true("the other's relative flag");
-		deluge::gui::shell_host::host_ports().controls_sink->knob_absolute(target, a);
+		deluge::ports::host_ports().controls_sink->knob_absolute(target, a);
 		expect(relative(target)).to_be_false();
 		expect(relative(other)).to_be_true();
 		// A command the target is not learned to leaves it alone.
-		deluge::gui::shell_host::host_ports().controls_sink->knob_absolute(other, a);
+		deluge::ports::host_ports().controls_sink->knob_absolute(other, a);
 		expect(relative(other)).to_be_true();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
@@ -421,7 +422,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		deluge::ui::scenes::spec::make_current(f.song);
 		activate(*f.song, *f.instrument, *f.clip);
 		f.song->setCurrentClip(f.clip);
-		controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
+		controls::Sink& sink = *deluge::ports::host_ports().controls_sink;
 		const ParamAddress lpf = filterOf(f, deluge::instruments::classic::params::kLpfFrequency, *f.clip);
 		const project::ParamTarget volume = project::engine_target(
 		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::UNPATCHED_START + params::UNPATCHED_VOLUME),
@@ -450,23 +451,20 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		};
 		// The automation view's grid is its scene's, opened in the context the view was last given; the scene's repaint
 		// is its raise of the main pads.
-		const auto follow = [&](UI& root, const ParamAddress& address) {
-			setRootUILowLevel(&root);
-			if (automation_is(&root)) {
+		const auto follow = [&](deluge::ports::view::RootKind root, const ParamAddress& address) {
+			deluge::app::seat_root(root);
+			if (root == deluge::ui::scenes::root_kind::kAutomation) {
 				deluge::ui::scenes::automation::automation_scene().open(
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
 			}
-			whichMainRowsNeedRendering = 0;
-			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
-			const uint32_t drawn = deluge::hid::display::OLED::getMainImageGeneration();
+			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Ports);
 			const auto fx_before = fx_shown();
 			sink.learned_written(address, 5);
 			const bool repainted = deluge::base::notify::dirty()
-			                           .drain(deluge::base::notify::DirtyConsumer::Legacy)
+			                           .drain(deluge::base::notify::DirtyConsumer::Ports)
 			                           .has(deluge::base::notify::Dirty::GridMain);
-			const Seen seen{whichMainRowsNeedRendering != 0 || repainted,
-			                deluge::hid::display::OLED::getMainImageGeneration() != drawn || fx_shown() != fx_before};
-			nullifyUIs();
+			const Seen seen{repainted, fx_shown() != fx_before};
+			deluge::app::take_down_uis();
 			return seen;
 		};
 		const bool savedArranger = automation_on_arranger_view();
@@ -476,38 +474,36 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		                           .space = project::ParamSpace::ENGINE,
 		                           .id = deluge::host::chains::param::kLpfFrequency};
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
-		scene.set_ports(&deluge::gui::shell_host::host_ports());
+		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
-		(void)performanceView.padAction(0, 4, 64);
-		(void)performanceView.timerCallback();
-		nullifyUIs();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::ui::test::root_input::pad(0, 4, 64);
+		deluge::ui::test::root_input::tick();
+		deluge::app::take_down_uis();
 		// A clip's param: the editor's grid on the clip it shows, and nothing else.
-		expect(follow(automationView, lpf).grid).to_be_true();
-		expect(follow(automationView, lpf).display).to_be_false();
-		expect(follow(performanceView, lpf).grid).to_be_false();
-		expect(follow(performanceView, lpf).display).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_true();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).display).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, lpf).grid).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, lpf).display).to_be_false();
 		f.song->setCurrentClip(other.clip);
-		expect(follow(automationView, lpf).grid).to_be_false(); // the editor shows another clip
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_false(); // the editor shows another clip
 		f.song->setCurrentClip(f.clip);
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT);
-		expect(follow(automationView, lpf).grid).to_be_false(); // the arranger shows no clip's param
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_false(); // the arranger shows no clip's param
 		// The song's param: the arranger's grid, or off the arranger nothing in the editor; the performance display.
-		expect(follow(automationView, songVolume).grid).to_be_true();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, songVolume).grid).to_be_true();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		expect(follow(automationView, songVolume).grid).to_be_false();
-		expect(follow(performanceView, songLpf).display).to_be_true();
-		expect(follow(performanceView, songLpf).grid).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, songVolume).grid).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, songLpf).display).to_be_true();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, songLpf).grid).to_be_false();
 		// A session root follows nothing.
-		const Seen session = follow(sessionView, songVolume);
+		const Seen session = follow(deluge::ui::scenes::root_kind::kSession, songVolume);
 		expect(session.grid).to_be_false("the session's grid");
 		expect(session.display).to_be_false("the session's display");
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		(void)performanceView.padAction(0, 4, 0);
-		scene.reset();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
+		scene.reset(); // the held column let go with the rest
+		deluge::app::ui_host().shell().stack().reset();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 });
@@ -517,7 +513,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		World w = makeWorld();
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(w.song);
-		const auto outputs = deluge::gui::shell_host::host_ports().controls->playing_outputs();
+		const auto outputs = deluge::ports::host_ports().controls->playing_outputs();
 		expect(outputs.size()).to_equal(size_t{3});
 		if (outputs.size() == 3) {
 			using PlayingOutput = controls::PlayingOutput;
@@ -544,7 +540,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		World w = makeWorld();
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(w.song);
-		const auto rows = deluge::gui::shell_host::host_ports().controls->sound_rows(w.kit.clip->id());
+		const auto rows = deluge::ports::host_ports().controls->sound_rows(w.kit.clip->id());
 		expect(rows.size()).to_equal(size_t{2});
 		if (rows.size() == 2) {
 			expect(rows[0]).to_equal(controls::KitRow{.drum_id = *w.rowB->id(), .param_owner = OwnerId::drum(*w.rowB->id())},
@@ -552,8 +548,8 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			expect(rows[1]).to_equal(controls::KitRow{.drum_id = *w.rowA->id(), .param_owner = OwnerId::drum(*w.rowA->id())},
 			                         "the second row");
 		}
-		expect(deluge::gui::shell_host::host_ports().controls->sound_rows(w.synth.clip->id()).empty()).to_be_true();
-		expect(deluge::gui::shell_host::host_ports().controls->sound_rows(0xFFFFFF).empty()).to_be_true();
+		expect(deluge::ports::host_ports().controls->sound_rows(w.synth.clip->id()).empty()).to_be_true();
+		expect(deluge::ports::host_ports().controls->sound_rows(0xFFFFFF).empty()).to_be_true();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 
@@ -562,7 +558,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(w.song);
 		RootView root;
-		const controls::Facts& facts = *deluge::gui::shell_host::host_ports().controls;
+		const controls::Facts& facts = *deluge::ports::host_ports().controls;
 		const auto outputs = facts.playing_outputs();
 		const std::vector<controls::PlayingOutput> before(outputs.begin(), outputs.end());
 		expect(before.size()).to_equal(size_t{3});
@@ -601,7 +597,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 	});
 
 	it("reads the takeover's mode, whether a running clock records, and the cable's relative flag", _ {
-		const controls::Facts& facts = *deluge::gui::shell_host::host_ports().controls;
+		const controls::Facts& facts = *deluge::ports::host_ports().controls;
 		{
 			TakeoverSetting mode{MIDITakeoverMode::SCALE};
 			Transport transport{RecordingMode::NORMAL};
@@ -626,7 +622,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(f.song);
-		const controls::Facts& facts = *deluge::gui::shell_host::host_ports().controls;
+		const controls::Facts& facts = *deluge::ports::host_ports().controls;
 		expect(facts.step_region(f.clip->id()).has_value()).to_be_false();
 		{
 			HeldRegion region{*f.clip, 96, 48};
@@ -640,7 +636,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 	});
 
 	it("names a sound's params by the instrument's rows and a chain's by the global effectable's", _ {
-		const controls::Facts& facts = *deluge::gui::shell_host::host_ports().controls;
+		const controls::Facts& facts = *deluge::ports::host_ports().controls;
 		const project::ParamTarget lpf{.space = ParamSpace::ENGINE, .id = deluge::instruments::classic::params::kLpfFrequency};
 		const deluge::plugin::ParamInfo* sound = facts.param_info(deluge::plugin::kDelugeInstrument, lpf);
 		expect(sound).not_().to_be_null("the sound's LPF info");
@@ -662,7 +658,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(f.song);
 		activate(*f.song, *f.instrument, *f.clip);
-		const controls::Facts& facts = *deluge::gui::shell_host::host_ports().controls;
+		const controls::Facts& facts = *deluge::ports::host_ports().controls;
 		expect(facts.param_value(cableOf(f, *f.clip)).has_value()).to_be_false();
 		expect(facts.param_value(filterOf(f, deluge::instruments::classic::params::kLpfFrequency, *f.clip)).has_value())
 		    .to_be_true();

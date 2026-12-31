@@ -6,32 +6,39 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side.
 
-#include "board_config.h"
-#include "board_layout.hpp"
+#include "app/hosts.h"
+#include "app/root_view.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "libdeluge/control_surface.h"
 #include "model/session/session_model.h"
 #include "modulation/params/param_behaviour.h"
 #include "plugin/types/param.h"
+#include "ports/knob_focus.h"
 #include "processing/players/playing_value.h"
 #include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
+#include "support/board_input.h"
+#include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/root_input.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/root_views.h"
+#include "ports/host_ports.h"
+#include "ports/root_views.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
@@ -40,18 +47,8 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
-#include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/display/oled.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
+#include "app/ui_host.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -61,13 +58,13 @@
 #include "modulation/params/param_collection.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
+#include "ports/shell_guest_services.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "board_config.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
@@ -86,31 +83,12 @@
 
 import deluge.ui.gfx.grid.pad_grid;
 
-/// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
-///       `isButtonPressed` / `isShiftButtonPressed` read.
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
-
-/// `gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one is followed by a
-/// redraw.
-extern int32_t numUIsOpen;
-
-/// @name `PadLEDs`' greyout, which a session the grid jump opened can leave set.
-/// @{
-namespace PadLEDs {
-extern uint32_t greyoutCols;
-extern uint32_t greyoutRows;
-} // namespace PadLEDs
-/// @}
+/// `origin/main:src/deluge/gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one
+/// is followed by a redraw.
 
 namespace deluge::ui::test::performance {
 
-namespace diff = deluge::ui::test::differential;
+namespace script = deluge::ui::test::scene_steps;
 using deluge::ui::shell::ButtonId;
 
 /// @brief The sixteen FX params of the performance view's default layout, by plugin id, in column order. The digest's
@@ -132,12 +110,12 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 		return std::nullopt;
 	}
 	const int32_t value =
-	    deluge::players::valuePossiblyAtPos(*param, deluge::gui::shell_host::mod_pos()); // what plays, or the lane
+	    deluge::players::valuePossiblyAtPos(*param, deluge::ports::mod_pos()); // what plays, or the lane
 	return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 }
 
-/// @brief How many steps the undo log holds. (Steps holding only legacy's column-press records are not counted; the
-///        scene never makes them.)
+/// @brief How many steps the undo log holds. (Steps holding only column-press records are not counted; the scene
+///        never makes them.)
 inline int32_t undo_steps() {
 	int32_t n = 0;
 	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
@@ -159,10 +137,14 @@ inline bool g_arranger_digest = false;
 ///        (`arranger::model_digest`, no instance touched under the view), and the root.
 inline std::string model_digest() {
 	if (g_arranger_digest) {
-		return std::format("{} | root={}", arranger::model_digest("-"), getRootUI() == &performanceView ? 'p' : '?');
+		return std::format("{} | root={}", arranger::model_digest("-"),
+		                   deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance) ? 'p'
+		                                                                                                      : '?');
 	}
 	if (g_session_digest) {
-		const char root = getRootUI() == &performanceView ? 'p' : getRootUI() == &sessionView ? 's' : '?';
+		const char root = deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance) ? 'p'
+		                  : deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kSession)   ? 's'
+		                                                                                                     : '?';
 		return std::format("{} | {} | root={}", session::song_digest(), session::launch_log(), root);
 	}
 	std::string out;
@@ -188,20 +170,14 @@ inline std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief Legacy's button for @p b, through legacy's own constructor.
-inline deluge::hid::Button legacy_button(ButtonId b) {
-	const auto [x, y] = matrix_xy(b);
-	return deluge::hid::button::fromXY(x, y);
-}
-
-/// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
-///        `Buttons::buttonAction`'s pre-section.
-inline void legacy_hold(ButtonId b, bool on) {
-	const auto xy = deluge::hid::button::toXY(legacy_button(b));
-	::Buttons::buttonStates[xy.x][xy.y] = on;
+/// @brief Hold or release @p b in the app's lowering with no event: what the host's code reads of the board, beside
+///        the rig's own shell.
+inline void hold_button(ButtonId b, bool on) {
 	if (b == ButtonId::Shift) {
-		::Buttons::shiftCurrentlyPressed = on;
-		::Buttons::shiftCurrentlyStuck = false;
+		deluge::ui::scenes::spec::board_shift(on);
+	}
+	else {
+		deluge::ui::scenes::spec::board_hold(b, on);
 	}
 }
 
@@ -216,13 +192,14 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		g_session_digest = false;
 		g_arranger_digest = false;
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		deluge::gui::shell_host::release_knobs();
-		nullifyUIs();
+		deluge::ports::release_knobs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
 	}
@@ -249,7 +226,7 @@ struct Rig {
 		g_session_digest = session_song.has_value();
 		g_arranger_digest = arranged;
 		// The session beneath afresh: the scene's holds from an earlier case gone, and the grid in Edit (the mode a
-		// case before selected, which the view keeps across visits as legacy's member does, is not this case's).
+		// case before selected, which the view keeps across visits, is not this case's).
 		{
 			const GridDefaultActiveMode saved = FlashStorage::defaultGridActiveMode;
 			FlashStorage::defaultGridActiveMode = GridDefaultActiveModeBlue;
@@ -277,22 +254,20 @@ struct Rig {
 			auto& arranger_scene = deluge::ui::scenes::arranger::arranger_scene();
 			std::destroy_at(&arranger_scene);
 			std::construct_at(&arranger_scene);
-			deluge::gui::shell_host::shared_record_arming().reset();
-			arranger_scene.set_ports(&deluge::gui::shell_host::host_ports());
+			deluge::ports::shared_record_arming().reset();
+			arranger_scene.set_ports(&deluge::ports::host_ports());
 		}
 		else {
 			f = deluge::ui::scenes::spec::make_synth_song();
 			deluge::ui::scenes::spec::make_current(f.song);
 		}
 		f.song->persistentView.affectEntire = true;
-		nullifyUIs();
-		// Legacy's mode and its timer, which a case's arm (RECORD's arming view, a section's hold) can leave set.
-		currentUIMode = UI_MODE_NONE;
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		setRootUILowLevel(&performanceView);
-		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::app::take_down_uis();
+		// The staged mode and its wake, which a case's arm (RECORD's arming view, a section's hold) can leave set.
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::cancel_wake();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::ports::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
 			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		}
@@ -306,7 +281,7 @@ struct Rig {
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief A layout file the card does not have: every case opens on the default layout, as legacy's side does; a write
+/// @brief A layout file the card does not have: every case opens on the default layout; a write
 ///        is kept, not sent to the card.
 struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 	std::optional<deluge::ui::scenes::bind::PerformanceLayout> written;
@@ -320,50 +295,44 @@ struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 	}
 };
 
-/// @brief `PerformanceScene` hosted as legacy's root view (`performanceView`, `gui/views/performance_root.h`) on the
-///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
-///        them, ticked through its `timerCallback`, and read back as legacy's frame is (its OLED render, its pads
-///        through the pad driver, greyout included).
-class ShimSide final : public diff::Side {
+/// @brief `PerformanceScene` hosted as the root view (`app/root_view.h`) on the app's shell: each step pressed on the
+///        board and lowered by the app's ui pass (`ShellDrive`), the shell ticked to the step's time, and read back
+///        from the shell (its OLED, its pads, greyout included).
+class AppSide final : public script::Side {
 public:
-	/// @param reseed Puts a fresh song in place for each case (the same as legacy's side uses).
-	ShimSide(void (*reseed)(), deluge::ui::scenes::spec::PopupCapture& popups)
-	    : reseed_(reseed), popups_(popups), idle_ms_(deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms()) {
-		// The gap between cases is idle time on the shell's clock: the screensaver stays off, as it does on legacy's
-		// side.
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
+	/// @param reseed Puts a fresh song in place for each case (the same on both sides).
+	AppSide(void (*reseed)(), deluge::ui::scenes::spec::PopupCapture& popups)
+	    : reseed_(reseed), popups_(popups), idle_ms_(deluge::app::ui_host().shell().screensaver_idle_ms()) {
+		// The gap between cases is idle time on the shell's clock: the screensaver stays off.
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(0);
 	}
-	~ShimSide() override {
-		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
-		nullifyUIs();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+	~AppSide() override {
+		deluge::app::ui_host().shell().set_screensaver_idle_ms(idle_ms_);
+		deluge::app::take_down_uis();
+		deluge::app::ui_host().shell().stack().reset();
+		deluge::app::cancel_wake();
 		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit, and
 		// the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::performance::performance_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
 	}
-	ShimSide(const ShimSide&) = delete;
-	ShimSide& operator=(const ShimSide&) = delete;
+	AppSide(const AppSide&) = delete;
+	AppSide& operator=(const AppSide&) = delete;
 
 	void enter() override {
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
+			hold_button(static_cast<ButtonId>(b), false);
 		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
-		currentUIMode = UI_MODE_NONE;
-		nullifyUIs();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::take_down_uis();
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// hands it to whatever root is up by then.
-		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
-		deluge::gui::ui::shellRuntime().shell().stack().reset();
+		deluge::app::ui_host().shell().discard_pending_input();
+		deluge::app::ui_host().shell().stack().reset();
 		reseed_();
 		deluge::gui::ui::wireShellGuestServices();
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		ports_.performance_layouts = &layouts_;
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		scene.set_ports(&ports_);
@@ -372,48 +341,39 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
-		(void)performanceView.timerCallback();
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::tick_root();
 		popups_.clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		// Input reaches the current UI, as the device hands it: the session's once a jump left for it.
+	void feed(const script::Step& s, uint32_t at_ms) override {
+		// Input reaches the board, and the shell hands it to the top scene: the session's once a jump left for it.
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		switch (s.kind) {
-		case diff::Step::Kind::Button:
-			legacy_hold(s.button, s.down);
-			(void)getCurrentUI()->buttonAction(legacy_button(s.button), s.down);
+		case script::Step::Kind::Button:
+			hold_button(s.button, s.down);
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
-		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)getCurrentUI()->padAction(s.x, s.y, s.down ? 64 : 0);
+		case script::Step::Kind::Pad:
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
-		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				getCurrentUI()->selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)getCurrentUI()->horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)getCurrentUI()->verticalEncoderAction(s.detents);
-			}
+		case script::Step::Kind::Encoder:
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The root's timer (the performance view's, or the session's once a jump left for it): the shell draws and
 		// sends its frame.
-		(void)getRootUI()->timerCallback();
-		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
-		// read: legacy's side draws none. The knob value popup, legacy's display drew on its popup layer, is taken down
-		// unrecorded.
+		deluge::app::tick_root();
+		// A popup the shell put up is recorded and taken down before the frame is read: a frame holds the screen
+		// beneath it, the popups compared as text. The knob value popup is taken down unrecorded.
 		bool took = false;
-		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		deluge::ui::shell::SceneStack& stack = deluge::app::ui_host().shell().stack();
 		while (stack.depth() > 1
 		       && (stack.top().kind() == deluge::ui::shell::SceneKind::Popup || stack.top().in_popup_slot())) {
 			if (stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
@@ -423,26 +383,13 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)getRootUI()->timerCallback();
+			deluge::app::tick_root();
 		}
-		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		deluge::gui::ui::shellRuntime().copyOled(
-		    deluge::hid::display::OLED::main); // the shell's frame, not a legacy render
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)getRootUI()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)getRootUI()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
+		script::Frame out;
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
 		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
+		out.popups = script::popups_text(popups_.events());
 		popups_.clear();
 		return out;
 	}
@@ -460,15 +407,15 @@ private:
 
 /// @brief `PerformanceScene`, the root of a shell over fake surfaces, fed through a real input lowering, its popups
 ///        captured before the shell would draw them.
-class SceneSide final : public diff::Side {
+class SceneSide final : public script::Side {
 public:
-	/// @param reseed Puts a fresh song in place for each case (the same as legacy's side uses).
+	/// @param reseed Puts a fresh song in place for each case (the same on both sides).
 	SceneSide(void (*reseed)(), deluge::ui::scenes::spec::PopupCapture& popups)
 	    : reseed_(reseed), popups_(popups),
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ports_ = deluge::gui::shell_host::host_ports();
+		ports_ = deluge::ports::host_ports();
 		ports_.performance_layouts = &layouts_;
 		deluge::ui::scenes::performance::performance_scene().set_ports(&ports_);
 		// The side takes the notices itself, recorded as they are pushed: its shell shows none.
@@ -494,7 +441,7 @@ public:
 
 	void enter() override {
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
-			legacy_hold(static_cast<ButtonId>(b), false);
+			hold_button(static_cast<ButtonId>(b), false);
 		}
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -524,15 +471,15 @@ public:
 		popups_.clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t case_ms) override {
+	void feed(const script::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		lowering_->begin_tick(at_ms);
 		using deluge::ui::shell::UiEvent;
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		switch (s.kind) {
-		case diff::Step::Kind::Button: {
-			// What legacy's arms the host runs read of the buttons (`isButtonPressed`), as the board would set it.
-			legacy_hold(s.button, s.down);
+		case script::Step::Kind::Button: {
+			// The held buttons the app's code reads (`ports::view::button_held`), as the board would set them.
+			hold_button(s.button, s.down);
 			const auto [x, y] = matrix_xy(s.button);
 			lowering_->on_board_event(
 			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
@@ -542,7 +489,7 @@ public:
 			}
 			break;
 		}
-		case diff::Step::Kind::Pad:
+		case script::Step::Kind::Pad:
 			shell_.lowering().on_host_pad(s.x, s.y, s.down ? 64 : 0, false, at_ms);
 			shell_.lowering().discard_pending();
 			note(scene.handle(UiEvent{.kind = UiEvent::Kind::Pad,
@@ -552,37 +499,37 @@ public:
 			                          .on = s.down},
 			                  ui_context(at_ms)));
 			break;
-		case diff::Step::Kind::Encoder:
+		case script::Step::Kind::Encoder:
 			route(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = s.encoder, .delta = s.detents}, at_ms);
 			break;
 		}
 		lowering_->end_tick(at_ms);
 		// The root view or UI a press asked for opens after the tick, as the guest's host opens it.
-		deluge::gui::shell_host::dispatchRootViewOpens();
+		deluge::ports::dispatchRootViewOpens();
 	}
 
-	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
+	[[nodiscard]] script::Frame frame(uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		// A notice was recorded as a popup when it was raised; the shell does not draw it into the frame.
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
-		// Every frame repaints: on the device the root host relays legacy's renders of the root (an undo's among them)
-		// to the scene, and this side has no root host; the scene's display is its state, so a repaint shows nothing a
+		// Every frame repaints: on the device the app asks the root for its repaints (an undo's among them), and this
+		// side has no app; the scene's display is its state, so a repaint shows nothing a
 		// device frame would not.
 		repaint_ = false;
 		shell_.boot();
 		shell_.tick(at_ms);
-		diff::Frame out;
+		script::Frame out;
 		out.oled = fake_.pbm(0);
 		const deluge::ui::gfx::grid::PadGrid& g = fake_.grid().grid();
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
+		for (size_t y = 0; y < script::kPadRows; ++y) {
+			for (size_t x = 0; x < script::kPadColumns; ++x) {
 				const auto c = g.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
 		out.model = model_digest();
-		out.popups = diff::popups_text(popups_.events());
+		out.popups = script::popups_text(popups_.events());
 		popups_.clear();
 		return out;
 	}

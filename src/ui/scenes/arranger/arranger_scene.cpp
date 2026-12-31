@@ -5,6 +5,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
@@ -13,9 +14,11 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/track_edits.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -94,6 +97,11 @@ void ArrangerScene::on_model_changed(const base::notify::DirtySet& dirty) {
 		refresh_rows();
 	}
 	reconcile_tracks(dirty.has(base::notify::Dirty::OutputChanged));
+	// The held track's row may now play another clip: the knobs follow it. Neither fact carries an output identity,
+	// so the held row's own track is read again.
+	if (dirty.has(base::notify::Dirty::OutputChanged) || dirty.has(base::notify::Dirty::ActiveClipChanged)) {
+		refresh_held_track_knobs();
+	}
 	// The rows the arrangement's row scroll puts on screen: an undo puts the scroll back under the view.
 	if (const bind::ArrangementRows* const rows = rows_port(); rows != nullptr && rows->rows_on_screen() != rows_) {
 		refresh_rows();
@@ -186,16 +194,35 @@ Mode ArrangerScene::mode() const {
 	return Mode::None;
 }
 
-void ArrangerScene::publish_mode() const {
-	if (controls_ == nullptr) {
-		return;
-	}
-	services::GlobalControls::ViewState state = controls_->view_state();
+RootFacts ArrangerScene::root_facts() const {
 	// The scene's own modes only: LOAD or SAVE held and MIDI learn are the services' own, which they track.
 	const Mode m = mode();
-	state.ui_mode = m == Mode::None || m == Mode::Other ? services::GlobalControls::UiMode::None
-	                                                    : services::GlobalControls::UiMode::Other;
-	controls_->set_view_state(state);
+	return {.mode = m == Mode::None || m == Mode::Other ? RootMode::None : RootMode::Other,
+	        .view = RootContext::Arranger,
+	        .timeline = true,
+	        .song_or_arranger = true,
+	        .song_screen = !holding_instance_alone() || entering_clip()};
+}
+
+void ArrangerScene::root_focus_regained() {
+	if (ports_ != nullptr && ports_->root_steps != nullptr) {
+		ports_->root_steps->arranger_focus(held_instance_.has_value());
+	}
+}
+
+void ArrangerScene::frame_following(bool follow) {
+	bind::RootSteps* const steps = ports_ != nullptr ? ports_->root_steps : nullptr;
+	const bool rendered = take_song_screen_rendered();
+	if (steps != nullptr) {
+		steps->arranger_frame_begin(rendered);
+	}
+	follow_vu_meter();
+	if (flash_cursor() != project::FlashCursor::OFF) {
+		frame_ticks(follow);
+	}
+	if (steps != nullptr) {
+		steps->arranger_tempo_readout(holding_instance_alone());
+	}
 }
 
 Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -203,8 +230,6 @@ Result ArrangerScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// A track the event changed, made or deleted takes its rows and hold before the frame draws.
 	tracks_now_.reset();
 	reconcile_tracks();
-	// What the services after the scene read of its mode, the event having been taken.
-	publish_mode();
 	return r;
 }
 
@@ -295,7 +320,8 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	}
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
-		if (event.x >= kMainColumns && rows_port() != nullptr && rows_port()->vu_meter()) {
+		if (event.x >= kMainColumns && ports_ != nullptr && ports_->vu_meter != nullptr
+		    && ports_->vu_meter->takes_pads()) {
 			return handled(); // the sidebar shows the VU meter: its pads do nothing
 		}
 		if (event.x == kStatusColumn) {
@@ -483,10 +509,13 @@ std::optional<uint8_t> ArrangerScene::pressed_x() const {
 	return holding_instance_alone() ? std::optional{held_instance_->x} : std::nullopt;
 }
 
-uint32_t ArrangerScene::rows_not_showing(project::TrackId track) const {
+uint32_t ArrangerScene::rows_not_showing(std::optional<project::TrackId> track) const {
 	uint32_t rows = 0xFFFFFFFFu;
+	if (!track) {
+		return rows; // a track with no name greys every row
+	}
 	for (uint8_t y = 0; y < kRows; ++y) {
-		if (rows_[y] == track) {
+		if (rows_[y] == *track) {
 			rows &= ~(1u << y);
 			break;
 		}
@@ -533,7 +562,9 @@ std::optional<uint32_t> ArrangerScene::next_timer() const {
 }
 
 bool ArrangerScene::frame_driven() const {
-	return rows_port() != nullptr && rows_port()->play_position().has_value();
+	// Main's graphics routine runs whether or not the song plays: the VU meter moves with the audio in either.
+	return rows_port() != nullptr
+	       && (rows_port()->play_position().has_value() || (ports_->vu_meter != nullptr && ports_->vu_meter->shows()));
 }
 
 void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
@@ -561,6 +592,8 @@ void ArrangerScene::leds(widgets::core::LedFrame& frame) {
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};
 	constexpr LedState kBlink = LedState::shared(widgets::core::BlinkRate::Normal);
+	// The arrangement has no triplets view (`ArrangerView::supportsTriplets`).
+	(void)frame.set(static_cast<LedId>(ButtonId::Triplets), kOff);
 	// The held track's type blinks (an audio track's none), the held instance's track's likewise; with nothing held the
 	// type LEDs are out and CROSS SCREEN shows the follow mode. A hold's name screen puts CROSS SCREEN, KEYBOARD and
 	// SCALE out, whatever the clip's own state.

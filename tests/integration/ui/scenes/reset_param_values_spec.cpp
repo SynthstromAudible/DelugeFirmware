@@ -3,10 +3,8 @@
 // reset that changes nothing opens no step, keeping what there is to redo. It resets that set alone: a kit's selected
 // row, not its other rows.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -27,6 +25,8 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "ports/menu_view_of.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
@@ -43,6 +43,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -292,7 +293,7 @@ describe reset_param_values("Reset Param Values", ${
 	it("keeps what there is to redo when it refuses", _ {
 		spec::SongFixture f = edited_synth();
 		const OwnerKey key = key_of(f);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		expect(set(*f.song, lpf_of(key), kBaseline + 0x02000000)).to_equal(Error::NONE);
 		actionLogger.closeAction(ActionType::MISC);
 		actionLogger.revert(BEFORE);
@@ -305,7 +306,7 @@ describe reset_param_values("Reset Param Values", ${
 		actionLogger.revert(AFTER);
 		expect(lpf_value(*f.song, key)).to_equal(std::optional<int64_t>{kBaseline + 0x02000000});
 		actionLogger.deleteAllLogs();
-		nullifyUIs();
+		deluge::app::take_down_uis();
 	});
 
 	it("refuses with nothing changed while the arrangement records", _ {

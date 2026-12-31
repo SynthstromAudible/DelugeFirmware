@@ -3,26 +3,30 @@
 ///        set_note_recording_allowed`); and that an undo step opens whatever UI is up.
 ///
 /// Main's notes gate reads `noteRecordingUIModes` against the UI mode at the moment of the event. The engine does not
-/// read it now, so each input's writer must send: every notes example sets the decision to the answer it must NOT
-/// become, makes the one write, and reads what the engine holds. An undo step is no UI's decision: it opens over any
-/// overlay, but for an open preview of another kind and a recording arrangement (ActionLogger::may_open_step).
+/// read it now, so the UI sends: what is held at the end of each UI pass (`send_engine_decisions`, the app's pass's
+/// last call). Every notes example sets the decision to the answer it must NOT become, makes the one change, and reads
+/// what the engine holds. An undo step is no UI's decision: it opens over any overlay, but for an open preview of
+/// another kind, a recording arrangement and a song load (ActionLogger::may_open_step).
 
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
+#include "app/composition.h"
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/legacy_ui_modes.h"
+#include "ports/song_menus.h"
 #include "support/global_guest_menu.h"
+#include "support/held_gestures.h"
+#include "support/menu_over_root_up.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+
+#include "ui/scenes/root_kinds.h"
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -32,33 +36,24 @@ namespace {
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::SongFixture;
 
-/// A UI over the root: what a legacy menu is to the stack.
-class Overlay final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
 /// @brief A synth song current over the instrument clip view, no mode, nothing recording; everything back afterwards.
-/// Its teardown takes the UIs down and the engine decisions read the current UI as it does, so an example declares
-/// its own UIs before its World: they outlive it.
 struct World {
 	SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 	Song* const saved = currentSong;
 	GlobalGuestGuard guest;
 	World() {
 		deluge::ui::scenes::spec::make_current(fx.song);
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
-		setRootUILowLevel(&instrumentClipRootView());
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
+		deluge::app::seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		actionLogger.deleteAllLogs();
 	}
 	World(const World&) = delete;
 	World& operator=(const World&) = delete;
 	~World() {
 		GlobalGuestGuard::empty_guest_stack();
-		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::app::take_down_uis();
+		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 		playbackHandler.recording = RecordingMode::OFF;
 		playbackHandler.playbackState = 0;
@@ -82,10 +77,21 @@ void start_recording() {
 	playbackHandler.recording = RecordingMode::NORMAL;
 }
 
-constexpr uint32_t kRecordingModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING};
-constexpr uint32_t kOtherModes[] = {UI_MODE_HOLDING_SAVE_BUTTON, UI_MODE_NOTES_PRESSED,
-                                    UI_MODE_MIDI_LEARN,          UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
-                                    UI_MODE_STUTTERING,          UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON};
+using deluge::ui::shell::Gesture;
+using deluge::ui::shell::Gestures;
+
+/// @brief The gestures notes record under besides none: `main`'s `noteRecordingUIModes`, its zoom and scroll holding
+///        nothing here.
+constexpr Gestures kRecordingGestures{Gesture::Auditioning};
+/// @brief Gestures notes do not record under.
+constexpr std::array kOtherGestures{Gesture::SaveHeld, Gesture::NotesHeld,  Gesture::MidiLearn,
+                                    Gesture::Loading,  Gesture::Stuttering, Gesture::XEncoderHeld};
+
+/// @brief @p held staged, then a UI pass's end: the decisions sent.
+void pass_ends_holding(Gestures held) {
+	deluge::ui::scenes::spec::stage(held);
+	deluge::gui::ui::send_engine_decisions();
+}
 
 } // namespace
 
@@ -93,57 +99,45 @@ constexpr uint32_t kOtherModes[] = {UI_MODE_HOLDING_SAVE_BUTTON, UI_MODE_NOTES_P
 describe engine_decisions_notes("the notes decision the UI sends", $ {
 	it("is true until a UI sends one, and the engine's default is main's with no UI", _ {
 		World w;
-		nullifyUIs(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
+		deluge::app::take_down_uis(); // a UI that sent "no" to the one engine does not speak for a logger that heard nothing
 		ActionLogger fresh;
 		expect(fresh.may_open_step(ActionType::NOTE_EDIT)).to_equal(true);
 	});
 
-	it("sends true as every mode the recording list holds is entered, however it is written", _ {
+	it("sends true as a pass ends with nothing held, or only what the recording list holds", _ {
 		World w;
-		for (const uint32_t mode : kRecordingModes) {
-			expect(notes_after(true, [&] { enterUIMode(mode); })).to_equal(true);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
-			expect(notes_after(true, [&] { currentUIMode = mode; })).to_equal(true);
-			expect(notes_after(true, [&] { currentUIMode |= mode; })).to_equal(true);
-			currentUIMode = UI_MODE_NONE;
+		expect(notes_after(true, [] { pass_ends_holding({}); })).to_equal(true);
+		expect(notes_after(true, [] { pass_ends_holding(kRecordingGestures); })).to_equal(true);
+	});
+
+	it("sends false as a pass ends with any other gesture held, and true once one ends with it let go", _ {
+		World w;
+		for (const Gesture g : kOtherGestures) {
+			expect(notes_after(false, [&] { pass_ends_holding({g}); })).to_equal(false);
+			expect(notes_after(true, [] { pass_ends_holding({}); })).to_equal(true);
 		}
 	});
 
-	it("sends false as any other mode is entered, and true as it is left, however it is written", _ {
+	it("sends false for a gesture held beside a recording one, as main's list refuses it", _ {
 		World w;
-		for (const uint32_t mode : kOtherModes) {
-			expect(notes_after(false, [&] { enterUIMode(mode); })).to_equal(false);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
-			expect(notes_after(false, [&] { currentUIMode = mode; })).to_equal(false);
-			expect(notes_after(true, [&] { currentUIMode = UI_MODE_NONE; })).to_equal(true);
-			expect(notes_after(false, [&] { currentUIMode |= mode; })).to_equal(false);
-			expect(notes_after(true, [&] { currentUIMode &= ~mode; })).to_equal(true);
-			currentUIMode = UI_MODE_NONE;
-		}
-	});
-
-	it("sends false for a mode held beside a recording one, as main's list refuses it", _ {
-		World w;
-		currentUIMode = UI_MODE_AUDITIONING;
-		expect(notes_after(false, [&] { enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(false);
-		expect(notes_after(true, [&] { exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(true);
+		expect(notes_after(false, [] { pass_ends_holding({Gesture::Auditioning, Gesture::XEncoderHeld}); }))
+		    .to_equal(false);
+		expect(notes_after(true, [] { pass_ends_holding({Gesture::Auditioning}); })).to_equal(true);
 	});
 
 	it("stops recording notes for a mode the list does not hold, and records in the others", _ {
 		World w;
 		start_recording();
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
-		for (const uint32_t mode : kRecordingModes) {
-			currentUIMode = mode;
-			expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
-		}
-		for (const uint32_t mode : kOtherModes) {
-			currentUIMode = mode;
+		pass_ends_holding(kRecordingGestures);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
+		for (const Gesture g : kOtherGestures) {
+			pass_ends_holding({g});
 			expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		}
 	});
 
-	it("records in a count-in's last 100 ms with no UI mode, as main's count-in mode allowed", _ {
+	it("records in a count-in's last 100 ms with nothing held, as main's count-in mode allowed", _ {
 		World w;
 		start_recording();
 		playbackHandler.ticksLeftInCountIn = 1;
@@ -151,7 +145,7 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 		playbackHandler.ticksLeftInCountIn = 1 << 20;
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		playbackHandler.ticksLeftInCountIn = 1;
-		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
+		pass_ends_holding({Gesture::SaveHeld});
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 	});
 
@@ -164,14 +158,15 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 });
 
 describe engine_decisions_steps("the undo-step decision", $ {
-	it("opens a step with a UI over the root", _ {
-		Overlay over;
+	it("opens a step over the root, with the guest over it, and when it closes", _ {
 		World w;
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		actionLogger.deleteAllLogs();
-		expect(openUI(&over)).to_equal(true);
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
-		closeUI(&over);
+		actionLogger.deleteAllLogs();
+		deluge::app::guest().close_now();
+		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 	});
 
 	it("opens no step while the arrangement records, whatever the UI says", _ {
@@ -191,14 +186,14 @@ describe engine_decisions_steps("the undo-step decision", $ {
 
 	it("opens a step in any menu", _ {
 		World w;
-		(void)openUI(&shellHostUI);
-		(void)shellHostUI.shell();
+		(void)deluge::app::open_guest();
+		(void)deluge::app::application().shell();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		actionLogger.deleteAllLogs();
 		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		GlobalGuestGuard::empty_guest_stack();
-		closeUI(&shellHostUI);
+		deluge::app::guest().close_now();
 	});
 });
 // clang-format on

@@ -2,10 +2,9 @@
 /// @brief A write made with a menu up records an undo step of its own, as any other write does: a cable's strength
 /// and polarity, a controller mapping, a param's automation deleted, velocity-to-level set everywhere.
 
+#include "app/guest.h"
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
@@ -35,6 +34,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/host_ports.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
@@ -47,6 +47,7 @@
 #include "project/param_automation.h"
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
+#include "support/menu_over_root_up.h"
 #include "support/midi_device_fixtures.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -54,6 +55,7 @@
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/root_kinds.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -76,27 +78,19 @@ namespace {
 
 constexpr PatchSource kSource = PatchSource::Envelope1;
 
-/// A UI over the root view, as a menu is while it is up.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
 /// A synth song made current over the session view, with no history: torn down in reverse.
 struct Rig {
 	spec::SongFixture f = spec::make_synth_song();
 	Song* saved = currentSong;
 	bind::Addresses where{.slot = project::SlotAddress{project::SlotAddress::Kind::OUTPUT, *f.instrument->id()},
 	                      .clip = project::ClipAddress{f.clip->id()}};
-	MenuStub menu;
 	Rig() {
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 	}
 	~Rig() {
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved);
 	}
@@ -106,11 +100,11 @@ struct Rig {
 	Rig& operator=(Rig&&) = delete;
 
 	/// The menu up over the view.
-	void open_menu() { (void)openUI(&menu); }
+	void open_menu() { (void)spec::open_menu_over_root(); }
 	/// The menu left: its run ends, and the view is the UI again.
 	void leave_menu() {
-		deluge::gui::shell_host::host_ports().writes->end_run();
-		closeUI(&menu);
+		deluge::ports::host_ports().writes->end_run();
+		deluge::app::guest().close_now();
 	}
 
 	[[nodiscard]] project::OwnerId owner() const { return project::OwnerId::instrument(*f.instrument->id()); }
@@ -139,11 +133,11 @@ struct Rig {
 	/// The cable's strength menu set to @p value.
 	bool cable(int32_t value, Polarity polarity = Polarity::Bipolar, bool polarity_only = false) {
 		const bind::Target target{.kind = bind::Target::Kind::CABLE, .param = route().id};
-		return deluge::gui::shell_host::host_ports().writes->write({.target = target,
-		                                                            .where = where,
-		                                                            .param_value = value,
-		                                                            .polarity = polarity,
-		                                                            .polarity_only = polarity_only});
+		return deluge::ports::host_ports().writes->write({.target = target,
+		                                                  .where = where,
+		                                                  .param_value = value,
+		                                                  .polarity = polarity,
+		                                                  .polarity_only = polarity_only});
 	}
 
 	/// The engine's cable of route(), or null.
@@ -300,7 +294,7 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		const std::vector<project::ControllerMapping> saved = held != nullptr ? *held : controls;
 		const std::optional<uint32_t> before = newest();
 		controls[0].target = controls[1].target;
-		expect(deluge::gui::shell_host::host_ports().controls_sink->write_controls(*at, controls)).to_be_true();
+		expect(deluge::ports::host_ports().controls_sink->write_controls(*at, controls)).to_be_true();
 		expect(newest()).to_equal(before);
 		expect(undo()).to_be_true();
 		held = r.f.song->project.controls(*at);
@@ -316,7 +310,7 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		r.older_step(150);
 		const std::optional<uint32_t> before = newest();
 		r.open_menu();
-		expect(deluge::gui::shell_host::host_ports().writes->delete_automation(r.lpf())).to_be_true();
+		expect(deluge::ports::host_ports().writes->delete_automation(r.lpf())).to_be_true();
 		r.leave_menu();
 		expect(nodes_of(*r.f.song, r.lpf()).empty()).to_be_true();
 		expect(newest()).not_().to_equal(before);
@@ -329,7 +323,7 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		changeRootUI(&sessionView);
+		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		spec::mididev::SpecCable cable{"CABLE V"};
 		cable.settings().velocity_to_level = 0x20000000;
@@ -342,16 +336,15 @@ describe menu_write_steps("A menu's write as an undo step", ${
 		    .owner = project::OwnerId::drum(*drum->id()), .space = project::ParamSpace::ENGINE, .id = depth, .clip_id = f.clip->id()};
 		const auto holds = [&] { return f.song->project.resolve_param(velocity, deluge::edits::recorder()) != nullptr; };
 		const bool held_before = holds();
-		MenuStub menu;
-		(void)openUI(&menu);
-		expect(deluge::gui::shell_host::host_ports().sound_writes->velocity_to_level_everywhere(deluge::midi::id_of(cable))).to_be_true();
-		closeUI(&menu);
+		(void)spec::open_menu_over_root();
+		expect(deluge::ports::host_ports().sound_writes->velocity_to_level_everywhere(deluge::midi::id_of(cable))).to_be_true();
+		deluge::app::guest().close_now();
 		expect(holds()).to_be_true();
 		expect(newest().has_value()).to_be_true();
 		expect(undo()).to_be_true();
 		expect(holds()).to_equal(held_before);
 		drum->midiInput.cable = nullptr;
-		nullifyUIs();
+		deluge::app::take_down_uis();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved);
 	});
@@ -418,22 +411,21 @@ describe menu_write_steps("A menu's write as an undo step", ${
 			spec::SongFixture f = spec::make_kit_song();
 			Song* const saved = currentSong;
 			spec::make_current(f.song);
-			changeRootUI(&sessionView);
+			deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 			SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 			NoteRow* row = f.clip->getNoteRowForDrum(drum);
 			expect(row).not_().to_be_null();
 			actionLogger.deleteAllLogs();
 			if (row != nullptr) {
-				MenuStub menu;
-				(void)openUI(&menu);
+				(void)spec::open_menu_over_root();
 				deluge::edits::toggle_row_mute(*f.clip, *row, *f.song);
-				closeUI(&menu);
+				deluge::app::guest().close_now();
 				expect(row->muted()).to_be_true();
 				expect(newest().has_value()).to_be_true();
 				expect(undo()).to_be_true();
 				expect(row->muted()).to_be_false();
 			}
-			nullifyUIs();
+			deluge::app::take_down_uis();
 			actionLogger.deleteAllLogs();
 			spec::make_current(saved);
 		});

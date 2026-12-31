@@ -120,6 +120,7 @@ public:
 		return std::nullopt;
 	}
 	[[nodiscard]] bool stutter_active() const override { return false; }
+	[[nodiscard]] std::optional<uint8_t> compressor_meter() const override { return std::nullopt; }
 	[[nodiscard]] bool allows_note_tails(project::SlotAddress, std::optional<project::ClipAddress>) const override {
 		return false;
 	}

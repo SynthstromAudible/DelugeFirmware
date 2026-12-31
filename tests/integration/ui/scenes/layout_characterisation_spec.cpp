@@ -23,18 +23,17 @@
 /// sample_claim scenario, which runs those claims against a card. For those rows it pins mod button 6's lower knob and
 /// the record, not that the pitch adjust survives: that is pinned here, on the clip view's new row.
 
+#include "app/hosts.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/pages.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/knob_focus.h"
+#include "ports/root_knobs.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
-#include "hid/led/indicator_leds.h"
 #include "instruments/classic/naming.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -72,6 +71,7 @@
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/knob_pair_printer.h"
 #include "support/root_input.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 
 #include <array>
@@ -355,9 +355,14 @@ std::vector<int32_t> param_snapshot(ParamManager* pm) {
 	return out;
 }
 
-/// @brief Knob @p knob's indicator column as the host's LEDs show it, four segment brightnesses.
+/// @brief Knob @p knob's indicator column as the board shows it after the shell's next frame, four segment
+///        brightnesses: dark if the shell never sent it, as the board starts it.
 std::array<uint8_t, 4> ring(uint8_t knob) {
+	deluge::ui::scenes::spec::tick_shell();
 	const uint8_t* shadow = host_script_ring_shadow(knob);
+	if (shadow == nullptr) {
+		return {};
+	}
 	return {shadow[0], shadow[1], shadow[2], shadow[3]};
 }
 
@@ -374,10 +379,7 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	deluge::ui::scenes::spec::PopupCapture popups;
 	deluge::ui::scenes::spec::make_current(f.song);
 	deluge::ui::test::root_input::open();
-	// Lit first, so zero is what the knobs' owner leaves them at.
-	indicator_leds::setKnobIndicatorLevel(0, 100, false);
-	indicator_leds::setKnobIndicatorLevel(1, 100, false);
-	deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+	deluge::ports::focus_knobs_on(f.clip, false);
 	(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 3);
 	const int32_t mode = record_mode(*f.song, *f.instrument);
 	expect(mode).to_equal(3);
@@ -387,10 +389,8 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	const std::vector<int32_t> row_before = param_snapshot(row_params);
 
 	for (int32_t knob = 0; knob < 2; knob++) {
-		instrumentClipRootView().modEncoderAction(knob, 5);
-		deluge::ui::test::root_input::tick();
-		instrumentClipRootView().modEncoderAction(knob, -3);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(knob, 5);
+		deluge::ui::test::root_input::gold(knob, -3);
 	}
 	deluge::gui::ui::root_knobs::mod_button(2, true);
 	deluge::gui::ui::root_knobs::mod_button(2, false);
@@ -409,8 +409,8 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	expect(ring(0)).to_equal(std::array<uint8_t, 4>{}, "the lower knob's ring");
 	expect(ring(1)).to_equal(std::array<uint8_t, 4>{}, "the upper knob's ring");
 
-	nullifyUIs();
-	deluge::gui::shell_host::release_knobs();
+	deluge::app::take_down_uis();
+	deluge::ports::release_knobs();
 	deluge::ui::scenes::spec::make_current(nullptr);
 }
 
@@ -434,8 +434,7 @@ T* kit_with_drum(spec::SongFixture& f) {
 /// @brief Turn knob @p knob of the clip view one value's worth up (`NonAudioDrum::modChange` steps once per four).
 void turn_one_step(int32_t knob) {
 	for (int32_t i = 0; i < 4; i++) {
-		instrumentClipRootView().modEncoderAction(knob, 1);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(knob, 1);
 	}
 }
 
@@ -674,19 +673,19 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
 			deluge::ui::test::root_input::open();
-			deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+			deluge::ports::focus_knobs_on(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const uint8_t note = drum->note();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
 			turn_one_step(0);
 			turn_one_step(1);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % 16);
 			expect(static_cast<int32_t>(drum->note())).to_equal((note + 1) % 128);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
-			nullifyUIs();
-			deluge::gui::shell_host::release_knobs();
+			deluge::app::take_down_uis();
+			deluge::ports::release_knobs();
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
 
@@ -699,17 +698,17 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			deluge::ui::scenes::spec::PopupCapture popups;
 			deluge::ui::scenes::spec::make_current(f.song);
 			deluge::ui::test::root_input::open();
-			deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+			deluge::ports::focus_knobs_on(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
 			turn_one_step(0);
 			turn_one_step(1);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % NUM_GATE_CHANNELS);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
-			nullifyUIs();
-			deluge::gui::shell_host::release_knobs();
+			deluge::app::take_down_uis();
+			deluge::ports::release_knobs();
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
 	});

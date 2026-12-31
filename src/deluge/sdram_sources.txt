@@ -1,11 +1,20 @@
 # The app's sources whose code runs from SDRAM: interaction-tier code that never runs per sample, kept out of the
 # on-chip SRAM the audio tier needs. One path per line, relative to src/deluge/: a path ending in / names a directory
-# and everything under it, any other path one source file.
+# and everything under it, any other path one source file. The application object's sources (src/app) are named one
+# by one, as src/deluge/robin.toml names them.
 #
 # Read by src/deluge/CMakeLists.txt (these sources build without LTO, for size) and by the device link
 # (src/platform/device/build/device.rs archives their objects into libdeluge_app_gui.a, which
 # linker/sdram_sections.x places in SDRAM).
-gui/
+../app/app.cpp
+../app/composition.cpp
+../app/entry.cpp
+../app/guest.cpp
+../app/hosts.cpp
+../app/remote_display.cpp
+../app/root_view.cpp
+../app/ui_host.cpp
+ports/
 storage/DX7Cartridge.cpp
 storage/audio/blocking_sample_load.cpp
 storage/load/
@@ -130,7 +139,7 @@ model/project_bridge/song_settings_projection.cpp
 model/project_bridge/source_bridge.cpp
 model/project_bridge/topology_bridge.cpp
 playback/tap_tempo.cpp
-hid/encoder_input.cpp
+hid/led/pad_timing.cpp
 model/note/row_publication.cpp
 model/clip/instrument_clip_storage.cpp
 model/clip/instrument_clip_changes.cpp

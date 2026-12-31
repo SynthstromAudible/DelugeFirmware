@@ -9,9 +9,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/display.h"
-
-#include "support/popup_capture.h"
 #include "support/slicer_scene_fixtures.h"
 
 // NOT `support/card_access.h`; the omission is deliberate. Nothing here drives a listing, and the
@@ -83,12 +80,6 @@ std::vector<int32_t> starts(int32_t n) {
 
 // clang-format off
 describe slicer_behaviour("the slicer, through the board", $ {
-
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
 
 	// Rules from origin/main:src/deluge/gui/ui/slicer.cpp (selectEncoderAction, horizontalEncoderAction,
 	// verticalEncoderAction, buttonAction, padAction).

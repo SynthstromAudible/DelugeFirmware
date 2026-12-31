@@ -2,6 +2,7 @@
 #include "base/notify/notice_queue.h"
 #include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
+#include "ui/shell/loading_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -14,6 +15,7 @@
 #include <span>
 #include <string_view>
 
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/style.h"
 
 #include "cppspec.hpp"
@@ -198,7 +200,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 	it("the idle deadline arriving while the working animation runs pushes no screensaver", _ {
 		// `shell::Screensaver::tick` (`src/ui/shell/screensaver.cpp`) mirrors `Screensaver::timerEvent`
-		// (`hid/display/screensaver.cpp`): the working animation inhibits it, and each inhibited check re-arms the full
+		// (`origin/main:src/deluge/hid/display/screensaver.cpp`): the working animation inhibits it, and each inhibited check re-arms the full
 		// timeout from then.
 		deluge::base::notify::dirty().drain();
 		drain_global_notices();
@@ -231,7 +233,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		r.shell.tick(1000);
 		expect(stacked(r, SceneKind::Screensaver)).to_be_true();
 		// While showing, the service re-checks its inhibitors (`kInhibitRecheckMS` in `Screensaver::timerEvent`,
-		// `hid/display/screensaver.cpp`).
+		// `origin/main:src/deluge/hid/display/screensaver.cpp`).
 		expect(r.shell.next_wake().has_value()).to_be_true();
 
 		deluge::base::notify::notice_text("Loading", deluge::base::notify::Notice::Kind::Working);
@@ -260,7 +262,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 	it("a working animation that ends before the idle deadline does not move it", _ {
 		// Main asks about inhibitors only when the deadline comes (`Screensaver::timerEvent` in
-		// `hid/display/screensaver.cpp`).
+		// `origin/main:src/deluge/hid/display/screensaver.cpp`).
 		deluge::base::notify::dirty().drain();
 		drain_global_notices();
 		Rig r{ShellConfig{.screensaver_idle_ms = 1000, .seed = 7}};
@@ -278,7 +280,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 	it("a timed popup does not inhibit the screensaver", _ {
 		// Legacy's inhibitors are the permanent-looking popup class, the working animation and stem export only
-		// (`Screensaver::timerEvent`'s inhibitor arm in `hid/display/screensaver.cpp`): an ordinary popup is covered.
+		// (`Screensaver::timerEvent`'s inhibitor arm in `origin/main:src/deluge/hid/display/screensaver.cpp`): an ordinary popup is covered.
 		deluge::base::notify::dirty().drain();
 		drain_global_notices();
 		Rig r{ShellConfig{.screensaver_idle_ms = 1000, .seed = 7}};
@@ -381,7 +383,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		expect(r.screensaver.enters).to_equal(0);
 		expect(r.shell.next_wake().has_value()).to_be_false();
 
-		// `Screensaver::settingsChanged`'s `arm()` arm (`hid/display/screensaver.cpp`): the deadline
+		// `Screensaver::settingsChanged`'s `arm()` arm (`origin/main:src/deluge/hid/display/screensaver.cpp`): the deadline
 		// is re-armed from *now*, which for this layer is the last tick's clock -- 100000, not 0.
 		// Asserted through `next_wake()` before the push, so the example is about the arm and not
 		// only about the eventual appearance.
@@ -395,7 +397,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		expect(r.shell.stack().top().kind()).to_equal(SceneKind::Screensaver);
 		expect(r.screensaver.enters).to_equal(1);
 
-		// The OFF arm (`Screensaver::settingsChanged`'s `unsetTimer` in `hid/display/screensaver.cpp`), and legacy's
+		// The OFF arm (`Screensaver::settingsChanged`'s `unsetTimer` in `origin/main:src/deluge/hid/display/screensaver.cpp`), and legacy's
 		// ordering: the wake is unconditional and happens *before* the OFF test, so switching the screensaver off while
 		// it is showing takes it down rather than stranding the panel.
 		r.shell.set_screensaver_idle_ms(0);
@@ -460,7 +462,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		expect(r.screensaver.enters).to_equal(1);
 	});
 
-	it("song_loading(true) resets to Loading and locks input; (false) restores the song root", _ {
+	it("song_loading(true) resets to the load's window; (false) restores the song root", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		r.shell.init(SceneId{kRoot, 0});
@@ -470,17 +472,16 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 		r.shell.song_loading(true);
 		expect(r.shell.stack().top().kind()).to_equal(SceneKind::Loading);
-		expect(r.shell.lowering().input_locked()).to_be_true();
+		expect(r.shell.stack().depth()).to_equal(size_t(1));
 		expect(r.root.exits).to_equal(1);
 
-		// Dropped at the lowering level while the input lock is held, so no scene ever sees it.
+		// The root is off the stack: nothing reaches it while the window is up.
 		r.shell.on_board_event(button_ev(8, 3, true), 10);
-		r.shell.tick(10);
+		r.shell.route_input(10);
 		expect(r.root.events).to_equal(0);
 
 		r.shell.song_loading(false);
 		expect(r.shell.stack().top().kind()).to_equal(kRoot);
-		expect(r.shell.lowering().input_locked()).to_be_false();
 		expect(r.root.enters).to_equal(2);
 		expect(r.root.last_arg).to_equal(uint16_t(42));
 
@@ -493,6 +494,44 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		unhooked.shell.song_loading(false);
 		expect(unhooked.shell.stack().depth()).to_equal(size_t(0));
 		expect(unhooked.shell.stack().top().kind()).to_equal(SceneKind::Null);
+	});
+
+	it("the load's window answers LOAD and SELECT through its hooks, swallows a pad and leaves the rest", _ {
+		static int load_presses = 0;
+		static int load_releases = 0;
+		static int select_turned = 0;
+		load_presses = load_releases = select_turned = 0;
+		LoadingScene window;
+		window.set_hooks([](bool on) { (on ? load_presses : load_releases)++; },
+		                 [](int8_t delta) { select_turned += delta; });
+		const BoardProfile profile = lifecycle_profile();
+		ButtonSet held{};
+		const deluge::ui::widgets::core::PadMask pads{};
+		const UiContext ctx{held, pads, false, false, 0, profile};
+		expect(window.handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Load}, ctx).handled)
+		    .to_be_true();
+		expect(window.handle(UiEvent{.kind = UiEvent::Kind::EncoderButton, .on = false, .button = ButtonId::SelectEnc}, ctx)
+		           .handled)
+		    .to_be_true();
+		expect(window
+		           .handle(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = deluge::ui::widgets::core::EncoderRole::Select,
+		                           .delta = -2},
+		                   ctx)
+		           .handled)
+		    .to_be_true();
+		expect(window.handle(UiEvent{.kind = UiEvent::Kind::Pad, .x = 3, .y = 2, .velocity = 64}, ctx).handled)
+		    .to_be_true();
+		expect(window.handle(UiEvent{.kind = UiEvent::Kind::Button, .on = true, .button = ButtonId::Play}, ctx).handled)
+		    .to_be_false();
+		expect(window
+		           .handle(UiEvent{.kind = UiEvent::Kind::Encoder, .encoder = deluge::ui::widgets::core::EncoderRole::Tempo,
+		                           .delta = 1},
+		                   ctx)
+		           .handled)
+		    .to_be_false();
+		expect(load_presses).to_equal(1);
+		expect(load_releases).to_equal(1);
+		expect(select_turned).to_equal(-2);
 	});
 
 	it("Dirty::SongSwapped replaces the root", _ {
