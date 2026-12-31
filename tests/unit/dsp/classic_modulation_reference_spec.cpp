@@ -20,7 +20,6 @@
 // avoid the named fixes' cases, each of which has its own spec, except L5: a hold with nothing to hold, which the
 // envelope runs classify instead (a run may part from the reference only at such a block).
 
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "plugin/types/sync.h"
 #include "reference_classic_modulation.h"
 #include <cstdint>
@@ -31,6 +30,7 @@
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.envelope;
 import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
@@ -47,52 +47,76 @@ using deluge::instruments::classic::types::LFOType;
 
 /// The live code's calls, in the reference's terms: each later change of the live API changes these bodies only.
 namespace live {
-using Env = ::Envelope;
-using Lfo = deluge::instruments::classic::audio::modulation::Lfo;
+using deluge::dsp::fixed::StageChange;
+using deluge::instruments::classic::audio::modulation::AttackStart;
+using deluge::instruments::classic::audio::modulation::EnvelopeOutput;
+using deluge::instruments::classic::audio::modulation::EnvelopeStage;
+using deluge::instruments::classic::audio::modulation::HasSustain;
+using deluge::instruments::classic::audio::modulation::Lfo;
+using deluge::instruments::classic::audio::modulation::ReleaseFrom;
+/// The envelope and the stage change its events and blocks reported since the last take.
+struct Env {
+	deluge::instruments::classic::audio::modulation::Envelope envelope;
+	bool changed = false;
+	Q<31> keep(EnvelopeOutput out) {
+		note(out.change);
+		return out.level;
+	}
+	void note(StageChange change) { changed = changed || change == StageChange::Yes; }
+};
+inline UQ<23> rate_of(uint32_t word) {
+	return UQ<23>::from_raw(word);
+}
 inline Q<31> env_start(Env& e, bool skip, Q<31> sustain, EnvelopeState shape) {
-	return e.note_on(skip, sustain, shape);
+	return e.keep(e.envelope.start(
+	    {.attack = skip ? AttackStart::SkipToDecay : AttackStart::Attack, .sustain = sustain, .shape = shape}));
 }
 inline Q<31> env_render(Env& e, uint32_t n, uint32_t a, uint32_t d, Q<31> s, uint32_t r, EnvelopeState shape, Q<31> f) {
-	return e.render(n, a, d, s, r, shape, f);
+	return e.keep(e.envelope.render(n, {.attack = rate_of(a),
+	                                    .decay = rate_of(d),
+	                                    .release = rate_of(r),
+	                                    .sustain = s,
+	                                    .shape = shape,
+	                                    .follow_input = f}));
 }
 inline Q<31> env_clip(Env& e, uint32_t n, uint32_t a, uint32_t d, Q<31> s, uint32_t r) {
-	return e.render_audio_clip(n, a, d, s, r);
+	return e.keep(
+	    e.envelope.render_clip(n, {.attack = rate_of(a), .decay = rate_of(d), .release = rate_of(r), .sustain = s}));
 }
 inline void env_key_up(Env& e, bool has_sustain) {
-	e.note_off(has_sustain);
+	e.note(e.envelope.key_up(has_sustain ? HasSustain::Yes : HasSustain::No));
 }
+/// A release at any fast rate: the envelope's own releases set 65536, so the rate is written after.
 inline void env_release(Env& e, uint32_t rate) {
-	e.unconditional_release(Env::Stage::Release, rate);
+	e.note(e.envelope.release());
+	e.envelope.fast_rate = rate_of(rate);
 }
 inline void env_release_from_full_if_unstarted(Env& e) {
-	if (e.is_at_attack_start()) {
-		e.set_output_level(Q<31>::max());
-	}
-	e.unconditional_release();
+	e.note(e.envelope.release(ReleaseFrom::FullIfUnstarted));
 }
 inline void env_fast(Env& e, uint32_t rate) {
-	e.unconditional_release(Env::Stage::FastRelease, rate);
+	e.note(e.envelope.fast_release(rate_of(rate)));
 }
 inline void env_stop(Env& e) {
-	e.unconditional_off();
+	e.note(e.envelope.stop());
 }
 inline void env_resume(Env& e, Q<31> level) {
-	e.resume_attack(level);
+	e.envelope.resume_attack(level);
 }
 inline bool env_take_change(Env& e) {
-	return e.take_stage_changed();
+	return std::exchange(e.changed, false);
 }
 inline bool env_at_attack_start(const Env& e) {
-	return e.is_at_attack_start();
+	return e.envelope.stage() == EnvelopeStage::Attack && e.envelope.run.position.position == 0;
 }
 inline uint8_t env_stage(const Env& e) {
-	return std::to_underlying(e.stage());
+	return std::to_underlying(e.envelope.stage());
 }
 inline Q<31> env_level(const Env& e) {
-	return e.output_level();
+	return e.envelope.run.level;
 }
 inline uint32_t env_fast_rate(const Env& e) {
-	return e.fast_release_rate();
+	return e.envelope.fast_rate.raw();
 }
 inline Q<31> lfo_note_on(Lfo& l, LFOType shape, deluge::dsp::fixed::Cong& noise) {
 	return l.note_on(shape, noise);

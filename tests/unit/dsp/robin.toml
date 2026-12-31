@@ -17,6 +17,7 @@ host_sources = [
     "reference_mi_macro_spec.cpp",
     "mi_physical_reference_spec.cpp",
     "analog_drums_reference_spec.cpp",
+    "classic_modulation_bench_spec.cpp",
 ]
 arm_support = ["reference_neon_fm_kernel.s"]
 arm_defines = ["DSP_SPEC_ON_QEMU", "DELUGE_DX7_ASM_PIN=1"]

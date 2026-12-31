@@ -20,5 +20,6 @@
 /// the LFO's waves and phase, and a synced LFO's arithmetic.
 export module deluge.instruments.classic.audio.modulation;
 
+export import :envelope;
 export import :lfo;
 export import :lfo_sync;

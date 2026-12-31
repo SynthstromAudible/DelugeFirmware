@@ -471,7 +471,9 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 	// is reset under the same exclusion it was found in.
 	return voicePool().read([&](const SoundVoiceHost::List& voices) {
 		for (SoundVoice* voice : voices) {
-			if (voice->kernel.note_code() == noteCode && voice->kernel.envelope(0).stage() < Envelope::Stage::Release) {
+			if (voice->kernel.note_code() == noteCode
+			    && voice->kernel.envelope(0).stage()
+			           < deluge::instruments::classic::audio::modulation::EnvelopeStage::Release) {
 				if (resetTimeEntered) {
 					voice->kernel.reset_envelope0_time_entered(AudioEngine::voiceClock());
 				}

@@ -65,7 +65,6 @@ import deluge.instruments.classic.drawing;
 #include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/audio/matrix/program.h"
 #include "instruments/classic/audio/modulation/cable_depth.h"
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
@@ -2076,8 +2075,6 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 	timeStartedSkippingRenderingModFX = AudioEngine::audioSampleTimer;
 	timeStartedSkippingRenderingLFO = AudioEngine::audioSampleTimer;
 	timeStartedSkippingRenderingArp = AudioEngine::audioSampleTimer;
-	// compressor.status = Envelope::Stage::Off; // Was this doing anything? Have removed, to make all of this
-	// completely reversible without doing anything
 
 	setSkippingRendering(true);
 	core().start_skipping();
@@ -3026,8 +3023,10 @@ bool Sound::envelopeHasSustainEver(int32_t e, const deluge::players::ParamReads&
 
 // modelStack may be NULL
 void Sound::fastReleaseAllVoices(ModelStackWithSoundFlags* modelStack) {
-	AudioExcludedSection section;                                     // the render walks and edits this Sound's voices
-	synth_.voices().fast_release_all(kSoftCullIncrement, modelStack); // Accepts NULL
+	AudioExcludedSection section; // the render walks and edits this Sound's voices
+	// Raw: the pool takes the envelope's rate as its word
+	synth_.voices().fast_release_all(deluge::instruments::classic::audio::modulation::kSoftCullRate.raw(),
+	                                 modelStack); // Accepts NULL
 }
 
 void Sound::prepareForHibernation() {

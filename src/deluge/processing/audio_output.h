@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"
@@ -28,6 +27,7 @@
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.audio.modulation;
 
 class ModelStackWithTimelineCounter;
 
@@ -79,7 +79,7 @@ public:
 
 	char const* getXMLTag() override { return "audioTrack"; }
 
-	Envelope envelope;
+	deluge::instruments::classic::audio::modulation::Envelope envelope;
 
 	deluge::dsp::Q<31> amplitudeLastTime{};
 
