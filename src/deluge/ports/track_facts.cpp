@@ -69,10 +69,14 @@ public:
 
 	[[nodiscard]] uint8_t arp_preset(const project::SettingAddress& address) const override {
 		const ArpeggiatorSettings* arp = nullptr;
+		std::optional<ArpeggiatorSettings> recorded;
 		if (currentSong != nullptr) {
 			if (const auto* lane = std::get_if<project::LaneAddress>(&address.owner)) {
 				const ::Drum* drum = bridge::drumWithId(*currentSong, lane->drum_id);
-				arp = drum != nullptr ? &drum->arpSettings : nullptr;
+				if (drum != nullptr) {
+					recorded = drum->recordedArp(); // the row's arp as its record holds it
+					arp = &*recorded;
+				}
 			}
 			else if (const auto* clip = std::get_if<project::ClipAddress>(&address.owner)) {
 				const ::Clip* found = currentSong->clipForId(clip->clip_id);

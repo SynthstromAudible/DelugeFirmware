@@ -17,6 +17,8 @@
 
 #pragma once
 
+import std.compat;
+
 namespace deluge::project {
 
 /// @brief What a kit row plays: a sound, a MIDI note, or a gate output.
@@ -25,5 +27,8 @@ enum class DrumType {
 	MIDI,
 	GATE,
 };
+
+/// The octaves a new gate row's arp plays: one, where every other arp starts at two.
+inline constexpr std::uint8_t kGateRowArpOctaves = 1;
 
 } // namespace deluge::project
