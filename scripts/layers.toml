@@ -497,7 +497,6 @@ may_include = [
     "instruments/classic/state/",
     "instruments/classic/patch.cppm",
     "instruments/classic/patch/",
-    "board_config.h",
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
     "modulation/params/param.h",

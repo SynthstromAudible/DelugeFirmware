@@ -17,8 +17,6 @@
 // The sample source over a scripted port: the pitch and stretch it asks the port to play at (free, manual stretch,
 // sequence sync in both modes), the late start, the resampling cache rule and the stereo-unison fold.
 
-#include "instruments/classic/audio/sources/sample/sample_source.h"
-
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -26,6 +24,7 @@
 
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.ports;
+import deluge.instruments.classic.audio.sources;
 import deluge.dsp.core;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_read;
@@ -36,7 +35,7 @@ import deluge.synth.source;
 #include <cppspec.hpp>
 
 namespace {
-using Sample = deluge::synth::SampleSource;
+using Sample = deluge::instruments::classic::audio::sources::SampleSource;
 using deluge::dsp::Q;
 using deluge::dsp::fixed::sample_read::LoopType;
 using deluge::instruments::classic::audio::ports::SamplePlaybackPort;
@@ -385,6 +384,48 @@ describe sample_source("the classic sample source", ${
 		rig.source.unassign(false);
 		expect(rig.port.unassigns).to_equal(1);
 		expect(rig.source.port()).to_equal(static_cast<SamplePlaybackPort*>(&rig.port));
+	});
+
+	it("clamps a manual time-stretch amount outside -48..48 (B1)", _ {
+		Rig rig;
+		rig.port.amount = 60;
+		std::ignore = rig.render(kUnity);
+		expect(rig.port.rendered->ratio).to_equal(268435456); // the +48 factor, 2^28
+		rig.port.amount = -60;
+		std::ignore = rig.render(kUnity);
+		expect(rig.port.rendered->ratio).to_equal(1048576); // the -48 factor, 2^20
+	});
+
+	it("saturates a synced stretch that undoes a deep manual pitch instead of wrapping it (B5)", _ {
+		Rig rig;
+		rig.port.independent = true;
+		rig.sync(32000);
+		std::ignore = rig.render(1u << 20); // 2^29 * 2^24 / 2^20 = 2^33
+		expect(static_cast<uint32_t>(rig.port.rendered->ratio)).to_equal(UINT32_MAX);
+	});
+
+	it("saturates a synced pitch past 32 bits instead of wrapping it (B5)", _ {
+		Rig rig;
+		rig.sync(32000);
+		std::ignore = rig.render(1u << 28); // 2^28 * 32000 / 1000 = 2^33
+		expect(static_cast<uint32_t>(rig.port.rendered->increment)).to_equal(UINT32_MAX);
+	});
+
+	it("saturates a manual stretch of a saturated ratio instead of wrapping it (B5)", _ {
+		Rig rig;
+		rig.port.independent = true;
+		rig.port.amount = 12;
+		std::ignore = rig.render(1u << 15); // the undo saturates at 2^32 - 1; times 2 wraps
+		expect(static_cast<uint32_t>(rig.port.rendered->ratio)).to_equal(UINT32_MAX);
+	});
+
+	it("checks a loop at a nearly stalled rate without dividing by zero (B1)", _ {
+		Rig rig;
+		rig.port.amount = -48;
+		rig.port.loop = LoopType::LowLevel;
+		rig.port.points = {.start = 0, .end = 10000};
+		std::ignore = rig.render(15); // 15 x 2^20 >> 24 = 0 frames a played frame
+		expect(rig.port.cached.has_value()).to_be_true();
 	});
 });
 // clang-format on

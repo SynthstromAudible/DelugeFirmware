@@ -1,9 +1,6 @@
-#include "instruments/classic/audio/sources/sample/time_stretch_adjust.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <span>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -28,12 +25,11 @@ constexpr uint32_t fingerprint(const Array& table) {
 	return h;
 }
 
-// Recorded from the app's tables these replace (sineWaveSmall, decayTableSmall4/8, timeStretchAdjustTable).
+// Recorded from the app's tables these replace (sineWaveSmall, decayTableSmall4/8).
 constexpr uint32_t kSineSmallFingerprint = 0x5b634410;
 constexpr uint32_t kDecaySmall4Fingerprint = 0x67b60de0;
 constexpr uint32_t kDecaySmall8Fingerprint = 0xfe5011a2;
-constexpr uint32_t kTimeStretchAdjustFingerprint = 0x35988bd8;
-// The manual time-stretch factors the sample source reads: amounts -48 to +48.
+// Recorded from the app's timeStretchAdjustTable: the manual time-stretch factors for amounts -48 to +48.
 constexpr uint32_t kManualStretchFingerprint = 0x0beafbd8;
 } // namespace
 
@@ -47,13 +43,9 @@ describe dsp_tables("the DSP library's lookup tables", ${
 		expect(fingerprint(tables::kSineSmall)).to_equal(kSineSmallFingerprint);
 		expect(fingerprint(tables::kDecaySmall4)).to_equal(kDecaySmall4Fingerprint);
 		expect(fingerprint(tables::kDecaySmall8)).to_equal(kDecaySmall8Fingerprint);
-		expect(fingerprint(deluge::synth::kTimeStretchAdjust)).to_equal(kTimeStretchAdjustFingerprint);
 	});
 
 	it("hold the manual time-stretch factors the sample source was recorded with", _ {
-		const std::span<const int32_t> table{deluge::synth::kTimeStretchAdjust};
-		expect(fingerprint(table.first<97>())).to_equal(kManualStretchFingerprint);
-		expect(std::ranges::all_of(table.subspan<97>(), [](int32_t factor) { return factor == 0; })).to_be_true();
 		std::array<int32_t, 97> factors{};
 		std::ranges::transform(deluge::dsp::fixed::timestretch::kManualStretch, factors.begin(),
 		                       [](deluge::dsp::fixed::timestretch::Ratio factor) { return static_cast<int32_t>(factor.raw()); });

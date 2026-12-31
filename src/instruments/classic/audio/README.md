@@ -30,7 +30,7 @@ And its family headers:
 Rules:
 - Its words are the instrument's public modules (`deluge.instruments.classic.types`, `.state`, `.patch`) and the synth
   contracts (`deluge.synth.source`, `.engine`, `.voice`). It includes `dsp/`, `base/`, `plugin/`, `synth/`,
-  `effects/saturation.h`, `board_config.h`, the three app headers below and the standard library
+  `effects/saturation.h`, the three app headers below and the standard library
   (`scripts/layers.toml`, library `instruments-classic-audio`).
 - Nothing outside `src/instruments/classic` includes or imports it (`classic-audio-private`): the legacy runtime's
   includes and imports, and the integration scenarios' that drive it, are counted in `scripts/layers_baseline.txt` and

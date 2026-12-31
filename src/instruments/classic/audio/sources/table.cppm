@@ -18,7 +18,6 @@
 module;
 
 #include "instruments/classic/audio/sources/input/input_source.h"
-#include "instruments/classic/audio/sources/sample/sample_source.h"
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 
 /// @file
@@ -38,6 +37,7 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.engine_table;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.types;
+import :sample;
 import :supersaw;
 import :virtual_analog;
 import :wavetable;
@@ -63,7 +63,7 @@ struct HeldBuild {
 
 /// @brief The sample row: a file played through its port, at its own rate; its note-on is the slot's whole note-on.
 struct SampleKind {
-	using Source = synth::SampleSource;
+	using Source = SampleSource;
 	static constexpr bool kHeld = false;
 	static constexpr bool kOwnsNote = true;
 	static constexpr bool kOwnRate = true;

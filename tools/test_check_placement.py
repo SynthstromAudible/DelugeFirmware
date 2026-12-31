@@ -399,7 +399,7 @@ class IsaTests(unittest.TestCase):
             "deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run()",
             "deluge::synth::SlotEngine::render(int)",
             "deluge::synth::Dx7Engine::render(int)",
-            "deluge::synth::SampleSource::render(int)",
+            "deluge::instruments::classic::audio::sources::SampleSource::render(int)",
             "deluge::synth::InputSource::render_input(int)",
             "deluge::synth::synced_period_ticks(int, int)",
             "Envelope::render()",

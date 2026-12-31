@@ -187,7 +187,7 @@ src/instruments/classic/audio/modulation/lfo.h raw=0 boundary=13
 src/instruments/classic/audio/modulation/lfo_sync.h raw=0 boundary=1
 src/instruments/classic/audio/sources/dx7.cpp raw=0 boundary=3
 src/instruments/classic/audio/sources/input/input_source.cpp raw=0 boundary=2
-src/instruments/classic/audio/sources/sample/sample_source.cpp raw=0 boundary=5
+src/instruments/classic/audio/sources/sample.cpp raw=0 boundary=7
 src/instruments/classic/audio/sources/slot.cpp raw=0 boundary=1
 src/instruments/classic/audio/sources/supersaw.cpp raw=0 boundary=2
 src/instruments/classic/audio/sources/supersaw.cppm raw=0 boundary=4
