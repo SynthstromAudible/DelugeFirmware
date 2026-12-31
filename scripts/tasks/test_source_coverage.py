@@ -62,7 +62,7 @@ BY_PREFIX = {
     "src/deluge/model/sample/sample.cpp",
     "src/deluge/model/voice/voice_sample.cpp",
     "src/deluge/processing/engines/audio_engine.cpp",
-    "src/synth/sources/sample/sample_source.cpp",
+    "src/instruments/classic/audio/sources/sample/sample_source.cpp",
 }
 
 
@@ -82,7 +82,7 @@ class ScopeTest(unittest.TestCase):
         )
         self.assertIn(
             "SampleSource::stretch_to_undo_pitch(",
-            sc.SCOPE["src/synth/sources/sample/sample_source.cpp"],
+            sc.SCOPE["src/instruments/classic/audio/sources/sample/sample_source.cpp"],
         )
         for key in sc.SCOPE:
             with self.subTest(key=key):

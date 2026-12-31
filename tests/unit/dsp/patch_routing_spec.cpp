@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "instruments/classic/cable_records.h"
-#include "synth/modulation/patch_routing.h"
 
 #include "modulation/params/param.h"
 #include "support/printers/cable_target_printer.h"

@@ -18,12 +18,12 @@
 #include "instruments/classic/state_access.h"
 
 #include "effects/state.h"
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/record_edit.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 
 import std.compat;
 import deluge.instruments.classic.state;
@@ -52,7 +52,7 @@ namespace {
 } // namespace
 
 SynthMode synth_mode(const SoundState& state) noexcept {
-	return synth::mode_of(state.plays.engine);
+	return audio::engine_table::mode_of(state.plays.engine);
 }
 
 OscType source_type(const SoundState& state, SourceId id) noexcept {

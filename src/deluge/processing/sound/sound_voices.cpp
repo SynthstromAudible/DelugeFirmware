@@ -20,6 +20,10 @@
 /// (voice_setup.h) and hands it over, and the host the sound's voice pool draws on.
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/modulation/envelope.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
+import deluge.instruments.classic.audio.sources;
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -37,10 +41,6 @@
 #include "processing/sound/sound.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/wave_table/wave_table.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/modulation/envelope.h"
-#include "synth/modulation/patch_routing.h"
-#include "synth/sources/source_slot.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/synth_noise.h"
@@ -51,7 +51,7 @@ import deluge.synth.voice;
 using namespace deluge::log::literals;
 using deluge::audio::audio_log;
 
-using deluge::synth::SourceSlot;
+using deluge::instruments::classic::audio::sources::SourceSlot;
 
 namespace params = deluge::modulation::params;
 
@@ -104,7 +104,8 @@ void Sound::voiceExpressionImmediate(SoundVoice& voice, int32_t voiceLevelValue,
 }
 
 void Sound::dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-                             const deluge::synth::SoundConfig& config, const deluge::synth::BlockValues& cfg) const {
+                             const deluge::instruments::classic::audio::voicing::SoundConfig& config,
+                             const deluge::instruments::classic::audio::backend::BlockValues& cfg) const {
 #if defined(DELUGE_PARAM_DUMP)
 	std::array<deluge::param_dump::SourceState, kMaxNumVoicesUnison * kNumSources> states{};
 	size_t n = 0;
@@ -271,7 +272,7 @@ deluge::synth::NoteSetup SoundVoiceHost::prepare(SoundVoice& voice, Context mode
 	                                                sampleSyncLength, ticksLate, false);
 
 	// The samples' ports play this note's source through this voice's guides
-	const deluge::synth::SoundConfig& config = sound->config();
+	const deluge::instruments::classic::audio::voicing::SoundConfig& config = sound->config();
 	for (int32_t s = 0; s < kNumSources; s++) {
 		if (sound->playsSlots() && sound->oscType(s) == OscType::Sample && voice.part.guides[s].audioFileHolder) {
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
@@ -331,8 +332,8 @@ uint32_t SoundVoiceHost::sources_changed() const {
 }
 
 void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-                                    const deluge::synth::SoundConfig& config,
-                                    const deluge::synth::BlockValues& values) const {
+                                    const deluge::instruments::classic::audio::voicing::SoundConfig& config,
+                                    const deluge::instruments::classic::audio::backend::BlockValues& values) const {
 	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
 	sound->dumpVoiceSources(voice, controlBlock, config, values);
 }

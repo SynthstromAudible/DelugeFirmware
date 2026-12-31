@@ -62,12 +62,12 @@ BREAKS: list[Break] = [
         ".ping_pong = !settings.ping_pong,",
     ),
     Break(
-        "src/synth/sources/va/va_shapes.cpp",
+        "src/instruments/classic/audio/sources/va/va_shapes.cpp",
         "const bool pulse_wave = (controls.pulse_width != 0);\n\tconst uint32_t square_pulse_width",
         "const bool pulse_wave = (controls.pulse_width == 0);\n\tconst uint32_t square_pulse_width",
     ),
     Break(
-        "src/synth/engines/fm_engine.cpp",
+        "src/instruments/classic/audio/engines/fm.cpp",
         "\tstd::ranges::copy(modulator_volume, modulator_amplitude_last_time_.begin());",
         "\t(void)modulator_volume;",
     ),

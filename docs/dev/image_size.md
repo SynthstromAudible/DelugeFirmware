@@ -362,6 +362,16 @@ and a sample pool; everything else runs or lives in SDRAM.
   posts instead of running, an `AudioExcludedSection`). Findings present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
   fails the build. `--report-hot` prints the size of the code the hot roots reach, by library.
+- **The render tiers stay ARM.** The same check fails when a function only the ARM libraries define is linked as
+  Thumb. `[isa] arm` in `tools/placement_roots.toml` names them by qualified name (return type and parameters
+  dropped): the classic and modern render tiers' namespaces, the synth contracts instantiated over classic's backend,
+  the families classic's tier defines under `deluge::synth` or global names, and the standard library instantiated
+  over the tier's types. A Thumb library that instantiates one of the tier's inline members (an in-class body of a
+  module, a template) emits a weak copy of its own, and the link may keep that copy over the tier's: the render tier
+  then runs Thumb code through every call and vtable entry that names it. It reads each function symbol's Thumb bit
+  (bit 0 of `st_value`), the bit every branch and vtable entry goes through, and checks every such function rather
+  than only those the walk reaches, since a taken-over copy is usually called through a vtable. The fix is to define
+  the member out of line in the tier's own unit, so the tier's copy is the only one.
 - **A file the render and the interaction tier share is split by tier.** The check walks direct calls only, so a
   function that branches on the tier at run time (`deluge::memory::onRenderTier()`) reaches both tiers' callees as
   far as it can tell; render code calls a render-tier entry point instead (`PlaybackHandler::expectEventRendered`, not

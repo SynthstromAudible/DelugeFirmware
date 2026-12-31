@@ -23,13 +23,13 @@
 /// take structural keys. Shared records (a pitch, a range) take their rules from the first oscillator's rows, which
 /// every owner of the record shares.
 
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/setting_rows.h"
 #include "plugin/setting_fields.h"
 #include "plugin/sync_codec.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "synth/engines/engine_table.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
@@ -240,8 +240,8 @@ engine_alternatives(std::tuple<Rows...>* /*rows*/) {
 	return {sch::Alternative{.word = row("mode").choices[std::to_underlying(Rows::kMode)],
 	                         .record = engine_record<Rows>()}...};
 }
-inline constexpr auto kEngineAlternatives = engine_alternatives(static_cast<synth::EngineRows*>(nullptr));
-inline constexpr sch::VariantDesc kEngineKinds = sch::variant_of<synth::EngineState>(kEngineAlternatives);
+inline constexpr auto kEngineAlternatives = engine_alternatives(static_cast<audio::engine_table::EngineRows*>(nullptr));
+inline constexpr sch::VariantDesc kEngineKinds = sch::variant_of<audio::engine_table::EngineState>(kEngineAlternatives);
 
 inline constexpr std::array kLfoFields{
     setting<&state::LfoState::shape>(row("lfo1/type")),

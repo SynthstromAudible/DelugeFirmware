@@ -16,7 +16,7 @@
  */
 
 // The source levels' de-zipper: when a block's levels jump instead of ramping, and the filter gain it remembers.
-#include "synth/engines/source_levels.h"
+import deluge.instruments.classic.audio.controls;
 
 #include <cstdint>
 
@@ -27,8 +27,8 @@ import deluge.instruments.classic.state;
 
 namespace {
 using deluge::dsp::Q;
+using deluge::instruments::classic::audio::controls::SourceLevels;
 using deluge::instruments::classic::state::kInstantAttack;
-using deluge::synth::SourceLevels;
 
 // clang-format off
 describe source_levels_spec_body("SourceLevels", ${

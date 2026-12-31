@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "synth/voice/voice_inputs.h"
+#include "instruments/classic/audio/voice/voice_inputs.h"
 import std.compat;
 
 class ModelStackWithSoundFlags;

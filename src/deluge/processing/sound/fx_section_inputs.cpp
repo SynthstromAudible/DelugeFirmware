@@ -21,6 +21,7 @@
 #include "processing/players/param_reads.h"
 #include "util/synth_noise.h"
 
+#include "instruments/classic/audio/matrix/param_format.h"
 #include "model/fx/effect_reads.h"
 #include "model/fx/song_stutter.h"
 #include "modulation/params/param.h"
@@ -28,7 +29,6 @@
 #include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
-#include "synth/matrix/param_format.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.params;

@@ -5,6 +5,7 @@ use = ["app_warnings"]
 sources = ["*.cpp", "drivers/*.cpp", "support/*.cpp"]
 include_dirs = ["../..", ".."]
 deps = [
+    "instruments_classic_audio",
     "project",
     "deluge_app",
     "level3",

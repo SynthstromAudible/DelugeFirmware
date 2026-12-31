@@ -21,7 +21,7 @@ deps = [
     "dsp_drivers",
     "dsp_fixed",
     "dsp_fp",
-    "synth",
+    "instruments_classic_audio",
     "base",
     "contract",
     "numeric",

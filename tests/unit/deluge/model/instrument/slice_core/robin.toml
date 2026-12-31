@@ -30,6 +30,7 @@ include_dirs = [
 ]
 defines = ["_GLIBCXX_USE_TBB_PAR_BACKEND=0"]
 deps = [
+    "instruments_classic_audio",
     "project",
     "gfx_oled",
     "instruments_classic_public",

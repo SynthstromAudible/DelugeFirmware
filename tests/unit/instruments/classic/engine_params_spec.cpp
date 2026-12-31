@@ -20,8 +20,8 @@ namespace {
 
 constexpr std::array kModes{SynthMode::Subtractive, SynthMode::Ringmod, SynthMode::Fm, SynthMode::Dx7};
 
-/// What the voice's DX7 controls read (synth/voice/voice.cpp `dx7_controls`), and the source-activity rules read in
-/// DX7 mode: the DX7's own params and the first envelope's attack.
+/// What the voice's DX7 controls read (instruments/classic/audio/voice/voice.cpp `dx7_controls`), and the
+/// source-activity rules read in DX7 mode: the DX7's own params and the first envelope's attack.
 constexpr std::array kDx7Reads{params::kDx7Level, params::kDx7Pitch, params::kDx7AmpMod, params::kEnv1Attack};
 
 /// What the oscillator engines' controls read (`dual_source_controls`, `fm_controls`), with the noise and both slots'

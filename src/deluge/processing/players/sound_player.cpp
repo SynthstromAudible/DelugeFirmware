@@ -18,6 +18,8 @@
 #include "processing/players/sound_player.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/program.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "model/output.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/working_copies.h"
@@ -42,8 +44,6 @@
 #include "processing/players/set_kind.h"
 #include "processing/sound/sound.h"
 #include "project/lane_play.h"
-#include "synth/matrix/program.h"
-#include "synth/modulation/patch_routing.h"
 import std.compat;
 import deluge.note_devices.arp.params;
 

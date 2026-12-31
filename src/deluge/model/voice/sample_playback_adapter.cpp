@@ -134,7 +134,7 @@ int32_t SamplePlaybackAdapter::bytes_per_frame() const {
 	return sample->byteDepth * sample->numChannels;
 }
 
-// --- deluge::synth::SamplePlaybackPort -----------------------------------------------------------------------
+// --- deluge::instruments::classic::audio::ports::SamplePlaybackPort --------------------------------------------------
 
 int32_t SamplePlaybackAdapter::num_channels() const {
 	return (((Sample*)guide_->audioFileHolder->audioFile)->numChannels == 2) ? 2 : 1;
