@@ -62,9 +62,9 @@ BREAKS: list[Break] = [
         ".ping_pong = !settings.ping_pong,",
     ),
     Break(
-        "src/instruments/classic/audio/sources/va/va_shapes.cpp",
-        "const bool pulse_wave = (controls.pulse_width != 0);\n\tconst uint32_t square_pulse_width",
-        "const bool pulse_wave = (controls.pulse_width == 0);\n\tconst uint32_t square_pulse_width",
+        "src/instruments/classic/audio/sources/va_shapes.cpp",
+        "const bool pulsing = controls.pulse_width != 0;\n\tconst UQ<32> width",
+        "const bool pulsing = controls.pulse_width == 0;\n\tconst UQ<32> width",
     ),
     Break(
         "src/instruments/classic/audio/engines/fm.cpp",

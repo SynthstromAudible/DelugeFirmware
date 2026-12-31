@@ -67,7 +67,7 @@ struct BlockControls {
 	/// When true, VCA-scale the wave and mix it into @c output's prior contents (the normal voice path). When
 	/// false, write the raw "standalone" wave straight out (e.g. the ring-mod carrier, which is multiplied later).
 	bool apply_amplitude{};
-	/// Raw pulse-width modulation (UQ0.32, sign-magnitude). Zero ⇒ no pulse. Each shape derives its own pulse
+	/// Raw pulse-width modulation: a two's complement Q0.31 word. Zero ⇒ no pulse. Each shape derives its own pulse
 	/// behaviour from this: the square turns it into a perfect (ring-modulated) pulse, while the saw/sine/
 	/// triangle/analog-square turn it into pulse-width-*as-sync* (the render phase is rewritten and the wave is
 	/// hard-synced to its own untouched-rate phase). That derivation lives in the shapes, not here.

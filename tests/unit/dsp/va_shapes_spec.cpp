@@ -21,7 +21,6 @@
 // to any sample or phase of any arm changes one.
 
 import deluge.instruments.classic.audio.backend;
-#include "instruments/classic/audio/sources/va/va_shapes.h"
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.types;
 
@@ -45,7 +44,7 @@ using deluge::dsp::UQ;
 using deluge::instruments::classic::audio::backend::BlockControls;
 using deluge::instruments::classic::audio::sources::VirtualAnalogSource;
 using deluge::instruments::classic::types::OscType;
-namespace va = deluge::synth::va_shape;
+namespace va = deluge::instruments::classic::audio::sources::va;
 using Wave = va::Wave;
 
 constexpr std::size_t kBlock = 16;
@@ -175,30 +174,92 @@ describe va_shapes_describe("the virtual-analog shapes", ${
 	});
 
 	it("maps the six VA types to their waves", _ {
-		expect(va::is_virtual_analog(OscType::Sine)).to_be_true();
-		expect(va::is_virtual_analog(OscType::AnalogSaw2)).to_be_true();
-		expect(va::is_virtual_analog(OscType::Supersaw)).to_be_false();
-		expect(va::is_virtual_analog(OscType::Wavetable)).to_be_false();
-		expect(va::wave_for(OscType::Sine)).to_equal(Wave::Sine);
-		expect(va::wave_for(OscType::Triangle)).to_equal(Wave::Triangle);
-		expect(va::wave_for(OscType::Square)).to_equal(Wave::Square);
-		expect(va::wave_for(OscType::AnalogSquare)).to_equal(Wave::AnalogSquare);
-		expect(va::wave_for(OscType::Saw)).to_equal(Wave::Saw);
-		expect(va::wave_for(OscType::AnalogSaw2)).to_equal(Wave::AnalogSaw);
+		expect(va::wave_for(OscType::Supersaw).has_value()).to_be_false();
+		expect(va::wave_for(OscType::Wavetable).has_value()).to_be_false();
+		expect(va::wave_for(OscType::InputStereo).has_value()).to_be_false();
+		expect(va::wave_for(OscType::Sine).value()).to_equal(Wave::Sine);
+		expect(va::wave_for(OscType::Triangle).value()).to_equal(Wave::Triangle);
+		expect(va::wave_for(OscType::Square).value()).to_equal(Wave::Square);
+		expect(va::wave_for(OscType::AnalogSquare).value()).to_equal(Wave::AnalogSquare);
+		expect(va::wave_for(OscType::Saw).value()).to_equal(Wave::Saw);
+		expect(va::wave_for(OscType::AnalogSaw2).value()).to_equal(Wave::AnalogSaw);
 	});
 
 	it("starts the triangle a quarter cycle in and every other type at 0", _ {
-		expect(va::initial_phase_for_zero(OscType::Triangle)).to_equal(0x40000000u);
-		expect(va::initial_phase_for_zero(OscType::Sine)).to_equal(0u);
-		expect(va::initial_phase_for_zero(OscType::Wavetable)).to_equal(0u);
+		expect(va::zero_crossing_phase(OscType::Triangle).raw()).to_equal(0x40000000u);
+		expect(va::zero_crossing_phase(OscType::Sine).raw()).to_equal(0u);
+		expect(va::zero_crossing_phase(OscType::Wavetable).raw()).to_equal(0u);
 	});
 
 	it("rewrites a master for pulse-as-sync as recorded", _ {
-		const va::PulseRewrite r = va::multiply_pulse_rewrite(0x30000000u, 0x12345678u, 1u << 26);
-		expect(r.phase).to_equal(419952360u);
-		expect(r.increment).to_equal(92274688u);
+		const Phasor r = va::multiply_pulse_rewrite(Q<31>::from_raw(0x30000000),
+		                                            Phasor{UQ<32>::from_raw(0x12345678u), UQ<32>::from_raw(1u << 26)});
+		expect(r.phase().raw()).to_equal(419952360u);
+		expect(r.increment().raw()).to_equal(92274688u);
 	});
 });
 // clang-format on
 
-DELUGE_SPEC(va_shapes_spec, va_shapes_describe)
+namespace {
+/// A standalone (no VCA) block of @p wave hard-synced to a master, at a non-zero amplitude, with the scratch
+/// pre-filled with @p scratch_fill: the standalone wave reads nothing from the scratch.
+/// The block's raw words, which the spec compares.
+std::array<int32_t, kBlock> standalone_synced(Wave wave, uint32_t width, int32_t scratch_fill) {
+	VirtualAnalogSource source{wave, Phasor{UQ<32>::from_raw(0x12345678u), UQ<32>::from_raw(1u << 29)}};
+	std::array<Q<31>, kBlock> out{};
+	std::array<Q<31>, kBlock> scratch{};
+	scratch.fill(Q<31>::from_raw(scratch_fill));
+	const BlockControls controls{.amplitude = Ramp{Q<31>::from_raw(0x30000000), Q<31>{}},
+	                             .apply_amplitude = false,
+	                             .pulse_width = width,
+	                             .retrigger_phase = 0,
+	                             .sync = Phasor{UQ<32>::from_raw(0x40000000u), UQ<32>::from_raw(3u << 27)},
+	                             .cpu_direness = 0};
+	source.render_block(controls, out, scratch);
+	std::array<int32_t, kBlock> words{};
+	std::ranges::transform(out, words.begin(), [](Q<31> sample) { return sample.raw(); });
+	return words;
+}
+
+uint64_t case_digest(Wave wave, uint32_t increment, uint32_t width) {
+	Fnv fnv;
+	render_case(fnv, wave, increment, 0, width, false, false, 0);
+	return fnv.h;
+}
+} // namespace
+
+// clang-format off
+describe va_shapes_bugs("the virtual-analog shapes at their edges", ${
+	// The most negative width's magnitude saturates: it renders as the next width up
+	it("rewrites width -1.0 as 1 - 2^-31", _ {
+		const Phasor master{UQ<32>::from_raw(0x12345678u), UQ<32>::from_raw(1u << 26)};
+		const Phasor a = va::multiply_pulse_rewrite(Q<31>::min(), master);
+		const Phasor b = va::multiply_pulse_rewrite(Q<31>::from_raw(-0x7FFFFFFF), master);
+		expect(a.phase().raw()).to_equal(b.phase().raw());
+		expect(a.increment().raw()).to_equal(b.increment().raw());
+	});
+	it("renders width 0x80000000 as 0x80000001 on every wave", _ {
+		for (Wave wave : kWaves) {
+			for (uint32_t increment : kIncrements) {
+				expect(case_digest(wave, increment, 0x80000000u)).to_equal(case_digest(wave, increment, 0x80000001u));
+			}
+		}
+	});
+	// Below an increment of 2 the wrap window is empty
+	it("shifts no phase into the next cycle when the master is stalled", _ {
+		const Q<31> width = Q<31>::from_raw(1 << 29);
+		const Phasor stalled{UQ<32>::from_raw(0x10000000u), UQ<32>::from_raw(0)};
+		const Phasor slow{UQ<32>::from_raw(0x10000000u), UQ<32>::from_raw(2)};
+		expect(va::multiply_pulse_rewrite(width, stalled).phase().raw())
+		    .to_equal(va::multiply_pulse_rewrite(width, slow).phase().raw());
+	});
+	// The standalone wave is the wave alone: a synced render reads nothing from the scratch
+	it("reads nothing from the scratch for a synced standalone wave", _ {
+		expect(standalone_synced(Wave::Saw, 0, 0x10000000)).to_equal(standalone_synced(Wave::Saw, 0, 0));
+		expect(standalone_synced(Wave::Square, 0x30000000u, 0x10000000))
+		    .to_equal(standalone_synced(Wave::Square, 0x30000000u, 0));
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(va_shapes_spec, va_shapes_describe, va_shapes_bugs)

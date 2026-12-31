@@ -1818,7 +1818,7 @@ inline constexpr VaShapeConfig kVaSawSync{.wave = VaWave::SAW, .increment = kA3I
 /// @brief The analog saw at A3, hard-synced.
 inline constexpr VaShapeConfig kVaAnalogSawSync{.wave = VaWave::ANALOG_SAW, .increment = kA3Increment, .sync = true};
 
-/// @brief A virtual-analog shape's block as a voice renders it: `synth::va_shape`'s render, its VCA mixing into the
+/// @brief A virtual-analog shape's block as a voice renders it: `sources::va`'s render, its VCA mixing into the
 /// output at a fixed amplitude of a quarter, with the CPU not dire.
 /// @details Setup restarts the shape and its master at phase 0. A synced case's master runs at two fifths of the
 /// audible increment and advances by the block after each render, as the voice's master oscillator does; at A1 that
