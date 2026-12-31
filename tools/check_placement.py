@@ -158,8 +158,9 @@ def path(parents: dict[str, str | None], node: str) -> list[str]:
     return chain[::-1]
 
 
-def sdram_reached(fns, graph, roots, lo, hi, rule="hot") -> list[Violation]:
-    parents = reach(graph, roots)
+def sdram_reached(fns, parents, lo, hi, rule="hot") -> list[Violation]:
+    """Every function of the walk @p parents (from reach()) that lies in `[lo, hi)`, apart from lld's thunks, with the
+    chain it was reached by."""
     return [
         Violation(rule, name, path(parents, name))
         for name in sorted(parents)
@@ -503,7 +504,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_placement: {e}", file=sys.stderr)
         return 2
 
-    findings = sdram_reached(fns, graph, pre + code_only, *SDRAM, rule="pre_sdram")
+    pre_parents = reach(graph, pre + code_only)
+    findings = sdram_reached(fns, pre_parents, *SDRAM, rule="pre_sdram")
     # A prefix function's own body runs before SDRAM is restarted too.
     findings += [
         Violation("pre_sdram", n, [n])
@@ -518,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         hot_graph[name] |= extra
     hot_parents = reach(hot_graph, hot)
     followed = vtables_loaded([fns[n] for n in hot_parents if n in fns], vtables)
-    findings += sdram_reached(fns, hot_graph, hot, *SDRAM, rule="hot")
+    findings += sdram_reached(fns, hot_parents, *SDRAM, rule="hot")
 
     lo, hi = syms["__sdram_text_start"][0], syms["__sdram_text_end"][0]
     allow = [re.compile(a) for a in config.get("vtables", {}).get("allow", [])]
@@ -556,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{size:9d}  {group}")
     print(
         f"check_placement: {len(findings)} finding(s), {len(covered)} known, {len(stale)} stale known; "
-        f"{len(reach(graph, pre))} pre-SDRAM and {len(hot_set)} hot functions walked, {followed} vtables followed"
+        f"{len(pre_parents)} pre-SDRAM and {len(hot_set)} hot functions walked, {followed} vtables followed"
     )
     return verdict(len(findings), len(stale), args.bench_image)
 

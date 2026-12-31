@@ -99,10 +99,19 @@ class ReachTests(unittest.TestCase):
 
     def test_a_violation_names_the_sdram_function_reached(self):
         fns = cp.parse_functions(OBJDUMP)
-        found = cp.sdram_reached(
-            fns, cp.call_graph(fns), ["hot_root"], 0x0C000000, 0x10000000
-        )
+        parents = cp.reach(cp.call_graph(fns), ["hot_root"])
+        found = cp.sdram_reached(fns, parents, 0x0C000000, 0x10000000)
         self.assertEqual([v.function for v in found], ["ui_fn"])
+
+    def test_the_findings_come_from_the_walk_it_is_given(self):
+        fns = cp.parse_functions(OBJDUMP)
+        # A walk that reached only the thunk's target, from a root of its own
+        parents = {"hot_root": None, "ui_fn": "hot_root"}
+        found = cp.sdram_reached(fns, parents, 0x0C000000, 0x10000000, rule="pre_sdram")
+        self.assertEqual(
+            [(v.rule, v.function, v.chain) for v in found],
+            [("pre_sdram", "ui_fn", ["hot_root", "ui_fn"])],
+        )
 
 
 class PrefixTests(unittest.TestCase):
@@ -317,7 +326,9 @@ class VirtualReachTests(unittest.TestCase):
         edges = cp.vtable_edges(fns, [(0x20300000, 0x20300010, {"Edit::apply"})])
         for name, extra in edges.items():
             graph[name] |= extra
-        found = cp.sdram_reached(fns, graph, ["render_tick"], 0x0C000000, 0x10000000)
+        found = cp.sdram_reached(
+            fns, cp.reach(graph, ["render_tick"]), 0x0C000000, 0x10000000
+        )
         self.assertEqual([v.function for v in found], ["record_pairs"])
         self.assertEqual(found[0].chain, ["render_tick", "Edit::apply", "record_pairs"])
 
