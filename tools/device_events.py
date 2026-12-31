@@ -94,7 +94,7 @@ DECLARED: tuple[Event, ...] = (
     _event("STREAM-BENCH-LOADPHASE", "phase steps step_ms span_ms"),
     _event("STREAM-BENCH-LOADED", "song ok"),
     _event("STREAM-BENCH-BEGIN", "first second"),
-    _event("STREAM-BENCH-ARMED", "ms"),
+    _event("STREAM-BENCH-ARMED", "ms arm_publish_us arm_publishes"),
     _event("STREAM-BENCH-DONE", "failures"),
     # A failure's text is its message; the sites name what failed differently.
     _event("STREAM-BENCH-FAIL", optional="what asked got"),
