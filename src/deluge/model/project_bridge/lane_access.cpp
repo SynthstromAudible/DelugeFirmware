@@ -18,6 +18,7 @@
 #include "model/edits/write_recorder.h"
 
 #include "model/edits/midi_cc_model.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -75,7 +76,7 @@ project::DocAutoParam* make_lane(project::Song& song, const project::ParamAddres
 		return write_lane(song, address, context);
 	}
 	if (address.owner.kind == project::OwnerId::Kind::NOTE_ROW && expression_set_missing(engine, address)
-	    && hold_expression_set(engine, address, /*held=*/true)) {
+	    && ensure_expression_set(engine, address)) {
 		return write_lane(song, address, context);
 	}
 	return nullptr;
@@ -151,6 +152,10 @@ void noting_lane(const project::Song& /*song*/, const project::ParamAddress& add
 	// A take's commit notes a lane whose player plays the take, not the lane: the value it shows is no value the lane
 	// held
 	if (project::current_lane_write() == project::LaneWrite::RecordingCommit) {
+		return;
+	}
+	// A version the joined step's fold drops (a run's turn after its first) is no undo's to play again
+	if (edits::joined_step_holds_lane(address)) {
 		return;
 	}
 	const std::optional<LaneTarget> target = lane_exact_found(*static_cast<::Song*>(context), address);

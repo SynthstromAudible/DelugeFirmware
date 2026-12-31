@@ -23,6 +23,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/control_layer.h"
 #include "model/drum/drum.h"
+#include "model/edits/commit.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_baseline.h"
@@ -187,7 +188,7 @@ std::optional<Error> write_clip_value(::Song& song, const project::ParamAddress&
 		if (landed != address || song.project.read_param(address) == nullptr) {
 			return std::nullopt;
 		}
-		// A param whose changes undo never holds (tempo's, say) is written with no step, as its lane edit was
+		// A param whose changes undo never holds (tempo's, say) is written with no step, keeping the history
 		recorded = modulation::params::records_unautomated_change(lane->kind, lane->param_id);
 	}
 	// A turn that leaves the value where it is (a knob at its range's end) writes nothing and opens no step, as a lane
@@ -203,7 +204,7 @@ std::optional<Error> write_clip_value(::Song& song, const project::ParamAddress&
 	}
 	edits::Context ctx{song, song.project};
 	edits::SetClipValue edit{address, value, polarity ? std::optional{std::to_underlying(*polarity)} : std::nullopt};
-	return recorded ? edits::apply(ctx, edit, param_change_step()) : edits::apply(ctx, edit, nullptr);
+	return recorded ? edits::apply(ctx, edit, param_change_step()) : edits::apply_unheld(ctx, edit);
 }
 
 /// The lane edit each source makes outside Track Link, as its path made it before control_write.

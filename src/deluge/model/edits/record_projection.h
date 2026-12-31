@@ -112,6 +112,11 @@ template <>
 struct Follow<project::BaselineRecords> : FollowDefault<project::BaselineRecords> {
 	static bool admits(const Context& ctx, const project::OwnerId& key,
 	                   const project::Shared<project::DocBaselines>& back);
+	/// @return Whether the routes the step leaves @p key (Context::step_end) keep each of its sets within a voice's
+	///         routes, or no fuller than it is now: false refuses the step with Error::TooManyPatchCables.
+	static bool fits(const Context& ctx, const project::OwnerId& key,
+	                 const project::Shared<project::DocBaselines>& back,
+	                 const project::PairsOf<project::BaselineRecords>& pairs);
 	static project::Shared<project::DocBaselines> settled(const Context& ctx, const project::OwnerId& key,
 	                                                      project::Shared<project::DocBaselines> back,
 	                                                      const project::Shared<project::DocBaselines>& current);
@@ -165,6 +170,13 @@ template <>
 struct Follow<project::BackedParamRecords> : FollowManager<project::BackedParamRecords> {
 	static bool admits(const Context& ctx, const project::BackedParamKey& key,
 	                   const project::Shared<project::DocParamManager>& back);
+	/// @return Whether @p back's cables keep the set within a voice's routes over the baselines the step leaves
+	///         (Context::step_end, else the live ones), or no fuller than it is now: false refuses the step with
+	///         Error::TooManyPatchCables. A set going back to the version its pair holds (no write since to take in)
+	///         was that full once, and fits.
+	static bool fits(const Context& ctx, const project::BackedParamKey& key,
+	                 const project::Shared<project::DocParamManager>& back,
+	                 const project::PairsOf<project::BackedParamRecords>& pairs);
 };
 
 /// Each lane goes back with its working copy's take ended first (no command the render makes reaches a copy of what

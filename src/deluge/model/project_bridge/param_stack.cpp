@@ -40,6 +40,8 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_store_handle.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -53,9 +55,10 @@
 #include "processing/players/active_clip_sets.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "project/edit_guard.h"
+#include "project/backed_params.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "ui/controls/knob_focus.h"
 
 import std.compat;
@@ -550,8 +553,10 @@ void bind_clip_player(::TimelineCounter* timeline) {
 
 } // namespace
 
-std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held,
-                                                  std::optional<BendRanges> made) {
+namespace {
+
+/// @p address's holding where it is an expression lane of an owner that keeps expression lanes; none elsewhere.
+std::optional<Holding> expression_holding(::Song& song, const project::ParamAddress& address) {
 	if (address.space != project::ParamSpace::EXPRESSION) {
 		return std::nullopt;
 	}
@@ -561,34 +566,85 @@ std::optional<ExpressionHold> hold_expression_set(::Song& song, const project::P
 	        && holding.holder != Holder::NOTE_CLIP)) {
 		return std::nullopt;
 	}
-	ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
-	const bool before = summary->paramCollection != nullptr;
-	const auto ranges_now = [&]() {
-		const auto* const set = static_cast<const ExpressionParamSet*>(summary->paramCollection);
-		return set == nullptr ? BendRanges{}
-		                      : BendRanges{set->bendRange(BEND_RANGE_MAIN), set->bendRange(BEND_RANGE_FINGER_LEVEL)};
-	};
-	if (held && !before) {
-		if (!holding.manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
-			return std::nullopt;
-		}
-		// The player of the clip takes the set now, before the edit's writes (a redo's included): it then plays them at
-		// once, as `main`'s `AutoParam::setValueForRegion` sets the lane's value, where a bind left to the next block
-		// would drop them and start the set at the clip's position.
-		bind_clip_player(holding.timeline);
+	return holding;
+}
+
+/// The manager record @p address's owner's sets bind to, to read; null where the model holds none (a melodic row's,
+/// which keeps its lanes in its own set).
+const project::DocParamManager* tree_record_of(const project::Song& model, const project::ParamAddress& address) {
+	switch (address.owner.kind) {
+	case project::OwnerId::Kind::CLIP:
+		return model.clip_params.find(address.owner.id);
+	case project::OwnerId::Kind::INSTRUMENT:
+	case project::OwnerId::Kind::DRUM:
+		return model.backed_params.find(address.owner, address.clip_id);
+	case project::OwnerId::Kind::SONG:
+	case project::OwnerId::Kind::NOTE_ROW:
+		return nullptr;
 	}
-	if (!held && before && !summary->containsAutomation() && (!made || *made == ranges_now())) {
-		holding.manager->dropExpressionParamSet();
-		// The store the set moved into the project tree on its first touch goes with it: a set made again later
-		// relocates its own.
-		if (project::DocParamManager* const tree = edits::tree_manager_at(song.project, address)) {
-			if (std::optional<project::DocParamSet>* const store = storeFor(*tree, params::Kind::Expression)) {
-				const project::EditGuard guard{project::ModelEdit::ParamStore};
-				store->reset();
-			}
-		}
+	return nullptr;
+}
+
+/// The key the store handle of @p address's owner names its manager record by.
+ParamOwnerKey tree_key_of(const project::ParamAddress& address) {
+	if (address.owner.kind == project::OwnerId::Kind::CLIP) {
+		return project::ClipId{address.owner.id};
 	}
-	return ExpressionHold{.before = before, .ranges = ranges_now()};
+	return project::BackedParamKey{.owner = address.owner, .clip_id = address.clip_id};
+}
+
+} // namespace
+
+bool ensure_expression_set(::Song& song, const project::ParamAddress& address) {
+	const std::optional<Holding> holding = expression_holding(song, address);
+	if (!holding) {
+		return false;
+	}
+	if (holding->manager->getExpressionParamSetSummary()->paramCollection != nullptr) {
+		return true;
+	}
+	if (!holding->manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
+		return false;
+	}
+	// The player of the clip takes the set now, before the edit's writes (a redo's included): it then plays them at
+	// once, as `main`'s `AutoParam::setValueForRegion` sets the lane's value, where a bind left to the next block would
+	// drop them and start the set at the clip's position.
+	bind_clip_player(holding->timeline);
+	return true;
+}
+
+bool holds_expression_part(const project::DocParamManager& set) {
+	const std::optional<project::DocParamSet>* const part = storeFor(set, params::Kind::Expression);
+	return part != nullptr && part->has_value();
+}
+
+void follow_expression_set(::Song& song, const project::OwnerKey& set) {
+	const project::ParamAddress address =
+	    project::ParamAddress::of(set.owner, {project::ParamSpace::EXPRESSION, plugin::ParamId{0}}, set.clip_id);
+	const std::optional<Holding> holding = expression_holding(song, address);
+	if (!holding) {
+		return;
+	}
+	ParamCollectionSummary* const summary = holding->manager->getExpressionParamSetSummary();
+	const project::DocParamManager* const record = tree_record_of(song.project, address);
+	const bool recorded = record != nullptr && holds_expression_part(*record);
+	if (recorded && summary->paramCollection == nullptr) {
+		if (!ensure_expression_set(song, address)) {
+			return;
+		}
+		// The set made again plays the record's lanes, offsets over its owner's baselines, as a load binds it
+		auto* const made = static_cast<ParamSet*>(summary->paramCollection);
+		const std::optional<project::OwnerId> owner =
+		    project::baseline_owner_of(song.project, project::OwnerKey::of(address));
+		made->setBaselineOwner(owner ? &song.project : nullptr, owner.value_or(project::OwnerId{}));
+		made->bindTreeStore(ParamStoreHandle{.model = &song.project, .owner = tree_key_of(address)});
+		made->projectFromStoreAfterRead(summary);
+	}
+	else if (!recorded && summary->paramCollection != nullptr && summary->paramCollection->domStoreIsExternal()) {
+		// A set bound to a part its record no longer holds; one never bound (made by MPE input, binding on its first
+		// touch) is no record's, and stays
+		holding->manager->dropExpressionParamSet();
+	}
 }
 
 project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address) {
