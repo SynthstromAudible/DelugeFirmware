@@ -17,6 +17,7 @@
 
 #include "model/drum/non_audio_drum.h"
 #include "definitions.h"
+#include "memory/heaps.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "project/doc_drum.h"
@@ -28,24 +29,19 @@ import deluge.base.contract;
 
 using namespace deluge::site::literals;
 
-// The engine's copy of the record's channel (the drum is bound before any read: adopt precedes tag reads at load;
-// runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
+// The record's channel (the drum is bound before any read: adopt precedes tag reads at load; runtime drums bind on
+// addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t NonAudioDrum::channel() const {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		deluge::contract::check(model() != nullptr, "Dr3C"_f);
 	}
-	return channel_;
+	const deluge::project::DocDrum* record = doc();
+	// Unbound (removed from its kit, or not yet adopted), it plays what it last took
+	return deluge::memory::onRenderTier() || record == nullptr ? played().channel : record->identity->channel;
 }
 
 void NonAudioDrum::setChannel(uint8_t newChannel) {
 	writeDoc()->identity.write().channel = newChannel;
-	channel_ = newChannel;
-}
-
-void NonAudioDrum::projectRecord() {
-	if (const deluge::project::DocDrum* record = doc()) {
-		channel_ = record->identity->channel;
-	}
 }
 
 void NonAudioDrum::killAllVoices() {
@@ -101,7 +97,9 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 		auto record = writeDoc();
 		record->identity.write().*field = static_cast<uint8_t>(newValue);
 	}
-	projectRecord();
+	// The render plays the turned value at once, not from the take: the note-off it sends for the note-on below goes
+	// where that note-on went
+	seedPlayed();
 
 	if (wasOn) {
 		noteOn(modelStack, lastVelocity, zeroMPEValues);
@@ -111,7 +109,7 @@ bool NonAudioDrum::modChange(ModelStackWithThreeMainThings* modelStack, int32_t 
 
 void NonAudioDrum::writeArpeggiatorToFile(Serializer& writer) {
 	writer.writeOpeningTagBeginning("arpeggiator");
-	deluge::bridge::writeArpAttributes(writer, arpSettings, doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr,
+	deluge::bridge::writeArpAttributes(writer, arpAsSaved(), doc() != nullptr && doc()->arp ? &*doc()->arp : nullptr,
 	                                   true, std::nullopt);
 	writer.closeTag();
 }
@@ -123,19 +121,25 @@ bool NonAudioDrum::readDrumTagFromFile(Deserializer& reader, char const* tagName
 		reader.exitTag("channel");
 	}
 	else if (!strcmp(tagName, "arpeggiator")) {
+		// A bound drum's arp is the render's: the read starts from the arp as saved (its record, and what it generated:
+		// a file may hold some of that alone) and goes to the record, which the take
+		// brings to the arp. An unbound drum's arp holds what is read until its adoption records it.
+		const bool bound = doc() != nullptr;
+		ArpeggiatorSettings read = bound ? arpAsSaved() : ArpeggiatorSettings{ArpeggiatorSettings::UndrawnPattern{}};
+		ArpeggiatorSettings& arp = bound ? read : arpSettings;
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
-			bool readAndExited = arpSettings.readCommonTagsFromFile(reader, tagName, nullptr);
+			bool readAndExited = arp.readCommonTagsFromFile(reader, tagName, nullptr);
 			if (!readAndExited) {
-				readAndExited = arpSettings.readNonAudioTagsFromFile(reader, tagName);
+				readAndExited = arp.readNonAudioTagsFromFile(reader, tagName);
 			}
 			if (!readAndExited) {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.match('}'); // End arpeggiator value object.
-		if (doc() != nullptr) {
-			writeDoc()->arp.write() = deluge::bridge::arpRecordOf(arpSettings, true);
+		if (bound) {
+			writeDoc()->arp.write() = deluge::bridge::arpRecordOf(read, true);
 		}
 	}
 	else if (Drum::readDrumTagFromFile(reader, tagName)) {}

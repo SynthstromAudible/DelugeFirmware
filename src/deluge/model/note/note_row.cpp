@@ -2615,7 +2615,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		// If there was no RAM, we're really in trouble.
 		deluge::contract::check(params().setupArpOnly(deluge::note_devices::arp::params::Owner::Row) == Error::NONE,
 		                        "E010"_f);
-		params().getArpParamSet()->set_words(newDrum->arpSettings.host_values);
+		params().getArpParamSet()->set_words(newDrum->recordedArp().host_values);
 	}
 
 	drum = newDrum;

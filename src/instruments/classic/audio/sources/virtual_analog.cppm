@@ -15,39 +15,27 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "instruments/classic/audio/sources/va/va_shapes.h" // the shape vocabulary + va_shape::Wave
-
 export module deluge.instruments.classic.audio.sources:virtual_analog;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.audio.backend;
 import :oscillator;
+import :va_shapes;
 
 export namespace deluge::instruments::classic::audio::sources {
 
-/// @brief The virtual-analog source engine: the classic non-sampled waves (Sine/Triangle/Square/AnalogSquare/
-/// Saw/AnalogSaw2). It holds the **active shape** (a properly-encapsulated stateful oscillator that owns its
-/// phase — see @ref va_shape) in a `std::variant`, chosen once at construction from the OscType, and dispatches
-/// per block with `std::visit`. The wave is fixed for the note's life, so there is no per-block `switch`; the
-/// crude↔band-limited choice, pulse-width-as-sync, the retrigger/analog-saw-downgrade tweaks, hard sync, scale
-/// and VCA all live inside each shape — the engine owns its full per-block render derivation.
+/// @brief The virtual-analog source: the classic non-sampled waves (Sine/Triangle/Square/AnalogSquare/Saw/AnalogSaw2).
+/// It holds the active wave (a @ref va::Shape, which owns its phase) in a `std::variant`, chosen once at construction,
+/// and dispatches per block with `std::visit`. The crude or band-limited choice, pulse-width-as-sync, the retrigger
+/// and analog-saw tweaks, hard sync, scale, VCA and the phase's advance all live inside each shape.
 ///
-/// The source slot (`instruments/classic/audio/sources/slot.cpp`) hands the engine the *original* (unrewritten)
-/// phase + increment and the *raw* @ref BlockControls, and reads @ref phase() back only to persist a real hard-sync's
-/// advanced phase. (The engine is currently rebuilt per block by that adapter; making it persistent in Voice is
-/// the following stage.)
-///
-/// @note Per the L1 reframe this is a **source component**, not a swappable engine — see
-/// `docs/dev/synth_l1_engine_architecture.md`. The `*Engine` name predates that doc; the rename rides the
-/// engine-forming slices.
+/// @note This is a **source component**, not a swappable engine: see `docs/dev/synth_l1_engine_architecture.md`.
 class VirtualAnalogSource : public OscillatorSource {
 public:
 	/// @param wave the VA wave to render — selects the variant alternative.
 	/// @param seed the engine's phase state, seeded with the block's render phase + increment (UQ0.32).
-	VirtualAnalogSource(synth::va_shape::Wave wave, deluge::dsp::Phasor seed);
+	VirtualAnalogSource(va::Wave wave, deluge::dsp::Phasor seed);
 
 	/// The engine's current oscillator phase. Persists across blocks — Voice reads it to seed osc-sync from the
 	/// master and to advance a skipped source.
@@ -74,8 +62,8 @@ public:
 		std::visit([&](auto& shape) { shape.seek(phase); }, shape_);
 	}
 
-	/// Renders one block into @p output, VCA per @p controls, and advances the phase by the block (a real hard-sync
-	/// block leaves the phase where the shape's sync put it). Defined in the tier's ARM unit, as are this class's other
+	/// Renders one block into @p output, VCA per @p controls; the shape advances its phase by the block (a real
+	/// hard-sync block leaves it where the sync put it). Defined in the tier's ARM unit, as are this class's other
 	/// render members: the drawing data renders a cycle through them from the Thumb glue, and an inline body there
 	/// would give the link a Thumb copy to keep.
 	void render_block(const backend::BlockControls& controls, std::span<dsp::Q<31>> output,
@@ -92,11 +80,12 @@ protected:
 	                      std::span<dsp::Q<31>> out) override;
 
 private:
-	using Shape = std::variant<synth::va_shape::Sine, synth::va_shape::Triangle, synth::va_shape::Square,
-	                           synth::va_shape::Saw, synth::va_shape::AnalogSaw, synth::va_shape::AnalogSquare>;
+	using Shape =
+	    std::variant<va::Shape<va::Wave::Sine>, va::Shape<va::Wave::Triangle>, va::Shape<va::Wave::Square>,
+		             va::Shape<va::Wave::Saw>, va::Shape<va::Wave::AnalogSaw>, va::Shape<va::Wave::AnalogSquare>>;
 
-	/// Build the variant alternative for @p wave (the one note-on dispatch; replaces the per-block megaswitch).
-	static Shape make_shape(synth::va_shape::Wave wave, deluge::dsp::Phasor seed);
+	/// Builds the variant alternative for @p wave, once per note.
+	static Shape make_shape(va::Wave wave, deluge::dsp::Phasor seed);
 
 	Shape shape_;
 };

@@ -18,7 +18,6 @@
 module;
 
 #include "instruments/classic/audio/engines/slot_engine.h"
-#include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 
@@ -386,13 +385,13 @@ bool FMEngine::note_on(const backend::EngineNote& note) {
 	}
 	const int32_t num_unison = note.config->voicing.unison.count;
 	const bool reset = note.reset;
-	const uint32_t initial_phase = synth::va_shape::initial_phase_for_zero(instruments::classic::types::OscType::Sine);
+	const UQ<32> initial_phase = sources::va::zero_crossing_phase(instruments::classic::types::OscType::Sine);
 	for (int32_t u = 0; u < num_unison; u++) {
 		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 			const uint32_t retrigger_phase = note.config->engine.modulators[m].retrigger_phase;
 			if (retrigger_phase != instruments::classic::state::kFreeRunningPhase) {
 				// The retrigger phase's word is the phase it adds
-				modulator_phase_[u][m] = UQ<32>::from_raw(initial_phase + retrigger_phase);
+				modulator_phase_[u][m] = add_wrap(initial_phase, UQ<32>::from_raw(retrigger_phase));
 			}
 			if (reset) {
 				modulator_feedback_[u][m] = Q<31>{};

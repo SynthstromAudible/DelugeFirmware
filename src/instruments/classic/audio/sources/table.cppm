@@ -19,7 +19,6 @@ module;
 
 #include "instruments/classic/audio/sources/input/input_source.h"
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/sources/va/va_shapes.h"
 
 /// @file
 /// @brief The kinds of source an oscillator slot plays, one row each: the slot's note-on, build, lookup, binding and
@@ -39,6 +38,7 @@ import deluge.instruments.classic.audio.engine_table;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.types;
 import :supersaw;
+import :va_shapes;
 import :virtual_analog;
 import :wavetable;
 
@@ -122,7 +122,7 @@ struct VirtualAnalogKind {
 	static constexpr bool kOwnRate = false;
 	/// @brief Whether this row plays @p type: the virtual-analog waves.
 	[[nodiscard]] static constexpr bool plays(instruments::classic::types::OscType type) {
-		return synth::va_shape::is_virtual_analog(type);
+		return va::wave_for(type).has_value();
 	}
 	/// @brief A retrigger seeds the wave at its zero crossing; a free-running wave keeps a held one's phase and wave,
 	/// and a new voice starts it at the random phase.
@@ -130,7 +130,7 @@ struct VirtualAnalogKind {
 	/// @param build What the note's build reads.
 	template <class Holder>
 	static void build(Holder& held, const HeldBuild& build) {
-		const synth::va_shape::Wave wave = synth::va_shape::wave_for(build.type);
+		const va::Wave wave = *va::wave_for(build.type);
 		if (build.retrigger) {
 			held.template emplace<Source>(wave, dsp::Phasor{build.seed, dsp::UQ<32>{}});
 		}

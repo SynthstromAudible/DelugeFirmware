@@ -16,6 +16,7 @@
  */
 #include "model/topology/track_table.h"
 
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -30,11 +31,13 @@
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/drum_plays.h"
 #include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
+#include "model/topology/track_plays.h"
 #include "modulation/params/lane_publication.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
@@ -88,9 +91,63 @@ std::span<const InstanceView> TrackTable::of(const Output& output) const noexcep
 }
 
 namespace {
-/// [interaction] @p song's table, from its records and lists.
+/// [interaction] The last stamp a build gave (TrackEntry::plays_stamp).
+uint32_t g_last_stamp = 0;
+
+/// [interaction] A stamp no entry holds: never 0, which apply_plays() never skips.
+[[nodiscard]] uint32_t new_stamp() noexcept {
+	if (++g_last_stamp == 0) {
+		++g_last_stamp;
+	}
+	return g_last_stamp;
+}
+
+/// [interaction] @p plays' stamp: @p was's when it holds equal plays, else a new one.
+template <class Plays>
+[[nodiscard]] uint32_t stamp_of(const Plays& plays, const Plays* was, uint32_t was_stamp) noexcept {
+	return was != nullptr && was_stamp != 0 && *was == plays ? was_stamp : new_stamp();
+}
+
+/// [interaction] The drums of @p output's kit rows, in its record's order, each with its plays, given to @p visit;
+///        nothing for an output with no kit record.
+template <class Visit>
+void for_each_row(::Song& song, const Output& output, Visit&& visit) {
+	const project::Track* record = output.id() ? song.project.topology.track(project::TrackId{*output.id()}) : nullptr;
+	if (record == nullptr || !record->device.kit || output.type != OutputType::KIT) {
+		return;
+	}
+	const auto& kit = static_cast<const ::Kit&>(output);
+	for (const project::KitRow& row : record->device.kit->rows) {
+		if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
+			visit(row.id, drum, plays_from_records(*drum));
+		}
+	}
+}
+
+/// [interaction] Whether the plays @p song's records give differ from @p table's, or name other outputs or rows.
+[[nodiscard]] [[gnu::noinline]] PLACE_SDRAM_TEXT bool plays_differ(::Song& song, const TrackTable& table) {
+	auto track = table.tracks.begin();
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next, ++track) {
+		if (track == table.tracks.end() || track->runtime != output
+		    || !(plays_from_records(song, *output) == track->plays)) {
+			return true;
+		}
+		std::size_t at = 0;
+		bool differ = false;
+		for_each_row(song, *output, [&](project::KitRowId, Drum* drum, const DrumPlays& plays) {
+			differ = differ || at >= track->rows.size() || track->rows[at] != drum || !(track->row_plays[at] == plays);
+			++at;
+		});
+		if (differ || at != track->rows.size()) {
+			return true;
+		}
+	}
+	return track != table.tracks.end();
+}
+
+/// [interaction] @p song's table, from its records and lists. Thread-mode work, in SDRAM: the render never builds one.
 /// @throws The allocator's exception when there is no room.
-[[nodiscard]] std::unique_ptr<TrackTable> build_table(::Song& song) {
+[[nodiscard]] [[gnu::noinline]] PLACE_SDRAM_TEXT std::unique_ptr<TrackTable> build_table(::Song& song) {
 	// Every clip either list holds, by id, so each instance's clip is found once per publish
 	std::vector<std::pair<uint32_t, Clip*>> clips;
 	clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
@@ -105,26 +162,49 @@ namespace {
 		return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
 	};
 
+	// The plays an object already plays keep their stamp, so the take skips it (apply_plays())
+	const TrackTable* const was = newest_tracks(song);
 	auto table = std::make_unique<TrackTable>();
 	table->song = &song;
+	note_plays_built(song); // the plays below read every record written so far
 	table->tracks.reserve(static_cast<std::size_t>(song.getNumOutputs()));
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		const project::TrackId id{output->id().value_or(0)};
 		TrackEntry& track = table->tracks.emplace_back(TrackEntry{.id = id, .runtime = output});
+		track.plays = plays_from_records(song, *output);
+		const TrackEntry* const prior = was != nullptr ? was->find(*output) : nullptr;
+		track.plays_stamp = stamp_of(track.plays, prior != nullptr ? &prior->plays : nullptr,
+		                             prior != nullptr ? prior->plays_stamp : 0);
 		const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
 		if (record == nullptr) {
 			continue; // an output the records do not hold yet holds no instance
 		}
 		if (record->device.kit && output->type == OutputType::KIT) {
-			const auto& kit = static_cast<const ::Kit&>(*output);
-			track.rows.reserve(record->device.kit->rows.size());
-			track.row_ids.reserve(record->device.kit->rows.size());
-			for (const project::KitRow& row : record->device.kit->rows) {
-				if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
-					track.rows.push_back(drum);
-					track.row_ids.push_back(row.id);
+			const std::size_t rows = record->device.kit->rows.size();
+			track.rows.reserve(rows);
+			track.row_ids.reserve(rows);
+			track.row_plays.reserve(rows);
+			track.row_stamps.reserve(rows);
+			for_each_row(song, *output, [&](project::KitRowId row, Drum* drum, DrumPlays plays) {
+				// The prior table's entry for the drum: at the same place unless rows moved
+				const DrumPlays* prior_plays = nullptr;
+				uint32_t prior_stamp = 0;
+				if (prior != nullptr) {
+					const std::size_t at = track.rows.size();
+					const auto found = at < prior->rows.size() && prior->rows[at] == drum
+					                       ? prior->rows.begin() + static_cast<std::ptrdiff_t>(at)
+					                       : std::ranges::find(prior->rows, drum);
+					if (found != prior->rows.end()) {
+						const auto index = static_cast<std::size_t>(found - prior->rows.begin());
+						prior_plays = &prior->row_plays[index];
+						prior_stamp = index < prior->row_stamps.size() ? prior->row_stamps[index] : 0;
+					}
 				}
-			}
+				track.row_stamps.push_back(stamp_of(plays, prior_plays, prior_stamp));
+				track.rows.push_back(drum);
+				track.row_ids.push_back(row);
+				track.row_plays.push_back(std::move(plays));
+			});
 		}
 		track.views.reserve(record->instances.size());
 		for (const project::Instance& instance : record->instances) {
@@ -178,6 +258,7 @@ void publish_tracks(::Song& song) noexcept {
 		g_tracks.reserve_publish(table.get());
 		AudioExcludedSection section; // the render reads the slot: swap it with the render held off
 		g_tracks.publish(std::move(table));
+		apply_plays(*g_tracks.current()); // the render plays the table it reads from its next block
 		retake_kit_drums(song);
 #ifdef DELUGE_HOST
 		g_publishes.fetch_add(1, std::memory_order_relaxed);
@@ -210,6 +291,14 @@ void stage_tracks(::Song& song) noexcept {
 	}
 }
 
+void stage_changed_tracks(::Song& song) noexcept {
+	const TrackTable* newest = newest_tracks(song);
+	note_plays_built(song); // the compare below reads every record written so far
+	if (newest == nullptr || plays_differ(song, *newest)) {
+		stage_tracks(song);
+	}
+}
+
 bool held_tracks_for(const ::Song& song) noexcept {
 	return held_table != nullptr && held_table->song == &song;
 }
@@ -239,7 +328,9 @@ void take_staged_tracks(const ::Song& song) noexcept {
 	if (!g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
 		note_batch_part_declined();
 		note_topology_change(); // the next pass builds the table again
+		return;
 	}
+	apply_plays(*g_tracks.current());
 }
 
 void discard_staged_tracks() {
@@ -293,6 +384,9 @@ const TrackTable* newest_tracks(const ::Song& song) noexcept {
 
 bool publish_incoming_tracks(::Song& song) {
 	std::unique_ptr<TrackTable> table = build_table(song);
+	// The render reaches none of the incoming song's objects yet: they play their plays from here, whether or not the
+	// swap's promote takes the table
+	apply_plays(*table);
 	g_tracks.reserve_stage();
 	g_tracks.stage(std::move(table));
 	return true;
@@ -304,9 +398,10 @@ void discard_incoming_tracks() {
 }
 
 void promote_incoming_tracks(const ::Song& song) noexcept {
-	// Not taken (none for @p song, or the last swap's table not yet retired): readers read the records until the next
-	// publish
+	// Not taken (none for @p song, or the last swap's table not yet retired): readers read the records, and the render
+	// the plays the incoming publish applied, until the next publish
 	if (g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
+		apply_plays(*g_tracks.current());
 		retake_kit_drums(song);
 	}
 }

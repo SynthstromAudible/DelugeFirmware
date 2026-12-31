@@ -78,8 +78,7 @@ char const* aoModeToString(AudioOutputMode mode) {
 }
 AudioOutput::AudioOutput() : Output(OutputType::AUDIO) {
 	modKnobMode = 0;
-	inputChannel = AudioInputChannel::LEFT;
-	mode = AudioOutputMode::player;
+	inputChannelUnbound_ = AudioInputChannel::LEFT;
 }
 
 AudioOutput::~AudioOutput() {
@@ -94,11 +93,13 @@ AudioOutput::~AudioOutput() {
 }
 
 void AudioOutput::setMode(AudioOutputMode newMode) {
-	mode = newMode;
 	if (doc() != nullptr) {
 		writeDoc()->audio.write().audio_mode = static_cast<uint8_t>(util::to_underlying(newMode));
 	}
-	updateMonitoringClaim();
+	else {
+		modeUnbound_ = newMode;
+	}
+	follow(outputRecordingFrom);
 }
 
 static_assert(deluge::project::kInputChannelWords[deluge::project::kInputChannelSpecificTrack] == "specificTrack"
@@ -125,11 +126,11 @@ int32_t outputRecordingIndexForSave(Song* song, Output* source) {
 } // namespace
 
 void AudioOutput::setInputChannel(AudioInputChannel channel) {
-	inputChannel = channel;
-	if (doc() != nullptr) {
-		if (const auto recorded = recordedChannel(channel)) {
-			writeDoc()->audio.write().input_channel = *recorded;
-		}
+	if (doc() == nullptr) {
+		inputChannelUnbound_ = channel;
+	}
+	else if (const auto recorded = recordedChannel(channel)) {
+		writeDoc()->audio.write().input_channel = *recorded;
 	}
 }
 
@@ -143,12 +144,27 @@ void AudioOutput::recordRecordingFrom() {
 void AudioOutput::seedDocOutputIdentity() {
 	Output::seedDocOutputIdentity();
 	if (doc() != nullptr) {
-		writeDoc()->audio.write().audio_mode = static_cast<uint8_t>(util::to_underlying(mode));
-		if (const auto recorded = recordedChannel(inputChannel)) {
-			writeDoc()->audio.write().input_channel = *recorded;
-		}
 		recordRecordingFrom();
 	}
+}
+
+void AudioOutput::recordUnboundSettings() {
+	Output::recordUnboundSettings();
+	if (doc() != nullptr) {
+		writeDoc()->audio.write().audio_mode = static_cast<uint8_t>(util::to_underlying(modeUnbound_));
+		if (const auto recorded = recordedChannel(inputChannelUnbound_)) {
+			writeDoc()->audio.write().input_channel = *recorded;
+		}
+	}
+}
+
+void AudioOutput::followSource(Song& song) {
+	if (doc() == nullptr) {
+		follow(outputRecordingFrom);
+		return;
+	}
+	const std::optional<uint32_t> id = doc()->audio->recording_from_output_id;
+	follow(id ? song.outputForId(*id) : nullptr);
 }
 
 void AudioOutput::projectRecord(Song& song) {
@@ -156,18 +172,7 @@ void AudioOutput::projectRecord(Song& song) {
 	if (doc() == nullptr) {
 		return;
 	}
-	const deluge::project::AudioSettings& audio = *doc()->audio;
-	if (recordedChannel(inputChannel) != std::optional<int8_t>{audio.input_channel}) {
-		inputChannel = static_cast<AudioInputChannel>(audio.input_channel);
-	}
-	Output* source = audio.recording_from_output_id ? song.outputForId(*audio.recording_from_output_id) : nullptr;
-	const auto played = static_cast<AudioOutputMode>(audio.audio_mode);
-	if (source != outputRecordingFrom || played != mode) {
-		releaseMonitoringClaim();
-		outputRecordingFrom = source;
-		mode = played;
-		updateMonitoringClaim();
-	}
+	followSource(song);
 	deluge::model::followRecord(*effectsOwner());
 }
 
@@ -182,7 +187,8 @@ void AudioOutput::takeUpSource(Song& song) {
 	if (doc() != nullptr) {
 		const std::optional<uint32_t> id = doc()->audio->recording_from_output_id;
 		Output* const source = id ? song.outputForId(*id) : nullptr;
-		outputRecordingFrom = source != nullptr && canRecordFrom(source) ? source : nullptr;
+		follow(source != nullptr && canRecordFrom(source) ? source : nullptr);
+		return;
 	}
 	updateMonitoringClaim();
 }
@@ -192,12 +198,11 @@ void AudioOutput::cloneFrom(AudioOutput* other) {
 	{
 		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a clone being built
 		channel_.cloneFrom(other->channel_);
-		setInputChannel(other->inputChannel);
+		setInputChannel(other->playedInputChannel());
 
-		auto modeInt = util::to_underlying(other->mode);
-
-		mode = static_cast<AudioOutputMode>(std::clamp<int>(modeInt, 0, kNumAudioOutputModes - 1));
-		outputRecordingFrom = nullptr;
+		auto mode = static_cast<AudioOutputMode>(
+		    std::clamp<int>(util::to_underlying(other->playedMode()), 0, kNumAudioOutputModes - 1));
+		follow(nullptr);
 		// old style cloning overdubs
 		if (mode == AudioOutputMode::looper || mode == AudioOutputMode::sampler) {
 			// if the original track hasn't been recorded into then we'll just be a player. Avoids doubling monitoring
@@ -205,22 +210,23 @@ void AudioOutput::cloneFrom(AudioOutput* other) {
 				mode = AudioOutputMode::player;
 			}
 			else {
-				// otherwise we'll become the new sampler/looper and the og will become a player; the clone takes the
-				// monitoring over below
-				other->mode = AudioOutputMode::player;
+				// otherwise we'll become the new sampler/looper and the og will become a player (below); the clone
+				// takes the monitoring over
 				originalBecomesPlayer = true;
 			}
 		}
 		setMode(mode);
 
-		if (inputChannel == AudioInputChannel::SPECIFIC_OUTPUT) {
-			outputRecordingFrom = other->outputRecordingFrom;
-			recordRecordingFrom();
+		if (playedInputChannel() == AudioInputChannel::SPECIFIC_OUTPUT) {
 			// now steal the monitoring of the original track if necessary (i.e. we're a looper or sampler)
-			updateMonitoringClaim();
+			follow(other->outputRecordingFrom);
+			recordRecordingFrom();
 		}
 	}
-	if (originalBecomesPlayer && other->doc() != nullptr) {
+	if (originalBecomesPlayer && other->doc() == nullptr) {
+		other->modeUnbound_ = AudioOutputMode::player;
+	}
+	else if (originalBecomesPlayer) {
 		// The original's record, which a history may hold: no step records the change, and the history stays
 		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 		other->writeDoc()->audio.write().audio_mode =
@@ -267,10 +273,10 @@ void AudioOutput::resetEnvelope() {
 }
 
 bool AudioOutput::modeAllowsMonitoring() const {
-	if (mode == AudioOutputMode::player) {
+	if (playedMode() == AudioOutputMode::player) {
 		return false;
 	}
-	if (mode == AudioOutputMode::sampler) {
+	if (playedMode() == AudioOutputMode::sampler) {
 		// Reachable with a null activeClip via the SPECIFIC_OUTPUT branch, which renders a record-source output
 		// directly and so bypasses the inValidState guard in Song::renderAudio.
 		if (!activeClip) {
@@ -279,7 +285,7 @@ bool AudioOutput::modeAllowsMonitoring() const {
 		auto& activeAudioClip = static_cast<AudioClip&>(*activeClip);
 		return activeAudioClip.isEmpty();
 	}
-	if (mode == AudioOutputMode::looper) {
+	if (playedMode() == AudioOutputMode::looper) {
 		return true;
 	}
 	return false;
@@ -374,12 +380,13 @@ renderEnvelope:
 	const deluge::dsp::Q<31> monitoring_gain_end =
 	    AudioEngine::inputMonitor.gain(AudioEngine::audioSampleTimer + render.size());
 	if (monitoring_gain_end != deluge::dsp::Q<31>{} && modeAllowsMonitoring()
-	    && modelStack->song->isOutputActiveInArrangement(this) && inputChannel != AudioInputChannel::SPECIFIC_OUTPUT) {
+	    && modelStack->song->isOutputActiveInArrangement(this)
+	    && playedInputChannel() != AudioInputChannel::SPECIFIC_OUTPUT) {
 		rendered = true;
-		int32_t const* __restrict__ input_ptr = AudioEngine::getInputReadPos(inputChannel);
-		int32_t const* const input_end = AudioEngine::getInputBufferEnd(inputChannel);
+		int32_t const* __restrict__ input_ptr = AudioEngine::getInputReadPos(playedInputChannel());
+		int32_t const* const input_end = AudioEngine::getInputBufferEnd(playedInputChannel());
 
-		AudioInputChannel input_channel = this->inputChannel;
+		AudioInputChannel input_channel = playedInputChannel();
 		if (input_channel == AudioInputChannel::USB) {
 			input_channel = AudioInputChannel::STEREO; // Just a stereo input, from a different buffer
 			AudioEngine::usbInputMonitoredByTrack = true;
@@ -438,13 +445,13 @@ renderEnvelope:
 	// Only render the record-source if it has an active clip: Output::renderOutput is documented to be called only
 	// when there's an activeClip, but this branch bypasses the inValidState guard in Song::renderAudio.
 	else if (modeAllowsMonitoring() && modelStack->song->isOutputActiveInArrangement(this)
-	         && inputChannel == AudioInputChannel::SPECIFIC_OUTPUT && (outputRecordingFrom != nullptr)
-	         && (outputRecordingFrom->getActiveClip() != nullptr)) {
+	         && playedInputChannel() == AudioInputChannel::SPECIFIC_OUTPUT && (playedSource() != nullptr)
+	         && (playedSource()->getActiveClip() != nullptr)) {
 		rendered = true;
 		alignas(ModelStackWithAutoParam) std::byte modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* songModelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-		outputRecordingFrom->renderOutput(songModelStack, output, reverbBuffer, adjustments.reverbAmount(),
-		                                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive);
+		playedSource()->renderOutput(songModelStack, output, reverbBuffer, adjustments.reverbAmount(),
+		                             sideChainHitPending, shouldLimitDelayFeedback, isClipActive);
 	}
 	return rendered;
 }
@@ -488,9 +495,9 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, source));
 	}
 	else {
-		writer.writeAttribute("mode", aoModeToString(mode));
-		writer.writeAttribute("inputChannel", inputChannelToString(inputChannel));
-		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, outputRecordingFrom));
+		writer.writeAttribute("mode", aoModeToString(modeUnbound_));
+		writer.writeAttribute("inputChannel", inputChannelToString(inputChannelUnbound_));
+		writer.writeAttribute("outputRecordingIndex", outputRecordingIndexForSave(song, playedSource()));
 	}
 	Output::writeDataToFile(writer, clipForSavingOutputOnly, song);
 
@@ -531,17 +538,17 @@ Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, in
 			int echoing = reader.readTagOrAttributeValueInt();
 			if (echoing) {
 				// loopers behave like old monitored clips
-				mode = AudioOutputMode::looper;
+				modeUnbound_ = AudioOutputMode::looper;
 			}
 			reader.exitTag("echoingInput");
 		}
 		else if (!strcmp(tagName, "mode")) {
-			mode = stringToAOMode(reader.readTagOrAttributeValue());
+			modeUnbound_ = stringToAOMode(reader.readTagOrAttributeValue());
 			reader.exitTag("mode");
 		}
 
 		else if (!strcmp(tagName, "inputChannel")) {
-			inputChannel = stringToInputChannel(reader.readTagOrAttributeValue());
+			inputChannelUnbound_ = stringToInputChannel(reader.readTagOrAttributeValue());
 			reader.exitTag("inputChannel");
 		}
 
@@ -606,7 +613,7 @@ Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) 
 }
 
 bool AudioOutput::wantsToBeginArrangementRecording() {
-	return (inputChannel > AudioInputChannel::NONE && Output::wantsToBeginArrangementRecording());
+	return (playedInputChannel() > AudioInputChannel::NONE && Output::wantsToBeginArrangementRecording());
 }
 
 bool AudioOutput::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
@@ -638,5 +645,23 @@ void AudioOutput::bindPlayer() {
 }
 
 bool AudioOutput::isSkippingRendering() {
-	return mode == AudioOutputMode::player && (!activeClip || !((AudioClip*)activeClip)->voiceSample);
+	return playedMode() == AudioOutputMode::player && (!activeClip || !((AudioClip*)activeClip)->voiceSample);
+}
+
+AudioOutputMode AudioOutput::playedMode() const {
+	if (deluge::memory::onRenderTier()) {
+		return static_cast<AudioOutputMode>(played().audio_mode);
+	}
+	return doc() != nullptr ? static_cast<AudioOutputMode>(doc()->audio->audio_mode) : modeUnbound_;
+}
+
+AudioInputChannel AudioOutput::playedInputChannel() const {
+	if (deluge::memory::onRenderTier()) {
+		return played().input_channel;
+	}
+	return doc() != nullptr ? static_cast<AudioInputChannel>(doc()->audio->input_channel) : inputChannelUnbound_;
+}
+
+Output* AudioOutput::playedSource() const {
+	return deluge::memory::onRenderTier() ? played().recording_from : outputRecordingFrom;
 }

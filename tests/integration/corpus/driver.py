@@ -41,6 +41,8 @@ RENDER_MODEL_READ = re.compile(r"^RENDER-MODEL-READ n=(\d+)$", re.MULTILINE)
 PLAYS_MISMATCH = re.compile(
     r"^PLAYS-RECORD-AUDIT \S+ mismatch=([1-9]\d*)", re.MULTILINE
 )
+# A render read of a track's or kit row's plays before anything set them (model/topology/track_plays.h)
+PLAYS_UNSEEDED = re.compile(r"^RENDER-PLAYS-UNSEEDED n=([1-9]\d*)$", re.MULTILINE)
 # A row's player written or read off the render with the render live (processing/players/row_player.h): printed only
 # when there was one
 ROW_PLAY_UNHELD = re.compile(r"^ROW-PLAY-UNHELD writes=\d+ reads=\d+$", re.MULTILINE)
@@ -49,10 +51,14 @@ ROW_PLAY_UNHELD = re.compile(r"^ROW-PLAY-UNHELD writes=\d+ reads=\d+$", re.MULTI
 def harness_exit(stdout: str, code: int, process_code: int = 0) -> int:
     """@p code, a run's DRV-EXIT, as the harness's own exit checks leave it: 3 where an otherwise passing run's process
     exited non-zero (golden_vt_render exits 3 on any of its checks: `hard_exit` in its main.rs), or where its stdout
-    reports a render read of the model, a value its records would play otherwise than the engine, or a row's player
-    written or read with the render live."""
+    reports a render read of the model, a value its records would play otherwise than the engine, a render read of
+    plays nothing set, or a row's player written or read with the render live."""
     model_reads = any(int(n) > 0 for n in RENDER_MODEL_READ.findall(stdout))
-    audit_failed = PLAYS_MISMATCH.search(stdout) or ROW_PLAY_UNHELD.search(stdout)
+    audit_failed = (
+        PLAYS_MISMATCH.search(stdout)
+        or PLAYS_UNSEEDED.search(stdout)
+        or ROW_PLAY_UNHELD.search(stdout)
+    )
     if code == 0 and (process_code != 0 or model_reads or audit_failed):
         return 3
     return code

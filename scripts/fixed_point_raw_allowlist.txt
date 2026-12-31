@@ -173,7 +173,7 @@ src/plugin/types/param_mapping.h raw=0 boundary=3
 src/project/fraction.h raw=0 boundary=2
 src/serialization/schema/raw_word.cppm raw=0 boundary=5
 src/instruments/classic/audio/controls/block_controls.cppm raw=0 boundary=2
-src/instruments/classic/drawing/classic.cpp raw=0 boundary=2
+src/instruments/classic/drawing/classic.cpp raw=0 boundary=1
 src/instruments/classic/audio/engines/dual_source.cpp raw=0 boundary=3
 src/instruments/classic/audio/engines/dx7_engine.cpp raw=0 boundary=3
 src/instruments/classic/audio/engines/fm.cpp raw=2 boundary=28
@@ -196,8 +196,8 @@ src/instruments/classic/audio/sources/slot.cpp raw=0 boundary=1
 src/instruments/classic/audio/sources/table.cppm raw=0 boundary=1
 src/instruments/classic/audio/sources/supersaw.cpp raw=0 boundary=2
 src/instruments/classic/audio/sources/supersaw.cppm raw=0 boundary=4
-src/instruments/classic/audio/sources/va/va_shapes.cpp raw=0 boundary=15
-src/instruments/classic/audio/sources/wavetable.cpp raw=0 boundary=11
+src/instruments/classic/audio/sources/va_shapes.cpp raw=0 boundary=15
+src/instruments/classic/audio/sources/wavetable.cpp raw=0 boundary=2
 src/instruments/classic/audio/voicing/unison.cppm raw=0 boundary=1
 src/instruments/classic/audio/voice/voice.cpp raw=0 boundary=26
 src/ui/scenes/menu/nodes/sound_compressor.cpp raw=0 boundary=5

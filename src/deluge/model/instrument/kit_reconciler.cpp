@@ -363,6 +363,9 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 		}
 		else if (Drum* kept = song.live.drum_hibernation.take(row.id); kept != nullptr) {
 			drum = kept;
+			if (&song == currentSong) {
+				drum->seedPlayed(); // it played its plays from before it slept: the render reaches it again from here
+			}
 		}
 		else if (const std::expected<Drum*, Error> built = build_drum(song, kit, row.id); built) {
 			drum = *built;
