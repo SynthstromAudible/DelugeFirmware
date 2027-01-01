@@ -41,6 +41,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "model/topology/track_table.h"
 #include "project/lane_write_scope.h"
 #include "support/golden_update.h"
 
@@ -823,6 +824,23 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		redo();
 		redo();
 		expect(deluge::ui::scenes::spec::param_store_digest(currentSong->project)).to_equal(after);
+	});
+	it("moves a stopped kit's row, holding the render for no whole operation", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const uint32_t held = deluge::model::held_record_operations();
+		expect(deluge::ports::clip_edits().move_kit_row(address_at(0), 1)).to_be_true();
+		expect(rows()).to_equal(std::string{"r2:d2 r1:d1 r3:d3"});
+		expect(deluge::model::held_record_operations() - held).to_equal(0u);
+	});
+
+	it("deletes a row and flips a drum, holding the render for no whole operation", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const uint32_t held = deluge::model::held_record_operations();
+		expect(deluge::ports::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+		expect(deluge::ports::clip_edits().flip_drum(address_at(1), 1).has_value()).to_be_true();
+		expect(deluge::model::held_record_operations() - held).to_equal(0u);
 	});
 });
 // clang-format on

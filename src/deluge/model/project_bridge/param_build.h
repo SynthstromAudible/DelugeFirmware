@@ -47,6 +47,14 @@ namespace deluge::bridge {
 /// drum parking its defaults for the row that takes them at once).  [interaction]
 void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager, bool view = true);
 
+/// @brief park_params() keeping @p manager's collections: its lanes stay in the model at their key, and the
+/// collections stay with @p manager, whose box a published table may name until the render's take; they go with it.
+/// The owner's view of its parked lanes is the caller's to show, with show_parked_lanes(), once @p manager has left
+/// the row that held it: until then the row still plays the owner.
+/// @return False, having done nothing, for an owner without a key yet, whose parking hands the collections over.
+/// [interaction]
+[[nodiscard]] bool park_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager);
+
 /// @brief @p owner, with no clip and no clipless set, gets a view of its first parked lanes (park_params' view; an
 /// output woken from the pool with its lanes all keyed by clips that are away).  [interaction]
 void show_parked_lanes(::Song& song, const ParamOwner& owner);
