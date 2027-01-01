@@ -311,6 +311,14 @@ void kit_editor() {
 			const deluge::project::EditGuard guard{deluge::project::ModelEdit::RowList, g_kit_rows.walks()};
 			std::swap(g_kit_rows[0], g_kit_rows[g_kit_rows.size() - 1]); // a row move
 		}
+		if (!g_kit_rows.empty()) {
+			// A relink (NoteRow::setDrum): the row takes a new box, built after the swap and before any table names
+			// it, and the old box is retired whole, the render reading it until it takes a table past it
+			StressKitRow& relinked = g_kit_rows[static_cast<std::size_t>(round) % g_kit_rows.size()];
+			auto* fresh = new StressBox{.magic = kMagic, .value = 0};
+			g_retired.push_back({.box = std::exchange(relinked.params, fresh), .after = serial + 1});
+			fresh->value = round; // the new drum's params, built with the render live
+		}
 		while (g_kit_rows.size() > 64) {
 			const auto doomed = g_kit_rows.begin() + static_cast<std::ptrdiff_t>(g_kit_rows.size() / 2);
 			g_retired.push_back({.box = doomed->params, .after = serial + 1}); // the next table drops it

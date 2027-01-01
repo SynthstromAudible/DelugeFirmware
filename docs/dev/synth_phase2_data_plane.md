@@ -89,6 +89,9 @@ namespace and, eventually, a `libdeluge-synth` static lib that — like the DSP 
 
 ## 3. Phased steps (each bisectable, bit-exact, golden-gated)
 
+The envelope and LFO named in these steps are now classic's `deluge.instruments.classic.audio.modulation` module
+(`src/instruments/classic/audio/README.md`); the names below are the ones each step had.
+
 Discipline matches the DSP library migration: structural-only, no mid-move
 arithmetic changes; every step keeps the golden masters bit-identical on **x86
 (SIMDe) and ARM/QEMU**, and lands with a dual-arch CppSpec for the decoupled

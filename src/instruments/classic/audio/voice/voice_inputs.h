@@ -98,8 +98,6 @@ struct NoteSetup {
 	    monophonic_expression{}; ///< The sound's own MPE values
 	/// The sound's global source values, which the initial patching starts the voice's copies from.
 	std::array<int32_t, std::to_underlying(instruments::classic::patch::kFirstLocalSource)> global_source_values{};
-	std::array<bool, instruments::classic::types::kNumEnvelopes>
-	    attack_is_zero{}; ///< Per envelope: its attack is at its minimum
 	std::array<bool, instruments::classic::types::kNumModulators>
 	    modulator_audible{};                ///< Per FM modulator: its volume is not silent
 	matrix::MatrixBlock initial_patching{}; ///< The block the initial patching reads: every param's preset

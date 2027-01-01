@@ -3,19 +3,24 @@
 /// @brief The synth envelope's bench cases.
 
 #include "bench/cases.h"
-#include "instruments/classic/audio/modulation/envelope.h"
 #include "memory/heaps.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.audio.modulation;
+import deluge.instruments.classic.state;
 
 namespace deluge::bench {
 
 namespace {
 
 using dsp::Q;
+using dsp::UQ;
+using instruments::classic::audio::modulation::AttackStart;
+using instruments::classic::audio::modulation::Envelope;
 
-constexpr uint32_t kRate = 64; ///< A stage of 131,072 samples: longer than a run.
+/// A stage of 131,072 samples: longer than a run.
+constexpr UQ<23> kRate = UQ<23>::from_raw(64); // Raw: steps a sample
 constexpr Q<31> kSustain = dsp::q<31>(0.5);
 
 constexpr std::size_t kMaxEnvelopes = 64;
@@ -42,8 +47,11 @@ constexpr instruments::classic::state::EnvelopeState state_of(EnvelopeKind kind)
 }
 
 [[gnu::noinline]] Q<31> render(Envelope& e, std::size_t n, const instruments::classic::state::EnvelopeState& state,
-                               uint32_t decay = kRate) {
-	return e.render(n, kRate, decay, kSustain, kRate, state, Q<31>{});
+                               UQ<23> decay = kRate) {
+	return e
+	    .render(static_cast<uint32_t>(n),
+	            {.attack = kRate, .decay = decay, .release = kRate, .sustain = kSustain, .shape = state})
+	    .level;
 }
 
 } // namespace
@@ -52,13 +60,17 @@ void EnvelopeCase::setup(std::size_t n) {
 	const instruments::classic::state::EnvelopeState state = state_of(kind_);
 	for (std::size_t i = 0; i < count_; ++i) {
 		Envelope& e = envelopes()[i];
-		(void)e.note_on(kind_ != EnvelopeKind::ATTACK, kSustain, state);
+		std::ignore = e.start({
+		    .attack = kind_ != EnvelopeKind::ATTACK ? AttackStart::SkipToDecay : AttackStart::Attack,
+		    .sustain = kSustain,
+		    .shape = state,
+		});
 		if (kind_ == EnvelopeKind::SUSTAIN) {
-			(void)render(e, n, state, 1U << 23); // the decay ends in this block
+			(void)render(e, n, state, UQ<23>::one()); // the decay ends in this block
 		}
 		else if (kind_ == EnvelopeKind::RELEASE) {
 			(void)render(e, n, state);
-			e.unconditional_release();
+			std::ignore = e.release();
 		}
 	}
 }

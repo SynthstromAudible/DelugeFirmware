@@ -98,7 +98,13 @@ impl<'m> Resource<'m> {
         self.mgr.loader_remove(slot);
     }
 
-    /// Pops the most urgent queued, still-leased chunk, or `None` if there is none.
+    /// Returns whether `loader_next` would return a chunk, without popping anything.
+    pub fn loader_has_any(&self) -> bool {
+        self.mgr.loader_has_any()
+    }
+
+    /// Pops the most urgent queued, still-leased chunk, or `None` if there is none. A ready chunk is
+    /// never served: its entry is dropped (see `Manager::loader_next`).
     ///
     /// Takes no lease: the chunk's existing leases belong to its requester (or the queue), so the
     /// loader must not wrap it in a `Lease` of its own, which would release one lease too many.

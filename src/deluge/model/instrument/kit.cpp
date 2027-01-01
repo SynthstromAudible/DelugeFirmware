@@ -103,6 +103,7 @@ using namespace deluge::site::literals;
 #include <cstddef>
 #include <cstring>
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 import deluge.base.text.number_format;
 
 using deluge::model::model_log;
@@ -1041,13 +1042,14 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n],
+				                             instruction.glideOutputMIDIChannelOff[n]);
 			}
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n], instruction.outputMIDIChannelOff[n]);
 			}
 			if (instruction.arpNoteOn != nullptr) {
 				for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
@@ -1096,7 +1098,9 @@ void Kit::choke() {
 void Kit::resyncLFOs(bool reset_state) {
 	for (Drum* thisDrum : drums()) {
 		if (thisDrum && thisDrum->type == DrumType::SOUND) {
-			((SoundDrum*)thisDrum)->resyncGlobalLFOs(reset_state);
+			((SoundDrum*)thisDrum)
+			    ->request_lfo_resync(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
+				                                 : deluge::instruments::classic::types::LfoResync::KeepState);
 		}
 	}
 }
@@ -1470,13 +1474,14 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.glideNoteCodeOffPostArp[n],
+				                             instruction.glideOutputMIDIChannelOff[n]);
 			}
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
 				}
-				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+				nonAudioDrum->noteOffPostArp(instruction.noteCodeOffPostArp[n], instruction.outputMIDIChannelOff[n]);
 			}
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.arpNoteOn == nullptr || instruction.arpNoteOn->noteCodeOnPostArp[n] == ARP_NOTE_NONE) {

@@ -84,7 +84,9 @@ import deluge.dsp.fixed.sample_read;
 
 using deluge::dsp::fixed::sample_read::LoopType;
 
+using deluge::dsp::UQ;
 using deluge::dsp::fixed::kMaxSampleValue;
+using deluge::instruments::classic::audio::modulation::EnvelopeStage;
 
 using namespace deluge::site::literals;
 
@@ -432,7 +434,7 @@ void AudioClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uin
 			// the envelope finishes releasing), then we'd absolutely better reset that envelope because there's no
 			// other way any sound's going to come out!
 			bool shouldResetEnvelope = !voiceSample
-			                           || (((AudioOutput*)output)->envelope.stage() >= Envelope::Stage::Release
+			                           || (((AudioOutput*)output)->envelope.stage() >= EnvelopeStage::Release
 			                               && !doingLateStart); // Come to think of it, would doingLateStart ever (or
 			                                                    // normally) be true if we're at play pos 0?
 
@@ -590,8 +592,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 	// If already time stretching, no need to do anything - that'll take care of the new play-position.
 	// Also can only do this if envelope not releasing, which (possibly not anymore since I fixed other bug) it can
 	// still be if this is our second quick successive <>+play starting playback partway through Clip
-	if (voiceSample && voiceSample->stretching()
-	    && ((AudioOutput*)output)->envelope.stage() < Envelope::Stage::Release) {
+	if (voiceSample && voiceSample->stretching() && ((AudioOutput*)output)->envelope.stage() < EnvelopeStage::Release) {
 		return;
 	}
 
@@ -606,7 +607,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 		// TODO: probably not super necessary now we've got time-stretching taking care of sorta doing a crossfade,
 		// above. We'd only actually need to do any such fade manually if we weren't time-stretching before, and we're
 		// also not going to be after (though it'd be hard to predict whether we're going to be after)
-		((AudioOutput*)output)->envelope.unconditional_release(Envelope::Stage::FastRelease);
+		std::ignore = ((AudioOutput*)output)->envelope.fast_release();
 	}
 
 	// Otherwise, get a new VoiceSample
@@ -675,7 +676,7 @@ void AudioClip::render(ModelStackWithTimelineCounter* modelStack, std::span<delu
 
 	// First, if we're still attempting to do a "late start", see if we can do that (perhaps not if relevant audio data
 	// hasn't loaded yet)
-	if (doingLateStart && static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FastRelease) {
+	if (doingLateStart && static_cast<AudioOutput*>(this->output)->envelope.stage() < EnvelopeStage::FastRelease) {
 		uint64_t numSamplesIn = guide.getSyncedNumSamplesIn();
 
 		LateStartAttemptStatus result = voiceSample->attemptLateSampleStart(&guide, sample, numSamplesIn);
@@ -847,7 +848,7 @@ justDontTimeStretch:
 		// after the end isn't heard.
 		// NOTE: only do this if there actually is some waveform "margin" after the end or before the beginning (if
 		// reversed) that we want to avoid hearing. Otherwise just do the release right at the start/end
-		if (static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FastRelease
+		if (static_cast<AudioOutput*>(this->output)->envelope.stage() < EnvelopeStage::FastRelease
 		    && ((guide.playDirection == 1) ? (sampleHolder.endPos < sample->lengthInSamples)
 		                                   : (sampleHolder.startPos != 0))) {
 
@@ -862,9 +863,9 @@ justDontTimeStretch:
 				int32_t timeTilLoop = loopTime - AudioEngine::audioSampleTimer;
 
 				if (timeTilLoop < 1024) {
-					static_cast<AudioOutput*>(this->output)
-					    ->envelope.unconditional_release(Envelope::Stage::FastRelease,
-						                                 8192); // Let's make it extra fast?
+					// Extra fast. Raw: 8192 steps a sample, a stage in 1024 samples
+					std::ignore =
+					    static_cast<AudioOutput*>(this->output)->envelope.fast_release(UQ<23>::from_raw(8192));
 				}
 			}
 		}
@@ -964,7 +965,7 @@ void AudioClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) {
 			if (doingLateStart) {
 				// If waiting to do a late start, and we're not waiting for a past bit to fade out, well there's no
 				// sound right now, so just cut out.
-				if (((AudioOutput*)output)->envelope.stage() < Envelope::Stage::FastRelease) {
+				if (((AudioOutput*)output)->envelope.stage() < EnvelopeStage::FastRelease) {
 					unassignVoiceSample(false);
 				}
 
@@ -976,7 +977,7 @@ void AudioClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) {
 			}
 			else {
 				// Or normal case - do a fade when we weren't going to before. And no late start is or was happening.
-				((AudioOutput*)output)->envelope.unconditional_release(Envelope::Stage::FastRelease);
+				std::ignore = ((AudioOutput*)output)->envelope.fast_release();
 			}
 		}
 	}

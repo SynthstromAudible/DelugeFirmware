@@ -183,6 +183,13 @@ Position positionOf(InstrumentClip& clip, int32_t slot) {
 
 namespace {
 
+/// Whether @p manager's sets are gone (a box a relink or a removal retired, which a published table may still name):
+/// a bind skips them (ParamCollection::gone()).
+bool sets_gone(ParamManagerForTimeline& manager) {
+	const ParamCollection* first = manager.summaries[0].paramCollection;
+	return first != nullptr && first->gone();
+}
+
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
                const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
@@ -190,7 +197,8 @@ void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, c
 	// published first, before the render is held off (the build allocates). One whose snapshot matches its lanes keeps
 	// it; one whose lanes moved with no walk to see it (held, or hibernating) takes them now. The render's own late
 	// bind finds what is published.
-	if (!memory::onRenderTier() && manager != nullptr) {
+	const bool gone = manager != nullptr && sets_gone(*manager);
+	if (!memory::onRenderTier() && manager != nullptr && !gone) {
 		(void)modulation::publishParamManager(*manager);
 	}
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
@@ -198,7 +206,7 @@ void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, c
 	if (!memory::onRenderTier()) {
 		section.emplace();
 	}
-	if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
+	if (manager == nullptr || gone || !manager->containsAnyMainParamCollections()) {
 		player.unbind();
 		return;
 	}
@@ -455,8 +463,8 @@ void playBlock(::Song& song) {
 		player.follow(); // and what was published in the same window (a kept set's lanes may have moved)
 	});
 	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, auto&& at, auto&& rebind) {
-		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
-			return;
+		if (manager == nullptr || !manager->containsAnyMainParamCollections() || sets_gone(*manager)) {
+			return; // a gone set's player let go of it when it went (ParamCollection::mark_gone)
 		}
 		if (!player.plays(*manager)) {
 #if ALPHA_OR_BETA_VERSION
