@@ -10,6 +10,10 @@ import deluge.ui.gfx.color;
 class Clip;
 class Output;
 
+namespace deluge::project {
+struct SessionMacro;
+} // namespace deluge::project
+
 namespace deluge::ui::scenes::bind {
 class SessionMacros;
 } // namespace deluge::ui::scenes::bind
@@ -28,5 +32,9 @@ namespace deluge::ports {
 /// @param held Whether its pad is down.
 /// @return The pad's colour.
 [[nodiscard]] deluge::ui::gfx::Color session_macro_pad(uint8_t y, bool held);
+
+/// @brief Sets the current song's session macro @p y to @p macro, as a plain Edit (edits::SetSessionMacro): a step of
+///        its own, which an undo takes back; with none to open, the newest step takes it.
+void set_session_macro(uint8_t y, const deluge::project::SessionMacro& macro);
 
 } // namespace deluge::ports

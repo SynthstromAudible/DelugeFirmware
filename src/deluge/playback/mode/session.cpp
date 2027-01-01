@@ -410,7 +410,7 @@ void Session::doLaunch(bool isFillLaunch) {
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				gather(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -595,7 +595,7 @@ stopOnlyIfOutputTaken:
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				action_playing(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -728,7 +728,7 @@ doNormalLaunch:
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				launch(pending.clips[i - 1], pending.indexes[i - 1]);

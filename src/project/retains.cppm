@@ -90,10 +90,12 @@ private:
 	std::optional<Released> released_;
 };
 
-/// @brief A song's retains: on its drums, by drum id, and on its tracks' outputs, by track id.
+/// @brief A song's retains: on its drums, by drum id, on its tracks' outputs, by track id, and on its unlisted clips,
+///        by clip id.
 struct StoreRetains {
 	RetainCounts<KitRowId> drums;
 	RetainCounts<TrackId> tracks;
+	RetainCounts<ClipId> clips;
 };
 
 } // namespace deluge::project

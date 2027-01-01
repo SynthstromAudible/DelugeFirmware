@@ -60,6 +60,12 @@ namespace deluge::channel {
 
 namespace {
 
+/// @return A step's record of @p clip's listing (edits::listing_of), or null with no room for it.
+[[nodiscard]] ConsequenceRecord listing_record(::Song& song, project::ClipId clip) {
+	edits::Inverse listing = edits::listing_of(song, clip);
+	return listing ? make_consequence<ConsequenceEdit>(std::move(listing)) : ConsequenceRecord{};
+}
+
 /// One instance a take made, as its copy holds it until the store has it whole.
 struct TakeEntry {
 	Clip* clip = nullptr;
@@ -122,7 +128,7 @@ std::vector<Added> g_added;
 /// A clip made with its own recipe, until a commit hands it to the model.
 struct MadeClip {
 	Clip* clip = nullptr;
-	model::ClipList list = model::ClipList::ARRANGEMENT_ONLY;
+	model::ClipList list = model::ClipList::ArrangementOnly;
 	int32_t index = 0;
 	MadeKind kind = MadeKind::TAKE;
 	bool by_render = false;
@@ -348,7 +354,7 @@ void commit_instance_copies(::Song& song) {
 	}
 	edits::Context ctx{song, song.project};
 	const auto handed_in = [&](const Clip* clip) {
-		return clip == nullptr || song.project.topology.clips.contains(project::ClipId{clip->id()});
+		return clip == nullptr || song.project.clip_places.holds(project::ClipId{clip->id()});
 	};
 	for (Table::Slot& slot : g_table.slots()) {
 		if (!slot.payload.holds_copy()) {
@@ -477,8 +483,9 @@ void finish_take(::Song& song) {
 		step = nullptr;
 	}
 	if (step != nullptr) {
-		// Each arrangement-only clip the take made, by id, then each instance it added: undo, walking back, takes the
-		// instances out before their clips go; redo has the clips back before it adds the instances
+		// Each arrangement-only clip the take made, its listing, then each instance it added: the instances' pairs join
+		// the newest listing, so undo takes an instance out no later than its clip, and redo lists the clips no later
+		// than it adds the instances
 		std::vector<Clip*> recorded;
 		for (const Added& added : g_added) {
 			for (const project::InstanceId id : added.ids) {
@@ -487,8 +494,7 @@ void finish_take(::Song& song) {
 				Clip* clip = at ? instances[*at].clip : nullptr;
 				if (clip != nullptr && clip->isArrangementOnlyClip()
 				    && std::ranges::find(recorded, clip) == recorded.end()) {
-					ConsequenceRecord made = make_consequence<ConsequenceEdit>(
-					    edits::make_inverse<edits::RemoveClip>(project::ClipId{clip->id()}));
+					ConsequenceRecord made = listing_record(song, project::ClipId{clip->id()});
 					if (made) {
 						step->add_consequence(std::move(made));
 					}
@@ -621,7 +627,7 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 		if (start.pass != pass) {
 			continue;
 		}
-		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.topology.clips.contains(start.clip)) {
+		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.clip_places.holds(start.clip)) {
 			actionLogger.note_record_failed();
 			continue;
 		}
@@ -642,7 +648,7 @@ void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass
 		if (!step->add_fact_oldest(edits::OverdubBegan{start.clip})) {
 			actionLogger.note_record_failed();
 		}
-		oldest(make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveClip>(start.clip)));
+		oldest(listing_record(song, start.clip));
 		actionLogger.note_clip_scroll_home(*step); // for undoing looping, as a clip's existence was recorded
 	}
 	if (step != nullptr && step == actionLogger.firstAction[BEFORE]) {
@@ -716,6 +722,8 @@ void remove_dropped_clips(::Song& song) {
 		std::copy_n(g_dropped.begin(), count, going.begin());
 		g_dropped_count.store(0, std::memory_order_release);
 	}
+	// A dropped clip leaves with no undo, the history kept, where no scope says otherwise
+	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *going[i];
 		if (drop_made_clip(clip)) {
@@ -762,7 +770,7 @@ PendingMadeClips pending_made_clips(const ::Song& song) {
 	for (uint8_t i = 0; i < count; i++) {
 		// One the commit has listed and not yet forgotten here is the lists' to visit
 		const MadeClip& made = g_made[i];
-		const ClipArray& list = made.list == model::ClipList::SESSION ? song.live.clips.session_clips
+		const ClipArray& list = made.list == model::ClipList::Session ? song.live.clips.session_clips
 		                                                              : song.live.clips.arrangement_only_clips;
 		if (!std::ranges::contains(list, made.clip)) {
 			pending.clips[pending.count] = made.clip;
@@ -785,6 +793,8 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		count = g_made_count.load(std::memory_order_relaxed);
 		std::copy_n(g_made.begin(), count, made.begin());
 	}
+	// A made clip is handed in behind the runtime, its take's facts undoing it, where no scope says otherwise
+	const project::DefaultWriteScope record_scope{project::LaneWrite::Runtime};
 	edits::Context ctx{song, song.project};
 	for (uint8_t i = 0; i < count; i++) {
 		Clip& clip = *made[i].clip;
@@ -802,8 +812,12 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		song.live.rows.mark(id, std::nullopt); // its rows, made where the song was not told of them
 		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
 		                   made[i].index, std::nullopt, id};
-		std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
-		if (!inverse) {
+		const std::expected<edits::Inverse, Error> added = [&] {
+			// Its take's facts undo it (Action::add_fact): no step holds the place it writes, but its listing below
+			const edits::RecordNothing recording{song.project};
+			return add.apply(ctx);
+		}();
+		if (!added) {
 			(void)song.live.unlisted_clips.take(id); // still the render's: the next commit tries again
 			continue;
 		}
@@ -814,10 +828,10 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		}
 #endif
 		if (made[i].kind == MadeKind::LINEAR_TAKE) {
-			// Its take's step: undo, walking back, takes the instance out before the clip goes
+			// Its take's step: the instance's pairs join this listing, so undo takes it out with the clip, and redo
+			// lists the clip with it
 			Action* step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
-			ConsequenceRecord record =
-			    step != nullptr && *inverse ? make_consequence<ConsequenceEdit>(std::move(*inverse)) : nullptr;
+			ConsequenceRecord record = step != nullptr ? listing_record(song, id) : nullptr;
 			if (record) {
 				step->add_consequence(std::move(record));
 			}
