@@ -333,7 +333,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			// No take is held between cases.
 			expect(bind::contract::no_take_reads_nothing(*p.audio)).to_be_true();
 			expect(bind::contract::audio_clock_is_monotonic(*p.audio)).to_be_true();
-			expect(p.audio->audio_sample_timer()).to_equal(AudioEngine::audioSampleTimer);
+			expect(p.audio->audio_sample_timer()).to_equal(AudioEngine::audioSampleTimer.now());
 			expect(bind::contract::take_calls_without_a_take_do_nothing(*p.take_actions, *p.audio)).to_be_true();
 		}
 		if (p.view_actions != nullptr && p.ui != nullptr) {
