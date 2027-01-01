@@ -15,11 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "instruments/classic/audio/matrix/param_format.h"
-#include "modulation/params/param.h"
-
 /// @file
 /// @brief How a sound's unison parts sit in pitch and across the field.
 export module deluge.instruments.classic.audio.voicing:unison;
@@ -28,6 +23,8 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.audio.matrix;
 
 export namespace deluge::instruments::classic::audio::voicing {
 
@@ -50,7 +47,7 @@ struct UnisonLayout {
 [[nodiscard]] inline UnisonLayout derive_unison(uint8_t count, int8_t detune, uint8_t spread) noexcept {
 	UnisonLayout layout{.count = count};
 	// The volume's neutral over the square root of the unison count, in float
-	constexpr float kNeutral = dsp::to_float(synth::matrix::param_neutral<modulation::params::LOCAL_VOLUME>());
+	constexpr float kNeutral = dsp::to_float(matrix::neutral<params::kVolume>());
 	layout.level = dsp::from_float<31>(kNeutral / sqrtf(count));
 	if (count == 1) {
 		return layout;

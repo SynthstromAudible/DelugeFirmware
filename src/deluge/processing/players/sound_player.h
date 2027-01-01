@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
@@ -31,6 +30,7 @@
 import std.compat;
 import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
 
 class ParamManager;
 class Sound;
@@ -103,9 +103,9 @@ public:
 	[[nodiscard]] uint8_t usable_cables() const override;
 	[[nodiscard]] note_devices::arp::params::Values arp_values() const override;
 	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
-	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override;
-	[[nodiscard]] const synth::RoutedDestination* destination(int32_t p) const override;
-	[[nodiscard]] uint32_t sources_patched(int32_t globality) const override;
+	[[nodiscard]] const instruments::classic::audio::matrix::Program* program() const override;
+	[[nodiscard]] const instruments::classic::audio::matrix::RoutedDestination* destination(int32_t p) const override;
+	[[nodiscard]] uint32_t sources_patched(instruments::classic::audio::matrix::Scope scope) const override;
 	[[nodiscard]] bool contains_something(int32_t p, uint32_t neutral) const override;
 	[[nodiscard]] bool automated(int32_t p) const override { return patched_.automated(p); }
 	[[nodiscard]] bool unpatched_automated(int32_t p) const override { return unpatched_.automated(p); }
@@ -186,9 +186,14 @@ public:
 	[[nodiscard]] uint8_t usable_cables() const override { return 0; }
 	[[nodiscard]] note_devices::arp::params::Values arp_values() const override;
 	[[nodiscard]] bool has_arp() const override { return arp_.bound(); }
-	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override { return nullptr; }
-	[[nodiscard]] const synth::RoutedDestination* destination(int32_t /*p*/) const override { return nullptr; }
-	[[nodiscard]] uint32_t sources_patched(int32_t /*globality*/) const override { return 0; }
+	[[nodiscard]] const instruments::classic::audio::matrix::Program* program() const override { return nullptr; }
+	[[nodiscard]] const instruments::classic::audio::matrix::RoutedDestination*
+	destination(int32_t /*p*/) const override {
+		return nullptr;
+	}
+	[[nodiscard]] uint32_t sources_patched(instruments::classic::audio::matrix::Scope /*scope*/) const override {
+		return 0;
+	}
 	[[nodiscard]] bool contains_something(int32_t /*p*/, uint32_t /*neutral*/) const override { return false; }
 	[[nodiscard]] bool automated(int32_t /*p*/) const override { return false; }
 	[[nodiscard]] bool unpatched_automated(int32_t p) const override { return unpatched_.automated(p); }

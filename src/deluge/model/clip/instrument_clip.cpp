@@ -1432,13 +1432,12 @@ Color InstrumentClip::getMainColourFromY(int32_t yNote, int8_t noteRowColourOffs
 std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::KeyChange& changes,
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
-                                                              int32_t pendingTranspose,
-                                                              std::vector<DetachedRow>* detached) {
+                                                              int32_t pendingTranspose) {
 	if (!isScaleModeClip()) {
 		return false;
 	}
 	const std::expected<bool, Error> restructured =
-	    NoteRegrouper{*this, modelStack}.regroup(changes, accidentalHandling, pendingTranspose, detached);
+	    NoteRegrouper{*this, modelStack}.regroup(changes, accidentalHandling, pendingTranspose);
 	if (!restructured) {
 		return restructured; // the clip's notes stay where they were
 	}

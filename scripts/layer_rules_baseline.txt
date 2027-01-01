@@ -52,6 +52,7 @@ src/deluge/model/drum/non_audio_drum.cpp	interaction-model-stacks	2
 src/deluge/model/drum/non_audio_drum.h	interaction-model-stacks	3
 src/deluge/model/edits/add_note.cpp	interaction-model-stacks	2
 src/deluge/model/edits/cable_model.cpp	interaction-cable-set-writes	1
+src/deluge/model/edits/change_scale.cpp	interaction-model-stacks	2
 src/deluge/model/edits/clear_clip.cpp	interaction-model-stacks	6
 src/deluge/model/edits/clear_note_row.cpp	interaction-model-stacks	2
 src/deluge/model/edits/clip_length.cpp	interaction-model-stacks	2
@@ -74,7 +75,6 @@ src/deluge/model/edits/remove_note.cpp	interaction-model-stacks	2
 src/deluge/model/edits/repeat_note_edit.cpp	interaction-model-stacks	2
 src/deluge/model/edits/row_mute.cpp	interaction-model-stacks	4
 src/deluge/model/edits/runtime_follow_ups.cpp	interaction-model-stacks	4
-src/deluge/model/edits/scale_snapshot.cpp	interaction-model-stacks	4
 src/deluge/model/edits/set_euclidean_events.cpp	interaction-model-stacks	3
 src/deluge/model/edits/set_kit_lane_setting.cpp	interaction-model-stacks	2
 src/deluge/model/edits/set_note_row_length.cpp	interaction-model-stacks	4

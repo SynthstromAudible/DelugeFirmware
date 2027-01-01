@@ -36,15 +36,11 @@ deps = ["dsp_core"]
 only = ["native"]
 sources = [
     "synth_link_main.cpp",
-    "../../../src/instruments/classic/audio/matrix/compiler.cpp",
-    "../../../src/instruments/classic/audio/matrix/evaluator.cpp",
     "../../../src/instruments/classic/audio/modulation/envelope.cpp",
     "../../../src/instruments/classic/audio/modulation/lfo.cpp",
-    "../../../src/instruments/classic/audio/matrix/param_functions.cpp",
     "../../../src/dsp/fixed/interpolation/table_interpolation.cpp",
     "../../../src/deluge/util/synth_noise.cpp",
     "../../../src/deluge/util/lookuptables/lookuptables.cpp",
-    "../../../src/instruments/classic/audio/modulation/patch_routing.cpp",
 ]
 include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
 deps = ["etl", "dsp_vector", "dsp_drivers", "dsp_fixed", "argon", "neon", "dsp_core", "instruments_classic_public"]

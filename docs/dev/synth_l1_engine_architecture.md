@@ -115,8 +115,12 @@ settings are `voicing::SoundConfig` (`DelugeSynth::derive`).
 
 ## The engines
 
-- **`SlotEngine`** (`slot_engine.h`): the per-source note-on every engine here shares — each source marked active in
-  every part where it can sound, its phase increments worked out, its slot started — over the Deluge voice's slots.
+- **`SlotEngine`** (`engines/slot.cppm`, the engines module's `:slot`): the per-source note-on every engine here
+  shares — each source marked active in every part where it can sound (`mark_active`), its phase increments worked
+  out, its slot started (`start_sources`) — over the Deluge voice's slots. A wave's increment is UQ0.32 cycles per
+  sample, a sample's or live input's is UQ8.24 of its own rate (`own_rate_increment`); both go through one
+  `unison_increments`, and the own rate crosses into the slot's shared word once. `retire_parts(parts, from)` lets
+  the parts above a unison count go.
 - **`DualSourceEngine`** (`engines/dual_source.cppm`): the per-source loop through the `Source` contract, the A→B osc-sync
   capture, the noise source, the level pre-roll helpers and the sample/DX7 releases.
   - **`SubtractiveEngine`**: the mono sources, then the stereo ones over a stereo copy, source 1 optionally synced to
@@ -124,16 +128,18 @@ settings are `voicing::SoundConfig` (`DelugeSynth::derive`).
 - **`FMEngine`** (`engines/fm.cppm`): a whole-voice engine. It ignores the slots' sources: its carriers render over each
   slot's `osc_pos` and carrier feedback, and its modulator grid (phases, increments, feedback, level de-zipper) is its
   own. It seeds and randomizes the modulators and works out their increments.
-- **`Dx7Engine`** (`dx7_engine.h`): DX7 mode, a whole-voice engine of its own over no slot. Each unison part's DX7
-  voice, active flag and increment are the engine's; it renders them at the DX7's level (ramped across the block as
-  the oscillators' levels are, held on a filter-gain change or a slow first attack) and pans them across the unison
-  spread. Its note-on reads `Dx7Setup` (the patch, the DX7's pitch, whether it can sound) and marks the voice's slots
-  inactive; its render reads `Dx7Controls` and the block's `dx7_active_currently` / `dx7_patch_changed`. It has no
-  noise source. The voice fills its controls from the DX7's own params: its level, amplitude modulation and pitch
-  adjust (`dx7Level`, `dx7AmpMod`, `dx7PitchAdjust`).
+- **`Dx7Engine`** (`engines/dx7.cppm`, `:dx7`): DX7 mode, a whole-voice engine of its own over no slot. Each unison
+  part's DX7 voice, active flag and increment are the engine's. A part that stops playing (too high, a DX7 that cannot
+  sound, or above the unison count), at a note-on or a pitch change, is retired: its pooled DX7 voice goes back. It
+  renders the parts at the DX7's level (ramped across the block as the oscillators' levels are, held on a filter-gain
+  change or a slow first attack) and pans them across the unison spread. Its note-on reads `Dx7Setup` (the patch, the
+  DX7's pitch, whether it can sound) and marks the voice's slots inactive; its render reads `Dx7Controls` and the
+  block's `dx7_active_currently` / `dx7_patch_changed`. It has no noise source. The voice fills its controls from the
+  DX7's own params: its level, amplitude modulation and pitch adjust (`dx7Level`, `dx7AmpMod`, `dx7PitchAdjust`).
 
-The engines are rows of `engine_table.h` (each names its engine, its saved state, its mode and whether its state holds
-the two oscillator slots); the saved `EngineState` variant is generated from them.
+The engines are rows of `engine_table.cppm` (each names its saved state, its mode and whether its state holds the two
+oscillator slots); the saved `EngineState` variant is generated from them. Which engine plays a row is the engines
+module's `EngineOf<Row>` in `engines/engine_set.cppm`, so the table names no engine.
 
 Each engine owns the params it reads (`instruments/classic/engine_params.h`, one list per row): the oscillator
 engines the slots' volume, pitch adjust, pulse width and wavetable position, the noise, FM's carrier feedback and its
@@ -161,8 +167,8 @@ when every part's sources ended. It derives each engine's controls from its para
 
 - **A source** (Karplus-Strong, an MI-style macro-oscillator model): a class deriving `Source` and a row in `source_table.h` (a held row
   with its `build`, or a ported row with its port's hooks). The slot, the voice and the engines are unchanged.
-- **An engine**: a class deriving `Engine` (or `SlotEngine` to reuse the slot lifecycle), a row in `engine_table.h`
-  and its word in the instrument's `words.h`, with its control struct if it needs one; `tests/unit/dsp/synth_engine_spec.cpp` drives an engine
+- **An engine**: a class deriving `Engine` (or `SlotEngine` to reuse the slot lifecycle), a row in `engine_table.cppm`,
+  its `EngineOf` in `engines/engine_set.cppm` and its word in the instrument's `words.h`, with its control struct if it needs one; `tests/unit/dsp/synth_engine_spec.cpp` drives an engine
   and a source written against the contracts alone.
 - **The declared hooks** come into use with the engines that need them: `takes_input` with exciter→resonator,
   `owns_envelope` and `sound_stage` with a physical model.

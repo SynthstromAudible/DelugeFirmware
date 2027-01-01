@@ -6,8 +6,6 @@
  */
 
 #include "reference_patcher.h"
-#include "instruments/classic/audio/matrix/descriptors.h" // kParamNeutral, kParamRange
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "raw_curves.h"
 #include "raw_matrix.h"
@@ -20,14 +18,13 @@
 #include <utility>
 
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::synth::test {
 
 using namespace deluge::instruments::classic::patch;
 
 namespace params = deluge::modulation::params;
-using deluge::synth::RoutedCable;
-using deluge::synth::RoutedDestination;
 
 // If NULL Destination, that means no cables - just the preset value
 void ReferencePatcher::recalculate_final_value_for_param_with_no_cables(int32_t p,
@@ -37,7 +34,7 @@ void ReferencePatcher::recalculate_final_value_for_param_with_no_cables(int32_t 
 	                                                             : combine_cables_exp(nullptr, p, control_block);
 
 	int32_t final_value = 0;
-	int32_t param_neutral_value = deluge::synth::matrix::kParamNeutral[p];
+	int32_t param_neutral_value = raw_matrix::kParamWords[p].neutral;
 
 	if (p < config_.first_hybrid_param) {
 		if (p < config_.first_non_volume_param) {
@@ -64,7 +61,7 @@ void ReferencePatcher::recalculate_final_value_for_param_with_no_cables(int32_t 
 void ReferencePatcher::perform_patching(uint32_t sources_changed, const ReferenceBlock& control_block) {
 
 	int32_t globality = config_.globality;
-	const deluge::synth::RoutedDestination* destination = control_block.routing.destinations[globality];
+	const RoutedDestination* destination = control_block.routing.destinations[globality];
 	if (destination == nullptr) {
 		return;
 	}
@@ -116,28 +113,28 @@ void ReferencePatcher::perform_patching(uint32_t sources_changed, const Referenc
 	for (; iterator < cable_combos.end() && iterator->first < config_.first_non_volume_param; iterator++) {
 		auto [param, combo] = *iterator;
 		param_final_values_[param - config_.first_param] =
-		    deluge::dsp::test::raw_curves::curve_square(deluge::synth::matrix::kParamNeutral[param], combo);
+		    deluge::dsp::test::raw_curves::curve_square(raw_matrix::kParamWords[param].neutral, combo);
 	}
 
 	// Linear params
 	for (; iterator < cable_combos.end() && iterator->first < config_.first_hybrid_param; iterator++) {
 		auto [param, cable_combo] = *iterator;
 		param_final_values_[param - config_.first_param] =
-		    deluge::dsp::test::raw_curves::curve_linear(deluge::synth::matrix::kParamNeutral[param], cable_combo);
+		    deluge::dsp::test::raw_curves::curve_linear(raw_matrix::kParamWords[param].neutral, cable_combo);
 	}
 
 	// Hybrid params
 	for (; iterator < cable_combos.end() && iterator->first < config_.first_exp_param; iterator++) {
 		auto [param, cable_combo] = *iterator;
 		param_final_values_[param - config_.first_param] =
-		    deluge::dsp::test::raw_curves::curve_bipolar(deluge::synth::matrix::kParamNeutral[param], cable_combo);
+		    deluge::dsp::test::raw_curves::curve_bipolar(raw_matrix::kParamWords[param].neutral, cable_combo);
 	}
 
 	// Exp params
 	for (; iterator < cable_combos.end() && iterator->first < config_.end_params; iterator++) {
 		auto [param, cable_combo] = *iterator;
 		param_final_values_[param - config_.first_param] = deluge::synth::test::raw_matrix::final_value_exp(
-		    deluge::synth::matrix::kParamNeutral[param], cable_combo, param);
+		    raw_matrix::kParamWords[param].neutral, cable_combo, param);
 	}
 }
 
@@ -151,7 +148,7 @@ int32_t ReferencePatcher::cable_to_linear_param_without_range_adjustment(int32_t
 	return lshift_and_saturate<3>(pre_limits);
 }
 
-int32_t ReferencePatcher::cable_to_linear_param(int32_t running_total, const deluge::synth::RoutedCable& patch_cable,
+int32_t ReferencePatcher::cable_to_linear_param(int32_t running_total, const RoutedCable& patch_cable,
                                                 int32_t source_value, int32_t cable_strength) {
 	int32_t scaled_source = multiply_32x32_rshift32(source_value, cable_strength);
 	scaled_source = deluge::synth::test::raw_matrix::apply_range(scaled_source, range_of_(patch_cable));
@@ -169,7 +166,7 @@ int32_t ReferencePatcher::cable_to_exp_param_without_range_adjustment(int32_t ru
 	return add_saturate(running_total, multiply_32x32_rshift32(source_value, cable_strength));
 }
 
-int32_t ReferencePatcher::cable_to_exp_param(int32_t running_total, const deluge::synth::RoutedCable& patch_cable,
+int32_t ReferencePatcher::cable_to_exp_param(int32_t running_total, const RoutedCable& patch_cable,
                                              int32_t source_value, int32_t cable_strength) {
 	int32_t scaled_source = multiply_32x32_rshift32(source_value, cable_strength);
 	return add_saturate(running_total,
@@ -177,14 +174,14 @@ int32_t ReferencePatcher::cable_to_exp_param(int32_t running_total, const deluge
 }
 
 [[gnu::always_inline]] inline int32_t
-ReferencePatcher::combine_cables_linear_for_range_param(const deluge::synth::RoutedDestination* destination,
+ReferencePatcher::combine_cables_linear_for_range_param(const RoutedDestination* destination,
                                                         const ReferenceBlock& control_block) {
 	int32_t running_total = 536870912; // 536870912 means "1". runningTotalCombination will not be allowed
 	                                   // to get bigger than 2147483647, which means "4".
 
 	// For each patch cable affecting the range of this cable (got that?)
 	for (int32_t cable = destination->first_cable; cable < destination->end_cable; cable++) {
-		const deluge::synth::RoutedCable& patch_cable = control_block.routing.cables[cable];
+		const RoutedCable& patch_cable = control_block.routing.cables[cable];
 		PatchSource source = patch_cable.source;
 		int32_t source_value = source_values_[std::to_underlying(source)];
 
@@ -210,20 +207,20 @@ ReferencePatcher::combine_cables_linear_for_range_param(const deluge::synth::Rou
 // Linear param - combine all cables by multiplying their values (values centred around 1). Inputs effectively range
 // from "0" to "2". Output (product) clips off at "4". Call this if (p < getFirstHybridParam()) - "Pan" sits at the end
 // of the linear params and is the exception to the rule - it doesn't want this multiplying treatment
-[[gnu::always_inline]] inline int32_t
-ReferencePatcher::combine_cables_linear(const deluge::synth::RoutedDestination* destination, int32_t p,
-                                        const ReferenceBlock& control_block) {
+[[gnu::always_inline]] inline int32_t ReferencePatcher::combine_cables_linear(const RoutedDestination* destination,
+                                                                              int32_t p,
+                                                                              const ReferenceBlock& control_block) {
 	int32_t running_total = 536870912; // 536870912 means "1". runningTotalCombination will not be allowed
 	                                   // to get bigger than 2147483647, which means "4".
 
 	// Do the "preset value" (which we treat like a "cable" here)
 	running_total = cable_to_linear_param_without_range_adjustment(running_total, control_block.preset_value(p),
-	                                                               deluge::synth::matrix::kParamRange[p]);
+	                                                               raw_matrix::kParamWords[p].reach);
 
 	if (destination != nullptr) {
 		// For each patch cable affecting this parameter
 		for (int32_t cable = destination->first_cable; cable < destination->end_cable; cable++) {
-			const deluge::synth::RoutedCable& patch_cable = control_block.routing.cables[cable];
+			const RoutedCable& patch_cable = control_block.routing.cables[cable];
 			PatchSource source = patch_cable.source;
 			int32_t source_value = source_values_[std::to_underlying(source)];
 			source_value = deluge::synth::test::raw_matrix::to_polarity(source, patch_cable.polarity, source_value);
@@ -239,16 +236,16 @@ ReferencePatcher::combine_cables_linear(const deluge::synth::RoutedDestination* 
 
 // Exp param - combine all cables by adding their values (centred around 0)
 // Call this if (p >= getFirstHybridParam())
-[[gnu::always_inline]] inline int32_t
-ReferencePatcher::combine_cables_exp(const deluge::synth::RoutedDestination* destination, int32_t param,
-                                     const ReferenceBlock& control_block) {
+[[gnu::always_inline]] inline int32_t ReferencePatcher::combine_cables_exp(const RoutedDestination* destination,
+                                                                           int32_t param,
+                                                                           const ReferenceBlock& control_block) {
 
 	int32_t running_total = 0;
 
 	if (destination != nullptr) {
 		// For each patch cable affecting this parameter
 		for (int32_t c = destination->first_cable; c < destination->end_cable; c++) {
-			const deluge::synth::RoutedCable& patch_cable = control_block.routing.cables[c];
+			const RoutedCable& patch_cable = control_block.routing.cables[c];
 			int32_t source_value = source_values_[std::to_underlying(patch_cable.source)];
 			source_value =
 			    deluge::synth::test::raw_matrix::to_polarity(patch_cable.source, patch_cable.polarity, source_value);
@@ -268,7 +265,7 @@ ReferencePatcher::combine_cables_exp(const deluge::synth::RoutedDestination* des
 
 	// Do the "preset value" (which we treat like a "cable" here)
 	running_total = cable_to_exp_param_without_range_adjustment(running_total, control_block.preset_value(param),
-	                                                            deluge::synth::matrix::kParamRange[param]);
+	                                                            raw_matrix::kParamWords[param].reach);
 
 	return running_total;
 }
@@ -294,7 +291,7 @@ void ReferencePatcher::perform_initial_patching(const ReferenceBlock& control_bl
 		param_final_values_[p - config_.first_param] = combine_cables_exp(nullptr, p, control_block);
 	}
 
-	const deluge::synth::RoutedDestination* destination = control_block.routing.destinations[config_.globality];
+	const RoutedDestination* destination = control_block.routing.destinations[config_.globality];
 	if (destination != nullptr) {
 
 		// First, "range" Destinations
@@ -319,25 +316,25 @@ void ReferencePatcher::perform_initial_patching(const ReferenceBlock& control_bl
 	// Volume params
 	for (int32_t param = config_.first_param; param < config_.first_non_volume_param; param++) {
 		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_square(
-		    deluge::synth::matrix::kParamNeutral[param], param_final_values_[param - config_.first_param]);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param]);
 	}
 
 	// Linear params
 	for (int32_t param = config_.first_non_volume_param; param < config_.first_hybrid_param; param++) {
 		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_linear(
-		    deluge::synth::matrix::kParamNeutral[param], param_final_values_[param - config_.first_param]);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param]);
 	}
 
 	// Hybrid params
 	for (int32_t param = config_.first_hybrid_param; param < config_.first_exp_param; param++) {
 		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_bipolar(
-		    deluge::synth::matrix::kParamNeutral[param], param_final_values_[param - config_.first_param]);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param]);
 	}
 
 	// Exp params
 	for (int32_t param = config_.first_exp_param; param < config_.end_params; param++) {
 		param_final_values_[param - config_.first_param] = deluge::synth::test::raw_matrix::final_value_exp(
-		    deluge::synth::matrix::kParamNeutral[param], param_final_values_[param - config_.first_param], param);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param], param);
 	}
 }
 

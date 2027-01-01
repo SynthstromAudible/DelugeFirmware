@@ -55,7 +55,7 @@ private:
 	};
 
 	std::tuple<Follower<project::OutputRecords>, Follower<project::BaselineRecords>, Follower<project::DrumRecords>,
-	           Follower<project::ClipModeRecords>, Follower<project::AudioClipRecords>,
+	           Follower<project::ScaleRecord>, Follower<project::ClipModeRecords>, Follower<project::AudioClipRecords>,
 	           Follower<project::ClipFieldRecords>, Follower<project::NoteRowRecords>,
 	           Follower<project::ClipParamRecords>, Follower<project::BackedParamRecords>,
 	           Follower<project::ParamLaneRecords>, Follower<project::MasterChainRecord>,

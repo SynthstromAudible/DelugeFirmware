@@ -22,7 +22,6 @@
 #include "model/note/note.h"
 #include "model/note/note_row_vector.h"
 #include "model/song/song.h"
-#include "project/topology/ids.h"
 #include "util/exceptions.h"
 
 import std.compat;
@@ -85,8 +84,8 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 } // namespace
 
 std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange& change,
-                                                  deluge::music::AccidentalHandling handling, int32_t pending_transpose,
-                                                  std::vector<DetachedRow>* detached) {
+                                                  deluge::music::AccidentalHandling handling,
+                                                  int32_t pending_transpose) {
 	NoteRowVector& noteRows = clip_.noteRows;
 	const RegroupPlanner planner{modelStack_->song->project.scale.key, change, handling, pending_transpose};
 
@@ -114,9 +113,6 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 	try {
 		movedNotes.reserve(numLeaving);
 		wasInScale.resize(noteRows.size());
-		if (detached != nullptr) {
-			detached->reserve(detached->size() + noteRows.size());
-		}
 	} catch (deluge::exception&) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
@@ -148,7 +144,7 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 		moveRow(row, i, plan.new_pitch);
 	}
 
-	const bool merged = sortAndMergeRows(wasInScale, detached);
+	const bool merged = sortAndMergeRows(wasInScale);
 
 	// Now put the notes which changed row into theirs, making it if need be. A note overlapping one already there is
 	// not kept.
@@ -181,7 +177,7 @@ void NoteRegrouper::moveRow(NoteRow& row, int32_t rowIndex, int32_t newY) {
 	row.setY(static_cast<int16_t>(newY));
 }
 
-bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vector<DetachedRow>* detached) {
+bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale) {
 	NoteRowVector& noteRows = clip_.noteRows;
 
 	// Insertion sort: rows are few, and moves small
@@ -238,11 +234,7 @@ bool NoteRegrouper::sortAndMergeRows(std::vector<uint8_t>& wasInScale, std::vect
 			if (k == survivorIndex) {
 				continue;
 			}
-			const std::optional<deluge::project::NoteRowId> id = noteRows[k].row_id();
-			NoteRow taken = clip_.detachNoteRowAtIndex(k);
-			if (detached != nullptr) {
-				detached->push_back(DetachedRow{.row = std::move(taken), .id = id}); // within what was reserved
-			}
+			(void)clip_.detachNoteRowAtIndex(k); // its pair brings it back on undo
 			wasInScale.erase(wasInScale.begin() + k);
 		}
 	}

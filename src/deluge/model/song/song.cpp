@@ -37,7 +37,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/new_colour.h"
-#include "model/clip/note_regrouper.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/delete_param_automation.h"
@@ -50,6 +50,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/runtime_follow_ups.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/session_macro_edits.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
@@ -742,7 +743,7 @@ bool Song::ensureAtLeastOneSessionClip() {
    If chromatic == true, offset is measured in semitones.
    if not, offset is measured in steps in the current modeNotes array.
    */
-void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRowsSink* sink) {
+void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic) {
 	int32_t semitones;
 	int32_t yNoteOnBottomRow;
 
@@ -752,7 +753,7 @@ void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRo
 		// anchors; their markers are chosen against the key as it will be once shifted.
 		const deluge::music::InKeyTranspose inKey = deluge::music::in_key_transpose(oldKey.mode, offset);
 		semitones = inKey.semitones;
-		(void)replaceMusicalMode(inKey.change, false, deluge::music::AccidentalHandling::FollowAnchor, semitones, sink);
+		(void)replaceMusicalMode(inKey.change, false, deluge::music::AccidentalHandling::FollowAnchor, semitones);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -793,7 +794,7 @@ void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRo
 				}
 			}
 		}
-		project.scale.key = newKey;
+		project.write_song_key(deluge::edits::recorder()).key() = newKey;
 	}
 	else {
 		semitones = offset;
@@ -818,7 +819,7 @@ void Song::transposeAllScaleModeClips(int32_t interval) {
 		}
 	}
 
-	project.scale.key.root += interval;
+	project.write_song_key(deluge::edits::recorder()).key().root += interval;
 }
 
 bool Song::anyScaleModeClips() {
@@ -865,7 +866,7 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 	// (notes outside the old key) must not influence the new scale: they count as the old key's notes they hang off.
 	int32_t oldRootNote = project.scale.key.root;
 	const deluge::music::Key oldKey = project.scale.key;
-	project.scale.key.root = newRootNote;
+	project.write_song_key(deluge::edits::recorder()).key().root = newRootNote;
 
 	int32_t oldNumModeNotes = project.scale.key.mode.count();
 	deluge::music::PitchClassSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
@@ -882,10 +883,10 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 	                          || clipEnteringScaleMode != nullptr)
 	                         && notesWithinOctavePresent.is_subset_of(project.scale.key.mode);
 	if (!previousScaleFits) {
-		project.scale.key.mode = notesWithinOctavePresent.implied_scale();
+		project.write_song_key(deluge::edits::recorder()).key().mode = notesWithinOctavePresent.implied_scale();
 		// If this is not a preset, save as the current user scale.
 		if (!deluge::music::built_in_scales().match(project.scale.key.mode)) {
-			project.scale.user_scale_notes = project.scale.key.mode;
+			project.write_song_key(deluge::edits::recorder()).user_scale() = project.scale.key.mode;
 		}
 	}
 
@@ -918,16 +919,15 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
     intervals rotated    [2 1 2 2 2 1  2]
     new mode (Dorian)=  [0,2,3,5,7,9,10](12)
     */
-void Song::rotateMusicalMode(int8_t change, int32_t pendingTranspose, DetachedRowsSink* sink) {
+void Song::rotateMusicalMode(int8_t change, int32_t pendingTranspose) {
 	(void)replaceMusicalMode(deluge::music::mode_rotation(project.scale.key.mode, change), false,
-	                         deluge::music::AccidentalHandling::FollowAnchor, pendingTranspose, sink);
+	                         deluge::music::AccidentalHandling::FollowAnchor, pendingTranspose);
 }
 
 /* Changes the musical mode of all scale mode clips, by
    supplying an array of deltas in semitones */
 Error Song::replaceMusicalMode(const deluge::music::KeyChange& changes, bool affectMIDITranspose,
-                               deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose,
-                               DetachedRowsSink* sink) {
+                               deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
@@ -940,15 +940,14 @@ Error Song::replaceMusicalMode(const deluge::music::KeyChange& changes, bool aff
 			continue;
 		}
 		ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(instrumentClip);
-		std::vector<DetachedRow>* detached = sink != nullptr ? sink->rows_for(*instrumentClip) : nullptr;
 		const std::expected<bool, Error> done = instrumentClip->replaceMusicalMode(
-		    changes, modelStackWithTimelineCounter, accidentalHandling, pendingTranspose, detached);
+		    changes, modelStackWithTimelineCounter, accidentalHandling, pendingTranspose);
 		if (!done && error == Error::NONE) {
 			error = done.error(); // that clip's notes stay where they were: in the new key they are accidentals
 		}
 	}
 
-	project.scale.key.mode = deluge::music::target_scale(changes);
+	project.write_song_key(deluge::edits::recorder()).key().mode = deluge::music::target_scale(changes);
 	if (error != Error::NONE) {
 		deluge::base::notify::notice(error); // a clip whose notes could not move: in the new key they are accidentals
 	}
@@ -956,9 +955,9 @@ Error Song::replaceMusicalMode(const deluge::music::KeyChange& changes, bool aff
 }
 
 // Flattens or sharpens a given note-within-octave in the current scale. Accidentals keep their pitch.
-void Song::changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change, DetachedRowsSink* sink) {
+void Song::changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change) {
 	(void)replaceMusicalMode(deluge::music::degree_change(project.scale.key.mode, yVisualWithinOctave, change), true,
-	                         deluge::music::AccidentalHandling::KeepPitch, 0, sink);
+	                         deluge::music::AccidentalHandling::KeepPitch, 0);
 }
 
 bool Song::areAllClipsInSectionPlaying(int32_t section) {
@@ -3370,7 +3369,7 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge:
 	}
 }
 
-deluge::music::ScaleChoice Song::cycleThroughScales(DetachedRowsSink* sink) {
+deluge::music::ScaleChoice Song::cycleThroughScales() {
 	const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
 	const deluge::music::ScaleChoice startScale = project.scale.key.scale_choice();
 	deluge::music::ScaleChoice newScale = startScale;
@@ -3378,7 +3377,7 @@ deluge::music::ScaleChoice Song::cycleThroughScales(DetachedRowsSink* sink) {
 	while (true) {
 		newScale = deluge::music::step_choice(scales, newScale, deluge::music::Direction::Up);
 		const auto* preset = std::get_if<deluge::music::ScaleId>(&newScale);
-		if ((preset == nullptr || !settings().disabled_scales.contains(*preset)) && setScale(newScale, sink)) {
+		if ((preset == nullptr || !settings().disabled_scales.contains(*preset)) && setScale(newScale)) {
 			return newScale;
 		}
 		if (newScale == startScale) {
@@ -3387,20 +3386,20 @@ deluge::music::ScaleChoice Song::cycleThroughScales(DetachedRowsSink* sink) {
 	}
 }
 
-std::optional<deluge::music::ScaleChoice> Song::setScale(deluge::music::ScaleChoice newScale, DetachedRowsSink* sink) {
+std::optional<deluge::music::ScaleChoice> Song::setScale(deluge::music::ScaleChoice newScale) {
 	if (const auto* preset = std::get_if<deluge::music::ScaleId>(&newScale)) {
-		if (setScaleNotes(deluge::music::built_in_scales().get(*preset).steps, sink)) {
+		if (setScaleNotes(deluge::music::built_in_scales().get(*preset).steps)) {
 			return newScale;
 		}
 		return std::nullopt;
 	}
-	if (!project.scale.user_scale_notes.empty() && setScaleNotes(project.scale.user_scale_notes, sink)) {
+	if (!project.scale.user_scale_notes.empty() && setScaleNotes(project.scale.user_scale_notes)) {
 		return newScale;
 	}
 	return std::nullopt;
 }
 
-bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRowsSink* sink) {
+bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes) {
 	newScaleNotes.add(0); // ensure root
 
 	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale
@@ -3414,13 +3413,13 @@ bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRow
 		return false;
 	}
 
-	(void)replaceMusicalMode(*changes, true, deluge::music::AccidentalHandling::FollowAnchor, 0, sink);
+	(void)replaceMusicalMode(*changes, true, deluge::music::AccidentalHandling::FollowAnchor, 0);
 
-	project.scale.key.mode = newScaleNotes;
+	project.write_song_key(deluge::edits::recorder()).key().mode = newScaleNotes;
 
 	// Save possible user scale
 	if (!deluge::music::built_in_scales().match(newScaleNotes)) {
-		project.scale.user_scale_notes = newScaleNotes;
+		project.write_song_key(deluge::edits::recorder()).user_scale() = newScaleNotes;
 	}
 
 	return true;
@@ -6494,9 +6493,10 @@ bool Song::transpose(int32_t interval) {
 		return false;
 	}
 	if (masterTransposeInterval != 0) {
-		interval *= currentSong->masterTransposeInterval;
+		interval *= masterTransposeInterval;
 	}
-	transposeAllScaleModeClips(interval);
+	// A scale change as any other: the key and the rows it moves are its step's pairs
+	(void)deluge::edits::change_scale(*this, deluge::edits::scale::Transpose{.amount = interval, .chromatic = true});
 	displayCurrentRootNoteAndScaleName();
 	return true;
 }

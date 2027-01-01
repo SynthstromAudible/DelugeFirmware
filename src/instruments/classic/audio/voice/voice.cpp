@@ -20,17 +20,13 @@
 #include "effects/saturation.h"
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.engine_table;
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/param_format.h"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.voicing;
+import deluge.instruments.classic.audio.matrix;
 #include "instruments/classic/audio/voice/voice_inputs.h"
-#include "modulation/params/param.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "util/lookuptables/lookuptables.h"
@@ -49,10 +45,10 @@ import deluge.synth.voice;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.params;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;
-namespace params = deluge::modulation::params;
 
 namespace deluge::synth {
 
@@ -60,7 +56,6 @@ using dsp::StereoSample;
 
 namespace {
 constexpr int32_t kQ31Max = std::numeric_limits<int32_t>::max();
-constexpr int32_t kQ31Min = std::numeric_limits<int32_t>::min();
 /// The bits of a priority rating that rank voices in one envelope stage by when they entered it.
 constexpr uint32_t kTimeEnteredMask = 0x00FFFFFF;
 
@@ -80,11 +75,11 @@ using deluge::instruments::classic::audio::modulation::ReleaseFrom;
 
 } // namespace
 
-int32_t Voice::combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const {
+Q<31> Voice::combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const {
 	int32_t voice_level_value = this->local_expression_source_values_before_smoothing_[expression_dimension];
 	// The two Q31 values' halves summed and saturate-doubled: their sum within 2 LSBs, saturating at 2^31 − 2. The
 	// expression values are the source values' words
-	return add_halves_sat(Q<31>::from_raw(synth_level_value), Q<31>::from_raw(voice_level_value)).raw();
+	return add_halves_sat(Q<31>::from_raw(synth_level_value), Q<31>::from_raw(voice_level_value));
 }
 
 Voice::Voice() = default;
@@ -103,29 +98,31 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 	override_amplitude_envelope_release_rate_.reset();
 
 	if (event.note_after_arp >= 128) {
-		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] = kQ31Max;
+		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] = Q<31>::max();
 	}
 	else if (event.note_after_arp <= 0) {
-		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] = kQ31Min;
+		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] = Q<31>::min();
 	}
 	else {
+		// A semitone is 2^25 around the middle note. Raw: the note's integer offset scaled to a word
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] =
-		    (event.note_after_arp - 64) * 33554432;
+		    Q<31>::from_raw((event.note_after_arp - 64) * 33554432);
 	}
 
 	// Setup and render local LFO
-	// The source values are Q31 words
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
-	    lfo2_.note_on(config.lfos[instruments::classic::types::kLfo2].shape, *noise_).raw();
+	    lfo2_.note_on(config.lfos[instruments::classic::types::kLfo2].shape, *noise_);
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
-	    lfo4_.note_on(config.lfos[instruments::classic::types::kLfo4].shape, *noise_).raw();
+	    lfo4_.note_on(config.lfos[instruments::classic::types::kLfo4].shape, *noise_);
 
-	// Setup some sources which won't change for the duration of this note
+	// Setup some sources which won't change for the duration of this note. Raw: a velocity step is 2^25 around 64
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Velocity)] =
-	    (event.velocity == 128) ? kQ31Max : (static_cast<int32_t>(event.velocity) - 64) * 33554432;
+	    (event.velocity == 128) ? Q<31>::max()
+		                        : Q<31>::from_raw((static_cast<int32_t>(event.velocity) - 64) * 33554432);
 
-	// "Random" source
-	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Random)] = next_noise();
+	// "Random" source. Raw: a random word is a random value
+	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Random)] =
+	    Q<31>::from_raw(next_noise());
 
 	for (int32_t m = 0; m < instruments::classic::types::kNumExpressionDimensions; m++) {
 		local_expression_source_values_before_smoothing_[m] = event.mpe[m] << 16;
@@ -156,27 +153,23 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 	// know will be constantly changing, because that would make patching constantly calculate too. But that's only
 	// really the envelopes, plus the LFOs (just the local one?) if they're not square
 	std::ranges::copy(setup.global_source_values, std::begin(params_.source_values));
-	Evaluator::run_initial(matrix_pass(), setup.initial_patching);
+	params_.patch_all(setup.initial_patching);
 
 	// Setup and render envelopes - again. Because they're local params (since mid-late 2017), we really need to render
 	// them *after* initial patching is performed.
 	for (int32_t e = 0; e < instruments::classic::types::kNumEnvelopes; e++) {
 		const int32_t attack =
-		    matrix::param_value_at<params::LOCAL_ENV_0_ATTACK, instruments::classic::types::kNumEnvelopes>(
-		        params_.param_final_values, e);
+		    params_.value_at<instruments::classic::params::kEnv1Attack, instruments::classic::types::kNumEnvelopes>(e);
 		const Q<31> sustain =
-		    matrix::param_value_at<params::LOCAL_ENV_0_SUSTAIN, instruments::classic::types::kNumEnvelopes>(
-		        params_.param_final_values, e);
+		    params_.value_at<instruments::classic::params::kEnv1Sustain, instruments::classic::types::kNumEnvelopes>(e);
 		const bool directly_to_decay =
 		    (attack > instruments::classic::state::kInstantAttack); // Skip a (near-)instant attack straight to decay.
-		// The source values are Q31 words
 		const auto out = envelopes_[e].start({
 		    .attack = directly_to_decay ? AttackStart::SkipToDecay : AttackStart::Attack,
 		    .sustain = sustain,
 		    .shape = config.envelopes[e],
 		});
-		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e] =
-		    out.level.raw();
+		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e] = out.level;
 		if (e == 0) {
 			mark_envelope0(out.change);
 		}
@@ -187,7 +180,10 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 
 	if (event.reset_envelopes) {
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			source_levels_.wave_indexes_last_time[s] = params_.param_final_values[params::LOCAL_OSC_A_WAVE_INDEX + s];
+			source_levels_.wave_indexes_last_time[s] =
+			    params_.final_values[instruments::classic::params::runtime_index(
+			                             instruments::classic::params::kOscAWavetablePosition)
+			                         + s];
 		}
 	}
 
@@ -343,7 +339,7 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 
 			// Only start releasing envelope 2 if its release isn't at the maximum. LOCAL_ENV_1_RELEASE is a local
 			// param, so it is read from the voice's own final values.
-			if (matrix::param_value<params::LOCAL_ENV_1_RELEASE>(params_.param_final_values) >= 9) {
+			if (params_.value<instruments::classic::params::kEnv2Release>() >= 9) {
 				std::ignore = envelopes_[1].key_up(static_cast<HasSustain>(release.envelope_has_sustain[1]));
 			}
 		}
@@ -360,18 +356,17 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 		         static_cast<int32_t>(priority_rating(release.voice_priority, release.num_active_voices)));
 }
 
+template <plugin::ParamId Rate>
 dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
-                                                 deluge::modulation::params::Local param,
                                                  dsp::UQ<32> synced_phase_increment) {
 	if (config.sync_level == deluge::plugin::SyncLevel::None) {
-		// The LFO rate params' words are phase increments (param_format.h)
-		return dsp::UQ<32>::from_raw(static_cast<uint32_t>(params_.param_final_values[param]));
+		return params_.value<Rate>();
 	}
 	return synced_phase_increment;
 }
 
 // Returns false if became inactive and needs unassigning
-[[gnu::hot]] bool Voice::render(const matrix::MatrixBlock& control_block,
+[[gnu::hot]] bool Voice::render(const instruments::classic::audio::matrix::Block& control_block,
                                 const instruments::classic::audio::voicing::SoundConfig& config,
                                 const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
                                 const VoiceRenderArgs& args) {
@@ -396,8 +391,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	auto_release_if_due(config, cfg, block, overall_pitch_adjust);
 
 	if (!done_first_render_
-	    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values)
-	           > instruments::classic::state::kInstantAttack) {
+	    && params_.value<instruments::classic::params::kEnv1Attack>() > instruments::classic::state::kInstantAttack) {
 		engines_.fm().set_levels(modulator_volumes());
 	}
 
@@ -405,12 +399,11 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	// unaffected. Important that the quadrupling saturates - otherwise, number can overflow if combining high
 	// velocity patching with big LFO
 	// The volume times envelope 0 made unipolar (halved, plus a half): the high word, held to 30 bits and quadrupled
-	// in the volume's units, so twice the volume at the envelope's top. The source values are Q31 words
-	const Q<31> envelope =
-	    add_wrap(halve_floor(Q<31>::from_raw(
-	                 params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0)])),
-		         dsp::q<31>(0.5));
-	const Q<30> product = mul(matrix::param_value<params::LOCAL_VOLUME>(params_.param_final_values), envelope);
+	// in the volume's units, so twice the volume at the envelope's top
+	const Q<31> envelope = add_wrap(
+	    halve_floor(params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0)]),
+	    dsp::q<31>(0.5));
+	const Q<30> product = mul(params_.value<instruments::classic::params::kVolume>(), envelope);
 	// The quadrupled Q30 product's word is the voice's amplitude
 	auto overall_osc_amplitude = dsp::reinterpret_bits<Q<31>>(scale_shl_wrap<2>(clamp_bits<30>(product)));
 
@@ -421,16 +414,16 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	    // The filter set takes the gain's word
 	    scale_shl_wrap<1>(config.voicing.unison.level).raw(),
 	    {
-	        .frequency = matrix::param_value<params::LOCAL_LPF_FREQ>(params_.param_final_values),
-	        .resonance = matrix::param_value<params::LOCAL_LPF_RESONANCE>(params_.param_final_values),
-	        .morph = matrix::param_value<params::LOCAL_LPF_MORPH>(params_.param_final_values),
+	        .frequency = params_.value<instruments::classic::params::kLpfFrequency>(),
+	        .resonance = params_.value<instruments::classic::params::kLpfResonance>(),
+	        .morph = params_.value<instruments::classic::params::kLpfMorph>(),
 	        .allow_oversampling = allow_oversampling,
 	    },
 	    cfg.low_pass,
 	    {
-	        .frequency = matrix::param_value<params::LOCAL_HPF_FREQ>(params_.param_final_values),
-	        .resonance = matrix::param_value<params::LOCAL_HPF_RESONANCE>(params_.param_final_values),
-	        .morph = matrix::param_value<params::LOCAL_HPF_MORPH>(params_.param_final_values),
+	        .frequency = params_.value<instruments::classic::params::kHpfFrequency>(),
+	        .resonance = params_.value<instruments::classic::params::kHpfResonance>(),
+	        .morph = params_.value<instruments::classic::params::kHpfMorph>(),
 	        .allow_oversampling = allow_oversampling,
 	    },
 	    cfg.high_pass, cfg.filter_route));
@@ -451,7 +444,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	}
 	else {
 		if (first_render
-		    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values)
+		    && params_.value<instruments::classic::params::kEnv1Attack>()
 		           > instruments::classic::state::kInstantAttack) {
 			overall_osc_amplitude_last_time_ = overall_osc_amplitude;
 		}
@@ -515,9 +508,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	};
 	if (did_stereo_temp_buffer) {
 		const std::span<dsp::Q<31>> stereo{osc_buffer, osc_buffer + (num_samples << 1)};
-		if (matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values) > Q<31>{}) {
-			dsp::Mono<dsp::fixed::Wavefolder>{
-			    {.amount = matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values)}}
+		if (params_.value<instruments::classic::params::kWaveFold>() > Q<31>{}) {
+			dsp::Mono<dsp::fixed::Wavefolder>{{.amount = params_.value<instruments::classic::params::kWaveFold>()}}
 			    .render_block(stereo, stereo);
 		}
 		filter_set_.render_stereo(stereo, args.filter_scratch, *noise_);
@@ -531,9 +523,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	else {
 		const std::span<dsp::Q<31>> mono{osc_buffer, osc_buffer + num_samples};
 		// wavefolding pre filter
-		if (matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values) > Q<31>{}) {
-			dsp::Mono<dsp::fixed::Wavefolder>{
-			    {.amount = matrix::param_value<params::LOCAL_FOLD>(params_.param_final_values)}}
+		if (params_.value<instruments::classic::params::kWaveFold>() > Q<31>{}) {
+			dsp::Mono<dsp::fixed::Wavefolder>{{.amount = params_.value<instruments::classic::params::kWaveFold>()}}
 			    .render_block(mono, mono);
 		}
 		filter_set_.render_mono(mono, args.filter_scratch, *noise_);
@@ -551,7 +542,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	return !unassign_voice_after;
 }
 
-bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
+bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& control_block,
                               const instruments::classic::audio::voicing::SoundConfig& config,
                               const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
                               int32_t num_samples, uint32_t sources_changed) {
@@ -561,11 +552,10 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 		    || ((cfg.local_sources_patched_to_anything
 		         & (1 << (std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e)))
 		        != 0u)) {
-			const int32_t old =
+			const Q<31> old =
 			    params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e];
-			UQ<23> release = envelope_rate(
-			    matrix::param_value_at<params::LOCAL_ENV_0_RELEASE, instruments::classic::types::kNumEnvelopes>(
-			        params_.param_final_values, e));
+			UQ<23> release = envelope_rate(params_.value_at<instruments::classic::params::kEnv1Release,
+			                                                instruments::classic::types::kNumEnvelopes>(e));
 			if (e == 0 && override_amplitude_envelope_release_rate_) {
 				release = *override_amplitude_envelope_release_rate_;
 			}
@@ -574,25 +564,21 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 			    config.envelopes[e].follow == instruments::classic::state::EnvelopeFollow::Y
 			        ? instruments::classic::patch::PatchSource::Y
 			        : instruments::classic::patch::PatchSource::Aftertouch;
-			// The source values are Q31 words, the follow input's among them
 			const auto out = envelopes_[e].render(
 			    num_samples,
 			    EnvelopeParams{
-			        .attack = envelope_rate(
-			            matrix::param_value_at<params::LOCAL_ENV_0_ATTACK, instruments::classic::types::kNumEnvelopes>(
-			                params_.param_final_values, e)),
-			        .decay = envelope_rate(
-			            matrix::param_value_at<params::LOCAL_ENV_0_DECAY, instruments::classic::types::kNumEnvelopes>(
-			                params_.param_final_values, e)),
+			        .attack = envelope_rate(params_.value_at<instruments::classic::params::kEnv1Attack,
+					                                         instruments::classic::types::kNumEnvelopes>(e)),
+			        .decay = envelope_rate(params_.value_at<instruments::classic::params::kEnv1Decay,
+					                                        instruments::classic::types::kNumEnvelopes>(e)),
 			        .release = release,
-			        .sustain =
-			            matrix::param_value_at<params::LOCAL_ENV_0_SUSTAIN, instruments::classic::types::kNumEnvelopes>(
-			                params_.param_final_values, e),
+			        .sustain = params_.value_at<instruments::classic::params::kEnv1Sustain,
+					                            instruments::classic::types::kNumEnvelopes>(e),
 			        .shape = config.envelopes[e],
-			        .follow_input = Q<31>::from_raw(params_.source_values[std::to_underlying(follow)]),
+			        .follow_input = params_.source_values[std::to_underlying(follow)],
 			    });
 			params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0) + e] =
-			    out.level.raw();
+			    out.level;
 			if (e == 0) {
 				mark_envelope0(out.change);
 			}
@@ -612,25 +598,21 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 	    (envelopes_[0].stage() == EnvelopeStage::Off)
 	    || (envelopes_[0].stage() > EnvelopeStage::Decay
 	        && params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Envelope0)]
-	               == std::numeric_limits<int32_t>::min());
+	               == Q<31>::min());
 	// Local LFO
 	if ((cfg.local_sources_patched_to_anything
 	     & (1 << std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)))
 	    != 0u) {
-		const int32_t old =
+		const Q<31> old =
 		    params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)];
 		// TODO: Same as with LFO1, there should be no reason to recompute the phase increment
 		// for every sample.
-		// The source values are Q31 words
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
-		    lfo2_
-		        .render({.samples = static_cast<uint32_t>(num_samples),
-				         .shape = config.lfos[instruments::classic::types::kLfo2].shape,
-				         .increment = get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo2],
-				                                                    params::LOCAL_LFO_LOCAL_FREQ_1,
-				                                                    cfg.lfo2_synced_phase_increment)},
-				        *noise_)
-		        .raw();
+		    lfo2_.render({.samples = static_cast<uint32_t>(num_samples),
+			              .shape = config.lfos[instruments::classic::types::kLfo2].shape,
+			              .increment = get_local_lfo_phase_increment<instruments::classic::params::kLfo2Rate>(
+		                      config.lfos[instruments::classic::types::kLfo2], cfg.lfo2_synced_phase_increment)},
+			             *noise_);
 		const auto any_change = static_cast<uint32_t>(
 		    old != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)]);
 		sources_changed |= any_change << std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1);
@@ -638,20 +620,16 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 	if ((cfg.local_sources_patched_to_anything
 	     & (1 << std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)))
 	    != 0u) {
-		const int32_t old =
+		const Q<31> old =
 		    params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)];
 		// TODO: Same as with LFO1, there should be no reason to recompute the phase increment
 		// for every sample.
-		// The source values are Q31 words
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
-		    lfo4_
-		        .render({.samples = static_cast<uint32_t>(num_samples),
-				         .shape = config.lfos[instruments::classic::types::kLfo4].shape,
-				         .increment = get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo4],
-				                                                    params::LOCAL_LFO_LOCAL_FREQ_2,
-				                                                    cfg.lfo4_synced_phase_increment)},
-				        *noise_)
-		        .raw();
+		    lfo4_.render({.samples = static_cast<uint32_t>(num_samples),
+			              .shape = config.lfos[instruments::classic::types::kLfo4].shape,
+			              .increment = get_local_lfo_phase_increment<instruments::classic::params::kLfo4Rate>(
+		                      config.lfos[instruments::classic::types::kLfo4], cfg.lfo4_synced_phase_increment)},
+			             *noise_);
 		const auto any_change = static_cast<uint32_t>(
 		    old != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)]);
 		sources_changed |= any_change << std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2);
@@ -671,7 +649,7 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block,
 		for (int32_t s = 0; s < std::to_underlying(instruments::classic::patch::kFirstLocalSource); s++) {
 			params_.source_values[s] = cfg.global_source_values[s];
 		}
-		Evaluator::run(matrix_pass(), control_block, sources_changed);
+		params_.patch(control_block, sources_changed);
 	}
 	return envelope_ended;
 }
@@ -688,7 +666,7 @@ Q<24> pitch_product(Q<24> a, Q<24> b) {
 Q<24> Voice::pitch_adjust(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples,
                           Q<24> external_pitch_adjust) {
 	// Sort out pitch
-	Q<24> overall_pitch_adjust = matrix::param_value<params::LOCAL_PITCH_ADJUST>(params_.param_final_values);
+	Q<24> overall_pitch_adjust = params_.value<instruments::classic::params::kPitch>();
 
 	// Pitch adjust from "external" - e.g. the Kit
 	if (external_pitch_adjust != Q<24>::one()) {
@@ -730,7 +708,7 @@ Voice::VoicePan Voice::voice_pan(const instruments::classic::audio::backend::Blo
 	if (!applying_pan_at_voice_level || !cfg.engine_rendering_in_stereo) {
 		return {};
 	}
-	const Q<31> pan = matrix::param_value<params::LOCAL_PAN>(params_.param_final_values);
+	const Q<31> pan = params_.value<instruments::classic::params::kPan>();
 	const deluge::dsp::fixed::PanAmplitudes amplitudes = deluge::dsp::fixed::pan_amplitudes(pan);
 	return {.do_panning = pan != Q<31>{}, .amplitude_l = amplitudes.left, .amplitude_r = amplitudes.right};
 }
@@ -818,19 +796,19 @@ void Voice::smooth_expression(const instruments::classic::audio::backend::BlockV
 		for (int32_t i = 0; i < instruments::classic::types::kNumExpressionDimensions; i++) {
 			if (expression_sources_currently_smoothing_[i]) {
 
-				int32_t target_value = combine_expression_values(cfg.monophonic_expression_values[i], i);
+				const int32_t target_value = combine_expression_values(cfg.monophonic_expression_values[i], i).raw();
+				// The smoothing steps the source's word toward the target's
+				Q<31>& value =
+				    params_.source_values[i + std::to_underlying(instruments::classic::patch::PatchSource::X)];
 
-				int32_t diff =
-				    (target_value >> 8)
-				    - (params_.source_values[i + std::to_underlying(instruments::classic::patch::PatchSource::X)] >> 8);
+				const int32_t diff = (target_value >> 8) - (value.raw() >> 8);
 
 				if (diff == 0) {
 					expression_sources_currently_smoothing_[i] = false;
 				}
 				else {
 					int32_t amount_to_add = diff * num_samples / 4;
-					params_.source_values[i + std::to_underlying(instruments::classic::patch::PatchSource::X)] +=
-					    amount_to_add;
+					value = Q<31>::from_raw(value.raw() + amount_to_add);
 				}
 			}
 		}
@@ -889,9 +867,9 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 		return;
 	}
 
-	const auto release_stage_length_samples = static_cast<int32_t>(
-	    static_cast<uint32_t>(8388608)
-	    / static_cast<uint32_t>(matrix::param_value<params::LOCAL_ENV_0_RELEASE>(params_.param_final_values)));
+	const auto release_stage_length_samples =
+	    static_cast<int32_t>(static_cast<uint32_t>(8388608)
+	                         / static_cast<uint32_t>(params_.value<instruments::classic::params::kEnv1Release>()));
 
 	int32_t highest_num_samples_left = 0;
 
@@ -915,16 +893,18 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 
 		// The actual read rate: the last unison part's native rate, with the overall and this source's pitch adjust.
 		// If the pitch goes crazy-high, this source does not hold the auto-release back
-		dsp::UQ<32> actual_sample_read_rate = slot->phase_increment_stored_value;
-		if (!instruments::classic::audio::controls::adjust_pitch(actual_sample_read_rate, overall_pitch_adjust)) {
+		const std::optional<dsp::UQ<32>> adjusted_rate =
+		    instruments::classic::audio::controls::adjusted_pitch(slot->phase_increment_stored_value,
+			                                                      overall_pitch_adjust)
+		        .and_then([&](dsp::UQ<32> rate) {
+			        return instruments::classic::audio::controls::adjusted_pitch(
+			            rate, params_.value_at<instruments::classic::params::kOscAPitch,
+						                       instruments::classic::types::kNumSources>(s));
+		        });
+		if (!adjusted_rate.has_value()) {
 			continue;
 		}
-		if (!instruments::classic::audio::controls::adjust_pitch(
-		        actual_sample_read_rate,
-		        matrix::param_value_at<params::LOCAL_OSC_A_PITCH_ADJUST, instruments::classic::types::kNumSources>(
-		            params_.param_final_values, s))) {
-			continue;
-		}
+		const dsp::UQ<32> actual_sample_read_rate = *adjusted_rate;
 		// The read rate leaves time stretching out, which songs made since V3.0 rely on.
 
 		// Scale that according to our resampling rate
@@ -961,13 +941,15 @@ void Voice::auto_release_if_due(const instruments::classic::audio::voicing::Soun
 	stamp_envelope0_stage_entry(block.clock);
 }
 
-instruments::classic::audio::controls::DualSourceControls Voice::dual_source_controls(
-    const matrix::MatrixBlock& control_block, const instruments::classic::audio::voicing::SoundConfig& config,
-    const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block, Q<28> filter_gain,
-    Q<24> overall_pitch_adjust, bool first_render, bool stereo_unison) const {
+instruments::classic::audio::controls::DualSourceControls
+Voice::dual_source_controls(const instruments::classic::audio::matrix::Block& control_block,
+                            const instruments::classic::audio::voicing::SoundConfig& config,
+                            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+                            Q<28> filter_gain, Q<24> overall_pitch_adjust, bool first_render,
+                            bool stereo_unison) const {
 	instruments::classic::audio::controls::DualSourceControls controls{
-	    .noise_volume = matrix::param_value<params::LOCAL_NOISE_VOLUME>(params_.param_final_values),
-	    .env0_attack = matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values),
+	    .noise_volume = params_.value<instruments::classic::params::kNoiseVolume>(),
+	    .env0_attack = params_.value<instruments::classic::params::kEnv1Attack>(),
 	    .filter_gain = filter_gain,
 	    .overall_pitch_adjust = overall_pitch_adjust,
 	    .porta_envelope_pos = porta_envelope_pos_,
@@ -978,13 +960,16 @@ instruments::classic::audio::controls::DualSourceControls Voice::dual_source_con
 	};
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		controls.volume[s] =
-		    matrix::param_value_at<params::LOCAL_OSC_A_VOLUME, instruments::classic::types::kNumSources>(
-		        params_.param_final_values, s);
+		    params_.value_at<instruments::classic::params::kOscAVolume, instruments::classic::types::kNumSources>(s);
 		controls.pitch_adjust[s] =
-		    matrix::param_value_at<params::LOCAL_OSC_A_PITCH_ADJUST, instruments::classic::types::kNumSources>(
-		        params_.param_final_values, s);
-		controls.phase_width[s] = params_.param_final_values[params::LOCAL_OSC_A_PHASE_WIDTH + s];
-		controls.wave_index[s] = params_.param_final_values[params::LOCAL_OSC_A_WAVE_INDEX + s];
+		    params_.value_at<instruments::classic::params::kOscAPitch, instruments::classic::types::kNumSources>(s);
+		controls.phase_width[s] =
+		    params_
+		        .final_values[instruments::classic::params::runtime_index(instruments::classic::params::kOscAPhaseWidth)
+		                      + s];
+		controls.wave_index[s] = params_.final_values[instruments::classic::params::runtime_index(
+		                                                  instruments::classic::params::kOscAWavetablePosition)
+		                                              + s];
 		controls.pitch_mod_disallows_cache[s] =
 		    config.sources[s].osc_type == instruments::classic::types::OscType::Sample
 		    && pitch_mod_disallows_cache(control_block, cfg, s);
@@ -997,10 +982,11 @@ instruments::classic::audio::controls::Dx7Controls Voice::dx7_controls(const Voi
                                                                        Q<24> overall_pitch_adjust, bool first_render,
                                                                        bool stereo_unison) const {
 	return {
-	    .volume = matrix::param_value<params::LOCAL_DX7_LEVEL>(params_.param_final_values),
-	    .pitch_adjust = matrix::param_value<params::LOCAL_DX7_PITCH_ADJUST>(params_.param_final_values),
-	    .amp_mod = params_.param_final_values[params::LOCAL_DX7_AMP_MOD],
-	    .env0_attack = matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values),
+	    .volume = params_.value<instruments::classic::params::kDx7Level>(),
+	    .pitch_adjust = params_.value<instruments::classic::params::kDx7Pitch>(),
+	    .amp_mod =
+	        params_.value<instruments::classic::params::kDx7AmpMod>().raw(), // Raw: the DX7 engine takes its word
+	    .env0_attack = params_.value<instruments::classic::params::kEnv1Attack>(),
 	    .filter_gain = filter_gain,
 	    .overall_pitch_adjust = overall_pitch_adjust,
 	    .note_code = note_code_after_arpeggiation_,
@@ -1015,7 +1001,7 @@ instruments::classic::audio::controls::FmControls Voice::fm_controls(Q<31> overa
                                                                      bool stereo_unison) const {
 	instruments::classic::audio::controls::FmControls controls{
 	    .overall_osc_amplitude = overall_osc_amplitude,
-	    .env0_attack = matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values),
+	    .env0_attack = params_.value<instruments::classic::params::kEnv1Attack>(),
 	    .filter_gain = filter_gain,
 	    .overall_pitch_adjust = overall_pitch_adjust,
 	    .first_render = first_render,
@@ -1023,41 +1009,41 @@ instruments::classic::audio::controls::FmControls Voice::fm_controls(Q<31> overa
 	};
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		controls.carrier_volume[s] =
-		    matrix::param_value_at<params::LOCAL_OSC_A_VOLUME, instruments::classic::types::kNumSources>(
-		        params_.param_final_values, s);
+		    params_.value_at<instruments::classic::params::kOscAVolume, instruments::classic::types::kNumSources>(s);
 		controls.carrier_pitch_adjust[s] =
-		    matrix::param_value_at<params::LOCAL_OSC_A_PITCH_ADJUST, instruments::classic::types::kNumSources>(
-		        params_.param_final_values, s);
+		    params_.value_at<instruments::classic::params::kOscAPitch, instruments::classic::types::kNumSources>(s);
 		controls.carrier_feedback[s] =
-		    matrix::param_value_at<params::LOCAL_CARRIER_0_FEEDBACK, instruments::classic::types::kNumSources>(
-		        params_.param_final_values, s);
-		controls.wave_index[s] = params_.param_final_values[params::LOCAL_OSC_A_WAVE_INDEX + s];
+		    params_.value_at<instruments::classic::params::kCarrier1Feedback, instruments::classic::types::kNumSources>(
+		        s);
+		controls.wave_index[s] = params_.final_values[instruments::classic::params::runtime_index(
+		                                                  instruments::classic::params::kOscAWavetablePosition)
+		                                              + s];
 	}
 	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
-		controls.modulator_volume[m] =
-		    matrix::param_value_at<params::LOCAL_MODULATOR_0_VOLUME, instruments::classic::types::kNumModulators>(
-		        params_.param_final_values, m);
-		controls.modulator_pitch_adjust[m] =
-		    matrix::param_value_at<params::LOCAL_MODULATOR_0_PITCH_ADJUST, instruments::classic::types::kNumModulators>(
-		        params_.param_final_values, m);
-		controls.modulator_feedback[m] =
-		    matrix::param_value_at<params::LOCAL_MODULATOR_0_FEEDBACK, instruments::classic::types::kNumModulators>(
-		        params_.param_final_values, m);
+		controls.modulator_volume[m] = params_.value_at<instruments::classic::params::kModulator1Volume,
+		                                                instruments::classic::types::kNumModulators>(m);
+		controls.modulator_pitch_adjust[m] = params_.value_at<instruments::classic::params::kModulator1Pitch,
+		                                                      instruments::classic::types::kNumModulators>(m);
+		controls.modulator_feedback[m] = params_.value_at<instruments::classic::params::kModulator1Feedback,
+		                                                  instruments::classic::types::kNumModulators>(m);
 	}
 	return controls;
 }
 
-bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block,
+bool Voice::pitch_mod_disallows_cache(const instruments::classic::audio::matrix::Block& control_block,
                                       const instruments::classic::audio::backend::BlockValues& cfg, int32_t s) const {
 	// A sample is not cached when a source that can change during the note modulates its pitch: only the two pitch
 	// destinations' cables are scanned.
 	if (control_block.program == nullptr) {
 		return false;
 	}
-	const matrix::ScopeView& scope = control_block.program->scopes[GlobalityLocal];
+	const instruments::classic::audio::matrix::ScopeView& scope =
+	    control_block.program->scope(instruments::classic::audio::matrix::Scope::Voice);
 	for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; k++) {
-		const matrix::Destination& d = scope.destinations[k];
-		if (d.param != params::LOCAL_PITCH_ADJUST && d.param != params::LOCAL_OSC_A_PITCH_ADJUST + s) {
+		const instruments::classic::audio::matrix::Destination& d = scope.destinations[k];
+		if (d.param_index != instruments::classic::params::runtime_index(instruments::classic::params::kPitch)
+		    && d.param_index
+		           != instruments::classic::params::runtime_index(instruments::classic::params::kOscAPitch) + s) {
 			continue;
 		}
 		for (int32_t c = d.first_cable; c < d.first_cable + d.num_cables; c++) {
@@ -1072,11 +1058,11 @@ bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block,
 			    || from == instruments::classic::patch::PatchSource::Random
 			    || (from == instruments::classic::patch::PatchSource::Aftertouch
 			        && (params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Aftertouch)]
-			            != 0))
+			            != Q<31>{}))
 			    || (from == instruments::classic::patch::PatchSource::Sidechain
 			        && (cfg.global_source_values[std::to_underlying(
 			                instruments::classic::patch::PatchSource::Sidechain)]
-			            != 0))) {
+			            != Q<31>{}))) {
 				return true;
 			}
 		}
@@ -1106,8 +1092,7 @@ bool Voice::speed_up_release(deluge::synth::VoiceClock clock, uint32_t min_fast_
 	// Twice the release it is in. The doubling wraps as the pool's word does, so a rate doubled past full scale comes
 	// back below it and the floor at `least` holds it
 	if (current_stage == EnvelopeStage::Release) {
-		const UQ<23> current_release =
-		    envelope_rate(matrix::param_value<params::LOCAL_ENV_0_RELEASE>(params_.param_final_values));
+		const UQ<23> current_release = envelope_rate(params_.value<instruments::classic::params::kEnv1Release>());
 		mark_envelope0(envelopes_[0].fast_release(std::max(scale_shl_wrap<1>(current_release), least)));
 	}
 	else if (current_stage == EnvelopeStage::FastRelease) {
@@ -1133,7 +1118,7 @@ bool Voice::do_immediate_release(deluge::synth::VoiceClock clock) {
 }
 
 bool Voice::has_release_stage() {
-	return (matrix::param_value<params::LOCAL_ENV_0_RELEASE>(params_.param_final_values) <= 18359);
+	return (params_.value<instruments::classic::params::kEnv1Release>() <= 18359);
 }
 
 // if more added, need to change the shifts around

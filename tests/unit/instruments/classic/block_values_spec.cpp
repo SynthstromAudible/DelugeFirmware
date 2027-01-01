@@ -117,7 +117,7 @@ describe block_values("a block's values", ${
 		facts.lfo4_synced_phase_increment = deluge::dsp::UQ<32>::from_raw(13);
 		facts.expression_sources_changed.set(1);
 		facts.monophonic_expression_values = {5, 6, 7};
-		facts.global_source_values[2] = 99;
+		facts.global_source_values[2] = deluge::dsp::Q<31>::from_raw(99);
 		const deluge::instruments::classic::audio::backend::BlockValues values =
 		    DelugeSynth::begin_block({.cpu_direness = 4, .engine_in_stereo = true}, facts);
 		expect(values.cpu_direness).to_equal(4);
@@ -139,7 +139,7 @@ describe block_values("a block's values", ${
 		expect(values.lfo4_synced_phase_increment.raw()).to_equal(13U);
 		expect(values.expression_sources_changed_at_synth_level.test(1)).to_equal(true);
 		expect(values.monophonic_expression_values).to_equal(std::array<int32_t, 3>{5, 6, 7});
-		expect(values.global_source_values[2]).to_equal(99);
+		expect(values.global_source_values[2].raw()).to_equal(99);
 	});
 });
 // clang-format on

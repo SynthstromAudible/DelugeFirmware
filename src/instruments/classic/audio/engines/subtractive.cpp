@@ -17,7 +17,7 @@
 
 module;
 
-#include "instruments/classic/audio/voice/voice_inputs.h"
+#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — completes the engine blocks' Setup and VoiceInputs
 
 module deluge.instruments.classic.audio.engines;
 
@@ -28,8 +28,6 @@ import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.types;
 import deluge.synth.engine;
 
-// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
-extern "C++" {
 namespace deluge::instruments::classic::audio::engines {
 
 synth::EngineRenderResult SubtractiveEngine::render(const backend::EngineBlock& block) {
@@ -42,11 +40,7 @@ synth::EngineRenderResult SubtractiveEngine::render(const backend::EngineBlock& 
 	// is applied after the filters.
 	std::array<dsp::Q<31>, instruments::classic::types::kNumSources> source_amplitudes{};
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-		// The volume at Q27: times the filters' gain rounded, or a sixteenth unfiltered. The Q27 word is the source's
-		// level as the oscillators' VCAs take it
-		const dsp::Q<31> volume = c.volume[s];
-		source_amplitudes[s] = dsp::reinterpret_bits<dsp::Q<31>>(cfg.has_filters ? mul_r(volume, c.filter_gain)
-		                                                                         : as_floor<dsp::Q<27>>(volume));
+		source_amplitudes[s] = controls::filtered_level(cfg.has_filters, c.volume[s], c.filter_gain);
 	}
 
 	Pass pass = begin(block, source_amplitudes);
@@ -137,4 +131,3 @@ bool SubtractiveEngine::render_one(const backend::EngineBlock& block, Pass& pass
 }
 
 } // namespace deluge::instruments::classic::audio::engines
-}

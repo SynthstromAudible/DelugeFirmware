@@ -15,20 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief The classic instrument's fixed modulation matrix: the patching rules, the routing compile of a clip's
+/// cables, the compiled program, the patching arithmetic, and the planes that patch themselves.
+export module deluge.instruments.classic.audio.matrix;
 
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
-
-import std.compat;
-
-namespace deluge::synth::matrix {
-
-/// The bytes @ref compile_program needs for @p routing.
-[[nodiscard]] std::size_t program_size(const RoutingBuild& routing);
-
-/// Compiles @p routing (keeping `compile_routing`'s cable order) into a program laid out in @p storage, which must
-/// hold @ref program_size bytes, aligned for MatrixProgram, and outlive the program.
-const MatrixProgram* compile_program(const RoutingBuild& routing, std::span<std::byte> storage);
-
-} // namespace deluge::synth::matrix
+export import :rules;
+export import :routing;
+export import :program;
+export import :arithmetic;
+export import :plane;

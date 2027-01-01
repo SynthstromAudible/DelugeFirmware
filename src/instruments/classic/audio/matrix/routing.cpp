@@ -15,17 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
-
-#include "modulation/params/param.h" // params::FIRST_GLOBAL
+module deluge.instruments.classic.audio.matrix;
 
 import std.compat;
 import deluge.instruments.classic.patch;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::matrix {
 
 namespace {
-uint32_t source_bit(instruments::classic::patch::PatchSource s) {
+uint32_t source_bit(patch::PatchSource s) {
 	return uint32_t{1} << std::to_underlying(s);
 }
 } // namespace
@@ -33,18 +31,18 @@ uint32_t source_bit(instruments::classic::patch::PatchSource s) {
 // One pass in the runtime's order, its steps sharing the reordered cable list; the patch-routing scenario checks it
 // against the runtime's own build field by field.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
-void compile_routing(std::span<const instruments::classic::patch::CableRecord> cables,
-                     std::bitset<instruments::classic::patch::kMaxCables> usable, RoutingBuild& out) {
-	out = {};
+RoutingBuild compile_routing(std::span<const patch::CableRecord> cables, std::bitset<patch::kMaxCables> usable) {
+	RoutingBuild out;
 	const auto n = static_cast<int32_t>(cables.size());
 	out.num_cables = static_cast<uint8_t>(n);
-	std::array<uint8_t, instruments::classic::patch::kMaxCables>& at = out.order;
+	std::array<uint8_t, patch::kMaxCables>& at = out.order;
 	for (int32_t c = 0; c < n; ++c) {
 		at[c] = static_cast<uint8_t>(c);
 	}
-	auto cable = [&](int32_t c) -> const instruments::classic::patch::CableRecord& { return cables[at[c]]; };
-	const auto index_of = [&](instruments::classic::patch::PatchSource s, instruments::classic::patch::CableTarget t) {
-		for (int32_t c = 0; c < n; ++c) {
+	auto cable = [&](int32_t c) -> const patch::CableRecord& { return cables[at[c]]; };
+	// The cable from s to t among the first `end` cables, or -1
+	const auto index_of = [&](patch::PatchSource s, patch::CableTarget t, int32_t end) {
+		for (int32_t c = 0; c < end; ++c) {
 			if (cable(c).source == s && cable(c).target == t) {
 				return c;
 			}
@@ -52,16 +50,20 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		return int32_t{-1};
 	};
 
-	// Usable cables first: an unusable one swaps with the last usable cable after it.
+	// A cable onto the depth of a cable onto a depth cannot sound: no range scales a cable onto a depth. It is left
+	// out, like an unusable cable.
+	const auto routable = [&](uint8_t record) { return usable[record] && !cables[record].target.has_second_source(); };
+
+	// Routable cables first: any other swaps with the last routable cable after it.
 	int32_t potentially = n;
 	int32_t num_usable = 0;
 	for (; num_usable < potentially; ++num_usable) {
-		if (usable[at[num_usable]]) {
+		if (routable(at[num_usable])) {
 			continue;
 		}
 		bool found = false;
 		while (--potentially > num_usable) {
-			if (usable[at[potentially]]) {
+			if (routable(at[potentially])) {
 				std::swap(at[potentially], at[num_usable]);
 				found = true;
 				break;
@@ -72,10 +74,12 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		}
 	}
 
-	// A depth cable whose modulated cable does not exist is unusable: it swaps with the last usable cable.
+	// A depth cable whose modulated cable is not routed is not routed either: it swaps with the last routed cable.
+	// The modulated cable is a cable onto a param, which this pass never demotes, so one pass leaves every routed
+	// depth cable's modulated cable routed.
 	for (int32_t c = 0; c < num_usable;) {
-		const instruments::classic::patch::CableTarget t = cable(c).target;
-		if (!t.is_param() && index_of(t.bottom_source(), t.modulated()) < 0) {
+		const patch::CableTarget t = cable(c).target;
+		if (!t.is_param() && index_of(t.bottom_source(), t.modulated(), num_usable) < 0) {
 			--num_usable;
 			if (num_usable == c) {
 				break;
@@ -90,8 +94,8 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 	// Group each destination's cables into one run.
 	std::array<int32_t, 2> count{};
 	for (int32_t c = 0; c < num_usable;) {
-		const instruments::classic::patch::CableTarget t = cable(c).target;
-		const int32_t g = t.param_index() < modulation::params::FIRST_GLOBAL ? 0 : 1;
+		const patch::CableTarget t = cable(c).target;
+		const auto g = std::to_underlying(scope_at(t.param_index()));
 		RoutedDestination& d = out.destinations[g][count[g]];
 		d.target = t;
 		d.first_cable = static_cast<uint8_t>(c);
@@ -117,37 +121,36 @@ void compile_routing(std::span<const instruments::classic::patch::CableRecord> c
 		out.cables[c].polarity = cable(c).polarity;
 	}
 
-	for (int32_t g = 0; g < 2; ++g) {
+	for (size_t g = 0; g < 2; ++g) {
 		out.num_destinations[g] = static_cast<uint8_t>(count[g]);
 		if (count[g] == 0) {
 			continue;
 		}
 		std::span<RoutedDestination> list{out.destinations[g].data(), static_cast<size_t>(count[g])};
 		out.destinations[g][count[g]] = {};
-		// The runtime sorts by the word read as a signed number; every word it routes is unique within a globality.
+		// The runtime sorts by the word read as a signed number; every word it routes is unique within a scope.
 		std::ranges::sort(list, {}, [](const RoutedDestination& d) { return static_cast<int32_t>(d.target.word); });
 
-		int8_t i = 0;
+		uint8_t i = 0;
 		for (size_t k = 0; k < list.size() && list[k].target.word < 0xFFFF'FF00u; ++k) {
 			RoutedDestination& d = list[k];
-			const instruments::classic::patch::CableTarget modulated = d.target.modulated();
-			if (const int32_t c = index_of(d.target.bottom_source(), modulated); c >= 0) {
-				out.cables[c].range_index = i;
+			const patch::CableTarget modulated = d.target.modulated();
+			if (const int32_t c = index_of(d.target.bottom_source(), modulated, num_usable); c >= 0) {
+				out.cables[c].range = RangeIndex::of(i);
 			}
+			// The modulated cable's param is routed in this scope and sorts after every depth: it reads these sources
 			size_t m = k + 1;
 			while (m < list.size() && list[m].target != modulated) {
 				++m;
 			}
-			if (m >= list.size()) {
-				out.missing_range_link = true;
-			}
-			else {
+			if (m < list.size()) {
 				list[m].sources |= d.sources;
 			}
 			d.sources |= source_bit(d.target.bottom_source());
 			++i;
 		}
 	}
+	return out;
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::matrix

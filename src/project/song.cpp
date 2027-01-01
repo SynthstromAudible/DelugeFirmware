@@ -38,6 +38,7 @@
 #include "project/record_store.h"
 #include "project/recorder.h"
 #include "project/row_access.h"
+#include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
 #include "project/topology/ids.h"
@@ -229,6 +230,27 @@ void Song::note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const 
 		note_unheld_record_edit(); // fields an edit writes with no step's transaction open strand the steps that hold
 		                           // them
 	}
+}
+
+Shared<SongKey> Song::song_key_version() const {
+	return Shared<SongKey>::make(scale.song_key());
+}
+
+SongKeyWrite Song::write_song_key(Recorder by) {
+	const SongKeyNoted noted = by.sink<ScaleRecord>(*this);
+	if (noted.note != nullptr) {
+		if (noted.wants == nullptr || noted.wants(std::monostate{}, noted.context)) {
+			noted.note(std::monostate{}, song_key_version(), noted.context);
+		}
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // a key an edit writes with no step's transaction open strands the steps that hold
+		                           // it
+	}
+	return SongKeyWrite{scale};
 }
 
 DocClipFields* Song::write_clip_fields(ClipId clip, Recorder by) {
