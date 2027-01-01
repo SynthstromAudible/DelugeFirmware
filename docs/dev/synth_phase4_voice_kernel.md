@@ -60,13 +60,13 @@ values in `BlockValues`, `src/instruments/classic/audio/backend/block_values.cpp
 **Voice-rendering state (belongs in the kernel):** the per-source engines/components
 (`{ringmod,subtractive,fm,sample}_engine`, `dx7_engine`, `input_engine`, the VA/wavetable components), the
 envelopes, `lfo2`/`lfo4`, `filterSet`, oscillator phase/feedback, and the `VoiceParams` data plane
-(`params`, `= ParamPlane<…>`, `instruments/classic/audio/modulation/param_plane.h`) the patcher fills.
+(`params`, the classic matrix's `ParamPlane<Scope::Voice>`) the matrix fills.
 
 **App state (must NOT be reached from render):** preset config (`Sound`), automation/patch source
 (`ParamManager`), scheduling/voice-pool policy, transport, and storage (sample/wavetable/live-input).
 
 **Already done (Phase 2 + slices 1–24):** the patcher runs off a `ControlBlock` (then `instruments/classic/audio/modulation/control_block.h`; the matrix evaluator has since
-replaced the patcher, and the render reads a `matrix::MatrixBlock`, `instruments/classic/audio/matrix/matrix_block.h`) produced
+replaced the patcher, and the render reads the classic matrix's `Block`) produced
 by `Sound::patchControlBlock(paramManager)`, built once in `Sound::render` and passed to `Voice::render` as a
 `const ControlBlock&`. The render was
 **largely data-plane-driven already** (it reads `params.paramFinalValues`); the ~40 `sound.*` config reads + the
