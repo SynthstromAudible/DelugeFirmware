@@ -7,10 +7,6 @@
 #include "base/panic.h"
 #include "bench/mod_matrix_workload.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/evaluator.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
-#include "instruments/classic/audio/modulation/param_plane.h"
 #include "memory/heaps.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection_summary.h"
@@ -20,6 +16,7 @@
 
 import std.compat;
 import deluge.base.contract;
+import deluge.instruments.classic.audio.matrix;
 
 using namespace deluge::site::literals;
 
@@ -28,21 +25,25 @@ namespace deluge::bench {
 namespace {
 
 namespace mm = mod_matrix;
-namespace params = deluge::modulation::params;
 
-using Evaluator = deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>;
-using deluge::synth::matrix::MatrixBlock;
-using deluge::synth::matrix::ScopePass;
+namespace matrix = deluge::instruments::classic::audio::matrix;
+using matrix::Block;
+using matrix::Scope;
 
 struct MatrixRig {
 	ParamCollectionSummary patched_summary{};
 	ParamCollectionSummary cables_summary{};
 	PatchedParamSet patched{&patched_summary};
 	PatchCableSet cables{&cables_summary};
-	GlobalParams global_plane{};
-	std::array<VoiceParams, mm::kVoices> voice_planes{};
+	matrix::ParamPlane<Scope::Sound> global_plane{};
+	std::array<matrix::ParamPlane<Scope::Voice>, mm::kVoices> voice_planes{};
 	uint32_t block_index = 0;
 };
+
+/// A workload source's value. Raw: the workload gives its sources as words.
+deluge::dsp::Q<31> source_value(int32_t word) {
+	return deluge::dsp::Q<31>::from_raw(word);
+}
 
 /// Built once, in the app's fast heap, where voices live.
 MatrixRig& matrix_rig() {
@@ -52,18 +53,18 @@ MatrixRig& matrix_rig() {
 
 /// The block a sound gathers for one patching call, as Sound::matrixBlock does: the program, the routed destinations'
 /// presets (every param's for the initial patching) and the routed cables' depths.
-MatrixBlock control_block(MatrixRig& r, bool all_presets) {
-	MatrixBlock block;
+Block control_block(MatrixRig& r, bool all_presets) {
+	Block block;
 	block.program = r.cables.program();
 	if (all_presets) {
-		for (int32_t p = 0; p < params::kNumParams; p++) {
+		for (int32_t p = 0; p < static_cast<int32_t>(matrix::kNumPatched); p++) {
 			block.preset_values[p] = r.patched.baseKnob(p); // the model's preset
 		}
 	}
 	else {
-		for (const deluge::synth::matrix::ScopeView& scope : block.program->scopes) {
+		for (const matrix::ScopeView& scope : block.program->scopes) {
 			for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; k++) {
-				const int32_t p = scope.destinations[k].param;
+				const int32_t p = scope.destinations[k].param_index;
 				block.preset_values[p] = r.patched.baseKnob(p); // the model's preset
 			}
 		}
@@ -109,9 +110,9 @@ void build(MatrixRig& r) {
 		r.patched.params[d.param].setBase(*r.patched.docForParam(d.param), r.patched.baselineOf(d.param),
 		                                  d.preset_q31); // the model's preset
 	}
-	for (VoiceParams& plane : r.voice_planes) {
+	for (matrix::ParamPlane<Scope::Voice>& plane : r.voice_planes) {
 		for (const auto& [source, value] : mm::kStaticSources) {
-			plane.source_values[source] = value;
+			plane.source_values[source] = source_value(value);
 		}
 	}
 }
@@ -119,31 +120,19 @@ void build(MatrixRig& r) {
 void advance_global(MatrixRig& r) {
 	for (std::size_t i = 0; i < mm::kNumGlobalMoving; ++i) {
 		const uint8_t s = mm::kMovingSources[i];
-		r.global_plane.source_values[s] = mm::moving_value_q31(r.block_index, 0, s);
+		r.global_plane.source_values[s] = source_value(mm::moving_value_q31(r.block_index, 0, s));
 	}
 }
 
 void take_globals_and_advance(MatrixRig& r, std::size_t v) {
-	VoiceParams& plane = r.voice_planes[v];
+	matrix::ParamPlane<Scope::Voice>& plane = r.voice_planes[v];
 	for (std::size_t s = 0; s < std::to_underlying(kFirstLocalSource); ++s) {
 		plane.source_values[s] = r.global_plane.source_values[s];
 	}
 	for (std::size_t i = mm::kNumGlobalMoving; i < mm::kMovingSources.size(); ++i) {
 		const uint8_t s = mm::kMovingSources[i];
-		plane.source_values[s] = mm::moving_value_q31(r.block_index, static_cast<uint32_t>(v) + 1, s);
+		plane.source_values[s] = source_value(mm::moving_value_q31(r.block_index, static_cast<uint32_t>(v) + 1, s));
 	}
-}
-
-ScopePass sound_pass(MatrixRig& r) {
-	return {.scope = GlobalityGlobal,
-	        .sources = r.global_plane.source_values,
-	        .final_values = r.global_plane.param_final_values};
-}
-
-ScopePass voice_pass(MatrixRig& r, std::size_t v) {
-	return {.scope = GlobalityLocal,
-	        .sources = r.voice_planes[v].source_values,
-	        .final_values = r.voice_planes[v].param_final_values};
 }
 
 uint32_t moving_mask(std::size_t from, std::size_t to) {
@@ -162,12 +151,12 @@ void MatrixCase::setup(std::size_t /*n*/) {
 		build(r);
 	}
 	r.block_index = 0;
-	const MatrixBlock cb = control_block(r, true);
+	const Block cb = control_block(r, true);
 	advance_global(r);
-	Evaluator::run_initial(sound_pass(r), cb);
+	r.global_plane.patch_all(cb);
 	for (std::size_t v = 0; v < mm::kVoices; ++v) {
 		take_globals_and_advance(r, v);
-		Evaluator::run_initial(voice_pass(r, v), cb);
+		r.voice_planes[v].patch_all(cb);
 	}
 }
 
@@ -179,21 +168,21 @@ void MatrixCase::block(std::size_t /*n*/) {
 	const bool initial = kind_ == ModMatrixKind::INITIAL;
 	advance_global(r);
 	// The sound gathers once for its own patching and once for its voices', as Sound::render does.
-	const MatrixBlock sound_block = control_block(r, initial);
+	const Block sound_block = control_block(r, initial);
 	if (initial) {
-		Evaluator::run_initial(sound_pass(r), sound_block);
+		r.global_plane.patch_all(sound_block);
 	}
 	else {
-		Evaluator::run(sound_pass(r), sound_block, global_mask);
+		r.global_plane.patch(sound_block, global_mask);
 	}
-	const MatrixBlock voice_block = control_block(r, initial);
+	const Block voice_block = control_block(r, initial);
 	for (std::size_t v = 0; v < mm::kVoices; ++v) {
 		take_globals_and_advance(r, v);
 		if (initial) {
-			Evaluator::run_initial(voice_pass(r, v), voice_block);
+			r.voice_planes[v].patch_all(voice_block);
 		}
 		else {
-			Evaluator::run(voice_pass(r, v), voice_block, local_mask);
+			r.voice_planes[v].patch(voice_block, local_mask);
 		}
 	}
 	++r.block_index;

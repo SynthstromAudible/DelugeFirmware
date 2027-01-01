@@ -4,7 +4,6 @@
 /// @brief The player invariant of model-first cables (P5-4a2c3b2): a set that has followed its model list holds, in its
 /// compiled order, exactly the compile of that list, and plays the routing that compile makes.
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "instruments/classic/cable_records.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -15,6 +14,7 @@
 #include <optional>
 
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::test {
 
@@ -35,8 +35,8 @@ namespace deluge::test {
 	for (size_t i = 0; i < list.size(); i++) {
 		usable[i] = usable_at(list[i]);
 	}
-	synth::RoutingBuild build;
-	synth::compile_routing(list.records(), usable, build);
+	const instruments::classic::audio::matrix::RoutingBuild build =
+	    instruments::classic::audio::matrix::compile_routing(list.records(), usable);
 	for (size_t c = 0; c < build.num_cables; c++) {
 		const instruments::classic::patch::CableRecord& want = list[build.order[c]];
 		if (records[c].source != want.source || records[c].target != want.target
@@ -55,8 +55,8 @@ namespace deluge::test {
 	for (size_t c = 0; c < static_cast<size_t>(set.numUsablePatchCables); c++) {
 		compiledUsable[c] = true;
 	}
-	synth::RoutingBuild played;
-	synth::compile_routing(records, compiledUsable, played);
+	const instruments::classic::audio::matrix::RoutingBuild played =
+	    instruments::classic::audio::matrix::compile_routing(records, compiledUsable);
 	return set.compiled()->routes_as(played, static_cast<uint8_t>(records.size()));
 }
 

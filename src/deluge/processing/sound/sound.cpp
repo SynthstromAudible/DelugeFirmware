@@ -60,13 +60,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/codec.h"
 import deluge.instruments.classic.drawing;
-#include "instruments/classic/audio/matrix/evaluator.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
-#include "instruments/classic/audio/matrix/param_format.h"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/cable_depth.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.voicing;
@@ -149,6 +142,7 @@ using namespace deluge::site::literals;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.sample_read;
+import deluge.instruments.classic.audio.matrix;
 
 using namespace deluge;
 
@@ -467,9 +461,9 @@ void Sound::patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* 
 	}
 }
 
-deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::ParamReads& reads,
-                                                      PresetGather gather) const {
-	deluge::synth::matrix::MatrixBlock block; // only what the gather fills is read
+deluge::instruments::classic::audio::matrix::Block Sound::matrixBlock(const deluge::players::ParamReads& reads,
+                                                                      PresetGather gather) const {
+	deluge::instruments::classic::audio::matrix::Block block; // only what the gather fills is read
 	block.program = reads.program();
 	// The arp rate's base is the arp's own param; the patched slot of its destination holds nothing
 	const auto preset = [&](int32_t p) {
@@ -483,15 +477,15 @@ deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::Par
 		return reads.arp_knob(deluge::note_devices::arp::params::kRate);
 	};
 	if (gather == PresetGather::ALL) {
-		for (int32_t p = 0; p < deluge::modulation::params::kNumParams; p++) {
+		for (int32_t p = 0; p < static_cast<int32_t>(deluge::instruments::classic::audio::matrix::kNumPatched); p++) {
 			block.preset_values[p] = preset(p);
 		}
 	}
 	else if (block.program != nullptr) {
 		// The routed params from the program the pass reads next, so a pass touches one cold structure
-		for (const deluge::synth::matrix::ScopeView& scope : block.program->scopes) {
+		for (const deluge::instruments::classic::audio::matrix::ScopeView& scope : block.program->scopes) {
 			for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; k++) {
-				const int32_t p = scope.destinations[k].param;
+				const int32_t p = scope.destinations[k].param_index;
 				block.preset_values[p] = preset(p);
 			}
 		}
@@ -517,14 +511,15 @@ uint32_t sound_unheld_initial_patchings() noexcept {
 }
 #endif
 
-void Sound::performInitialPatching(const deluge::synth::matrix::MatrixBlock& block) {
+void Sound::performInitialPatching(const deluge::instruments::classic::audio::matrix::Block& block) {
 #ifdef DELUGE_HOST
 	if (!deluge::memory::onRenderTier() && deluge_audio_excluded_depth() == 0) {
 		g_unheld_initial_patchings.fetch_add(1, std::memory_order_relaxed);
 	}
 #endif
-	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(matrixPass(), block);
-	deluge::param_dump::plane(GlobalityGlobal, this, nullptr, params.param_final_values);
+	params.patch_all(block);
+	deluge::param_dump::plane(std::to_underlying(deluge::instruments::classic::audio::matrix::Scope::Sound), this,
+	                          nullptr, params.final_values);
 }
 
 void Sound::recalculatePatchingToParam(uint8_t p, ParamManager* paramManager) {
@@ -537,7 +532,7 @@ void Sound::recalculatePatchingToParam(uint8_t p, const deluge::players::ParamRe
 	if (p == params::GLOBAL_ARP_RATE) {
 		DELUGE_COUNT_REACTION(arp_rate);
 	}
-	const deluge::synth::RoutedDestination* destination = reads.destination(p);
+	const deluge::instruments::classic::audio::matrix::RoutedDestination* destination = reads.destination(p);
 	if (destination != nullptr) {
 		// Pretend those sources have changed, and the param will update - for
 		// each Voice too if local.
@@ -547,18 +542,20 @@ void Sound::recalculatePatchingToParam(uint8_t p, const deluge::players::ParamRe
 
 	// Otherwise, if nothing patched there...
 
+	const deluge::plugin::ParamId id = deluge::instruments::classic::params::param_id(
+	    {.set = deluge::instruments::classic::params::RuntimeSet::Patched, .index = p});
 	// Whether global...
-	if (p >= params::FIRST_GLOBAL) {
-		deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_uncabled_param(
-		    matrixPass(), matrixBlock(reads, PresetGather::ALL), p);
+	if (deluge::instruments::classic::audio::matrix::scope_of(id)
+	    == deluge::instruments::classic::audio::matrix::Scope::Sound) {
+		params.patch_uncabled(matrixBlock(reads, PresetGather::ALL), id);
 		return;
 	}
 
 	// Or local (do to each voice)...
-	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads, PresetGather::ALL);
+	const deluge::instruments::classic::audio::matrix::Block block = matrixBlock(reads, PresetGather::ALL);
 	AudioExcludedSection section; // the render walks and edits this Sound's voices
 	for (SoundVoice* voice : synth_.voices().list()) {
-		voice->kernel.recalculate_param_with_no_cables(p, block);
+		voice->kernel.recalculate_param_with_no_cables(id, block);
 	}
 }
 
@@ -1571,12 +1568,10 @@ deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandi
 	const int32_t whichCable = reads.cable_index(
 	    PatchSource::Sidechain,
 	    deluge::instruments::classic::patch::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
-	// The duck reads the cable's Q30 depth word as its Q29 depth
-	const auto depth =
-	    (whichCable != 255)
-	        ? deluge::dsp::reinterpret_bits<deluge::dsp::Q<29>>(deluge::synth::modified_depth(
-	              reads.cable_depth(whichCable), PatchSource::Sidechain, params::GLOBAL_VOLUME_POST_REVERB_SEND))
-	        : deluge::dsp::Q<29>{};
+	// The duck reads the cable's Q30 depth word as its Q29 depth: a cable to a volume takes its depth plain
+	const auto depth = (whichCable != 255)
+	                       ? deluge::dsp::reinterpret_bits<deluge::dsp::Q<29>>(reads.cable_depth(whichCable))
+	                       : deluge::dsp::Q<29>{};
 	return {
 	    .amount = reverbHere,
 	    .found = true,
@@ -1780,36 +1775,32 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	if (paramView.wired(PatchSource::LfoGlobal1)) {
 		const auto patchSourceLFOGlobalUnderlying = util::to_underlying(PatchSource::LfoGlobal1);
 
-		int32_t old = params.source_values[patchSourceLFOGlobalUnderlying];
+		const deluge::dsp::Q<31> old = params.source_values[patchSourceLFOGlobalUnderlying];
 		// TODO: We don't really need to recompute phase increment unless rate, sync, or
 		// playbackHandler.getTimePerInternalTickInverse() has changed. Rate and sync changes
 		// already cause a resync. Maybe tempo changes do too? If so, this could be part of
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
-		params.source_values[patchSourceLFOGlobalUnderlying] =
-		    globalLFO1
-		        .render({.samples = static_cast<uint32_t>(output.size()),
-				         .shape = synth_.config().lfos[LFO1_ID].shape,
-				         .increment = getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID)},
-				        deluge::synth_noise)
-		        .raw(); // the source values are Q31 words
+		params.source_values[patchSourceLFOGlobalUnderlying] = globalLFO1.render(
+		    {.samples = static_cast<uint32_t>(output.size()),
+			 .shape = synth_.config().lfos[LFO1_ID].shape,
+			 .increment = getGlobalLFOPhaseIncrement<deluge::instruments::classic::params::kLfo1Rate>(LFO1_ID)},
+		    deluge::synth_noise);
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
 	}
 	if (paramView.wired(PatchSource::LfoGlobal2)) {
 		const auto patchSourceLFOGlobalUnderlying = util::to_underlying(PatchSource::LfoGlobal2);
 
-		int32_t old = params.source_values[patchSourceLFOGlobalUnderlying];
+		const deluge::dsp::Q<31> old = params.source_values[patchSourceLFOGlobalUnderlying];
 		// TODO: We don't really need to recompute phase increment unless rate, sync, or
 		// playbackHandler.getTimePerInternalTickInverse() has changed. Rate and sync changes
 		// already cause a resync. Maybe tempo changes do too? If so, this could be part of
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
-		params.source_values[patchSourceLFOGlobalUnderlying] =
-		    globalLFO3
-		        .render({.samples = static_cast<uint32_t>(output.size()),
-				         .shape = synth_.config().lfos[LFO3_ID].shape,
-				         .increment = getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID)},
-				        deluge::synth_noise)
-		        .raw(); // the source values are Q31 words
+		params.source_values[patchSourceLFOGlobalUnderlying] = globalLFO3.render(
+		    {.samples = static_cast<uint32_t>(output.size()),
+			 .shape = synth_.config().lfos[LFO3_ID].shape,
+			 .increment = getGlobalLFOPhaseIncrement<deluge::instruments::classic::params::kLfo3Rate>(LFO3_ID)},
+		    deluge::synth_noise);
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
 	}
@@ -1829,14 +1820,11 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 		const auto patchSourceSidechainUnderlying = util::to_underlying(PatchSource::Sidechain);
 
-		int32_t old = params.source_values[patchSourceSidechainUnderlying];
-		// The patcher takes the duck as a source word.
+		const deluge::dsp::Q<31> old = params.source_values[patchSourceSidechainUnderlying];
+		// The patcher takes the duck as a source.
 		params.source_values[patchSourceSidechainUnderlying] =
-		    core()
-		        .sidechain()
-		        .render(output.size(), paramView.knob(params::UNPATCHED_SIDECHAIN_SHAPE), renderEffects().sidechain,
-				        playbackHandler.getTimePerInternalTickInverse())
-		        .raw();
+		    core().sidechain().render(output.size(), paramView.knob(params::UNPATCHED_SIDECHAIN_SHAPE),
+			                          renderEffects().sidechain, playbackHandler.getTimePerInternalTickInverse());
 		uint32_t anyChange = (old != params.source_values[patchSourceSidechainUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceSidechainUnderlying, std::memory_order_acq_rel);
 	}
@@ -1845,9 +1833,9 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	const uint32_t soundSourcesChanged = sourcesChanged.load(std::memory_order_acquire);
 	if (soundSourcesChanged != 0u) {
 		const uint32_t t0 = deluge::render_stats::cycles();
-		deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run(
-		    matrixPass(), matrixBlock(paramView, PresetGather::ROUTED), soundSourcesChanged);
-		deluge::param_dump::plane(GlobalityGlobal, this, nullptr, params.param_final_values);
+		params.patch(matrixBlock(paramView, PresetGather::ROUTED), soundSourcesChanged);
+		deluge::param_dump::plane(std::to_underlying(deluge::instruments::classic::audio::matrix::Scope::Sound), this,
+		                          nullptr, params.final_values);
 		if constexpr (deluge::render_stats::kCompiled) {
 			deluge::render_stats::sound_patch(deluge::render_stats::cycles() - t0);
 		}
@@ -1857,8 +1845,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// The Q27 adjust (2^27 is 1; the song's default volume gives a half) times the Q31 reverb amount, rounded to Q26,
 	// moved to the Q31 send
 	const dsp::Q<31> reverbSendAmount = mul_r_as_wrap<dsp::Q<31>>(
-	    dsp::Q<27>::from_raw(reverbAmountAdjust),
-	    deluge::synth::matrix::global_param_value<params::GLOBAL_REVERB_AMOUNT>(params.param_final_values));
+	    dsp::Q<27>::from_raw(reverbAmountAdjust), params.value<deluge::instruments::classic::params::kReverbAmount>());
 
 	ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
 
@@ -1872,8 +1859,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// them (cold memory) every render
 		getArp()->play_by(paramView.arp_values());
 		uint32_t gateThreshold = getArp()->values().unsigned_word(deluge::note_devices::arp::params::kGate);
-		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
-		    deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(params.param_final_values));
+		uint32_t phaseIncrement =
+		    arpSettings->getPhaseIncrement(params.value<deluge::instruments::classic::params::kArpRate>());
 
 		getArp()->render(arpSettings, &instruction, output.size(), gateThreshold, phaseIncrement);
 	}
@@ -1901,14 +1888,11 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	process_postarp_notes(modelStackWithSoundFlags, arpSettings, instruction);
 
 	// Setup delay
-	// The params' final values are the delay's words: its feedback Q31, its rate Q24.
-	auto delayFeedback =
-	    deluge::dsp::Q<31>::from_raw(params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL]);
+	auto delayFeedback = params.value<deluge::instruments::classic::params::kDelayFeedback>();
 	if (shouldLimitDelayFeedback) {
 		delayFeedback = deluge::effects::Delay::limited_feedback(delayFeedback);
 	}
-	const auto delayRate =
-	    deluge::dsp::Q<24>::from_raw(params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL]);
+	const deluge::dsp::Q<24> delayRate = params.value<deluge::instruments::classic::params::kDelayRate>();
 	const uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
 	deluge::effects::Delay::State delayWorkingState = core().delay().begin_block(
 	    delayRate, delayFeedback, renderEffects().delay, timePerTickInverse, !synth_.voices().empty());
@@ -1946,7 +1930,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    .lpf_modulated = paramView.modulated(params::LOCAL_LPF_FREQ),
 		    .hpf_modulated = paramView.modulated(params::LOCAL_HPF_FREQ),
 		    .noise_can_sound = paramView.can_sound(params::LOCAL_NOISE_VOLUME),
-		    .local_wired = paramView.sources_wired(GlobalityLocal),
+		    .local_wired = paramView.sources_wired(deluge::instruments::classic::audio::matrix::Scope::Voice),
 		    .bend_ranges = paramView.bend_ranges(),
 		    .portamento = paramView.unpatched(params::UNPATCHED_PORTAMENTO),
 		    .lfo2_synced_phase_increment = (synth_.config().lfos[LFO2_ID].sync_level == SYNC_LEVEL_NONE)
@@ -1974,7 +1958,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 		// The matrix's per-block input. Sound-level + stable across the voice loop (the param sets are fixed and
 		// paramLPF is only mutated after the loop), so build it once here rather than per voice.
-		const deluge::synth::matrix::MatrixBlock controlBlock = matrixBlock(paramView, PresetGather::ROUTED);
+		const deluge::instruments::classic::audio::matrix::Block controlBlock =
+		    matrixBlock(paramView, PresetGather::ROUTED);
 
 		voiceHost_.blockFrames = sound_mono.size();
 		// Without the USB interrupt's time: it lands in a Sound's voices by chance, and is not what they cost
@@ -2114,17 +2099,18 @@ void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
 
 			// Do LFO
 			const uint32_t lfoTimeOff = AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO;
-			globalLFO1.skip(lfoTimeOff, getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID));
-			globalLFO3.skip(lfoTimeOff, getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
+			globalLFO1.skip(lfoTimeOff,
+			                getGlobalLFOPhaseIncrement<deluge::instruments::classic::params::kLfo1Rate>(LFO1_ID));
+			globalLFO3.skip(lfoTimeOff,
+			                getGlobalLFOPhaseIncrement<deluge::instruments::classic::params::kLfo3Rate>(LFO3_ID));
 
 			// Do arp (its own state only, so before the chain's catch-up)
 			getArpBackInTimeAfterSkippingRendering(arpSettings);
 
 			// Do the mod FX, the sidechain and the send's first value. The tick inverse is read only for a hit
-			// The engine's last hit is a Q31 word, the rate's final value the UQ0.32 phase increment.
+			// The engine's last hit is a Q31 word
 			const auto lastHit = deluge::dsp::Q<31>::from_raw(AudioEngine::sizeLastSideChainHit);
-			const auto modFxRate = deluge::dsp::UQ<32>::from_raw(
-			    static_cast<uint32_t>(params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL]));
+			const deluge::dsp::UQ<32> modFxRate = params.value<deluge::instruments::classic::params::kModFXRate>();
 			core().catch_up(modFXTimeOff, modFxRate, renderEffects().sidechain,
 			                lastHit != deluge::dsp::Q<31>{} ? playbackHandler.getTimePerInternalTickInverse() : 0,
 			                lastHit, AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
@@ -2140,8 +2126,8 @@ void Sound::getArpBackInTimeAfterSkippingRendering(ArpeggiatorSettings* arpSetti
 
 	if (skippingRendering) {
 		if (arpSettings != nullptr && arpSettings->mode != ArpMode::OFF) {
-			uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
-			    deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(params.param_final_values));
+			uint32_t phaseIncrement =
+			    arpSettings->getPhaseIncrement(params.value<deluge::instruments::classic::params::kArpRate>());
 			getArp()->gatePos +=
 			    (phaseIncrement >> 8) * (AudioEngine::audioSampleTimer - timeStartedSkippingRenderingArp);
 
@@ -2150,11 +2136,11 @@ void Sound::getArpBackInTimeAfterSkippingRendering(ArpeggiatorSettings* arpSetti
 	}
 }
 
-template <deluge::modulation::params::Global P>
+template <deluge::plugin::ParamId P>
 deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
 	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
-		return deluge::synth::matrix::global_param_value<P>(params.param_final_values);
+		return params.value<P>();
 	}
 	return getSyncedLFOPhaseIncrement(config);
 }
@@ -3252,13 +3238,15 @@ deluge::plugin::EngineKind Sound::engineViewKind() const {
 }
 
 void Sound::restingLocalFinals(ParamManager& paramManager,
-                               std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const {
+                               std::span<int32_t, deluge::instruments::classic::audio::matrix::kParams<
+                                                      deluge::instruments::classic::audio::matrix::Scope::Voice>>
+                                   out) const {
 	// Every source at zero: what the knobs (and the cables' presets) alone make
-	static constexpr std::array<int32_t, deluge::instruments::classic::patch::kNumPatchSources> kSilent{};
+	deluge::instruments::classic::audio::matrix::ParamPlane<deluge::instruments::classic::audio::matrix::Scope::Voice>
+	    plane{};
 	const deluge::players::ManagerReads managerReads{paramManager};
-	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads(managerReads), PresetGather::ALL);
-	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(
-	    {.scope = GlobalityLocal, .sources = kSilent, .final_values = out}, block);
+	plane.patch_all(matrixBlock(reads(managerReads), PresetGather::ALL));
+	std::ranges::copy(plane.final_values, out.begin());
 }
 
 void Sound::reportEngineView(uint32_t frames) {

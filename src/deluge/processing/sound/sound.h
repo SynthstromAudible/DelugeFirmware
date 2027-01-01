@@ -23,16 +23,13 @@
 #include "modulation/knob_target.h"
 #include "plugin/types/cull_kind.h"
 #include "plugin/types/engine_view.h"
+#include "plugin/types/param.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/set_kind.h"
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
 import deluge.instruments.classic.audio.engine_table;
-#include "instruments/classic/audio/matrix/evaluator.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/modulation/param_plane.h"
-#include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
 import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.voicing;
 #include "libdeluge/system.h"
@@ -65,6 +62,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.synth.voice;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.audio.matrix;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -217,7 +215,7 @@ struct SoundVoiceHost {
 	/// @param controlBlock The sound's matrix block for the block.
 	/// @param config The sound's config.
 	/// @param values The block's values.
-	void voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
+	void voice_rendered(SoundVoice& voice, const deluge::instruments::classic::audio::matrix::Block& controlBlock,
 	                    const deluge::instruments::classic::audio::voicing::SoundConfig& config,
 	                    const deluge::instruments::classic::audio::backend::BlockValues& values) const;
 	/// @brief Runs @p fn, one voice's render answering whether the voice goes on, inside the stream bench's voice
@@ -426,12 +424,8 @@ public:
 		return synth_.config().sources[s].reversed != sourceResources[s].invertReversed;
 	}
 
-	/// @brief The sound's own patching pass over its param plane: the global params from the global sources.
-	[[nodiscard]] deluge::synth::matrix::ScopePass matrixPass() {
-		return {.scope = GlobalityGlobal, .sources = params.source_values, .final_values = params.param_final_values};
-	}
 	/// @brief A note's first patching of the sound's own params, from every source.
-	void performInitialPatching(const deluge::synth::matrix::MatrixBlock& block);
+	void performInitialPatching(const deluge::instruments::classic::audio::matrix::Block& block);
 
 	ParamLPF paramLPF{};
 
@@ -439,9 +433,9 @@ public:
 	/// The DX7 engine's voice, which a DX7-mode sound plays
 	HeldDxPatch dx7Patch;
 
-	// The per-sound *global* modulation data plane. params.paramFinalValues begins with FIRST_GLOBAL, so
-	// subtract that from your p value before indexing it; params.sourceValues holds only the global sources.
-	GlobalParams params;
+	// The per-sound modulation data plane: the sound-wide params' final values and the sound-wide sources.
+	deluge::instruments::classic::audio::matrix::ParamPlane<deluge::instruments::classic::audio::matrix::Scope::Sound>
+	    params;
 
 	/// The sources whose values changed since the sound's render last read them, one bit each up to
 	/// FIRST_UNCHANGEABLE_SOURCE. The render and param edits mark bits; the render clears only the bits its sound
@@ -667,16 +661,18 @@ public:
 		return getSmoothedPatchedParamValue(p, deluge::players::ManagerReads{paramManager});
 	}
 
-	/// @brief Which preset values a MatrixBlock gathers: the routed destinations' (the per-block patching reads only
+	/// @brief Which preset values a matrix Block gathers: the routed destinations' (the per-block patching reads only
 	/// those) or every param's (the initial patching and a recalculation of a param with no cables).
 	enum class PresetGather : uint8_t { ROUTED, ALL };
 
-	/// @brief Gather what the matrix reads beside its program into a MatrixBlock, as copies: the program, the preset
+	/// @brief Gather what the matrix reads beside its program into a Block, as copies: the program, the preset
 	/// values
 	/// @p gather asks for (the smoothed one for the param being smoothed, as getSmoothedPatchedParamValue gives) and
 	/// each routed cable's depth.
-	deluge::synth::matrix::MatrixBlock matrixBlock(const deluge::players::ParamReads& reads, PresetGather gather) const;
-	deluge::synth::matrix::MatrixBlock matrixBlock(ParamManager& paramManager, PresetGather gather) const {
+	deluge::instruments::classic::audio::matrix::Block matrixBlock(const deluge::players::ParamReads& reads,
+	                                                               PresetGather gather) const;
+	deluge::instruments::classic::audio::matrix::Block matrixBlock(ParamManager& paramManager,
+	                                                               PresetGather gather) const {
 		return matrixBlock(deluge::players::ManagerReads{paramManager}, gather);
 	}
 
@@ -721,7 +717,9 @@ public:
 	/// @brief [interaction] The local params' final values from @p paramManager's knobs alone, every source at zero:
 	/// what a voice would start from, for an engine drawing while nothing sounds.
 	void restingLocalFinals(ParamManager& paramManager,
-	                        std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const;
+	                        std::span<int32_t, deluge::instruments::classic::audio::matrix::kParams<
+	                                               deluge::instruments::classic::audio::matrix::Scope::Voice>>
+	                            out) const;
 
 	/// @brief Get the number of active voices
 	[[nodiscard]] size_t numActiveVoices() const {
@@ -811,7 +809,8 @@ private:
 	/// @brief What differs between this sound's voices for @p voice's render.
 	[[nodiscard]] deluge::synth::VoiceBlock voiceBlock(const SoundVoice& voice) const;
 	/// @brief @p voice's sources as this block left them, to the parameter dump (a host render's only).
-	void dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
+	void dumpVoiceSources(const SoundVoice& voice,
+	                      const deluge::instruments::classic::audio::matrix::Block& controlBlock,
 	                      const deluge::instruments::classic::audio::voicing::SoundConfig& config,
 	                      const deluge::instruments::classic::audio::backend::BlockValues& cfg) const;
 
@@ -829,7 +828,7 @@ private:
 	/// @brief Count one destruction that found live voices (see soundsDestroyedWithLiveVoices()).
 	static void noteDestroyedWithLiveVoices();
 
-	template <deluge::modulation::params::Global P>
+	template <deluge::plugin::ParamId P>
 	deluge::dsp::UQ<32> getGlobalLFOPhaseIncrement(LFO_ID lfoId);
 	void ensureKnobReferencesCorrectVolume(ModKnob& knob);
 	Error readTagFromFileOrError(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
