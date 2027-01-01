@@ -45,8 +45,8 @@ void put32(std::vector<BYTE>& to, size_t at, DWORD value) {
 // FATs and an empty root directory. FatFs is built without f_mkfs() (ffconf.h), so the tests format it themselves.
 void format(std::vector<BYTE>& sectors) {
 	sectors.assign(static_cast<size_t>(kSectors) * kSectorSize, 0);
-	constexpr std::array<BYTE, 3> kJump{0xEB, 0x3C, 0x90};
-	std::memcpy(sectors.data(), kJump.data(), kJump.size());
+	constexpr std::array<BYTE, 3> jump{0xEB, 0x3C, 0x90};
+	std::memcpy(sectors.data(), jump.data(), jump.size());
 	std::memcpy(&sectors[3], "MSDOS5.0", 8);
 	put16(sectors, 11, kSectorSize);
 	sectors[13] = kSectorsPerCluster;

@@ -10,6 +10,8 @@
 #include "storage/storage_manager.h"
 #include "util/d_string.h"
 #include <array>
+#include <format>
+#include <string>
 
 // Presets written to a card and read back from it, as the save and load screens write and read them, on a card held in
 // memory (firmware_host::CardIn): the firmware's own file system, writer and reader.
@@ -52,13 +54,14 @@ struct Values {
 };
 Values valuesOf(ParamManager& manager) {
 	ClipParamValue* route = manager.getPatchCableSet()->getClipValueStorage(kRoute);
-	return {manager.getUnpatchedParamSet()->params[params::UNPATCHED_PORTAMENTO].getCurrentValue(),
-	        manager.getPatchedParamSet()->params[params::LOCAL_LPF_FREQ].getCurrentValue(),
-	        route != nullptr ? route->getValue() : 0};
+	return {.unpatched = manager.getUnpatchedParamSet()->params[params::UNPATCHED_PORTAMENTO].getCurrentValue(),
+	        .patched = manager.getPatchedParamSet()->params[params::LOCAL_LPF_FREQ].getCurrentValue(),
+	        .route = route != nullptr ? route->getValue() : 0};
 }
 SimpleString StringFrom(Values const& values) {
-	return StringFromFormat("unpatched %d, patched %d, route %d", static_cast<int>(values.unpatched),
-	                        static_cast<int>(values.patched), static_cast<int>(values.route));
+	const std::string text =
+	    std::format("unpatched {}, patched {}, route {}", values.unpatched, values.patched, values.route);
+	return {text.c_str()};
 }
 
 // The synth's clip given a value in each collection a preset keeps.
@@ -102,12 +105,18 @@ TEST(PresetFileTests, ASynthsPresetLoadsBackWithItsValues) {
 	CHECK(StorageManager::loadInstrumentFromFile(world.song, nullptr, OutputType::SYNTH, false, &loaded, &file, &name,
 	                                             &folder)
 	      == Error::NONE);
-	CHECK(loaded != nullptr);
+	if (loaded == nullptr) {
+		FAIL("the preset didn't load");
+		return;
+	}
 	// In the song, as a loaded instrument goes, which destroys it with the song.
 	world.song->addOutput(loaded);
 	ParamManager* manager = world.song->getBackedUpParamManagerPreferablyWithClip(
 	    static_cast<ModControllableAudio*>(loaded->toModControllable()), nullptr);
-	CHECK(manager != nullptr);
+	if (manager == nullptr) {
+		FAIL("the loaded synth has no parameters");
+		return;
+	}
 
 	CHECK_EQUAL(saved, valuesOf(*manager));
 }
@@ -132,12 +141,15 @@ TEST(PresetFileTests, AMidiClipChangedToASynthLoadsAPresetAndChangedBackKeepsIts
 		        ->addParamCollectionAndId(manager.getMIDIParamCollection(), manager.getMIDIParamCollectionSummary(),
 		                                  74),
 		    true);
-		CHECK(cc->autoParam != nullptr);
+		if (cc == nullptr || cc->autoParam == nullptr) {
+			FAIL("the MIDI clip has no CC 74");
+			return;
+		}
 		CHECK(cc->autoParam->setNodeAtPos(0, 1 << 28, false) >= 0);
 		CHECK(cc->autoParam->setNodeAtPos(48, -(1 << 28), false) >= 0);
 		cc->paramCollection->notifyParamModifiedInSomeWay(cc, 0, true, false, true);
 	}
-	auto ccNodes = [&] {
+	auto cc_nodes = [&] {
 		ParamManagerForTimeline& manager = clip->paramManager;
 		std::array<char, MODEL_STACK_MAX_SIZE> cc_memory{};
 		ModelStackWithAutoParam* cc = manager.getMIDIParamCollection()->getAutoParamFromId(
@@ -151,7 +163,10 @@ TEST(PresetFileTests, AMidiClipChangedToASynthLoadsAPresetAndChangedBackKeepsIts
 	};
 
 	Instrument* synth = clip->changeOutputType(world.stack(memory)->addTimelineCounter(clip), OutputType::SYNTH);
-	CHECK(synth != nullptr);
+	if (synth == nullptr) {
+		FAIL("the clip changed to no synth");
+		return;
+	}
 	CHECK(clip->output == synth);
 	CHECK(synth != world.synth);
 	CHECK(synth->type == OutputType::SYNTH);
@@ -161,7 +176,7 @@ TEST(PresetFileTests, AMidiClipChangedToASynthLoadsAPresetAndChangedBackKeepsIts
 	Instrument* midi = clip->changeOutputType(world.stack(memory)->addTimelineCounter(clip), OutputType::MIDI_OUT);
 	CHECK(midi != nullptr);
 	CHECK(clip->output->type == OutputType::MIDI_OUT);
-	LONGS_EQUAL(2, ccNodes());
+	LONGS_EQUAL(2, cc_nodes());
 	// The browser's folder, which the preset lookups set, is the firmware's to keep; the test began without it.
 	Browser::currentDir.clear();
 }

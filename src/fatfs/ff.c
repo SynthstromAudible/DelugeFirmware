@@ -615,7 +615,8 @@ static WORD ld_word (const BYTE* ptr)	/*	 Load a 2-byte little-endian word */
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 	// Simplified by Rohan; relies on us having a little-endian system. Copied, as ptr needn't be aligned.
-	WORD rv;
+	WORD rv = 0;
+	// NOLINTNEXTLINE(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling): newlib has no memcpy_s
 	memcpy(&rv, ptr, sizeof(rv));
 	return rv;
 #else
@@ -632,7 +633,8 @@ DWORD ld_dword (const BYTE* ptr)	/* Load a 4-byte little-endian word */
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 	// Simplified by Rohan; relies on us having a little-endian system. Copied, as ptr needn't be aligned.
-	DWORD rv;
+	DWORD rv = 0;
+	// NOLINTNEXTLINE(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling): newlib has no memcpy_s
 	memcpy(&rv, ptr, sizeof(rv));
 	return rv;
 #else
