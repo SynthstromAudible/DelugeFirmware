@@ -233,7 +233,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "player lifetime: pm setup");
 		Sound::initParams(&pm);
-		deluge::modulation::publishParamManager(pm);
+		deluge::modulation::installUnreached(pm);
 		player.bind({.clip = deluge::players::soundSourcesOf(pm)}, {});
 		ParamCollection& patched = *pm.getPatchedParamSet();
 		check(player.bound_to(patched), "player lifetime: bound");

@@ -6116,7 +6116,7 @@ void stage_overdub_spare(Song& song, Clip& clip) {
 		return;
 	}
 	spare->overdubNature = OverDubType::ContinuousLayering;
-	if (!deluge::modulation::publishParamManager(spare->paramManager)) {
+	if (!deluge::modulation::installUnreached(spare->paramManager)) {
 		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
 		return;
 	}

@@ -36,6 +36,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "support/current_song.h"
 
 #include <algorithm>
 #include <array>
@@ -197,6 +198,7 @@ describe lane_rows("a publish built from one read of its collection", ${
 
 	it("leaves an unchanged collection's snapshot in place when the song publishes again", _ {
 		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(nullptr); // a song not yet current, as a load's before its swap
 		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
 		automate(set, kAutomatedParam);
 		add_cables_higher_key_first(f);
@@ -233,6 +235,7 @@ describe lane_rows("a publish built from one read of its collection", ${
 
 	it("publishes a fresh song so that every snapshot matches its model", _ {
 		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(nullptr); // a song not yet current, as a load's before its swap
 		uint32_t collections = 0;
 		expect(modulation::publishSongLanes(*f.song, collections)).to_be_true();
 		expect(collections).to_be_greater_than(0u);

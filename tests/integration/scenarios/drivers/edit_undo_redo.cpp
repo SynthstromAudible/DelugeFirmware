@@ -384,6 +384,15 @@ void check_all_bound(const char* when) {
 	}
 }
 
+/// The job's end: the lanes the jobs changed handed over in its batch, with the rows the same operations changed, for
+/// the render's next block to take.
+void lanes_handed_over() {
+	deluge::modulation::publishDirtyLanes(true);
+	if (currentSong != nullptr) {
+		static_cast<void>(currentSong->live.rows.publish(*currentSong));
+	}
+}
+
 /// The job's end and the render's take, at its next block, of the batch the job hands over: the lanes the jobs
 /// changed reach what the render plays, with the rows the same operations changed.
 void lanes_reach_render() {
@@ -1605,7 +1614,10 @@ void ccStartOnRenderTarget(Song* song) {
 	if (!wasAutomated) {
 		(void)lane.write_nodes().insertSorted(0);
 	}
-	check(deluge::modulation::publishParamManager(clip->paramManager), "cc-start-on-render: the lane is published");
+	deluge::modulation::markLanesChanged(ccs);
+	lanes_reach_render();
+	check(ccs.newest() != nullptr && deluge::modulation::checkPublished(*song) == 0,
+	      "cc-start-on-render: the lane is published");
 	ccs.noteLaneRead();
 	const uint32_t modelReads = deluge::modulation::renderModelReads;
 	{
@@ -1622,7 +1634,8 @@ void ccStartOnRenderTarget(Song* song) {
 	if (!wasAutomated) {
 		ccs.docForParam(0)->write_nodes().clear();
 	}
-	(void)deluge::modulation::publishParamManager(clip->paramManager);
+	deluge::modulation::markLanesChanged(ccs);
+	lanes_reach_render();
 }
 
 /// A CC made by a write is recorded in the write's Action: one undo takes back the write and the CC, one redo brings
@@ -8269,6 +8282,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 	std::fprintf(io.out, "# target expression-rows-follow-edits\n");
 	const auto block = [&] {
 		AudioExcludedSection section;
+		song->live.rows.take(*song); // the block's top: the batch the last job handed over
 		players::playBlock(*song);
 	};
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
@@ -8320,8 +8334,8 @@ void expressionRowsFollowEditsTarget(Song* song) {
 			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			(void)deluge::project::setNodeAtPos(kept.frameOf(1), *kept.docForParam(1), 0, 0x20000000, false);
 		}
-		(void)deluge::modulation::publishParamManager(
-		    *const_cast<NoteRow*>(owner_of_set(&kept))->params().toForTimeline());
+		deluge::modulation::markLanesChanged(kept);
+		lanes_handed_over();
 		(void)clip->getOrCreateNoteRowForYNote(lowest - 1, setupModelStackWithTimelineCounter(memory, song, clip));
 		block();
 		check(player.current(kept), "expression-rows: a publish beside a structure change is followed");
@@ -8354,8 +8368,8 @@ void expressionRowsFollowEditsTarget(Song* song) {
 			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 			kept.docForParam(1)->write_nodes() = keptNodes;
 		}
-		(void)deluge::modulation::publishParamManager(
-		    *const_cast<NoteRow*>(owner_of_set(&kept))->params().toForTimeline());
+		deluge::modulation::markLanesChanged(kept);
+		lanes_handed_over();
 		block();
 		rows_paired("expression-rows: rows put back play their own rows");
 		actionLogger.deleteAllLogs();
@@ -9085,7 +9099,7 @@ void cloneBindsFromModelTarget(Song* song) {
 	const int32_t played = at->synth->player().patched(kKey);
 	ParamManagerForTimeline clone;
 	if (clone.cloneParamCollectionsFrom(&at->clip->paramManager, false) == Error::NONE) {
-		deluge::modulation::publishParamManager(clone);
+		deluge::modulation::installUnreached(clone);
 		players::SoundPlayer probe;
 		probe.bind({.clip = players::soundSourcesOf(clone)}, {});
 		std::fprintf(io.out, "LEG-RAN clone-binds-from-model\n");

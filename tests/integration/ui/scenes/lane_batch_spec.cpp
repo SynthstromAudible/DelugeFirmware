@@ -28,6 +28,8 @@
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/player_block.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
@@ -127,11 +129,18 @@ bool stage_repeat(spec::SongFixture& f, uint32_t built_for) {
 	    set, [&](modulation::LaneVisit visit) { set.forEachLane(visit); }, set.newestPublications(), built_for);
 }
 
-/// @p f's song current, its lanes and rows published and taken.
+/// @p f's song current (its lanes installed as a load's swap installs them), and a job's batch taken: each collection
+/// made since plays its first snapshot.
 void settled_song(spec::SongFixture& f) {
 	deluge::test::make_current(f.song);
-	static_cast<void>(modulation::publishSongLanes(*f.song));
+	static_cast<void>(end_job(f));
 	settled(f);
+}
+
+/// @brief Binds @p f's synth's player to @p f's clip's sets, or to none.
+void bind_clip_sets(spec::SongFixture& f, bool bound) {
+	deluge::players::bindTo(static_cast<SoundInstrument*>(f.clip->output)->player(),
+	                        bound ? &f.clip->paramManager : nullptr, bound, {}, std::nullopt);
 }
 
 } // namespace
@@ -158,14 +167,14 @@ describe lane_batch("lanes, published to the render in the song batch", ${
 		deluge::test::make_current(nullptr);
 	});
 
-	it("publishes a job's lane writes without holding the render", _ {
+	it("publishes a job's lane writes with no install in the render's reach", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		settled_song(f);
-		const uint32_t holds = modulation::laneRenderHolds();
+		const uint32_t in_reach = modulation::directInstallsInReach();
 		write_base(f, 1 << 26);
 		static_cast<void>(end_job(f));
 		start_window(f);
-		expect(std::tuple{modulation::laneRenderHolds() - holds, played_base(f)})
+		expect(std::tuple{modulation::directInstallsInReach() - in_reach, played_base(f)})
 		    .to_equal(std::tuple{uint32_t{0}, std::optional<int32_t>{1 << 26}});
 		deluge::test::make_current(nullptr);
 	});
@@ -249,6 +258,62 @@ describe lane_batch("lanes, published to the render in the song batch", ${
 		start_window(f);
 		expect(std::tuple{handed_back, modulation::stagedSnapshotsLeft(*f.song), repeat != set.played(), played_base(f)})
 		    .to_equal(std::tuple{1, 0, true, std::optional<int32_t>{1 << 22}});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("installs a song not yet current at once, out of the render's reach", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		deluge::test::make_current(nullptr); // as a load's song before its swap
+		write_base(f, 1 << 21);
+		const uint32_t in_reach = modulation::directInstallsInReach();
+		uint32_t collections = 0;
+		const bool installed = modulation::publishSongLanes(*f.song, collections);
+		expect(std::tuple{installed, collections != 0, played_base(f), modulation::checkPublished(*f.song),
+		                  modulation::directInstallsInReach() - in_reach})
+		    .to_equal(std::tuple{true, true, std::optional<int32_t>{1 << 21}, 0, uint32_t{0}});
+	});
+
+	it("gives a clone its first snapshots before anything binds it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled_song(f);
+		ParamManagerForTimeline clone;
+		expect(clone.cloneParamCollectionsFrom(&f.clip->paramManager, false)).to_equal(Error::NONE);
+		const uint32_t in_reach = modulation::directInstallsInReach();
+		const bool installed = modulation::installUnreached(clone);
+		const modulation::LaneSnapshot* played = clone.getPatchedParamSet()->played();
+		expect(std::tuple{installed, played != nullptr && played == clone.getPatchedParamSet()->newest(),
+		                  modulation::directInstallsInReach() - in_reach})
+		    .to_equal(std::tuple{true, true, uint32_t{0}});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("installs a set a bind reaches first inside the bind's hold, in place of the lanes its batch held", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled_song(f);
+		bind_clip_sets(f, false); // the render reaches its sets no more
+		write_base(f, 1 << 20);
+		static_cast<void>(end_job(f)); // its lanes wait in a batch the render has yet to take
+		const uint32_t in_reach = modulation::directInstallsInReach();
+		bind_clip_sets(f, true);
+		const std::optional<int32_t> at_bind = played_base(f);
+		start_window(f);
+		expect(std::tuple{at_bind, played_base(f), modulation::checkPublished(*f.song),
+		                  modulation::directInstallsInReach() - in_reach})
+		    .to_equal(std::tuple{std::optional<int32_t>{1 << 20}, std::optional<int32_t>{1 << 20}, 0, uint32_t{0}});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("leaves a set the render reaches already to the batch, when its player binds again", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled_song(f);
+		bind_clip_sets(f, true);
+		const std::optional<int32_t> before = played_base(f);
+		write_base(f, 1 << 19);
+		static_cast<void>(end_job(f));
+		bind_clip_sets(f, true);
+		const std::optional<int32_t> at_bind = played_base(f);
+		start_window(f);
+		expect(std::tuple{at_bind == before, played_base(f)}).to_equal(std::tuple{true, std::optional<int32_t>{1 << 19}});
 		deluge::test::make_current(nullptr);
 	});
 });

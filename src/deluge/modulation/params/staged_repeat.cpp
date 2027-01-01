@@ -416,7 +416,7 @@ void stageAudioSpare(Song& song, AudioClip& take) {
 		return;
 	}
 	auto* spare = static_cast<AudioClip*>(stack->getTimelineCounter());
-	if (!publishParamManager(spare->paramManager)) {
+	if (!installUnreached(spare->paramManager)) {
 		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
 		return;
 	}

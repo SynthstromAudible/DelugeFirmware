@@ -193,18 +193,28 @@ bool sets_gone(ParamManagerForTimeline& manager) {
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
                const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
-	// The render reads only published lanes: on the interaction tier, outside an operation, the bound collections are
-	// published first, before the render is held off (the build allocates). One whose snapshot matches its lanes keeps
-	// it; one whose lanes moved with no walk to see it (held, or hibernating) takes them now. The render's own late
+	// The render reads only published lanes. A set it reaches already (bound to a player) has its lanes carried by
+	// the batch, with the rows the same operations changed. One it reaches first here is built before the render is
+	// held off (the build allocates) and installed inside the bind's hold: one whose snapshot is its lanes keeps it,
+	// one whose lanes moved with no walk to see it (held back, or hibernating) takes them now. The render's own late
 	// bind finds what is published.
 	const bool gone = manager != nullptr && sets_gone(*manager);
+	modulation::DirectInstall first;
 	if (!memory::onRenderTier() && manager != nullptr && !gone) {
-		(void)modulation::publishParamManager(*manager);
+		for (ParamCollectionSummary& summary : manager->summaries) {
+			if (summary.paramCollection == nullptr) {
+				break;
+			}
+			if (summary.paramCollection->binding() == nullptr) {
+				(void)first.build(*summary.paramCollection, *manager);
+			}
+		}
 	}
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
 		section.emplace();
+		first.install(modulation::DirectInstall::Reach::Held);
 	}
 	if (manager == nullptr || gone || !manager->containsAnyMainParamCollections()) {
 		player.unbind();

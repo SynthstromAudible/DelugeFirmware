@@ -66,10 +66,10 @@ extern uint32_t renderMadeCollections;
 #endif
 
 #ifdef DELUGE_HOST
-/// @return Host builds: how many times lane publication held the render off (a publish of a collection outside the
-///         batch): must stay 0 for every collection the render reaches. A collection's going unbinds its player, and
-///         withdraws its waiting lanes, under the bind's own hold, which is not counted here.
-[[nodiscard]] uint32_t laneRenderHolds() noexcept;
+/// @return Host builds: the DirectInstall installs of a collection the render may be reading: one Held installed with
+///         the render not held, or one Unreached that a batch handed over to the render names.
+///         Must stay 0: the golden harness fails a run on any (LANE-DIRECT-INSTALL).
+[[nodiscard]] uint32_t directInstallsInReach() noexcept;
 /// @return Host builds: how many lane or next-repeat entries a collection's going dropped, held for the next batch or
 ///         waiting in a handed-over one.
 [[nodiscard]] uint32_t laneEntriesDropped() noexcept;
@@ -162,16 +162,59 @@ void endTakes(::Song& song, const project::OwnerKey& owner);
 ///        operation's end they stay, so a write through a lane still held is published at the next point.
 void publishDirtyLanes(bool settle = false);
 
-/// @brief [interaction] Publish each collection of @p manager, which no walk of the song reaches yet: an arrangement
-///        take's spare, before the render takes it.
-/// @return False when out of memory, or when a publish may not happen now.
-bool publishParamManager(ParamManagerForTimeline& manager);
+/// @brief [interaction] First or fresh snapshots for collections the song batch does not carry, built off any hold (the
+///        build allocates) and installed at once, where the render's reach of them begins: a song not yet current, a
+///        spare before its hand-over, a set a bind reaches first, the sample preview. A collection the render already
+///        reaches is not installed here: its lanes ride the batch, with the rows the same operations changed.
+class DirectInstall {
+public:
+	/// Where install() runs.
+	enum class Reach : uint8_t {
+		Unreached, ///< out of the render's reach: a song not yet current, a spare, a clone
+		Held,      ///< inside a section holding the render off, where its reach of them begins
+	};
+
+	DirectInstall() = default;
+	/// What was built and not installed is freed: the render never reached it.
+	~DirectInstall();
+	DirectInstall(const DirectInstall&) = delete;
+	DirectInstall& operator=(const DirectInstall&) = delete;
+
+	/// @brief [interaction] Build @p collection's snapshot, where the one the render plays is not its lanes, and room
+	///        to retire what it replaces (allocates: no section may hold the render off).
+	/// @param manager The manager that schedules @p collection: the install brings its next event forward.
+	/// @return False when out of memory: nothing is built for it, and the render plays what it did.
+	bool build(ParamCollection& collection, ParamManagerForTimeline& manager);
+	/// @brief [interaction] As build(ParamCollection&, ParamManagerForTimeline&), for each of @p manager's collections.
+	/// @return False when out of memory for any: the others are built.
+	bool build(ParamManagerForTimeline& manager);
+	/// @brief [interaction] Install each snapshot built, in place of what the render played, and drop what is held or
+	///        waits for its collection (older than it). Allocates nothing.
+	/// @param reach Held only inside a section that holds the render off; Unreached only where the render reaches
+	///        none of the collections (directInstallsInReach() counts either broken).
+	void install(Reach reach) noexcept;
+
+private:
+	struct Entry {
+		ParamCollection* collection;
+		ParamManagerForTimeline* manager;
+		LaneSnapshot* snapshot;
+	};
+	std::vector<Entry> entries_;
+};
+
+/// @brief [interaction] Build and install, out of the render's reach, each collection of @p manager: a spare before its
+///        hand-over, a clone before its bind.
+/// @return False when out of memory for any (what was built is installed), or when an install may not happen now (on
+///         the render, or with a section holding it off).
+bool installUnreached(ParamManagerForTimeline& manager);
 
 /// @brief [interaction] The collections of @p song holding a next repeat, or a snapshot a swap handed back.
 int32_t stagedSnapshotsLeft(Song& song);
 
-/// @brief [interaction] Publish every collection of @p song before it is handed to the render: a song not yet current
-///        is reached by no walk after an edit or a job.
+/// @brief [interaction] Install every collection of @p song before it is handed to the render, with no hold: a song not
+///        yet current is reached by no walk after an edit or a job, nor by the render. The current song's lanes ride
+///        its batch: E498 for it.
 /// @return False when out of memory: those collections are read in the model until a later walk publishes them.
 bool publishSongLanes(Song& song);
 /// @brief [interaction] As publishSongLanes(Song&).
@@ -211,12 +254,8 @@ public:
 	static void mark(ParamCollection& collection);
 	/// @brief [interaction] As publishDirtyLanes().
 	static void publishDirty(bool settle);
-	/// @brief [interaction] As publishSongLanes(Song&, uint32_t&).
-	static bool publishSong(Song& song, uint32_t& collections);
 	/// @brief [interaction] As checkPublished().
 	static int32_t check(Song& song);
-	/// @brief [interaction] As publishParamManager().
-	static bool publishManager(ParamManagerForTimeline& manager);
 	/// @brief [interaction] As stagedSnapshotsLeft().
 	static int32_t stagedLeft(Song& song);
 
@@ -255,14 +294,20 @@ public:
 	static void forget(const LaneBatch& lanes) noexcept;
 
 private:
+	friend class DirectInstall;
+
 	/// @brief Republish every collection marked changed, as publishDirty().
 	static void walkDirty(bool settle);
 	/// @brief Build @p collection's snapshot, if its lanes differ from its newest, and hold it for the next batch.
 	/// @param manager The manager that schedules @p collection: the take brings its next event forward.
 	/// @return False when out of memory: the newest snapshot stays.
 	static bool publish(ParamCollection& collection, ParamManagerForTimeline& manager);
-	/// @brief As publish(), installed now under a hold: a collection outside the batch.
-	static bool publishNow(ParamCollection& collection, ParamManagerForTimeline& manager);
+	/// @brief A snapshot of @p collection's lanes, where the one the render plays is not them, for DirectInstall.
+	/// @return It, null where the render plays its lanes, or nothing when out of memory.
+	static std::optional<LaneSnapshot*> buildDirect(ParamCollection& collection);
+	/// @brief Install @p snapshot as @p collection's played and newest, as DirectInstall::install().
+	static void installDirect(ParamCollection& collection, ParamManagerForTimeline& manager,
+	                          LaneSnapshot* snapshot) noexcept;
 	/// @brief Reclaim the snapshot the render's last swap handed back for @p collection.
 	/// @return False when out of room to retire it: it stays.
 	static bool reclaim(ParamCollection& collection);

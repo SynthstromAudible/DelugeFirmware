@@ -42,7 +42,6 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
@@ -76,16 +75,9 @@ uint32_t renderMadeCollections = 0;
 
 namespace {
 #ifdef DELUGE_HOST
-/// [interaction] laneRenderHolds()
-uint32_t g_laneRenderHolds = 0;
+/// [interaction] directInstallsInReach()
+uint32_t g_directInstallsInReach = 0;
 #endif
-
-/// Counts one hold of the render lane publication takes.
-void noteLaneRenderHold() {
-#ifdef DELUGE_HOST
-	g_laneRenderHolds++;
-#endif
-}
 
 #ifdef DELUGE_HOST
 /// [interaction] laneEntriesDropped()
@@ -260,8 +252,8 @@ uint32_t laneEntriesDropped() noexcept {
 	return g_laneEntriesDropped;
 }
 
-uint32_t laneRenderHolds() noexcept {
-	return g_laneRenderHolds;
+uint32_t directInstallsInReach() noexcept {
+	return g_directInstallsInReach;
 }
 #endif
 
@@ -763,49 +755,6 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 	return true;
 }
 
-bool LanePublication::publishNow(ParamCollection& collection, ParamManagerForTimeline& manager) {
-	if (!reclaim(collection) || !gatherScratch(collection)) {
-		return false;
-	}
-	const std::span<const LaneRow> rows = scratchRows();
-	if (collection.newest() != nullptr && matches(collection, rows)) {
-		return true;
-	}
-	LaneSnapshot* next = buildSnapshot(rows, collection.newest(), collection.cableStructure(), collection.paramRange());
-	if (next == nullptr) {
-		return false;
-	}
-	// Room to retire what the new snapshot replaces, made before the swap so retiring it cannot fail
-	try {
-		AudioEngine::reserveRetirements(1);
-	} catch (...) {
-		discardSnapshot(next);
-		return false;
-	}
-	{
-		// The tick re-reads the collection's lanes at its next block, from the new snapshot. Not a MoveSection: its end
-		// would publish again from inside this publish.
-		AudioExcludedSection masked;
-		noteLaneRenderHold();
-		// Nothing older may be taken after it: what is held or waits for the collection goes (built before it)
-		static_cast<void>(withdraw(collection));
-		deluge::memory::NoAllocationScope noAllocation;
-		deluge::playback::MaskedSpan span{"publishLanes"};
-		newer(collection, next);
-		LaneSnapshot* replaced = collection.played_.exchange(next, std::memory_order_acq_rel);
-		if (replaced != nullptr) {
-			AudioEngine::retireMemoryReserved(replaced, &LaneSnapshot::release); // into the room made
-		}
-		collection.publications_.fetch_add(1, std::memory_order_release);
-		ParamCollection::noteSetChanged();
-		if (replaced != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
-			collection.scheduleNow();
-			manager.scheduleNow();
-		}
-	}
-	return true;
-}
-
 void LanePublication::publishDirty(bool settle) {
 	if (currentSong == nullptr || g_publishing || !mayPublish()) {
 		return;
@@ -866,19 +815,6 @@ void LanePublication::walkDirty(bool settle) {
 	}
 }
 
-bool LanePublication::publishSong(Song& song, uint32_t& collections) {
-	collections = 0;
-	if (!mayPublish()) {
-		return false;
-	}
-	bool published = true;
-	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
-		collections++;
-		published = publishNow(collection, manager) && published;
-	});
-	return published;
-}
-
 int32_t LanePublication::check(Song& song) {
 	int32_t differing = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
@@ -889,18 +825,104 @@ int32_t LanePublication::check(Song& song) {
 	return differing;
 }
 
-bool LanePublication::publishManager(ParamManagerForTimeline& manager) {
-	if (!mayPublish()) {
+std::optional<LaneSnapshot*> LanePublication::buildDirect(ParamCollection& collection) {
+	if (!reclaim(collection) || !gatherScratch(collection)) {
+		return std::nullopt;
+	}
+	const std::span<const LaneRow> rows = scratchRows();
+	// What the render plays is its lanes only where nothing newer is held or waits for it
+	const LaneSnapshot* played = collection.played_.load(std::memory_order_acquire);
+	if (played != nullptr && played == collection.newest() && matches(collection, rows)) {
+		return nullptr;
+	}
+	LaneSnapshot* next = buildSnapshot(rows, collection.newest(), collection.cableStructure(), collection.paramRange());
+	return next != nullptr ? std::optional{next} : std::nullopt;
+}
+
+void LanePublication::installDirect(ParamCollection& collection, ParamManagerForTimeline& manager,
+                                    LaneSnapshot* snapshot) noexcept {
+	// Nothing older may be taken after it: what is held or waits for the collection goes (built before it)
+	static_cast<void>(withdraw(collection));
+	newer(collection, snapshot);
+	LaneSnapshot* replaced = collection.played_.exchange(snapshot, std::memory_order_acq_rel);
+	if (replaced != nullptr) {
+		AudioEngine::retireMemoryReserved(replaced, &LaneSnapshot::release); // into the room its build made
+	}
+	collection.publications_.fetch_add(1, std::memory_order_release);
+	ParamCollection::noteSetChanged();
+	if (replaced != nullptr) { // a first install replaces the model the render read, which holds the same lanes
+		collection.scheduleNow();
+		manager.scheduleNow();
+	}
+}
+
+namespace {
+/// Whether a DirectInstall may build now: on the interaction tier, no section holding the render off (the build
+/// allocates). Inside an operation too: a bind there needs its snapshot at once.
+bool mayBuildDirect() {
+	return !deluge::memory::onRenderTier() && deluge_tier_current() == DELUGE_TIER_INTERACTION
+	       && deluge_audio_excluded_depth() == 0;
+}
+} // namespace
+
+DirectInstall::~DirectInstall() {
+	for (const Entry& entry : entries_) {
+		discardSnapshot(entry.snapshot);
+	}
+}
+
+bool DirectInstall::build(ParamCollection& collection, ParamManagerForTimeline& manager) {
+	if (!mayBuildDirect()) {
 		return false;
 	}
-	bool published = true;
+	const std::optional<LaneSnapshot*> built = LanePublication::buildDirect(collection);
+	if (!built) {
+		return false;
+	}
+	if (*built == nullptr) {
+		return true; // the render plays its lanes
+	}
+	try {
+		entries_.push_back({.collection = &collection, .manager = &manager, .snapshot = *built});
+		// Room to retire what each install replaces, made now so the install cannot fail
+		AudioEngine::reserveRetirements(entries_.size());
+	} catch (...) {
+		if (!entries_.empty() && entries_.back().snapshot == *built) {
+			entries_.pop_back();
+		}
+		discardSnapshot(*built);
+		return false;
+	}
+	return true;
+}
+
+bool DirectInstall::build(ParamManagerForTimeline& manager) {
+	bool built = true;
 	for (ParamCollectionSummary& summary : manager.summaries) {
 		if (summary.paramCollection == nullptr) {
 			break;
 		}
-		published = publishNow(*summary.paramCollection, manager) && published;
+		built = build(*summary.paramCollection, manager) && built;
 	}
-	return published;
+	return built;
+}
+
+void DirectInstall::install(Reach reach) noexcept {
+	const deluge::memory::NoAllocationScope noAllocation;
+	for (const Entry& entry : entries_) {
+#ifdef DELUGE_HOST
+		// Held with the render running; or Unreached, yet named by a batch handed over for the render to take. A song
+		// not yet current binds its own players, which the render does not play, and may keep entries held from when
+		// it was current, which never reached the render: neither is reach
+		const bool inReach = reach == Reach::Held ? deluge_audio_excluded_depth() == 0
+		                                          : LanePublication::waitingNames(*entry.collection);
+		g_directInstallsInReach += inReach ? 1 : 0;
+#else
+		static_cast<void>(reach);
+#endif
+		LanePublication::installDirect(*entry.collection, *entry.manager, entry.snapshot);
+	}
+	entries_.clear();
 }
 
 int32_t LanePublication::stagedLeft(Song& song) {
@@ -914,8 +936,11 @@ int32_t LanePublication::stagedLeft(Song& song) {
 	return left;
 }
 
-bool publishParamManager(ParamManagerForTimeline& manager) {
-	return LanePublication::publishManager(manager);
+bool installUnreached(ParamManagerForTimeline& manager) {
+	DirectInstall direct;
+	const bool built = direct.build(manager);
+	direct.install(DirectInstall::Reach::Unreached);
+	return built;
 }
 
 int32_t stagedSnapshotsLeft(Song& song) {
@@ -1053,11 +1078,24 @@ void publishDirtyLanes(bool settle) {
 
 bool publishSongLanes(Song& song) {
 	uint32_t collections = 0;
-	return LanePublication::publishSong(song, collections);
+	return publishSongLanes(song, collections);
 }
 
 bool publishSongLanes(Song& song, uint32_t& collections) {
-	return LanePublication::publishSong(song, collections);
+	collections = 0;
+	// The current song's lanes ride its batch, with its rows
+	deluge::contract::check(&song != currentSong, "E498"_f);
+	if (!mayBuildDirect()) {
+		return false;
+	}
+	DirectInstall direct;
+	bool built = true;
+	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline& manager) {
+		collections++;
+		built = direct.build(collection, manager) && built;
+	});
+	direct.install(DirectInstall::Reach::Unreached); // the render reaches none of it before the swap
+	return built;
 }
 
 namespace {
@@ -1123,6 +1161,16 @@ void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::Par
 extern "C" uint32_t deluge_render_model_reads(void) {
 #if ALPHA_OR_BETA_VERSION
 	return deluge::modulation::renderModelReads;
+#else
+	return 0;
+#endif
+}
+
+/// @brief [task] DirectInstall installs of a collection the render may be reading (directInstallsInReach()), for the
+///        golden harness's exit check.
+extern "C" uint32_t deluge_lane_direct_installs_in_reach(void) {
+#ifdef DELUGE_HOST
+	return deluge::modulation::directInstallsInReach();
 #else
 	return 0;
 #endif
