@@ -19,6 +19,7 @@ from common import ROOT, need
 
 sys.path.insert(0, str(ROOT / "robin"))
 import simulator
+import test_builds
 
 # For each build, the simulator that test_builds.py makes with CMake's of the same name, where that is, and the
 # README's tables of its flags. The last is only built: running it takes a Rust standard library with ThreadSanitizer.
@@ -173,8 +174,9 @@ def main():
     # Whatever fails now, nothing is left that looks like a result.
     log = options.scratch.resolve() / f"{build}-gates.log"
     log.unlink(missing_ok=True)
+    program = product and test_builds.products(ROOT)[product].outputs(ROOT)[0]
     if product:
-        simulator.program(product).unlink(missing_ok=True)
+        program.unlink(missing_ok=True)
     # The others are linked below, each with arguments of its own.
     robin.build(f"{build}:{'simulator' if build == 'host-app' else 'host_app'}")
     print(f"{build} builds")
@@ -188,19 +190,21 @@ def main():
         common.compare_generated(cmake, targets)
     if product:
         place_objects(build)
-        program = simulator.program(product)
-        if build != "host-app":
-            simulator.link(ROOT / ".robin/out" / build / "host_app.link.json", product)
-        print("golden_vt_render links")
-        if build == "host-app-cov":
-            measure(program)
-        else:
-            run_gates(
-                product,
-                options.gates,
-                options.jobs,
-                log,
-            )
+        made = ROOT / ".robin/out" / build
+        try:
+            if build == "host-app":
+                program.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(made / program.name, program)
+            else:
+                simulator.link(made / "host_app.link.json", product)
+            print("golden_vt_render links")
+            if build == "host-app-cov":
+                measure(program)
+            else:
+                run_gates(product, options.gates, options.jobs, log)
+        finally:
+            # It is where `./dbt test --prebuilt` looks for CMake's.
+            program.unlink(missing_ok=True)
     print("all checks passed")
 
 

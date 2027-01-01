@@ -18,28 +18,20 @@ sys.path.insert(0, str(ROOT / "scripts/tasks"))
 import test_builds
 
 
-def program(product):
-    """Where Cargo puts the simulator `product` of test_builds.py, and the tests look for it."""
-    return test_builds.products(ROOT)[product].outputs(ROOT)[0]
-
-
-def link(listed, product):
+def link(listed, product, folder=ROOT / test_builds.SHARED_TARGET_SUBDIR):
     """Builds the simulator `product` as test_builds.py does, but with the libraries that the link list `listed` names.
-    Returns where it is."""
+    Cargo's outputs go to `folder`, unless the product has one of its own."""
     environment = {
         **os.environ,
-        "CARGO_TARGET_DIR": str(ROOT / test_builds.SHARED_TARGET_SUBDIR),
+        "CARGO_TARGET_DIR": str(folder),
         "DELUGE_HOSTAPP_LINK_LIST": str(listed),
     }
-    # None may be left that is not of this link.
-    program(product).unlink(missing_ok=True)
     for step in test_builds.products(ROOT)[product].steps(ROOT):
         done = subprocess.run(
             step.argv, cwd=step.cwd, env=environment | step.env, check=False
         )
         if done.returncode:
             sys.exit(f"{step.what} failed: {' '.join(step.argv)}")
-    return program(product)
 
 
 def main():
@@ -47,8 +39,11 @@ def main():
     parser.add_argument("list", type=Path)
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
-    made = link(args.list, "golden-vt-render")
-    shutil.copy2(made, args.folder / made.name)
+    # Not the folder of `./dbt test`, which may be running the simulator that CMake's build has there.
+    folder = ROOT / "build/cargo-robin/host-app"
+    link(args.list, "golden-vt-render", folder)
+    name = "golden_vt_render"
+    shutil.copy2(folder / test_builds.HARNESS_PROFILE / name, args.folder / name)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -18,6 +19,14 @@ REPOSITORY = "https://github.com/FirestormAudio/robin-build"
 
 # Robin's build for each CMake configuration that it makes an image of.
 BUILDS = {"Release": "firmware", "RelWithDebInfo": "firmware-dev"}
+
+
+def how_to_install(root: Path) -> str:
+    version = (root / "robin/VERSION").read_text().strip()
+    return (
+        "To install the version this checkout needs:\n"
+        f"  cargo install --locked --git {REPOSITORY} --rev {version}"
+    )
 
 
 def program(root: Path, env: Mapping[str, str]) -> str:
@@ -32,11 +41,8 @@ def program(root: Path, env: Mapping[str, str]) -> str:
         return found
     if named:
         raise SystemExit(f"{ENV} is set, but {named} is not an executable")
-    version = (root / "robin/VERSION").read_text().strip()
     raise SystemExit(
-        f"Robin is not on PATH or in ~/.cargo/bin, and {ENV} does not name it. "
-        "To install the version this checkout needs:\n"
-        f"  cargo install --locked --git {REPOSITORY} --rev {version}"
+        f"Robin is not on PATH or in ~/.cargo/bin, and {ENV} does not name it. {how_to_install(root)}"
     )
 
 
@@ -52,12 +58,16 @@ def build(
     env = os.environ if env is None else env
     name = BUILDS[config]
     loud = ["--verbose"] if verbose else []
+    cargo = [env.get("DELUGE_CARGO_ARGS", ""), shlex.join([*loud, *cargo_extra])]
     done = subprocess.run(
         [program(root, env), "build", f"{name}:image", *loud],
         cwd=root,
-        env={**env, "DELUGE_CARGO_ARGS": shlex.join([*loud, *cargo_extra])},
+        env={**env, "DELUGE_CARGO_ARGS": " ".join(filter(None, cargo))},
         check=False,
     )
     if done.returncode == 0:
         print(f".robin/out/{name}/deluge.uf2 is ready, with its .elf and .hex")
+    elif done.returncode == 2:
+        # What Robin says of a robin.toml it cannot read, which an older one may not know all of.
+        print(f"Is this Robin too old? {how_to_install(root)}", file=sys.stderr)
     return done.returncode

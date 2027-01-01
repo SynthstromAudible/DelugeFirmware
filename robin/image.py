@@ -95,6 +95,7 @@ def check(image, is_bench):
         image, LLVM / "llvm-readelf", LLVM / "llvm-objcopy", LLVM / "llvm-nm"
     )
     dbt.memory_routines.check(image, LLVM / "llvm-nm")
+    dbt.unloaded_sections.check(image)
     command = [sys.executable, "tools/check_placement.py", str(image)]
     command += [f"--{name}={LLVM / tool}" for name, tool in OPTIONS.items()] + [
         "--bench-image"
@@ -125,6 +126,7 @@ def main():
     except (
         dbt.zero_sections.ZeroSectionError,
         dbt.memory_routines.MemoryRoutineError,
+        dbt.unloaded_sections.LoadedRecords,
     ) as error:
         sys.exit(str(error))
     except subprocess.CalledProcessError as error:

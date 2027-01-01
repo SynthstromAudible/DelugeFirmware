@@ -265,11 +265,12 @@ jobs:
 
       - uses: ./.github/actions/robin
 
-      - name: Every library that the firmware's code imports is listed
-        run: robin check firmware firmware-dev firmware-debug
-
+      # Also downloads the toolchain, which the next step needs, if it is not in the cache.
       - name: Robin builds the firmware
         run: ./dbt build --robin
+
+      - name: Every library that the firmware's code imports is listed
+        run: robin check firmware firmware-dev firmware-debug
 
       - name: Configure CMake's build
         run: ./dbt configure

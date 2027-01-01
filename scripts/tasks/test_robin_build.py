@@ -87,6 +87,24 @@ class Building(unittest.TestCase):
         status, said = self.build(robin=self.program("bad", "bad-robin", 3))
         self.assertEqual((status, said[0]), (3, "bad-robin build firmware:image"))
 
+    def test_cargo_arguments_of_the_user_come_first(self):
+        env = {"PATH": f"{self.robin.parent}:/usr/bin:/bin"}
+        env["DELUGE_CARGO_ARGS"] = "--config 'a b'"
+        with contextlib.redirect_stdout(io.StringIO()):
+            robin_build.build(self.root, "Release", ["--features", "x"], False, env)
+        self.assertEqual(
+            self.log.read_text().splitlines()[1],
+            "cargo: --config 'a b' --features x",
+        )
+
+    def test_after_a_usage_or_manifest_error_it_names_the_version_needed(self):
+        for status, told in ((1, False), (2, True)):
+            said = io.StringIO()
+            old = self.program(f"old{status}", "robin", status)
+            with contextlib.redirect_stderr(said):
+                self.assertEqual(self.build(robin=old)[0], status)
+            self.assertEqual("--rev abc123" in said.getvalue(), told)
+
     def test_without_robin_it_says_how_to_get_the_version_needed(self):
         with self.assertRaises(SystemExit) as stopped:
             robin_build.program(self.root, {"PATH": "/nowhere", "HOME": "/nowhere"})

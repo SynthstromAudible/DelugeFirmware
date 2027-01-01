@@ -21,6 +21,9 @@ says how much runs at once, and the scripts keep their files in `.robin/compare`
 CI runs `check_firmware.py --parts flags` and `check_specs.py --no-run` for each pull request and each push to `next`. The
 rest runs by hand.
 
+The gates only run a simulator where `./dbt test` builds its own. So `check_app.py` puts Robin's there, and removes it
+at the end: `./dbt test --prebuilt` needs CMake's built again afterwards.
+
 `check_app.py --build` takes another build of the app:
 
 | Build | What the script does with it | CMake's build |
@@ -159,7 +162,12 @@ the same name. A folder that only one of the builds names must not hide a header
 | `-DCMAKE_INTDIR=*` | CMake | all | Nothing reads it |
 | `-fcolor-diagnostics` | CMake | all but `*.s`, `*.S` | Changes messages only |
 | `-g` | CMake | all | The later `-ggdb3` replaces it |
-| `-Werror=switch` | CMake | `tests/*`, `main of *`, `src/app/*`, `src/deluge/*`, `src/ui/scenes/*` | `project` passes its own warnings on to everything that links it |
+
+### For the specs
+
+| Flag | Who passes it | Where | Why |
+|---|---|---|---|
+| `-Werror=switch` | CMake | `tests/*`, `main of *`, `src/app/*`, `src/deluge/*`, `src/ui/scenes/*` | `deluge_project` passes its own warnings on to everything that links it |
 | `-Werror=write-strings` | CMake | `tests/*`, `main of *`, `src/app/*`, `src/deluge/*`, `src/ui/scenes/*` | As above |
 | `-Wno-psabi` | CMake | `tests/*`, `main of *`, `src/app/*`, `src/deluge/*`, `src/ui/scenes/*` | As above |
 | `-Wno-unused-parameter` | CMake | `tests/*`, `main of *`, `src/app/*`, `src/deluge/*`, `src/ui/scenes/*` | As above |
@@ -196,8 +204,8 @@ CMake gives these folders to every target. Robin's manifests list them for those
 | Flag | Who passes it | Where | Why |
 |---|---|---|---|
 | `-I include` | CMake | `generated/*`, `fetch/*`, `src/base/*`, `third_party/*`, `src/ui/l10n*`, `src/storage/files/*`, `src/synth/source.cppm`, `src/synth/engine.cppm`, `tests/support/*`, `robin/*` | It gives this to everything. Robin gives it with a library that holds headers there; the two synth contracts import only the standard library |
-| `-I src/base/*/include` | CMake | `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
-| `-I src/storage/*/include` | CMake | `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
+| `-I src/base/*/include` | CMake | `src/commands/*`, `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
+| `-I src/storage/*/include` | CMake | `src/commands/*`, `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
 | `-I src/platform/host/include` | CMake | all | There is no such folder |
 | `-I cmake/app` | CMake | all | It has no headers |
 
@@ -205,9 +213,9 @@ CMake gives these folders to every target. Robin's manifests list them for those
 
 | Flag | Who passes it | Where | Why |
 |---|---|---|---|
-| `-I src/platform/host/compat` | CMake | `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | It gives this to everything, for `<arm_neon.h>` by SIMDe |
-| `-I fetch/simde` | CMake | `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
-| `-I fetch/simde/simde` | CMake | `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
+| `-I src/platform/host/compat` | CMake | `src/commands/*`, `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | It gives this to everything, for `<arm_neon.h>` by SIMDe |
+| `-I fetch/simde` | CMake | `src/commands/*`, `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
+| `-I fetch/simde/simde` | CMake | `src/commands/*`, `src/dsp/*`, `src/ui/*`, `src/project/*`, `src/synth/*`, `src/base/*`, `src/music/*`, `src/effects/*`, `src/serialization/*`, `src/instruments/*`, `src/midi/*`, `src/note_devices/*`, `src/plugin/*`, `src/host/*`, `src/storage/*`, `src/deluge/gui/l10n/*`, `generated/*`, `fetch/*`, `third_party/*`, `tests/*`, `robin/*` | As above |
 
 ### For the plugins
 
