@@ -36,7 +36,6 @@
 #include "effects/stutter.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
-#include "instruments/classic/audio/matrix/descriptors.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "model/fx/chain_params.h"
@@ -69,6 +68,7 @@
 
 import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
 
 namespace {
 
@@ -379,8 +379,9 @@ void checkEffectFragments(Checker& check) {
 	    {fx::Stutter::kRate, params::GLOBAL_DELAY_RATE},       {fx::Reverb::kSend, params::GLOBAL_REVERB_AMOUNT},
 	};
 	for (const Curved& c : curved) {
-		const deluge::synth::matrix::ParamRules& rules = deluge::synth::matrix::kParamRules[c.patched];
-		if (c.fragment.neutral != deluge::synth::matrix::kParamNeutral[c.patched] || !c.fragment.curve.has_value()
+		const deluge::instruments::classic::audio::matrix::ParamRules& rules =
+		    deluge::instruments::classic::audio::matrix::rules_at(c.patched);
+		if (c.fragment.neutral != rules.neutral.raw() || !c.fragment.curve.has_value()
 		    || *c.fragment.curve != rules.curve) {
 			std::fprintf(check.io.err, "effect param %.*s: neutral %d or curve differs from the instrument's\n",
 			             static_cast<int>(c.fragment.name.size()), c.fragment.name.data(), c.fragment.neutral);

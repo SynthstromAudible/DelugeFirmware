@@ -1,4 +1,3 @@
-#include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.voicing;
 #include "util/misc.h"
 
@@ -9,6 +8,7 @@ import deluge.instruments.classic.audio.voicing;
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 using deluge::instruments::classic::audio::voicing::param_view;
 using deluge::instruments::classic::patch::PatchSource;
@@ -23,8 +23,10 @@ struct FakeView {
 	}
 	[[nodiscard]] bool modulated(int32_t param) const { return param == 3; }
 	[[nodiscard]] bool wired(PatchSource source) const { return source == PatchSource::LfoGlobal1; }
-	[[nodiscard]] uint32_t sources_wired(Globality scope) const {
-		return scope == GlobalityGlobal ? 1u << util::to_underlying(PatchSource::LfoGlobal1) : 0u;
+	[[nodiscard]] uint32_t sources_wired(deluge::instruments::classic::audio::matrix::Scope scope) const {
+		return scope == deluge::instruments::classic::audio::matrix::Scope::Sound
+		           ? 1u << util::to_underlying(PatchSource::LfoGlobal1)
+				   : 0u;
 	}
 	[[nodiscard]] bool can_sound(int32_t param) const { return param == 3; }
 	[[nodiscard]] std::array<uint8_t, 2> bend_ranges() const { return {2, 48}; }

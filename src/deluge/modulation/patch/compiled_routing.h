@@ -17,14 +17,13 @@
 
 #pragma once
 
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 import std.compat;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::modulation {
 
 /// @brief One compile of a sound's cables, immutable once built: the matrix program, the destinations of each
-///        globality, the routed cables, the sources patched and the usable count. One block in fast memory.
+///        scope, the routed cables, the sources patched and the usable count. One block in fast memory.
 ///
 /// Shared by the cable set that compiled it, the sets copied from it and the snapshots published from them. Holders
 /// come and go on both tiers: the render copies a set when it makes an arrangement take's clip (and destroys the copy
@@ -35,27 +34,32 @@ class CompiledRouting {
 public:
 	/// @brief [interaction] A routing compiled from @p build, for @p numCables cables, held once by the caller.
 	/// @return It, or nullptr when out of memory.
-	static const CompiledRouting* make(const synth::RoutingBuild& build, uint8_t numCables);
+	static const CompiledRouting* make(const instruments::classic::audio::matrix::RoutingBuild& build,
+	                                   uint8_t numCables);
 
 	/// @brief The matrix program compiled with the routing.
-	[[nodiscard]] const synth::matrix::MatrixProgram* program() const { return program_; }
-	/// @brief The destinations of @p globality, sorted by target word and ended by one with no sources.
-	/// @return Them, or nullptr when that globality has none.
-	[[nodiscard]] const synth::RoutedDestination* destinations(int32_t globality) const {
-		return destinations_[globality];
+	[[nodiscard]] const instruments::classic::audio::matrix::Program* program() const { return program_; }
+	/// @brief The destinations of @p scope, sorted by target word and ended by one with no sources.
+	/// @return Them, or nullptr when that scope has none.
+	[[nodiscard]] const instruments::classic::audio::matrix::RoutedDestination*
+	destinations(instruments::classic::audio::matrix::Scope scope) const {
+		return destinations_[std::to_underlying(scope)];
 	}
 	/// @brief One per cable, as the compile routed it.
 	/// @return Them, or nullptr when there are no cables.
-	[[nodiscard]] const synth::RoutedCable* cables() const { return cables_; }
-	/// @brief The sources any cable of @p globality reads, one bit per source.
-	[[nodiscard]] uint32_t sources_patched(int32_t globality) const { return sources_patched_[globality]; }
+	[[nodiscard]] const instruments::classic::audio::matrix::RoutedCable* cables() const { return cables_; }
+	/// @brief The sources any cable of @p scope reads, one bit per source.
+	[[nodiscard]] uint32_t sources_patched(instruments::classic::audio::matrix::Scope scope) const {
+		return sources_patched_[std::to_underlying(scope)];
+	}
 	/// @brief How many cables the compile found usable: they come first in the set's order.
 	[[nodiscard]] uint8_t num_usable() const { return num_usable_; }
 	/// @brief Whether @p build, for @p numCables cables, routes exactly as this does: the same destinations, routed
 	///        cables, sources and usable count, which the program is compiled from.
-	[[nodiscard]] bool routes_as(const synth::RoutingBuild& build, uint8_t numCables) const;
+	[[nodiscard]] bool routes_as(const instruments::classic::audio::matrix::RoutingBuild& build,
+	                             uint8_t numCables) const;
 	/// @brief The routing as the matrix compiler reads it.
-	[[nodiscard]] synth::PatchRouting routing() const {
+	[[nodiscard]] instruments::classic::audio::matrix::PatchRouting routing() const {
 		return {{destinations_[0], destinations_[1]}, {sources_patched_[0], sources_patched_[1]}, cables_};
 	}
 
@@ -74,9 +78,9 @@ private:
 	~CompiledRouting() = default;
 
 	mutable std::atomic<uint32_t> holders_{1};
-	const synth::matrix::MatrixProgram* program_{};
-	std::array<const synth::RoutedDestination*, 2> destinations_{};
-	const synth::RoutedCable* cables_{};
+	const instruments::classic::audio::matrix::Program* program_{};
+	std::array<const instruments::classic::audio::matrix::RoutedDestination*, 2> destinations_{};
+	const instruments::classic::audio::matrix::RoutedCable* cables_{};
 	std::array<uint32_t, 2> sources_patched_{};
 	uint8_t num_usable_{};
 	uint8_t num_cables_{};

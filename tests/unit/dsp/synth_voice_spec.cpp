@@ -8,9 +8,6 @@
 // synth::Voice played on the host, with nothing of the app: notes through the kernel's lifecycle, rendered from a
 // RenderConfig, with fake ports behind its sources.
 
-#include "instruments/classic/audio/matrix/compiler.h"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
 
@@ -32,6 +29,7 @@ import deluge.dsp.core;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 import deluge.instruments.classic.audio.modulation;
 import deluge.dsp.fixed.filter;
 
@@ -43,6 +41,8 @@ using namespace deluge::instruments::classic::patch;
 
 using namespace deluge::instruments::classic::state;
 using namespace deluge::synth::test;
+namespace params = deluge::modulation::params;
+namespace matrix = deluge::instruments::classic::audio::matrix;
 using deluge::instruments::classic::audio::modulation::EnvelopeStage;
 using deluge::instruments::classic::audio::modulation::kSoftCullRate;
 
@@ -160,11 +160,10 @@ describe synth_voice_spec_body("synth::Voice", ${
 		const std::array records{CableRecord{.source = PatchSource::Envelope1,
 		                                     .target = CableTarget::param(params::LOCAL_OSC_A_PITCH_ADJUST),
 		                                     .polarity = CablePolarity::Bipolar}};
-		RoutingBuild build;
-		compile_routing(records, std::bitset<kMaxCables>{1}, build);
-		std::vector<std::byte> storage(matrix::program_size(build) + alignof(matrix::MatrixProgram));
+		const matrix::RoutingBuild build = matrix::compile_routing(records, std::bitset<kMaxCables>{1});
+		std::vector<std::byte> storage(matrix::program_size(build) + alignof(matrix::Program));
 		std::byte* at = storage.data();
-		while (reinterpret_cast<std::uintptr_t>(at) % alignof(matrix::MatrixProgram) != 0) {
+		while (reinterpret_cast<std::uintptr_t>(at) % alignof(matrix::Program) != 0) {
 			++at;
 		}
 		setup.initial_patching.program = matrix::compile_program(build, {at, matrix::program_size(build)});

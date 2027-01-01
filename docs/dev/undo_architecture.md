@@ -247,8 +247,9 @@ skips a store the change did not write.
     `NoteRowAddress`) notes a row at its first write, so every gesture's Edit is versioned and its step holds the
     rows it wrote as pairs. A version is a share of the row's notes (the spine copied, the chunks shared), so a pair
     costs the chunks the edit changed. The row's note defaults (`NoteDefaults`) are in its record and go back with
-    its notes; the scale change keeps beside its pairs only what no record holds (the key, the clips' scrolls, a
-    merged-away row's expression set).
+    its notes. A scale change holds nothing beside its pairs (P5-5 L3-c): the song's key is a record (`ScaleRecord`,
+    restored before the clips' modes and their rows), a row it may merge away has its lanes noted first, so its pair
+    and theirs make its expression set again, and each clip's scroll before it is the step's view.
     - **Per-note restore.** A row changed since the step goes back note by note (`restore3` over its notes): what the
       step changed returns, a note changed since in the same place is a clash, and a clash refuses the whole step
       before anything moves (`Action::revert_refusal`). The result is built from a share of the live row and swapped

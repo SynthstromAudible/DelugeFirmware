@@ -879,8 +879,8 @@ arrangement records whether or not the CC follows anything; its position arithme
 
 ## Instrument-private rules
 
-The instrument's patching (`synth::matrix::kParamRules`, `src/instruments/classic/audio/matrix/descriptors.h`) keeps each patched param's
-chain, curve, `patching_bipolar` rule, neutral and range. They are not published: a host never sees how cables
+The instrument's patching (the rules of `deluge.instruments.classic.audio.matrix`, `src/instruments/classic/audio/matrix/rules.cppm`)
+keeps each patched param's chain, curve, cable sum, neutral, reach and final-word format, set by typed id. They are not published: a host never sees how cables
 combine.
 
 A CV track's outputs follow its channel by one rule (`project::cv_play_modes`, `src/project/cv_mode.h`): on one,

@@ -38,8 +38,7 @@ using Inverse = std::unique_ptr<ReversibleEdit, InverseDelete>;
 
 /// @brief What makes successive edits fold into one undo step, the step keeping the oldest state.
 enum class MergeKey : uint8_t {
-	SWING,          ///< The swing amount: a knob turned on and on is one step.
-	MIDI_TRANSPOSE, ///< A run of MIDI transposes: one step, its inverse growing to cover the run (ChangeScale).
+	SWING,        ///< The swing amount: a knob turned on and on is one step.
 	RowRun,       ///< A run of turns on one row (a nudge, a quantize, a repeat): one step, its pairs the run's (scoped
 	              ///< by the row).
 	ROW_SHIFT,    ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
@@ -108,9 +107,6 @@ public:
 
 	/// @return The bytes this Edit holds, itself included, for the undo budget.
 	[[nodiscard]] virtual std::size_t memory_bytes() const noexcept = 0;
-	/// @brief Puts back, ahead of an undo's records, what of the state this inverse restores the views draw on the way
-	///        to the step (Consequence::revert_early). Nothing by default.
-	virtual void revert_early(::Song& /*song*/) const {}
 
 	/// @return The key shared by edits that merge into one undo step, or nullopt for an edit that never merges.
 	[[nodiscard]] virtual std::optional<MergeKey> merge_key() const noexcept { return std::nullopt; }

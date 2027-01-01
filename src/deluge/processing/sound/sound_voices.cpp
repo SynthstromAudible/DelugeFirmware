@@ -20,8 +20,6 @@
 /// (voice_setup.h) and hands it over, and the host the sound's voice pool draws on.
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 import deluge.instruments.classic.audio.sources;
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
@@ -46,6 +44,7 @@ import deluge.instruments.classic.audio.sources;
 import std.compat;
 import deluge.dsp.fixed.sample_read;
 import deluge.synth.voice;
+import deluge.instruments.classic.audio.matrix;
 
 using namespace deluge::log::literals;
 using deluge::audio::audio_log;
@@ -102,7 +101,8 @@ void Sound::voiceExpressionImmediate(SoundVoice& voice, int32_t voiceLevelValue,
 	                                        voiceLevelValue, s);
 }
 
-void Sound::dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
+void Sound::dumpVoiceSources(const SoundVoice& voice,
+                             const deluge::instruments::classic::audio::matrix::Block& controlBlock,
                              const deluge::instruments::classic::audio::voicing::SoundConfig& config,
                              const deluge::instruments::classic::audio::backend::BlockValues& cfg) const {
 #if defined(DELUGE_PARAM_DUMP)
@@ -297,7 +297,8 @@ uint32_t SoundVoiceHost::cycles() {
 
 void SoundVoiceHost::note_started(SoundVoice& voice) const {
 	deluge::param_dump::note_on(sound, &voice);
-	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
+	deluge::param_dump::plane(std::to_underlying(deluge::instruments::classic::audio::matrix::Scope::Voice), sound,
+	                          &voice, voice.kernel.param_final_values());
 }
 
 SoundVoiceHost::Noise& SoundVoiceHost::noise() {
@@ -331,10 +332,12 @@ uint32_t SoundVoiceHost::sources_changed() const {
 	return sound->sourcesChanged.load(std::memory_order_acquire);
 }
 
-void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
+void SoundVoiceHost::voice_rendered(SoundVoice& voice,
+                                    const deluge::instruments::classic::audio::matrix::Block& controlBlock,
                                     const deluge::instruments::classic::audio::voicing::SoundConfig& config,
                                     const deluge::instruments::classic::audio::backend::BlockValues& values) const {
-	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
+	deluge::param_dump::plane(std::to_underlying(deluge::instruments::classic::audio::matrix::Scope::Voice), sound,
+	                          &voice, voice.kernel.param_final_values());
 	sound->dumpVoiceSources(voice, controlBlock, config, values);
 }
 
