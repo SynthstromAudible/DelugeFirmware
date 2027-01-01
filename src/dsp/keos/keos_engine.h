@@ -56,7 +56,7 @@ struct KeosParams {
 	// 0 skips the module entirely (mono, zero cost); the Deluge's voice only renders stereo when this is up,
 	// so a width-0 patch is bit-identical to the old mono render.
 	uint8_t width; // 0..127: the side pair's level, up to 1x o1's level per channel (0 = mono)
-	// The supersaw: six detuned copies of osc 1's shape (the JP-8000's spacing) ride over the core before the
+	// The supersaw: six detuned copies of osc 1's shape (a classic supersaw's spacing) ride over the core before the
 	// character stage and the sub, so they blend with both oscillators through the same fold/drive/filter/amp
 	// chain. The center of the supersaw IS osc 1 — the Shape/Octave/Fold/Drive knobs apply to it, and the six
 	// sides read the same shape, so they morph together. The side reads are nearest-entry (wtReadWSide), the
@@ -81,7 +81,7 @@ struct KeosVoice {
 	// The stereo width's side pair: two clean copies of o1's phase, in turns. Only advanced while a stereo
 	// render runs with width > 0; noteOn resets them in step with o1.
 	float phWL, phWR;
-	// The supersaw's six side saws: free-running phases, randomized per note (the JP-8000's behaviour — no two
+	// The supersaw's six side saws: free-running phases, randomized per note (classic supersaw behaviour — no two
 	// notes alike, no flam). Only advanced while supersaw > 0; noteOn reseeds them from the xorshift.
 	float phSS[6];
 };

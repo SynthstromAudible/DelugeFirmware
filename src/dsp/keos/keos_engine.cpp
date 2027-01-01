@@ -552,7 +552,7 @@ void noteOn(KeosVoice* v, const KeosParams& p, int note, int vel) {
 	v->ex1 = v->ex2 = v->exup = 0.0f;
 	// the stereo width's side pair starts in step with o1 too (deterministic per note)
 	v->phWL = v->phWR = ph1;
-	// the supersaw's six side saws: free-running phases randomized per note from the xorshift (the JP-8000's
+	// the supersaw's six side saws: free-running phases randomized per note from the xorshift (classic supersaw
 	// behaviour — no two notes alike, no flam). Seeded from the same lfsr the noise uses, so a note's supersaw
 	// is deterministic for that note but different between notes.
 	for (int k = 0; k < 6; k++) {
@@ -724,11 +724,11 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	// multiply hoists out of the loop (bit-identical); ATT/DEC/REL keep the per-sample multiply in the loop
 	const float sgStatic = sideGain * ampStatic;
 
-	// the supersaw: six detuned copies of o1's shape (the JP-8000's spacing) riding over the core before the
+	// the supersaw: six detuned copies of o1's shape (a classic supersaw's spacing) riding over the core before the
 	// character stage and the sub, so they blend with both oscillators through the same chain. The center IS o1
 	// (the Shape/Octave/Fold/Drive knobs apply to it); the six sides read the same shape (ws1) with the cheap
 	// nearest-rung read. SUPERSAW 0 skips the module entirely: zero cost, bit-identical.
-	// The detune is the JP-8000's spacing in cents — about +-7 cents on the outer pair at SPREAD 0, widening to
+	// The detune is the classic supersaw spacing in cents — about +-7 cents on the outer pair at SPREAD 0, widening to
 	// about +-21 at 127. SPREAD scales the detune ONLY: the six sides ride at a fixed level, so SPREAD can never
 	// mute them (the mix below is mono — o1 is pre-stereo-split — so a "pan" here would just be phase inversion).
 	// The sides' level is NOT scaled by lvl1: each rides at up to 0.5x the core, so the six together (3x) always
@@ -740,9 +740,9 @@ static void renderImpl(KeosVoice* __restrict v, const KeosParams& p, int numSamp
 	float incSS[6];
 	float ssGain = 0.0f;
 	if (ssOn) {
-		// the detune scale: 1x at SPREAD 0 (the tight JP spacing), up to 3x at 127 — a wide, glassy supersaw
+		// the detune scale: 1x at SPREAD 0 (the tight classic spacing), up to 3x at 127 — a wide, glassy supersaw
 		const float detScale = 1.0f + (float)p.spread * (2.0f / 127.0f);
-		// the JP-8000's spacing as frequency ratios: the three pairs at +-7 / +-4 / +-1.5 cents
+		// the classic supersaw spacing as frequency ratios: the three pairs at +-7 / +-4 / +-1.5 cents
 		// (2^(cents/1200) - 1), inner to outer
 		static constexpr float kSSOffset[6] = {-0.004060f, -0.002313f, -0.000868f, 0.000868f, 0.002313f, 0.004060f};
 		for (int k = 0; k < 6; k++) {
