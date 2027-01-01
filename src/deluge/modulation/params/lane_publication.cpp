@@ -393,6 +393,8 @@ bool LanePublication::waitingNames(const ParamCollection& collection) noexcept {
 void LanePublication::newer(ParamCollection& collection, const LaneSnapshot* snapshot) noexcept {
 	collection.newest_ = snapshot;
 	collection.newestPublications_++;
+	// Either snapshot changing is a publication: a player refreshed on either tier sees the one that tier reads
+	collection.publications_.fetch_add(1, std::memory_order_release);
 	collection.repeatBuilt_ = false; // a next repeat holds the collection's own lanes too
 }
 

@@ -255,8 +255,9 @@ public:
 	///        lanes is built again once it changes, not once the render takes the change.
 	[[nodiscard]] uint32_t newestPublications() const { return newestPublications_; }
 
-	/// @brief [render] or [interaction] How many snapshots this collection has published: a change says its published
-	///        lanes changed.
+	/// @brief [render] or [interaction] Counted at each change of either snapshot: a build of the newest, a take or a
+	///        swap of the played. A change says the lanes a tier reads may have changed; the render reading it after a
+	///        build only refreshes its player from the same played lanes.
 	[[nodiscard]] uint32_t publications() const { return publications_.load(std::memory_order_acquire); }
 	/// @brief Changes anywhere to what any set plays (a publish, a staged swap, a working copy made or dropped): one
 	///        number the render reads once a block before looking at each set.
