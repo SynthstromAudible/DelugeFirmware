@@ -226,6 +226,25 @@ inline constexpr std::array<ParamRules, kNumPatched> kRules = [] {
 	return table;
 }();
 
+/// A non-release param's final value: its curve on its neutral. A function, not a lambda, so a module importer
+/// inlines it.
+[[nodiscard, gnu::always_inline]] constexpr dsp::Q<31> curve_value(const ParamRules& rules, dsp::Q<29> combination) {
+	switch (rules.curve) {
+	case dsp::fixed::ParamCurve::SQUARE:
+		return dsp::fixed::curve_square(rules.neutral, combination);
+	case dsp::fixed::ParamCurve::LINEAR:
+		return dsp::fixed::curve_linear(rules.neutral, combination);
+	case dsp::fixed::ParamCurve::BIPOLAR:
+		return dsp::fixed::curve_bipolar(rules.neutral, combination);
+	case dsp::fixed::ParamCurve::EXPONENTIAL_INVERTED:
+		// An attack is the exponential of the negated combination; saturating, so the most negative patching is the
+		// fastest attack
+		return dsp::fixed::curve_exponential(rules.neutral, neg_sat(combination));
+	default:
+		return dsp::fixed::curve_exponential(rules.neutral, combination);
+	}
+}
+
 } // namespace deluge::instruments::classic::audio::matrix::detail
 
 export namespace deluge::instruments::classic::audio::matrix {
@@ -295,24 +314,8 @@ export namespace deluge::instruments::classic::audio::matrix {
 		// The neutral times the release rate: the high word, in the neutral's units. Raw: the stage rate's word
 		return mul(rules.neutral, dsp::fixed::release_rate(combination)).raw();
 	}
-	const dsp::Q<31> value = [&] {
-		switch (rules.curve) {
-		case dsp::fixed::ParamCurve::SQUARE:
-			return dsp::fixed::curve_square(rules.neutral, combination);
-		case dsp::fixed::ParamCurve::LINEAR:
-			return dsp::fixed::curve_linear(rules.neutral, combination);
-		case dsp::fixed::ParamCurve::BIPOLAR:
-			return dsp::fixed::curve_bipolar(rules.neutral, combination);
-		case dsp::fixed::ParamCurve::EXPONENTIAL_INVERTED:
-			// An attack is the exponential of the negated combination; saturating, so the most negative patching is
-			// the fastest attack
-			return dsp::fixed::curve_exponential(rules.neutral, neg_sat(combination));
-		default:
-			return dsp::fixed::curve_exponential(rules.neutral, combination);
-		}
-	}();
 	// Raw: the final values are words, each in its param's format (the plane reads them typed)
-	return value.raw();
+	return detail::curve_value(rules, combination).raw();
 }
 
 /// @brief The patched param @p id's final word from its chain's combination: its curve on its neutral.
