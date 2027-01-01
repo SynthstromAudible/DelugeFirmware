@@ -34,6 +34,7 @@ enum class StructuralContainer : uint8_t {
 	LANE_NODES,         ///< an automation lane's node vector, or the version it holds swapped
 	ROW_RECORD,         ///< a note row's record or its notes, which the render reads only as published
 	SETTINGS_RECORD,    ///< the song's settings record's version swapped, which the render reads only as published
+	CLIP_RECORD,        ///< a clip's fields or an audio clip's record, which the render reads only as the clip's view
 	ROW_LIST,           ///< a melodic clip's row list, which the render plays only as its clip published it
 	COUNT_,
 };
@@ -65,13 +66,14 @@ uint32_t renderStructuralEdits(StructuralContainer kind);
 /// @return The number of noteStructuralEdit() calls for @p kind made inside an AudioExcludedSection.
 uint32_t heldStructuralEdits(StructuralContainer kind);
 
-/// @brief Whether an edit of @p kind must hold the render off. The render reads lanes, param stores and note rows'
-/// records only through what is published to it, so their edits are noted and never unguarded; it walks the rest in
-/// the model.
+/// @brief Whether an edit of @p kind must hold the render off. The render reads lanes, param stores, note rows' and
+/// clips' records only through what is published to it, so their edits are noted and never unguarded; it walks the rest
+/// in the model.
 constexpr bool holdsRender(StructuralContainer kind) {
 	return kind != StructuralContainer::LANE_NODES && kind != StructuralContainer::PARAM_STORE
 	       && kind != StructuralContainer::NODE_KERNEL && kind != StructuralContainer::ROW_RECORD
-	       && kind != StructuralContainer::SETTINGS_RECORD && kind != StructuralContainer::ROW_LIST;
+	       && kind != StructuralContainer::SETTINGS_RECORD && kind != StructuralContainer::CLIP_RECORD
+	       && kind != StructuralContainer::ROW_LIST;
 }
 
 /// @brief [task] [audio] Record an insert or erase at an index on an automation node vector (its LANE_NODES edit is

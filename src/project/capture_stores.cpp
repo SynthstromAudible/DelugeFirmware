@@ -135,8 +135,8 @@ void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>&
 	}
 	DocClipFields back = *version;
 	{
-		// One swap the render sees whole: every field changes together
-		const EditGuard guard{ModelEdit::Nodes};
+		// The render reads the fields only as the clip's view: the swap leaves it running
+		const EditGuard guard{ModelEdit::ClipRecord};
 		std::swap(clip->fields, back);
 	}
 	// back, the fields as they were, is let go of outside the guard

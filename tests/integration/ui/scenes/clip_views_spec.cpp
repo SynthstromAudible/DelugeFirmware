@@ -31,6 +31,8 @@
 #include "model/note/row_publication.h"
 #include "model/song/song.h"
 #include "plugin/types/voice_priority.h"
+#include "project/capture_stores.h"
+#include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/launch_style.h"
 #include "project/topology/ids.h"
@@ -263,6 +265,32 @@ describe clip_views("model::ClipView: a clip's view, as the render reads it", $ 
 		}
 		expect(std::tuple{render_read(overdub) == render_read(source), deluge::render_clip_field_read_faults() - before})
 		    .to_equal(std::tuple{true, 0u});
+	});
+
+	it("restores a clip's fields and an audio clip's record holding the render for no edit", _ {
+		ViewsSong s;
+		deluge::project::Song& model = s.f.song->project;
+		const Clip& clip = *s.f.song->live.clips.session_clips[0];
+		const auto fields = model.clip_fields_version(deluge::project::ClipId{clip.id()});
+		const auto record = model.audio_clip_structure.version(s.audio->id());
+		const uint32_t before = deluge_model_edits_held();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // a spec's own writes
+			deluge::project::ClipFieldRecords::restore(model, clip.id(), fields, {});
+			deluge::project::AudioClipRecords::restore(model, s.audio->id(), record, {});
+		}
+		expect(deluge_model_edits_held() - before).to_equal(0u);
+	});
+
+	it("writes an audio clip's record another version holds, holding the render for no edit", _ {
+		ViewsSong s;
+		const auto held = s.f.song->project.audio_clip_structure.version(s.audio->id()); // the write copies it
+		const uint32_t before = deluge_model_edits_held();
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded}; // a spec's own writes
+			s.audio->setAttack(s.audio->attack() + 1);
+		}
+		expect(deluge_model_edits_held() - before).to_equal(0u);
 	});
 
 	it("leaves no clip's view stale once the song's changes are taken", _ {

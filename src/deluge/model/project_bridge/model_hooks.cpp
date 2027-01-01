@@ -79,6 +79,8 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 		return StructuralContainer::ROW_LIST;
 	case ModelEdit::Settings:
 		return StructuralContainer::SETTINGS_RECORD;
+	case ModelEdit::ClipRecord:
+		return StructuralContainer::CLIP_RECORD;
 	case ModelEdit::Nodes:
 	case ModelEdit::Records:
 	case ModelEdit::RowList:
@@ -99,7 +101,7 @@ static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::Mod
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
               && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings)
-              && !holdsRender(project::ModelEdit::RowListUnwalked));
+              && !holdsRender(project::ModelEdit::ClipRecord) && !holdsRender(project::ModelEdit::RowListUnwalked));
 
 } // namespace deluge::bridge
 
@@ -221,6 +223,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::RowList:
 	case ModelEdit::RowListUnwalked:
 	case ModelEdit::Settings:
+	case ModelEdit::ClipRecord:
 		break;
 	}
 	deluge::noteStructuralEdit(deluge::bridge::containerOf(edit));

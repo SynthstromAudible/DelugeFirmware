@@ -18,6 +18,7 @@
 #pragma once
 
 #include "project/doc_audio_clip.h"
+#include "project/edit_guard.h"
 #include "project/record_store.h"
 #include "project/shared.h"
 import std.compat;
@@ -31,9 +32,12 @@ namespace deluge::project {
 /// and the engine's note rows point into it; DocAudioClip is AudioClip-only and plain values). Keyed by the serial id,
 /// not a `Clip*` or array index, so it is unaffected by clip reorders.
 struct AudioClipStructure {
-	RecordStore<uint32_t, DocAudioClip> by_id;
+	/// The render reads the records only as each clip's view (model/clip/clip_view.h): the map's edits and the
+	/// records' swaps leave it running.
+	using Store = RecordStore<uint32_t, DocAudioClip, ModelEdit::ClipRecord, ModelEdit::ClipRecord>;
+	Store by_id;
 	/// @brief What notes a write of the store's records (RecordStore::Noted).
-	using Noted = RecordStore<uint32_t, DocAudioClip>::Noted;
+	using Noted = Store::Noted;
 
 	/// @return The clip's record, to read, or nullptr when it has none. Valid until the record's next write.
 	[[nodiscard]] const DocAudioClip* find(uint32_t id) const { return by_id.find(id); }
