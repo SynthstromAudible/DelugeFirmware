@@ -19,6 +19,7 @@
 #include "base/function_ref.h"
 #include "definitions.h"
 #include "modulation/params/cable_structure.h"
+#include "modulation/params/lane_batch.h"
 #include "modulation/params/lane_snapshot.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
@@ -35,7 +36,8 @@ class DocAutoParam;
 }
 
 /// Lanes as the render plays them. Outside record mode the render reads each collection's lanes from an immutable
-/// snapshot the interaction tier publishes after every edit; it reads no model lane and writes none.
+/// snapshot the interaction tier builds at each job's end and hands over in the song's batch (LaneBatch): a block plays
+/// a job's lanes with its rows, or neither. It reads no model lane and writes none.
 namespace deluge::modulation {
 
 struct LaneSnapshot;
@@ -64,10 +66,13 @@ extern uint32_t renderMadeCollections;
 #endif
 
 #ifdef DELUGE_HOST
-/// @return Host builds: how many times lane publication held the render off (a publish, a staged repeat settled):
-///         must stay 0 once lanes ride the song batch. A collection's going unbinds its player under the bind's own
-///         hold, which is not counted here.
+/// @return Host builds: how many times lane publication held the render off (a publish of a collection outside the
+///         batch): must stay 0 for every collection the render reaches. A collection's going unbinds its player, and
+///         withdraws its waiting lanes, under the bind's own hold, which is not counted here.
 [[nodiscard]] uint32_t laneRenderHolds() noexcept;
+/// @return Host builds: how many lane or next-repeat entries a collection's going dropped, held for the next batch or
+///         waiting in a handed-over one.
+[[nodiscard]] uint32_t laneEntriesDropped() noexcept;
 #endif
 
 /// @brief [render] or [interaction] Count a read the render made with no published snapshot, if on the render.
@@ -162,7 +167,7 @@ void publishDirtyLanes(bool settle = false);
 /// @return False when out of memory, or when a publish may not happen now.
 bool publishParamManager(ParamManagerForTimeline& manager);
 
-/// @brief [interaction] The collections of @p song holding a staged or superseded snapshot.
+/// @brief [interaction] The collections of @p song holding a next repeat, or a snapshot a swap handed back.
 int32_t stagedSnapshotsLeft(Song& song);
 
 /// @brief [interaction] Publish every collection of @p song before it is handed to the render: a song not yet current
@@ -174,16 +179,18 @@ bool publishSongLanes(Song& song);
 ///        publish now).
 bool publishSongLanes(Song& song, uint32_t& collections);
 
-/// @brief [interaction] Publishes the open operation's lanes and topology now, where its model is whole again before
-///        the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the song. The
-///        outermost operation still publishes whatever changes after.
+/// @brief [interaction] Builds the open operation's lanes and refreshes its topology now, where its model is whole
+///        again before the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the
+///        song. The engine sets follow its structural edits here. Its lanes are held for the job's batch, which hands
+///        them over with its rows; the outermost operation still builds whatever changes after.
 void publishOperationNow();
 
-/// @brief [interaction] Whether a LaneOperation is open: its end publishes the lanes and the topology.
+/// @brief [interaction] Whether a LaneOperation is open: its end builds the lanes and refreshes the topology.
 [[nodiscard]] bool laneOperationOpen() noexcept;
 
 /// @brief [interaction] A whole operation on the model -- an Edit applied, an undo or redo -- whose lanes the outermost
-///        one publishes when it ends: between its steps a collection's storage may be mid-change.
+///        one builds when it ends, held for the job's batch: between its steps a collection's storage may be
+///        mid-change.
 class LaneOperation {
 public:
 	LaneOperation();
@@ -213,32 +220,60 @@ public:
 	/// @brief [interaction] As stagedSnapshotsLeft().
 	static int32_t stagedLeft(Song& song);
 
-	/// @brief [interaction] Drop @p collection's staged snapshot, unpublished, and retire the one the render replaced
-	///        at its last swap, so that the published snapshot is the only one left sharing its lanes.
-	/// @return False when there was no room to retire the replaced one: it stays, and so does the staged one.
-	static bool settleStaged(ParamCollection& collection);
-	/// @brief [interaction] Whether @p collection holds a staged snapshot built while its source collection's
-	///        publications() were @p sourcePublications.
+	/// @brief [interaction] Drop @p collection's next repeat: the next batch's take clears the one the render holds.
+	///        What the render's last swap handed back is reclaimed first.
+	/// @return False when out of memory to note it: the next restage drops it again.
+	static bool dropRepeat(ParamCollection& collection);
+	/// @brief [interaction] Whether @p collection's next repeat was built since its own lanes last changed, while its
+	///        source collection's newestPublications() were @p sourcePublications.
 	static bool stagedAgainst(const ParamCollection& collection, uint32_t sourcePublications);
-	/// @brief [interaction] Stage @p collection's next repeat: a snapshot of @p lanes, sharing the published snapshot's
-	///        unchanged lanes, for the render to swap in at the take's loop end. What was staged before is dropped and
-	///        what the render replaced at its last swap retired first.
-	/// @param sourcePublications The source collection's publications() when the lanes were built from it.
-	/// @return False when out of memory: nothing is staged.
-	static bool stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications);
-	/// @brief [render] Whether @p collection holds a staged snapshot it can swap in.
-	static bool canSwap(const ParamCollection& collection);
-	/// @brief [render] Publish @p collection's staged snapshot; the one it replaces waits for the interaction tier to
-	///        retire it.
+	/// @brief [interaction] Build @p collection's next repeat: a snapshot of @p lanes, sharing its newest snapshot's
+	///        unchanged lanes, which the next batch hands over for the render to swap in at the take's loop end. What
+	///        the render's last swap handed back is reclaimed first.
+	/// @param sourcePublications The source collection's newestPublications() when the lanes were built from it.
+	/// @param builtFor The take's TakeRepeats::appended: the repeat it is built for.
+	/// @return False when out of memory: nothing is built.
+	static bool stage(ParamCollection& collection, LaneSource lanes, uint32_t sourcePublications, uint32_t builtFor);
+	/// @brief [render] Whether @p collection holds a next repeat built for repeat @p appended that it can swap in.
+	static bool canSwap(const ParamCollection& collection, uint32_t appended);
+	/// @brief [render] Play @p collection's next repeat; the snapshot it replaces is handed back for the interaction
+	///        tier to reclaim.
 	static void swap(ParamCollection& collection);
+
+	/// @return [interaction] Whether lanes or next repeats are held for the next batch.
+	[[nodiscard]] static bool holding() noexcept;
+	/// @brief [interaction] What is held for the next batch, sealed for its take, the hold left empty.
+	/// @throws std::bad_alloc; what is held stays.
+	[[nodiscard]] static LaneBatch handOver();
+	/// @brief [interaction] @p lanes were handed over in a batch the render may not have taken yet: a collection that
+	///        goes withdraws its entries from them.
+	static void handedOver(LaneBatch& lanes) noexcept;
+	/// @brief [interaction] @p lanes, of a batch withdrawn untaken or never handed over, held again for the next batch:
+	///        a collection held since keeps its newer snapshot and next repeat.
+	static void giveBack(LaneBatch&& lanes) noexcept;
+	/// @brief [interaction] @p lanes are going: they name no waiting batch any more.
+	static void forget(const LaneBatch& lanes) noexcept;
 
 private:
 	/// @brief Republish every collection marked changed, as publishDirty().
 	static void walkDirty(bool settle);
-	/// @brief Publish @p collection if its lanes differ from its snapshot.
-	/// @param manager The manager that schedules @p collection: its next event is brought forward to the next block.
-	/// @return False when out of memory: the previous snapshot stays.
+	/// @brief Build @p collection's snapshot, if its lanes differ from its newest, and hold it for the next batch.
+	/// @param manager The manager that schedules @p collection: the take brings its next event forward.
+	/// @return False when out of memory: the newest snapshot stays.
 	static bool publish(ParamCollection& collection, ParamManagerForTimeline& manager);
+	/// @brief As publish(), installed now under a hold: a collection outside the batch.
+	static bool publishNow(ParamCollection& collection, ParamManagerForTimeline& manager);
+	/// @brief Reclaim the snapshot the render's last swap handed back for @p collection.
+	/// @return False when out of room to retire it: it stays.
+	static bool reclaim(ParamCollection& collection);
+	/// @brief @p collection's newest snapshot is now @p snapshot.
+	static void newer(ParamCollection& collection, const LaneSnapshot* snapshot) noexcept;
+	/// @brief Drop what is held or waits for @p collection, which is going or installs directly; the caller holds the
+	///        render off where a waiting batch names it.
+	/// @return How many entries it dropped.
+	static uint32_t withdraw(ParamCollection& collection) noexcept;
+	/// @return Whether a waiting batch names @p collection.
+	[[nodiscard]] static bool waitingNames(const ParamCollection& collection) noexcept;
 	/// @brief Whether @p collection's snapshot holds exactly its lanes: false, too, when out of memory to read them.
 	static bool matches(ParamCollection& collection);
 	/// @brief Whether @p collection's published snapshot holds what @p rows (gatherRows) read of it.

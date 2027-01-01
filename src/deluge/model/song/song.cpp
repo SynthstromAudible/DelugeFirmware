@@ -6076,13 +6076,13 @@ bool wants_overdub_spare(Clip& clip) {
 	       && clip.shouldCloneForOverdubs() && !deluge::channel::dropped(clip);
 }
 
-/// What the clone the render would make of @p clip is made from: its lanes' publications, its length, section, colour,
-/// launch style, soloing and output. Never 0, which says no spare was staged.
+/// What the clone the render would make of @p clip is made from: its lanes' newest publications, its length, section,
+/// colour, launch style, soloing and output. Never 0, which says no spare was staged.
 uint32_t overdub_spare_key(Clip& clip) {
 	const ParamCollection* params = clip.paramManager.summaries[0].paramCollection;
 	uint32_t key = 2166136261U;
 	const auto mix = [&](uint32_t value) { key = (key ^ value) * 16777619U; };
-	mix(params != nullptr ? params->publications() : 0);
+	mix(params != nullptr ? params->newestPublications() : 0);
 	mix(static_cast<uint32_t>(clip.loopLength()));
 	mix(static_cast<uint32_t>(clip.section()));
 	mix(static_cast<uint32_t>(clip.colourOffset()));

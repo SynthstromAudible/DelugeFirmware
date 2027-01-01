@@ -20,6 +20,7 @@
 #include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/note/row_publication.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -376,8 +377,9 @@ describe layered_editing("Layered editing", ${
 			loaded.synth->bindPlayer();
 			grab(*loaded.song, lpf, 0);
 			clear(loaded, lpf);
-			// The next render's publication, which the player follows
+			// The job's end and the next render's take of its batch, which the player follows
 			deluge::modulation::publishDirtyLanes(true);
+			loaded.song->live.rows.settle(*loaded.song);
 			loaded.synth->player().follow(deluge::players::Position{.pos = 0, .length = kLoop});
 			auto out = std::tuple{clip_value_of(*loaded.song, lpf), offsets_of(*loaded.song, lpf).size(),
 			                      deluge::model::control_value(*loaded.song, lpf, {}),

@@ -750,6 +750,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/modulation/params/arp_param_set.cpp" = { except = ["corpus-guard"] }
 "src/deluge/modulation/params/arp_param_set.h" = "all"
 "src/deluge/modulation/params/cable_structure.h" = "all"
+"src/deluge/modulation/params/lane_batch.h" = "all"
 "src/deluge/modulation/params/lane_publication.cpp" = "all"
 "src/deluge/modulation/params/lane_publication.h" = "all"
 "src/deluge/modulation/params/lane_snapshot.cpp" = { except = ["corpus-guard"] }

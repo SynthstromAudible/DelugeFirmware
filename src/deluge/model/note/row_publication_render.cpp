@@ -189,6 +189,8 @@ void RowPublishing::take(::Song& song) noexcept {
 	for (const RowBatch::View& view : batch->views) {
 		view.clip->take_view(view.view, view.render_writes);
 	}
+	// Then the lanes, so a row the take binds reads its lanes as the same operation left them
+	batch->lanes.take();
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));

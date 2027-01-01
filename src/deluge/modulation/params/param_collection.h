@@ -60,6 +60,7 @@ class Song;
 } // namespace deluge::project
 namespace deluge::modulation {
 struct LaneSnapshot;
+class LaneBatch;
 class LanePublication;
 class WorkingCopies;
 } // namespace deluge::modulation
@@ -239,15 +240,18 @@ public:
 	///        reader of one stops there.
 	deluge::project::LaneView playedLane(int32_t paramId);
 
-	/// @brief [render] The snapshot the render plays this collection's lanes from; nullptr before its first. The
-	///        interaction tier reads it only where the render cannot reach the collection, or while it holds the render
-	///        off.
+	/// @brief [render] The snapshot the render plays this collection's lanes from; nullptr before its first. A batch's
+	///        take writes it (modulation::LaneBatch), and a loop end's swap. The interaction tier reads it where the
+	///        render cannot reach the collection, or cannot change it (LanePublication's reclaim of a swap's).
 	[[nodiscard]] const deluge::modulation::LaneSnapshot* played() const {
 		return played_.load(std::memory_order_acquire);
 	}
 	/// @brief [interaction] The newest snapshot of this collection's lanes: the one the render plays, or the one it
 	///        will play once it takes what the interaction tier last published; nullptr before the first.
 	[[nodiscard]] const deluge::modulation::LaneSnapshot* newest() const { return newest_; }
+	/// @brief [interaction] Counted at each change of newest(): a repeat or a spare built against this collection's
+	///        lanes is built again once it changes, not once the render takes the change.
+	[[nodiscard]] uint32_t newestPublications() const { return newestPublications_; }
 
 	/// @brief [render] or [interaction] How many snapshots this collection has published: a change says its published
 	///        lanes changed.
@@ -318,22 +322,31 @@ public:
 
 private:
 	friend class deluge::modulation::LanePublication;
+	friend class deluge::modulation::LaneBatch;
 	friend class deluge::modulation::WorkingCopies;
 	/// @brief [interaction] Lane @p key's baseline in the model, uncounted: baselineOf() without the render-read count,
 	///        for the publication's walk over every base.
 	[[nodiscard]] int32_t modelBaseline(int32_t key) const;
-	/// [interaction] -> [render] The snapshot the render plays, which it reads once per collection event: see played().
-	/// The render writes it at a loop end's swap alone.
+	/// [render] The snapshot the render plays, which it reads once per collection event: see played(). Atomic for the
+	/// interaction tier's reads of it.
 	std::atomic<deluge::modulation::LaneSnapshot*> played_{nullptr};
 	/// [interaction] See newest(): played_, or a snapshot the render has still to take.
 	const deluge::modulation::LaneSnapshot* newest_ = nullptr;
-	/// [interaction] -> [render] An arrangement take's next repeat, for the render to swap in at the take's loop end.
+	uint32_t newestPublications_ = 0; ///< [interaction] see newestPublications()
+	/// [render] An arrangement take's next repeat, which a batch's take installs and its loop end swaps in; atomic for
+	/// the interaction tier's audit of it.
 	std::atomic<deluge::modulation::LaneSnapshot*> next_repeat_{nullptr};
-	/// [render] -> [interaction] The snapshot a loop end's swap replaced, for the interaction tier to reclaim.
+	/// [render] The TakeRepeats::appended the next repeat was built for: a loop end swaps it in only for that repeat.
+	uint32_t nextRepeatFor_ = 0;
+	/// [render] -> [interaction] The snapshot a loop end's swap replaced, for the interaction tier to reclaim: the
+	/// render writes it only while it is empty.
 	std::atomic<deluge::modulation::LaneSnapshot*> handed_back_{nullptr};
-	/// [interaction] The source collection's publications() when the next repeat was built: one built from other
-	/// source lanes is built again.
+	/// [interaction] The source collection's newestPublications() when the last next repeat was built: one built from
+	/// other source lanes is built again.
 	uint32_t stagedAgainst_ = 0;
+	/// [interaction] Whether a next repeat was built since newest() last changed: a change of this collection's own
+	/// lanes builds it again.
+	bool repeatBuilt_ = false;
 	/// [interaction] or [render] Counted at each snapshot published or swapped in: unlike the snapshot's address, never
 	/// the same for two snapshots.
 	std::atomic<uint32_t> publications_{0};

@@ -17,6 +17,9 @@
 // Lanes ride the song batch: a job's lane writes reach the render in the block that takes the job's batch, with the
 // rows the same operations changed, and publishing them holds the render off no more.
 
+#include "definitions_cxx.hpp"
+#include "memory/heaps.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -38,6 +41,7 @@
 #include <cstdint>
 #include <optional>
 #include <tuple>
+#include <utility>
 
 #include "cppspec.hpp"
 
@@ -92,6 +96,35 @@ bool end_job(spec::SongFixture& f) {
 	modulation::publishDirtyLanes(true);
 	deluge::bridge::refresh_topology_if_dirty(*f.song);
 	return f.song->live.rows.publish(*f.song);
+}
+
+/// @return @p f's song's session clip other than its own, and where it is listed.
+std::pair<InstrumentClip*, int32_t> other_clip(spec::SongFixture& f) {
+	ClipArray& clips = f.song->live.clips.session_clips;
+	for (std::size_t i = 0; i < clips.size(); ++i) {
+		if (clips[i] != f.clip) {
+			return {static_cast<InstrumentClip*>(clips[i]), static_cast<int32_t>(i)};
+		}
+	}
+	return {nullptr, -1};
+}
+
+/// @brief Writes @p value as the base of kParam in @p clip's patched set and marks it changed.
+void write_clip_base(InstrumentClip& clip, int32_t value) {
+	PatchedParamSet& set = *clip.paramManager.getPatchedParamSet();
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
+		deluge::project::set_base(*set.docForParam(kParam), set.baselineOf(kParam), value);
+	}
+	modulation::markLanesChanged(set);
+}
+
+/// @brief Builds @p f's set's next repeat from its own lanes, for repeat @p built_for.
+bool stage_repeat(spec::SongFixture& f, uint32_t built_for) {
+	PatchedParamSet& set = set_of(f);
+	return modulation::LanePublication::stage(
+	    set, [&](modulation::LaneVisit visit) { set.forEachLane(visit); }, set.newestPublications(), built_for);
 }
 
 /// @p f's song current, its lanes and rows published and taken.
@@ -161,6 +194,61 @@ describe lane_batch("lanes, published to the render in the song batch", ${
 		static_cast<void>(end_job(f));
 		start_window(f);
 		expect(modulation::checkPublished(*f.song)).to_equal(0);
+		deluge::test::make_current(nullptr);
+	});
+
+	it("withdraws a going collection's lanes from the batch, and hands the rest over", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SECOND");
+		settled_song(f);
+		const auto [other, index] = other_clip(f);
+		InstrumentClip& second = *other;
+		const uint32_t dropped = modulation::laneEntriesDropped();
+		write_base(f, 1 << 23);
+		write_clip_base(second, 1 << 23);
+		static_cast<void>(end_job(f)); // both sets' lanes wait in the batch
+		f.song->removeSessionClipLowLevel(&second, index);
+		f.song->deleteClipObject(&second, false, InstrumentRemoval::NONE);
+		start_window(f);
+		static_cast<void>(end_job(f));
+		start_window(f);
+		expect(std::tuple{modulation::laneEntriesDropped() - dropped, played_base(f)})
+		    .to_equal(std::tuple{uint32_t{1}, std::optional<int32_t>{1 << 23}});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("swaps a next repeat in only once a batch has taken it, and only for the repeat it was built for", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled_song(f);
+		PatchedParamSet& set = set_of(f);
+		expect(stage_repeat(f, 0)).to_be_true();
+		const bool before_take = modulation::LanePublication::canSwap(set, 0);
+		static_cast<void>(end_job(f));
+		start_window(f);
+		const std::tuple taken{modulation::LanePublication::canSwap(set, 0), modulation::LanePublication::canSwap(set, 1)};
+		expect(std::tuple{before_take, taken}).to_equal(std::tuple{false, std::tuple{true, false}});
+		deluge::test::make_current(nullptr);
+	});
+
+	it("reclaims the snapshot a swap hands back once, before the collection next publishes", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled_song(f);
+		PatchedParamSet& set = set_of(f);
+		expect(stage_repeat(f, 0)).to_be_true();
+		static_cast<void>(end_job(f));
+		start_window(f);
+		const modulation::LaneSnapshot* repeat = nullptr;
+		{
+			const deluge::memory::RenderBlock on_render; // a loop end's swap
+			modulation::LanePublication::swap(set);
+			repeat = set.played();
+		}
+		const int32_t handed_back = modulation::stagedSnapshotsLeft(*f.song);
+		write_base(f, 1 << 22);
+		static_cast<void>(end_job(f));
+		start_window(f);
+		expect(std::tuple{handed_back, modulation::stagedSnapshotsLeft(*f.song), repeat != set.played(), played_base(f)})
+		    .to_equal(std::tuple{1, 0, true, std::optional<int32_t>{1 << 22}});
 		deluge::test::make_current(nullptr);
 	});
 });

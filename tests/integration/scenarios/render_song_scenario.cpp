@@ -167,6 +167,7 @@
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/song/clip_iterators.h"
@@ -1789,6 +1790,9 @@ void report() {
 		}
 	}
 	if (g_arrangeRecord) {
+		// The last job's batch taken, as the render's next block would: what the take's end dropped reaches it
+		deluge::modulation::publishDirtyLanes(true);
+		currentSong->live.rows.settle(*currentSong);
 		// Every collection's published snapshot holds its model's lanes once the take is over: a take whose repeats
 		// were appended where nothing republished them plays lanes the model no longer holds
 		const int32_t stale = deluge::modulation::checkPublished(*currentSong);

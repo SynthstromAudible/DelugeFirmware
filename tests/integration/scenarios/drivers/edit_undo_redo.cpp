@@ -384,6 +384,15 @@ void check_all_bound(const char* when) {
 	}
 }
 
+/// The job's end and the render's take, at its next block, of the batch the job hands over: the lanes the jobs
+/// changed reach what the render plays, with the rows the same operations changed.
+void lanes_reach_render() {
+	deluge::modulation::publishDirtyLanes(true);
+	if (currentSong != nullptr) {
+		currentSong->live.rows.settle(*currentSong);
+	}
+}
+
 /// Fails when the current song's topology records differ from its runtime lists.
 void check_topology(const char* when) {
 	if (currentSong == nullptr) {
@@ -1059,7 +1068,7 @@ void addressHooksAnswerTarget(Song* song) {
 	// A lane changed in the model with no mark is published once its owner is marked by its key: the song's engine
 	// sets
 	{
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		const int32_t staleBefore = deluge::modulation::checkPublished(*song);
 		deluge::project::DocAutoParam& lane = *volume->doc();
 		const int32_t base = base_value(0, lane);
@@ -1068,13 +1077,13 @@ void addressHooksAnswerTarget(Song* song) {
 		      "address-hooks: an unmarked model change is not published");
 		deluge::modulation::markLanesChanged(*song, deluge::project::OwnerKey::of(*address),
 		                                     deluge::project::ParamSpace::ENGINE);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		check(deluge::modulation::checkPublished(*song) == staleBefore,
 		      "address-hooks: marked by its owner's key, the change is published");
 		deluge::project::set_base(lane, 0, base);
 		deluge::modulation::markLanesChanged(*song, deluge::project::OwnerKey::of(*address),
 		                                     deluge::project::ParamSpace::ENGINE);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 	}
 	{
 		AudioExcludedSection section;
@@ -1108,7 +1117,7 @@ void clearRevealsClipValueTarget(Song* song) {
 		return;
 	}
 	const auto play = [&] {
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		AudioExcludedSection section;
 		players::playBlock(*song);
 	};
@@ -7821,7 +7830,7 @@ void stagedSnapshotTarget(Song* song) {
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), clip->loopLength() / 2, 1 << 28, false);
 	}
 	modulation::markLanesChanged(collection);
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	const modulation::LaneSnapshot* published = collection.newest();
 	check(published != nullptr && published->find(lane->paramId) != nullptr,
 	      "staged-snapshot: the collection is published with the lane");
@@ -7860,7 +7869,7 @@ void stagedSnapshotTarget(Song* song) {
 	check(collection.newest() == published && modulation::checkPublished(*song) > 0,
 	      "staged-snapshot: building publishes nothing");
 	modulation::markLanesChanged(collection);
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	check(modulation::checkPublished(*song) == 0, "staged-snapshot: the change publishes as before");
 }
 
@@ -7869,7 +7878,7 @@ void stagedSnapshotTarget(Song* song) {
 void playerBindTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target player-bind\n");
-	deluge::modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	int32_t bound = 0;
 	int32_t mismatches = 0;
 	// An automated lane is compared with its value at the position, the rest with their base (the managers no longer
@@ -7967,7 +7976,7 @@ void playerBindTarget(Song* song) {
 				set_base(*lane, baseline, written);
 			}
 			deluge::modulation::markLanesChanged(patched);
-			deluge::modulation::publishDirtyLanes(true);
+			lanes_reach_render();
 			first.player->follow({.length = 2147483647, .may_interpolate = true});
 			check(first.player->patched(plain) == written, "player-bind: a published base reaches the player");
 			// Back as it was: the write went round the manager, which still plays the old base
@@ -7976,7 +7985,7 @@ void playerBindTarget(Song* song) {
 				set_base(*lane, baseline, written - 54321);
 			}
 			deluge::modulation::markLanesChanged(patched);
-			deluge::modulation::publishDirtyLanes(true);
+			lanes_reach_render();
 		}
 	}
 
@@ -8002,7 +8011,7 @@ void playerBindTarget(Song* song) {
 void playerSwitchTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target player-switch\n");
-	deluge::modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
 			continue;
@@ -8047,7 +8056,7 @@ void playerSwitchTarget(Song* song) {
 			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar,
 			                                  deluge::project::WhileRecording::Record};
 			if (deluge::edits::apply(ctx, make) == Error::NONE) {
-				deluge::modulation::publishDirtyLanes(true);
+				lanes_reach_render();
 				{
 					AudioExcludedSection section;
 					players::playBlock(*song);
@@ -8568,7 +8577,7 @@ void unplayedReactionsTarget(Song* song) {
 				(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, before, false);
 			}
 			deluge::modulation::markLanesChanged(*ccs);
-			deluge::modulation::publishDirtyLanes(true);
+			lanes_reach_render();
 			sent = players::reactionCounts().cc_send;
 			const int32_t held = players::shownValue(*lane);
 			deluge::bridge::notify_modified(*lane, {.before = held,
@@ -8583,7 +8592,7 @@ void unplayedReactionsTarget(Song* song) {
 				lane->doc()->write_nodes().clear();
 			}
 			deluge::modulation::markLanesChanged(*ccs);
-			deluge::modulation::publishDirtyLanes(true);
+			lanes_reach_render();
 		}
 		ccs->noteSetChanged(); // the walk binds it again
 		block();
@@ -8689,7 +8698,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		Clip* const currentBefore = getCurrentClip();
 		song->setCurrentClip(clip); // playback sets up from the current clip
@@ -8717,7 +8726,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 			lane->doc()->write_nodes().clear();
 		}
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		actionLogger.deleteAllLogs();
 		return;
@@ -8758,7 +8767,7 @@ void overrideCarriesValueTarget(Song* song) {
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		Clip* const currentBefore = getCurrentClip();
 		const bool activeBefore = clip->activeIfNoSolo;
@@ -8795,7 +8804,7 @@ void overrideCarriesValueTarget(Song* song) {
 			lane->doc()->write_nodes().clear();
 		}
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		actionLogger.deleteAllLogs();
 		return;
@@ -8850,6 +8859,7 @@ void newCableDepthPlaysTarget(Song* song) {
 			std::fprintf(io.out, "LEG-RAN new-cable-depth-plays\n");
 			check(base_value(cables.baselineOfCable(at), *cables.docForParam(at)) == kDepth,
 			      "new-cable-depth-plays: the depth is the model's");
+			lanes_reach_render(); // the edit's job ends, and the next block takes its batch
 			{
 				AudioExcludedSection section;
 				players::playBlock(*song);
@@ -8903,7 +8913,7 @@ std::optional<SeekLane> seekLane(Song* song, char* laneMemory, char* threeMemory
 		static_cast<ParamSet*>(found.lane->paramCollection)
 		    ->paramHasAutomationNow(found.lane->summary, found.lane->paramId); // as an edit's notify flags it
 		deluge::modulation::markLanesChanged(*found.lane->paramCollection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		found.synth->bindPlayer();
 		if (!found.synth->player().plays(found.clip->paramManager)) {
 			continue;
@@ -8929,7 +8939,7 @@ void releaseSeekLane(const SeekLane& at, int32_t positionBefore, bool reversedBe
 	}
 	static_cast<ParamSet*>(at.lane->paramCollection)->paramHasNoAutomationNow(at.lane->summary, at.lane->paramId);
 	deluge::modulation::markLanesChanged(*at.lane->paramCollection);
-	deluge::modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	at.synth->bindPlayer();
 }
 } // namespace
@@ -9120,7 +9130,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		}
 		static_cast<ParamSet&>(collection).paramHasAutomationNow(lane->summary, kKey);
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		const deluge::project::DocAutoParam modelBefore = *lane->doc();
 		Clip* const currentBefore = getCurrentClip();
@@ -9188,7 +9198,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		}
 		static_cast<ParamSet&>(collection).paramHasNoAutomationNow(lane->summary, kKey);
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		actionLogger.deleteAllLogs();
 		return;
@@ -9498,7 +9508,7 @@ void deleteEmptiesLaneTarget(Song* song) {
 			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 16, 1 << 27, false);
 		}
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		if (!synth.player().plays(clip->paramManager) || synth.player().patched(kKey) == 0) {
 			continue;
@@ -9514,7 +9524,7 @@ void deleteEmptiesLaneTarget(Song* song) {
 			set_base_of(*lane, baseBefore);
 		}
 		deluge::modulation::markLanesChanged(collection);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		actionLogger.deleteAllLogs();
 		return;
@@ -9588,7 +9598,7 @@ void songParamsTarget(Song* song) {
 		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, before ^ 0x10000000, false);
 	}
 	deluge::modulation::markLanesChanged(globals);
-	deluge::modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	block();
 	players::postPlayed(globals, UNPATCHED_DELAY_AMOUNT, players::PlayerCommand::Kind::TEMPORARY,
 	                    before ^ 0x10000000); // where the arranger's automation left it
@@ -9601,7 +9611,7 @@ void songParamsTarget(Song* song) {
 		lane->doc()->write_nodes().clear();
 	}
 	deluge::modulation::markLanesChanged(globals);
-	deluge::modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	block();
 	actionLogger.deleteAllLogs();
 }
@@ -9630,7 +9640,7 @@ void songTickPlaysFromPlayerTarget(Song* song) {
 	ParamCollection& globals = *lane->paramCollection;
 	const auto publish = [&] {
 		deluge::modulation::markLanesChanged(globals);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		block();
 	};
 	const float bpmBefore = song->calculateBPM();
@@ -9863,7 +9873,7 @@ void playerCommandRaceTarget(Song* song) {
 			set_base(*lane, 0, held ^ 0x01000000); // an older edit's base, published but not yet followed
 		}
 		deluge::modulation::markLanesChanged(patched);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		players::postPlayed(patched, kKey, players::PlayerCommand::Kind::TEMPORARY, held ^ 0x02000000);
 		{
 			AudioExcludedSection section;
@@ -9876,7 +9886,7 @@ void playerCommandRaceTarget(Song* song) {
 			set_base(*lane, 0, held);
 		}
 		deluge::modulation::markLanesChanged(patched);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		return;
 	}
@@ -9897,7 +9907,7 @@ void sourceSilenceTarget(Song* song) {
 		}
 		Clip* clip = output->getActiveClip();
 		synth.bindPlayer();
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
 		ModelStackWithThreeMainThings* ms = setupModelStackWithThreeMainThingsButNoNoteRow(
 		    mem, song, deluge::model::owner_of(synth), clip, &clip->paramManager);
@@ -9937,7 +9947,7 @@ void sourceSilenceTarget(Song* song) {
 		    *deluge::edits::addressFor(*depth),          1 << 28, deluge::project::WhileRecording::Record, 0, 0,
 		    deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, cable) == Error::NONE ? 1 : 0;
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		const auto usable = [&] {
 			const std::optional<size_t> c = cables.records().find(PatchSource::LfoLocal1, target);
 			return c.has_value() && static_cast<int32_t>(*c) < cables.numUsablePatchCables;
@@ -9952,12 +9962,12 @@ void sourceSilenceTarget(Song* song) {
 		                                    clip->loopLength() / 4,
 		                                    deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, region) == Error::NONE ? 1 : 0;
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		check(usable(), "source-silence: automating the source makes its cable usable");
 		for (int32_t a = 0; a < applied; a++) {
 			revert_checked(BEFORE, false, false);
 		}
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		return;
 	}
 }
@@ -10050,7 +10060,7 @@ void commandKeepsPublishTarget(Song* song) {
 			continue;
 		}
 		synth.bindPlayer();
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		{
 			AudioExcludedSection section;
 			deluge::memory::noteRenderBlock(true); // the render's block: its lanes are the snapshot's
@@ -10065,7 +10075,7 @@ void commandKeepsPublishTarget(Song* song) {
 			deluge::project::setNodeAtPos(patched.frameOf(kAutomated), *lane, length / 2, -(1 << 28), true);
 		}
 		deluge::modulation::markLanesChanged(patched);
-		deluge::modulation::publishDirtyLanes(true); // the render has not followed it yet
+		lanes_reach_render(); // the render has not followed it yet
 		{
 			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			lane->write_nodes().clear(); // the model moves on, unpublished
@@ -10086,7 +10096,7 @@ void commandKeepsPublishTarget(Song* song) {
 			*lane = kept;
 		}
 		deluge::modulation::markLanesChanged(patched);
-		deluge::modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		synth.bindPlayer();
 		return;
 	}
@@ -10230,7 +10240,7 @@ void inactiveRowBindsNothingTarget(Song* song) {
 void basePublishedTarget(Song* song) {
 	namespace modulation = deluge::modulation;
 	std::fprintf(io.out, "# target base-published\n");
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	const auto basesOf = [](ParamCollection& collection) {
 		std::vector<modulation::LaneSnapshot::Base> bases;
 		collection.forEachBase([&](int32_t key, int64_t clip_offset, int32_t baseline) {
@@ -10295,7 +10305,7 @@ void basePublishedTarget(Song* song) {
 	deluge::edits::SetParamValue write{*address, edited, deluge::project::WhileRecording::Record,
 	                                   0,        0,      deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	const modulation::LaneSnapshot* published = collection.newest();
 	check(published != nullptr && published->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{edited},
 	      "base-published: a plain base edited while stopped is published");
@@ -10314,7 +10324,7 @@ void basePublishedTarget(Song* song) {
 	check(collection.newest() == published, "base-published: a failed build keeps the published snapshot");
 	check(modulation::publishFailures == failuresBefore + 1, "base-published: the failure is counted");
 	check(!deluge::memory::allocationFailurePending(), "base-published: the build tried the snapshot's allocation");
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	check(collection.newest() != nullptr
 	          && collection.newest()->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{again},
 	      "base-published: the next publish takes the edit");
@@ -10345,7 +10355,7 @@ void routingPublishedTarget(Song* song) {
 	PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
 	deluge::edits::Context ctx{*song, song->project};
 	const auto agrees = [&](const char* what) {
-		modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		const modulation::LaneSnapshot* published = cables.newest();
 		check(published != nullptr && published->routing() == cables.compiled()
 		          && (cables.numPatchCables == 0 || published->routing() != nullptr),
@@ -10362,7 +10372,7 @@ void routingPublishedTarget(Song* song) {
 	loaded->hold(); // so a replaced routing cannot be freed and its block handed to the new one
 	const modulation::LaneSnapshot* loadedSnapshot = cables.newest();
 	cables.setupPatching(*static_cast<SoundInstrument*>(clip->output), clip->paramManager);
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	check(cables.compiled() == loaded && cables.newest() == loadedSnapshot,
 	      "routing-published: a recompile that routes the same keeps the routing and the snapshot");
 	if (cables.numUsablePatchCables > 0) {
@@ -10456,7 +10466,7 @@ void cliplessPublishedTarget(Song* song) {
 		std::fprintf(io.out, "# no-clipless-set\n");
 		return;
 	}
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	int32_t unpublished = 0;
 	for (ParamManagerForTimeline* params : clipless) {
 		for (ParamCollectionSummary& summary : params->summaries) {
@@ -10482,7 +10492,7 @@ void cliplessPublishedTarget(Song* song) {
 		set_base(*lane, 0, written);
 	}
 	modulation::markLanesChanged(*collection);
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	check(collection->newest() != nullptr && collection->newest()->clip_offset(key) == std::optional<int64_t>{written},
 	      "clipless-published: a base written to a clipless set is published");
 
@@ -10509,7 +10519,7 @@ void cliplessPublishedTarget(Song* song) {
 		return;
 	}
 	Sound::initParams(&slot);
-	modulation::publishDirtyLanes(true);
+	lanes_reach_render();
 	int32_t drumUnpublished = 0;
 	for (ParamCollectionSummary& summary : slot.summaries) {
 		if (summary.paramCollection == nullptr) {
@@ -10529,7 +10539,7 @@ void cliplessPublishedTarget(Song* song) {
 			set_base(*drumLane, 0, drumWritten);
 		}
 		modulation::markLanesChanged(*drumCollection);
-		modulation::publishDirtyLanes(true);
+		lanes_reach_render();
 		check(drumCollection->newest() != nullptr
 		          && drumCollection->newest()->clip_offset(drumKey) == std::optional<int64_t>{drumWritten},
 		      "clipless-published: a base written to a drum's clipless set is published");
@@ -11670,7 +11680,7 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 				       : std::nullopt;
 			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 			if (edit) {
-				deluge::modulation::publishDirtyLanes(true);
+				lanes_reach_render();
 				check(cables.records()[*cables.records().find(source, target)].polarity == flipped,
 				      "cable-depth-create: the polarity flips");
 				revert_checked(BEFORE, false, false);
