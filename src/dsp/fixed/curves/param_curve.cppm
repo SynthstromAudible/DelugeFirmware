@@ -60,8 +60,10 @@ template <int F>
 [[nodiscard]] inline Q<F> curve_square(Q<F> neutral, Q<29> combination) {
 	// 0 ("0") to 2^30 ("2") ideally, up to 2^31 − 1 ("4") with several cables multiplied
 	const Q<29> positive = add_wrap(combination, q<29>(1.0));
-	// The square, Q29 · Q29 >> 31: Q27
-	const Q<27> square = Q<27>::from_raw((positive.raw() >> 16) * (positive.raw() >> 15));
+	// The square, Q29 · Q29 >> 31: Q27. A combination past "3" has wrapped "1 + c" negative; the product wraps too, in
+	// unsigned arithmetic, as the ARM multiply does
+	const uint32_t product = static_cast<uint32_t>(positive.raw() >> 16) * static_cast<uint32_t>(positive.raw() >> 15);
+	const Q<27> square = Q<27>::from_raw(static_cast<int32_t>(product));
 	// Back in the neutral's format, saturating: mod FX depth's neutral overflows easily
 	return as_clamp_then_shift<Q<F>>(mul(square, neutral));
 }
