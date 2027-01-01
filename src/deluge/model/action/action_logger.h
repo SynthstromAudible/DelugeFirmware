@@ -46,18 +46,12 @@ class ActionLogger {
 public:
 	ActionLogger();
 
-	/// @brief Whether getNewAction() can open a step of @p type now: a song, a view on screen (or one of the screens
-	///        whose edits are undoable), and the arrangement not recording. getNewAction() drops the redo history
-	///        first, as an edit made without a step goes ahead; an edit refused without one asks this first and keeps
-	///        it.
-	[[nodiscard]] bool may_open_step(ActionType type, bool from_menu) const;
-	/// @brief The UI's decision that undo steps may open now: false while it has an overlay up that no step is meant
-	///        for (the screens whose edits are undoable, and a recording's or a menu's own edit, are `may_open_step`'s
-	///        to allow). The UI sends it each time what it is made of changes. True until a UI says otherwise: with no
-	///        UI there is no overlay.
-	void set_steps_allowed(bool allowed) noexcept { steps_allowed_ = allowed; }
-	/// @return The UI's last decision, true before it sends one.
-	[[nodiscard]] bool steps_allowed() const noexcept { return steps_allowed_; }
+	/// @brief Whether getNewAction() can open a step of @p type now, whatever is on screen: a song, and no song load
+	///        under way; while a browser's preview is open, only its type (what it lands) or a recording's; and the
+	///        arrangement not recording.
+	///        getNewAction() drops the redo history first, as an edit made without a step goes ahead; an edit refused
+	///        without one asks this first and keeps it.
+	[[nodiscard]] bool may_open_step(ActionType type) const;
 
 	/// @brief Installs the UI's step views, which keep where each step was made and take the user back on undo and
 	///        redo; null for none (no UI: a revert brings back only the step's current clip).
@@ -89,9 +83,8 @@ public:
 	/// it.
 	void note_clip_y_scroll_before(const Action& step, deluge::project::ClipId clip, int32_t y_scroll);
 	// warning - super not thread safe
-	/// @param from_menu An Edit a menu makes: its step opens with the menu up, which a legacy menu edit's does not.
-	Action* getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED,
-	                     bool from_menu = false);
+	Action* getNewAction(ActionType newActionType,
+	                     ActionAddition addToExistingIfPossible = ActionAddition::NOT_ALLOWED);
 	/// @brief [interaction] The step @p owner records into: its own, when every newer step is one may_record_behind()
 	///        allows past (a later pass's RECORD step); else a new step of @p type for it at the front. The step found
 	///        ends the redo history as any change does, and takes the view now as its after-state only when newest.
@@ -156,6 +149,12 @@ public:
 	///        holds no step opened since the preview did (a cancel took its own back, a failed load dropped its own);
 	///        else it goes, as after any new step.
 	void close_preview() noexcept;
+	/// @brief [interaction] A song load releases the song (@p loading true) or ends, however it ends (false): no step
+	///        opens meanwhile, on the outgoing song or on the incoming one before its UI is up, as main's empty UI
+	///        stack refused one. The history is cleared at both ends of the swap.
+	void set_song_loading(bool loading) noexcept { song_loading_ = loading; }
+	/// @return Whether a song load is under way (set_song_loading()).
+	[[nodiscard]] bool song_loading() const noexcept { return song_loading_; }
 	/// @return The open preview's serial, or 0 with none open.
 	[[nodiscard]] uint32_t preview_serial() const noexcept { return preview_serial_; }
 	/// @return Whether a preview is open.
@@ -260,6 +259,7 @@ private:
 	uint32_t last_serial_{0};                           ///< The serial open_step() gave its latest step.
 	deluge::edits::VersionVisit* open_visits_{nullptr}; ///< The open visits, newest first.
 	uint32_t preview_serial_{0};                        ///< The open preview's serial, or 0.
+	bool song_loading_{false};                          ///< A song load is under way: no step opens.
 	uint32_t preview_anchor_{0};                        ///< newest_serial() when the open preview opened.
 	ActionType preview_type_{};                         ///< The open preview's steps' type.
 	Action* redo_aside_{nullptr};                       ///< The redo history the open preview set aside.
@@ -269,7 +269,6 @@ private:
 	bool history_broken_{false};                        ///< A failed record broke the history: settle() drops it.
 	bool reverting_{false};                             ///< An undo or redo is running.
 	bool putting_back_{false};                          ///< A visit's held step is being put back.
-	bool steps_allowed_{true};                          ///< The UI's decision: see set_steps_allowed().
 	deluge::model::StepViews* views_{nullptr};          ///< The UI's step views: see set_step_views().
 	std::optional<StepGates> gates_;                    ///< The UI's decisions: see set_step_gates().
 	ReversionGate reversion_gate_{nullptr};             ///< The UI's gate: see set_reversion_gate().

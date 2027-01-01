@@ -76,7 +76,7 @@ int32_t narrowed(int64_t value) {
 /// menu's value turned over the automation view) rather than leaving the write to no step.
 edits::StepOpening param_change_step() {
 	const ActionType type = actionLogger.getParameterChangeActionType();
-	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED, .from_menu = true};
+	edits::StepOpening opening{.type = type, .addition = ActionAddition::ALLOWED};
 	if (type == ActionType::RECORD) {
 		opening.owner = playback::current_pass();
 	}
@@ -217,7 +217,7 @@ Error write_lane(::Song& song, const ControlWrite& write, const ControlContext& 
 	case ControlSource::CableMenu: {
 		edits::SetPatchCable edit{write.address, value,
 		                          write.polarity.value_or(instruments::classic::Polarity::Bipolar), while_recording};
-		return edits::apply(ctx, edit);
+		return edits::apply(ctx, edit, param_change_step());
 	}
 	case ControlSource::Menu: {
 		edits::SetParamValue edit{write.address, value, while_recording};
@@ -277,6 +277,10 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 }
 
 } // namespace
+
+edits::StepOpening cable_menu_step() {
+	return param_change_step();
+}
 
 Error control_write(::Song& song, const ControlWrite& write, const ControlContext& context,
                     project::WhileRecording while_recording) {

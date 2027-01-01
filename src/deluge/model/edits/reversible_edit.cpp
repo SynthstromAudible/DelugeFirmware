@@ -616,7 +616,7 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
                     std::optional<RunKey> run, std::optional<RunKey> marks = std::nullopt) {
 	deluge::modulation::LaneOperation operation;
 	deluge::modulation::commitRecording(ctx.song); // first: committing a take's values can open a step of its own
-	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
+	if (opening.require_step && !opening.owner && !actionLogger.may_open_step(opening.type)) {
 		if (step != nullptr) {
 			*step = nullptr;
 		}
@@ -632,7 +632,7 @@ Error apply_opening(Context& ctx, ReversibleEdit& edit, const StepOpening& openi
 		}
 	}
 	Action* const opened = opening.owner ? actionLogger.step_for(opening.type, *opening.owner)
-	                                     : actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
+	                                     : actionLogger.getNewAction(opening.type, opening.addition);
 	if (opened == nullptr && opening.require_step) {
 		if (step != nullptr) {
 			*step = nullptr;
@@ -739,7 +739,7 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 	// The table writes the render queued are no gesture's: they land before the step's transaction, folding into the
 	// newest
 	(void)land_render_mapping_writes(ctx.song);
-	if (opening.require_step && !actionLogger.may_open_step(opening.type, opening.from_menu)) {
+	if (opening.require_step && !actionLogger.may_open_step(opening.type)) {
 		if (step != nullptr) {
 			*step = nullptr;
 		}
@@ -767,7 +767,7 @@ Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {
 		    && !(opening.run && holds_run(*newest, *opening.run))) {
 			actionLogger.closeAction(opening.type); // another setting's run: a step of its own
 		}
-		opened = actionLogger.getNewAction(opening.type, opening.addition, opening.from_menu);
+		opened = actionLogger.getNewAction(opening.type, opening.addition);
 		if (opened != nullptr) {
 			record_pairs(*opened, ctx.song, std::move(captured), opening.run);
 		}

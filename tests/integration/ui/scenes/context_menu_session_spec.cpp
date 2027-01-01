@@ -9,7 +9,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "libdeluge/control_surface.h"
-#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/launch_style.h"
 #include "support/menu_over_root_up.h"
@@ -47,7 +46,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/launch_style.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
@@ -181,12 +179,11 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		r.tap(ButtonId::Back);
 	});
 
-	it("opens the step of a launch style set from its menu with a menu up, which a legacy menu edit's does not", _ {
+	it("opens the step of a launch style set from its menu with a menu up", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
 		deluge::app::change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		const deluge::project::ClipAddress address{.clip_id = currentSong->live.clips.session_clips[2]->id()};
 		deluge::ports::launch_actions().set_launch_style(address, LaunchStyle::FILL);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
