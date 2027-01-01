@@ -122,6 +122,7 @@ std::vector<Lane> lanesOf(Song& song, Subject const& subject, bool create) {
 			                 "laneIdFor()",
 			                 subject.name, kindName(kind))
 			         .c_str());
+			continue;
 		}
 		auto memory = std::make_shared<Memory>();
 		ModelStackWithAutoParam* param = collection->getAutoParamFromId(
@@ -223,6 +224,11 @@ std::string misautomated(Song& song, std::vector<Subject> const& subjects,
 	return wrong;
 }
 
+// Picks every lane, for Collections::automate().
+bool everyLane(size_t /*index*/) {
+	return true;
+}
+
 // The tests' song, with a MIDI clip and a CV clip after its synth's, kit's and audio output's, and expression in each
 // sound, kit row and MIDI or CV clip, as a load makes it. A kit clip has none: its rows do.
 class Collections {
@@ -250,7 +256,7 @@ public:
 
 	// Automates the subject's collections which which() picks, by their place in its manager: kA from the loop's start
 	// and kB from half way.
-	void automate(Subject const& subject, std::function<bool(size_t)> const& which = [](size_t) { return true; }) {
+	void automate(Subject const& subject, std::function<bool(size_t)> const& which = everyLane) const {
 		std::vector<Lane> lanes = lanesOf(song(), subject, true);
 		for (size_t i = 0; i < lanes.size(); ++i) {
 			if (!which(i)) {
@@ -264,7 +270,7 @@ public:
 			lanes[i].param->paramCollection->notifyParamModifiedInSomeWay(lanes[i].param, old_value, true, false, true);
 		}
 	}
-	void automateEverything() {
+	void automateEverything() const {
 		for (Subject const& subject : subjects()) {
 			automate(subject);
 		}
@@ -570,8 +576,8 @@ TEST(ParamCollectionTests, ChangingAClipsTypeAndBackRestoresEveryCollection) {
 	Subject synth = world.subjects()[0];
 	world.automate(synth);
 	bool already_in_song = false;
-	auto* midi = static_cast<Instrument*>(world.song().getNonAudioInstrumentToSwitchTo(
-	    OutputType::MIDI_OUT, Availability::INSTRUMENT_UNUSED, 0, -1, &already_in_song));
+	Instrument* midi = world.song().getNonAudioInstrumentToSwitchTo(
+	    OutputType::MIDI_OUT, Availability::INSTRUMENT_UNUSED, 0, -1, &already_in_song);
 	CHECK(midi != nullptr);
 	if (!already_in_song) {
 		world.song().addOutput(midi);
@@ -615,7 +621,10 @@ TEST(ParamCollectionTests, EveryCollectionsAutomationLoadsBack) {
 	world.automateEverything();
 	std::string text = save(world.song());
 	Song* loaded = load(text);
-	CHECK(loaded != nullptr);
+	if (loaded == nullptr) {
+		FAIL("the song didn't load");
+		return;
+	}
 
 	auto listing = [](Song& song) {
 		std::string text;
