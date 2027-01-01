@@ -134,7 +134,10 @@ TEST(SongRoundTripTests, ASongsTempoAutomationFromACardPlaysInTheArrangement) {
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	ModelStackWithAutoParam* tempo = world.song->getModelStackWithParam(
 	    world.song->addToModelStack(setupModelStackWithSong(memory.data(), world.song)), params::UNPATCHED_TEMPO);
-	CHECK(tempo->autoParam != nullptr);
+	if (tempo == nullptr || tempo->autoParam == nullptr) {
+		FAIL("the song has no tempo to automate");
+		return;
+	}
 	int32_t old_value = tempo->autoParam->getCurrentValue();
 	CHECK(tempo->autoParam->setNodeAtPos(0, 12000, false) >= 0);
 	CHECK(tempo->autoParam->setNodeAtPos(192, 13725, true) >= 0);
@@ -144,13 +147,19 @@ TEST(SongRoundTripTests, ASongsTempoAutomationFromACardPlaysInTheArrangement) {
 	// playback stops (Arrangement::doTickForward()).
 	const int32_t i = world.synth->clipInstances.insertAtKey(0);
 	ClipInstance* instance = world.synth->clipInstances.getElement(i);
-	CHECK(instance != nullptr);
+	if (instance == nullptr) {
+		FAIL("the synth took no clip instance");
+		return;
+	}
 	instance->length = 960;
 	instance->clip = world.synth_clip;
 
 	saveToCard(*world.song, "SONGS/TEMPO.XML");
 	Song* loaded = loadFromCard("SONGS/TEMPO.XML");
-	CHECK(loaded != nullptr);
+	if (loaded == nullptr) {
+		FAIL("the song didn't load");
+		return;
+	}
 	DOUBLES_EQUAL(97.5, loaded->calculateBPM(), 0.01);
 
 	// The arrangement plays the current song on the internal clock, made the playback mode as the playback handler
@@ -165,25 +174,25 @@ TEST(SongRoundTripTests, ASongsTempoAutomationFromACardPlaysInTheArrangement) {
 	arrangement.setupPlayback();
 	// The tempo the song's clock runs at, in hundredths of a BPM, once played to pos as the playback handler plays a
 	// swung tick (PlaybackHandler::actionSwungTick()).
-	auto playTo = [&](int32_t pos) {
+	auto play_to = [&](int32_t pos) {
 		playbackHandler.swungTicksTilNextEvent = 2147483647;
 		arrangement.doTickForward(pos - arrangement.lastProcessedPos);
 		CHECK(playbackHandler.isEitherClockActive());
 		return static_cast<int32_t>(std::lround(loaded->calculateBPM() * 100));
 	};
-	auto startAt = [&](int32_t pos) {
+	auto start_at = [&](int32_t pos) {
 		arrangement.resetPlayPos(pos);
-		return playTo(pos);
+		return play_to(pos);
 	};
 	// Rendering moves a ramp along between ticks (Song::renderAudio()), which these tests don't run, so the ramp is
 	// checked where playback starts: half way up it, the song plays the tempo half way between its nodes', and after
 	// it, its end node's.
-	LONGS_EQUAL(12000, startAt(0));
-	LONGS_EQUAL((12000 + 13725) / 2, startAt(96));
-	LONGS_EQUAL(13725, startAt(288));
+	LONGS_EQUAL(12000, start_at(0));
+	LONGS_EQUAL((12000 + 13725) / 2, start_at(96));
+	LONGS_EQUAL(13725, start_at(288));
 	// Played on to the step, the song plays the step's tempo, and holds it.
-	LONGS_EQUAL(9050, playTo(384));
-	LONGS_EQUAL(9050, playTo(480));
+	LONGS_EQUAL(9050, play_to(384));
+	LONGS_EQUAL(9050, play_to(480));
 
 	// Leaving the arrangement, the song plays its own tempo again.
 	playbackHandler.playbackState = 0;

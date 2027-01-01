@@ -290,24 +290,24 @@ TEST(PresetFileTests, EveryKitParameterLoadsBackFromItsPreset) {
 	uint32_t next = 0;
 	param_contents::setAll(world.kit_clip->paramManager, next);
 	param_contents::setAll(world.row->paramManager, next);
-	auto kitContents = [](ParamManager& kit, ParamManager& drum) {
+	auto kit_contents = [](ParamManager& kit, ParamManager& drum) {
 		std::vector<std::string> lines = presetContents("kit", kit);
 		std::ranges::copy(presetContents("drum", drum), std::back_inserter(lines));
 		std::ranges::sort(lines);
 		return lines;
 	};
-	const std::vector<std::string> saved = kitContents(world.kit_clip->paramManager, world.row->paramManager);
+	const std::vector<std::string> saved = kit_contents(world.kit_clip->paramManager, world.row->paramManager);
 
 	savePresetAsTheSaveScreenDoes(world.song, world.kit, world.kit_clip, "KITS", "EVERY", "\n</kit>\n");
-	checkSame(saved, kitContents(world.kit_clip->paramManager, world.row->paramManager),
+	checkSame(saved, kit_contents(world.kit_clip->paramManager, world.row->paramManager),
 	          "the clip changed as its values became the baselines");
 
 	auto* loaded = static_cast<Kit*>(loadPreset(world.song, OutputType::KIT, "KITS", "EVERY"));
 	CHECK(loaded->firstDrum != nullptr);
 	CHECK(loaded->firstDrum->type == DrumType::SOUND);
 	checkSame(saved,
-	          kitContents(backedUp(world.song, static_cast<ModControllableAudio*>(loaded->toModControllable())),
-	                      backedUp(world.song, static_cast<SoundDrum*>(loaded->firstDrum))),
+	          kit_contents(backedUp(world.song, static_cast<ModControllableAudio*>(loaded->toModControllable())),
+	                       backedUp(world.song, static_cast<SoundDrum*>(loaded->firstDrum))),
 	          "loaded otherwise than saved");
 }
 
@@ -370,10 +370,13 @@ TEST(PresetFileTests, EveryMidiCCsValueLoadsBackFromItsPreset) {
 	uint32_t next = 0;
 	for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
 		MIDIParam* param = ccs->params.getOrCreateParamFromCC(cc);
-		CHECK(param != nullptr);
+		if (param == nullptr) {
+			FAIL("the MIDI clip took no CC");
+			return;
+		}
 		param->param.setCurrentValueBasicForSetup(param_contents::distinct(next));
 	}
-	auto clipValues = [&] {
+	auto clip_values = [&] {
 		std::vector<std::string> lines;
 		for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
 			MIDIParam* param = ccs->params.getParamFromCC(cc);
@@ -383,14 +386,15 @@ TEST(PresetFileTests, EveryMidiCCsValueLoadsBackFromItsPreset) {
 		std::ranges::sort(lines);
 		return lines;
 	};
-	const std::vector<std::string> saved = clipValues();
+	const std::vector<std::string> saved = clip_values();
 
 	auto* midi = static_cast<MIDIInstrument*>(clip->output);
 	savePresetAsTheSaveScreenDoes(world.song, midi, clip, "MIDI", "EVERY", "\n</midi>\n");
-	checkSame(saved, clipValues(), "the clip changed as its values became the baselines");
+	checkSame(saved, clip_values(), "the clip changed as its values became the baselines");
 
 	auto* loaded = static_cast<MIDIInstrument*>(loadPreset(world.song, OutputType::MIDI_OUT, "MIDI", "EVERY"));
 	std::vector<std::string> read;
+	read.reserve(kNumRealCCNumbers);
 	for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
 		read.push_back("CC " + std::to_string(cc) + " " + std::to_string(loaded->getPresetMidiValue(cc)));
 	}
