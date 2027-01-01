@@ -33,6 +33,7 @@
 #include <vector>
 
 // The arp's menu items for its parameters (menus.cpp).
+// NOLINTBEGIN(readability-identifier-naming)
 namespace deluge::gui {
 extern menu_item::arpeggiator::Rate arpRateMenu;
 extern menu_item::arpeggiator::ArpUnpatchedParam arpGateMenu;
@@ -52,6 +53,7 @@ extern menu_item::randomizer::RandomizerUnpatchedParam bassProbabilityMenu;
 extern menu_item::randomizer::RandomizerUnpatchedParam glideProbabilityMenu;
 extern menu_item::randomizer::RandomizerUnpatchedParam reverseProbabilityMenu;
 } // namespace deluge::gui
+// NOLINTEND(readability-identifier-naming)
 
 namespace {
 using deluge::gui::menu_item::IntegerContinuous;
@@ -225,9 +227,9 @@ public:
 		return stack != nullptr && stack->autoParam != nullptr ? stack : nullptr;
 	}
 	// A parameter where, as the sound engine reads it.
-	[[nodiscard]] int64_t rendered(ModelStackWithAutoParam const* stack) const { return render_values::of(stack); }
+	[[nodiscard]] static int64_t rendered(ModelStackWithAutoParam const* stack) { return render_values::of(stack); }
 	// The arp parameter a menu item edits, as the sound engine reads it, the sound editor open on it.
-	int64_t rendered(UnpatchedParam* menu) const {
+	static int64_t rendered(UnpatchedParam* menu) {
 		Memory memory{};
 		return render_values::of(menu->getModelStack(memory.data()));
 	}
@@ -304,7 +306,7 @@ TEST(ArpParamTests, EachMidiFollowCCRendersAsRecorded) {
 			std::vector<int64_t> values;
 			for (uint8_t value : kFollowValues) {
 				arp.world.cc(static_cast<uint8_t>(cc), value, kFollowChannel);
-				values.push_back(arp.rendered(arp.followed(memory, where, static_cast<uint8_t>(cc))));
+				values.push_back(ArpWorld::rendered(arp.followed(memory, where, static_cast<uint8_t>(cc))));
 			}
 			recording.check(std::format("{} CC{} {}", nameOf(where), cc, name), values);
 		}
@@ -358,18 +360,18 @@ TEST(ArpParamTests, EachArpMenuEditsItsParameterAndUndoes) {
 			const std::string key = std::format("{} {}", nameOf(where), ArpWorld::nameOf(menu));
 			menu->readCurrentValue();
 			const int32_t shown = menu->getValue();
-			const int64_t before = arp.rendered(menu);
+			const int64_t before = ArpWorld::rendered(menu);
 			SentMidi sent;
 			// Down from the top of the range (note probability starts at 100%), up from anywhere else.
 			menu->selectEncoderAction(shown == menu->getMaxValue() ? -3 : 3);
 			menu->readCurrentValue();
-			const int64_t after = arp.rendered(menu);
+			const int64_t after = ArpWorld::rendered(menu);
 			CHECK_TEXT(after != before, key.c_str());
 			recording.check(key, std::format("{} to {}: {} to {}, {}", shown, menu->getValue(), before, after,
 			                                 followedCCs(sent.ccs())));
 			actionLogger.undo();
 			CHECK(arp.open(where, menu));
-			LONGLONGS_EQUAL_TEXT(before, arp.rendered(menu), key.c_str());
+			LONGLONGS_EQUAL_TEXT(before, ArpWorld::rendered(menu), key.c_str());
 		}
 	}
 	recording.finish();
@@ -395,7 +397,7 @@ TEST(ArpParamTests, EachArpParametersAutomationPlaysIntoTheArpeggiator) {
 				Memory playing{};
 				arp.managerOf(where).toForTimeline()->setPlayPos(pos, soundEditor.getCurrentModelStack(playing.data()),
 				                                                 false);
-				values.push_back(arp.rendered(menu));
+				values.push_back(ArpWorld::rendered(menu));
 			}
 			CHECK_TEXT(values[0] != values[1], key.c_str());
 			recording.check(key, values);
@@ -447,8 +449,10 @@ std::vector<std::string> learnedIn(Song& song) {
 			kit = static_cast<Kit*>(output);
 		}
 	}
-	CHECK(synth != nullptr);
-	CHECK(kit != nullptr);
+	if (synth == nullptr || kit == nullptr) {
+		FAIL("the song has no synth or no kit");
+		return {};
+	}
 	auto* synth_clip = static_cast<InstrumentClip*>(synth->getActiveClip());
 	auto* kit_clip = static_cast<InstrumentClip*>(kit->getActiveClip());
 	auto* drum = static_cast<SoundDrum*>(kit->firstDrum);
@@ -516,7 +520,10 @@ TEST(ArpParamTests, KnobsLearnedFromTheArpsMenusLoadBackWithTheSong) {
 	}
 	std::string text = save(*arp.world.song);
 	Song* loaded = load(text);
-	CHECK(loaded != nullptr);
+	if (loaded == nullptr) {
+		FAIL("the song didn't load");
+		return;
+	}
 	const std::vector<std::string> read = learnedIn(*loaded);
 	loaded->~Song();
 	delugeDealloc(loaded);
@@ -550,10 +557,7 @@ public:
 		nameAfterWhatItsOf(line);
 		std::string owner_of_line = owner();
 		// An element closed on the line it ends on, or a tag holding text closed on its own line
-		if (line.starts_with("<") && (line.ends_with("/>") || line.find("</") != std::string_view::npos)) {
-			open_.pop_back();
-		}
-		else if (!line.starts_with("<") && line.ends_with("/>")) {
+		if (line.ends_with("/>") || (line.starts_with("<") && line.find("</") != std::string_view::npos)) {
 			open_.pop_back();
 		}
 		return owner_of_line;
@@ -651,7 +655,7 @@ private:
 		if (parent == "soundSources") {
 			drums_of_[owner()].push_back(owns.substr(owner().size() + 1));
 		}
-		open_.push_back({.name = std::move(name), .owner = std::move(owns)});
+		open_.push_back({.name = std::move(name), .owner = std::move(owns), .output = {}});
 	}
 };
 } // namespace
@@ -829,12 +833,26 @@ struct Pattern {
 // Short and long notes, one or several, held together or one after another.
 std::vector<Pattern> const& patterns() {
 	static const std::vector<Pattern> all{
-	    {.name = "short note", .notes = {{0, 0, 12}}},
-	    {.name = "long note", .notes = {{0, 0, kOutputBar}}},
-	    {.name = "repeated notes", .notes = {{0, 0, 12}, {0, 96, 30}, {0, 192, 60}, {0, 288, 96}}},
-	    {.name = "chord", .notes = {{0, 0, 192}, {1, 0, 192}, {2, 0, 192}}},
-	    {.name = "staggered", .notes = {{0, 0, 288}, {1, 96, 192}, {2, 192, 48}}},
-	    {.name = "short notes", .notes = {{0, 0, 12}, {1, 96, 12}, {2, 192, 12}, {0, 288, 12}}},
+	    {.name = "short note", .notes = {{.which = 0, .pos = 0, .length = 12}}},
+	    {.name = "long note", .notes = {{.which = 0, .pos = 0, .length = kOutputBar}}},
+	    {.name = "repeated notes",
+	     .notes = {{.which = 0, .pos = 0, .length = 12},
+	               {.which = 0, .pos = 96, .length = 30},
+	               {.which = 0, .pos = 192, .length = 60},
+	               {.which = 0, .pos = 288, .length = 96}}},
+	    {.name = "chord",
+	     .notes = {{.which = 0, .pos = 0, .length = 192},
+	               {.which = 1, .pos = 0, .length = 192},
+	               {.which = 2, .pos = 0, .length = 192}}},
+	    {.name = "staggered",
+	     .notes = {{.which = 0, .pos = 0, .length = 288},
+	               {.which = 1, .pos = 96, .length = 192},
+	               {.which = 2, .pos = 192, .length = 48}}},
+	    {.name = "short notes",
+	     .notes = {{.which = 0, .pos = 0, .length = 12},
+	               {.which = 1, .pos = 96, .length = 12},
+	               {.which = 2, .pos = 192, .length = 12},
+	               {.which = 0, .pos = 288, .length = 12}}},
 	};
 	return all;
 }
@@ -860,20 +878,24 @@ std::vector<Variation> arpVariations(Where where) {
 	IntegerContinuous* rate = where == Where::KIT ? static_cast<IntegerContinuous*>(&gui::arpKitRateMenu)
 	                                              : static_cast<IntegerContinuous*>(&gui::arpRateMenu);
 	return {
-	    {.name = "gate 10", .settings = {{&gui::arpGateMenu, 10}}},
-	    {.name = "gate 45", .settings = {{&gui::arpGateMenu, 45}}},
-	    {.name = "rate 35 unsynced", .settings = {{rate, 35}}, .unsynced = true},
-	    {.name = "rhythm 4", .settings = {{&gui::arpRhythmMenu, 4}}},
-	    {.name = "sequence length 1", .settings = {{&gui::arpSequenceLengthMenu, 1}}},
-	    {.name = "spread gate 25", .settings = {{&gui::spreadGateMenu, 25}}},
-	    {.name = "spread octave 25", .settings = {{&gui::spreadOctaveMenu, 25}}},
-	    {.name = "spread velocity 25", .settings = {{&gui::spreadVelocityMenu, 25}}},
-	    {.name = "ratchets 25", .settings = {{&gui::ratchetAmountMenu, 25}, {&gui::ratchetProbabilityMenu, 25}}},
-	    {.name = "chords 25", .settings = {{&gui::chordPolyphonyMenu, 25}, {&gui::chordProbabilityMenu, 50}}},
-	    {.name = "note probability 25", .settings = {{&gui::randomizerNoteProbabilityMenu, 25}}},
-	    {.name = "swap probability 25", .settings = {{&gui::swapProbabilityMenu, 25}}},
-	    {.name = "bass probability 25", .settings = {{&gui::bassProbabilityMenu, 25}}},
-	    {.name = "glide probability 25", .settings = {{&gui::glideProbabilityMenu, 25}}},
+	    {.name = "gate 10", .settings = {{.menu = &gui::arpGateMenu, .value = 10}}},
+	    {.name = "gate 45", .settings = {{.menu = &gui::arpGateMenu, .value = 45}}},
+	    {.name = "rate 35 unsynced", .settings = {{.menu = rate, .value = 35}}, .unsynced = true},
+	    {.name = "rhythm 4", .settings = {{.menu = &gui::arpRhythmMenu, .value = 4}}},
+	    {.name = "sequence length 1", .settings = {{.menu = &gui::arpSequenceLengthMenu, .value = 1}}},
+	    {.name = "spread gate 25", .settings = {{.menu = &gui::spreadGateMenu, .value = 25}}},
+	    {.name = "spread octave 25", .settings = {{.menu = &gui::spreadOctaveMenu, .value = 25}}},
+	    {.name = "spread velocity 25", .settings = {{.menu = &gui::spreadVelocityMenu, .value = 25}}},
+	    {.name = "ratchets 25",
+	     .settings = {{.menu = &gui::ratchetAmountMenu, .value = 25},
+	                  {.menu = &gui::ratchetProbabilityMenu, .value = 25}}},
+	    {.name = "chords 25",
+	     .settings = {{.menu = &gui::chordPolyphonyMenu, .value = 25},
+	                  {.menu = &gui::chordProbabilityMenu, .value = 50}}},
+	    {.name = "note probability 25", .settings = {{.menu = &gui::randomizerNoteProbabilityMenu, .value = 25}}},
+	    {.name = "swap probability 25", .settings = {{.menu = &gui::swapProbabilityMenu, .value = 25}}},
+	    {.name = "bass probability 25", .settings = {{.menu = &gui::bassProbabilityMenu, .value = 25}}},
+	    {.name = "glide probability 25", .settings = {{.menu = &gui::glideProbabilityMenu, .value = 25}}},
 	};
 }
 // The arp parameters which change notes with the arp off (Arpeggiator::noteOn()). Reverse probability does too, but
@@ -881,8 +903,8 @@ std::vector<Variation> arpVariations(Where where) {
 std::vector<Variation> offVariations() {
 	namespace gui = deluge::gui;
 	return {
-	    {.name = "spread velocity 25", .settings = {{&gui::spreadVelocityMenu, 25}}},
-	    {.name = "note probability 30", .settings = {{&gui::randomizerNoteProbabilityMenu, 30}}},
+	    {.name = "spread velocity 25", .settings = {{.menu = &gui::spreadVelocityMenu, .value = 25}}},
+	    {.name = "note probability 30", .settings = {{.menu = &gui::randomizerNoteProbabilityMenu, .value = 30}}},
 	};
 }
 
@@ -898,7 +920,10 @@ public:
 		drums[0] = world.drum;
 		for (int32_t index = 1; index < 3; ++index) {
 			NoteRow* row = world.kit_clip->noteRows.insertNoteRowAtIndex(index);
-			CHECK(row != nullptr);
+			if (row == nullptr) {
+				FAIL("the kit's clip took no row");
+				return;
+			}
 			Memory memory{};
 			auto* stack = world.stack(memory)->addTimelineCounter(world.kit_clip)->addNoteRow(index, row);
 			ParamManagerForTimeline drum_params;
@@ -956,12 +981,14 @@ public:
 		CHECK(stack->autoParam->setNodeAtPos(0, INT32_MAX, false) >= 0);
 		CHECK(stack->autoParam->setNodeAtPos(kOutputBar / 2, INT32_MIN, false) >= 0);
 		stack->paramCollection->notifyParamModifiedInSomeWay(stack, old_value, true, false, true);
-		static const Pattern kTwoNotes{.name = "two notes", .notes = {{0, 0, 12}, {0, kOutputBar / 2, 12}}};
-		return heard(where, ArpMode::OFF, kTwoNotes, nullptr);
+		static const Pattern two_notes{
+		    .name = "two notes",
+		    .notes = {{.which = 0, .pos = 0, .length = 12}, {.which = 0, .pos = kOutputBar / 2, .length = 12}}};
+		return heard(where, ArpMode::OFF, two_notes, nullptr);
 	}
 
 	// The arp's parameters which a variation sets are all shown where.
-	bool shows(Where where, Variation const& variation) const {
+	[[nodiscard]] bool shows(Where where, Variation const& variation) const {
 		return std::ranges::all_of(variation.settings, [&](Setting const& s) { return openAfterGate(where, s.menu); });
 	}
 	// Opens a menu item for where after the arp's gate, which sets the sound editor's arp settings to where's: the
@@ -983,13 +1010,13 @@ private:
 		}
 	}
 	void add(Where where, Placed const& note) const {
-		static constexpr std::array<int32_t, 3> kPitches{60, 64, 67};
+		static constexpr std::array<int32_t, 3> pitches{60, 64, 67};
 		Memory memory{};
 		auto* clip_stack = world.stack(memory)->addTimelineCounter(clipOf(where));
 		NoteRow* row = nullptr;
 		int32_t id = 0;
 		if (where == Where::SYNTH) {
-			id = kPitches.at(note.which);
+			id = pitches.at(note.which);
 			row = world.synth_clip->getNoteRowForYNote(id);
 			if (row == nullptr) {
 				row = world.synth_clip->noteRows.insertNoteRowAtY(id);
@@ -999,7 +1026,10 @@ private:
 			id = note.which;
 			row = world.kit_clip->noteRows.getElement(id);
 		}
-		CHECK(row != nullptr);
+		if (row == nullptr) {
+			FAIL("no row for the note");
+			return;
+		}
 		CHECK(row->attemptNoteAdd(note.pos, note.length, 100, kNumProbabilityValues, Iterance{}, 0,
 		                          clip_stack->addNoteRow(id, row), nullptr)
 		      != 0);
