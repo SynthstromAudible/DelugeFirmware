@@ -39,6 +39,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_view.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/record_pairs.h"
@@ -747,6 +748,8 @@ bool note_made_clip(Clip& clip, model::ClipList list, int32_t index, MadeKind ki
 		count_overflow();
 		return false;
 	}
+	// The render may reach it from here on, before the commit lists it: it reads it as its records stand
+	model::give_view(clip);
 	g_made[count] =
 	    MadeClip{.clip = &clip, .list = list, .index = index, .kind = kind, .by_render = memory::onRenderTier()};
 	g_made_count.store(count + 1, std::memory_order_release);

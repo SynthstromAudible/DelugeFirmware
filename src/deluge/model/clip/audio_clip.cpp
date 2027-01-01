@@ -26,6 +26,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/sample_writes.h"
@@ -126,6 +127,7 @@ AudioClip::AudioClip(Song& song, uint32_t loadedId) : Clip(ClipType::AUDIO, song
 	// runtime cache (sampleHolder / sampleControls / overdubs) from it. The defaults live in DocAudioClip's member
 	// initializers.
 	deriveEngineFromDoc();
+	deluge::model::give_view(*this); // with its record's attack and voice priority, still unlisted
 }
 
 AudioClip::~AudioClip() {
@@ -1141,6 +1143,9 @@ void AudioClip::getScrollAndZoomInSamples(int32_t xScroll, int32_t xZoom, int64_
 // Attack is DOM-owned: the accessor reads/writes the record directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 int32_t AudioClip::attack() const {
+	if (deluge::memory::onRenderTier()) {
+		return played_view().attack;
+	}
 	const deluge::project::DocAudioClip* const record = doc();
 	deluge::contract::check(record != nullptr, "AC4A"_f);
 	return record->attack;
@@ -1153,6 +1158,9 @@ void AudioClip::setAttack(int32_t value) {
 // Voice priority is DOM-owned: the accessor reads/writes the record directly (no engine copy).
 // Bound for the whole clip lifetime (ctor→dtor), so an unbound record here is a logic error, not a runtime state.
 VoicePriority AudioClip::voicePriority() const {
+	if (deluge::memory::onRenderTier()) {
+		return played_view().voice_priority;
+	}
 	const deluge::project::DocAudioClip* const record = doc();
 	deluge::contract::check(record != nullptr, "AC4P"_f);
 	return record->voice_priority;

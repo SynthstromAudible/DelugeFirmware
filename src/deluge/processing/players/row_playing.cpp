@@ -702,7 +702,7 @@ void ClipPlayer::play_rows(ModelStackWithTimelineCounter& clip_stack) {
 		ticks_til_next_row_event_ = clip.lastProcessedPos;
 	}
 	else {
-		ticks_til_next_row_event_ = clip.loopLength() - clip.lastProcessedPos;
+		ticks_til_next_row_event_ = clip.played_loop_length() - clip.lastProcessedPos;
 	}
 
 	// see if it's starting or ending - might be needed for iterance
@@ -1331,7 +1331,7 @@ void ClipPlayer::seek_row(PlayedRow& row, int32_t new_pos) {
 void ClipPlayer::reseek_row(RowPlayer& player) {
 	PlayedRow row{.player = &player, .record = player.record, .stack_id = player.record->y};
 	// Where the clip stands, as from its start: what a seek to the clip's position gives the row
-	seek_row(row, std::max<int32_t>(clip_.repeatCount, 0) * clip_.loopLength()
+	seek_row(row, std::max<int32_t>(clip_.repeatCount, 0) * clip_.played_loop_length()
 	                  + clip_.getCurrentPosAsIfPlayingInForwardDirection());
 }
 

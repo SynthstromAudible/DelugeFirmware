@@ -185,6 +185,10 @@ void RowPublishing::take(::Song& song) noexcept {
 	if (batch->settings) {
 		take_staged_settings(song);
 	}
+	// The views first: a row the take seeks or stops reads its clip's length as the same operation left it
+	for (const RowBatch::View& view : batch->views) {
+		view.clip->take_view(view.view, view.render_writes);
+	}
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));

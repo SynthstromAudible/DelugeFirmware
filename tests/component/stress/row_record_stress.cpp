@@ -14,15 +14,25 @@
 // records each round, as a clip publishes its row table; the walker plays each table it takes, never the list. With
 // STRESS_WALK_MODEL the walker reads the list instead.
 //
+// With the argument "clips" it runs the clip-record leg: the editor writes, restores and erases the records of a store
+// of the clip records' kind (ModelEdit::ClipRecord, as a clip's fields and an audio clip's records are), and stages
+// every clip's view (model::ClipView) each round, as a clip's view rides the batch; the walker reads each view it
+// takes, never the store, and writes none of the records. That is the render W4 leaves: today's render still writes
+// clip records on its tick, so ClipRecord holds it, and W4 flips holdsRender(CLIP_RECORD) with this leg as its proof.
+// With STRESS_WALK_MODEL the walker reads the store instead.
+//
 // Built and run in the ThreadSanitizer tree (tests/trees/tsan) beside the other stress binaries.
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
+#include "model/clip/clip_view.h"
 #include "playback/move_section.h"
 #include "processing/engines/model_retire.h"
 #include "project/chunked_pos_vector.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/ordered_pos_vector.h"
+#include "project/record_store.h"
+#include "project/shared.h"
 #include "util/structural_edit_probe.h"
 
 #include <atomic>
@@ -352,14 +362,104 @@ void kit_walker() {
 	std::fprintf(stderr, "row_record_stress kit rows: %llu\n", static_cast<unsigned long long>(sum));
 }
 
+/// A clip's record: plain values, as a clip's fields and an audio clip's record are.
+struct StressClip {
+	int32_t loop_length = 0;
+	int32_t attack = 0;
+	uint32_t magic = kMagic;
+};
+/// A store of clip records, as AudioClipStructure: its map's edits and its records' swaps are of the clip records'
+/// kind, which holds the render until W4 (and then holds nothing).
+using ClipStore = deluge::project::RecordStore<uint32_t, StressClip, deluge::project::ModelEdit::ClipRecord,
+                                               deluge::project::ModelEdit::ClipRecord>;
+constexpr uint32_t kClips = 16;
+
+/// A clip's view as the render reads it, and whether it was copied whole.
+struct StressView {
+	deluge::model::ClipView view;
+	uint32_t magic = kMagic;
+};
+/// One batch's views.
+struct Views {
+	std::vector<StressView> views;
+};
+
+ClipStore g_clips;
+deluge::base::concurrency::Publication<Views, FreeAtOnce<Views>> g_views;
+
+void clip_editor() {
+	deluge::project::Shared<StressClip> held; // a version an undo step holds: the next write copies it
+	for (int32_t round = 0; round < kRounds; ++round) {
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+		const auto key = static_cast<uint32_t>(round) % kClips;
+		if (round % 3 == 0) {
+			held = g_clips.version(key);
+		}
+		{
+			auto record = g_clips.write(key, {});
+			record->loop_length = round;
+			record->attack = -round;
+		}
+		if (round % 5 == 0 && held) {
+			g_clips.restore(key, held, {}); // an undo puts a version back
+		}
+		if (round % 7 == 0) {
+			g_clips.erase((key + 1) % kClips, {}); // a clip that goes takes its record
+		}
+		auto views = std::make_unique<Views>();
+		views->views.reserve(kClips);
+		for (uint32_t k = 0; k < kClips; ++k) {
+			if (const StressClip* clip = g_clips.find(k)) {
+				views->views.push_back(
+				    {.view = {.loop_length = clip->loop_length, .attack = clip->attack}, .magic = clip->magic});
+			}
+		}
+		g_views.reserve_stage();
+		g_views.stage(std::move(views));
+	}
+	held = {};
+	g_done.store(true, std::memory_order_release);
+}
+
+void clip_walker() {
+	uint64_t sum = 0;
+	while (!g_done.load(std::memory_order_acquire)) {
+		const AudioExcludedSection section;
+		(void)g_views.take_staged([](const Views&) { return true; });
+#ifdef STRESS_WALK_MODEL
+		for (uint32_t k = 0; k < kClips; ++k) {
+			const StressClip* clip = g_clips.find(k);
+			if (clip == nullptr) {
+				continue;
+			}
+			const StressView view{.view = {.loop_length = clip->loop_length, .attack = clip->attack},
+			                      .magic = clip->magic};
+#else
+		const Views* views = g_views.current();
+		if (views == nullptr) {
+			continue;
+		}
+		for (const StressView& view : views->views) {
+#endif
+			if (view.magic != kMagic) {
+				std::fprintf(stderr, "row_record_stress: a clip's view read mid-write\n");
+				std::abort();
+			}
+			sum += static_cast<uint64_t>(view.view.loop_length - view.view.attack);
+		}
+	}
+	std::fprintf(stderr, "row_record_stress clips: %llu\n", static_cast<unsigned long long>(sum));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
 	const std::string_view mode = argc > 1 ? std::string_view{argv[1]} : std::string_view{};
 	const bool rows = mode == "rows";
 	const bool kit = mode == "kit";
-	std::thread render(kit ? kit_walker : rows ? row_walker : walker);
-	std::thread interaction(kit ? kit_editor : rows ? row_editor : editor);
+	const bool clips = mode == "clips";
+	std::thread render(clips ? clip_walker : kit ? kit_walker : rows ? row_walker : walker);
+	std::thread interaction(clips ? clip_editor : kit ? kit_editor : rows ? row_editor : editor);
 	interaction.join();
 	render.join();
 	for (const StressKitRow& row : g_kit_rows) {

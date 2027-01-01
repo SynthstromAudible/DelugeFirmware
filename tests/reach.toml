@@ -3087,6 +3087,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/clip_transition_service_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_transpose_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/clip_view_transition_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/clip_views_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/colour_derivation_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/context_menu_behaviour_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/context_menu_bridge_spec.cpp" = ["ui-scenes-spec"]

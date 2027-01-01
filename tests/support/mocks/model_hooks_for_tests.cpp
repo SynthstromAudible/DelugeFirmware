@@ -104,6 +104,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case deluge::project::ModelEdit::NodesAtIndex:
 	case deluge::project::ModelEdit::RowRecord:
 	case deluge::project::ModelEdit::Settings:
+	case deluge::project::ModelEdit::ClipRecord:
 		// The op's own guard is one level; a compound edit around it is a second.
 		if (counts.depth < 2) {
 			counts.lone_node_edits++;

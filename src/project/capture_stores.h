@@ -133,7 +133,7 @@ struct ClipModeRecords {
 struct AudioClipRecords {
 	using Key = uint32_t;
 	using Record = DocAudioClip;
-	using Noted = RecordStore<Key, Record>::Noted;
+	using Noted = RecordStore<Key, Record, ModelEdit::ClipRecord, ModelEdit::ClipRecord>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 };
