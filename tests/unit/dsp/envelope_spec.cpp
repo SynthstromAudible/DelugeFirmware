@@ -20,28 +20,49 @@
 // refactor. Asserts the stage-machine contract (the audio bit-exactness itself is pinned end-to-end
 // by the golden masters). Runs on x86 (SIMDe) and ARM/QEMU via CTest.
 
-#include "instruments/classic/audio/modulation/envelope.h"
 #include <cstdint>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fixed.envelope;
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.state;
 
 namespace {
-using Stage = Envelope::Stage;
+using deluge::dsp::Q;
+using deluge::dsp::UQ;
+using deluge::dsp::fixed::StageChange;
+using deluge::instruments::classic::audio::modulation::AttackStart;
+using deluge::instruments::classic::audio::modulation::Envelope;
+using deluge::instruments::classic::audio::modulation::HasSustain;
+using Stage = deluge::instruments::classic::audio::modulation::EnvelopeStage;
 
 constexpr int32_t kFull = 2147483647; // q31 max == a fully-open envelope level.
 constexpr int32_t kOff = -2147483648; // the centred output of a silent envelope.
 constexpr uint32_t kBlock = 16;       // samples per render block.
 constexpr uint32_t kRate = 65536;     // a moderate per-sample rate (a stage spans ~8 blocks at this).
 
+// Start a note: from the attack's foot, or straight in its decay at @p sustain.
+StageChange start(Envelope& env, AttackStart attack = AttackStart::Attack, int32_t sustain = 0) {
+	return env.start({.attack = attack, .sustain = Q<31>::from_raw(sustain)}).change;
+}
+
+// Whether the envelope sits at its attack's foot, not yet moved.
+bool at_attack_start(const Envelope& env) {
+	return env.stage() == Stage::Attack && env.run.position.position == 0;
+}
+
 // Render one block of the classic ADSR, as the voice renders a default sound.
 int32_t render(Envelope& env, uint32_t attack, uint32_t decay, uint32_t sustain, uint32_t release) {
 	return env
-	    .render(kBlock, attack, decay, deluge::dsp::Q<31>::from_raw(static_cast<int32_t>(sustain)), release,
-	            deluge::instruments::classic::state::EnvelopeState{}, deluge::dsp::Q<31>{})
-	    .raw();
+	    .render(kBlock, {.attack = UQ<23>::from_raw(attack),
+	                     .decay = UQ<23>::from_raw(decay),
+	                     .release = UQ<23>::from_raw(release),
+	                     .sustain = Q<31>::from_raw(static_cast<int32_t>(sustain))})
+	    .level.raw();
 }
 
 // Drive the envelope until it reaches @p target (or give up), returning the blocks taken.
@@ -60,27 +81,27 @@ int32_t driveUntil(Envelope& env, Stage target, uint32_t attack, uint32_t decay,
 describe envelope_spec_body("Envelope", ${
 	it("starts a note at the bottom of the attack stage", _ {
 		Envelope env;
-		env.note_on(false);
+		start(env);
 		expect(env.stage()).to_equal(Stage::Attack);
-		expect(env.is_at_attack_start()).to_be_truthy();
-		expect(env.output_level().raw()).to_equal(0);
+		expect(at_attack_start(env)).to_be_truthy();
+		expect(env.run.level.raw()).to_equal(0);
 	});
 
 	it("can start straight in decay at full level", _ {
 		Envelope env;
-		(void)env.note_on(true, deluge::dsp::Q<31>::from_raw(kFull));
+		start(env, AttackStart::SkipToDecay, kFull);
 		expect(env.stage()).to_equal(Stage::Decay);
-		expect(env.output_level().raw()).to_equal(kFull);
+		expect(env.run.level.raw()).to_equal(kFull);
 	});
 
 	it("rises monotonically through the attack", _ {
 		Envelope env;
-		env.note_on(false);
+		start(env);
 		int32_t first = render(env, kRate, kRate, kFull, kRate);
 		int32_t second = render(env, kRate, kRate, kFull, kRate);
 		expect(env.stage()).to_equal(Stage::Attack); // still attacking at this rate
 		expect(first).to_be_less_than(second);
-		expect(env.is_at_attack_start()).to_equal(false); // it has advanced
+		expect(at_attack_start(env)).to_equal(false); // it has advanced
 	});
 
 	it("ends an attack under way at once at a very fast rate, however the rate times the block wraps", _ {
@@ -88,7 +109,7 @@ describe envelope_spec_body("Envelope", ${
 		// end, as a step past the stage's end does.
 		for (const uint32_t fast : {uint32_t{1} << 28, uint32_t{0x7fffffff}}) {
 			Envelope env;
-			env.note_on(false);
+			start(env);
 			render(env, kRate, kRate, kFull, kRate); // the attack under way
 			render(env, fast, kRate, kFull, kRate);
 			expect(env.stage()).not_().to_equal(Stage::Attack);
@@ -97,7 +118,7 @@ describe envelope_spec_body("Envelope", ${
 
 	it("settles in sustain near the sustain level", _ {
 		Envelope env;
-		env.note_on(false);
+		start(env);
 		expect(driveUntil(env, Stage::Sustain, kRate, kRate, kFull, kRate)).to_be_greater_than(0);
 		// Hold a while to let the smoother settle, then the output should be near full (positive).
 		int32_t level = 0;
@@ -110,9 +131,9 @@ describe envelope_spec_body("Envelope", ${
 
 	it("releases down to silence and turns off", _ {
 		Envelope env;
-		env.note_on(false);
+		start(env);
 		driveUntil(env, Stage::Sustain, kRate, kRate, kFull, kRate);
-		env.note_off(/*has_sustain=*/true);
+		std::ignore = env.key_up(HasSustain::Yes);
 		expect(env.stage()).to_equal(Stage::Release);
 		expect(driveUntil(env, Stage::Off, kRate, kRate, kFull, kRate)).to_be_greater_than(0);
 		expect(render(env, kRate, kRate, kFull, kRate)).to_equal(kOff); // stays silent once off
@@ -120,25 +141,28 @@ describe envelope_spec_body("Envelope", ${
 
 	it("ignores a note-off when there is no sustain to release", _ {
 		Envelope env;
-		env.note_on(false);
-		env.note_off(/*has_sustain=*/false);
+		start(env);
+		std::ignore = env.key_up(HasSustain::No);
 		// The note-off is deferred, not acted on — we're still in the attack, not releasing.
 		expect(env.stage()).to_equal(Stage::Attack);
 	});
 
-	it("reports a stage change exactly once", _ {
+	it("reports a stage change at a note-on, and none from a block that stays in its stage", _ {
 		Envelope env;
-		env.note_on(false);
-		expect(env.take_stage_changed()).to_be_truthy();
-		expect(env.take_stage_changed()).to_equal(false);
+		expect(start(env)).to_equal(StageChange::Yes);
+		const auto out = env.render(kBlock, {.attack = UQ<23>::from_raw(kRate),
+		                                     .decay = UQ<23>::from_raw(kRate),
+		                                     .release = UQ<23>::from_raw(kRate),
+		                                     .sustain = Q<31>::from_raw(kFull)});
+		expect(out.change).to_equal(StageChange::No);
 	});
 
 	it("enters the requested stage at the requested fast-release rate", _ {
 		Envelope env;
-		env.note_on(false);
-		env.unconditional_release(Stage::FastRelease, 5000);
+		start(env);
+		std::ignore = env.fast_release(UQ<23>::from_raw(5000));
 		expect(env.stage()).to_equal(Stage::FastRelease);
-		expect(env.fast_release_rate()).to_equal(5000u);
+		expect(env.fast_rate.raw()).to_equal(5000u);
 	});
 });
 // clang-format on
