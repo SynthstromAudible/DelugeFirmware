@@ -23,7 +23,6 @@
 #include "model/action/step_owner.h"
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
-#include "project/shared.h"
 #include "util/container/enum_to_string_map.hpp"
 import std.compat;
 import deluge.project.takes;
@@ -40,6 +39,11 @@ class ClipArray;
 class AudioClip;
 class ModelStackWithAutoParam;
 class ModelStack;
+namespace deluge::project {
+template <class Key, class T>
+struct VersionPair; // project/captured_versions.h
+} // namespace deluge::project
+
 namespace deluge::bridge {
 struct LaneTarget;
 }
@@ -70,9 +74,9 @@ public:
 	/// @return The bytes this step holds: itself and its records, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;
 
-	/// @return What the step's take record of @p clip's take replaced (a null version: no mark), when that record is
-	///         all the step holds: a take aborted before its pass recorded anything else. Empty otherwise.
-	[[nodiscard]] std::optional<deluge::project::Shared<deluge::project::TakeMark>>
+	/// @return The step's pair of @p clip's take record, when that pair is all the step holds: a take aborted before
+	///         its pass recorded anything else. Null otherwise.
+	[[nodiscard]] const deluge::project::VersionPair<deluge::project::TakeKey, deluge::project::TakeMark>*
 	sole_take_of(deluge::project::ClipId clip) const;
 	/// @return Whether the step holds nothing: no records.
 	[[nodiscard]] bool empty() const noexcept { return firstConsequence == nullptr; }

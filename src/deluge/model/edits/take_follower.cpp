@@ -56,7 +56,7 @@ void TakeFollower::operator()(const project::Change& change) {
 	const auto& pairs = change.pairs().template of<project::TakeRecords>();
 	// A pair takes back what its replaced mark began when the mark goes, or an older one comes back
 	const auto back = [](const auto& pair) { return project::takes_back(pair.before.get(), pair.after.get()); };
-	// Undone, newest first: each launch back, then playback, the overdubs, the takes
+	// Undone: each launch back, then playback, the overdubs, the takes, in the pairs' order reversed
 	for (const TakeKind kind : {TakeKind::LaunchHandOver, TakeKind::Playback, TakeKind::Overdub, TakeKind::Take}) {
 		for (const auto& pair : pairs | std::views::reverse) {
 			if (pair.key.kind != kind || !back(pair)) {
@@ -79,10 +79,10 @@ void TakeFollower::operator()(const project::Change& change) {
 			}
 		}
 	}
-	// Redone, oldest first: each launch again, then the takes, the overdubs, playback
+	// Redone: each launch again, then the takes, the overdubs, playback, in the pairs' order
 	for (const TakeKind kind : {TakeKind::LaunchHandOver, TakeKind::Take, TakeKind::Overdub, TakeKind::Playback}) {
 		for (const auto& pair : pairs) {
-			if (pair.key.kind != kind || back(pair)) {
+			if (pair.key.kind != kind || !pair.after || back(pair)) {
 				continue;
 			}
 			if (kind == TakeKind::LaunchHandOver) {

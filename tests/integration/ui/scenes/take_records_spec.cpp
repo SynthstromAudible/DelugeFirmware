@@ -1,5 +1,5 @@
 // A take's records: what each recording pass began (a take, an overdub, playback), as the take store's records. The
-// take handler follows each pair an undo or a redo puts back, once the step's other records are back.
+// take follower follows each pair an undo or a redo puts back, once the step's other records are back.
 
 #include "app/hosts.h"
 #include "base/error.h"
@@ -13,6 +13,8 @@
 #include "model/edits/clip_edits.h"
 #include "model/edits/commit.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
+#include "model/edits/set_song_settings.h"
 #include "model/edits/take_edits.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -105,19 +107,27 @@ bool on_after_take_undo(Song& song, Clip& clip) {
 	return on;
 }
 
-/// An overdub on @p f's output, a clone of its clip, listed and marked in one pass's step, on in the session.
+/// An overdub on @p f's output, a clone of its clip, on in the session: handed in unrecorded, then marked and its
+/// listing claimed in one pass's step, as a take's hand-in and start recording do.
 /// @return The overdub.
 Clip* overdub_of(spec::SongFixture& f) {
 	deluge::edits::Context ctx{*f.song, f.song->project};
 	const deluge::playback::RecordingPass pass = deluge::playback::current_pass();
 	deluge::edits::AddClip add{deluge::project::TrackId{f.instrument->id().value_or(0)},
 	                           deluge::model::ClipList::Session, 1, id_of(*f.clip)};
-	if (deluge::edits::apply_in_pass(ctx, add, pass) != Error::NONE || !add.id()) {
+	const bool added = [&] {
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // as the drain's hand-in
+		const deluge::edits::RecordNothing recording{f.song->project};
+		return add.apply(ctx).has_value();
+	}();
+	if (!added || !add.id()) {
 		return nullptr;
 	}
 	deluge::edits::MarkTake mark{TakeKey{.kind = TakeKind::Overdub, .clip = *add.id()},
 	                             TakeMark{.serial = std::to_underlying(pass)}};
-	if (deluge::edits::apply_in_pass(ctx, mark, pass) != Error::NONE) {
+	deluge::edits::ClaimListing listing{*add.id()};
+	if (deluge::edits::apply_in_pass(ctx, mark, pass) != Error::NONE
+	    || deluge::edits::apply_in_pass(ctx, listing, pass) != Error::NONE) {
 		return nullptr;
 	}
 	Clip* const overdub = f.song->clipForId(std::to_underlying(*add.id()));
@@ -140,6 +150,38 @@ describe take_records("a take's records", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(static_cast<int32_t>(playbackHandler.playbackState)).to_equal(0);
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(playbackHandler.isInternalClockActive()).to_be_true();
+		playbackHandler.endPlayback();
+		fresh();
+	});
+
+	it("undoes a tempoless take's tempo and its playback in one step, the record mode left", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const uint32_t tempo = f.song->getTimePerTimerTickRounded();
+		// As a tempoless finish does: the tempo in the take's pass's step, record mode left (the next pass begun),
+		// then playback started and marked as the take's pass's
+		const deluge::playback::RecordingPass pass = deluge::playback::current_pass();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetSongSettings set{[](Song& song) { song.setTempoFromNumSamples(2000.0F); }};
+		expect(deluge::edits::apply(ctx, set,
+		                            {.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED, .owner = pass}))
+		    .to_equal(Error::NONE);
+		const uint32_t taken = f.song->getTimePerTimerTickRounded();
+		expect(taken).not_().to_equal(tempo);
+		playbackHandler.switch_recording_off();
+		deluge::edits::MarkTake began{TakeKey{.kind = TakeKind::Playback}, TakeMark{.serial = std::to_underlying(pass)}};
+		expect(deluge::edits::apply_in_pass(ctx, began, pass)).to_equal(Error::NONE);
+		playbackHandler.setupPlaybackUsingInternalClock();
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		if (actionLogger.firstAction[BEFORE] != nullptr) {
+			expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null(); // one step: the take's
+		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(f.song->getTimePerTimerTickRounded()).to_equal(tempo);
+		expect(static_cast<int32_t>(playbackHandler.playbackState)).to_equal(0);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(f.song->getTimePerTimerTickRounded()).to_equal(taken);
 		expect(playbackHandler.isInternalClockActive()).to_be_true();
 		playbackHandler.endPlayback();
 		fresh();
@@ -300,6 +342,7 @@ describe take_records("a take's records", ${
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(f.song->clipForId(overdub->id())).to_be_null(); // the step's records took it out
 		expect(on_or_starting(*f.song, *f.clip)).to_be_true(); // its output plays its other clip on
+		expect(f.clip->output->getActiveClip()).to_equal(static_cast<Clip*>(f.clip));
 		stop();
 		fresh();
 	});

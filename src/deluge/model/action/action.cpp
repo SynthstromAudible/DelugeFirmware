@@ -20,7 +20,6 @@
 #include "model/edits/reversible_edit.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
-#include "project/shared.h"
 
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
@@ -127,21 +126,21 @@ std::size_t Action::memory_bytes() const noexcept {
 	return bytes;
 }
 
-std::optional<deluge::project::Shared<deluge::project::TakeMark>>
+const deluge::project::VersionPair<deluge::project::TakeKey, deluge::project::TakeMark>*
 Action::sole_take_of(deluge::project::ClipId clip) const {
 	namespace project = deluge::project;
 	if (firstConsequence == nullptr || firstConsequence->next != nullptr
 	    || firstConsequence->type != Consequence::CONSEQUENCE_EDIT) {
-		return std::nullopt;
+		return nullptr;
 	}
 	const deluge::edits::ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(firstConsequence)->inverse();
 	if (inverse == nullptr || inverse->merge_key() != deluge::edits::MergeKey::RECORD_PAIRS) {
-		return std::nullopt;
+		return nullptr;
 	}
 	const project::CapturedVersions& pairs = static_cast<const deluge::edits::RecordPairs*>(inverse)->pairs();
 	const project::PairsOf<project::TakeRecords>& takes = pairs.of<project::TakeRecords>();
 	if (takes.size() != 1 || takes.front().key != project::TakeKey{.kind = project::TakeKind::Take, .clip = clip}) {
-		return std::nullopt;
+		return nullptr;
 	}
 	bool alone = true;
 	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
@@ -150,9 +149,9 @@ Action::sole_take_of(deluge::project::ClipId clip) const {
 		}
 	});
 	if (!alone) {
-		return std::nullopt;
+		return nullptr;
 	}
-	return takes.front().before;
+	return &takes.front();
 }
 
 void Action::add_consequence(ConsequenceRecord record) {

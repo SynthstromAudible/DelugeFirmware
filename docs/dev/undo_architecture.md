@@ -58,10 +58,11 @@ skips a store the change did not write.
     `fold_into_newest` where it opens no step (a preview, or a history with no newest step), each with
     `Cause::Write`.
   - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
-- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to
-  what a restore put back. The take store's follower is `TakeFollower` (`model/edits/take_follower.*`, P5-5 L2-b). Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy
-  itself, at the write. Each lane moves its own forward follow-ups onto the feed as it converts its writes (the
-  forward-mirror census), and `Cause` goes with the last one: then every change is followed the same way.
+- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to what a
+  restore put back. The take store's follower is `TakeFollower` (`model/edits/take_follower.*`, P5-5 L2-b). Today both
+  act on `Cause::Restore` alone: a forward write still updates the engine's copy itself, at the write. Each lane moves
+  its own forward follow-ups onto the feed as it converts its writes (the forward-mirror census), and `Cause` goes with
+  the last one: then every change is followed the same way.
 - **Writes the feed does not see yet.** An apply with no step (no transaction), a commit no step takes that breaks the
   history (`commands::NoStep::BreakHistory`), a recording's instance copy with no RECORD step, a structure write with
   no structure step, and a take's made or dropped rows (erased from the pairs before delivery). A lane moving a follow-up onto the feed adds the delivery there first.

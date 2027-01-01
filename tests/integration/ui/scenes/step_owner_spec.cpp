@@ -9,9 +9,12 @@
 #include "model/action/history.h"
 #include "model/action/step_owner.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/take_edits.h"
 #include "model/song/song.h"
@@ -20,6 +23,7 @@
 #include "ports/session_root.h"
 #include "ports/undo_navigation.h"
 
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
@@ -321,7 +325,7 @@ describe step_owner("an undo step found by its owner", ${
 		fresh();
 	});
 
-	it("keeps next's redo when a pass records behind an undo", _ {
+	it("ends the redo when a pass records behind an undo, as next does", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh();
 		const RecordingPass first = deluge::playback::current_pass();
@@ -334,6 +338,38 @@ describe step_owner("an undo step found by its owner", ${
 		expect(actionLogger.firstAction[AFTER]).to_be_null(); // a change recorded ends what there was to redo
 		expect(actionLogger.revert(AFTER, false, false)).to_be_false();
 		expect(undo_steps()).to_equal(std::size_t{2}); // the undo closed its step: the write opens one of its own
+		fresh();
+	});
+
+	it("ends the redo when a pass claims a made clip's listing behind an undo, as next does", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh();
+		const RecordingPass first = deluge::playback::current_pass();
+		fill(step_of(first), *f.clip);
+		deluge::playback::begin_pass();
+		fill(step_of(deluge::playback::current_pass()), *f.clip);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		// A clip the render made, handed in unrecorded, and its listing claimed by its take's pass, as the hand-in does
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::AddClip add{deluge::project::TrackId{f.instrument->id().value_or(0)},
+		                           deluge::model::ClipList::Session, 1, deluge::project::ClipId{f.clip->id()}};
+		const bool added = [&] {
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // as the drain's hand-in
+		const deluge::edits::RecordNothing recording{f.song->project};
+			return add.apply(ctx).has_value();
+		}();
+		expect(added).to_be_true();
+		if (add.id()) {
+			deluge::edits::ClaimListing listing{*add.id()};
+			expect(deluge::edits::apply_in_pass(ctx, listing, first)).to_equal(deluge::Error::NONE);
+		}
+		expect(actionLogger.firstAction[AFTER]).to_be_null();
+		expect(undo_steps()).to_equal(std::size_t{2});
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true(); // the claim's step takes the clip out
+		if (add.id()) {
+			expect(f.song->clipForId(std::to_underlying(*add.id()))).to_be_null();
+		}
 		fresh();
 	});
 

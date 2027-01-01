@@ -2772,6 +2772,8 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 	uint32_t ticksLong = 3;
 
 	Action* action = nullptr;
+	// The take's pass: leaving record mode below begins the next one, and the playback it starts is this take's
+	const deluge::playback::RecordingPass pass = deluge::playback::current_pass();
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
@@ -2796,7 +2798,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 				}
 				foundAnyYet = true;
 				uint64_t loopLengthSamples = sampleHolder->getDurationInSamples(true);
-				action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
+				action = actionLogger.step_for(ActionType::RECORD, pass);
 
 				ticksLong = setTempoFromAudioClipLength(loopLengthSamples);
 			}
@@ -2835,10 +2837,9 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 		// will stop and start playback respectively
 		if (action != nullptr) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
-			deluge::edits::MarkTake began{
-			    {.kind = deluge::project::TakeKind::Playback},
-			    deluge::project::TakeMark{.serial = std::to_underlying(deluge::playback::current_pass())}};
-			if (deluge::edits::apply_in_pass(ctx, began, deluge::playback::current_pass()) != deluge::Error::NONE) {
+			deluge::edits::MarkTake began{{.kind = deluge::project::TakeKind::Playback},
+			                              deluge::project::TakeMark{.serial = std::to_underlying(pass)}};
+			if (deluge::edits::apply_in_pass(ctx, began, pass) != deluge::Error::NONE) {
 				actionLogger.note_record_failed();
 			}
 		}

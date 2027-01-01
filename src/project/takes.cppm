@@ -57,7 +57,8 @@ struct ClipLaunchState {
 };
 
 /// @brief One take record: the state "pass N began this". A clip's next take of the same kind overwrites it, so the
-///        store holds a few records per clip at most.
+///        store holds a few records per clip at most. A clip let go of leaves its records until the next load, which
+///        makes a song with none: clip ids are never used twice in a song, so no later clip finds them.
 struct TakeMark {
 	/// Counts up with each record of a key: the recording pass that made it (Take, Overdub, Playback), or the
 	/// hand-over's own serial. A pair whose way back puts a lower serial back undoes what the key's later record began.
@@ -69,9 +70,10 @@ struct TakeMark {
 };
 
 /// @return Whether a change of a key's record from @p before to @p after takes back what @p before began: the record
-///         gone, or an older one put back over it (an undo). Otherwise @p after began something (a redo, or a write).
+///         gone, or an older one put back over it (an undo). Otherwise, with an @p after, it began something (a redo,
+///         or a write); with neither, the change is none.
 [[nodiscard]] constexpr bool takes_back(const TakeMark* before, const TakeMark* after) noexcept {
-	return after == nullptr || (before != nullptr && after->serial < before->serial);
+	return before != nullptr && (after == nullptr || after->serial < before->serial);
 }
 
 /// @brief Every take record, by key. Never saved: a song starts with none, a load makes a song with none.

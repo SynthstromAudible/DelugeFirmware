@@ -1168,7 +1168,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const Action* older = newest != nullptr ? newest->nextAction : nullptr;
 		expect(older).not_().to_be_null();
 		if (older != nullptr) {
-			expect(older->sole_take_of(id_of(*f.clip)).has_value()).to_be_true();
+			expect(older->sole_take_of(id_of(*f.clip))).not_().to_be_null();
 		}
 		fresh(*f.song);
 	});
@@ -1209,7 +1209,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const Action* const step = actionLogger.firstAction[BEFORE];
 		expect(step).not_().to_be_null();
 		if (step != nullptr) {
-			expect(step->sole_take_of(id_of(*f.clip)).has_value()).to_be_true();
+			expect(step->sole_take_of(id_of(*f.clip))).not_().to_be_null();
 		}
 		fresh(*f.song);
 	});

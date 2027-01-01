@@ -839,13 +839,13 @@ void ActionLogger::drop_step_of_start_only(deluge::project::ClipId clip) {
 	for (Action** link = &firstAction[BEFORE]; *link != nullptr; link = &(*link)->nextAction) {
 		Action* const step = *link;
 		if (step->type == ActionType::RECORD) {
-			if (std::optional<deluge::project::Shared<deluge::project::TakeMark>> before = step->sole_take_of(clip)) {
-				// The store holds the mark the step wrote: what it replaced goes back unfollowed (the take is aborted
-				// already), so an older step's pair of the clip still finds the version it left
-				if (currentSong != nullptr) {
+			if (const auto* const take = step->sole_take_of(clip); take != nullptr) {
+				// Where the store still holds the mark the step wrote, what it replaced goes back unfollowed (the take
+				// is aborted already), so an older step's pair of the clip still finds the version it left. A newer
+				// step's mark of the key stands: its own pair puts back the version it found
+				if (currentSong != nullptr && currentSong->project.takes.version(take->key) == take->after) {
 					const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-					currentSong->project.takes.restore({.kind = deluge::project::TakeKind::Take, .clip = clip},
-					                                   std::move(*before), {});
+					currentSong->project.takes.restore(take->key, take->before, {});
 				}
 				delete_step(link);
 				return;

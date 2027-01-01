@@ -65,9 +65,10 @@ describe takes("what each recording pass began, as records", ${
 		expect(store.find(take_of(3))->serial).to_equal(7U);
 	});
 
-	it("starts with no marks", _ {
+	it("starts with no marks, as a loaded song's store does", _ {
 		const TakeStore store;
 		expect(store.size()).to_equal(0UZ);
+		expect(store.contains(take_of(3))).to_be_false();
 	});
 
 	it("takes back what a mark began when it goes or an older one comes back", _ {
@@ -77,6 +78,13 @@ describe takes("what each recording pass began, as records", ${
 		expect(takes_back(&newer, &older)).to_be_true();
 		expect(takes_back(nullptr, &newer)).to_be_false();
 		expect(takes_back(&older, &newer)).to_be_false();
+	});
+
+	it("takes nothing back between equal serials, or with no mark either side", _ {
+		const TakeMark one = mark(5);
+		const TakeMark same = mark(5);
+		expect(takes_back(&one, &same)).to_be_false();
+		expect(takes_back(nullptr, nullptr)).to_be_false();
 	});
 });
 // clang-format on

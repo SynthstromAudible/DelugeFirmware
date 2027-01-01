@@ -18,6 +18,7 @@
 #include "model/edits/take_edits.h"
 
 #include "base/error.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/action/history.h"
 #include "model/edits/edit.h"
@@ -34,6 +35,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.commands.history;
+import deluge.commands.steps;
 import deluge.project.takes;
 import deluge.project.transaction;
 
@@ -68,6 +70,7 @@ std::expected<Inverse, Error> ClaimListing::apply(Context& ctx) {
 }
 
 Error apply_in_pass(Context& ctx, ReversibleEdit& edit, playback::RecordingPass pass) {
+	contract::check(!memory::onRenderTier(), "TkRn a pass's write on the render tier"_f); // it may make the pass's run
 	contract::check(edit.versioned(), "TkVs a pass's write whose undo is not its versions"_f);
 	if (!edit.versioned()) {
 		return Error::BUG;
@@ -87,8 +90,10 @@ Error apply_in_pass(Context& ctx, ReversibleEdit& edit, playback::RecordingPass 
 		return inverse.error();
 	}
 	contract::check(*inverse == nullptr, "TkIv a pass's write with an inverse of its own"_f);
+	// With no step after all (no room for one), the write stands with no undo, as a take's start failing to record
+	// did: it never joins another step, which would undo it with that step's gesture
 	const std::expected<commands::StepId, Error> step =
-	    model::history().commit(std::move(transaction), &model::pass_run(pass));
+	    model::history().commit(std::move(transaction), &model::pass_run(pass), commands::NoStep::BreakHistory);
 	if (!step) {
 		return step.error();
 	}

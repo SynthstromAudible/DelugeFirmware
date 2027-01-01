@@ -65,10 +65,12 @@ void set_take_actions(TakeActions* actions) noexcept;
 
 /// @brief [interaction] The follower of one song's take records. A restore's pairs are followed once every other
 ///        record of its step is back (the store is the feed's last): an undo hands each launch back, then stops
-///        playback a take started, then each overdub, then aborts each take, newest first; a redo gives each launch
-///        again, then redoes each take, then each overdub, then playback, oldest first. A committed write is let pass:
-///        what a pass marks has already begun, and a hand-over's writer gives its launch itself. Neither copied nor
-///        moved: the feed refers to it in place.
+///        playback a take started, then each overdub, then aborts each take, each kind in the change's pair order
+///        reversed; a redo gives each launch again, then redoes each take, then each overdub, then playback, each kind
+///        in the pair order. Each pair is one clip's, and no two clips' actions bear on each other, so the order
+///        across clips of a kind is the store's key order, not the order the passes began. A committed write is let
+///        pass: what a pass marks has already begun, and a hand-over's writer gives its launch itself. Neither copied
+///        nor moved: the feed refers to it in place.
 class TakeFollower {
 public:
 	TakeFollower() = default;

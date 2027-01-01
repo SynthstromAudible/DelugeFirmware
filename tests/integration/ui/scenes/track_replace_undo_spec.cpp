@@ -1207,6 +1207,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		f.clip->armState = ArmState::ON_TO_SOLO;
 		f.clip->activeIfNoSolo = true;
 		Instrument* synth = fresh_synth();
+		expect(synth).not_().to_be_null();
 		if (synth == nullptr) {
 			return;
 		}
