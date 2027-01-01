@@ -1,0 +1,23 @@
+---
+# clang-tidy for the tests. It inherits the repo-root .clang-tidy and turns off the checks that test code can't or
+# shouldn't satisfy:
+#
+#   * cppcoreguidelines-owning-memory      — CppUTest's TEST() macros allocate each test, which every test trips.
+#   * cppcoreguidelines-avoid-c-arrays     — tests build fixed tables of inputs and expected values.
+#   * cppcoreguidelines-pro-type-vararg    — tests print with printf-style calls.
+#   * cppcoreguidelines-pro-type-union-access, cppcoreguidelines-pro-type-reinterpret-cast
+#                                          — tests look inside the firmware's unions and memory layouts.
+#   * readability-function-cognitive-complexity — a test's steps and checks make its body long, not complex.
+#
+# and reads an int8_t as the number it is, not a character whose sign may be wrong (bugprone-signed-char-misuse).
+InheritParentConfig: true
+Checks: >
+  -cppcoreguidelines-owning-memory,
+  -cppcoreguidelines-avoid-c-arrays,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-pro-type-union-access,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -readability-function-cognitive-complexity,
+CheckOptions:
+  - key: bugprone-signed-char-misuse.CharTypdefsToIgnore
+    value: int8_t

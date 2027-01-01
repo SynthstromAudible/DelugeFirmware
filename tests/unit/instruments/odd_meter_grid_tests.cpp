@@ -490,10 +490,10 @@ TEST(OddMeterGrid, ZoomingInKeepsTheBar) {
 	const int32_t z = grid.z;
 	grid.scrollTo(28 * z);
 	zoom(1); // In, to the right
-	CHECK_EQUAL(z / 2, world.song->xZoom[NAVIGATION_CLIP]);
+	CHECK_EQUAL(static_cast<uint32_t>(z / 2), world.song->xZoom[NAVIGATION_CLIP]);
 	CHECK_EQUAL(28 * z, world.song->xScroll[NAVIGATION_CLIP]);
 	zoom(-1);
-	CHECK_EQUAL(z, world.song->xZoom[NAVIGATION_CLIP]);
+	CHECK_EQUAL(static_cast<uint32_t>(z), world.song->xZoom[NAVIGATION_CLIP]);
 	CHECK_EQUAL(28 * z, world.song->xScroll[NAVIGATION_CLIP]);
 }
 
@@ -542,15 +542,16 @@ TEST(OddMeterGrid, CrossScreenRepeatsPerBar) {
 	Instruments world;
 	Grid grid(world, "7/4");
 	const int32_t z = grid.z;
-	CHECK_EQUAL(28 * z, instrumentClipView.getCrossScreenEditLevel());
+	CHECK_EQUAL(static_cast<uint32_t>(28 * z), instrumentClipView.getCrossScreenEditLevel());
 	world.song->sections[0].timeSignature = signatureOf("7/4:3+4");
-	CHECK_EQUAL(28 * z, instrumentClipView.getCrossScreenEditLevel());
+	CHECK_EQUAL(static_cast<uint32_t>(28 * z), instrumentClipView.getCrossScreenEditLevel());
 	world.song->sections[0].timeSignature = signatureOf("7/8");
 	world.song->xZoom[NAVIGATION_CLIP] = 2 * z;
-	CHECK_EQUAL(28 * z, instrumentClipView.getCrossScreenEditLevel()); // two bars of 7/8 on a page of eighths
+	CHECK_EQUAL(static_cast<uint32_t>(28 * z),
+	            instrumentClipView.getCrossScreenEditLevel()); // two bars of 7/8 on a page of eighths
 	world.song->sections[0].timeSignature = TimeSignature{};
 	world.song->xZoom[NAVIGATION_CLIP] = z;
-	CHECK_EQUAL(16 * z, instrumentClipView.getCrossScreenEditLevel());
+	CHECK_EQUAL(static_cast<uint32_t>(16 * z), instrumentClipView.getCrossScreenEditLevel());
 }
 
 // The cross-screen button, in a 7/4 clip, sets the clip repeating every bar.
@@ -560,7 +561,7 @@ TEST(OddMeterGrid, TheCrossScreenButtonRepeatsEveryBar) {
 	Buttons::buttonAction(button::CROSS_SCREEN_EDIT, true, false);
 	Buttons::buttonAction(button::CROSS_SCREEN_EDIT, false, false);
 	CHECK_TRUE(world.synth_clip->wrapEditing);
-	CHECK_EQUAL(28 * grid.z, world.synth_clip->wrapEditLevel);
+	CHECK_EQUAL(static_cast<uint32_t>(28 * grid.z), world.synth_clip->wrapEditLevel);
 	world.synth_clip->wrapEditing = false;
 }
 

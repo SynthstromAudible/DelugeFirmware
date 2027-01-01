@@ -1466,11 +1466,11 @@ TEST(InstrumentInputTests, AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuring
 TEST(InstrumentInputTests, KnobsTurnedDuringACountInAsASongSavesAreTheSameWithTrackLinkOffAndOn) {
 	enum class Owner : uint8_t { SYNTH, DRUM, KIT, AUDIO };
 	struct Lane {
-		const char* name;
-		Owner owner;
-		params::Kind kind;
+		const char* name = nullptr;
+		Owner owner = Owner::SYNTH;
+		params::Kind kind = params::Kind::NONE;
 		// The patched or unpatched parameter, or a route's destination.
-		int32_t param;
+		int32_t param = 0;
 		PatchSource source = PatchSource::NONE;
 	};
 	const std::array<Lane, 10> lanes{{

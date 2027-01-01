@@ -62,8 +62,10 @@ public:
 
 MockMemoryAllocator mockAllocator;
 
-MemoryRegion::MemoryRegion() = default;
-GeneralMemoryAllocator::GeneralMemoryAllocator() = default;
+MemoryRegion::MemoryRegion() : start(0), end(0), name(nullptr), cache_manager_(nullptr) {
+}
+GeneralMemoryAllocator::GeneralMemoryAllocator() : lock(false) {
+}
 
 void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool mayUseOnChipRam, bool makeStealable,
                                     void* thingNotToStealFrom) {

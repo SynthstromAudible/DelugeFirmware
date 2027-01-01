@@ -18,15 +18,15 @@ public:
 	std::set<int32_t> notes;
 
 	void handle(ArpReturnInstruction const& instruction) {
-		for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES && instruction.glideNoteCodeOffPostArp[n] != ARP_NOTE_NONE;
+		for (uint32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES && instruction.glideNoteCodeOffPostArp[n] != ARP_NOTE_NONE;
 		     n++) {
 			notes.erase(instruction.glideNoteCodeOffPostArp[n]);
 		}
-		for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES && instruction.noteCodeOffPostArp[n] != ARP_NOTE_NONE; n++) {
+		for (uint32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES && instruction.noteCodeOffPostArp[n] != ARP_NOTE_NONE; n++) {
 			notes.erase(instruction.noteCodeOffPostArp[n]);
 		}
 		if (instruction.arpNoteOn != nullptr) {
-			for (int32_t n = 0;
+			for (uint32_t n = 0;
 			     n < ARP_MAX_INSTRUCTION_NOTES && instruction.arpNoteOn->noteCodeOnPostArp[n] != ARP_NOTE_NONE; n++) {
 				notes.insert(instruction.arpNoteOn->noteCodeOnPostArp[n]);
 			}

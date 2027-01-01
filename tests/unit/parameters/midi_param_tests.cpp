@@ -6,7 +6,7 @@
 #include <array>
 
 TEST_GROUP(MIDIParamVectorTests) {
-	std::array<int32_t, 256> preset;
+	std::array<int32_t, 256> preset{};
 	MIDIParamVector params;
 
 	void setup() override {
@@ -37,7 +37,7 @@ TEST(MIDIParamVectorTests, AllKeysRemainUniqueAndSortedIncludingAbove127) {
 	for (int cc = 0; cc < 256; ++cc) {
 		auto* found = params.getParamFromCC(cc);
 		CHECK(found);
-		CHECK_EQUAL(cc, found->cc);
+		CHECK_EQUAL(static_cast<uint32_t>(cc), found->cc);
 		POINTERS_EQUAL(params.getElement(cc), found);
 		POINTERS_EQUAL(found, params.getOrCreateParamFromCC(cc, 0, true));
 	}

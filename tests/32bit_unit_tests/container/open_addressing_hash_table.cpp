@@ -14,7 +14,7 @@ constexpr const uint32_t NUM_ELEMENTS_TO_ADD = 64;
 template <typename HashTable>
 void runTest(HashTable& table) {
 	uint32_t elementsAdded[NUM_ELEMENTS_TO_ADD];
-	int32_t numElementsAdded = 0;
+	uint32_t numElementsAdded = 0;
 
 	// Add a bunch of elements
 	while (numElementsAdded < NUM_ELEMENTS_TO_ADD) {
