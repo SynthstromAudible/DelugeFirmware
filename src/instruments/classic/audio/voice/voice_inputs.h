@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/matrix/matrix_block.h"
 #include "plugin/types/voice_priority.h"
 import std.compat;
 import deluge.dsp.core;
@@ -28,6 +27,7 @@ import deluge.dsp.fixed.wavetable;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::synth {
 
@@ -97,10 +97,13 @@ struct NoteSetup {
 	std::array<int32_t, instruments::classic::types::kNumExpressionDimensions>
 	    monophonic_expression{}; ///< The sound's own MPE values
 	/// The sound's global source values, which the initial patching starts the voice's copies from.
-	std::array<int32_t, std::to_underlying(instruments::classic::patch::kFirstLocalSource)> global_source_values{};
+	std::array<dsp::Q<31>,
+	           instruments::classic::audio::matrix::kSources<instruments::classic::audio::matrix::Scope::Sound>>
+	    global_source_values{};
 	std::array<bool, instruments::classic::types::kNumModulators>
-	    modulator_audible{};                ///< Per FM modulator: its volume is not silent
-	matrix::MatrixBlock initial_patching{}; ///< The block the initial patching reads: every param's preset
+	    modulator_audible{}; ///< Per FM modulator: its volume is not silent
+	/// The block the initial patching reads: every param's preset
+	instruments::classic::audio::matrix::Block initial_patching{};
 };
 
 /// @brief One note-on as it reaches a voice.

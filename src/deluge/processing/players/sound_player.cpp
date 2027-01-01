@@ -18,8 +18,6 @@
 #include "processing/players/sound_player.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "model/output.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/working_copies.h"
@@ -46,6 +44,7 @@
 #include "project/lane_play.h"
 import std.compat;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::players {
 
@@ -322,16 +321,16 @@ uint8_t SoundPlayer::usable_cables() const {
 	return routing_ != nullptr ? routing_->num_usable() : 0;
 }
 
-const synth::matrix::MatrixProgram* SoundPlayer::program() const {
+const instruments::classic::audio::matrix::Program* SoundPlayer::program() const {
 	return routing_ != nullptr ? routing_->program() : nullptr;
 }
 
-const synth::RoutedDestination* SoundPlayer::destination(int32_t p) const {
+const instruments::classic::audio::matrix::RoutedDestination* SoundPlayer::destination(int32_t p) const {
 	return destination_in(routing_, p);
 }
 
-uint32_t SoundPlayer::sources_patched(int32_t globality) const {
-	return routing_ != nullptr ? routing_->sources_patched(globality) : 0;
+uint32_t SoundPlayer::sources_patched(instruments::classic::audio::matrix::Scope scope) const {
+	return routing_ != nullptr ? routing_->sources_patched(scope) : 0;
 }
 
 uint8_t SoundPlayer::cable_index(PatchSource source, instruments::classic::patch::CableTarget target) const {

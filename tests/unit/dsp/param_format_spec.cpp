@@ -15,13 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The params' formats and the accessor that reads and writes their words.
+// The params' formats and the plane's reads of their words.
 
-#include "instruments/classic/audio/matrix/descriptors.h"
-#include "instruments/classic/audio/matrix/param_format.h"
 #include "modulation/params/param.h"
+#include "plugin/types/param.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -29,54 +27,71 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
-namespace matrix = deluge::synth::matrix;
-namespace params = deluge::modulation::params;
+import deluge.dsp.core;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
+
+namespace matrix = deluge::instruments::classic::audio::matrix;
+namespace ids = deluge::instruments::classic::params;
+namespace legacy = deluge::modulation::params;
 using deluge::dsp::Q;
 using deluge::dsp::UQ;
-
-static_assert(std::is_same_v<matrix::param_format_t<params::LOCAL_VOLUME>, Q<31>>);
-static_assert(std::is_same_v<matrix::param_format_t<params::LOCAL_PAN>, Q<31>>);
-static_assert(std::is_same_v<matrix::param_format_t<params::LOCAL_LPF_RESONANCE>, Q<29>>);
-static_assert(std::is_same_v<matrix::param_format_t<params::LOCAL_PITCH_ADJUST>, Q<24>>);
-static_assert(std::is_same_v<matrix::param_format_t<params::LOCAL_LFO_LOCAL_FREQ_1>, UQ<32>>);
-static_assert(std::is_same_v<matrix::param_format_t<params::GLOBAL_VOLUME_POST_FX>, Q<27>>);
-static_assert(std::is_same_v<matrix::param_format_t<params::LOCAL_ENV_0_ATTACK>, int32_t>);
+using matrix::Scope;
 
 namespace {
-/// Every param's word set to a distinct value.
-std::array<int32_t, params::kNumParams> numbered_words() {
-	std::array<int32_t, params::kNumParams> words{};
-	for (std::size_t p = 0; p < words.size(); ++p) {
-		words[p] = static_cast<int32_t>(0x01010101u * (p + 1)) - (1 << 30);
+template <deluge::plugin::ParamId Id>
+using format_of = decltype(matrix::read_word<matrix::rules_of(Id).format>(0));
+} // namespace
+
+static_assert(std::is_same_v<format_of<ids::kVolume>, Q<31>>);
+static_assert(std::is_same_v<format_of<ids::kPan>, Q<31>>);
+static_assert(std::is_same_v<format_of<ids::kLpfResonance>, Q<29>>);
+static_assert(std::is_same_v<format_of<ids::kPitch>, Q<24>>);
+static_assert(std::is_same_v<format_of<ids::kLfo2Rate>, UQ<32>>);
+static_assert(std::is_same_v<format_of<ids::kVolumePostFX>, Q<27>>);
+static_assert(std::is_same_v<format_of<ids::kEnv1Attack>, int32_t>);
+
+namespace {
+/// A plane with every param's word set to a distinct value.
+template <Scope S>
+matrix::ParamPlane<S> numbered_plane() {
+	matrix::ParamPlane<S> plane{};
+	for (std::size_t p = 0; p < plane.final_values.size(); ++p) {
+		plane.final_values[p] = static_cast<int32_t>(0x01010101u * (p + 1)) - (1 << 30);
 	}
-	return words;
+	return plane;
+}
+/// The word the legacy param @p p holds in the voice's plane, by the legacy numbering the runtime keeps.
+int32_t voice_word(const matrix::ParamPlane<Scope::Voice>& plane, int32_t p) {
+	return plane.final_values[p];
+}
+/// The word the legacy param @p p holds in the sound's plane, whose first word is the first global param's.
+int32_t sound_word(const matrix::ParamPlane<Scope::Sound>& plane, int32_t p) {
+	return plane.final_values[p - legacy::FIRST_GLOBAL];
 }
 } // namespace
 
 // clang-format off
 describe param_format_spec_body("each param's format", ${
 	it("reads each param's own word, in its format", _ {
-		const auto words = numbered_words();
-		expect(matrix::param_value<params::LOCAL_PAN>(words).raw()).to_equal(words[params::LOCAL_PAN]);
-		expect(matrix::param_value<params::LOCAL_PITCH_ADJUST>(words).raw()).to_equal(words[params::LOCAL_PITCH_ADJUST]);
-		expect(matrix::param_value<params::LOCAL_ENV_0_ATTACK>(words)).to_equal(words[params::LOCAL_ENV_0_ATTACK]);
-		expect(static_cast<int32_t>(matrix::param_value<params::LOCAL_LFO_LOCAL_FREQ_1>(words).raw()))
-		    .to_equal(words[params::LOCAL_LFO_LOCAL_FREQ_1]);
+		const auto plane = numbered_plane<Scope::Voice>();
+		expect(plane.value<ids::kPan>().raw()).to_equal(voice_word(plane, legacy::LOCAL_PAN));
+		expect(plane.value<ids::kPitch>().raw()).to_equal(voice_word(plane, legacy::LOCAL_PITCH_ADJUST));
+		expect(plane.value<ids::kEnv1Attack>()).to_equal(voice_word(plane, legacy::LOCAL_ENV_0_ATTACK));
+		expect(static_cast<int32_t>(plane.value<ids::kLfo2Rate>().raw())).to_equal(voice_word(plane, legacy::LOCAL_LFO_LOCAL_FREQ_1));
 	});
 	it("reads a run of params by its offset", _ {
-		const auto words = numbered_words();
-		expect(matrix::param_value_at<params::LOCAL_OSC_A_VOLUME, 2>(words, 1).raw())
-		    .to_equal(words[params::LOCAL_OSC_B_VOLUME]);
-		expect(matrix::param_value_at<params::LOCAL_ENV_0_RELEASE, 4>(words, 3)).to_equal(words[params::LOCAL_ENV_3_RELEASE]);
+		const auto plane = numbered_plane<Scope::Voice>();
+		expect(plane.value_at<ids::kOscAVolume, 2>(1).raw()).to_equal(voice_word(plane, legacy::LOCAL_OSC_B_VOLUME));
+		expect(plane.value_at<ids::kEnv1Release, 4>(3)).to_equal(voice_word(plane, legacy::LOCAL_ENV_3_RELEASE));
 	});
-	it("reads a global param from the globals' words", _ {
-		std::array<int32_t, params::kNumParams - params::FIRST_GLOBAL> globals{};
-		globals[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL] = 12345;
-		expect(matrix::global_param_value<params::GLOBAL_DELAY_RATE>(globals).raw()).to_equal(12345);
+	it("reads a sound param from the sound's plane", _ {
+		const auto plane = numbered_plane<Scope::Sound>();
+		expect(plane.value<ids::kDelayRate>().raw()).to_equal(sound_word(plane, legacy::GLOBAL_DELAY_RATE));
 	});
 	it("gives each neutral in its param's format", _ {
-		expect(matrix::param_neutral<params::LOCAL_PITCH_ADJUST>().raw()).to_equal(matrix::kParamNeutral[params::LOCAL_PITCH_ADJUST]);
-		expect(matrix::param_neutral<params::LOCAL_ENV_0_ATTACK>()).to_equal(matrix::kParamNeutral[params::LOCAL_ENV_0_ATTACK]);
+		expect(matrix::neutral<ids::kPitch>().raw()).to_equal(1 << 24); // unison
+		expect(matrix::neutral<ids::kEnv1Attack>()).to_equal(4096);
 	});
 });
 // clang-format on

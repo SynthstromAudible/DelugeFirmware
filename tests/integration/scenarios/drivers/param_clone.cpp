@@ -171,7 +171,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
 		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
-		check(routing != nullptr && routing->destinations(0 /*GlobalityLocal*/) != nullptr,
+		check(routing != nullptr
+		          && routing->destinations(deluge::instruments::classic::audio::matrix::Scope::Voice) != nullptr,
 		      "pcs clone: the source has a routing with a local destination");
 		if (routing != nullptr) {
 			routing->hold(); // so a replaced routing cannot be freed and its block handed to the new one
@@ -188,10 +189,13 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			PatchCableSet* clonedPcs = static_cast<PatchCableSet*>(cloned);
 			check(clonedPcs->compiled() == routing, "pcs clone: the clone shares the routing");
 			check(routing->holders() == 2u, "pcs clone: the source and the clone each hold the routing");
-			const uint32_t sources = routing->destinations(0)[0].sources;
+			const uint32_t sources =
+			    routing->destinations(deluge::instruments::classic::audio::matrix::Scope::Voice)[0].sources;
 			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{});
 			check(pcs->compiled() != routing, "pcs clone: a recompile gives the source a new routing");
-			check(clonedPcs->compiled() == routing && routing->destinations(0)[0].sources == sources,
+			check(clonedPcs->compiled() == routing
+			          && routing->destinations(deluge::instruments::classic::audio::matrix::Scope::Voice)[0].sources
+			                 == sources,
 			      "pcs clone: the clone's routing is untouched by the source's recompile");
 			check(routing->holders() == 1u, "pcs clone: the recompile let go of the source's hold only");
 		}

@@ -39,22 +39,17 @@ endif()
 # gui-free dependency TUs link into an executable with nothing from the app; a successful link (no undefined symbols,
 # no gui/model/processing/storage objects) proves the core is self-contained. This is the link-time companion to
 # scripts/check_layers.py's transitive classic-audio-boundary rule. The source set is the `nm -u` closure of the core's
-# objects: param-math (param_functions), the numeric LUTs, interpolation, the noise stream (synth_noise), the routing
-# compile (patch_routing) and the matrix (compiler, evaluator). It is listed by hand, not linked from the libraries:
+# objects: the numeric LUTs, interpolation and the noise stream (synth_noise). It is listed by hand, not linked from the libraries:
 # the list is what the proof states. The fixed backend is linked for its modules' interfaces, which the listed sources
 # import.
 if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
   add_executable(synth_link_test
     ${CMAKE_CURRENT_LIST_DIR}/synth_link_main.cpp
-    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/matrix/compiler.cpp
-    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/matrix/evaluator.cpp
     ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/envelope.cpp
     ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/lfo.cpp
-    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/matrix/param_functions.cpp
     ${DELUGE_REPO_ROOT}/src/dsp/fixed/interpolation/table_interpolation.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/synth_noise.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/lookuptables.cpp
-    ${DELUGE_REPO_ROOT}/src/instruments/classic/audio/modulation/patch_routing.cpp
   )
   target_link_libraries(synth_link_test PRIVATE etl::etl deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed
                                               deluge_instruments_classic_public)

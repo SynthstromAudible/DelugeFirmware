@@ -15,15 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "instruments/classic/audio/modulation/patch_routing.h" // Globality
-
 export module deluge.instruments.classic.audio.voicing:param_view;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 export namespace deluge::instruments::classic::audio::voicing {
 
@@ -32,7 +29,7 @@ export namespace deluge::instruments::classic::audio::voicing {
 /// they are the sound's own smoothing state, not the params'.
 template <class V>
 concept param_view =
-    requires(const V& view, int32_t param, instruments::classic::patch::PatchSource source, Globality scope) {
+    requires(const V& view, int32_t param, instruments::classic::patch::PatchSource source, matrix::Scope scope) {
 	    /// An unpatched param's current value.
 	    { view.unpatched(param) } -> std::same_as<int32_t>;
 	    /// An unpatched param's current value as a knob position.
