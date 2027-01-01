@@ -15,28 +15,50 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-module;
-
-#include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-
 export module deluge.instruments.classic.audio.engines:engine_set;
 
 import std;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.engine_table;
 import deluge.instruments.classic.types;
+import :dx7;
 import :fm;
 import :ring_mod;
 import :subtractive;
 
 namespace deluge::instruments::classic::audio::engines::detail {
 
+/// @brief The engine that plays a row of the engine table: one specialisation per row, so a row with none fails to
+/// compile here.
+template <class Row>
+struct EngineOf;
+
+template <>
+struct EngineOf<engine_table::SubtractiveRow> {
+	using type = SubtractiveEngine;
+};
+
+template <>
+struct EngineOf<engine_table::RingModRow> {
+	using type = RingModEngine;
+};
+
+template <>
+struct EngineOf<engine_table::FmRow> {
+	using type = FMEngine;
+};
+
+template <>
+struct EngineOf<engine_table::Dx7Row> {
+	using type = Dx7Engine;
+};
+
 template <class Rows>
 struct EnginesOf;
 
 template <class... Rows>
 struct EnginesOf<std::tuple<Rows...>> {
-	using type = std::tuple<typename Rows::Engine...>;
+	using type = std::tuple<typename EngineOf<Rows>::type...>;
 };
 
 } // namespace deluge::instruments::classic::audio::engines::detail
@@ -62,8 +84,8 @@ public:
 	}
 	/// @brief The engine of @p Row.
 	template <class Row>
-	[[nodiscard]] Row::Engine& of() {
-		return std::get<typename Row::Engine>(engines_);
+	[[nodiscard]] constexpr detail::EngineOf<Row>::type& of() {
+		return std::get<typename detail::EngineOf<Row>::type>(engines_);
 	}
 	/// @brief FM, whose modulator levels the voice keeps current in every mode.
 	[[nodiscard]] constexpr FMEngine& fm() { return of<engine_table::FmRow>(); }

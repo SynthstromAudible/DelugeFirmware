@@ -18,7 +18,6 @@
 #pragma once
 
 #include "effects/saturation.h"
-#include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the voice's engine set holds the DX7 engine by value
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.engines;
 #include "instruments/classic/audio/matrix/evaluator.h"
