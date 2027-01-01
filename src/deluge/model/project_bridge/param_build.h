@@ -49,6 +49,8 @@ void park_params(::Song& song, const ParamOwner& owner, Clip& clip, ParamManager
 
 /// @brief park_params() keeping @p manager's collections: its lanes stay in the model at their key, and the
 /// collections stay with @p manager, whose box a published table may name until the render's take; they go with it.
+/// The owner's view of its parked lanes is the caller's to show, with show_parked_lanes(), once @p manager has left
+/// the row that held it: until then the row still plays the owner.
 /// @return False, having done nothing, for an owner without a key yet, whose parking hands the collections over.
 /// [interaction]
 [[nodiscard]] bool park_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& manager);

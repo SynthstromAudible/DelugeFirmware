@@ -19,6 +19,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_params.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
@@ -800,6 +801,18 @@ describe kit_row_records("a kit clip's rows as records", ${
 		static_cast<void>(end_pass(f));
 		start_window(f);
 		expect(played_on_render(f, *spare)).to_equal(static_cast<const ParamManagerForTimeline*>(&row.params()));
+	});
+
+	it("leaves a relinked row's old drum its parked params to play with no row", _ {
+		SoundDrum* played = nullptr;
+		SoundDrum* spare = nullptr;
+		spec::SongFixture f = sound_kit_with_spare(played, spare);
+		const History history;
+		deluge::edits::SetNoteRowKitRow relink{deluge::project::ClipId{f.clip->id()},
+		                                       *f.clip->getNoteRowForDrum(played)->row_id(),
+		                                       deluge::project::KitRowId{*spare->id()}};
+		expect(in_a_step(f, relink)).to_equal(Error::NONE);
+		expect(deluge::bridge::held_params(played, nullptr)).not_().to_be_null();
 	});
 
 	it("retires one box for a preset browse and a relink in one step", _ {

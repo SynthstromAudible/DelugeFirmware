@@ -2470,6 +2470,10 @@ bool NoteRow::replace_params_box(::Song& song, InstrumentClip& clip, bool backup
 	// row's clip is rebuilt for the next batch, whoever relinks it, so that batch names the new box
 	params_ = std::move(*fresh);
 	song.live.rows.mark(deluge::project::ClipId{clip.id()}, row_id());
+	if (parks && drum != nullptr) {
+		// The old drum plays no row's collections now: it plays its parked lanes, as park_params() shows them
+		deluge::bridge::show_parked_lanes(song, drum);
+	}
 	return true;
 }
 

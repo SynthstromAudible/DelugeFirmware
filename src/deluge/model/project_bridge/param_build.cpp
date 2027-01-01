@@ -359,10 +359,7 @@ bool park_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerF
 	if (!bound_to_tree(manager)) {
 		bind_to_tree(song.project, *key, manager);
 	}
-	if (!std::holds_alternative<project::ClipId>(*key)) {
-		show_parked_lanes(song, owner);
-	}
-	return true;
+	return true; // the owner's view waits until the collections have left their row (show_parked_lanes)
 }
 
 void show_parked_lanes(::Song& song, const ParamOwner& owner) {
