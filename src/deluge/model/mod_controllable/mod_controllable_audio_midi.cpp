@@ -50,6 +50,17 @@ ModelStackWithAutoParam* ModControllableAudio::getParamFromMIDIKnob(MIDIKnob& kn
 	if (knob.paramDescriptor.isJustAParam()) {
 		int32_t p = knob.paramDescriptor.getJustTheParam();
 
+		// Sequencer parameter, which only instrument clips and kit rows have
+		if (p >= params::SEQUENCER_START) {
+			summary = modelStack->paramManager->getSequencerParamSetSummary();
+			if (summary == nullptr) {
+				return nullptr;
+			}
+			ModelStackWithParamId* modelStackWithParamId =
+			    modelStack->addParamCollectionAndId(summary->paramCollection, summary, p - params::SEQUENCER_START);
+			return summary->paramCollection->getAutoParamFromId(modelStackWithParamId);
+		}
+
 		// Unpatched parameter
 		if (p >= params::UNPATCHED_START) {
 			summary = modelStack->paramManager->getUnpatchedParamSetSummary();

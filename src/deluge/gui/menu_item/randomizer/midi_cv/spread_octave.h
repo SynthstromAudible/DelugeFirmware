@@ -25,11 +25,13 @@ class SpreadOctave final : public RandomizerNonSoundInteger {
 public:
 	using RandomizerNonSoundInteger::RandomizerNonSoundInteger;
 	void readCurrentValue() override {
-		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->spreadOctave));
+		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->nonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_SPREAD_OCTAVE)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->spreadOctave = value;
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_SPREAD_OCTAVE, static_cast<uint32_t>(value));
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return (soundEditor.editingCVOrMIDIClip() || soundEditor.editingMidiDrumRow())

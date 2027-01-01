@@ -470,9 +470,10 @@ deluge::vector<MPEValues> getRowMPEValues(InstrumentClip* clip) {
 constexpr uint64_t kGateSubticks = 16;
 
 /// Run the arpeggiator over the notes it gets, tick by tick
-Result runArpeggiator(Arpeggiator& arpeggiator, ArpeggiatorSettings& settings, uint32_t gateThreshold,
-                      uint32_t phaseIncrement, InstrumentClip* clip, deluge::vector<InputEvent> const& events,
-                      int32_t renderLength, deluge::vector<FrozenNote>& frozenNotes) {
+Result runArpeggiator(Arpeggiator& arpeggiator, ArpeggiatorSettings& settings, ArpParams const& arpParams,
+                      uint32_t gateThreshold, uint32_t phaseIncrement, InstrumentClip* clip,
+                      deluge::vector<InputEvent> const& events, int32_t renderLength,
+                      deluge::vector<FrozenNote>& frozenNotes) {
 	bool synced = settings.syncLevel != SYNC_LEVEL_NONE;
 	uint64_t ticks_per_period = synced ? settings.getTicksPerPeriod() : 1;
 	// An unsynced arpeggiator runs in samples, at the current tempo
@@ -496,7 +497,7 @@ Result runArpeggiator(Arpeggiator& arpeggiator, ArpeggiatorSettings& settings, u
 			ArpReturnInstruction instruction;
 			int16_t key = getRowKey(clip, events[e].rowIndex);
 			if (events[e].on) {
-				arpeggiator.noteOn(&settings, key, events[e].velocity, &instruction, MIDI_CHANNEL_NONE,
+				arpeggiator.noteOn(&settings, arpParams, key, events[e].velocity, &instruction, MIDI_CHANNEL_NONE,
 				                   mpe_values[events[e].rowIndex].data());
 			}
 			else {
@@ -510,7 +511,7 @@ Result runArpeggiator(Arpeggiator& arpeggiator, ArpeggiatorSettings& settings, u
 		// only does the latter.
 		ClipPos clip_pos = getClipPos(clip->loopLength, clip->sequenceDirectionMode, pos);
 		ArpReturnInstruction tick_instruction;
-		arpeggiator.doTickForward(&settings, &tick_instruction, clip_pos.pos, clip_pos.reversed);
+		arpeggiator.doTickForward(&settings, arpParams, &tick_instruction, clip_pos.pos, clip_pos.reversed);
 		if (tick_instruction.arpNoteOn != nullptr) {
 			gate_start = pos; // switchNoteOn() reset gatePos
 		}
@@ -523,7 +524,7 @@ Result runArpeggiator(Arpeggiator& arpeggiator, ArpeggiatorSettings& settings, u
 			uint64_t gate_time = ((uint64_t)(pos - gate_start) * kGateSubticks) + kGateSubticks - 1;
 			arpeggiator.gatePos = (uint32_t)std::min<uint64_t>((gate_time << 24) / (ticks_per_period * kGateSubticks),
 			                                                   std::numeric_limits<uint32_t>::max());
-			arpeggiator.render(&settings, &gate_instruction, 0, gateThreshold, 0);
+			arpeggiator.render(&settings, arpParams, &gate_instruction, 0, gateThreshold, 0);
 			recorder.handle(gate_instruction, pos);
 		}
 		else {
@@ -532,7 +533,7 @@ Result runArpeggiator(Arpeggiator& arpeggiator, ArpeggiatorSettings& settings, u
 			while (samples_to_render >= 1) {
 				int32_t num_samples = std::min((int32_t)samples_to_render, kMaxSamplesPerRender);
 				ArpReturnInstruction instruction;
-				arpeggiator.render(&settings, &instruction, num_samples, gateThreshold, phaseIncrement);
+				arpeggiator.render(&settings, arpParams, &instruction, num_samples, gateThreshold, phaseIncrement);
 				recorder.handle(instruction, pos);
 				samples_to_render -= (float)num_samples;
 			}
@@ -559,13 +560,19 @@ Result render(InstrumentClip* clip, deluge::vector<bool> const& rowsWithArpInput
 	// A copy, so that rendering doesn't change the randomizer state of the clip. The parameters are taken as
 	// Sound::render(), Kit::setupAndRenderArpPreOutput() and NonAudioInstrument::renderOutput() take them.
 	ArpeggiatorSettings settings = clip->arpSettings;
+	// Taken once, so that the run doesn't see them change while it keeps the audio going
+	std::array<int32_t, kNumArpParams> param_values = settings.nonAudioParams;
+	bool for_kit = false;
 	uint32_t gate_threshold = 0;
 	int32_t rate = 0;
 	OutputType type = clip->output->type;
 	if (type == OutputType::SYNTH || type == OutputType::KIT) {
 		ParamManagerForTimeline* param_manager = &clip->paramManager;
-		settings.updateParamsFromParamManager(param_manager);
-		gate_threshold = (uint32_t)param_manager->getUnpatchedValueForRender(params::UNPATCHED_ARP_GATE) + 2147483648;
+		ParamRenderValues values = param_manager->sequencerRenderValues();
+		for (int32_t i = 0; i < kNumArpParams; ++i) {
+			param_values[i] = values.get(i);
+		}
+		gate_threshold = (uint32_t)values.get(params::SEQUENCER_ARP_GATE) + 2147483648;
 		if (type == OutputType::SYNTH) {
 			// The clip's own value, without modulation, as the patcher makes it with no patch cables
 			rate = getFinalParameterValueExp(
@@ -573,30 +580,27 @@ Result render(InstrumentClip* clip, deluge::vector<bool> const& rowsWithArpInput
 			    cableToExpParamShortcut(param_manager->getPatchedValueForRender(params::GLOBAL_ARP_RATE)));
 		}
 		else {
-			rate = getFinalParameterValueExp(
-			    paramNeutralValues[params::GLOBAL_ARP_RATE],
-			    cableToExpParamShortcut(param_manager->getUnpatchedValueForRender(params::UNPATCHED_ARP_RATE)));
-			// Not supported by the kit arpeggiator
-			settings.chordPolyphony = 0;
-			settings.chordProbability = 0;
-			settings.spreadOctave = 0;
+			rate = getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_ARP_RATE],
+			                                 cableToExpParamShortcut(values.get(params::SEQUENCER_KIT_ARP_RATE)));
+			for_kit = true; // Which plays no chords and no octave spread
 		}
 	}
 	else {
-		gate_threshold = (uint32_t)settings.gate + 2147483648;
+		gate_threshold = (uint32_t)settings.nonAudioParam(params::SEQUENCER_ARP_GATE) + 2147483648;
 		rate = getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_ARP_RATE],
 		                                 cableToExpParamShortcut(settings.rate));
 	}
 	uint32_t phase_increment = settings.getPhaseIncrement(rate);
+	ArpParams const arp_params(param_values.data(), for_kit);
 
 	if (isKit(clip)) {
 		ArpeggiatorForKit arpeggiator;
-		return runArpeggiator(arpeggiator, settings, gate_threshold, phase_increment, clip, events, renderLength,
-		                      frozenNotes);
+		return runArpeggiator(arpeggiator, settings, arp_params, gate_threshold, phase_increment, clip, events,
+		                      renderLength, frozenNotes);
 	}
 	Arpeggiator arpeggiator;
-	return runArpeggiator(arpeggiator, settings, gate_threshold, phase_increment, clip, events, renderLength,
-	                      frozenNotes);
+	return runArpeggiator(arpeggiator, settings, arp_params, gate_threshold, phase_increment, clip, events,
+	                      renderLength, frozenNotes);
 }
 
 /// Make the clip play forwards at its new length, its rows which were frozen following it, and the other rows playing
@@ -797,9 +801,9 @@ struct NeutralValue {
 	int32_t value;
 };
 constexpr std::array<NeutralValue, 3> kRandomizerNeutralValues{{
-    {.param = params::UNPATCHED_NOTE_PROBABILITY, .value = std::numeric_limits<int32_t>::max()},
-    {.param = params::UNPATCHED_SPREAD_VELOCITY, .value = std::numeric_limits<int32_t>::min()},
-    {.param = params::UNPATCHED_REVERSE_PROBABILITY, .value = std::numeric_limits<int32_t>::min()},
+    {.param = params::SEQUENCER_NOTE_PROBABILITY, .value = std::numeric_limits<int32_t>::max()},
+    {.param = params::SEQUENCER_SPREAD_VELOCITY, .value = std::numeric_limits<int32_t>::min()},
+    {.param = params::SEQUENCER_REVERSE_PROBABILITY, .value = std::numeric_limits<int32_t>::min()},
 }};
 
 bool hasRandomizerParams(InstrumentClip* clip) {
@@ -820,7 +824,7 @@ bool isRandomizerAutomated(InstrumentClip* clip) {
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	return std::ranges::any_of(kRandomizerNeutralValues, [&](NeutralValue const& neutral) {
-		ModelStackWithAutoParam* model_stack_with_param = model_stack->getUnpatchedAutoParamFromId(neutral.param);
+		ModelStackWithAutoParam* model_stack_with_param = model_stack->getSequencerAutoParamFromId(neutral.param);
 		return model_stack_with_param != nullptr && model_stack_with_param->autoParam != nullptr
 		       && model_stack_with_param->autoParam->isAutomated();
 	});
@@ -910,7 +914,7 @@ bool prepareRandomizerReset(InstrumentClip* clip, PreparedChange& prepared) {
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	for (size_t i = 0; i < kRandomizerNeutralValues.size(); i++) {
 		ModelStackWithAutoParam* model_stack_with_param =
-		    model_stack->getUnpatchedAutoParamFromId(kRandomizerNeutralValues[i].param);
+		    model_stack->getSequencerAutoParamFromId(kRandomizerNeutralValues[i].param);
 		if (model_stack_with_param == nullptr || model_stack_with_param->autoParam == nullptr
 		    || model_stack_with_param->autoParam->getCurrentValue() == kRandomizerNeutralValues[i].value) {
 			continue;
@@ -928,9 +932,10 @@ bool prepareRandomizerReset(InstrumentClip* clip, PreparedChange& prepared) {
 /// automated, see isRandomizerAutomated()), recorded by prepareRandomizerReset(); for MIDI and CV clips they're in its
 /// arp settings (recorded by ConsequenceArpSettingsChange).
 void resetRandomizer(InstrumentClip* clip, PreparedChange& prepared, Action* action) {
-	clip->arpSettings.noteProbability = std::numeric_limits<uint32_t>::max();
-	clip->arpSettings.spreadVelocity = 0;
-	clip->arpSettings.reverseProbability = 0;
+	clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_NOTE_PROBABILITY,
+	                                           std::numeric_limits<uint32_t>::max());
+	clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_SPREAD_VELOCITY, 0);
+	clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_REVERSE_PROBABILITY, 0);
 	if (!hasRandomizerParams(clip)) {
 		return;
 	}
@@ -943,7 +948,7 @@ void resetRandomizer(InstrumentClip* clip, PreparedChange& prepared, Action* act
 		}
 		addTo(action, prepared.randomizer[i]);
 		ModelStackWithAutoParam* model_stack_with_param =
-		    model_stack->getUnpatchedAutoParamFromId(kRandomizerNeutralValues[i].param);
+		    model_stack->getSequencerAutoParamFromId(kRandomizerNeutralValues[i].param);
 		model_stack_with_param->autoParam->setCurrentValueWithNoReversionOrRecording(model_stack_with_param,
 		                                                                             kRandomizerNeutralValues[i].value);
 	}

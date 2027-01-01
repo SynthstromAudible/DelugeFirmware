@@ -189,9 +189,14 @@ struct Mappings {
 					label += getSourceDisplayNameForOLED(desc.getTopLevelSource());
 					label += " > ";
 				}
-				label += id >= params::UNPATCHED_START
-				             ? params::getParamDisplayName(kind, id - params::UNPATCHED_START, &owner)
-				             : params::getParamDisplayName(params::Kind::PATCHED, id, &owner);
+				if (id >= params::SEQUENCER_START) {
+					label += params::getParamDisplayName(params::Kind::SEQUENCER, id - params::SEQUENCER_START, &owner);
+				}
+				else {
+					label += id >= params::UNPATCHED_START
+					             ? params::getParamDisplayName(kind, id - params::UNPATCHED_START, &owner)
+					             : params::getParamDisplayName(params::Kind::PATCHED, id, &owner);
+				}
 				rows->push_back(
 				    {.text = label + "  " + sourceText(knob.midiInput, Source::KNOB), .mapping = &knob.midiInput});
 			}

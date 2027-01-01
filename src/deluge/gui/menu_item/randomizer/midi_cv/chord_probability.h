@@ -26,11 +26,13 @@ class ChordProbability final : public RandomizerNonSoundInteger {
 public:
 	using RandomizerNonSoundInteger::RandomizerNonSoundInteger;
 	void readCurrentValue() override {
-		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->chordProbability));
+		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->nonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_CHORD_PROBABILITY)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->chordProbability = value;
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_CHORD_PROBABILITY, static_cast<uint32_t>(value));
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return soundEditor.editingCVOrMIDIClip() && soundEditor.currentArpSettings->mode != ArpMode::OFF;

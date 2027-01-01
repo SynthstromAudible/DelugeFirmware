@@ -267,6 +267,17 @@ ModelStackWithAutoParam* ModelStackWithThreeMainThings::getUnpatchedAutoParamFro
 	return modelStackWithParam;
 }
 
+ModelStackWithAutoParam* ModelStackWithThreeMainThings::getSequencerAutoParamFromId(int32_t newParamId) {
+	ParamCollectionSummary* summary = paramManager != nullptr ? paramManager->getSequencerParamSetSummary() : nullptr;
+	if (summary == nullptr || newParamId < 0
+	    || newParamId >= static_cast<ParamSet*>(summary->paramCollection)->getNumParams()) {
+		return nullptr;
+	}
+	ModelStackWithParamId* modelStackWithParamId =
+	    addParamCollectionAndId(summary->paramCollection, summary, newParamId);
+	return summary->paramCollection->getAutoParamFromId(modelStackWithParamId, true);
+}
+
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchedAutoParamFromId(int32_t newParamId) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 	if (hasParamInSet(paramManager, 1, newParamId, Kind::PATCHED)) {

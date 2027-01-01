@@ -236,6 +236,8 @@ public:
 	ModelStackWithAutoParam* addParam(ParamCollection* newParamCollection, ParamCollectionSummary* newSummary,
 	                                  int32_t newParamId, AutoParam* newAutoParam) const;
 	ModelStackWithAutoParam* getUnpatchedAutoParamFromId(int32_t newParamId);
+	/// The sequencer collection's parameter, or nullptr if the manager has no sequencer collection or it hasn't the id
+	ModelStackWithAutoParam* getSequencerAutoParamFromId(int32_t newParamId);
 	ModelStackWithAutoParam* getPatchedAutoParamFromId(int32_t newParamId);
 	// Without allowCreation, a route the patch cable set lacks is looked up as no parameter. Only an edit creates one.
 	ModelStackWithAutoParam* getPatchCableAutoParamFromId(int32_t newParamId, bool allowCreation = false);

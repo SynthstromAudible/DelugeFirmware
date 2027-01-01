@@ -2787,7 +2787,7 @@ createNewParamManager:
 
 		else if (!strcmp(tagName, "kitParams")) {
 			outputTypeWhileLoading = OutputType::KIT;
-			error = paramManager.setupUnpatched();
+			error = paramManager.setupUnpatchedWithSequencer();
 			if (error != Error::NONE) {
 				goto someError;
 			}
@@ -2945,7 +2945,7 @@ doReadBendRange:
 					// in 1.0?). Just create one now.
 					if (!instrumentWasLoadedByReferenceFromClip && output->type == OutputType::KIT) {
 
-						error = paramManager.setupUnpatched();
+						error = paramManager.setupUnpatchedWithSequencer();
 						if (error != Error::NONE) {
 							goto someError;
 						}
@@ -3498,10 +3498,11 @@ bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ParamCollectionSummary* summary = paramManager.summaries;
+		ParamCollectionSummary* const summariesEnd = paramManager.paramCollectionsEnd();
 
 		int32_t i = 0;
 
-		while (summary->paramCollection) {
+		while (summary != summariesEnd) {
 
 			ModelStackWithParamCollection* modelStackWithParamCollection =
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);

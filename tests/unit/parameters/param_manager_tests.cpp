@@ -9,6 +9,7 @@
 #include "util/algorithm/quick_sorter.h"
 #include "util/db_shift.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -22,7 +23,7 @@ uintptr_t addressValue(void const* pointer) {
 // Assertion macro expansion accounts for the reported branching.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void checkPatchedLayout(ParamManager& manager) {
-	CHECK_EQUAL(3, manager.getExpressionParamSetOffset());
+	CHECK_EQUAL(4, manager.getExpressionParamSetOffset());
 	auto* unpatched = manager.getUnpatchedParamSet();
 	auto* patched = manager.getPatchedParamSet();
 	auto* cables = manager.getPatchCableSet();
@@ -37,6 +38,14 @@ void checkPatchedLayout(ParamManager& manager) {
 	CHECK_EQUAL(0, addressValue(cables) % alignof(PatchCableSet));
 	CHECK(addressValue(unpatched) + sizeof(*unpatched) <= addressValue(patched));
 	CHECK(addressValue(patched) + sizeof(*patched) <= addressValue(cables));
+	// The sequencer's collection, last of the main ones, in the same block
+	ParamCollection* sequencer = manager.summaries[3].paramCollection;
+	CHECK(sequencer != nullptr);
+	CHECK(sequencer->getParamKind() == deluge::modulation::params::Kind::SEQUENCER);
+	CHECK(!ownsBlock(sequencer));
+	CHECK(contains(sequencer, sequencer->objectSize));
+	CHECK_EQUAL(0, addressValue(sequencer) % alignof(std::max_align_t));
+	CHECK(addressValue(cables) + sizeof(*cables) <= addressValue(sequencer));
 }
 void addNode(AutoParam& param, int32_t value) {
 	CHECK(param.setNodeAtPos(0, value, false) >= 0);
@@ -44,6 +53,23 @@ void addNode(AutoParam& param, int32_t value) {
 // A parameter's value is its clip value until it's automated.
 void setupValue(ParamSet* set, int32_t value) {
 	set->getClipValueStorage(0)->setValue(value);
+}
+// The block the allocator gives a request, as MemoryRegion::padSize() rounds it: the request and the block's 8-byte
+// header, up to a power of 2, and never under 64 bytes.
+uint32_t blockFor(uint32_t size) {
+	uint32_t block = 64;
+	while (block < size + 8) {
+		block *= 2;
+	}
+	return block;
+}
+// The bytes of the blocks given for the requests since the allocator was reset.
+uint32_t blocksTaken() {
+	uint32_t total = 0;
+	for (uint32_t size : requestedSizes()) {
+		total += blockFor(size);
+	}
+	return total;
 }
 int32_t firstNodeValue(AutoParam const& param) {
 	return param.getNodeValue(param.nodeAt(0));
@@ -119,8 +145,8 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	setupValue(expression, 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
-	// The unpatched set, its resolved values' block and the expression set.
-	CHECK_EQUAL(3, held());
+	// The unpatched set, its resolved values after it, and the expression set.
+	CHECK_EQUAL(2, held());
 	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK(manager.setupWithPatching() == Error::NONE);
@@ -203,8 +229,8 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
 	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->params[0].getCurrentValue());
-	// Each manager's unpatched set, its resolved values' block and its expression set.
-	CHECK_EQUAL(6, held());
+	// Each manager's unpatched set, its resolved values after it, and its expression set.
+	CHECK_EQUAL(4, held());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
 		POINTERS_EQUAL(nullptr, destination.summaries[i].paramCollection);
@@ -294,29 +320,46 @@ TEST(ParamManagerTests, SetupFailurePreservesExistingCollections) {
 	CHECK(manager.setupWithPatching() == Error::INSUFFICIENT_RAM);
 	POINTERS_EQUAL(main, manager.getUnpatchedParamSet());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(3, held());
+	CHECK_EQUAL(2, held());
 	CHECK_EQUAL(0, freeCount());
 }
 
-// Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB
-// class. A clone gets its own block, before anything else, so failing to get it allocates nothing.
-TEST(ParamManagerTests, AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues) {
+// A kit's sequencer collection's clip values take a block of their own, keeping its collections in the allocator's 1 KB
+// class. Setting up fails, freeing what it got, without memory for them. A clone gets a copy of them in a block of its
+// own, before anything else, so failing to get it allocates nothing.
+TEST(ParamManagerTests, AKitsSequencerClipValuesTakeABlockOfTheirOwn) {
+	using deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS;
+	ParamManager failed_setup;
+	failAllocationAfter(1);
+	CHECK(failed_setup.setupUnpatchedWithSequencer() == Error::INSUFFICIENT_RAM);
+	CHECK_EQUAL(0, held());
+	CHECK_FALSE(failed_setup.containsAnyMainParamCollections());
+	resetAllocator();
+
 	ParamManager source;
-	CHECK(source.setupUnpatched() == Error::NONE);
-	setupValue(source.getUnpatchedParamSet(), 55);
-	auto* set = source.getUnpatchedParamSet();
-	CHECK_EQUAL(UnpatchedParamSet::kResolvedBytes, set->separateStorageSize());
-	CHECK_EQUAL(sizeof(UnpatchedParamSet), static_cast<size_t>(set->objectSize));
+	CHECK(source.setupUnpatchedWithSequencer() == Error::NONE);
+	CHECK_EQUAL(2, held());
+	SequencerParamSet* sequencer = source.getSequencerParamSet();
+	CHECK_EQUAL(0, source.getUnpatchedParamSet()->separateStorageSize());
+	CHECK_EQUAL(SequencerParamSet::clipValuesBytesFor(SEQUENCER_KIT_NUM_PARAMS), sequencer->separateStorageSize());
+	CHECK(ownsBlock(sequencer->getClipValueStorage(0)));
+	setupValue(sequencer, 55);
+	addNode(sequencer->params[1], 66);
+
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
-	CHECK_EQUAL(55, clone.getUnpatchedParamSet()->params[0].getCurrentValue());
-	CHECK_EQUAL(4, held());
+	SequencerParamSet* copy = clone.getSequencerParamSet();
+	CHECK(copy->getClipValueStorage(0) != sequencer->getClipValueStorage(0));
+	CHECK(ownsBlock(copy->getClipValueStorage(0)));
+	CHECK_EQUAL(55, copy->getClipValue(0));
+	CHECK_EQUAL(66, firstNodeValue(copy->params[1]));
+	size_t held_with_clone = held();
 	ParamManager failed;
 	size_t attempts = allocationAttempts();
 	failAllocationAfter(0);
 	CHECK(failed.cloneParamCollectionsFrom(&source, true, true) == Error::INSUFFICIENT_RAM);
 	CHECK_EQUAL(attempts + 1, allocationAttempts());
-	CHECK_EQUAL(4, held());
+	CHECK_EQUAL(held_with_clone, held());
 	resetAllocator();
 	CHECK_FALSE(failed.containsAnyMainParamCollections());
 }
@@ -330,6 +373,34 @@ TEST(ParamManagerTests, ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBloc
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
 	CHECK_EQUAL(2, held());
+}
+
+// Each owner's collections take no more of the allocator's blocks than they fit, as on the Deluge, whose pointers are 4
+// bytes (a 64-bit build's collections are bigger): an audio clip's or the song's unpatched set and its resolved values
+// one 1 KB block; a kit's those and its sequencer collection, whose clip values take a 256-byte block of their own, as
+// main's kit's resolved values did; and a sound's collections one 4 KB block.
+TEST(ParamManagerTests, EachOwnersCollectionsTakeTheBlocksTheyFit) {
+	if (sizeof(void*) != 4) {
+		return;
+	}
+	{
+		resetAllocator();
+		ParamManager manager;
+		CHECK(manager.setupUnpatched() == Error::NONE);
+		LONGS_EQUAL(1024, blocksTaken());
+	}
+	{
+		resetAllocator();
+		ParamManager manager;
+		CHECK(manager.setupUnpatchedWithSequencer() == Error::NONE);
+		LONGS_EQUAL(1024 + 256, blocksTaken());
+	}
+	{
+		resetAllocator();
+		ParamManager manager;
+		CHECK(manager.setupWithPatching() == Error::NONE);
+		LONGS_EQUAL(4096, blocksTaken());
+	}
 }
 
 // Failing to allocate an expression set reports the failure and leaves no expression set, with the main collections
@@ -416,14 +487,50 @@ TEST(ParamManagerTests, MIDISetupReplacesPatchedBlockAndPreservesExpression) {
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
 	CHECK(manager.setupMIDI() == Error::NONE);
-	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
+	CHECK_EQUAL(2, manager.getExpressionParamSetOffset());
+	// The MIDI collection, and the sequencer's in the same block; and the expression set.
 	CHECK_EQUAL(2, held());
+	ParamCollection* sequencer = manager.summaries[1].paramCollection;
+	CHECK(sequencer != nullptr);
+	CHECK(sequencer->getParamKind() == deluge::modulation::params::Kind::SEQUENCER);
+	CHECK(!ownsBlock(sequencer));
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
 	CHECK_EQUAL(4, held());
 	CHECK(clone.getMIDIParamCollection() != manager.getMIDIParamCollection());
 	CHECK(clone.getExpressionParamSet() != expression);
+	CHECK_EQUAL(3, clone.numParamCollections());
+}
+
+// A sound's manager with expression uses every slot: the unpatched, patched and patch cable collections, the
+// sequencer's and expression. Cloning it, stealing it and destroying it go through all five, with no slot after them.
+TEST(ParamManagerTests, ASoundWithExpressionFillsEverySlot) {
+	{
+		ParamManager manager;
+		CHECK(manager.setupWithPatching() == Error::NONE);
+		populateCollections(manager);
+		CHECK(manager.ensureExpressionParamSetExists());
+		addNode(manager.getExpressionParamSet()->params[0], 44);
+		CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, manager.numParamCollections());
+
+		ParamManager clone;
+		CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
+		CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, clone.numParamCollections());
+		for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
+			CHECK(clone.summaries[i].paramCollection != manager.summaries[i].paramCollection);
+			CHECK(clone.summaries[i].paramCollection->getParamKind()
+			      == manager.summaries[i].paramCollection->getParamKind());
+		}
+		CHECK_EQUAL(44, firstNodeValue(clone.getExpressionParamSet()->params[0]));
+
+		ParamManager taker;
+		taker.stealParamCollectionsFrom(&clone, true);
+		CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, taker.numParamCollections());
+		CHECK_EQUAL(0, clone.numParamCollections());
+		CHECK_EQUAL(44, firstNodeValue(taker.getExpressionParamSet()->params[0]));
+	}
+	CHECK_EQUAL(0, held());
 }
 
 // Cloning a manager with no collections succeeds without allocating, and cloning one with only an expression set gives

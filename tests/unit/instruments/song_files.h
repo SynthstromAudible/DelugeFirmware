@@ -1,4 +1,5 @@
-// A song saved to memory and loaded back through the firmware's own writer and reader, as the tests have no card.
+// A song saved and loaded back through the firmware's own writer and reader: to and from memory, or a card a test has
+// put in (firmware_host::CardIn).
 #pragma once
 
 #include "storage/storage_manager.h"
@@ -14,6 +15,11 @@ std::string save(Song& song);
 std::string saveWhile(Song& song, std::function<void()> routine);
 // Loads a song from a file's text as loading one does (LoadSongUI::performLoad()), without making it the current one.
 Song* load(std::string& text);
+// Saves a song to path on the card as the song save screen does (SaveSongUI::performSave()).
+void saveToCard(Song& song, char const* path);
+// Loads the song at path on the card as the song load screen does (LoadSongUI::performLoad()), without making it the
+// current one.
+Song* loadFromCard(char const* path);
 
 // The firmware's XML reader, reading a file's text from memory, whole, rather than from a card a cluster at a time.
 class XmlInMemory final : public XMLDeserializer {

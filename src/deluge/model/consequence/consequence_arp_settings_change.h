@@ -31,9 +31,10 @@ public:
 	InstrumentClip* clip;
 	ArpPreset preset;
 	ArpMode mode;
-	uint32_t noteProbability;
-	uint32_t spreadVelocity;
-	uint32_t reverseProbability;
+	// As the arp settings keep them (ArpeggiatorSettings::nonAudioParams)
+	int32_t noteProbability;
+	int32_t spreadVelocity;
+	int32_t reverseProbability;
 	/// Whether the freeze changed the clip's length, which affects how playback is resumed when redoing
 	bool lengthChanged = false;
 };

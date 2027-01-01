@@ -2226,11 +2226,17 @@ doMIDIOrCV:
 	// be left reading through another output's ParamManager (E411 if that has no patched params)
 	ParamManagerForTimeline* const previousParamManager = currentParamManager;
 	ModControllableAudio* const previousModControllable = currentModControllable;
+	Sound* const previousSound = currentSound;
+	ArpeggiatorSettings* const previousArpSettings = currentArpSettings;
 	const bool previousKitGlobalFXMenu = setupKitGlobalFXMenu;
 	currentParamManager = newParamManager;
 	view.setSoundEditorParamManager(currentParamManager);
 	// And we also have to set currentModControllable before focusing on the child item in a horizontal menu
 	currentModControllable = newModControllable;
+	// And the sound and its arp settings, which some items' isRelevant() asks about (e.g. an envelope's follow, the
+	// arp's randomizer) - or they'd answer for what was edited before
+	currentSound = newSound;
+	currentArpSettings = newArpSettings;
 	setupKitGlobalFXMenu = newKitGlobalFXMenu;
 
 	MenuItem* horizontal_menu_child = newItem;
@@ -2251,6 +2257,8 @@ doMIDIOrCV:
 		currentParamManager = previousParamManager;
 		view.setSoundEditorParamManager(currentParamManager);
 		currentModControllable = previousModControllable;
+		currentSound = previousSound;
+		currentArpSettings = previousArpSettings;
 		setupKitGlobalFXMenu = previousKitGlobalFXMenu;
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
 		return false;
@@ -2278,8 +2286,6 @@ doMIDIOrCV:
 		allowsNoteTails = newSound->allowNoteTails(modelStack, true);
 	}
 
-	currentSound = newSound;
-	currentArpSettings = newArpSettings;
 	currentMultiRange = newRange;
 
 	if (currentModControllable) {

@@ -42,7 +42,8 @@ ConsequenceParamChange::ConsequenceParamChange(ModelStackWithAutoParam const* mo
 PLACE_SDRAM_TEXT bool ConsequenceParamChange::isBackedUp(Song* song, ParamCollection const* collection) {
 	for (int32_t i = 0; i < song->backedUpParamManagers.getNumElements(); ++i) {
 		auto* backup = static_cast<BackedUpParamManager*>(song->backedUpParamManagers.getElementAddress(i));
-		for (auto* summary = backup->paramManager.summaries; summary->paramCollection != nullptr; ++summary) {
+		for (auto* summary = backup->paramManager.summaries; summary != backup->paramManager.paramCollectionsEnd();
+		     ++summary) {
 			if (summary->paramCollection == collection) {
 				return true;
 			}
@@ -97,7 +98,8 @@ PLACE_SDRAM_TEXT bool ConsequenceParamChange::refreshNoteRowPointers(ModelStackW
 	auto* clip = static_cast<InstrumentClip*>(modelStack.getTimelineCounter());
 	for (int32_t i = 0; i < clip->noteRows.getNumElements(); i++) {
 		NoteRow* noteRow = clip->noteRows.getElement(i);
-		for (ParamCollectionSummary* summary = noteRow->paramManager.summaries; summary->paramCollection; summary++) {
+		for (ParamCollectionSummary* summary = noteRow->paramManager.summaries;
+		     summary != noteRow->paramManager.paramCollectionsEnd(); summary++) {
 			if (summary->paramCollection == modelStack.paramCollection) {
 				modelStack.setNoteRow(noteRow, clip->getNoteRowId(noteRow, i));
 				modelStack.paramManager = &noteRow->paramManager;

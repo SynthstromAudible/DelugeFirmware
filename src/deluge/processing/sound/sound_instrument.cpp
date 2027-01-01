@@ -193,7 +193,7 @@ yesTickParamManagerForClip:
 
 			// No time to call the proper function and do error checking, sorry.
 			ParamCollectionSummary* expressionParamsSummary =
-			    &modelStackWithThreeMainThings->paramManager->summaries[3];
+			    modelStackWithThreeMainThings->paramManager->getExpressionParamSetSummary();
 			if constexpr (kNumExpressionDimensions > 32) {
 				if (expressionParamsSummary->whichParamsAreInterpolating[0]
 				    || expressionParamsSummary->whichParamsAreInterpolating[1]) {
@@ -450,12 +450,12 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 	        ->addOtherTwoThingsButNoNoteRow(this, getParamManager(modelStack->song));
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	arpSettings->updateParamsFromParamManager(modelStackWithThreeMainThings->paramManager);
 
 	ArpReturnInstruction instruction;
 
 	int32_t ticksTilNextArpEvent =
-	    arpeggiator.doTickForward(arpSettings, &instruction, currentPos, activeClip->currentlyPlayingReversed);
+	    arpeggiator.doTickForward(arpSettings, ArpParams::of(*modelStackWithThreeMainThings->paramManager),
+	                              &instruction, currentPos, activeClip->currentlyPlayingReversed);
 
 	ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStackWithThreeMainThings->addSoundFlags();
 

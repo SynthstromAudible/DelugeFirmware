@@ -30,7 +30,9 @@ constexpr std::array<int32_t, 7> kMidiPositions{-64, -32, -1, 0, 1, 32, 63};
 // A parameter's name as a song file gives it (params::paramNameForFile()), which stays when parameters are renumbered,
 // or, for one a file doesn't name, as the song's tempo isn't, its display name in brackets.
 std::string nameOf(params::Kind kind, int32_t p) {
-	const int32_t id = kind == params::Kind::PATCHED ? p : params::UNPATCHED_START + p;
+	const int32_t id = kind == params::Kind::PATCHED     ? p
+	                   : kind == params::Kind::SEQUENCER ? params::SEQUENCER_START + p
+	                                                     : params::UNPATCHED_START + p;
 	const std::string_view name = params::paramNameForFile(kind, id);
 	if (name == "none") {
 		return std::format("[{}]", params::getParamDisplayName(kind, p));
@@ -48,6 +50,8 @@ std::string reached(ModelStackWithAutoParam const* stack) {
 		return "unpatched-sound " + nameOf(kind, stack->paramId);
 	case params::Kind::UNPATCHED_GLOBAL:
 		return "unpatched-global " + nameOf(kind, stack->paramId);
+	case params::Kind::SEQUENCER:
+		return "sequencer " + nameOf(kind, stack->paramId);
 	case params::Kind::PATCH_CABLE: {
 		ParamDescriptor route;
 		route.data = stack->paramId;
@@ -154,8 +158,9 @@ ParamDescriptor route(PatchSource source, int32_t param) {
 constexpr PatchSource kRouteSource = PatchSource::LFO_GLOBAL_1;
 
 // Every parameter a CC can be learned to, on each instrument, each named by its owner and the parameter's name:
-// every patched and unpatched parameter of a synth and of a drum, a route from LFO 1 to each of the synth's patched
-// parameters, and every unpatched parameter of a kit and of an audio output.
+// every patched, unpatched and sequencer parameter of a synth and of a drum, a route from LFO 1 to each of the synth's
+// patched parameters, every unpatched and sequencer parameter of a kit, and every unpatched parameter of an audio
+// output.
 std::vector<LearnedTarget> learnedTargets(Instruments& world) {
 	std::vector<LearnedTarget> targets;
 	auto unpatched = [&targets](char const* owner, render_values::Owner kind_of_owner, ModControllableAudio& controls,
@@ -171,6 +176,17 @@ std::vector<LearnedTarget> learnedTargets(Instruments& world) {
 			    .read = [kind_of_owner, &controls, &manager,
 			             p] { return render_values::unpatched(kind_of_owner, controls, manager, p); },
 			});
+		}
+		// A sound's or a kit's arp, in its sequencer collection
+		if (SequencerParamSet* sequencer = manager.getSequencerParamSet()) {
+			for (int32_t p = 0; p < sequencer->getNumParams(); ++p) {
+				targets.push_back({
+				    .name = std::format("{} {}", owner, nameOf(params::Kind::SEQUENCER, p)),
+				    .owner = &controls,
+				    .descriptor = only(params::SEQUENCER_START + p),
+				    .read = [&manager, p] { return render_values::sequencer(manager, p); },
+				});
+			}
 		}
 	};
 	auto sound = [&targets, &unpatched](char const* owner, Sound& sound, ParamManager& manager) {

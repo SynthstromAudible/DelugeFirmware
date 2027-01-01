@@ -72,70 +72,123 @@ namespace {
 constexpr uint32_t alignCollection(uint32_t size) {
 	return (size + alignof(std::max_align_t) - 1) & ~(alignof(std::max_align_t) - 1);
 }
+
+// Whether a block of size bytes fits the allocator's class of classBytes, which holds 8 bytes fewer after its header
+// (MemoryRegion::padSize()). The sizes are the Deluge's, whose pointers are 4 bytes: a 64-bit build's are bigger.
+constexpr bool fitsClass(uint32_t size, uint32_t classBytes) {
+	return sizeof(void*) != 4 || size + 8 <= classBytes;
+}
+
+constexpr int32_t kKitSequencerParams = deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS;
+// An unpatched set with its resolved values following it
+constexpr uint32_t kUnpatchedBytes = sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes;
+constexpr uint32_t kUnpatchedSequencerOffset = alignCollection(kUnpatchedBytes);
+static_assert(fitsClass(kUnpatchedSequencerOffset + SequencerParamSet::bytesWithoutClipValuesFor(kKitSequencerParams),
+                        1024),
+              "A kit's unpatched and sequencer collections must fit a 1 KB block");
+static_assert(fitsClass(SequencerParamSet::clipValuesBytesFor(kKitSequencerParams), 256),
+              "A kit's sequencer clip values must fit a 256-byte block");
 } // namespace
 
-Error ParamManager::setupMIDI() {
-	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIParamCollection));
+// The setups run only when something is loaded or made (from the card, a UI action or start-up), never while rendering,
+// so they live in SDRAM.
+PLACE_SDRAM_TEXT Error ParamManager::setupMIDI() {
+	// The MIDI and sequencer collections share one allocation, as a sound's main collections do.
+	constexpr uint32_t sequencer_offset = alignCollection(sizeof(MIDIParamCollection));
+	// A MIDI or CV clip's sequencer collection has no parameters yet.
+	constexpr int32_t num_sequencer_params = 0;
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
+	    sequencer_offset + SequencerParamSet::bytesFor(num_sequencer_params)));
 	if (!memory) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[1] = summaries[0];             // Shuffle the expression params over.
+	summaries[2] = summaries[0];             // Shuffle the expression params over.
 	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
-	summaries[2] = {0};
-	expressionParamSetOffset = 1;
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[1].paramCollection =
+	    new (memory + sequencer_offset) SequencerParamSet(&summaries[1], num_sequencer_params);
+	expressionParamSetOffset = 2;
+	countParamCollections();
 	return Error::NONE;
 }
 
-Error ParamManager::setupUnpatched() {
-	// Alone, the set's resolved values take a block of their own, keeping the set in the 1 KB size class.
-	void* memory_unpatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(UnpatchedParamSet));
-	if (memory_unpatched == nullptr) {
+PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched() {
+	return setupUnpatched(false);
+}
+
+PLACE_SDRAM_TEXT Error ParamManager::setupUnpatchedWithSequencer() {
+	return setupUnpatched(true);
+}
+
+PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched(bool withSequencer) {
+	// The set's resolved values follow it, and any sequencer collection follows them, in a block in the 1 KB class. The
+	// sequencer collection's clip values take a block of their own, in the 256-byte class.
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
+	    withSequencer ? kUnpatchedSequencerOffset + SequencerParamSet::bytesWithoutClipValuesFor(kKitSequencerParams)
+	                  : kUnpatchedBytes));
+	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	void* memory_resolved = GeneralMemoryAllocator::get().allocMaxSpeed(UnpatchedParamSet::kResolvedBytes);
-	if (memory_resolved == nullptr) {
-		delugeDealloc(memory_unpatched);
-		return Error::INSUFFICIENT_RAM;
+	void* clip_values = nullptr;
+	if (withSequencer) {
+		clip_values =
+		    GeneralMemoryAllocator::get().allocMaxSpeed(SequencerParamSet::clipValuesBytesFor(kKitSequencerParams));
+		if (clip_values == nullptr) {
+			delugeDealloc(memory);
+			return Error::INSUFFICIENT_RAM;
+		}
 	}
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[1] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
+	int32_t offset = withSequencer ? 2 : 1;
+	summaries[offset] = summaries[0]; // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[0].paramCollection =
-	    new (memory_unpatched) UnpatchedParamSet(&summaries[0], static_cast<int32_t*>(memory_resolved));
-	summaries[2] = {0};
-	expressionParamSetOffset = 1;
+	summaries[0].paramCollection = new (memory) UnpatchedParamSet(&summaries[0]);
+	if (withSequencer) {
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		summaries[1].paramCollection =
+		    new (memory + kUnpatchedSequencerOffset) SequencerParamSet(&summaries[1], kKitSequencerParams, clip_values);
+	}
+	expressionParamSetOffset = offset;
+	countParamCollections();
 	return Error::NONE;
 }
 
-Error ParamManager::setupWithPatching() {
+PLACE_SDRAM_TEXT Error ParamManager::setupWithPatching() {
 	// The main collections are always allocated, moved and freed together, so they share one
 	// allocation: one block in the allocator's size classes rather than three.
 	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
 	constexpr uint32_t patch_cables_offset = patched_offset + alignCollection(sizeof(PatchedParamSet));
-	auto* memory =
-	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(patch_cables_offset + sizeof(PatchCableSet)));
+	constexpr uint32_t sequencer_offset = patch_cables_offset + alignCollection(sizeof(PatchCableSet));
+	constexpr uint32_t size =
+	    sequencer_offset + SequencerParamSet::bytesFor(deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS);
+	static_assert(fitsClass(size, 4096), "A sound's collections must fit a 4 KB block");
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(size));
 	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
 	void* memory_unpatched = memory;
 	void* memory_patched = memory + patched_offset;
 	void* memory_patch_cables = memory + patch_cables_offset;
+	void* memory_sequencer = memory + sequencer_offset;
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[3] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
+	summaries[4] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0], nullptr);
+	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[1].paramCollection = new (memory_patched) PatchedParamSet(&summaries[1]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[2].paramCollection = new (memory_patch_cables) PatchCableSet(&summaries[2]);
-	summaries[4] = {0};
-	expressionParamSetOffset = 3;
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[3].paramCollection =
+	    new (memory_sequencer) SequencerParamSet(&summaries[3], deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS);
+	expressionParamSetOffset = 4;
+	countParamCollections();
 	return Error::NONE;
 }
 
@@ -178,25 +231,31 @@ void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpr
 
 	ParamCollectionSummary hereMpeParamsOrNull = summaries[mpeParamsOffsetHere];
 
-	int32_t i;
-	for (i = 0; i < stopAtOther; i++) {
+	int32_t i = 0;
+	for (; i < stopAtOther; i++) {
 		summaries[i] = other->summaries[i];
 		other->summaries[i] = {0};
 	}
-
-	summaries[stopAtOther] = hereMpeParamsOrNull; // Could the expression params, or NULL
 	if (hereMpeParamsOrNull.paramCollection) {
-		summaries[stopAtOther + 1] = {0}; // If that was expression params, write the actual terminating NULL here
+		summaries[i++] = hereMpeParamsOrNull;
 	}
-	// - but not otherwise, cos we could have overflowed past the array's size!
+	for (; i < PARAM_COLLECTIONS_STORAGE_NUM; i++) {
+		summaries[i] = {0};
+	}
 	expressionParamSetOffset = mpeParamsOffsetOther;
+	countParamCollections();
 
-	other->summaries[0] = other->summaries[stopAtOther];
-	other->summaries[1] = {0};
-	other->summaries[2] = {0};
-	other->summaries[3] = {0};
-	other->summaries[4] = {0};
+	// Other keeps its expression params, if it had them and we didn't take them
+	ParamCollectionSummary otherLeft{};
+	if (stopAtOther == mpeParamsOffsetOther) {
+		otherLeft = other->summaries[mpeParamsOffsetOther];
+	}
+	for (auto& summary : other->summaries) {
+		summary = {0};
+	}
+	other->summaries[0] = otherLeft;
 	other->expressionParamSetOffset = 0;
+	other->countParamCollections();
 }
 
 // Making an overdub clip at a loop point calls this (InstrumentClip::cloneAsNewOverdub()), so it and the
@@ -251,6 +310,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 						own = ParamCollectionSummary{};
 					}
 					expressionParamSetOffset = 0;
+					countParamCollections();
 				}
 				return Error::INSUFFICIENT_RAM;
 			}
@@ -295,6 +355,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 					summary = {0};
 				}
 				expressionParamSetOffset = 0;
+				countParamCollections();
 			}
 			// Otherwise leave our existing collections untouched, rather than forgetting (and leaking) them
 			return Error::INSUFFICIENT_RAM;
@@ -325,16 +386,10 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 
 	// Paul: If we move allocation position of the same clip mpe data was allocated above and doesn't require special
 	// treatment
-	if (this == other) {
-		*newSummary = {0}; // Mark end of list
+	if (this != other && mpeParamsOrNullHere.paramCollection) {
+		*newSummary++ = mpeParamsOrNullHere;
 	}
-	else {
-		*newSummary = mpeParamsOrNullHere;
-		if (mpeParamsOrNullHere.paramCollection) { // Check first, otherwise we'll overflow the array, I think...
-			newSummary++;
-			*newSummary = {0}; // Mark end of list
-		}
-	}
+	ParamCollectionSummary const* const newSummariesEnd = newSummary;
 
 	// Any main collections we already owned are about to be overwritten - free them (keeping our expression params,
 	// which were captured above). When cloning from self, the pointers aren't ours to free.
@@ -343,22 +398,17 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 	}
 
 	// And finally, copy the pointers and flags from newSummaries to our permanent summaries array.
-	newSummary = newSummaries;
 	ParamCollectionSummary* destSummaries = summaries;
-	while (true) {
-		*destSummaries = *newSummary;
-		if (!newSummary->paramCollection) {
-			break;
-		}
-		destSummaries++;
-		newSummary++;
+	for (newSummary = newSummaries; newSummary != newSummariesEnd; newSummary++) {
+		*destSummaries++ = *newSummary;
 	}
-	// Clear anything left past the terminator from a previous, longer layout
-	for (destSummaries++; destSummaries != &summaries[PARAM_COLLECTIONS_STORAGE_NUM]; destSummaries++) {
+	// Clear the slots after them, including any left from a previous, longer layout
+	for (; destSummaries != &summaries[PARAM_COLLECTIONS_STORAGE_NUM]; destSummaries++) {
 		*destSummaries = {0};
 	}
 
 	expressionParamSetOffset = other->expressionParamSetOffset;
+	countParamCollections();
 
 	return Error::NONE;
 }
@@ -378,6 +428,7 @@ void ParamManager::forgetParamCollections() {
 	summaries[2] = {0};
 	summaries[3] = {0};
 	summaries[4] = {0};
+	countParamCollections();
 }
 
 // This one deletes MPE params too
@@ -389,8 +440,11 @@ void ParamManager::destructAndForgetParamCollections() {
 		delugeDealloc(expression);
 	}
 
-	summaries[0] = {0};
+	for (auto& summary : summaries) {
+		summary = {0};
+	}
 	expressionParamSetOffset = 0;
+	numParamCollections_ = 0;
 }
 
 // The main collections share the allocation that starts with the first of them.
@@ -421,9 +475,22 @@ bool ParamManager::ensureExpressionParamSetExists(bool forDrum) {
 		}
 
 		summaries[offset].paramCollection = new (memory) ExpressionParamSet(&summaries[offset], forDrum);
-		summaries[offset + 1] = {0};
+		countParamCollections();
 	}
 	return true;
+}
+
+ParamCollectionSummary* ParamManager::getSequencerParamSetSummary() {
+	if (expressionParamSetOffset == 0) {
+		return nullptr;
+	}
+	ParamCollectionSummary* last = &summaries[expressionParamSetOffset - 1];
+	return last->paramCollection->getParamKind() == deluge::modulation::params::Kind::SEQUENCER ? last : nullptr;
+}
+
+SequencerParamSet* ParamManager::getSequencerParamSet() {
+	ParamCollectionSummary* summary = getSequencerParamSetSummary();
+	return summary != nullptr ? static_cast<SequencerParamSet*>(summary->paramCollection) : nullptr;
 }
 
 ExpressionParamSet* ParamManager::getOrCreateExpressionParamSet(bool forDrum) {
@@ -455,6 +522,7 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 
 #define FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START                                                      \
 	ParamCollectionSummary* summary = summaries;                                                                       \
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();                                                \
 	do {                                                                                                               \
 		if (summary->containsAutomation()) {                                                                           \
 			ModelStackWithParamCollection* modelStackWithParamCollection =                                             \
@@ -464,14 +532,15 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 	}                                                                                                                  \
 	summary++;                                                                                                         \
 	}                                                                                                                  \
-	while (summary->paramCollection)                                                                                   \
+	while (summary != summariesEnd)                                                                                    \
 		;
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 #define FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_START                                                               \
 	ParamCollectionSummary* summary = summaries;                                                                       \
-	while (summary->paramCollection) {                                                                                 \
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();                                                \
+	while (summary != summariesEnd) {                                                                                  \
 		if (summary->containsAutomation()) {                                                                           \
 			ModelStackWithParamCollection* modelStackWithParamCollection =                                             \
 			    modelStack->addParamCollectionSummary(summary);
@@ -536,12 +605,10 @@ void ParamManagerForTimeline::expectEvent(ModelStackWithThreeMainThings const* m
 // populate the ModelStack.
 bool ParamManagerForTimeline::mightContainAutomation() {
 
-	ParamCollectionSummary* summary = summaries;
-	while (summary->paramCollection) {
+	for (ParamCollectionSummary* summary = summaries; summary != paramCollectionsEnd(); summary++) {
 		if (summary->containsAutomation()) {
 			return true;
 		}
-		summary++;
 	}
 
 	return false;
@@ -648,7 +715,7 @@ void ParamManagerForTimeline::appendParamManager(ModelStackWithThreeMainThings* 
 summary++;
 otherSummary++;
 }
-while (summary->paramCollection)
+while (summary != summariesEnd)
 	;
 
 ticksTilNextEvent = 0; // Should probably really call expectEvent(), but we're only called when a tick is just about to
@@ -663,12 +730,13 @@ void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThre
 	// Beware - for efficiency, the caller of this sometimes pre-checks whether to even call this at all
 
 	ParamCollectionSummary* summary = summaries;
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();
 	do {
 		ModelStackWithParamCollection* modelStackWithParamCollection =
 		    modelStack->addParamCollection(summary->paramCollection, summary);
 		summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
 		summary++;
-	} while (summary->paramCollection);
+	} while (summary != summariesEnd);
 }
 
 void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
@@ -681,8 +749,9 @@ void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int3
 	// MPE only gets nudged if nudgeMPE is true
 
 	ParamCollectionSummary* summary = summaries;
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();
 	int32_t i = 0;
-	while (summary->paramCollection) {
+	while (summary != summariesEnd) {
 		ModelStackWithParamCollection* modelStackWithParamCollection =
 		    modelStack->addParamCollection(summary->paramCollection, summary);
 
@@ -1102,7 +1171,7 @@ PLACE_SDRAM_TEXT Error ParamManager::resetValuesToPreset(ModelStackWithThreeMain
 	// Deleting or recreating a route rebuilds the clip's patching. Memory for that first, so a route the reset
 	// deletes can't stay, playing nothing, in a slot. A reset which neither needs none.
 	PatchingReservation reservation;
-	for (auto* summary = summaries; apply && summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = summaries; apply && summary != paramCollectionsEnd(); ++summary) {
 		if (summary->paramCollection->getParamKind() != Kind::PATCH_CABLE) {
 			continue;
 		}
@@ -1113,12 +1182,12 @@ PLACE_SDRAM_TEXT Error ParamManager::resetValuesToPreset(ModelStackWithThreeMain
 			return Error::INSUFFICIENT_RAM;
 		}
 	}
-	for (auto* summary = summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = summaries; summary != paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
 		// Expression is not a preset parameter collection.
 		if (kind != Kind::PATCHED && kind != Kind::UNPATCHED_SOUND && kind != Kind::UNPATCHED_GLOBAL
-		    && kind != Kind::MIDI && kind != Kind::PATCH_CABLE) {
+		    && kind != Kind::SEQUENCER && kind != Kind::MIDI && kind != Kind::PATCH_CABLE) {
 			continue;
 		}
 		auto reset = [&](int32_t id, bool create) {

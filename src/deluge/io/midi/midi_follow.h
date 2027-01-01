@@ -69,8 +69,10 @@ public:
 
 	std::array<uint8_t, kMaxMIDIValue + 1> ccToSoundParam;
 	std::array<uint8_t, kMaxMIDIValue + 1> ccToGlobalParam;
-	std::array<uint8_t, params::UNPATCHED_START + params::UNPATCHED_SOUND_MAX_NUM> soundParamToCC;
-	std::array<uint8_t, params::UNPATCHED_GLOBAL_MAX_NUM> globalParamToCC;
+	/// Where the global tables number the sequencer collection's parameters (a kit's arp's): after the unpatched ones
+	static constexpr uint8_t kGlobalSequencerStart = params::UNPATCHED_GLOBAL_MAX_NUM;
+	std::array<uint8_t, params::SEQUENCER_START + params::SEQUENCER_SOUND_NUM_PARAMS> soundParamToCC;
+	std::array<uint8_t, kGlobalSequencerStart + params::SEQUENCER_KIT_NUM_PARAMS> globalParamToCC;
 
 	int32_t previousKnobPos[kMaxMIDIValue + 1];
 	uint32_t timeLastCCSent[kMaxMIDIValue + 1];
