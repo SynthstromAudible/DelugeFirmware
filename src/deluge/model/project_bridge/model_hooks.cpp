@@ -98,10 +98,12 @@ constexpr bool holdsRender(project::ModelEdit kind) {
 
 static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records)
               && holdsRender(project::ModelEdit::RowList));
+// The render still writes a clip's records on its tick: W4 moves those writes off it and flips this
+static_assert(holdsRender(project::ModelEdit::ClipRecord));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
               && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings)
-              && !holdsRender(project::ModelEdit::ClipRecord) && !holdsRender(project::ModelEdit::RowListUnwalked));
+              && !holdsRender(project::ModelEdit::RowListUnwalked));
 
 } // namespace deluge::bridge
 

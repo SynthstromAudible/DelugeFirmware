@@ -281,10 +281,11 @@ skips a store the change did not write.
       `Song::settings()` is a counted fault (`render_settings_read_faults()`, E492 on an alpha or beta image).
     - **Clip views (P5-5 plan W2).** The render reads a clip's loop length, section and launch style, and an audio
       clip's attack and voice priority, only from the clip's view (`model/clip/clip_view.h`): given when the clip is
-      made and listed, and replaced by the take of a batch that carries it. So a clip-field write, its undo and its
-      redo, and the audio-clip store's edits, run with the render live (`ModelEdit::ClipRecord`). A render read of
-      `Clip::fields()` or `AudioClip::doc()` is a counted fault (`render_clip_field_read_faults()`, E495 on an alpha
-      or beta image).
+      made, noted as made or listed, and replaced by the take of a batch that carries it; a value the render writes
+      itself it keeps over an older batch's. A render read of `Clip::fields()` or `AudioClip::doc()` is a counted
+      fault (`render_clip_field_read_faults()`, E495 on an alpha or beta image). The records' edits
+      (`ModelEdit::ClipRecord`) still hold the render: it writes them on its tick (a take's length and section, a
+      launch style, an overdub's basics, an audio clip it makes) until plan W4 moves those writes off it.
     - **Row lists (P5-5 plans B-iii-b-ii-b-ii and B-iii-b-ii-c).** The render plays a melodic or kit clip's rows
       through its row players, from the published records alone, so an Edit or a restore that adds, drops or reorders
       such a clip's rows runs with the render live (`ModelEdit::RowListUnwalked`): the render hears the new list with

@@ -8,8 +8,8 @@ set_tests_properties(row_list_stress PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on
 # through the tables, a deleted row's box freed only once the render has taken the table that drops it
 add_test(NAME kit_row_list_stress COMMAND row_record_stress kit)
 set_tests_properties(kit_row_list_stress PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on_error=1)
-# Its clip-record leg: a store of clip records written, restored and erased with no hold, the walker reading only the
-# views staged from it, as the render reads a clip's view
+# Its clip-record leg: a store of clip records written, restored and erased, the walker reading only the views staged
+# from it, as the render reads a clip's view: W4's proof that the records' edits need no hold once the render writes none
 add_test(NAME clip_record_stress COMMAND row_record_stress clips)
 set_tests_properties(clip_record_stress PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on_error=1)
 foreach(name IN LISTS _stress)

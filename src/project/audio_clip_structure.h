@@ -32,8 +32,8 @@ namespace deluge::project {
 /// and the engine's note rows point into it; DocAudioClip is AudioClip-only and plain values). Keyed by the serial id,
 /// not a `Clip*` or array index, so it is unaffected by clip reorders.
 struct AudioClipStructure {
-	/// The render reads the records only as each clip's view (model/clip/clip_view.h): the map's edits and the
-	/// records' swaps leave it running.
+	/// The render reads the records only as each clip's view (model/clip/clip_view.h), but writes them on its tick
+	/// (an overdub's basics, a clip it makes): the map's edits and the records' swaps hold it off until W4.
 	using Store = RecordStore<uint32_t, DocAudioClip, ModelEdit::ClipRecord, ModelEdit::ClipRecord>;
 	Store by_id;
 	/// @brief What notes a write of the store's records (RecordStore::Noted).
