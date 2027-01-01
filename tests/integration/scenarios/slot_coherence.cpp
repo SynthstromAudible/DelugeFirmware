@@ -393,7 +393,7 @@ std::string mismatch(const char* what, size_t at) {
 }
 
 std::string clip_list_incoherence(const ClipArray& clips, std::span<const deluge::project::ClipId> order,
-                                  const deluge::project::Topology& topology, const char* name) {
+                                  const deluge::project::ClipPlaces& places, const char* name) {
 	if (clips.size() != order.size()) {
 		return std::string(name) + ": " + std::to_string(order.size()) + " clips recorded, "
 		       + std::to_string(clips.size()) + " in the song";
@@ -404,7 +404,7 @@ std::string clip_list_incoherence(const ClipArray& clips, std::span<const deluge
 			return mismatch(name, i);
 		}
 		const std::optional<uint32_t> output = clip->output != nullptr ? clip->output->id() : std::nullopt;
-		if (topology.track_of(order[i]) != std::optional{deluge::project::TrackId{output.value_or(0)}}) {
+		if (places.track_of(order[i]) != std::optional{deluge::project::TrackId{output.value_or(0)}}) {
 			return std::string(name) + ": clip " + std::to_string(clip->id()) + "'s track differs";
 		}
 	}
@@ -523,13 +523,14 @@ std::string topology_incoherence(::Song& song) {
 			}
 		}
 	}
-	if (std::string what =
-	        clip_list_incoherence(song.live.clips.session_clips, topology.session_clips, topology, "session clips");
+	if (std::string what = clip_list_incoherence(song.live.clips.session_clips, song.project.clip_places.session(),
+	                                             song.project.clip_places, "session clips");
 	    !what.empty()) {
 		return what;
 	}
-	if (std::string what = clip_list_incoherence(song.live.clips.arrangement_only_clips,
-	                                             topology.arrangement_only_clips, topology, "arrangement-only clips");
+	if (std::string what =
+	        clip_list_incoherence(song.live.clips.arrangement_only_clips, song.project.clip_places.arrangement_only(),
+	                              song.project.clip_places, "arrangement-only clips");
 	    !what.empty()) {
 		return what;
 	}

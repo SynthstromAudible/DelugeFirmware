@@ -14,6 +14,7 @@
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "ports/session_macros.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/arrangement.h"
@@ -119,7 +120,7 @@ public:
 	}
 
 	void cycle_macro(uint8_t y, int32_t offset) override {
-		SessionMacro& m = currentSong->project.arrangement.session_macros[y];
+		SessionMacro m = currentSong->project.session_macros.get()->slots[y];
 		int kind = std::to_underlying(m.kind) + offset;
 		if (kind >= std::to_underlying(SessionMacroKind::NUM_KINDS)) {
 			kind = 0;
@@ -148,6 +149,7 @@ public:
 		default:
 			break;
 		}
+		set_session_macro(y, m);
 	}
 
 	bool exit_overlay() override { return deluge::app::guest().is_open() && deluge::app::guest().exit(); }

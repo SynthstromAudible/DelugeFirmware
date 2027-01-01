@@ -64,7 +64,7 @@ arm = [
   '^deluge::instruments::classic::audio::',
   '^deluge::instruments::modern::(audio|matrix)::',
   '^deluge::synth::Basic\w*<deluge::instruments::classic::audio::',
-  '^deluge::synth::(Voice|SlotEngine|Dx7Engine|SampleSource|InputSource)(::|<)',
+  '^deluge::synth::(Voice|SlotEngine|Dx7Engine)(::|<)',
   '^deluge::synth::matrix::',
   '^deluge::synth::synced_(phase_increment|period_ticks)$',
   '^(Envelope|LFO)::',
@@ -107,7 +107,7 @@ allow = [
   '^deluge::edits::(ResizeInstance|RestoreParamSet|SetAudioClipLength|SetBaseline|SetClipLength|SetClipTrack)$',
   '^deluge::edits::(SetClipValue|SetClipsTrack|SetControls|SetEffectSetting|SetEngineSetting|SetInstanceClip)$',
   '^deluge::edits::(SetKitParamValue|SetNoteRowKitRow|SetParamValue|SetPatchCable|SetRowMute|SetSetting)$',
-  '^deluge::edits::(SetSourceRanges|ShiftInstances)$',
+  '^deluge::edits::(SetSessionMacro|SetSourceRanges|ShiftInstances)$',
   '^deluge::edits::SetSongSettings<deluge::edits::reset_param_values\(',
   # The legacy writers, which sdram_sources.txt lists: the render's directories name them only in the save methods of
   # what they write, on the interaction tier; no hot function takes one.

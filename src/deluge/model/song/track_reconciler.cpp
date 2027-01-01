@@ -84,6 +84,7 @@ void reconcile_tracks(::Song& song) {
 	if (song.isReadingFromFile() || state.holds > 0) {
 		return;
 	}
+	++state.runs;
 	if (settled(song)) {
 		state.released.clear(); // nothing left the list
 		return;

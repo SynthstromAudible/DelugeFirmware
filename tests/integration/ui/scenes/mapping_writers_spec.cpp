@@ -3,6 +3,7 @@
 ///        owner arriving in a running song, a kit change, and a knob found not to be relative. After each, the table
 ///        holds what the engine plays, and the mapping index plays the table's knobs.
 
+#include "app/hosts.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/learned_midi.h"
@@ -25,6 +26,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_held.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
@@ -58,6 +60,8 @@
 #include "support/song_fixture.h"
 
 #include "ui/controls/takeover.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -81,6 +85,18 @@ using deluge::ui::scenes::spec::indexedKnobs;
 using deluge::ui::scenes::spec::indexPlays;
 
 namespace {
+
+/// @brief @p f's clip converted to an audio clip as the session view's gesture converts it, in its place on an audio
+///        track; nullptr when the convert is refused.
+Clip* converted_to_audio(spec::SongFixture& f) {
+	deluge::test::make_current(f.song);
+	deluge::app::seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
+	const std::expected<Clip*, deluge::ui::scenes::bind::EditRefusal> audio =
+	    deluge::model::session_model::convert_to_audio(*f.clip);
+	actionLogger.deleteAllLogs();
+	deluge::test::make_current(nullptr);
+	return audio.value_or(nullptr);
+}
 
 /// @brief A note command on @p channel.
 Command note(uint8_t channel, uint8_t noteNumber) {
@@ -345,7 +361,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		spec::SongFixture f = spec::make_synth_song();
 		const uint32_t oldId = f.clip->id();
 		deluge::edits::learnMappingFor(note(3, 40), ClipMuteTarget{oldId});
-		Clip* audio = f.song->replaceInstrumentClipWithAudioClip(f.clip, 0);
+		Clip* audio = converted_to_audio(f);
 		expect(audio).not_().to_be_null();
 		if (audio == nullptr) {
 			return;
@@ -357,14 +373,14 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 
 	it("points a clip-launch macro at the audio clip that replaces its clip", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		auto& macro = f.song->project.arrangement.session_macros[2];
-		macro.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
-		macro.clip_id = f.clip->id();
-		Clip* audio = f.song->replaceInstrumentClipWithAudioClip(f.clip, 0);
+		spec::seed_session_macro(*f.song, 2,
+		                         {.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH, .clip_id = f.clip->id()});
+		Clip* audio = converted_to_audio(f);
 		expect(audio).not_().to_be_null();
 		if (audio == nullptr) {
 			return;
 		}
+		const deluge::project::SessionMacro& macro = f.song->project.session_macros.get()->slots[2];
 		expect(macro.kind).to_equal(deluge::project::SessionMacroKind::CLIP_LAUNCH);
 		expect(macro.clip_id).to_equal(std::optional<uint32_t>{audio->id()});
 	});

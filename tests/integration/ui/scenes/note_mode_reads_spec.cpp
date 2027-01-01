@@ -4,10 +4,9 @@
 ///
 /// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the clip's real root
 /// (the instrument clip root view), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over
-/// the clip's root with `deluge::app::open_guest` -- production's shape, which is what makes
-/// `ActionLogger::getNewAction`'s current-UI gate a real question. No recorder: the forwarded handlers run for real.
-/// Without that, every navigation-record example below would dereference `soundEditor`'s null record or run legacy's
-/// `exitCompletely`.
+/// the clip's root with `deluge::app::open_guest` -- production's shape. No recorder: the forwarded handlers run for
+/// real. Without that, every navigation-record example below would dereference `soundEditor`'s null record or run
+/// legacy's `exitCompletely`.
 ///
 /// **What is pinned:** `note_edit::note_editor_open()`/`note_row_editor_open()` per root, closed and open; the menu's
 /// own answers to the handlers (`MenuScene::go_up_one_level`, `toggle_note_param_menu`, `read_value_again`) observed
@@ -1003,9 +1002,8 @@ describe note_mode_reads_menu_closed("each edited path with the menu closed, bes
 		expect(kit->selected_drum()).to_equal(row_drum);
 	});
 
-	it("action_logger.cpp: menu closed, getNewAction allows under the root and refuses under any other current UI", _ {
-		// Legacy's gate, `ActionLogger::getNewAction` (`model/action/action_logger.cpp`), with no menu on the guest's
-		// stack.
+	it("action_logger.cpp: menu closed, getNewAction opens a step under the root and under any other current UI", _ {
+		// Legacy's gate on the current UI (`ActionLogger::getNewAction`) is gone: a step opens whatever UI is up.
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		ClipViewGuard view;
@@ -1018,18 +1016,18 @@ describe note_mode_reads_menu_closed("each edited path with the menu closed, bes
 		expect(deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong)).to_be_true();
 		expect(menu_on_guest_stack()).to_be_false();
 		expect(deluge::ports::view::root_takes_input()).to_be_false();
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).to_be_null();
+		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 	});
 
-	it("action_logger.cpp: the note-mode twin -- with the guest current, getNewAction refuses at a non-note root "
-	   "and allows at a note root", _ {
+	it("action_logger.cpp: the note-mode twin -- with the guest current, getNewAction opens a step at a non-note root "
+	   "and at a note root", _ {
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		ClipViewGuard view;
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).to_be_null();
+		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 
 		deluge::app::take_down_uis();
 		GlobalGuestGuard::empty_guest_stack();

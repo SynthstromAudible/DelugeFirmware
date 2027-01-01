@@ -102,7 +102,7 @@ struct ArrangedSong {
 		empty_instance = empty.added().value_or(InstanceId{0});
 		// A clone of the clip, placed at four loops, then out of the session: arrangement-only.
 		const auto clips_before = static_cast<int32_t>(std::ssize(f.song->live.clips.session_clips));
-		deluge::edits::AddClip clone{track, deluge::model::ClipList::SESSION, clips_before, ClipId{f.clip->id()}};
+		deluge::edits::AddClip clone{track, deluge::model::ClipList::Session, clips_before, ClipId{f.clip->id()}};
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			(void)clone.apply(ctx);

@@ -109,7 +109,7 @@ void TopologyPublishCase::block(std::size_t /*n*/) {
 	if (song == nullptr) {
 		return;
 	}
-	const std::optional<model::TopologySnapshot> built = model::build_topology_snapshot(song->project.topology, *song);
+	const std::optional<model::TopologySnapshot> built = model::build_topology_snapshot(*song);
 	built_ += (built && built->complete) ? 1 : 0;
 }
 

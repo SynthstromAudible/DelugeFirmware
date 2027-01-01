@@ -65,6 +65,11 @@ void show_parked_lanes(::Song& song, const ParamOwner& owner);
 /// @return False when there is nothing to take.  [interaction]
 [[nodiscard]] bool take_parked(::Song& song, const ParamOwner& owner, Clip& clip, ParamManagerForTimeline& into);
 
+/// @brief [interaction] Whether take_parked would find @p clip's params with @p owner, taking nothing: a revert's
+///        pairs may put a clip back before the pairs that hold its lanes on that owner (the clips stage waits for
+///        them).
+[[nodiscard]] bool can_take_parked(::Song& song, const ParamOwner& owner, const Clip& clip);
+
 /// @brief A clip is gone for good (@p clip, about to be destroyed): each owner's lanes for it become the owner's
 /// clipless lanes, replacing any (an audio clip's, its track's), and each such owner's clipless set is rebuilt from
 /// them. Expression is not taken.  [interaction]
