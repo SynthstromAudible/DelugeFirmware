@@ -297,6 +297,7 @@ Song::Song() {
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	project.output_structure.by_id.on_written(&outputRecordWritten, this);
 	live.followers.follow_on(*this, live.feed);
+	live.takes.follow_on(*this, live.feed);
 	live.drum_hibernation.follow_retains(*this);
 	live.parked.follow_retains(*this);
 	live.unlisted_clips.follow_retains(*this);

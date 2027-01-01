@@ -27,7 +27,7 @@ import deluge.project.takes;
 
 /// The song's take records (project::Song::takes): what each recording pass began, and the launch a clip took from the
 /// clip it replaced. Each write is noted into the step open, so the step's pairs undo it, and the take handler
-/// (playback::TakeFollower) follows each pair, whichever way it goes.
+/// (TakeFollower, take_follower.h) follows each pair, whichever way it goes.
 namespace deluge::edits {
 
 /// @brief Writes one take record: @p key's mark becomes @p mark, or goes with none.

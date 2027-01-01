@@ -3475,6 +3475,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/tables_2_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tables_3_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/take_facts_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/take_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/take_pairs_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/take_visit_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tap_tempo_spec.cpp" = ["ui-scenes-spec"]

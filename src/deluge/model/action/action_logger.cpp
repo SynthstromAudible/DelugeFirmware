@@ -581,6 +581,9 @@ void ActionLogger::deleteAllLogs() {
 	free_redo_steps(std::exchange(fold_redo_aside_, nullptr));
 	preview_serial_ = 0;
 	history_broken_ = false; // nothing is left that a failed record broke
+	if (currentSong != nullptr) {
+		currentSong->live.takes.forget(); // no redo is left to turn an undone overdub on again
+	}
 }
 
 void ActionLogger::drop_newest_step_if_empty() {

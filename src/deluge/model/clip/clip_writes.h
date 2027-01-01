@@ -21,6 +21,7 @@
 
 import std.compat;
 import deluge.project.clip_places;
+import deluge.project.takes;
 
 class Clip;
 class Song;
@@ -32,17 +33,9 @@ namespace deluge::model {
 ///        list (clips only arrangement instances play).
 using ClipList = project::ClipList;
 
-/// @brief What a clip plays as in the session and the views: handed from a clip to the one taking its place.
-struct ClipLaunch {
-	bool active_if_no_solo{false};
-	bool soloing{false};
-	ArmState arm{}; ///< Armed to launch, stop or solo at the bar (ArmState::OFF, its first, by default).
-	int32_t last_processed_pos{0};
-	uint8_t launch_macros{0}; ///< The session macro slots that launch it, a bit each.
-	bool current{false};      ///< The clip the clip views show.
-	bool sync_scaling{false}; ///< The clip the song's tempo scales to.
-	bool operator==(const ClipLaunch&) const = default;
-};
+/// @brief What a clip plays as in the session and the views: handed from a clip to the one taking its place. A take
+///        record holds one (a launch hand-over's), so it is the store's plain value.
+using ClipLaunch = project::ClipLaunchState;
 
 } // namespace deluge::model
 
