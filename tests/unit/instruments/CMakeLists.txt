@@ -9,6 +9,8 @@ add_executable(InstrumentTests
   automation_editor.cpp
   automation_region_tests.cpp
   automation_view_tests.cpp
+  dx7_patch_limits_tests.cpp
+  dx7_vibrato_tests.cpp
   menu_hierarchy_tests.cpp
   midi_follow_tests.cpp
   mod_fx_level_tests.cpp

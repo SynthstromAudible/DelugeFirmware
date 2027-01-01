@@ -20,6 +20,7 @@
  */
 
 #include "DX7Cartridge.h"
+#include "dsp/dx/dx7note.h"
 #include "util/misc.h"
 
 #include <climits>
@@ -155,6 +156,7 @@ constexpr T clearTopBit(T b) {
 void DX7Cartridge::unpackProgram(std::span<std::uint8_t> unpackPgm, size_t idx) {
 	if (!isCartridge()) {
 		std::memcpy(unpackPgm.data(), &voiceData[6], 155);
+		limitDxParams(unpackPgm);
 		return;
 	}
 
@@ -212,4 +214,5 @@ void DX7Cartridge::unpackProgram(std::span<std::uint8_t> unpackPgm, size_t idx) 
 		unpackPgm[145 + name_idx] = clearTopBit(bulk[118 + name_idx]);
 	} // name_idx
 	  //    memcpy(unpackPgm + 144, bulk + 117, 11);  // transpose, name
+	limitDxParams(unpackPgm);
 }

@@ -18,6 +18,7 @@
 #include "dx7note.h"
 #include "engine.h"
 #include "math_lut.h"
+#include "util/fixedpoint.h"
 #include "util/functions.h"
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,37 @@ static int dxNoteToFreq(int note) {
 	const int base = 50857777; // (1 << 24) * (log(440) / log(2) - 69/12)
 	const int step = (1 << 24) / 12;
 	return base + step * note;
+}
+
+static const uint8_t op_param_limits[21] = {
+    99, 99, 99, 99, 99, 99, 99, 99, // 0-7: envelope
+    99, 99, 99, 3,  3,              // 8 - 12: curve
+    7,  3,  7,                      // 13-15: scaling and sensivitity
+    99,                             // 16: level
+    1,                              // 17: mode: ratio/fixed
+    31, 99, 14                      // 18-20: tuning
+};
+
+static const uint8_t global_param_limits[] = {
+    // starts at 6*21 = 126
+    99, 99, 99, 99, 99, 99, 99, 99, // 126-133: pitch envelope
+    31,                             // 134: algorithm
+    7,                              // 135: feedback
+    1,                              // 136: sync
+    99, 99, 99, 99,                 // 137-140: LFO speed, delay, pmd, amd
+    1,                              // 141: lfo sync,
+    5,                              // 142: lfo waveform,
+    7,                              // 143: lfo mod sense pitch
+};
+
+uint8_t dxParamLimit(int param) {
+	return param < 6 * 21 ? op_param_limits[param % 21] : global_param_limits[param - 6 * 21];
+}
+
+void limitDxParams(std::span<uint8_t> params) {
+	for (int param = 0; param < 144; param++) {
+		params[param] = min(params[param], dxParamLimit(param));
+	}
 }
 
 DxPatch::DxPatch() {
@@ -314,9 +346,10 @@ bool DxVoice::compute(int32_t* buf, int n, int base_pitch, const DxPatch* ctrls,
 	// ==== PITCH ====
 	int pitchmoddepth = (patch[139] * 165) >> 6;
 	int pitchmodsens = pitchmodsenstab[patch[143] & 7];
-	uint32_t pmd = pitchmoddepth * lfo_delay; // Q32
+	// Q31, as the deepest vibrato in Q32 doesn't fit an int32_t
+	int32_t pmd = multiply_saturate(pitchmoddepth, lfo_delay >> 1);
 	int32_t senslfo = pitchmodsens * (lfo_val - (1 << 23));
-	int32_t pmod_1 = (((int64_t)pmd) * (int64_t)senslfo) >> 39;
+	int32_t pmod_1 = (((int64_t)pmd) * (int64_t)senslfo) >> 38;
 	pmod_1 = abs(pmod_1);
 	// int32_t pmod_2 = (int32_t)(((int64_t)ctrls->pitch_mod * (int64_t)senslfo) >> 14);
 	// pmod_2 = abs(pmod_2);
