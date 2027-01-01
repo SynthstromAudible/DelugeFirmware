@@ -592,9 +592,9 @@ class IsaTests(unittest.TestCase):
             "deluge::instruments::classic::audio::engines::Dx7Engine::render(int)",
             "deluge::instruments::classic::audio::sources::SampleSource::render(int)",
             "deluge::instruments::classic::audio::sources::InputSource::render(int)",
-            "deluge::synth::synced_period_ticks(int, int)",
+            "deluge::instruments::classic::audio::modulation::synced_period_ticks(int const&)",
             "Envelope::render()",
-            "LFO::select_wave(int)",
+            "deluge::instruments::classic::audio::modulation::Lfo::seat(int)",
             (
                 "decltype(auto) std::__2::__variant_detail::__visitation::__base::__dispatcher<0u>::__dispatch[abi:nqe230100]"
                 "<std::__2::__variant_detail::__visitation::__variant::__value_visitor<deluge::instruments::classic::audio::"

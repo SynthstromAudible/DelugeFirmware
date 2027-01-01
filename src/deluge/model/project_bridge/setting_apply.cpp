@@ -291,7 +291,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		sound.setupPatchingForAllParamManagers(&song);
 	}
 	if (changed(Part::LfoWave) || changed(Part::LfoSync)) {
-		sound.resyncGlobalLFOs();
+		sound.request_lfo_resync();
 	}
 
 	// The ranges the runtime holds follow the change's, as the record held them before it: a new type has just reshaped

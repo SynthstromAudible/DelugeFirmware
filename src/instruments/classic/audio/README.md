@@ -21,12 +21,15 @@ Its modules, each `<name>.cppm` with its partitions in `<name>/`:
 - `deluge.instruments.classic.audio.engines`: the engines over a voice's unison parts: the slot lifecycle (`:slot`),
   dual-source, FM, ring modulation, subtractive, the DX7 (`:dx7`), and the engine set, which names the engine that
   plays each row of the table.
+- `deluge.instruments.classic.audio.modulation`: a voice's and a sound's envelopes and LFOs, plain state with member
+  events: the envelope a program on dsp's fixed stepper (`dsp.fixed.envelope`), the LFO and its waves, and a synced
+  LFO's tick arithmetic.
 
 And its family headers:
 
 - `voice/`: the voice kernel and its inputs.
 - `matrix/`: the modulation matrix: its descriptors, the compiler and the evaluator.
-- `modulation/`: the envelopes and LFOs, the cable depth, the param plane and the patch routing.
+- `modulation/`: the cable depth, the param plane and the patch routing.
 
 Rules:
 - Its words are the instrument's public modules (`deluge.instruments.classic.types`, `.state`, `.patch`) and the synth

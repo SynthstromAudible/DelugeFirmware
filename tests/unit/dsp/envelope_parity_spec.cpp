@@ -23,8 +23,6 @@
 // stage after advancing. So a block may lead or trail the other by one where a stage changes within a block of it, and
 // by two in a decay, where the two add.
 
-#include "instruments/classic/audio/modulation/envelope.h"
-
 #include "envelope_q31_oracle.h"
 #include "main_envelope_records.h"
 #include "main_envelope_stimuli.h"
@@ -36,7 +34,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.audio.modulation;
 import deluge.dsp.fixed.tables;
 import deluge.instruments.classic.state;
 
@@ -46,6 +46,11 @@ using deluge::instruments::classic::state::EnvelopeFollow;
 using deluge::instruments::classic::state::EnvelopeMode;
 using deluge::instruments::classic::state::EnvelopeState;
 using Oracle = deluge::test::EnvelopeQ31Oracle;
+using deluge::dsp::UQ;
+using deluge::instruments::classic::audio::modulation::AttackStart;
+using deluge::instruments::classic::audio::modulation::Envelope;
+using deluge::instruments::classic::audio::modulation::HasSustain;
+using deluge::instruments::classic::audio::modulation::kSoftCullRate;
 
 namespace {
 
@@ -64,24 +69,31 @@ struct Render {
 /// Envelope through @p s, as the probe drives main's.
 [[nodiscard]] std::vector<Render> run_segment(const me::Stimulus& s) {
 	const EnvelopeState state{.mode = static_cast<EnvelopeMode>(s.mode), .follow = EnvelopeFollow::Z, .curve = s.curve};
+	const AttackStart attack = s.directly_to_decay ? AttackStart::SkipToDecay : AttackStart::Attack;
 	Envelope env;
-	(void)env.note_on(s.directly_to_decay, Q<31>::from_raw(me::params_at(s, 0).sustain), state);
+	std::ignore =
+	    env.start({.attack = attack, .sustain = Q<31>::from_raw(me::params_at(s, 0).sustain), .shape = state});
 	std::vector<Render> out;
 	for (uint32_t b = 0; b < s.blocks; ++b) {
 		const me::Params p = me::params_at(s, b);
 		if (b == s.note_off) {
-			env.note_off(s.has_sustain);
+			std::ignore = env.key_up(s.has_sustain ? HasSustain::Yes : HasSustain::No);
 		}
 		if (b == s.fast_release) {
-			env.unconditional_release(Envelope::Stage::FastRelease, kSoftCullIncrement);
+			std::ignore = env.fast_release(kSoftCullRate);
 		}
 		if (b == s.retrigger) {
-			const Q<31> old = env.output_level();
-			(void)env.note_on(s.directly_to_decay, Q<31>::from_raw(p.sustain), state);
+			const Q<31> old = env.run.level;
+			std::ignore = env.start({.attack = attack, .sustain = Q<31>::from_raw(p.sustain), .shape = state});
 			env.resume_attack(old);
 		}
-		const Q<31> word = env.render(s.block, p.attack, p.decay, Q<31>::from_raw(p.sustain), p.release, state,
-		                              Q<31>::from_raw(me::follow_at(s, b)));
+		const Q<31> word = env.render(s.block, {.attack = UQ<23>::from_raw(p.attack),
+		                                        .decay = UQ<23>::from_raw(p.decay),
+		                                        .release = UQ<23>::from_raw(p.release),
+		                                        .sustain = Q<31>::from_raw(p.sustain),
+		                                        .shape = state,
+		                                        .follow_input = Q<31>::from_raw(me::follow_at(s, b))})
+		                       .level;
 		out.push_back({level_of(word.raw()), static_cast<uint8_t>(env.stage())});
 	}
 	return out;

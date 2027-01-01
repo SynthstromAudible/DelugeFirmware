@@ -107,7 +107,7 @@ allow = [
   '^deluge::edits::(ResizeInstance|RestoreParamSet|SetAudioClipLength|SetBaseline|SetClipLength|SetClipTrack)$',
   '^deluge::edits::(SetClipValue|SetClipsTrack|SetControls|SetEffectSetting|SetEngineSetting|SetInstanceClip)$',
   '^deluge::edits::(SetKitParamValue|SetNoteRowKitRow|SetParamValue|SetPatchCable|SetRowMute|SetSetting)$',
-  '^deluge::edits::(SetSourceRanges|ShiftInstances)$',
+  '^deluge::edits::(SetSessionMacro|SetSourceRanges|ShiftInstances)$',
   '^deluge::edits::SetSongSettings<deluge::edits::reset_param_values\(',
   # The legacy writers, which sdram_sources.txt lists: the render's directories name them only in the save methods of
   # what they write, on the interaction tier; no hot function takes one.
@@ -170,13 +170,8 @@ reason = "the ports' empty virtual destructors, folded by identical-code folding
 
 [[known]]
 rule = "isa"
-function = '^deluge::synth::(synced_phase_increment|synced_period_ticks)\('
+function = '^deluge::instruments::classic::audio::modulation::(synced_increment|synced_period_ticks|resync_offset|detail::)'
 reason = "the LFO sync helpers, called out of line only by the app's Sound (Thumb: its LFO phase increment and resync)"
-
-[[known]]
-rule = "isa"
-function = '^LFO::select_wave\('
-reason = "called out of line only by the app's Sound::render (Thumb)"
 
 [[known]]
 rule = "isa"

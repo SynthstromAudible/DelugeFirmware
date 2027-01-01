@@ -90,7 +90,6 @@ inline NoteSetup note_setup(OscType osc, int32_t release = kShortRelease) {
 	NoteSetup setup{};
 	setup.sources[0] = {.osc_type = osc, .ever_active = true};
 	setup.sources[1] = {.osc_type = OscType::Square, .ever_active = false};
-	setup.attack_is_zero[0] = true;
 	setup.modulator_audible = {true, false};
 	setup.initial_patching = presets(release);
 	return setup;

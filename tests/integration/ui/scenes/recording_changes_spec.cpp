@@ -289,7 +289,7 @@ InstrumentClip* take_of(spec::SongFixture& f) {
 	}
 	auto* take = static_cast<InstrumentClip*>(stack->getTimelineCounter());
 	take->setSection(255);
-	if (!deluge::channel::note_made_clip(*take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	if (!deluge::channel::note_made_clip(*take, deluge::model::ClipList::ArrangementOnly, 0,
 	                                     deluge::channel::MadeKind::TAKE)) {
 		return nullptr;
 	}

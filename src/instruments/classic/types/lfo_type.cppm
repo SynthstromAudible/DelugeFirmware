@@ -32,4 +32,61 @@ enum class LFOType : uint8_t {
 	Warbler,
 };
 
+/// @brief Whether a transport resync of a synced LFO keeps its random waves' state or starts them afresh (playback
+/// start, a song swap).
+enum class LfoResync : uint8_t { KeepState, ResetState };
+
+/// @brief A global LFO resync asked for off the render tier: one word the render takes at the sound's next block, so
+/// the render alone writes the LFO. A reset outranks a keep, and a later keep never weakens a waiting reset.
+class LfoResyncRequest {
+public:
+	/// @brief Asks for @p kind. On the render tier (@p on_render) @p apply runs it at once; elsewhere it waits, merged
+	/// with any request not yet taken, for the render's next block.
+	template <typename Apply>
+	constexpr void ask(LfoResync kind, bool on_render, Apply&& apply) {
+		if (on_render) {
+			std::forward<Apply>(apply)(kind);
+		}
+		else {
+			request(kind);
+		}
+	}
+
+	/// @brief Runs the waiting request through @p apply, which clears it. Off the render tier (@p on_render false) it
+	/// keeps waiting: the render alone writes the LFO.
+	template <typename Apply>
+	constexpr void apply_waiting(bool on_render, Apply&& apply) {
+		if (!on_render) {
+			return;
+		}
+		if (const auto kind = take()) {
+			std::forward<Apply>(apply)(*kind);
+		}
+	}
+
+	/// @brief Asks for @p kind, merged with any request not yet taken.
+	constexpr void request(LfoResync kind) {
+		word_.fetch_or(kind == LfoResync::ResetState ? kReset : kKeep, std::memory_order_release);
+	}
+
+	/// @brief The request waiting, if any, which it clears.
+	[[nodiscard]] constexpr std::optional<LfoResync> take() {
+		if (word_.load(std::memory_order_relaxed) == kNone) {
+			return std::nullopt;
+		}
+		const uint8_t word = word_.exchange(kNone, std::memory_order_acquire);
+		if (word == kNone) {
+			return std::nullopt;
+		}
+		return (word & kReset) != 0 ? LfoResync::ResetState : LfoResync::KeepState;
+	}
+
+private:
+	/// Bits: a keep asked for, a reset asked for. A reset outranks a keep, whichever came first.
+	static constexpr uint8_t kNone = 0;
+	static constexpr uint8_t kKeep = 1;
+	static constexpr uint8_t kReset = 2;
+	std::atomic<uint8_t> word_{kNone};
+};
+
 } // namespace deluge::instruments::classic::types

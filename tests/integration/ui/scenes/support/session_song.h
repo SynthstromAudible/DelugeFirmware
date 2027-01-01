@@ -229,7 +229,7 @@ inline std::string song_digest() {
 		}
 	}
 	out += "macros=";
-	for (const auto& m : currentSong->project.arrangement.session_macros) {
+	for (const auto& m : currentSong->project.session_macros.get()->slots) {
 		if (m.kind != deluge::project::SessionMacroKind::NO_MACRO || m.clip_id) {
 			int32_t clip = -1;
 			for (int32_t i = 0; i < std::ssize(clips); ++i) {
