@@ -7,14 +7,19 @@ legacy UIs: scenes (`src/ui/scenes`) supply the behaviour, and a host -- on the 
 its guest (`src/app`) -- calls `Shell::tick`. Namespace `deluge::ui::shell`; no allocation on the tick
 path, no mutable globals, `snake_case` members, `PascalCase` types, `k` constants.
 
+Each header is its own module, imported as `deluge.ui.shell.<header>`; the board profiles are
+`deluge.ui.shell.profiles.deluge` and `.test_board`. `Mirror` and `Screensaver` are partitions of
+`deluge.ui.shell.shell` (`shell/mirror.cppm`, `shell/screensaver.cppm`), which re-exports them.
+
 ## Layer rules
 
-Over `src/ui/shell/**`, `scripts/layers.toml` holds the include rule (checked by `scripts/check_layers.py`) and
+Over `src/ui/shell/**`, `scripts/layers.toml` holds the include rule (checked by `scripts/check_layers.py`, which
+reads an import as an include of the file that declares its module) and
 `scripts/check_layer_rules.py` the others:
 
 | row | rule |
 |---|---|
-| `shell-includes-outside` | include only `ui/shell/`, `ui/`, `ui/gfx/`, `base/`, `libdeluge/` and the standard library -- never `model/`, `gui/`, `hid/`, `io/`, `storage/`, `definitions*`, `board_config.h` |
+| `shell-includes-outside` | include or import only `ui/shell/`, `ui/widgets/`, `ui/gfx/`, `base/`, `libdeluge/`, `midi/` and the standard library -- never `model/`, `gui/`, `hid/`, `io/`, `storage/`, `definitions*`, `board_config.h` |
 | `shell-no-clock` | no clock of its own: every deadline runs off the `now_ms` the caller passes, so a spec drives the shell with a fake clock |
 | `scenes-no-root-ui` | no legacy root-UI globals (`soundEditor`, `sessionView`, ...) or UI-stack calls (`openUI`, ...) |
 | `services-no-oled-timer-claim` | no `Service` claims the OLED in `timer_repaints()` (see Services) |
@@ -134,7 +139,7 @@ bytes per `SceneKind`, keyed by kind not `arg`, unversioned); `remove` saves but
 `pop` and `replace_top` do neither. `changed_since_last_query()` is set by any operation that ran a
 lifecycle hook, and by none that touched nothing.
 
-## Services (`service.cppm`, `notices.cppm`, `ui/shell/shell/screensaver.cppm`)
+## Services (`service.cppm`, `notices.cppm`, `shell/screensaver.cppm`)
 
 A `Service` is scene-shaped but never pushed and has no surface: `handle`, `leds`, `tick`,
 `next_timer`, `timer_repaints`, all defaulting to nothing. `Services` holds the three routed slots
@@ -242,7 +247,7 @@ other; a scene that needs the raw event on both does not own it and reacts in `h
   the grid. Claim the OLED only if its content changes on the timer: the grid flush diffs against
   `last_sent`, an OLED surface is blitted whenever it rendered. Zero means "next tick".
 
-## Flush and LEDs (`shell.cppm`, `leds.cppm`, `mirror.cppm`)
+## Flush and LEDs (`shell.cppm`, `leds.cppm`, `shell/mirror.cppm`)
 
 `Shell::flush` runs once per tick after the LEDs are derived:
 

@@ -12,12 +12,13 @@ it reproduces `main`'s pixels and pad colours exactly.
 | `deluge_ui_widgets_oled` (`oled/`, namespace `deluge::ui::widgets::oled`) | `OledFrame` and the OLED widgets | `deluge_ui_widgets_core`, `deluge_ui_gfx_oled` |
 | `deluge_ui_widgets_grid` (`grid/`, namespace `deluge::ui::widgets::grid`) | `GridFrame` and the pad components | `deluge_ui_widgets_core`, `deluge_ui_gfx_grid` |
 
-All three are `STATIC` libraries built as C++26.
+All three are `STATIC` libraries built as C++26. Each header is its own module, imported as
+`deluge.ui.widgets.<library>.<header>` (`deluge.ui.widgets.oled.frame`, `deluge.ui.widgets.grid.rows`).
 
 ## Rules
 
-- `ui/widgets/oled` and `ui/widgets/grid` never include each other.
-- Nothing here includes anything outside `ui/`, `ui/gfx/` and the standard library: no `model`,
+- `ui/widgets/oled` and `ui/widgets/grid` never include or import each other.
+- Nothing here includes or imports anything outside `ui/widgets/`, `ui/gfx/`, `base/text/` and the standard library: no `model`,
   `notify`, `libdeluge`, `l10n`, `gui/`, `hid/`, nor the root headers `definitions*`,
   `board_config.h`, `board_layout.hpp`.
 - No mutable globals and no heap. Frames are per-tick stack aggregates that own nothing; widget
@@ -29,14 +30,15 @@ All three are `STATIC` libraries built as C++26.
 
 The include rules are `scripts/layers.toml`'s (checked by `scripts/check_layers.py`, ctest `layers`, pre-commit
 hook `layer-includes`) and the input rule is `scripts/check_layer_rules.py`'s (ctest `layer_rules`, pre-commit hook
-`layer-symbols`). The four `src/ui` rules, all held at zero:
+`layer-symbols`). An import counts as an include of the file that declares its module. The four `src/ui` rules,
+all held at zero:
 
 | rule | applies to | forbids |
 |---|---|---|
-| `ui-includes-outside` | `src/ui/**` | any slashed `#include` outside `ui/`/`ui/gfx/`, and the root headers above |
-| `ui-oled-no-grid` | `src/ui/widgets/oled/**` | `#include "ui/widgets/grid/..."` |
-| `ui-grid-no-oled` | `src/ui/widgets/grid/**` | `#include "ui/widgets/oled/..."` |
-| `ui-widgets-read-input-directly` | `src/ui/{oled,grid}/**` except `oled/frame.{cppm,cpp}` and `grid/frame.{cppm,cpp}` | `input.turn`, `input.edit`, `input.horizontal`, `input.vertical`, `input.select_pressed`, `input.back_pressed`, `input.shift`, `input.now_ms` |
+| `ui-includes-outside` | `src/ui/widgets/**` | any slashed include or import outside `ui/widgets/`, `ui/gfx/` and `base/text/`, and the root headers above |
+| `ui-oled-no-grid` | `src/ui/widgets/oled/**` | an include or import of `ui/widgets/grid/...` |
+| `ui-grid-no-oled` | `src/ui/widgets/grid/**` | an include or import of `ui/widgets/oled/...` |
+| `ui-widgets-read-input-directly` | `src/ui/widgets/{oled,grid}/**` except `oled/frame.{cppm,cpp}` and `grid/frame.{cppm,cpp}` | `input.turn`, `input.edit`, `input.horizontal`, `input.vertical`, `input.select_pressed`, `input.back_pressed`, `input.shift`, `input.now_ms` |
 
 The frame files are exempt because they are the accessors. The rule is line-based: a ratchet
 against drift, not a proof.

@@ -400,7 +400,7 @@ RULES = [
         "2026-08-26-ui-notifications-design.md",
     ),
     (
-        # The input-consumption contract (ui/widgets/core/frame_context.h): a widget reads input only
+        # The input-consumption contract (ui/widgets/core/frame_context.cppm): a widget reads input only
         # through its frame's accessors -- f.turn(), f.edit(0), f.select_pressed() -- so that
         # focus masking and input claims are not something a widget can forget to apply. Reaching
         # into the snapshot behind the frame skips both. The two frame files are excluded because
@@ -411,7 +411,10 @@ RULES = [
         # past it, and a `/* ... */` block comment naming `input.turn` counts (only `//`-prefixed
         # lines are skipped). It is a ratchet against drift, not a proof.
         "ui-widgets-read-input-directly",
-        ("src/ui/widgets/{oled,grid}/**", "src/ui/widgets/{oled,grid}/frame.{h,cpp}"),
+        (
+            "src/ui/widgets/{oled,grid}/**",
+            "src/ui/widgets/{oled,grid}/frame.{cppm,cpp}",
+        ),
         "symbol",
         r"\binput\.(turn|edit|horizontal|vertical|select_pressed|back_pressed|shift|now_ms)\b",
         "2026-08-26-ui-toolkit-design.md",
