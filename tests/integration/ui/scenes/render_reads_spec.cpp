@@ -79,6 +79,7 @@ describe render_reads("the render's reads of clip fields, clip lists and outputs
 		const deluge::RenderReads before = deluge::render_reads();
 		{
 			const deluge::memory::RenderBlock on_render;
+			const deluge::RenderReadProbe probe; // counted, not faulted
 			(void)s.f.clip->fields();
 		}
 		const deluge::RenderReads after = deluge::render_reads();
@@ -91,7 +92,8 @@ describe render_reads("the render's reads of clip fields, clip lists and outputs
 		const deluge::RenderReads before = deluge::render_reads();
 		{
 			const deluge::memory::RenderBlock on_render;
-			(void)s.audio->attack();
+			const deluge::RenderReadProbe probe; // counted, not faulted
+			(void)s.audio->doc(); // attack() on the render reads the clip's view (Clip::played_view())
 		}
 		const deluge::RenderReads after = deluge::render_reads();
 		expect(after.clip_fields - before.clip_fields).to_equal(1u);
@@ -102,10 +104,47 @@ describe render_reads("the render's reads of clip fields, clip lists and outputs
 		const deluge::RenderReads before = deluge::render_reads();
 		{
 			const deluge::memory::RenderBlock on_render;
+			const deluge::RenderReadProbe probe; // counted, not faulted
 			s.f.clip->update_fields([](auto& fields) { fields.colour_offset = fields.colour_offset; });
 		}
 		const deluge::RenderReads after = deluge::render_reads();
 		expect(after.clip_fields - before.clip_fields).to_equal(1u);
+	});
+
+	it("faults a clip's fields read on the render, and an audio clip's record", _ {
+		ReadsSong s;
+		const uint32_t before = deluge::render_clip_field_read_faults();
+		auto* const hook = deluge::set_clip_field_read_hook(nullptr); // made on purpose: the audit notes no site
+		{
+			const deluge::memory::RenderBlock on_render;
+			(void)s.f.clip->fields();
+			(void)s.audio->doc();
+		}
+		static_cast<void>(deluge::set_clip_field_read_hook(hook));
+		const uint32_t faults = deluge::render_clip_field_read_faults() - before;
+		deluge::excuse_clip_field_read_faults(faults); // nor judges the faults
+		expect(faults).to_equal(2u);
+	});
+
+	it("faults no clip field read a probe makes on purpose, and counts it read", _ {
+		ReadsSong s;
+		const uint32_t faults = deluge::render_clip_field_read_faults();
+		const deluge::RenderReads before = deluge::render_reads();
+		{
+			const deluge::memory::RenderBlock on_render;
+			const deluge::RenderReadProbe probe;
+			(void)s.f.clip->fields();
+		}
+		const std::tuple got{deluge::render_clip_field_read_faults() - faults,
+		                     deluge::render_reads().clip_fields - before.clip_fields};
+		expect(got).to_equal(std::tuple{0u, 1u});
+	});
+
+	it("faults no clip field read off the render", _ {
+		ReadsSong s;
+		const uint32_t before = deluge::render_clip_field_read_faults();
+		read_each(s);
+		expect(deluge::render_clip_field_read_faults() - before).to_equal(0u);
 	});
 
 	it("counts a clip list read on the render", _ {

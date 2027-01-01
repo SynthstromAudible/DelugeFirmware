@@ -98,6 +98,14 @@ public:
 	/// @brief Drops its note-row and clip-field pairs of @p clips: clips the step itself removes on undo, which take
 	///        their rows and fields with them (the render writes them past any version a pair could hold).
 	void drop_pairs_of_clips(std::span<const project::ClipId> clips);
+	/// @brief Takes in @p newer's pairs of the clips it holds a place pair of (their place, mode, audio, fields, rows
+	///        and clip params): each keeps this one's before and takes @p newer's after, so a clip the step lists or
+	///        takes away and then changes (a kit swap's copy, moved to the replace's track) goes back with this record
+	///        alone, undo and redo alike (lead_newest_pairs).
+	void take_clips_of(RecordPairs& newer);
+	/// @return Whether it holds a pair of @p clip in a store keyed by a clip (its place, mode, audio, fields, rows or
+	///         clip params).
+	[[nodiscard]] bool holds_pairs_of(project::ClipId clip) const;
 	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.
 	void files_needed(std::vector<std::string>& into) const;
 	/// @return The run its pairs are of (StepOpening::run), or none.

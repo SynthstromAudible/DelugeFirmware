@@ -226,7 +226,7 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 	currentlyRecordingLinearly = false;
 
 	if (initViewFromSong) {
-		setColourOffset(colourOffset() - song.project.scale.key.root);
+		setColourOffset(fields_to_write().colour_offset - song.project.scale.key.root);
 	}
 
 	wrapEditing = false;

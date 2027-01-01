@@ -16,6 +16,7 @@
  */
 #include "project/capture_stores.h"
 
+#include "project/arrangement.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clip_address.h"
@@ -70,6 +71,13 @@ void TrackOrderRecord::restore(Song& song, const Key& /*key*/, Shared<Record> ve
 	song.topology.restore_order(std::move(version), by);
 }
 
+Shared<ClipPlace> ClipPlaceRecords::live(const Song& song, const Key& key) {
+	return song.clip_places.version(key);
+}
+void ClipPlaceRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.clip_places.restore(key, std::move(version), by);
+}
+
 Shared<DocDrum> DrumRecords::live(const Song& song, const Key& key) {
 	return song.drum_structure.version(key);
 }
@@ -82,6 +90,7 @@ Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
 }
 void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
 	song.audio_clip_structure.restore(key, std::move(version), by);
+	song.clip_changed(ClipId{key});
 }
 
 Shared<SongKey> ScaleRecord::live(const Song& song, const Key& /*key*/) {
@@ -148,11 +157,12 @@ void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>&
 	}
 	DocClipFields back = *version;
 	{
-		// One swap the render sees whole: every field changes together
-		const EditGuard guard{ModelEdit::Nodes};
+		// The render reads the fields only as the clip's view, but writes them on its tick: held until W4
+		const EditGuard guard{ModelEdit::ClipRecord};
 		std::swap(clip->fields, back);
 	}
 	// back, the fields as they were, is let go of outside the guard
+	song.clip_changed(ClipId{key});
 }
 
 Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {
@@ -190,6 +200,13 @@ Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {
 }
 void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
 	song.master_effects.restore(std::move(version), by);
+}
+
+Shared<SessionMacros> SessionMacrosRecord::live(const Song& song, const Key& /*key*/) {
+	return song.session_macros.version();
+}
+void SessionMacrosRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
+	song.session_macros.restore(std::move(version), by);
 }
 
 Shared<SongSettings> SongSettingsRecord::live(const Song& song, const Key& /*key*/) {

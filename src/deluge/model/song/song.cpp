@@ -33,6 +33,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/new_colour.h"
@@ -50,6 +51,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/runtime_follow_ups.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/track_edits.h"
@@ -299,6 +301,7 @@ Song::Song() {
 	live.followers.follow_on(*this, live.feed);
 	live.drum_hibernation.follow_retains(*this);
 	live.parked.follow_retains(*this);
+	live.unlisted_clips.follow_retains(*this);
 	deluge::bridge::install_lane_access(*this);
 	deluge::bridge::install_row_access(*this);
 	deluge::model::install_row_publishing(*this);
@@ -1471,7 +1474,7 @@ weAreInArrangementEditorOrInClipInstance:
 	}
 
 	{
-		deluge::serialization::Value macros = deluge::project::encode_macros(project.arrangement);
+		deluge::serialization::Value macros = deluge::project::encode_macros(project.session_macros.get()->slots);
 		if (!macros.items().empty()) {
 			auto members = deluge::serialization::Value::make_map();
 			members.set("sessionMacros", std::move(macros));
@@ -4206,11 +4209,8 @@ void Song::deleteOutput(Output* output) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
 		deluge::model::release_kit_rows(*this, *static_cast<Kit*>(output));  // it outlives its song's records
 	}
-	for (int y = 0; y < 8; y++) {
-		auto& m = project.arrangement.session_macros[y];
-		if (m.kind == SessionMacroKind::OUTPUT_CYCLE && m.output_id.has_value() && m.output_id == output->id()) {
-			m.kind = SessionMacroKind::NO_MACRO;
-		}
+	if (output->id()) {
+		deluge::edits::clear_output_cycles(*this, *output->id()); // nothing cycles it any more
 	}
 
 	output->deleteBackedUpParamManagers(this);
@@ -5863,11 +5863,24 @@ mergedAll:
 		clip->setSection(255);
 	}
 
-	// A pending overdub leaves by id, its inverse dropped: kept unlisted by the clips stage, then let go of as the
-	// inverse goes (callers run outside any record write, so the stage has run by then). One the model does not hold
-	// leaves as any other clip does
-	else if (clip->isPendingOverdub
-	         && deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value()) {}
+	// A pending overdub leaves by id into no step: kept unlisted by the clips stage as its record operation ends, then
+	// let go of, as no step names it. One the model does not hold leaves as any other clip does
+	else if (clip->isPendingOverdub && [&] {
+		         bool removed = false;
+		         {
+			         // No step holds its leaving, where no scope says otherwise: the history stays
+			         const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+			         const deluge::model::RecordOperation operation{*this};
+			         removed = deluge::edits::RemoveClip{deluge::project::ClipId{clip->id()}}.apply(ctx).has_value();
+		         }
+		         if (removed) {
+			         // Callers run outside any record write: the operation above was the outermost, so the stage has
+			         // taken the clip out of the list and kept it
+			         deluge::contract::check(live.clips.session_clips.getIndexForClip(clip) < 0, "E497"_f);
+			         live.unlisted_clips.let_go_unheld(*this);
+		         }
+		         return removed;
+	         }()) {}
 
 	// Otherwise, delete as usual
 	else {
@@ -5891,11 +5904,10 @@ void Song::removeSessionClipLowLevel(Clip* clip, int32_t clipIndex) {
 		clip->activeIfNoSolo = false;
 	}
 
-	for (int y = 0; y < 8; y++) {
-		auto& m = project.arrangement.session_macros[y];
-		if (m.kind == SessionMacroKind::CLIP_LAUNCH && m.clip_id == clip->id()) {
-			m.kind = SessionMacroKind::NO_MACRO;
-		}
+	{
+		// Into the step open; where no scope says otherwise no step holds it, as adopt's place write below
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+		deluge::edits::clear_launch_macros(*this, deluge::project::ClipId{clip->id()});
 	}
 
 	live.clips.session_clips.erase(live.clips.session_clips.begin() + clipIndex);
@@ -6005,7 +6017,7 @@ int32_t Song::getYScrollSongViewWithoutPendingOverdubs() {
 	}
 	const deluge::channel::PendingMadeClips pending = deluge::channel::pending_made_clips(*this);
 	for (std::size_t i = 0; i < pending.count; i++) {
-		if (pending.lists[i] == deluge::model::ClipList::SESSION && pending.indexes[i] < numToSearch
+		if (pending.lists[i] == deluge::model::ClipList::Session && pending.indexes[i] < numToSearch
 		    && pending.clips[i]->isPendingOverdub && !deluge::channel::dropped(*pending.clips[i])) {
 			outputValue--;
 		}
@@ -6107,6 +6119,7 @@ void stage_overdub_spare(Song& song, Clip& clip) {
 		song.deleteClipObject(spare, false, InstrumentRemoval::NONE);
 		return;
 	}
+	deluge::model::give_view(*spare); // the render reaches it as it begins recording, unlisted: as its records stand
 	clip.overdubSpare.store(spare, std::memory_order_release);
 }
 
@@ -6174,7 +6187,7 @@ Clip* Song::createPendingNextOverdubOn(Clip* clip, int32_t clipIndex, OverDubTyp
 		if (newClip && newClip != clip) {
 			newClip->overdubNature = newOverdubNature;
 			// Below its source, by id: the render notes it for the next commit; a gesture hands it in at once
-			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::SESSION, clipIndex,
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::Session, clipIndex,
 			                                     deluge::channel::MadeKind::OVERDUB)) {
 				if (takesRenderArm<kRendered>()) {
 					clip->overdubSpare.store(newClip, std::memory_order_release); // the render frees no clip
@@ -6278,50 +6291,6 @@ void Song::cullAudioClipVoice() {
 		bestClip->unassignVoiceSample(false);
 		model_log::debug("audio clip voice culled!"_f);
 	}
-}
-
-void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
-	live.clips.session_clips[clipIndex] = newClip;
-	deluge::markMappingIndexStale(); // the index offers the new clip's mute command at this place
-	deluge::bridge::mark_topology_dirty();
-	deluge::model::clip_writes::forget(*this, deluge::project::ClipId{oldClip->id()});
-	deluge::model::clip_writes::adopt(*this, *newClip);
-
-	if (oldClip == getSyncScalingClip()) {
-		setSyncScalingClipRaw(newClip);
-	}
-
-	if (oldClip == runtimeView.currentClip) {
-		runtimeView.currentClip = newClip;
-	}
-
-	// A clip-launch macro launches the clip that replaces its clip (main #5377).
-	for (auto& macro : project.arrangement.session_macros) {
-		if (macro.kind == SessionMacroKind::CLIP_LAUNCH && macro.clip_id == oldClip->id()) {
-			macro.clip_id = newClip->id();
-		}
-	}
-
-	deleteClipObject(oldClip);
-}
-
-Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex) {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
-	AudioOutput* newOutput = createNewAudioOutput();
-	if (!newOutput) {
-		return nullptr;
-	}
-	AudioClip* newClip = makeAudioClipFrom(*oldClip, *newOutput);
-	if (newClip == nullptr) {
-		return nullptr;
-	}
-	// Must unsolo the Clip before we delete it, in case its play-pos needs to be grabbed for another Clip
-	if (playbackHandler.playbackState && isClipActive(oldClip) && oldClip->soloingInSessionMode) {
-		session.unsoloClip(oldClip);
-	}
-	swapClips(newClip, oldClip, clipIndex);
-	return newClip;
 }
 
 AudioClip* Song::makeAudioClipFrom(Clip& oldClip, AudioOutput& output, bool copyMute) {

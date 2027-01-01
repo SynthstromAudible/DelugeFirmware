@@ -25,6 +25,7 @@
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/voice_pool.h"
+#include "memory/heaps.h"
 #include "model/edits/write_recorder.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
@@ -65,9 +66,8 @@ import deluge.instruments.classic.drawing;
 #include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/audio/matrix/program.h"
 #include "instruments/classic/audio/modulation/cable_depth.h"
-#include "instruments/classic/audio/modulation/envelope.h"
-#include "instruments/classic/audio/modulation/lfo_sync.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.sources;
 import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/codec.h"
@@ -80,6 +80,7 @@ import deluge.instruments.classic.audio.voicing;
 #include "io/midi/midi_engine.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
+#include "memory/heaps.h"
 #include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/clip/instrument_clip.h"
@@ -506,7 +507,22 @@ deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::Par
 	return block;
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_unheld_initial_patchings{0};
+} // namespace
+
+uint32_t sound_unheld_initial_patchings() noexcept {
+	return g_unheld_initial_patchings.load(std::memory_order_relaxed);
+}
+#endif
+
 void Sound::performInitialPatching(const deluge::synth::matrix::MatrixBlock& block) {
+#ifdef DELUGE_HOST
+	if (!deluge::memory::onRenderTier() && deluge_audio_excluded_depth() == 0) {
+		g_unheld_initial_patchings.fetch_add(1, std::memory_order_relaxed);
+	}
+#endif
 	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(matrixPass(), block);
 	deluge::param_dump::plane(GlobalityGlobal, this, nullptr, params.param_final_values);
 }
@@ -1749,6 +1765,7 @@ void Sound::process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundF
 void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSample> output,
                    deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending, int32_t reverbAmountAdjust,
                    bool shouldLimitDelayFeedback, deluge::dsp::Q<24> pitchAdjust, SampleRecorder* recorder) {
+	take_lfo_resync(true);
 
 	if (skippingRendering) {
 		core().compressor().dsp().clear_gain_reduction();
@@ -1770,8 +1787,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
 		params.source_values[patchSourceLFOGlobalUnderlying] =
 		    globalLFO1
-		        .render(output.size(), synth_.config().lfos[LFO1_ID],
-				        getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID), deluge::synth_noise)
+		        .render({.samples = static_cast<uint32_t>(output.size()),
+				         .shape = synth_.config().lfos[LFO1_ID].shape,
+				         .increment = getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID)},
+				        deluge::synth_noise)
 		        .raw(); // the source values are Q31 words
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
@@ -1786,8 +1805,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// the resync logic. Note: same issue exists with LFO2 now that it supports sync.
 		params.source_values[patchSourceLFOGlobalUnderlying] =
 		    globalLFO3
-		        .render(output.size(), synth_.config().lfos[LFO3_ID],
-				        getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID), deluge::synth_noise)
+		        .render({.samples = static_cast<uint32_t>(output.size()),
+				         .shape = synth_.config().lfos[LFO3_ID].shape,
+				         .increment = getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID)},
+				        deluge::synth_noise)
 		        .raw(); // the source values are Q31 words
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
@@ -2072,8 +2093,6 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 	timeStartedSkippingRenderingModFX = AudioEngine::audioSampleTimer;
 	timeStartedSkippingRenderingLFO = AudioEngine::audioSampleTimer;
 	timeStartedSkippingRenderingArp = AudioEngine::audioSampleTimer;
-	// compressor.status = Envelope::Stage::Off; // Was this doing anything? Have removed, to make all of this
-	// completely reversible without doing anything
 
 	setSkippingRendering(true);
 	core().start_skipping();
@@ -2081,6 +2100,9 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 }
 
 void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
+	// Before the catch-up, which runs the LFOs on from the resync's time. Reached off the render (a voice's note-on or
+	// a port), it leaves the request to the render's next block
+	take_lfo_resync(deluge::memory::onRenderTier());
 	if (skippingRendering) {
 
 		int32_t modFXTimeOff = AudioEngine::audioSampleTimer
@@ -2091,10 +2113,9 @@ void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
 		if (modFXTimeOff) {
 
 			// Do LFO
-			globalLFO1.tick(AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO,
-			                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID));
-			globalLFO3.tick(AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO,
-			                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
+			const uint32_t lfoTimeOff = AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO;
+			globalLFO1.skip(lfoTimeOff, getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID));
+			globalLFO3.skip(lfoTimeOff, getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
 
 			// Do arp (its own state only, so before the chain's catch-up)
 			getArpBackInTimeAfterSkippingRendering(arpSettings);
@@ -2140,19 +2161,30 @@ deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
 
 deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config) {
 	// The synced increment comes from the transport's integer tick maths
-	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
-	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
+	return deluge::instruments::classic::audio::modulation::synced_increment(
+	    config, deluge::dsp::UQ<32>::from_raw(playbackHandler.getTimePerInternalTickInverse()));
 }
 
-void Sound::resyncGlobalLFOs(bool reset_state) {
+void Sound::request_lfo_resync(deluge::instruments::classic::types::LfoResync kind) {
+	lfo_resync_request_.ask(kind, deluge::memory::onRenderTier(),
+	                        [this](deluge::instruments::classic::types::LfoResync k) { resyncGlobalLFOs(k); });
+}
+
+void Sound::take_lfo_resync(bool on_render) {
+	lfo_resync_request_.apply_waiting(
+	    on_render, [this](deluge::instruments::classic::types::LfoResync k) { resyncGlobalLFOs(k); });
+}
+
+void Sound::resyncGlobalLFOs(deluge::instruments::classic::types::LfoResync kind) {
 	if (!playbackHandler.isEitherClockActive()) {
 		return; // no clock, no sync
 	}
-	resyncGlobalLFO(globalLFO1, LFO1_ID, reset_state);
-	resyncGlobalLFO(globalLFO3, LFO3_ID, reset_state);
+	resyncGlobalLFO(globalLFO1, LFO1_ID, kind);
+	resyncGlobalLFO(globalLFO3, LFO3_ID, kind);
 }
 
-void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
+void Sound::resyncGlobalLFO(deluge::instruments::classic::audio::modulation::Lfo& lfo, LFO_ID lfoId,
+                            deluge::instruments::classic::types::LfoResync kind) {
 	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return;
@@ -2160,18 +2192,13 @@ void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
 	// Resets the thing where the number of samples skipped is later converted into LFO phase increment
 	timeStartedSkippingRenderingLFO = AudioEngine::audioSampleTimer;
 
-	lfo.set_global_initial_phase(config, reset_state);
-
 	uint32_t timeSinceLastTick;
 	const int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
-	// At the very first tick there is nothing to move
-	if (lastInternalTickDone == 0 && timeSinceLastTick == 0) {
-		return;
-	}
-	if (const auto phase = deluge::synth::resync_phase(config.sync_level, config.sync_type, lastInternalTickDone,
-	                                                   timeSinceLastTick, playbackHandler.getTimePerInternalTick())) {
-		lfo.advance_phase(*phase);
-	}
+	lfo.resync(config.shape, kind,
+	           deluge::instruments::classic::audio::modulation::resync_offset(
+	               config, {.last_tick = lastInternalTickDone,
+				            .frames_since_tick = timeSinceLastTick,
+				            .frames_per_tick = playbackHandler.getTimePerInternalTick()}));
 }
 
 // ------------------------------------
@@ -2562,7 +2589,7 @@ static_assert(deluge::instruments::classic::kMaxUnisonVoices == kMaxNumVoicesUni
 Error Sound::applyState(const deluge::instruments::classic::SoundState& state) {
 	// The config the rest of the read plays with, until the read's state is adopted
 	synth_.configure(state);
-	resyncGlobalLFOs();
+	request_lfo_resync();
 
 	// The mod-FX type first, on its own. A ring type whose ring cannot be allocated keeps its type and passes the audio
 	// through; the next effects edit on this sound retries.
@@ -3027,8 +3054,10 @@ bool Sound::envelopeHasSustainEver(int32_t e, const deluge::players::ParamReads&
 
 // modelStack may be NULL
 void Sound::fastReleaseAllVoices(ModelStackWithSoundFlags* modelStack) {
-	AudioExcludedSection section;                                     // the render walks and edits this Sound's voices
-	synth_.voices().fast_release_all(kSoftCullIncrement, modelStack); // Accepts NULL
+	AudioExcludedSection section; // the render walks and edits this Sound's voices
+	// Raw: the pool takes the envelope's rate as its word
+	synth_.voices().fast_release_all(deluge::instruments::classic::audio::modulation::kSoftCullRate.raw(),
+	                                 modelStack); // Accepts NULL
 }
 
 void Sound::prepareForHibernation() {

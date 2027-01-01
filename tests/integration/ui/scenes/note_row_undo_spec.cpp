@@ -675,11 +675,12 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
 		const uint32_t before = deluge::render_record_writes();
 		const uint32_t faults = deluge::render_note_row_faults();
+		const int32_t offset = f.clip->colourOffset() + 1; // read off the render: the render reads no clip's record
 		{
 			const deluge::RenderWriteProbe probe;
 			deluge::memory::noteRenderBlock(true);
 			static_cast<void>(row->write_notes());
-			f.clip->setColourOffset(f.clip->colourOffset() + 1);
+			f.clip->setColourOffset(offset);
 			deluge::memory::noteRenderBlock(false);
 		}
 		expect(std::pair{deluge::render_record_writes(), deluge::render_note_row_faults()})

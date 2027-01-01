@@ -175,14 +175,6 @@ void Topology::move_track(TrackId id, std::size_t place, const OrderNoted& order
 	write_order_unnoted();
 }
 
-std::optional<TrackId> Topology::track_of(ClipId clip) const {
-	const auto found = clips.find(clip);
-	if (found == clips.end()) {
-		return std::nullopt;
-	}
-	return found->second.track;
-}
-
 InstanceId Topology::mint_instance() {
 	return InstanceId{next_instance_++};
 }
@@ -199,7 +191,7 @@ void Topology::note_clip_id(ClipId id) {
 	next_clip_ = std::max(next_clip_, std::to_underlying(id) + 1);
 }
 
-void Topology::assign_lists(Topology&& other) {
+void Topology::assign_tracks(Topology other) {
 	for (const Track& track : other.tracks()) {
 		for (const Instance& instance : track.instances) {
 			next_instance_ = std::max(next_instance_, std::to_underlying(instance.id) + 1);
@@ -207,9 +199,6 @@ void Topology::assign_lists(Topology&& other) {
 	}
 	next_instance_ = std::max(next_instance_, other.next_instance_);
 	next_note_row_ = std::max(next_note_row_, other.next_note_row_);
-	for (const auto& [id, clip] : other.clips) {
-		note_clip_id(id);
-	}
 	next_clip_ = std::max(next_clip_, other.next_clip_);
 	// A track read equal to the one the records hold keeps its version: a re-read copies nothing, and an undo's
 	// restored version stays the one it restored
@@ -224,14 +213,10 @@ void Topology::assign_lists(Topology&& other) {
 		tracks_ = std::move(other.tracks_);
 	}
 	write_order_unnoted();
-	session_clips = std::move(other.session_clips);
-	arrangement_only_clips = std::move(other.arrangement_only_clips);
-	clips = std::move(other.clips);
 }
 
 bool Topology::operator==(const Topology& other) const {
-	return std::ranges::equal(tracks(), other.tracks()) && session_clips == other.session_clips
-	       && arrangement_only_clips == other.arrangement_only_clips && clips == other.clips;
+	return std::ranges::equal(tracks(), other.tracks());
 }
 
 } // namespace deluge::project

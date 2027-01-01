@@ -235,6 +235,11 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 	restore_each(Way::Make);
 }
 
+bool Follow<project::ClipPlaceRecords>::admits(const Context& ctx, const project::ClipId& key,
+                                               const project::Shared<project::ClipPlace>& back) {
+	return !back || clip_there(ctx, std::to_underlying(key));
+}
+
 bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,
                                                const project::Shared<project::DocParamManager>& back) {
 	return !back || clip_there(ctx, key);

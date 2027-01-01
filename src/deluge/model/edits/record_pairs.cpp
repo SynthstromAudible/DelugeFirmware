@@ -226,6 +226,9 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::SongKey>& version) {
 	return version ? sizeof(project::SongKey) : 0; // the key and user scale hold no list
 }
+[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::ClipPlace>& version) {
+	return version ? sizeof(project::ClipPlace) : 0;
+}
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::RowOrder>& version) {
 	return version ? sizeof(project::RowOrder) + version->heap_bytes() : 0;
 }
@@ -445,6 +448,79 @@ void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
 	count();
 }
 
+namespace {
+
+/// @return The clip a clip-keyed store's @p key is of.
+template <class Key>
+[[nodiscard]] project::ClipId clip_of(const Key& key) {
+	if constexpr (std::is_same_v<Key, project::NoteRowAddress>) {
+		return key.clip;
+	}
+	else {
+		return project::ClipId{key};
+	}
+}
+
+/// Calls @p visit with each store keyed by a clip: its place, mode, audio, fields, rows and clip params.
+template <class Visit>
+void for_each_clip_store(Visit&& visit) {
+	visit(project::ClipPlaceRecords{});
+	visit(project::ClipModeRecords{});
+	visit(project::AudioClipRecords{});
+	visit(project::ClipFieldRecords{});
+	visit(project::NoteRowRecords{});
+	visit(project::ClipParamRecords{});
+}
+
+} // namespace
+
+bool RecordPairs::holds_pairs_of(project::ClipId clip) const {
+	bool holds = false;
+	for_each_clip_store([&]<class S>(S /*store*/) {
+		holds =
+		    holds || std::ranges::any_of(pairs_.of<S>(), [&](const auto& pair) { return clip_of(pair.key) == clip; });
+	});
+	return holds;
+}
+
+void RecordPairs::take_clips_of(RecordPairs& newer) {
+	std::vector<project::ClipId> clips;
+	for (const auto& pair : pairs_.of<project::ClipPlaceRecords>()) {
+		clips.push_back(pair.key);
+	}
+	if (clips.empty()) {
+		return;
+	}
+	bool taken = false;
+	for_each_clip_store([&]<class S>(S /*store*/) {
+		auto& theirs = newer.pairs_.of<S>();
+		project::PairsOf<S> moving;
+		for (auto& pair : theirs) {
+			if (std::ranges::contains(clips, clip_of(pair.key))) {
+				moving.push_back(std::move(pair));
+			}
+		}
+		if (moving.empty()) {
+			return;
+		}
+		std::erase_if(theirs, [&](const auto& pair) { return std::ranges::contains(clips, clip_of(pair.key)); });
+		project::PairsOf<S> unused; // FoldRule::Always takes every pair: none is left over
+		fold_into<S>(pairs_.of<S>(), moving, FoldRule::Always, unused);
+		taken = true;
+	});
+	if (!taken) {
+		return;
+	}
+	count();
+	newer.count();
+	if (song_ != nullptr) {
+		retain(*song_);
+	}
+	if (newer.song_ != nullptr) {
+		newer.retain(*newer.song_);
+	}
+}
+
 void RecordPairs::retain(::Song& song) {
 	retain_.take(project::StepRetain{song.live.retains, pairs_}); // retains first: a key both name stays retained
 	song_ = &song;
@@ -649,6 +725,10 @@ std::size_t RecordPairs::memory_bytes() const noexcept {
 	// An output a track it makes or erases names: it stays while this does
 	for (const project::TrackId id : retain_.tracks()) {
 		bytes += sizeof(id) + song_->live.parked.memory_bytes(id);
+	}
+	// A clip a place it makes or erases names: kept unlisted while this does
+	for (const project::ClipId id : retain_.clips()) {
+		bytes += sizeof(id) + song_->live.unlisted_clips.memory_bytes(id);
 	}
 	return bytes;
 }

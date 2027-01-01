@@ -29,6 +29,7 @@
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/record_store.h"
+#include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "util/render_model_writes.h"
@@ -145,10 +146,8 @@ public:
 	                          // SampleRecorder itself will usually persist slightly longer
 	/// @brief Attack, which the record holds (`DocAudioClip::attack`).
 	///
-	/// A cold field, read only at note-on/per-render-block envelope setup (AudioOutput::resetEnvelope +
-	/// renderContent) and save, so the accessor reads the record directly rather than keeping a
-	/// derived cache.
-	/// @return The attack value held in the record.
+	/// Read at envelope setup (AudioOutput::resetEnvelope, renderContent) and at save.
+	/// @return On the render tier, the clip's view's (played_view()); elsewhere, the record's.
 	int32_t attack() const;
 	/// @brief Set the attack in the record.
 	/// @param value New attack value.
@@ -156,9 +155,8 @@ public:
 
 	/// @brief Voice priority, which the record holds (`DocAudioClip::voice_priority`).
 	///
-	/// A cold field, read only at voice-cull time (getCullImmunity) and save, so the accessor reads the record
-	/// directly rather than keeping a derived cache. Written by the menu via the priority.h by-value seam.
-	/// @return The voice priority held in the record.
+	/// Read at voice-cull time (getCullImmunity) and at save; written by the menu via the priority.h by-value seam.
+	/// @return On the render tier, the clip's view's (played_view()); elsewhere, the record's.
 	VoicePriority voicePriority() const;
 	/// @brief Set the voice priority in the record.
 	/// @param value New voice priority.
@@ -230,7 +228,9 @@ public:
 	public:
 		DocWrite(deluge::project::AudioClipStructure& store, uint32_t id, const deluge::project::Song& model)
 		    : scope_{deluge::project::LaneWrite::Edit},
-		      writer_{store.write(id, deluge::edits::sink<deluge::project::AudioClipRecords>(model))} {}
+		      writer_{store.write(id, deluge::edits::sink<deluge::project::AudioClipRecords>(model))} {
+			model.clip_changed(deluge::project::ClipId{id}); // its view follows at the operation's end
+		}
 		[[nodiscard]] deluge::project::DocAudioClip* operator->() const { return writer_.operator->(); }
 		[[nodiscard]] deluge::project::DocAudioClip& operator*() const { return *writer_; }
 
@@ -241,7 +241,7 @@ public:
 
 	/// @return This clip's descriptor record, to read; null while unbound. Valid until the record's next write.
 	[[nodiscard]] const deluge::project::DocAudioClip* doc() const {
-		deluge::note_clip_field_read();
+		deluge::note_clip_fields_record_read();
 		return audioClips_ != nullptr ? audioClips_->find(id()) : nullptr;
 	}
 	/// @return A write of this clip's descriptor record. @pre The clip is bound: its record is made with it (the

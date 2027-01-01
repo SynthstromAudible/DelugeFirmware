@@ -978,7 +978,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 	// If no MPE, nice and simple.
 	if (!sendsToMPE(channel)) {
 		outputMemberChannel = channel;
-		arpNote->outputMemberChannel[noteIndex] = outputMemberChannel;
+		arpNote->outputMemberChannel[noteIndex] = {.channel = static_cast<uint8_t>(outputMemberChannel)};
 	}
 
 	// Or if MPE, we have to decide on a member channel to assign note to...
@@ -1000,19 +1000,21 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 			for (int32_t n = 0; n < static_cast<int32_t>(arpeggiator.notes.size()); n++) {
 				ArpNote* thisArpNote = &arpeggiator.notes[n];
 				for (int32_t i = 0; i < ARP_MAX_INSTRUCTION_NOTES; i++) {
-					if (thisArpNote->outputMemberChannel[i] == MIDI_CHANNEL_NONE) {
+					const ArpNoteOutput out = thisArpNote->outputMemberChannel[i];
+					if (!out.sent()) {
 						break;
 					}
-					if (thisArpNote->outputMemberChannel[i] >= lowestMemberChannel
-					    && thisArpNote->outputMemberChannel[i] <= highestMemberChannel) {
-						usage.notes_active[thisArpNote->outputMemberChannel[i]]++;
+					// Only the zone's own notes: a note sent before a channel change keeps its own way
+					if (out.zone == channel && out.channel >= lowestMemberChannel
+					    && out.channel <= highestMemberChannel) {
+						usage.notes_active[out.channel]++;
 
 						// If this note is coming in live from the same member channel as the one we wish to switch on
 						// now, that's a good clue that we should group them together at the output. (Final decision to
 						// be made further below.)
 						if (thisArpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)]
 						    == arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)]) {
-							usage.shared_input_channel = thisArpNote->outputMemberChannel[i];
+							usage.shared_input_channel = out.channel;
 						}
 					}
 				}
@@ -1031,7 +1033,8 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 		// reasonably well.
 
 		// Ok. We have our new member channel.
-		arpNote->outputMemberChannel[noteIndex] = outputMemberChannel;
+		arpNote->outputMemberChannel[noteIndex] = {.channel = static_cast<uint8_t>(outputMemberChannel),
+		                                           .zone = static_cast<uint8_t>(channel)};
 
 		int16_t mpeValuesAverage[kNumExpressionDimensions]; // We may fill this up and point to it, or not
 		int16_t const* mpeValuesToUse = arpNote->mpeValues;
@@ -1047,7 +1050,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 			     n++) { // This traversal will include the original note, which will get counted up too
 				ArpNote* lookingAtArpNote = &arpeggiator.notes[n];
 				for (int32_t i = 0; i < ARP_MAX_INSTRUCTION_NOTES; i++) {
-					if (lookingAtArpNote->outputMemberChannel[i] == outputMemberChannel) {
+					if (lookingAtArpNote->outputMemberChannel[i] == arpNote->outputMemberChannel[noteIndex]) {
 						numNotesFound++;
 						for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 							mpeValuesSum[m] += lookingAtArpNote->mpeValues[m];
@@ -1107,44 +1110,50 @@ void MIDIInstrument::outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesT
 	}
 }
 
-void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMemberChannel, int32_t velocity,
+void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn, int32_t velocity,
                                     int32_t noteIndex) {
 	const NoteSettings settings = noteSettings(); // read once per note: each read is a tier check
-	const int32_t channel = settings.channel;
-	if (sendsToInternal(channel)) {
-		sendNoteToInternal(false, noteCodePostArp, velocity, oldOutputMemberChannel);
+	// The off goes the way its note-on went (`sentOn`: a plain channel, an MPE zone's member channel, or an internal
+	// destination), whatever the track's channel is now, so a channel change while the note sounds doesn't leave it on
+	if (!sentOn.sent()) {
+		// A note the arpeggiator never passed on (say, skipped by note probability): no note-on went out. A plain track
+		// sends its off on its own channel all the same, as it always has
+		if (sendsToMPE(settings.channel) || sendsToInternal(settings.channel)) {
+			return;
+		}
+		sentOn = {.channel = static_cast<uint8_t>(settings.channel)};
+	}
+	if (sendsToInternal(sentOn.channel)) {
+		sendNoteToInternal(false, noteCodePostArp, velocity, sentOn.channel);
 	}
 	// If no MPE, nice and simple
-	else if (!sendsToMPE(channel)) {
-		midiEngine.sendNote(this, false, noteCodePostArp, velocity, channel, kMIDIOutputFilterNoMPE);
+	else if (sentOn.zone == MIDI_CHANNEL_NONE) {
+		midiEngine.sendNote(this, false, noteCodePostArp, velocity, sentOn.channel, kMIDIOutputFilterNoMPE);
 
 		if (settings.collapse_aftertouch) {
 
-			combineMPEtoMono(0, Z_PRESSURE, channel);
+			combineMPEtoMono(0, Z_PRESSURE, sentOn.channel);
 		}
 		// this immediately sets pitch bend and modwheel back to 0, which is not the normal MPE behaviour but
 		// behaves more intuitively with multiple notes and mod wheel onto a single midi channel
 		if (settings.collapse_mpe) {
-			combineMPEtoMono(0, X_PITCH_BEND, channel);
+			combineMPEtoMono(0, X_PITCH_BEND, sentOn.channel);
 			// This is CC74 value of 0
-			combineMPEtoMono(0, Y_SLIDE_TIMBRE, channel);
+			combineMPEtoMono(0, Y_SLIDE_TIMBRE, sentOn.channel);
 		}
 	}
 
-	// Or, MPE
+	// Or, MPE: on its member channel, to the zone it went out in
 	else {
-		// A note the arpeggiator never passed on (say, skipped by note probability) was never given a member channel,
-		// so its note-off arrives with MIDI_CHANNEL_NONE: no note-on was sent, and there's no channel to update
-		if (oldOutputMemberChannel < 0
-		    || oldOutputMemberChannel >= static_cast<int32_t>(std::size(mpeOutputMemberChannels))) {
+		const int32_t memberChannel = sentOn.channel;
+		if (memberChannel >= static_cast<int32_t>(std::size(mpeOutputMemberChannels))) {
 			return;
 		}
 
-		memberChannelAllocator.note_off(static_cast<uint8_t>(oldOutputMemberChannel),
-		                                static_cast<int16_t>(noteCodePostArp),
+		memberChannelAllocator.note_off(static_cast<uint8_t>(memberChannel), static_cast<int16_t>(noteCodePostArp),
 		                                static_cast<uint16_t>(lastNoteOffOrder++));
 
-		midiEngine.sendNote(this, false, noteCodePostArp, velocity, oldOutputMemberChannel, channel);
+		midiEngine.sendNote(this, false, noteCodePostArp, velocity, memberChannel, sentOn.zone);
 
 		// And now, if this note was sharing a member channel with any others, we want to send MPE values for those new
 		// averages
@@ -1157,7 +1166,7 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 		     n++) { // This traversal will not include the original note, which has already been deleted from the array.
 			ArpNote* lookingAtArpNote = &arpeggiator.notes[n];
 			for (int32_t i = 0; i < ARP_MAX_INSTRUCTION_NOTES; i++) {
-				if (lookingAtArpNote->outputMemberChannel[i] == oldOutputMemberChannel) {
+				if (lookingAtArpNote->outputMemberChannel[i] == sentOn) {
 					numNotesFound++;
 					for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 						mpeValuesSum[m] += lookingAtArpNote->mpeValues[m];
@@ -1172,7 +1181,9 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 			for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 				mpeValuesAverage[m] = mpeValuesSum[m] / numNotesFound;
 			}
-			outputAllMPEValuesOnMemberChannel(mpeValuesAverage, oldOutputMemberChannel, settings);
+			NoteSettings inZone = settings; // the notes sharing it went out in the same zone
+			inZone.channel = sentOn.zone;
+			outputAllMPEValuesOnMemberChannel(mpeValuesAverage, memberChannel, inZone);
 		}
 	}
 }
@@ -1211,12 +1222,14 @@ uint8_t const shiftAmountsFrom16Bit[] = {2, 9, 8};
 void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, int32_t noteCodeAfterArpeggiation,
                                                               int32_t expressionDimension, ArpNote* arpNote,
                                                               int32_t noteIndex) {
-	int32_t channel = getChannel();
-	if (sendsToInternal()) {
-		// Do nothing
+	// The note's expression goes the way its note-on went, whatever the track's channel is now
+	const ArpNoteOutput out = arpNote->outputMemberChannel[noteIndex];
+	const int32_t channel = out.zone == MIDI_CHANNEL_NONE ? out.channel : out.zone;
+	if (!out.sent() || sendsToInternal(out.channel)) {
+		// Do nothing: a note that went nowhere, or to an internal destination
 	}
-	// If we don't have MPE output...
-	else if (!sendsToMPE()) {
+	// If it didn't go out as MPE...
+	else if (out.zone == MIDI_CHANNEL_NONE) {
 		if (expressionDimension == 2) {
 			if (!collapsesAftertouch()) {
 				// We can only send Z - and that's as polyphonic aftertouch
@@ -1225,17 +1238,17 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 				return;
 			}
 			else {
-				combineMPEtoMono(value32, expressionDimension);
+				combineMPEtoMono(value32, expressionDimension, channel);
 			}
 		}
 		else if (collapsesMpe()) {
-			combineMPEtoMono(value32, expressionDimension);
+			combineMPEtoMono(value32, expressionDimension, channel);
 		}
 	}
 
 	// Or if we do have MPE output...
 	else {
-		int32_t memberChannel = arpNote->outputMemberChannel[noteIndex];
+		const int32_t memberChannel = out.channel;
 
 		// Are multiple notes sharing the same output member channel?
 		ArpeggiatorSettings* settings = getArpSettings();
@@ -1247,7 +1260,7 @@ void MIDIInstrument::polyphonicExpressionEventPostArpeggiator(int32_t value32, i
 			     n++) { // This traversal will include the original note, which will get counted up too
 				ArpNote* lookingAtArpNote = &arpeggiator.notes[n];
 				for (int32_t i = 0; i < ARP_MAX_INSTRUCTION_NOTES; i++) {
-					if (lookingAtArpNote->outputMemberChannel[i] == memberChannel) {
+					if (lookingAtArpNote->outputMemberChannel[i] == out) {
 						numNotesFound++;
 						mpeValuesSum += lookingAtArpNote->mpeValues[expressionDimension];
 					}

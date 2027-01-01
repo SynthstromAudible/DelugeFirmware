@@ -2022,13 +2022,12 @@ void PlaybackHandler::inputTick(bool fromTriggerClock, uint32_t time) {
 
 	// The offset counts from the sample the next render starts with, so it and the sample timer must be read between
 	// the same two renders: the render preempts this tier, so read the timer again and retry if one ran in between.
-	std::atomic_ref<uint32_t> sampleTimer(AudioEngine::audioSampleTimer);
 	uint32_t timerAtRead;
 	uint32_t timeTilInputTick;
 	do {
-		timerAtRead = sampleTimer.load(std::memory_order_relaxed);
+		timerAtRead = AudioEngine::audioSampleTimer.now();
 		timeTilInputTick = (time != 0) ? deluge_audio_stamp_to_render_offset(time) : 0;
-	} while (sampleTimer.load(std::memory_order_relaxed) != timerAtRead);
+	} while (AudioEngine::audioSampleTimer.now() != timerAtRead);
 
 	uint32_t timeThisInputTick = timerAtRead + timeTilInputTick;
 

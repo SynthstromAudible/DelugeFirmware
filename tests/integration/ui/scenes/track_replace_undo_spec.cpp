@@ -376,7 +376,7 @@ spec::SongFixture& kit_song(spec::SongFixture& f, int32_t notes_per_row = 3) {
 InstrumentClip* two_clip_synth() {
 	auto* const clip = static_cast<InstrumentClip*>(currentSong->live.clips.session_clips[0]);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::AddClip copy{TrackId{clip->output->id().value_or(0)}, deluge::model::ClipList::SESSION, 1,
+	deluge::edits::AddClip copy{TrackId{clip->output->id().value_or(0)}, deluge::model::ClipList::Session, 1,
 	                            ClipId{clip->id()}};
 	(void)deluge::edits::apply(ctx, copy, nullptr);
 	actionLogger.deleteAllLogs();
@@ -611,6 +611,29 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		expect(redo()).to_be_true();
 		expect(played(synth_id)).to_equal(copy_id);
 		expect(song_digest(*f.song, kit_id)).to_equal(after);
+		expect(f.song->live.clip_stage.waiting.size()).to_equal(std::size_t{0}); // no clip waits past the redo
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("a synth replace undone while the session plays gives the synth its clip back as the active one", _ {
+		spec::SongFixture made = spec::make_synth_song();
+		spec::SongFixture& f = replace_song(made);
+		const Transport saved;
+		Instrument* const synth = f.instrument;
+		f.clip->activeIfNoSolo = true;
+		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+		Instrument* other = fresh_synth();
+		if (other == nullptr) {
+			return;
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::replace_track(ctx, *synth, *other, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(f.clip->output).to_equal(static_cast<Output*>(other));
+		expect(undo()).to_be_true();
+		expect(f.clip->output).to_equal(static_cast<Output*>(synth));
+		expect(synth->getActiveClip()).to_equal(static_cast<Clip*>(f.clip));
+		expect(f.clip->activeIfNoSolo).to_be_true();
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});

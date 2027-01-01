@@ -200,8 +200,7 @@ lookAtArpNote:
 
 			// Send this even if arp is on and this note isn't currently sounding: its release might still be
 			for (int32_t i = 0; i < ARP_MAX_INSTRUCTION_NOTES; i++) {
-				if (arpNote->noteCodeOnPostArp[i] == ARP_NOTE_NONE
-				    || arpNote->outputMemberChannel[i] == MIDI_CHANNEL_NONE) {
+				if (arpNote->noteCodeOnPostArp[i] == ARP_NOTE_NONE || !arpNote->outputMemberChannel[i].sent()) {
 					break;
 				}
 				polyphonicExpressionEventPostArpeggiator(newValue, arpNote->noteCodeOnPostArp[i], expressionDimension,

@@ -739,6 +739,23 @@ class Flags(unittest.TestCase):
         self.assertEqual(flags, ["-DDebug"])
 
 
+class CommandWords(unittest.TestCase):
+    """map_words(): the words of a compile command that name a module map or an instruction set, as shlex reads them."""
+
+    def test_agrees_with_shlex(self):
+        for command in (
+            'cc -mthumb -DX=\\"Debug\\" @a/b.cpp.o.modmap -c b.cpp',
+            'cc -marm -mthumb "@a b/c.cpp.o.modmap" -c c.cpp',
+            "cc '-marm' @a\\ b/c.cpp.o.modmap -c c.cpp",
+            "cc -c c.cpp",
+        ):
+            words = shlex.split(command)
+            self.assertEqual(
+                ts.map_words({"command": command}),
+                [w for w in words if w in ("-marm", "-mthumb") or ts.is_module_map(w)],
+            )
+
+
 class TreeLock(unittest.TestCase):
     """A build in a tree holds its .build.lock, as dbt's builds do, so two processes never build one tree at once."""
 
@@ -900,8 +917,8 @@ class ModuleBuild(unittest.TestCase):
                     )
                 return subprocess.CompletedProcess(command, 0, out, "")
 
-            self.assertIsNone(ts.build_modules([x], run))
-            self.assertIsNone(ts.build_modules([y], run))
+            self.assertIsNone(ts.build_modules([x], run, borrowing=True))
+            self.assertIsNone(ts.build_modules([y], run, borrowing=True))
         build_ = ["/tools/cmake", "--build", build, "--config", "Debug"]
         interfaces = build_ + [
             "--",
@@ -909,9 +926,6 @@ class ModuleBuild(unittest.TestCase):
             "m/CMakeFiles/m.dir/Debug/m.cppm.o",
         ]
         self.assertEqual(calls.count(interfaces), 1)
-        self.assertLess(
-            calls.index(interfaces), calls.index(build_ + ["--target", "m"])
-        )
 
     def test_the_interfaces_are_compiled_when_the_checked_maps_import_nothing(self):
         # A file that borrows an entry whose own source imports nothing may still import any module of its
@@ -934,9 +948,67 @@ class ModuleBuild(unittest.TestCase):
                     out = "m/CMakeFiles/m.dir/Debug/m.cppm.o: CXX_COMPILER\n"
                 return subprocess.CompletedProcess(command, 0, out, "")
 
-            self.assertIsNone(ts.build_modules([x], run))
+            self.assertIsNone(ts.build_modules([x], run, borrowing=True))
         build_ = ["/tools/cmake", "--build", build, "--config", "Debug"]
         self.assertIn(build_ + ["--", "m/CMakeFiles/m.dir/Debug/m.cppm.o"], calls)
+
+    def test_only_the_interfaces_the_maps_name_are_compiled(self):
+        # Each interface object's own map names the module it writes, so neither the library's other interfaces nor its
+        # implementation is compiled.
+        with tempfile.TemporaryDirectory() as build:
+            self.tree(build)
+            x = self.entry(
+                build, "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o"
+            )
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append(command)
+                out = ""
+                if command[-1].endswith(".modmap"):
+                    for path, text in {
+                        command[
+                            -1
+                        ]: '-fmodule-file="m=m/CMakeFiles/m.dir/Debug/m.pcm"\n',
+                        "m/CMakeFiles/m.dir/Debug/one.cppm.o.modmap": '-fmodule-output="m/CMakeFiles/m.dir/Debug/m.pcm"\n',
+                        "m/CMakeFiles/m.dir/Debug/two.cppm.o.modmap": '-fmodule-output="m/CMakeFiles/m.dir/Debug/n.pcm"\n',
+                    }.items():
+                        full = Path(build) / path
+                        full.parent.mkdir(parents=True, exist_ok=True)
+                        full.write_text(text)
+                if command[-3:] == ["-t", "targets", "all"]:
+                    out = (
+                        "m/CMakeFiles/m.dir/Debug/one.cppm.o: CXX_COMPILER\n"
+                        "m/CMakeFiles/m.dir/Debug/two.cppm.o: CXX_COMPILER\n"
+                        "m/CMakeFiles/m.dir/Release/one.cppm.o: CXX_COMPILER\n"
+                    )
+                return subprocess.CompletedProcess(command, 0, out, "")
+
+            self.assertIsNone(ts.build_modules([x], run))
+        build_ = ["/tools/cmake", "--build", build, "--config", "Debug"]
+        self.assertEqual(
+            calls[2:], [build_ + ["--", "m/CMakeFiles/m.dir/Debug/one.cppm.o"]]
+        )
+
+    def test_a_module_no_interface_map_names_builds_its_targets_interfaces(self):
+        with tempfile.TemporaryDirectory() as build:
+            known = {
+                "m/CMakeFiles/m.dir/Debug/one.cppm.o",
+                "m/CMakeFiles/m.dir/Debug/two.cppm.o",
+                "k/CMakeFiles/k.dir/Debug/three.cppm.o",
+            }
+            self.assertEqual(
+                ts.interface_objects(
+                    build, "Debug", {"m/CMakeFiles/m.dir/Debug/m.pcm"}, known
+                ),
+                (
+                    {
+                        "m/CMakeFiles/m.dir/Debug/one.cppm.o",
+                        "m/CMakeFiles/m.dir/Debug/two.cppm.o",
+                    },
+                    set(),
+                ),
+            )
 
     def test_what_is_built_is_not_built_again(self):
         with tempfile.TemporaryDirectory() as build:
@@ -980,7 +1052,6 @@ class ModuleBuild(unittest.TestCase):
                     "--",
                     "lib/CMakeFiles/lib.dir/x.cpp.o.modmap",
                 ],
-                ["/tools/cmake", "--build", build, "--", "-t", "targets", "all"],
             ],
         )
 

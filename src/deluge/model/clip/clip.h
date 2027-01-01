@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "memory/heaps.h"
+#include "model/clip/clip_view.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param_manager.h"
 #include "project/doc_clip.h"
@@ -190,17 +191,24 @@ public:
 	/// Clip colour offset lives in the DOM DocClip (see loopLength()).
 	[[nodiscard]] int16_t colourOffset() const { return fields().colour_offset; }
 	void setColourOffset(int32_t newOffset) {
-		if (fields().colour_offset != static_cast<int16_t>(newOffset)) {
+		if (fields_to_write().colour_offset != static_cast<int16_t>(newOffset)) {
 			write_fields().colour_offset = static_cast<int16_t>(newOffset);
 		}
 	}
 
 	const ClipType type;
 	/// Clip section lives in the DOM DocClip (see loopLength()). 255 = arrangement-only.
-	[[nodiscard]] uint8_t section() const { return fields().section; }
+	/// @return The clip's section: on the render tier, its view's (played_view()); elsewhere, the record's.
+	[[nodiscard]] uint8_t section() const {
+		return deluge::memory::onRenderTier() ? played_view_.section : fields().section;
+	}
 	void setSection(uint8_t newSection) {
-		if (fields().section != newSection) {
+		if (fields_to_write().section != newSection) {
 			write_fields().section = newSection;
+		}
+		if (deluge::memory::onRenderTier()) {
+			played_view_.section = newSection; // the render's own write: it plays what it wrote
+			note_render_view_write(RenderViewWrite::Section);
 		}
 	}
 	/// @brief This new clip made an arrangement-only one: in no section, and never playing by itself (an instance plays
@@ -241,7 +249,7 @@ public:
 	/// @param newName The new name; uniqueness within the track is the caller's to check.
 	void setName(std::string_view newName) {
 		name = newName;
-		if (fields().name != name) {
+		if (fields_to_write().name != name) {
 			write_fields().name = name;
 		}
 	}
@@ -249,15 +257,18 @@ public:
 	/// @param mode The new direction.
 	void setSequenceDirectionModeRaw(SequenceDirection mode) {
 		sequenceDirectionMode = mode;
-		if (fields().sequence_direction != mode) {
+		if (fields_to_write().sequence_direction != mode) {
 			write_fields().sequence_direction = mode;
 		}
 	}
 	/// @brief The clip's own fields (its record's DocClipFields), to read.
 	[[nodiscard]] const deluge::project::DocClipFields& fields() const {
-		deluge::note_clip_field_read();
+		deluge::note_clip_fields_record_read();
 		return docClip_->fields;
 	}
+	/// @brief The clip's own fields as a write reads them before it writes: on the render tier, a read its write makes
+	///        on purpose (the render's writes of a clip's fields are W4's to move off it), probed.
+	[[nodiscard]] const deluge::project::DocClipFields& fields_to_write() const;
 	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
 	///        note_clip_fields), except on the render tier, whose writes (a take lengthening its clip) no step holds.
 	[[nodiscard]] deluge::project::DocClipFields& write_fields();
@@ -265,7 +276,7 @@ public:
 	///        changes one: a write that changes nothing is noted nowhere.
 	template <std::invocable<deluge::project::DocClipFields&> Change>
 	void update_fields(Change&& change) {
-		const deluge::project::DocClipFields& current = fields();
+		const deluge::project::DocClipFields& current = fields_to_write();
 		deluge::project::DocClipFields changed = current;
 		std::forward<Change>(change)(changed);
 		if (!(changed == current)) {
@@ -273,33 +284,79 @@ public:
 		}
 	}
 	/// @return The clip's loop length: on the render tier, the length its take reached there while the drain has not
-	///         yet written it (extend_playback()); elsewhere, the record's.
+	///         yet written it (extend_playback()), else its view's (played_view()); elsewhere, the record's.
 	[[nodiscard]] int32_t loopLength() const {
-		const int32_t playing = playback_length();
-		return playing != 0 && deluge::memory::onRenderTier() ? playing : fields().loop_length;
+		return deluge::memory::onRenderTier() ? played_loop_length() : fields().loop_length;
 	}
-	/// @brief Sets the record's loop length; the render plays it from now on (play_record_length()).
+	/// @return [render] The loop length the render plays: the length its take reached there while the drain has not
+	///         yet written it (extend_playback()), else its view's (played_view()). For the render's own paths, which
+	///         know their tier: loopLength() asks it at each call.
+	[[nodiscard]] int32_t played_loop_length() const noexcept {
+		const int32_t playing = playback_length();
+		return playing != 0 ? playing : played_view_.loop_length;
+	}
+	/// @brief Sets the record's loop length; the render plays it from the take of the view carrying it, or at once
+	///        where the render writes it (play_record_length()).
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
-		if (newLength != fields().loop_length) {
+		if (newLength != fields_to_write().loop_length) {
 			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 			write_fields().loop_length = newLength;
+		}
+		if (deluge::memory::onRenderTier()) {
+			played_view_.loop_length = newLength; // the render's own write: it plays what it wrote
+			note_render_view_write(RenderViewWrite::LoopLength);
 		}
 		play_record_length();
 	}
 	/// @brief [audio] The render's take reached its loop end and plays on to @p length: the render reads it from
 	///        loopLength() until the drain writes it into the record (land_extend()) or the record's length changes.
-	void extend_playback(int32_t length) { std::atomic_ref{playback_length_}.store(length, std::memory_order_relaxed); }
+	///        An extend reached after a length edit outlives the edit's take (play_record_length()).
+	void extend_playback(int32_t length) {
+		std::atomic_ref{edited_length_}.store(kNoEditedLength, std::memory_order_relaxed);
+		std::atomic_ref{playback_length_}.store(length, std::memory_order_relaxed);
+	}
 	/// @return The length the render plays to past the record's (extend_playback()); 0 where it plays the record's.
 	[[nodiscard]] int32_t playback_length() const {
 		return std::atomic_ref{playback_length_}.load(std::memory_order_relaxed);
 	}
-	/// @brief [interaction] Writes @p length, an extend the render reached, into the record; the render goes back to
-	///        reading the record once it has reached no further.
+	/// @brief [interaction] Writes @p length, an extend the render reached, into the record; the render plays on to it
+	///        until it takes the view carrying it, once it has reached no further.
 	void land_extend(int32_t length);
-	/// @brief [interaction] The render reads the record's loop length again: the record's length was written or put
-	///        back, which overrides an extend the drain has not written.
-	void play_record_length() { std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed); }
+	/// @brief The record's loop length overrides an extend the drain has not written. On the render, at once; on the
+	///        interaction tier, from the take of the view carrying the record's length (take_view()): until then the
+	///        render plays on to its extend, not back to the view it holds.
+	void play_record_length();
+	/// @return [render] The clip's view as the render reads it: given before the render could reach the clip
+	///         (model::give_view()), replaced by the take of each batch naming the clip (take_view()).
+	[[nodiscard]] const deluge::model::ClipView& played_view() const noexcept { return played_view_; }
+	/// @brief [render] The take's write of the view a batch carries, built when the render's own writes of the view
+	///        stood at @p render_writes (render_view_writes()): a value the render wrote since keeps the render's.
+	///        The render plays the record's loop length from here once the view holds it (play_record_length()).
+	void take_view(const deluge::model::ClipView& view, uint32_t render_writes) noexcept;
+	/// @brief model::give_view()'s write of the view, where the render cannot reach the clip, is held off, or is the
+	///        caller.
+	void set_played_view(const deluge::model::ClipView& view) noexcept { played_view_ = view; }
+	/// @brief [interaction] model::give_view()'s write of the view off the render: counted (RenderViewWrite::Given), so
+	///        the take of a batch staged before it keeps the view given.
+	void set_given_view(const deluge::model::ClipView& view) noexcept;
+	/// A value of the view the render writes itself (W4 moves those writes off it), and the whole view given off the
+	/// render (model::give_view()), which a batch staged before it does not override.
+	enum class RenderViewWrite : uint8_t { LoopLength, Section, LaunchStyle, Given };
+	/// @return [render] [interaction] The render's writes of its view so far, a byte a value (RenderViewWrite): the
+	///         batch a view rides in notes them as the view is built, and its take keeps what the render wrote since.
+	[[nodiscard]] uint32_t render_view_writes() const noexcept {
+		return std::atomic_ref{render_view_writes_}.load(std::memory_order_acquire);
+	}
+	/// @return [interaction] render_view_writes() as the last view staged for the clip found them.
+	[[nodiscard]] uint32_t staged_render_view_writes() const noexcept { return staged_render_view_writes_; }
+	/// @brief [interaction] Notes @p writes as the render's writes the view staged now was built after.
+	void set_staged_render_view_writes(uint32_t writes) noexcept { staged_render_view_writes_ = writes; }
+	/// @return [interaction] The newest view handed to the render: given (model::give_view()) or staged with a batch,
+	///         taken or not. The interaction tier's own copy, which it compares with the records.
+	[[nodiscard]] const deluge::model::ClipView& newest_view() const noexcept { return newest_view_; }
+	/// @brief [interaction] Notes @p view as the newest handed to the render.
+	void set_newest_view(const deluge::model::ClipView& view) noexcept { newest_view_ = view; }
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
@@ -313,11 +370,6 @@ public:
 	void mainKeysRead() { timedMainKeysStale_ = false; }
 	/// @brief A clone takes @p other's kept main keys of its param set, and whether they are outdated.
 	void copyMainKeysFrom(const Clip& other);
-	/// Repoint this clip's structure at a specific tree record (used by edit gestures that dual-write the store).
-	void bindDomClip(deluge::project::DocClip* d) {
-		docClip_ = d;
-		play_record_length();
-	}
 	/// Whether this clip's structure is bound to a tree record. Always true after construction.
 	[[nodiscard]] bool isDomBound() const { return docClip_ != nullptr; }
 	/// Clip structure lives in a DOM `DocClip` (`Song::clip_structure`), never an engine field. `docClip_` is bound in
@@ -347,10 +399,17 @@ public:
 	[[nodiscard]] uint32_t id() const { return id_; }
 
 	/// Clip launch style lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] LaunchStyle launchStyle() const { return fields().launch_style; }
+	/// @return The clip's launch style: on the render tier, its view's (played_view()); elsewhere, the record's.
+	[[nodiscard]] LaunchStyle launchStyle() const {
+		return deluge::memory::onRenderTier() ? played_view_.launch_style : fields().launch_style;
+	}
 	void setLaunchStyle(LaunchStyle s) {
-		if (fields().launch_style != s) {
+		if (fields_to_write().launch_style != s) {
 			write_fields().launch_style = s;
+		}
+		if (deluge::memory::onRenderTier()) {
+			played_view_.launch_style = s; // the render's own write: it plays what it wrote
+			note_render_view_write(RenderViewWrite::LaunchStyle);
 		}
 	}
 	int64_t fillEventAtTickCount;
@@ -390,4 +449,22 @@ private:
 	/// record's. Written by the render, cleared by the interaction tier: one aligned word, read whole.
 	/// Both tiers read and write it: only through std::atomic_ref.
 	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t playback_length_{0};
+	/// The render's view of the clip: read and written on the render only, but for model::give_view().
+	deluge::model::ClipView played_view_{};
+	/// No length edited over an extend: see edited_length_.
+	static constexpr int32_t kNoEditedLength = -1;
+	/// The record's loop length the interaction tier wrote over the render's extend (play_record_length()): the take
+	/// of a view holding it ends the extend. Both tiers: only through std::atomic_ref.
+	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t edited_length_{kNoEditedLength};
+	/// See render_view_writes(). Written by the render, read by both tiers: only through std::atomic_ref.
+	alignas(std::atomic_ref<uint32_t>::required_alignment) mutable uint32_t render_view_writes_{0};
+	/// See staged_render_view_writes(): the interaction tier's.
+	uint32_t staged_render_view_writes_{0};
+	/// @brief [render] Counts a write the render made of @p value in its view (render_view_writes()), and tells the
+	///        interaction tier (model::render_view_writes_seen()) so its next batch carries the clip's view again.
+	void note_render_view_write(RenderViewWrite value) noexcept;
+	/// @brief Counts a write of @p value in render_view_writes(), its byte alone.
+	void count_view_write(RenderViewWrite value) noexcept;
+	/// The interaction tier's: see newest_view().
+	deluge::model::ClipView newest_view_{};
 };

@@ -81,4 +81,11 @@ struct RowsChanged {
 	void* context{nullptr};
 };
 
+/// @brief What runs once a clip's fields or audio record may have changed: written or restored. The app publishes
+///        the clip's view to the render from it.
+struct ClipChanged {
+	void (*changed)(ClipId clip, void* context){nullptr};
+	void* context{nullptr};
+};
+
 } // namespace deluge::project

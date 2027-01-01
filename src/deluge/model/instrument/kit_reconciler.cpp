@@ -68,6 +68,8 @@ void destroy_drum(Drum* drum) {
 
 /// Silences @p drum and takes it off @p kit's render list, as a row's removal does before it lets the drum go.
 void stop_drum(::Kit& kit, Drum* drum) {
+	// The render plays the drum and walks the kit's rendering list: held, though the reconcile's operation may not be
+	const AudioExcludedSection section;
 	drum->drumWontBeRenderedForAWhile();
 	if (drum->type == DrumType::SOUND) {
 		kit.renderingDrums.remove(static_cast<SoundDrum*>(drum));

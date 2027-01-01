@@ -64,8 +64,13 @@ public:
 	ArpeggiatorBase* getArp() { return &arpeggiator; }
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = NULL) { return &arpSettings; }
 
+	/// @brief Sounds @p noteCodePostArp, storing the channel it goes out on in @p arpNote's
+	///        `outputMemberChannel[noteIndex]`, where its note-off finds it.
 	virtual void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) { state_ = true; };
-	virtual void noteOffPostArp(int32_t noteCodePostArp) { state_ = false; };
+	/// @brief Ends @p noteCodePostArp on the channel its note-on stored, @p sentOn (the arpeggiator's
+	///        `outputMIDIChannelOff`), so a channel change while it sounds doesn't leave it on; on the drum's own
+	///        channel where none is stored.
+	virtual void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn) { state_ = false; };
 
 	void writeArpeggiatorToFile(Serializer& writer);
 

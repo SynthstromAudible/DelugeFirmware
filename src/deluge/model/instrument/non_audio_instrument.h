@@ -55,9 +55,11 @@ public:
 	char const* getSlotXMLTag() override { return "channel"; }
 	char const* getSubSlotXMLTag() override { return NULL; }
 
+	/// @brief Sounds @p noteCodePostArp, storing where it goes out in @p arpNote's `outputMemberChannel[noteIndex]`.
 	virtual void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) = 0;
-	virtual void noteOffPostArp(int32_t noteCodePostArp, int32_t oldMIDIChannel, int32_t velocity,
-	                            int32_t noteIndex) = 0;
+	/// @brief Ends @p noteCodePostArp the way its note-on went, @p sentOn (the arpeggiator's `outputMIDIChannelOff`),
+	///        so a channel change while it sounds doesn't leave it on.
+	virtual void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn, int32_t velocity, int32_t noteIndex) = 0;
 
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
 

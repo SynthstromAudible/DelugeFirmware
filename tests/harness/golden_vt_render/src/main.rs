@@ -267,6 +267,7 @@ unsafe extern "C" {
     fn deluge_render_model_reads() -> u32;
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
+    fn deluge_render_clip_field_read_faults() -> u32;
     fn deluge_render_row_list_read_faults() -> u32;
     fn deluge_render_clip_field_reads() -> u32;
     fn deluge_render_clip_list_reads() -> u32;
@@ -933,6 +934,16 @@ fn hard_exit(mut code: i32) -> ! {
     println!("RENDER-CLIP-FIELD-READ n={clip_fields}");
     println!("RENDER-CLIP-LIST-READ n={clip_lists}");
     println!("RENDER-OUTPUT-LIST-READ n={outputs}");
+    // Reads the render made of a clip's fields or audio record outside a probe: it reads a clip's view
+    // (`model/clip/clip_view.h`), so any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_clip_field_faults = unsafe { deluge_render_clip_field_read_faults() };
+    if render_clip_field_faults != 0 {
+        println!("RENDER-CLIP-FIELD-FAULT n={render_clip_field_faults}");
+        if code == 0 {
+            code = 3;
+        }
+    }
     // Reads the render made of the song's settings record, which it reads only as the song published them
     // (`model/song/settings_publication.h`): any fails an otherwise passing run (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.

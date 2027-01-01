@@ -828,16 +828,60 @@ BROKEN = en.Judgement((), (), ("error: x",))
 
 
 class Databases(unittest.TestCase):
-    """A judging tree is configured on every run, so a changed dependency pin reaches it."""
+    """A judging tree regenerates what a changed CMake file left stale, a dependency pin's say, and is configured
+    afresh when its command or the environment it was configured in changes."""
 
-    def test_configures_an_existing_tree_again(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "db.json").write_text("[]")
-            build = sc.BuildConfig("host", "db.json", "Debug", ("touch", "configured"))
-            with mock.patch.object(ci, "REPO", root):
-                self.assertEqual(ci.ensure_database(build), root / "db.json")
-            self.assertTrue((root / "configured").exists())
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.tree = Path(scratch.name)
+        self.regenerated = mock.Mock(return_value=[])
+        for target, name, value in (
+            (ci, "REPO", self.tree),
+            (ci, "current_database", self.regenerated),
+        ):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def ensure(self, script: str = "") -> int:
+        """Ensures the database; returns how many times the tree has been configured."""
+        build = sc.BuildConfig(
+            "host",
+            "db.json",
+            "Debug",
+            ("sh", "-c", f"echo x >> configured; echo '[]' > db.json; {script}"),
+        )
+        self.assertEqual(ci.ensure_database(build), self.tree / "db.json")
+        return len((self.tree / "configured").read_text().splitlines())
+
+    def test_a_configured_tree_only_regenerates_what_is_stale(self):
+        self.assertEqual(self.ensure(), 1)
+        self.regenerated.assert_not_called()
+        self.assertEqual(self.ensure(), 1)
+        self.regenerated.assert_called_once()
+
+    def test_another_command_or_environment_configures_again(self):
+        self.ensure()
+        self.assertEqual(self.ensure("true"), 2)
+        with mock.patch.dict(os.environ, {"DELUGE_LLVM_ROOT": "/another/llvm"}):
+            self.assertEqual(self.ensure("true"), 3)
+
+    def test_a_tree_that_does_not_regenerate_is_configured_again(self):
+        self.ensure()
+        self.regenerated.return_value = "regenerating failed"
+        self.assertEqual(self.ensure(), 2)
+
+    def test_a_tree_configured_before_the_stamp_is_configured_again(self):
+        (self.tree / "db.json").write_text("[]")
+        self.assertEqual(self.ensure(), 1)
+
+    def test_regenerating_does_not_see_gits_hook_variables(self):
+        self.ensure()
+        with mock.patch.dict(os.environ, {"GIT_INDEX_FILE": "/elsewhere/index"}):
+            self.ensure()
+        run = self.regenerated.call_args.args[1]
+        self.assertNotIn("GIT_INDEX_FILE", run.keywords["env"])
 
     def test_a_failed_configure_shows_its_output_and_gives_no_database(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1175,6 +1219,60 @@ class SharedInputs(RepoCase):
             (inputs.directory, inputs.flags),
             ts.flags_for(database, self.layers, "src/synth/c.cpp"),
         )
+
+    def build(self, files: list[str]) -> mock.Mock:
+        database = [self.batch(0, ["src/synth/a.cpp"])]
+        with (
+            mock.patch.object(ts_shared, "_config", return_value=self.cfg),
+            mock.patch.object(ts_shared, "_graph", return_value={}),
+            mock.patch.object(ts_shared, "build_modules", return_value=None) as build,
+        ):
+            self.assertIsNone(
+                ts_shared.build_shared_modules(
+                    self.repo.root, self.layers, database, files
+                )
+            )
+        return build
+
+    def test_only_a_borrowing_file_builds_every_interface(self):
+        self.repo.plant("src/synth/a.cpp", "int a;\n")
+        self.repo.plant("src/synth/c.cpp", "int c;\n")
+        self.assertFalse(self.build(["src/synth/a.cpp"]).call_args.kwargs["borrowing"])
+        self.assertTrue(
+            self.build(["src/synth/a.cpp", "src/synth/c.cpp"]).call_args.kwargs[
+                "borrowing"
+            ]
+        )
+
+
+class KeptIncluders(RepoCase):
+    """includes_reach.kept_includers(): one commit's gates read the include graph once."""
+
+    def graph(self, tree):
+        scope = ["src/deluge/a.cpp", "src/lib/a.h"]
+        return rc.kept_includers(
+            self.repo.root, self.layers, scope, (), tree, self.repo.root / "kept"
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.repo.plant("src/lib/a.h", "")
+        self.repo.plant("src/deluge/a.cpp", "#include <lib/a.h>\n")
+        self.expected = {"src/lib/a.h": {"src/deluge/a.cpp"}}
+
+    def test_a_second_gate_reads_the_kept_graph(self):
+        self.assertEqual(self.graph("t"), self.expected)
+        with mock.patch.object(rc, "includers", side_effect=AssertionError):
+            self.assertEqual(self.graph("t"), self.expected)
+
+    def test_a_changed_file_another_tree_or_none_reads_again(self):
+        self.graph("t")
+        with mock.patch.object(rc, "includers", return_value={}) as read:
+            self.graph("u")
+            self.graph(None)
+            self.repo.plant("src/deluge/a.cpp", "int changed;\n")
+            self.graph("t")
+        self.assertEqual(read.call_count, 3)
 
 
 class ClangdSync(unittest.TestCase):

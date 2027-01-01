@@ -23,7 +23,6 @@
 #include "model/drum/drum.h"
 #include "model/output.h"
 #include "model/song/song.h"
-#include "project/containers.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
@@ -44,12 +43,13 @@ void index_clips(const ClipArray& clips, RuntimeIndex& index) {
 	}
 }
 
-[[nodiscard]] RuntimeIndex index_of(const project::Topology& topology, ::Song& song) {
+[[nodiscard]] RuntimeIndex index_of(const project::Topology& topology, const project::ClipPlaces& places,
+                                    ::Song& song) {
 	RuntimeIndex index;
 	// Room for what the records name, made before the render is held off, so the walk below allocates nothing while
 	// the records are current
 	index.outputs.reserve(topology.track_count());
-	index.clips.reserve(topology.clips.size());
+	index.clips.reserve(places.size());
 	// The render edits these lists itself (launches, arrangement recording): it waits until they are read
 	AudioExcludedSection section;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
@@ -69,7 +69,7 @@ template <class T>
 	return found != map.end() ? found->second : nullptr;
 }
 
-[[nodiscard]] std::optional<std::vector<Clip*>> resolve_clips(const project::model_vector<project::ClipId>& ids,
+[[nodiscard]] std::optional<std::vector<Clip*>> resolve_clips(std::span<const project::ClipId> ids,
                                                               const RuntimeIndex& index) {
 	std::vector<Clip*> clips;
 	clips.reserve(ids.size());
@@ -106,8 +106,13 @@ template <class T>
 
 } // namespace
 
-std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song) {
-	const RuntimeIndex index = index_of(topology, song);
+std::optional<TopologySnapshot> build_topology_snapshot(::Song& song) {
+	return build_topology_snapshot(song.project.topology, song.project.clip_places, song);
+}
+
+std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology,
+                                                        const project::ClipPlaces& places, ::Song& song) {
+	const RuntimeIndex index = index_of(topology, places, song);
 	TopologySnapshot snapshot;
 	snapshot.tracks.reserve(topology.track_count());
 	for (const project::Track& track : topology.tracks()) {
@@ -117,8 +122,8 @@ std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology&
 		}
 		snapshot.tracks.push_back(std::move(*view));
 	}
-	std::optional<std::vector<Clip*>> session = resolve_clips(topology.session_clips, index);
-	std::optional<std::vector<Clip*>> arrangement_only = resolve_clips(topology.arrangement_only_clips, index);
+	std::optional<std::vector<Clip*>> session = resolve_clips(places.session(), index);
+	std::optional<std::vector<Clip*>> arrangement_only = resolve_clips(places.arrangement_only(), index);
 	if (!session || !arrangement_only) {
 		return std::nullopt;
 	}

@@ -59,6 +59,7 @@ import std.compat;
 #include "storage/storage_manager.h"
 #include "util/containers.h"
 #include "util/outcome.h"
+#include "util/render_model_writes.h"
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
@@ -409,7 +410,7 @@ void Session::doLaunch(bool isFillLaunch) {
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				gather(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -494,7 +495,12 @@ void Session::doLaunch(bool isFillLaunch) {
 doFinishLinearRecording:
 					Clip* nextPendingOverdub = currentSong->getPendingOverdubWithOutput(clip->output);
 					if (nextPendingOverdub) {
-						// Copy this again, in case it's changed since it was created
+						// Copy this again, in case it's changed since it was created. On the tick the copy's reads of
+						// the source's record are its write's own, which W4 moves off the render
+						std::optional<deluge::RenderReadProbe> probe;
+						if (deluge::memory::onRenderTier()) {
+							probe.emplace();
+						}
 						nextPendingOverdub->copyBasicsFrom(clip);
 					}
 
@@ -589,7 +595,7 @@ stopOnlyIfOutputTaken:
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				action_playing(pending.clips[i - 1], pending.indexes[i - 1]);
@@ -722,7 +728,7 @@ doNormalLaunch:
 		// The session clips the render made since the last commit, at the places they will take
 		const deluge::channel::PendingMadeClips& pending = pending_at_launch;
 		for (std::size_t i = pending.count; i > 0; i--) {
-			if (pending.lists[i - 1] == deluge::model::ClipList::SESSION
+			if (pending.lists[i - 1] == deluge::model::ClipList::Session
 			    && !deluge::channel::dropped(*pending.clips[i - 1])
 			    && !std::ranges::contains(currentSong->live.clips.session_clips, pending.clips[i - 1])) {
 				launch(pending.clips[i - 1], pending.indexes[i - 1]);

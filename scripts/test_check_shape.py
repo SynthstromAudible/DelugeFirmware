@@ -355,8 +355,8 @@ class Runner(unittest.TestCase):
             events.append(("inputs", path))
             return mock.Mock(entry={"file": path})
 
-        def build(entries):
-            events.append(("build", [e["file"] for e in entries]))
+        def build(repo, config, database, files):
+            events.append(("build", files))
 
         def judge(repo, path, *args, **kwargs):
             events.append(("judge", path))
@@ -370,7 +370,7 @@ class Runner(unittest.TestCase):
                 ("build_compiler", mock.Mock(return_value="cc")),
                 ("staged_tree", mock.Mock(return_value=None)),
                 ("shared_inputs", inputs),
-                ("build_modules", mock.Mock(side_effect=build, return_value=None)),
+                ("build_shared_modules", mock.Mock(side_effect=build)),
                 ("shared_pass", judge),
             ]:
                 stack.enter_context(mock.patch.object(cs, name, value))
@@ -379,11 +379,9 @@ class Runner(unittest.TestCase):
             run("b.cpp")
         self.assertEqual(
             events,
-            # A borrowed entry's flags name the modules built when they are read: each file's are read again once the
-            # build has made them.
+            # A borrowed entry's flags name the modules built when they are read: each file's are read once the build
+            # has made them.
             [
-                ("inputs", "a.h"),
-                ("inputs", "b.cpp"),
                 ("build", ["a.h", "b.cpp"]),
                 ("inputs", "a.h"),
                 ("judge", "a.h"),
@@ -399,8 +397,7 @@ class Runner(unittest.TestCase):
                 ("version_problem", mock.Mock(return_value=None)),
                 ("tidy_binary", mock.Mock(return_value="clang-tidy")),
                 ("build_compiler", mock.Mock(return_value="cc")),
-                ("shared_inputs", mock.Mock(return_value=mock.Mock(entry={}))),
-                ("build_modules", mock.Mock(return_value="ninja failed")),
+                ("build_shared_modules", mock.Mock(return_value="ninja failed")),
             ]:
                 stack.enter_context(mock.patch.object(cs, name, value))
             runner = cs.default_runner(cs.REPO, None, ["a.h"])
