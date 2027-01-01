@@ -349,7 +349,10 @@ The render reads no lane, base or baseline from the model. A collection keeps tw
 plays (`played()`, render-read) and the newest the interaction tier built (`newest()`); the interaction tier reads
 the newest. A collection's lanes and bases are installed before the render first reaches it (a `DirectInstall`, built
 off any hold): a bind on the interaction tier builds the snapshot of each collection no player binds yet, then installs
-it inside the bind's own hold. A collection the render meets with no snapshot plays nothing, base 0, and the read is counted
+it inside the bind's own hold. One whose played snapshot is its lanes keeps it; one whose lanes moved where no walk
+reached them (held back in a batch, or hibernating) takes them. A collection a player binds already keeps riding the
+batch. A bind inside an operation builds only whole sets, ones the operation has not written since their lanes were
+last built (E499). A collection the render meets with no snapshot plays nothing, base 0, and the read is counted
 (`renderUnpublishedReads`); so is a render read of the live baselines (`ParamCollection::baselineOf`).
 
 A runtime collection bound to the model finds its lanes there by id: it holds a `bridge::ParamStoreHandle` (the song,
@@ -358,36 +361,36 @@ into the slot, and resolves it at each use: a `ParamSet`'s store, a MIDI collect
 and cables. On the interaction tier a handle keeps the slot its last lookup found while the stamp of the map it searched
 holds (`project::StampedMap`: every insert, erase, extract, clear, subscript or assignment renews it); the render
 looks it up each time. A slot erased and made again is the one it reads; a slot the model no longer holds reads as
-unbound, and a write then gives the set a store of its own. A player's bind on the interaction tier installs the
-collections it reaches first: one whose played snapshot is its lanes keeps it, one whose lanes moved where no walk
-reached them (held back in a batch, or hibernating) takes them. A collection a player binds already keeps riding the
-batch. A collection frames its lanes by its song's baselines, read at each use.
+unbound, and a write then gives the set a store of its own. A collection frames its lanes by its song's baselines, read
+at each use.
 
 The interaction tier publishes (`modulation/params/lane_publication.h`). Every path that hands out a collection's lane
-to write, or rebinds its store, marks the collection. The outermost `LaneOperation` -- an Edit applied, an undo or
-redo -- publishes when it ends, and each app-loop job's end publishes and settles the marks: between the steps of an
-operation a collection's storage may be mid-change, and a caller may hold a lane across several writes. Publishing
-walks every param manager the render can play (the song's, each clip's, each note row's, each track's and sound drum's
-clipless set, the sample preview's), so a collection parked in undo history, or a hibernating instrument's, is never
-read; for each marked collection whose lanes, bases, cable records or routing differ from its newest snapshot it builds
-a new one, sharing the lanes that did not change, and holds it for the job's song batch (`modulation::LaneBatch`,
-`RowBatch::lanes`): it is handed over with the rows the same operations changed, and the render installs it at the
-batch's take, at a block's top, bringing the collection's next event forward. Publishing holds the render off no more.
-A collection built twice before a hand-over keeps one entry, the newer. A next repeat of an arrangement take rides the
-batch too, stamped with the repeat it was built for: a loop end before its take plays on (a miss, counted). A song not
-yet current is installed whole before it is handed to the render (the load's arm, a cleared song's swap, the boot
-song), as are a spare before its hand-over and the sample preview at its bind: no batch carries them, and the render
-reaches none of it first (`DirectInstall`; `directInstallsInReach()` counts a breach, which fails a golden run). A
-snapshot the take displaces is freed with its batch; one a direct install replaces is retired
-(`AudioEngine::retireMemory`). A snapshot shares each unchanged lane, counted: a lane goes with the last snapshot
-holding it, in any order. A destroyed collection's snapshots are freed at once, being out of the render's reach with
-it, and its entries leave the held part and any waiting batch. Out of memory, the newest snapshot stays and the
-collection stays marked. A publish reads its collection once: one walk of its stored lanes
-(`gatherRows`), with the store resolved once for the walk and the owner's baseline table once
+to write, or rebinds its store, marks the collection. The outermost `LaneOperation` -- an Edit applied, an undo or redo
+-- publishes when it ends, and each app-loop job's end publishes and settles the marks: between the steps of an
+operation a collection's storage may be mid-change, and a caller may hold a lane across several writes. Publishing walks
+every param manager the render can play (the song's, each clip's, each note row's, each track's and sound drum's
+clipless set; not the sample preview's, which is not song state), so a collection parked in undo history, or a
+hibernating instrument's, is never read; for each marked collection whose lanes, bases, cable records or routing differ
+from its newest snapshot it builds a new one, sharing the lanes that did not change, and holds it for the job's song
+batch (`modulation::LaneBatch`, `RowBatch::lanes`): it is handed over with the rows the same operations changed, and the
+render installs it at the batch's take, at a block's top, bringing the collection's next event forward. Publishing holds
+the render off no more. A collection built twice before a hand-over keeps one entry, the newer. A next repeat of an
+arrangement take rides the batch too, stamped with the repeat it was built for: a loop end before its take plays on (a
+miss, counted). A song not yet current is installed whole before it is handed to the render (the load's arm, a cleared
+song's swap, the boot song), as are a spare before its hand-over and the sample preview at its bind: no batch carries
+them, and the render reaches none of it first (`DirectInstall`; `directInstallsInReach()` counts a breach, which fails a
+golden run). A snapshot the take displaces is freed with its batch; one a direct install replaces is retired
+(`AudioEngine::retireMemoryReserved`). A batch that goes untaken (withdrawn for a song no longer current, or freed with
+it) frees its snapshots, and a collection whose newest one it held plays on what the render plays, marked for the next
+walk; what is held for a song no longer current goes the same way at the next song's publish. A snapshot shares each
+unchanged lane, counted: a lane goes with the last snapshot holding it, in any order. A destroyed collection's snapshots
+are freed at once, being out of the render's reach with it, and its entries leave the held part and any waiting batch.
+Out of memory, the newest snapshot stays and the collection stays marked. A publish reads its collection once: one walk
+of its stored lanes (`gatherRows`), with the store resolved once for the walk and the owner's baseline table once
 (`ParamCollection::BaselineReader`), gives a row per lane -- key, lane, clip offset, baseline -- sorted by key (a cable
 set walks in cable order); the comparison with the published snapshot and the new snapshot are both made from those
-rows. Before, a publish walked the lanes up to six times and resolved the store and two baseline maps on every probe.
-On the device, a Glitchy_2 arm publishes 148 collections in 26 ms (72 ms before), and its settle step takes 40 ms (84 ms
+rows. Before, a publish walked the lanes up to six times and resolved the store and two baseline maps on every probe. On
+the device, a Glitchy_2 arm publishes 148 collections in 26 ms (72 ms before), and its settle step takes 40 ms (84 ms
 before). The stream bench's `STREAM-BENCH-ARMED` line reports the arm publish's time and collection count
 (`arm_publish_us`, `arm_publishes`); the settle step is `STREAM-BENCH-LOADPHASE`'s `step_ms`. Out of memory for a
 collection's rows, its publish fails as above.

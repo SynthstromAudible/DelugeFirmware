@@ -516,15 +516,20 @@ void reserveRepeatInCopies(ParamCollection& collection, ParamCollection& source,
 	if (!collection.hasWorkingCopies()) {
 		return;
 	}
-	const LaneSnapshot* published = source.newest(); // the render appends from it once it is played
+	// The render appends from what it plays: the newest once its batch is taken, what it played until then
+	const LaneSnapshot* newest = source.newest();
+	const LaneSnapshot* played = source.played();
 	collection.forEachAppendedKey(source, sourceSummary, [&](int32_t key) {
 		Entry* entry = entryOf(collection, key);
-		const PublishedLane* src = published != nullptr ? published->find(key) : nullptr;
-		if (entry == nullptr || !live(*entry) || src == nullptr) {
+		const PublishedLane* fromNewest = newest != nullptr ? newest->find(key) : nullptr;
+		const PublishedLane* fromPlayed = played != nullptr ? played->find(key) : nullptr;
+		if (entry == nullptr || !live(*entry) || (fromNewest == nullptr && fromPlayed == nullptr)) {
 			return;
 		}
+		const uint32_t count =
+		    std::max(fromNewest != nullptr ? fromNewest->count : 0U, fromPlayed != nullptr ? fromPlayed->count : 0U);
 		// Room for the repeat beside the room the copy keeps for recorded writes
-		const size_t room = project::appendParamRoom(src->count) + kNodesPerRecordedWrite;
+		const size_t room = project::appendParamRoom(count) + kNodesPerRecordedWrite;
 		AudioExcludedSection section;
 		if (entry->payload.copy->nodes().capacity() < entry->payload.copy->nodes().size() + room) {
 			(void)entry->payload.copy->write_nodes().reserveExtra(static_cast<int32_t>(room));

@@ -272,13 +272,13 @@ describe lane_rows("a publish built from one read of its collection", ${
 			snapshots[1] = rows_snapshot(set, snapshots[0]); // shares the lane
 			snapshots[2] = rows_snapshot(set, snapshots[1]); // shares it again
 			const modulation::PublishedLane* lane = snapshots[0]->find(kAutomatedParam);
-			const std::tuple shared{snapshots[1]->find(kAutomatedParam) == lane, snapshots[2]->find(kAutomatedParam) == lane, lane->holders()};
+			const std::tuple shared{snapshots[1]->find(kAutomatedParam), snapshots[2]->find(kAutomatedParam), lane->holders()};
 			modulation::discardSnapshot(snapshots[order[0]]);
 			modulation::discardSnapshot(snapshots[order[1]]);
 			const modulation::PublishedLane* left = snapshots[order[2]]->find(kAutomatedParam);
-			const std::tuple after_two{left == lane, left->holders()};
+			const std::tuple after_two{left, left->holders()};
 			modulation::discardSnapshot(snapshots[order[2]]);
-			expect(std::tuple{shared, after_two}).to_equal(std::tuple{std::tuple{true, true, uint32_t{3}}, std::tuple{true, uint32_t{1}}});
+			expect(std::tuple{shared, after_two}).to_equal(std::tuple{std::tuple{lane, lane, uint32_t{3}}, std::tuple{lane, uint32_t{1}}});
 		}
 		expect(modulation::publishedBytes.load()).to_equal(bytes);
 	});
@@ -300,8 +300,8 @@ describe lane_rows("a publish built from one read of its collection", ${
 		modulation::discardSnapshot(old);
 		const std::tuple kept{next->find(kAutomatedParam)->holders(), next->find(kEditedParam)->holders()};
 		modulation::discardSnapshot(next);
-		expect(std::tuple{holders, kept, modulation::publishedBytes.load() == bytes})
-		    .to_equal(std::tuple{std::tuple{uint32_t{2}, uint32_t{1}}, std::tuple{uint32_t{1}, uint32_t{1}}, true});
+		expect(std::tuple{holders, kept, modulation::publishedBytes.load()})
+		    .to_equal(std::tuple{std::tuple{uint32_t{2}, uint32_t{1}}, std::tuple{uint32_t{1}, uint32_t{1}}, bytes});
 	});
 });
 // clang-format on

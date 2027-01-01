@@ -287,9 +287,16 @@ public:
 	/// @brief [interaction] @p lanes were handed over in a batch the render may not have taken yet: a collection that
 	///        goes withdraws its entries from them.
 	static void handedOver(LaneBatch& lanes) noexcept;
-	/// @brief [interaction] @p lanes, of a batch withdrawn untaken or never handed over, held again for the next batch:
-	///        a collection held since keeps its newer snapshot and next repeat.
-	static void giveBack(LaneBatch&& lanes) noexcept;
+	/// @brief [interaction] @p lanes, of a batch for @p song withdrawn untaken or never handed over, held again for the
+	///        next batch: a collection held since keeps its newer snapshot and next repeat. A song no longer current
+	///        holds nothing: its lanes go, as untaken().
+	static void giveBack(LaneBatch&& lanes, const Song& song) noexcept;
+	/// @brief [interaction] Drop what is held for a song other than @p song, which is about to publish its batch, as
+	///        untaken().
+	static void dropHeldNotOf(const Song& song) noexcept;
+	/// @brief [interaction] @p lanes go, untaken: each snapshot is freed, and a collection whose newest it was plays on
+	///        what the render plays, marked for the next walk to build again; a next repeat's take restages it.
+	static void untaken(LaneBatch& lanes) noexcept;
 	/// @brief [interaction] @p lanes are going: they name no waiting batch any more.
 	static void forget(const LaneBatch& lanes) noexcept;
 
@@ -299,9 +306,8 @@ private:
 	/// @brief Republish every collection marked changed, as publishDirty().
 	static void walkDirty(bool settle);
 	/// @brief Build @p collection's snapshot, if its lanes differ from its newest, and hold it for the next batch.
-	/// @param manager The manager that schedules @p collection: the take brings its next event forward.
 	/// @return False when out of memory: the newest snapshot stays.
-	static bool publish(ParamCollection& collection, ParamManagerForTimeline& manager);
+	static bool publish(ParamCollection& collection);
 	/// @brief A snapshot of @p collection's lanes, where the one the render plays is not them, for DirectInstall.
 	/// @return It, null where the render plays its lanes, or nothing when out of memory.
 	static std::optional<LaneSnapshot*> buildDirect(ParamCollection& collection);

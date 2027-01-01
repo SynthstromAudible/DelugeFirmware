@@ -241,8 +241,10 @@ public:
 	deluge::project::LaneView playedLane(int32_t paramId);
 
 	/// @brief [render] The snapshot the render plays this collection's lanes from; nullptr before its first. A batch's
-	///        take writes it (modulation::LaneBatch), and a loop end's swap. The interaction tier reads it where the
-	///        render cannot reach the collection, or cannot change it (LanePublication's reclaim of a swap's).
+	///        take writes it (modulation::LaneBatch), and a loop end's swap. The interaction tier reads it too, with
+	///        the render running (a direct build, a reclaim, a give-back that finds no room): a take or a swap only
+	///        ever replaces it with a snapshot the interaction tier keeps alive until it reclaims the one replaced, so
+	///        either value read is alive and was played.
 	[[nodiscard]] const deluge::modulation::LaneSnapshot* played() const {
 		return played_.load(std::memory_order_acquire);
 	}

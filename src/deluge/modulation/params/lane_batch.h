@@ -23,21 +23,18 @@
 import std;
 
 class ParamCollection;
-class ParamManagerForTimeline;
 
 namespace deluge::modulation {
 
 struct LaneSnapshot;
 
 /// @brief The lanes a batch carries. Built on the interaction tier (LanePublication's held part), immutable once the
-///        batch is handed over but for take()'s displaced snapshots and a withdrawal made with the render held off.
+///        batch is handed over but for take() and a withdrawal made with the render held off.
 class LaneBatch {
 public:
 	/// A collection's new snapshot, which the take makes the one it plays.
 	struct Lane {
 		ParamCollection* collection; ///< null: withdrawn, its collection gone
-		/// Its manager, brought forward to its next event by the take.
-		ParamManagerForTimeline* manager;
 		LaneSnapshot* snapshot;
 	};
 	/// A collection's next repeat, which the take makes the one a loop end swaps in.
@@ -62,16 +59,18 @@ public:
 	/// @brief [interaction] Makes room for what the take displaces, before the batch is handed over.
 	/// @throws std::bad_alloc; nothing changes then.
 	void seal();
-	/// @brief [render], or [interaction] with the render held off: makes each entry's snapshot its collection's.
+	/// @brief [render], or [interaction] with the render held off: makes each entry's snapshot its collection's, and
+	///        brings each changed collection's player forward to its next event. Const as RowBatch::took is: a batch is
+	///        published const (base::concurrency::Publication), and what its take writes is the take's own record.
 	void take() const noexcept;
-	/// @return Whether the render took it.
+	/// @return Whether the render has finished taking it: until then a withdrawal holds the render off.
 	[[nodiscard]] bool taken() const noexcept { return taken_.load(std::memory_order_acquire); }
 
 private:
 	void release() noexcept;
 	/// What the take displaced: each lane's played snapshot, then each repeat's next repeat, in entry order.
 	mutable std::vector<LaneSnapshot*> displaced_;
-	/// [render] written by the take; [interaction] read, without a hold where no withdrawal follows.
+	/// [render] written once the take has finished; [interaction] read, without a hold where no withdrawal follows.
 	mutable std::atomic<bool> taken_{false};
 };
 

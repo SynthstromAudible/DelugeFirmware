@@ -473,6 +473,38 @@ describe layered_editing("Layered editing", ${
 			    .to_equal(std::pair{std::optional<int64_t>{125}, std::vector<int64_t>{10, 30}});
 			spec::make_current(nullptr);
 		});
+
+		it("plays an undone delete from its job's batch, with no lane install in the render's reach", _ {
+			Loaded loaded = fixture();
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			if (loaded.clips.size() != 1) {
+				return;
+			}
+			Song& song = *loaded.song;
+			Clip& clip = *loaded.clips[0];
+			const project::ParamAddress lpf = lpf_of(loaded, &clip);
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			(void)loaded.synth->setActiveClip(setupModelStackWithTimelineCounter(memory, loaded.song, &clip),
+			                                  PgmChangeSend::NEVER);
+			loaded.synth->bindPlayer();
+			const auto job_end = [&] {
+				deluge::modulation::publishDirtyLanes(true);
+				song.live.rows.settle(song); // and the render's take of its batch
+			};
+			job_end();
+			const uint32_t in_reach = deluge::modulation::directInstallsInReach();
+			expect(deluge::ports::host_ports().writes->delete_automation(lpf)).to_equal(true);
+			job_end();
+			expect(undo()).to_equal(true);
+			job_end();
+			loaded.synth->player().follow(deluge::players::Position{.pos = 0, .length = kLoop});
+			expect(std::tuple{deluge::modulation::directInstallsInReach() - in_reach,
+			                  deluge::modulation::checkPublished(song),
+			                  loaded.synth->player().patched(params::LOCAL_LPF_FREQ)})
+			    .to_equal(std::tuple{uint32_t{0}, 0, int32_t{135}});
+			loaded.synth->player().unbind();
+			spec::make_current(nullptr);
+		});
 	});
 
 	context("#5425's region and editor rows", _ {

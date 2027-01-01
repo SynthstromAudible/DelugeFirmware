@@ -425,6 +425,7 @@ bool RowPublishing::publish(::Song& song) {
 	}
 	// Parts held for a song no longer current are never staged with this one's batch
 	drop_held_topology_not_of(song);
+	modulation::LanePublication::dropHeldNotOf(song);
 	drop_held_tracks_not_of(song);
 	drop_held_settings_not_of(song);
 	if (&song == currentSong) {
@@ -544,7 +545,7 @@ bool RowPublishing::publish(::Song& song) {
 		for (const RowBatch::Entry& entry : batch->entries) {
 			entry.clip->newest_rows = nullptr;
 		}
-		modulation::LanePublication::giveBack(std::move(batch->lanes)); // held for the next pass
+		modulation::LanePublication::giveBack(std::move(batch->lanes), song); // held for the next pass
 		return false;
 	}
 	changed_.clear();
@@ -615,7 +616,7 @@ void RowPublishing::gone(Clip& clip) {
 		return; // taken, its parts with it
 	}
 	// Withdrawn, out of the render's reach, freed only at a later reclaim: its lanes wait for the next pass
-	modulation::LanePublication::giveBack(std::move(const_cast<RowBatch*>(staged)->lanes));
+	modulation::LanePublication::giveBack(std::move(const_cast<RowBatch*>(staged)->lanes), *staged->song);
 	// Withdrawn: its parts go too, the render never taking them without their batch
 	if (topology) {
 		discard_staged_topology();

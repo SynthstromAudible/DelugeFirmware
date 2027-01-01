@@ -60,7 +60,10 @@ const modulation::LaneSnapshot* PublishedSource::snapshot() const {
 }
 
 uint32_t PublishedSource::generation() const {
-	return (collection_->publications() << 16) ^ collection_->workingCopyChanges();
+	// Counted with the snapshot it returns: the render's at each take or swap, the interaction tier's at each build
+	const uint32_t publications =
+	    memory::onRenderTier() ? collection_->publications() : collection_->newestPublications();
+	return (publications << 16) ^ collection_->workingCopyChanges();
 }
 
 } // namespace deluge::players
