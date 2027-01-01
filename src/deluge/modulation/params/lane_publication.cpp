@@ -65,6 +65,7 @@ using namespace deluge::site::literals;
 namespace deluge::modulation {
 
 #if ALPHA_OR_BETA_VERSION
+uint32_t renderLaneReleases = 0;
 uint32_t renderUnpublishedReads = 0;
 uint32_t renderModelReads = 0;
 uint32_t staleLanes = 0;
@@ -99,28 +100,6 @@ bool g_publishing = false;
 bool mayPublish() {
 	return !deluge::memory::onRenderTier() && deluge_tier_current() == DELUGE_TIER_INTERACTION
 	       && deluge_audio_excluded_depth() == 0 && g_operations == 0;
-}
-
-/// Whether @p kept holds @p entry's lane itself: a lane shared between snapshots is the same object under the same key.
-bool shares(const LaneSnapshot* kept, const LaneSnapshot::Entry& entry) {
-	return kept != nullptr && kept->find(entry.key) == entry.lane;
-}
-
-/// Free a snapshot never published, @p next, and the lanes it was built with (@p built) that @p old does not share.
-void discard(std::span<const LaneSnapshot::Entry> built, LaneSnapshot* next, const LaneSnapshot* old) {
-	for (const LaneSnapshot::Entry& entry : built) {
-		if (!shares(old, entry)) {
-			PublishedLane::destroy(const_cast<PublishedLane*>(entry.lane));
-		}
-	}
-	LaneSnapshot::destroy(next);
-}
-
-/// The retireMemory() calls retiring @p snapshot and its lanes @p kept does not share takes.
-size_t retirementsFor(const LaneSnapshot& snapshot, const LaneSnapshot* kept) {
-	return 1 + std::ranges::count_if(snapshot.entries(), [&](const LaneSnapshot::Entry& entry) {
-		       return !shares(kept, entry);
-	       });
 }
 
 /// Call @p visit with every collection of every param manager the render can play -- @p song's own, each clip's, each
@@ -314,27 +293,19 @@ void LanePublication::gone(ParamCollection& collection) {
 	}
 	// Freed now, not retired: the render reaches a snapshot only through its collection, within a block, and a
 	// collection being destroyed is already out of the render's reach (or the collection itself would be read freed).
-	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed.
-	// The staged and superseded snapshots share lanes with the published one, and the superseded one with the staged:
-	// each lane is freed with the last snapshot holding it, so each check still reads the snapshots it compares with
-	// (the superseded first, then the staged, then the published).
+	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed. Each
+	// snapshot lets go of its lanes, a lane going with the last snapshot holding it, whichever order they go in.
 	const auto held = collection.lanes_.release_all();
-	const LaneSnapshot* published = held.current;
-	const LaneSnapshot* staged = held.staged;
-	const LaneSnapshot* superseded = held.displaced;
-	if (superseded != nullptr) {
-		for (const LaneSnapshot::Entry& entry : superseded->entries()) {
-			if (!shares(published, entry) && !shares(staged, entry)) {
-				PublishedLane::destroy(const_cast<PublishedLane*>(entry.lane));
-			}
+	if (deluge::memory::onRenderTier()) {
+#if ALPHA_OR_BETA_VERSION
+		renderLaneReleases++; // the interaction tier alone counts lanes' holders: these are left unfreed
+#endif
+		return;
+	}
+	for (const LaneSnapshot* snapshot : {held.displaced, held.staged, held.current}) {
+		if (snapshot != nullptr) {
+			LaneSnapshot::release(const_cast<LaneSnapshot*>(snapshot));
 		}
-		LaneSnapshot::destroy(const_cast<LaneSnapshot*>(superseded));
-	}
-	if (staged != nullptr) {
-		discardSnapshot(staged, published);
-	}
-	if (published != nullptr) {
-		discardSnapshot(published, nullptr);
 	}
 }
 
@@ -453,10 +424,15 @@ bool LanePublication::matches(ParamCollection& collection, std::span<const LaneR
 
 namespace {
 
-/// @p old's lane for @p key where it holds @p lane unchanged, else a copy of @p lane (nullptr when out of memory).
+/// @p old's lane for @p key, held once more, where it holds @p lane unchanged; else a copy of @p lane (nullptr when out
+/// of memory).
 const PublishedLane* sharedOrCopied(const LaneSnapshot* old, int32_t key, const project::DocAutoParam& lane) {
 	const PublishedLane* kept = (old != nullptr) ? old->find(key) : nullptr;
-	return (kept != nullptr && kept->equals(lane)) ? kept : PublishedLane::copyOf(lane);
+	if (kept != nullptr && kept->equals(lane)) {
+		PublishedLane::hold(*kept);
+		return kept;
+	}
+	return PublishedLane::copyOf(lane);
 }
 
 } // namespace
@@ -489,7 +465,7 @@ LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* o
 		}
 		const PublishedLane* published = sharedOrCopied(old, row.key, *row.lane);
 		if (published == nullptr) {
-			discard(entries.first(filled), next, old);
+			LaneSnapshot::release_filled(next, filled);
 			return nullptr;
 		}
 		entries[filled++] = {.key = row.key, .lane = published};
@@ -532,36 +508,31 @@ LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapsh
 		entries[filled++] = {.key = key, .lane = published};
 	});
 	if (outOfMemory) {
-		discard(entries.first(filled), next, old);
+		LaneSnapshot::release_filled(next, filled);
 		return nullptr;
 	}
 	std::ranges::sort(entries, {}, &LaneSnapshot::Entry::key);
 	return next;
 }
 
-void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept) {
-	discard(snapshot->entries(), const_cast<LaneSnapshot*>(snapshot), kept);
+void discardSnapshot(const LaneSnapshot* snapshot) {
+	LaneSnapshot::release(const_cast<LaneSnapshot*>(snapshot));
 }
 
-std::size_t LaneRetire::room_for(const LaneSnapshot& old, const LaneSnapshot* successor) noexcept {
-	return retirementsFor(old, successor);
+std::size_t LaneRetire::room_for(const LaneSnapshot& /*old*/, const LaneSnapshot* /*successor*/) noexcept {
+	return 1; // the snapshot alone: its lanes go with it, each with the last snapshot holding it
 }
 
 void LaneRetire::reserve(std::size_t n) {
 	AudioEngine::reserveRetirements(n);
 }
 
-void LaneRetire::retire(LaneSnapshot* old, const LaneSnapshot* successor) noexcept {
-	for (const LaneSnapshot::Entry& entry : old->entries()) {
-		if (!shares(successor, entry)) {
-			AudioEngine::retireMemoryReserved(const_cast<PublishedLane*>(entry.lane), &PublishedLane::destroy);
-		}
-	}
-	AudioEngine::retireMemoryReserved(old, &LaneSnapshot::destroy);
+void LaneRetire::retire(LaneSnapshot* old, const LaneSnapshot* /*successor*/) noexcept {
+	AudioEngine::retireMemoryReserved(old, &LaneSnapshot::release);
 }
 
 void LaneSnapshotDelete::operator()(LaneSnapshot* snapshot) const noexcept {
-	LaneSnapshot::destroy(snapshot);
+	LaneSnapshot::release(snapshot);
 }
 
 bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeline& manager) {
@@ -587,7 +558,7 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 	try {
 		collection.lanes_.reserve_publish(next);
 	} catch (...) {
-		discardSnapshot(next, old);
+		discardSnapshot(next);
 		return false;
 	}
 
@@ -839,6 +810,16 @@ void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::Par
 extern "C" uint32_t deluge_render_model_reads(void) {
 #if ALPHA_OR_BETA_VERSION
 	return deluge::modulation::renderModelReads;
+#else
+	return 0;
+#endif
+}
+
+/// @brief [task] Collections that went on the render, their lane snapshots left unfreed, for the golden harness's exit
+///        check.
+extern "C" uint32_t deluge_render_lane_releases(void) {
+#if ALPHA_OR_BETA_VERSION
+	return deluge::modulation::renderLaneReleases;
 #else
 	return 0;
 #endif

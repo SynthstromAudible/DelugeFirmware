@@ -23,8 +23,9 @@ namespace deluge::modulation {
 
 struct LaneSnapshot;
 
-/// @brief How a collection's lane slot retires a snapshot: the snapshot and the lanes its successor does not share go
-///        on the engine's retire list, into room reserved first. Defined in lane_publication.cpp.
+/// @brief How a collection's lane slot retires a snapshot: the snapshot goes on the engine's retire list, into room
+///        reserved first, and lets go of its lanes when it is reclaimed (each going with the last snapshot holding
+///        it). Defined in lane_publication.cpp.
 struct LaneRetire {
 	/// @brief The retires @p old and its lanes @p successor does not share take.
 	[[nodiscard]] static std::size_t room_for(const LaneSnapshot& old, const LaneSnapshot* successor) noexcept;
@@ -32,7 +33,7 @@ struct LaneRetire {
 	static void retire(LaneSnapshot* old, const LaneSnapshot* successor) noexcept;
 };
 
-/// @brief Frees a snapshot (not its lanes, which snapshots share): what a slot holding one at its own end frees.
+/// @brief Frees a snapshot, letting go of its lanes: what a slot holding one at its own end frees.
 struct LaneSnapshotDelete {
 	void operator()(LaneSnapshot* snapshot) const noexcept;
 };

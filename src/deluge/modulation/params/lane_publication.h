@@ -41,6 +41,9 @@ namespace deluge::modulation {
 struct LaneSnapshot;
 
 #if ALPHA_OR_BETA_VERSION
+/// Collections that went on the render, whose snapshots were left unfreed: only the interaction tier counts a lane's
+/// holders. Must stay 0.
+extern uint32_t renderLaneReleases;
 /// Lanes, bases and baselines the render read with no published snapshot to read them from (it read the model, or
 /// nothing): must stay 0.
 extern uint32_t renderUnpublishedReads;
@@ -101,7 +104,7 @@ void gatherRows(ParamCollection& collection, std::vector<LaneRow>& rows);
 /// @brief [interaction] A snapshot of @p rows (sorted by key): every row's base, and an entry for each row whose lane
 ///        has nodes, sharing each lane @p old holds unchanged and copying the rest. Not published: publish it, or free
 ///        it with discardSnapshot().
-/// @return It, or nullptr when out of memory.
+/// @return It, or nullptr when out of memory (the lanes it would have shared stay as they were).
 LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* old, CableStructure cables,
                             project::ParamRange range);
 
@@ -111,8 +114,9 @@ LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* o
 /// @return It, or nullptr when out of memory.
 LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables = {},
                             project::ParamRange range = project::kFullRange);
-/// @brief [interaction] Free @p snapshot, which the render cannot reach, and each of its lanes @p kept does not share.
-void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept);
+/// @brief [interaction] Free @p snapshot, which the render cannot reach: each of its lanes goes with the last snapshot
+///        holding it.
+void discardSnapshot(const LaneSnapshot* snapshot);
 
 /// @brief [interaction] Compare every published collection's snapshot with its model: the same lanes, each with the
 ///        same base and nodes.

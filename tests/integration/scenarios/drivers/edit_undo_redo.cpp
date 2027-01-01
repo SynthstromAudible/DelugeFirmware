@@ -7842,7 +7842,7 @@ void stagedSnapshotTarget(Song* song) {
 	check(holdsAll, "staged-snapshot: a built snapshot holds the collection's lanes");
 	check(sharesAll, "staged-snapshot: each unchanged lane is shared with the published snapshot");
 	if (same != nullptr) {
-		modulation::discardSnapshot(same, published);
+		modulation::discardSnapshot(same);
 	}
 
 	// A lane given a node the published snapshot lacks is copied; the rest stay shared
@@ -7855,7 +7855,7 @@ void stagedSnapshotTarget(Song* song) {
 	check(copied != nullptr && copied != published->find(lane->paramId) && copied->equals(*lane->doc()),
 	      "staged-snapshot: a changed lane is copied");
 	if (changed != nullptr) {
-		modulation::discardSnapshot(changed, published);
+		modulation::discardSnapshot(changed);
 	}
 	check(collection.published() == published && modulation::checkPublished(*song) > 0,
 	      "staged-snapshot: building publishes nothing");

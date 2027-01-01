@@ -222,7 +222,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			check(snapshot->routing()->num_usable() == usable && snapshot->routing()->program() != nullptr,
 			      "pcs snapshot: the replaced routing lives while the snapshot holds it");
 			check(routing->holders() == 1u, "pcs snapshot: only the snapshot holds the replaced routing");
-			deluge::modulation::discardSnapshot(snapshot, nullptr);
+			deluge::modulation::discardSnapshot(snapshot);
 		}
 	}
 

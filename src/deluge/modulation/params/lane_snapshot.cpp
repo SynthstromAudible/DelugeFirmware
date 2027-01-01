@@ -109,9 +109,16 @@ const PublishedLane* PublishedLane::copyOf(const project::DocAutoParam& lane) {
 	return copy;
 }
 
-void PublishedLane::destroy(void* lane) {
-	countBytes(-static_cast<int64_t>(laneBytes(static_cast<PublishedLane*>(lane)->count)));
-	deluge::memory::dealloc(lane);
+void PublishedLane::hold(const PublishedLane& lane) noexcept {
+	lane.holders_++;
+}
+
+void PublishedLane::release(const PublishedLane& lane) noexcept {
+	if (--lane.holders_ != 0) {
+		return;
+	}
+	countBytes(-static_cast<int64_t>(laneBytes(lane.count)));
+	deluge::memory::dealloc(const_cast<PublishedLane*>(&lane));
 }
 
 const PublishedLane* LaneSnapshot::find(int32_t key) const {
@@ -184,13 +191,20 @@ LaneSnapshot* LaneSnapshot::make(uint32_t count, uint32_t baseCount, CableStruct
 	return snapshot;
 }
 
-void LaneSnapshot::destroy(void* snapshot) {
-	const auto* gone = static_cast<LaneSnapshot*>(snapshot);
+void LaneSnapshot::release(void* snapshot) {
+	auto* gone = static_cast<LaneSnapshot*>(snapshot);
+	release_filled(gone, gone->count);
+}
+
+void LaneSnapshot::release_filled(LaneSnapshot* gone, std::size_t filled) noexcept {
+	for (const Entry& entry : gone->entriesToFill().first(filled)) {
+		PublishedLane::release(*entry.lane);
+	}
 	if (gone->routing_ != nullptr) {
 		gone->routing_->let_go();
 	}
 	countBytes(-static_cast<int64_t>(snapshotBytes(gone->count, gone->baseCount, gone->cableCount)));
-	deluge::memory::dealloc(snapshot);
+	deluge::memory::dealloc(gone);
 }
 
 } // namespace deluge::modulation
