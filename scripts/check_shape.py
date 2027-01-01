@@ -59,7 +59,6 @@ from enumerator_case import (
 from tidy_scope import (
     Finding,
     build_compiler,
-    build_modules,
     current_database,
     in_scope,
     parse_findings,
@@ -70,7 +69,7 @@ from tidy_scope import (
     tidy_binary,
     version_problem,
 )
-from tidy_shared import shared_inputs
+from tidy_shared import build_shared_modules, shared_inputs
 
 REPO = Path(__file__).resolve().parent.parent
 HEADER = "# Shape baseline: file<TAB>check<TAB>count. A count may only fall.\n"
@@ -217,13 +216,11 @@ def default_runner(
     problem = version_problem(tidy_binary(), build_compiler())
     if problem:
         return f"check_shape: {problem}"
-    problem = build_modules(
-        [shared_inputs(repo, config, database, path).entry for path in files]
-    )
+    problem = build_shared_modules(repo, config, database, files)
     if problem:
         return f"check_shape: {problem}"
     # The pass is the one the clang-tidy and includes gates share (shared_pass()): its other checks' findings count
-    # nothing here (shape_counts()). Each file's flags are read again now the build has made the modules a borrowed
+    # nothing here (shape_counts()). Each file's flags are read now the build has made the modules a borrowed
     # entry's flags name.
 
     def run(path: str) -> tuple[list[Finding], list[str]]:
