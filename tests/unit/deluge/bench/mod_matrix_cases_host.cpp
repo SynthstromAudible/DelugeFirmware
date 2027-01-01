@@ -43,6 +43,14 @@ void ModelRetireCase::setup(std::size_t /*n*/) {
 }
 void ModelRetireCase::block(std::size_t /*n*/) {
 }
+void PlaysTakeCase::setup(std::size_t /*n*/) {
+}
+void PlaysTakeCase::block(std::size_t /*n*/) {
+}
+void MidiNotePlaysCase::setup(std::size_t /*n*/) {
+}
+void MidiNotePlaysCase::block(std::size_t /*n*/) {
+}
 void LongRowCase::setup(std::size_t /*n*/) {
 }
 void LongRowCase::block(std::size_t /*n*/) {

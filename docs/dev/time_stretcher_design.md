@@ -744,8 +744,9 @@ cases; step 7a's set is wider), except step 4, which re-records the goldens the 
 7. **The playback side.** `SampleStretchPort` and its app adapter (H1, and A0 over the legacy reader until step 7a),
   the `StretchContext` with `HopBudget` and the tail buffers, and `SampleStretcher` with its head phase (S1 to S6, X3,
   X4, P4, Q1 to Q4, E1, W1); `VoiceSample` gains its spare reader, and it, `AudioClip` and the engine switch over;
-  `SampleLowLevelReader` stops taking the stretcher; `SampleSource::stretch_to_undo_pitch`
-  (`src/instruments/classic/audio/sources/sample/sample_source.cpp`) saturates the ratio instead of wrapping it (decision 3). The legacy
+  `SampleLowLevelReader` stops taking the stretcher; the ratio that undoes a sample's pitch
+  (`deluge.dsp.fixed.timestretch:ratio`'s `ratio_undoing_pitch`, which `SampleSource` reads) saturates instead of
+  wrapping (decision 3). The legacy
   class is deleted in this step, with `src/deluge/dsp_legacy/`, its target and its `scripts/layers.toml` rows.
 
   7a. **The read head** (2.8; R1 to R11, and A0's play byte), here by decision 12 (a). The `ReadHead` in the DSP library
@@ -792,7 +793,7 @@ Each is a decision, its options kept as the rationale; the chosen one is marked.
      It divides by nothing there, but the arithmetic is wrong: B3's beam edges and B4's back edge move the wrong way,
      B7's divisor is a sign-extended 64-bit value, and the hop-back reach takes its speed-up branch on a slowed-down
      voice. The rewrite reads the ratio unsigned (the contracts file's "ratio's signedness"), so all four change here.
-   - **Past 8 octaves.** The ratio itself wraps in `SampleSource::stretch_to_undo_pitch`; at 12 it is 0, the combined
+   - **Past 8 octaves.** The ratio itself wraps in the legacy sample source's pitch undo; at 12 it is 0, the combined
      increment is 0 and a cache-length divide divides by zero.
    - **A one-frame hop.** In the same far range a planned hop can come to one frame (B5: `hop = 1` when under 1), its
      crossfade is then capped at `1 >> 1` = 0, and `2^24 / 0` divides by zero.

@@ -436,6 +436,11 @@ int32_t ClipPlayer::play_row(ModelStackWithTimelineCounter& clip_stack, PlayedRo
 	const NoteVector& notes = row.notes();
 
 	if (row.muted()) {
+		// A note the row sounds ends here: the render may have started it from the record from before the mute, in
+		// the pass the mute's own stop came before
+		if (player.sounding()) {
+			stop_row(*modelStack, row, true);
+		}
 noFurtherNotes:
 		// If this NoteRow has independent length set, make sure we come back at its end. Otherwise, the Clip
 		// handles this.

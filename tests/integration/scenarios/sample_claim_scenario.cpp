@@ -1274,7 +1274,6 @@ deluge::model::SoundTarget osc2Target(Clip& clip) {
 	return {.sound = g_synth,
 	        .mod = g_synth,
 	        .params = &clip.paramManager,
-	        .arp = &static_cast<InstrumentClip&>(clip).arpSettings,
 	        .range = g_synth->getOrCreateFirstRange(1),
 	        .rangeIndex = 0,
 	        .sourceIndex = 1,

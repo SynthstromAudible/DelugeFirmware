@@ -527,8 +527,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 			r.f.clip->setName("TAKE");
 		}
 		actionLogger.deleteAllLogs();
-		const bool allowed = actionLogger.steps_allowed(); // the rig's root is no View
-		actionLogger.set_steps_allowed(true);
 		Action* step = actionLogger.getNewAction(ActionType::CLIP_CLEAR, ActionAddition::NOT_ALLOWED);
 		expect(step).not_().to_be_null();
 		// What a clear does (`AudioClip::clearSample`)
@@ -539,7 +537,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(r.f.clip->name).to_equal(std::string{});
 		actionLogger.deleteAllLogs();
-		actionLogger.set_steps_allowed(allowed);
 		r.f.clip->sampleHolder.setAudioFile(r.sample);
 		r.reseed(Sentinel{});
 	});

@@ -93,8 +93,8 @@ void restored(::Song& song, const project::PairsOf<project::BaselineRecords>& re
 	}
 }
 
-/// Each drum in a kit re-reads its record (Drum::projectRecord: its identity, arp, and a sound's slot); a hibernated
-/// one re-reads it when it wakes.
+/// Each drum in a kit re-reads its record (Drum::projectRecord: a sound's slot; its channel, note and arp the render
+/// takes from the next track table); a hibernated one re-reads it when it wakes.
 void restored(::Song& song, const project::PairsOf<project::DrumRecords>& restored) {
 	for (const auto& pair : restored) {
 		if (Drum* drum = song.drumForId(pair.key); drum != nullptr) {

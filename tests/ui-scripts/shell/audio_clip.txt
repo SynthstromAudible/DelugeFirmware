@@ -86,13 +86,14 @@
                                   # (`PlaybackHandler::setLedStates`). RECORD is still lit, and the
                                   # playhead appears at column 0: the booted app's clock runs, so
                                   # `AudioClipView::graphicsRoutine`'s `getTickSquare()` arm draws it
-                                  # (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`), as it does through the clear below
+                                  # (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`) until the clear below
 2100  button XEnc down
 2150  button Back down
 2170  button Back up
 2250  snapshot after_clear       # `AudioClipView::buttonAction` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`): BACK while the horizontal
                                  # encoder is held clears the clip -- the sample is detached, so the pads go dark -- and
-                                 # files the CLEARED popup
+                                 # files the CLEARED popup. The clear is a step (AudioClip::clearSample), and a clip emptied
+                                 # in a step while playing and recording goes inactive, so the playhead goes too
 # Snapshotted BEFORE the X-encoder is released, deliberately: the release arm takes the popup down again
 # (`TimelineView::buttonAction`'s `display->cancelPopup()` in `origin/main:src/deluge/gui/views/timeline_view.cpp`, ported as a `CancelPopup` notice), so
 # a frame taken after it records the clear with no popup and says nothing about the popup at all.

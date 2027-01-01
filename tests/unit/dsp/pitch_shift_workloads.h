@@ -376,7 +376,7 @@ template <typename System>
 	return system.removable(slot) ? 1 : 0;
 }
 
-/// @brief One voice's block on @p slot, as `InputSource::render_input` runs it: the shifter created when the phase
+/// @brief One voice's block on @p slot, as `InputSource::render` runs it: the shifter created when the phase
 /// leaves unity, removed at unity once it may be without a click, and rendered into a zeroed block when it exists.
 template <typename System>
 void voice_block(System& system, std::size_t slot, const BlockInput& input, const Workload& w,

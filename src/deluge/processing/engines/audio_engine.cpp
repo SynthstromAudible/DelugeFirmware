@@ -78,6 +78,7 @@
 #include "processing/engines/engine_watch.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/render_stats.h"
+#include "processing/engines/sample_clock.h"
 #include "processing/engines/voice_budget.h"
 #include "processing/metronome/metronome.h"
 #include "processing/players/param_reads.h"
@@ -556,7 +557,7 @@ PLACE_ENGINE_STATIC deluge::dsp::fixed::timestretch::TailBuffers g_tailBuffers;
 /// spare.
 deluge::dsp::fixed::sample_read::Staging g_readStaging;
 } // namespace
-uint32_t audioSampleTimer = 0;
+SampleClock audioSampleTimer;
 
 // See audio_engine.h: the app-owned mirror of the received input, and the read
 // cursor into it. CPU-only memory (no DMA), so it may live in cached SDRAM.

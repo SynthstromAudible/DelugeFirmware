@@ -32,6 +32,11 @@ class HarnessExit(unittest.TestCase):
             driver.harness_exit("DRV-EXIT code=0\nRENDER-MODEL-READ n=1\n", 0), 3
         )
 
+    def test_an_unseeded_plays_read_fails_a_passing_run(self):
+        self.assertEqual(
+            driver.harness_exit("DRV-EXIT 0\nRENDER-PLAYS-UNSEEDED n=1\n", 0), 3
+        )
+
     def test_a_row_player_reached_unheld_fails_a_passing_run(self):
         out = "DRV-EXIT code=0\nROW-PLAY-UNHELD writes=1 reads=0\n"
         self.assertEqual(driver.harness_exit(out, 0), 3)

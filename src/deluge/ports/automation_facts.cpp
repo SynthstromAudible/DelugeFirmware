@@ -850,7 +850,7 @@ public:
 			channel = static_cast<NonAudioInstrument*>(output)->getChannel();
 		}
 		else if (output->type == OutputType::AUDIO) {
-			channel = static_cast<int32_t>(static_cast<AudioOutput*>(output)->mode);
+			channel = static_cast<int32_t>(static_cast<AudioOutput*>(output)->playedMode());
 		}
 		return {.type_text = getOutputTypeName(output->type, channel), .name = output_display_name(*output)};
 	}

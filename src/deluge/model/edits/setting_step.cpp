@@ -27,7 +27,6 @@ StepOpening setting_step(uint64_t run) {
 	return StepOpening{.type = ActionType::SETTING_EDIT,
 	                   .addition = ActionAddition::ALLOWED,
 	                   .join_same_scope_only = true,
-	                   .from_menu = true,
 	                   .run = RunKey{.key = MergeKey::SETTING_RUN, .scope = run}};
 }
 

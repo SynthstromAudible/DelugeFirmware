@@ -10,14 +10,17 @@ Rules, with roots from tools/placement_roots.toml:
   fetch from until then.
 - hot: no function the audio tier, the streaming tier or an interrupt reaches lies in SDRAM, where every fetch
   competes with sample streaming for the one 16-bit bus. Besides direct calls, this walk follows the entries of every
-  SRAM vtable whose address a reached function loads: code that builds an object can run its virtuals.
+  SRAM vtable whose address a reached function loads: code that builds an object can run its virtuals. And it starts
+  from every vtable entry for a method `[hot] dispatch` names: a virtual the render calls on an object handed to it
+  (the playback modes' tick), whichever class overrides it and wherever its vtable is.
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed, or the function
   that entry names is (`[vtables] entries`: a virtual no audio-tier code calls, in a class the render does call). The
   walks follow direct branches and lld's long-branch thunks, and the hot walk the vtables hot code loads, so a virtual
-  call on an object built elsewhere and handed to a hot root (the playback modes, clips, outputs) is invisible to them;
-  this is where such a call shows, for a class whose vtable is in SRAM. It checks the entry, not what the entry calls:
-  SDRAM code behind an SRAM entry the render calls through is kept off the render by run-time tier guards alone. A placement entry with match = "defined" moves its
-  namespace's vtables to SDRAM too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
+  call on an object built elsewhere and handed to a hot root (clips, outputs; the playback modes but for
+  `[hot] dispatch`) is invisible to them; this is where such a call shows, for a class whose vtable is in SRAM. It
+  checks the entry, not what the entry calls: SDRAM code behind an SRAM entry the render calls through is kept off the
+  render by run-time tier guards alone. A placement entry with match = "defined" moves its namespace's vtables to SDRAM
+  too, beyond this rule's sight (scripts/layers.toml says which classes may be there).
 - isa: no function of a namespace only the ARM libraries define (`[isa] arm`) is linked as Thumb. A Thumb library that
   instantiates one of their inline members (an in-class body, a template) emits a weak copy of its own, and the link
   keeps whichever copy it meets first: a Thumb copy then runs on the render tier, through every vtable and call that
@@ -167,8 +170,9 @@ def path(parents: dict[str, str | None], node: str) -> list[str]:
     return chain[::-1]
 
 
-def sdram_reached(fns, graph, roots, lo, hi, rule="hot") -> list[Violation]:
-    parents = reach(graph, roots)
+def sdram_reached(fns, parents, lo, hi, rule="hot") -> list[Violation]:
+    """Every function of the walk @p parents (from reach()) that lies in `[lo, hi)`, apart from lld's thunks, with the
+    chain it was reached by."""
     return [
         Violation(rule, name, path(parents, name))
         for name in sorted(parents)
@@ -368,6 +372,30 @@ def apply_known(
     return remaining, covered, [k for k, u in zip(known, used) if not u]
 
 
+def dispatch_patterns(config: dict, bench_image: bool) -> list[str]:
+    """`[hot] dispatch`: the virtual methods the render calls on objects built elsewhere, unless @p bench_image, which
+    links none of the app's classes."""
+    return [] if bench_image else list(config["hot"].get("dispatch", []))
+
+
+def dispatch_roots(
+    vtables: list[tuple[int, int, set[str]]], patterns: list[str], names: dict[str, str]
+) -> list[str]:
+    """Every entry of @p vtables whose name (@p names: demangled, by function) one of @p patterns matches: each
+    class's override of a virtual the render calls through a pointer it was handed, which no direct branch or loaded
+    vtable leads the walk to. Matched by name, not by class: a method of the same name in an unrelated class only adds
+    a root. A pattern matching no entry is a ConfigError."""
+    entries = set().union(*(r[2] for r in vtables)) if vtables else set()
+    roots = set()
+    for pattern in patterns:
+        rx = re.compile(pattern)
+        hit = {e for e in entries if rx.search(names.get(e, e))}
+        if not hit:
+            raise ConfigError(f"[hot] dispatch {pattern!r} names no vtable entry")
+        roots |= hit
+    return sorted(roots, key=lambda e: names.get(e, e))
+
+
 def hot_patterns(config: dict, bench_image: bool) -> list[str]:
     """The hot rule's root patterns: `[hot] roots`, and `[hot] app_roots` (the app's audio and streaming tiers) unless
     @p bench_image, which starts neither tier."""
@@ -428,14 +456,17 @@ def _symbols(nm_text: str) -> dict[str, tuple[int, int]]:
     return out
 
 
-def _vtable_words(
-    objcopy: str, readelf: str, elf: str, syms, demangled
-) -> dict[str, list[int]]:
-    """The words of every vtable linked in SRAM, by class name."""
+def _data_blobs(objcopy: str, readelf: str, elf: str) -> list[tuple[int, bytes]]:
+    """The bytes of the image's `.rodata` and `.data`, and of `.sdram_init` (SDRAM's code and the vtables placed with
+    it), each with its address."""
     sections = []
     for line in _run([readelf, "-SW", elf]).splitlines():
         f = line.replace("[ ", "[").split()
-        if len(f) > 5 and f[0].startswith("[") and f[1] in (".rodata", ".data"):
+        if (
+            len(f) > 5
+            and f[0].startswith("[")
+            and f[1] in (".rodata", ".data", ".sdram_init")
+        ):
             sections.append((f[1], int(f[3], 16)))
     blobs = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -443,34 +474,73 @@ def _vtable_words(
             out = Path(tmp) / name.strip(".")
             _run([objcopy, "-O", "binary", f"--only-section={name}", elf, str(out)])
             blobs.append((addr, out.read_bytes()))
+    return blobs
+
+
+SRAM_START = 0x20000000
+
+
+def vtable_words(
+    blobs: list[tuple[int, bytes]],
+    syms: dict[str, tuple[int, int]],
+    lo: int = SRAM_START,
+) -> dict[str, list[int]]:
+    """The words of every vtable linked at or above @p lo (by default, those in SRAM), by its `_ZTV` symbol: two
+    classes of one demangled name (an anonymous namespace's in two translation units) keep their own. A vtable of size
+    0 has none."""
     words = {}
     for sym, (addr, size) in syms.items():
-        if not sym.startswith("_ZTV") or addr < 0x20000000:
+        if not sym.startswith("_ZTV") or addr < lo or not size:
             continue
         for base, data in blobs:
             if base <= addr < base + len(data):
                 raw = data[addr - base : addr - base + size]
-                words[demangled.get(sym, sym).removeprefix("vtable for ")] = [
+                words[sym] = [
                     int.from_bytes(raw[i : i + 4], "little")
                     for i in range(0, len(raw) - 3, 4)
                 ]
     return words
 
 
-def _vtable_ranges(
-    syms, words: dict[str, list[int]], fns: dict[str, Function], demangled
+def vtable_ranges(
+    syms: dict[str, tuple[int, int]],
+    words: dict[str, list[int]],
+    fns: dict[str, Function],
 ) -> list[tuple[int, int, set[str]]]:
-    """Each SRAM vtable's address range, with the functions its words name (the Thumb bit cleared)."""
+    """Each vtable's address range, with the functions its words name (the Thumb bit cleared); none for a vtable
+    naming no function."""
     at = {f.address: name for name, f in fns.items()}
     ranges = []
-    for sym, (addr, size) in syms.items():
-        cls = demangled.get(sym, sym).removeprefix("vtable for ")
-        if not sym.startswith("_ZTV") or cls not in words or not size:
-            continue
-        entries = {at[w & ~1] for w in words[cls] if w & ~1 in at}
-        if entries:
+    for sym, vtable in words.items():
+        addr, size = syms[sym]
+        entries = {at[w & ~1] for w in vtable if w & ~1 in at}
+        if entries and size:
             ranges.append((addr, addr + size, entries))
     return ranges
+
+
+def vtable_findings(
+    words: dict[str, list[int]],
+    demangled: dict[str, str],
+    lo: int,
+    hi: int,
+    allow: list[re.Pattern],
+    entries: list[re.Pattern],
+    names_by_address: dict[int, str],
+) -> list[Violation]:
+    """The vtable rule: each SRAM vtable with an entry in SDRAM code `[lo, hi)` that neither its class (by demangled
+    name) nor that entry's function is allowed, reported by its class."""
+    findings = []
+    hits = vtable_hits(words, lo, hi)
+    for sym in sorted(hits, key=lambda s: (demangled.get(s, s), s)):
+        cls = demangled.get(sym, sym).removeprefix("vtable for ")
+        if any(a.search(cls) for a in allow):
+            continue
+        if left := unexcused_hits(hits[sym], names_by_address, entries):
+            findings.append(
+                Violation("vtable", cls, [f"{len(left)} entries in SDRAM code"])
+            )
+    return findings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -513,6 +583,14 @@ def main(argv: list[str] | None = None) -> int:
         pre = match_roots(pre_cfg["roots"], fn_names)
         code_only = match_roots(pre_cfg["code_only"], fn_names)
         hot = match_roots(hot_patterns(config, args.bench_image), fn_names)
+        blobs = _data_blobs(args.objcopy, args.readelf, args.elf)
+        words = vtable_words(blobs, syms)
+        # The virtuals the render calls through a pointer it was handed: every class's override, wherever its vtable is
+        hot += dispatch_roots(
+            vtable_ranges(syms, vtable_words(blobs, syms, lo=0), fns),
+            dispatch_patterns(config, args.bench_image),
+            fn_names,
+        )
         # A prefix function becomes a pseudo-root whose callees and constants are those before its `until` call.
         prefix_fns: list[str] = []
         for entry in pre_cfg["prefix"]:
@@ -535,7 +613,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_placement: {e}", file=sys.stderr)
         return 2
 
-    findings = sdram_reached(fns, graph, pre + code_only, *SDRAM, rule="pre_sdram")
+    pre_parents = reach(graph, pre + code_only)
+    findings = sdram_reached(fns, pre_parents, *SDRAM, rule="pre_sdram")
     # A prefix function's own body runs before SDRAM is restarted too.
     findings += [
         Violation("pre_sdram", n, [n])
@@ -543,26 +622,21 @@ def main(argv: list[str] | None = None) -> int:
         if SDRAM[0] <= fns[n].address < SDRAM[1]
     ]
     # Only the hot walk follows virtual calls: nothing before SDRAM restarts builds an object with a vtable.
-    words = _vtable_words(args.objcopy, args.readelf, args.elf, syms, demangled)
-    vtables = _vtable_ranges(syms, words, fns, demangled)
+    vtables = vtable_ranges(syms, words, fns)
     hot_graph = {n: set(c) for n, c in graph.items()}
     for name, extra in vtable_edges(fns, vtables).items():
         hot_graph[name] |= extra
     hot_parents = reach(hot_graph, hot)
     followed = vtables_loaded([fns[n] for n in hot_parents if n in fns], vtables)
-    findings += sdram_reached(fns, hot_graph, hot, *SDRAM, rule="hot")
+    findings += sdram_reached(fns, hot_parents, *SDRAM, rule="hot")
 
     lo, hi = syms["__sdram_text_start"][0], syms["__sdram_text_end"][0]
     allow = [re.compile(a) for a in config.get("vtables", {}).get("allow", [])]
     entries = [re.compile(e) for e in config.get("vtables", {}).get("entries", [])]
     names_by_address = {fn.address: fn_names[n] for n, fn in fns.items()}
-    for cls, hits in sorted(vtable_hits(words, lo, hi).items()):
-        if any(a.search(cls) for a in allow):
-            continue
-        if left := unexcused_hits(hits, names_by_address, entries):
-            findings.append(
-                Violation("vtable", cls, [f"{len(left)} entries in SDRAM code"])
-            )
+    findings += vtable_findings(
+        words, demangled, lo, hi, allow, entries, names_by_address
+    )
 
     findings += oversized_frames(fns, frame_limit)
 
@@ -602,7 +676,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{size:9d}  {group}")
     print(
         f"check_placement: {len(findings)} finding(s), {len(covered)} known, {len(stale)} stale known; "
-        f"{len(reach(graph, pre))} pre-SDRAM and {len(hot_set)} hot functions walked, {followed} vtables followed"
+        f"{len(pre_parents)} pre-SDRAM and {len(hot_set)} hot functions walked, {followed} vtables followed"
     )
     return verdict(len(findings), len(stale), args.bench_image)
 
