@@ -56,11 +56,12 @@ extern uint16_t g_usb_usbmode;
 extern uint16_t g_usb_peri_connected;
 extern uint16_t g_usb_cstd_suspend_mode;
 
-void setUSBPeripheralConfiguration(uint8_t which);
+void setUSBPeripheralConfiguration(uint8_t which, bool highSpeed);
 
 void usb_cstd_usb_task(void);
 void usb_cstd_chg_curpipe(usb_utr_t* ptr, uint16_t pipe, uint16_t fifosel, uint16_t isel);
 uint16_t usb_cstd_get_pid(usb_utr_t* ptr, uint16_t pipe);
+uint16_t usb_cstd_port_speed(usb_utr_t* ptr, uint16_t port);
 void usb_cstd_set_buf(usb_utr_t* ptr, uint16_t pipe);
 void usb_cstd_set_nak(usb_utr_t* ptr, uint16_t pipe);
 void usb_cstd_do_aclrm(usb_utr_t* ptr, uint16_t pipe);
@@ -73,7 +74,6 @@ uint8_t* usb_pstd_read_fifo(uint16_t count, uint16_t pipemode, uint8_t* read_p);
 void usb_pstd_detach_process(void);
 void usb_pstd_self_clock(void);
 void hw_usb_pset_dprpu(void);
-void usb_cpu_delay_1us(uint16_t time);
 uint16_t hw_usb_read_fifoctr(usb_utr_t* ptr, uint16_t pipemode);
 uint16_t hw_usb_read_pipectr(usb_utr_t* ptr, uint16_t pipeno);
 uint16_t hw_usb_read_frmnum(usb_utr_t* ptr);
@@ -97,11 +97,15 @@ constexpr uint32_t kUnpluggedTicks = DELUGE_CLOCKS_PER * 3;
 constexpr uint32_t kDetachedTicks = DELUGE_CLOCKS_PER / 4;
 // How long the user has to confirm that they want to end it without ejecting
 constexpr uint32_t kConfirmTicks = DELUGE_CLOCKS_PER * 5;
+// How long a host that's agreed to high speed has to set us up before we take it that the connection's not good enough
+// for that. It takes a fraction of a second
+constexpr uint32_t kHighSpeedTicks = DELUGE_CLOCKS_PER * 5;
+// How long the FIFO's status takes to be right after changing pipe, or after a packet's been read or written
+constexpr uint32_t kFifoSettleTicks = DELUGE_CLOCKS_PER / 1000000;
 constexpr uint32_t kFrontPanelTicks = DELUGE_CLOCKS_PER / 1000;
 
-// The most any host asks for at once is usually 64kB or more, but the card's so much faster than USB that this hardly
-// matters
-constexpr uint32_t kBufferSectors = 64;
+// The most any host asks for at once is usually 64kB or more
+constexpr uint32_t kBufferSectors = 128;
 PLACE_SDRAM_BSS alignas(CACHE_LINE_SIZE) uint8_t sectorBuffer[kBufferSectors * kSectorSize];
 
 enum class End : uint8_t { NOT_YET, EJECTED, UNPLUGGED, BUTTON, CARD_REMOVED };
@@ -257,6 +261,10 @@ public:
 	/// Whether the host's set us up, and isn't asleep - when the USB module's clock is stopped
 	[[nodiscard]] static bool ready() { return g_usb_peri_connected && g_usb_cstd_suspend_mode == 0; }
 
+	[[nodiscard]] static bool highSpeed() { return usb_cstd_port_speed(USB_NULL, USB_NULL) == USB_HSCONNECT; }
+
+	[[nodiscard]] size_t packetSize() const override { return highSpeed() ? 512 : 64; }
+
 	std::optional<size_t> receive(uint8_t* packet) override {
 		while (service()) {
 			if (!ready()) {
@@ -267,7 +275,7 @@ public:
 			if (!(fifo & USB_FRDY)) {
 				continue;
 			}
-			size_t const length = std::min<size_t>(fifo & USB_DTLN, kPacketSize);
+			size_t const length = std::min<size_t>(fifo & USB_DTLN, kMaxPacketSize);
 			if (length == 0) {
 				hw_usb_set_bclr(USB_NULL, USB_CUSE);
 			}
@@ -280,6 +288,7 @@ public:
 	}
 
 	bool send(uint8_t const* data, size_t length) override {
+		size_t const fullPacket = packetSize(); // If this changes the connection has too, and we'll stop
 		while (length != 0) {
 			if (!service()) {
 				return false;
@@ -289,9 +298,9 @@ public:
 			}
 			// Both of the pipe's buffers can be filled at once, so the next packet's ready as soon as the host is
 			while (length != 0 && (selectFifo(kPipeIn) & USB_FRDY)) {
-				size_t const now = std::min(length, kPacketSize);
+				size_t const now = std::min(length, fullPacket);
 				usb_pstd_write_fifo(now, USB_CUSE, const_cast<uint8_t*>(data));
-				if (now < kPacketSize) {
+				if (now < fullPacket) {
 					hw_usb_set_bval(USB_NULL, USB_CUSE); // A full packet goes by itself
 				}
 				data += now;
@@ -345,11 +354,11 @@ public:
 	}
 
 private:
-	// Returns the FIFO's status, for that pipe. It takes a few hundred nanoseconds to be right after changing pipe, or
-	// after a packet's been read or written - nothing next to the 50us a packet takes to send
+	// Returns the FIFO's status, for that pipe
 	static uint16_t selectFifo(uint16_t pipe) {
 		usb_cstd_chg_curpipe(USB_NULL, pipe, USB_CUSE, USB_FALSE);
-		usb_cpu_delay_1us(1);
+		uint32_t const start = getSystemTicks();
+		while (!ticksPassed(start, kFifoSettleTicks)) {}
 		return hw_usb_read_fifoctr(USB_NULL, USB_CUSE);
 	}
 
@@ -392,11 +401,14 @@ private:
 };
 
 // Disconnects from the host, then connects again as something else
-void reconnectAs(bool drive, FrontPanel& panel) {
+void reconnectAs(bool drive, bool highSpeed, FrontPanel& panel) {
 	usb_pstd_self_clock();     // With no host its clock's stopped, and then selecting a pipe would never finish
 	usb_pstd_detach_process(); // With the pipes still set up as they were
-	uint8_t const usual = usbAudioSetPaused(drive);
-	setUSBPeripheralConfiguration(drive ? USB_PAUDIO_CONFIG_DRIVE : usual);
+	uint8_t usual = 0;         // What we are when we aren't a drive
+	if (drive != sharing) {
+		usual = usbAudioSetPaused(drive);
+	}
+	setUSBPeripheralConfiguration(drive ? USB_PAUDIO_CONFIG_DRIVE : usual, highSpeed);
 	sharing = drive;
 
 	uint32_t const start = getSystemTicks();
@@ -454,25 +466,34 @@ void deluge::usb_drive::run() {
 	showSharing();
 
 	FrontPanel panel;
-	reconnectAs(true, panel);
+	reconnectAs(true, true, panel);
 
 	Card card;
 	BulkPipes pipes(panel);
 	Drive drive(card, pipes, sectorBuffer, kBufferSectors);
+	bool tryingHighSpeed = true;
+	uint32_t lastNotWaiting = getSystemTicks();
 	while (pipes.end() == End::NOT_YET && !drive.ejected()) {
 		pipes.begin();
 		if (BulkPipes::ready()) {
+			tryingHighSpeed = false;
 			drive.doCommand();
+			continue;
 		}
-		else {
-			pipes.service();
+		pipes.service();
+		if (!tryingHighSpeed || !BulkPipes::highSpeed()) {
+			lastNotWaiting = getSystemTicks();
+		}
+		else if (ticksPassed(lastNotWaiting, kHighSpeedTicks)) {
+			tryingHighSpeed = false;
+			reconnectAs(true, false, panel);
 		}
 	}
 	if (drive.ejected()) {
 		pipes.waitUntilSent(); // Let the host know it worked
 	}
 
-	reconnectAs(false, panel);
+	reconnectAs(false, false, panel);
 
 	usbLock = 0;
 	sdRoutineLock = false;

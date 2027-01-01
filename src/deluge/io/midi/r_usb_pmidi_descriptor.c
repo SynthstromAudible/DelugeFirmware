@@ -47,7 +47,7 @@ Macro definitions
 // With USB audio turned off we describe ourselves exactly as before USB audio existed
 #define USB_RELEASE_MIDI_ONLY (0x0200u)
 // MIDI and the SD card as a drive
-#define USB_RELEASE_DRIVE (0x0400u)
+#define USB_RELEASE_DRIVE (0x0401u)
 #define USB_CONFIGNUM (1u) /* Configuration number */
 #define USB_DCPMAXP (64u)  /* DCP max packet size */
 
@@ -546,6 +546,34 @@ static const uint8_t g_drive_function[] = {
     USB_DT_ENDPOINT, (uint8_t)(USB_EP_OUT | USB_PMSC_EP_OUT), 0x02 /* bulk */, 0x40, 0x00 /* wMaxPacketSize */, 0};
 #define DRIVE_CONFIG_LENGTH (MIDI_ONLY_CONFIG_LENGTH + sizeof(g_drive_function))
 static uint8_t g_drive_configuration[DRIVE_CONFIG_LENGTH + (DRIVE_CONFIG_LENGTH % 2)];
+
+/* The same for high speed, which we only do as a drive */
+static uint8_t g_drive_configuration_high_speed[DRIVE_CONFIG_LENGTH + (DRIVE_CONFIG_LENGTH % 2)];
+
+/* What we'd be at the other speed */
+uint8_t g_usb_drive_qualifier[USB_QD_BLENGTH] = {USB_QD_BLENGTH,
+                                                 USB_DT_DEVICE_QUALIFIER,
+                                                 LO(USB_BCDNUM),
+                                                 HI(USB_BCDNUM),
+                                                 0 /* bDeviceClass */,
+                                                 0 /* bDeviceSubClass */,
+                                                 0 /* bDeviceProtocol */,
+                                                 USB_DCPMAXP,
+                                                 USB_CONFIGNUM /* bNumConfigurations */,
+                                                 0};
+
+/* From the full speed one, so call usbPeripheralConfigurationDescriptor(USB_PAUDIO_CONFIG_DRIVE) first. At high speed
+ * every bulk endpoint's packets have to be 512 bytes */
+uint8_t* usbDriveHighSpeedConfigurationDescriptor(void) {
+	memcpy(g_drive_configuration_high_speed, g_drive_configuration, DRIVE_CONFIG_LENGTH);
+	for (uint32_t i = 0; i < DRIVE_CONFIG_LENGTH; i += g_drive_configuration_high_speed[i]) {
+		if (g_drive_configuration_high_speed[i + 1] == USB_DT_ENDPOINT) {
+			g_drive_configuration_high_speed[i + 4] = LO(512); /* wMaxPacketSize */
+			g_drive_configuration_high_speed[i + 5] = HI(512);
+		}
+	}
+	return g_drive_configuration_high_speed;
+}
 
 uint8_t* usbPeripheralConfigurationDescriptor(uint8_t which) {
 	if (which == USB_PAUDIO_CONFIG_DRIVE) {

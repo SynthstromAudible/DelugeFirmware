@@ -31,7 +31,7 @@
 namespace deluge::usb_drive {
 
 constexpr uint32_t kSectorSize = 512;
-constexpr size_t kPacketSize = 64; // Full speed bulk
+constexpr size_t kMaxPacketSize = 512; // High speed bulk. At full speed it's 64
 
 /// The card
 class Medium {
@@ -47,8 +47,10 @@ public:
 class Port {
 public:
 	virtual ~Port() = default;
-	/// Receives one packet of up to kPacketSize, returning its length. The buffer must be 4-byte aligned, and have room
-	/// for kPacketSize whatever arrives
+	/// A full packet's, at the speed we're connected at
+	[[nodiscard]] virtual size_t packetSize() const = 0;
+	/// Receives one packet, returning its length. The buffer must be 4-byte aligned, and have room for kMaxPacketSize
+	/// whatever arrives
 	virtual std::optional<size_t> receive(uint8_t* packet) = 0;
 	/// Sends data as packets, the last of them short unless it's a whole number of them. 4-byte aligned
 	virtual bool send(uint8_t const* data, size_t length) = 0;
@@ -164,7 +166,7 @@ private:
 				return false;
 			}
 			length -= std::min<uint32_t>(length, *received);
-			if (*received < kPacketSize) {
+			if (*received < port_.packetSize()) {
 				break; // A short packet ends it
 			}
 		}
@@ -325,7 +327,7 @@ private:
 	Sense sense_ = kNoSense;
 	bool ejectRequested_ = false;
 	bool ejected_ = false;
-	alignas(4) std::array<uint8_t, kPacketSize> packet_{};
+	alignas(4) std::array<uint8_t, kMaxPacketSize> packet_{};
 };
 
 } // namespace deluge::usb_drive

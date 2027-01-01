@@ -29,6 +29,8 @@ struct FakePort final : Port {
 	std::vector<Bytes> toHost;
 	int32_t stalls = 0;
 	bool needsReset = false;
+	size_t fullPacket = 64;
+	size_t packetSize() const override { return fullPacket; }
 	std::optional<size_t> receive(uint8_t* packet) override {
 		if (fromHost.empty()) {
 			return std::nullopt;
@@ -184,6 +186,18 @@ describe usb_drive_protocol("usb_drive_protocol", ${
 		expect(h.residue()).to_equal(512u);
 		expect(h.port.stalls).to_equal(0);
 		expect(h.sense() == std::pair<int32_t, int32_t>{7, 0x27}).to_be_true();
+	});
+
+	it("takes the data of a write at high speed, up to a short packet", _ {
+		Host h;
+		h.port.fullPacket = 512;
+		h.port.fromHost.emplace_back(512);
+		h.port.fromHost.emplace_back(100);
+		h.port.fromHost.emplace_back(31);
+		h.command({0x2A, 0, 0, 0, 0, 0, 0, 0, 4, 0}, 2048, false);
+		expect(h.port.fromHost.size()).to_equal(size_t{1});
+		expect(h.status()).to_equal(1);
+		expect(h.residue()).to_equal(2048u);
 	});
 
 	it("needs a reset after something that isn't a command", _ {
