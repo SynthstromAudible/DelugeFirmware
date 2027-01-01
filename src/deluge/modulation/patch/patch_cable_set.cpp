@@ -72,10 +72,11 @@ void unflagCable(uint32_t* flags, int32_t c) {
 	flags[idx] &= ~((uint32_t)1 << (c & 31));
 }
 
-static_assert(params::kNumParams <= 64, "patchedParams_ has a bit for each");
+static_assert(params::kNumParams <= kMaxNumUnsignedIntegerstoRepAllParams * 32, "patchedParams_ has a bit for each");
 
 inline void PatchCableSet::freeDestinationMemory(bool destructing) {
-	patchedParams_ = 0;
+	for (uint32_t& word : patchedParams_)
+		word = 0;
 	for (int32_t g = 0; g < 2; g++) {
 		if (destinations[g]) {
 			delugeDealloc(destinations[g]);
@@ -428,7 +429,8 @@ goAgainWithoutIncrement:
 	numDestinations[GLOBALITY_GLOBAL] = 0;
 	sourcesPatchedToAnything[GLOBALITY_LOCAL] = 0;
 	sourcesPatchedToAnything[GLOBALITY_GLOBAL] = 0;
-	patchedParams_ = 0;
+	for (uint32_t& word : patchedParams_)
+		word = 0;
 
 	// Group cables by destination and create Destination objects
 	for (int32_t c = 0; c < numUsablePatchCables;) {
@@ -465,7 +467,11 @@ goAgainWithoutIncrement:
 		destinations[globality][numDestinations[globality]].sources = sources;
 		sourcesPatchedToAnything[globality] |= sources; // Collect this info
 		if (destinationParamDescriptor.isJustAParam()) {
-			patchedParams_ |= uint64_t{1} << p;
+			// The capacity guard keeps a descriptor carrying an out-of-range id (a placeholder or unpatched one)
+			// from writing past the bitset; real params are always within kNumParams <= capacity.
+			if (p < kMaxNumUnsignedIntegerstoRepAllParams * 32) {
+				patchedParams_[p >> 5] |= uint32_t{1} << (p & 31);
+			}
 		}
 		numDestinations[globality]++;
 	}
@@ -1329,10 +1335,28 @@ done:
 	destinations[GLOBALITY_LOCAL] = newDestinations[GLOBALITY_LOCAL];
 	destinations[GLOBALITY_GLOBAL] = newDestinations[GLOBALITY_GLOBAL];
 	if (destinations[GLOBALITY_LOCAL] == nullptr) {
-		patchedParams_ &= ~uint64_t{0} << params::FIRST_GLOBAL;
+		// No local destinations: drop the local bits, everything below FIRST_GLOBAL
+		for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) {
+			const int32_t below = params::FIRST_GLOBAL - i * 32; // This word's bits under FIRST_GLOBAL
+			if (below >= 32) {
+				patchedParams_[i] = 0;
+			}
+			else if (below > 0) {
+				patchedParams_[i] &= ~((uint32_t{1} << below) - 1);
+			}
+		}
 	}
 	if (destinations[GLOBALITY_GLOBAL] == nullptr) {
-		patchedParams_ &= (uint64_t{1} << params::FIRST_GLOBAL) - 1;
+		// No global destinations: drop the global bits, FIRST_GLOBAL and up
+		for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) {
+			const int32_t below = params::FIRST_GLOBAL - i * 32;
+			if (below <= 0) {
+				patchedParams_[i] = 0;
+			}
+			else if (below < 32) {
+				patchedParams_[i] &= (uint32_t{1} << below) - 1;
+			}
+		}
 	}
 
 	// After the destination tables, which the clone can't patch without.
