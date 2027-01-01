@@ -62,8 +62,8 @@ bool note_record_read([[maybe_unused]] std::atomic<uint32_t>& reads, [[maybe_unu
 
 namespace detail {
 void clip_fields_record_read() noexcept {
-	// The host's gate alone: the device makes no call (note_clip_fields_record_read())
-	static_cast<void>(note_record_read(clip_field_reads_, clip_field_read_faults_, clip_field_read_hook_, [] {}));
+	static_cast<void>(note_record_read(clip_field_reads_, clip_field_read_faults_, clip_field_read_hook_,
+	                                   [] { contract::fail("E495"_f); }));
 }
 
 void count_clip_list_read() noexcept {

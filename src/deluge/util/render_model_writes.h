@@ -7,6 +7,8 @@
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise note_model_write() counts nothing.
 
+#include "definitions.h"
+
 import std.compat;
 
 namespace deluge {
@@ -169,10 +171,10 @@ void count_output_list_read() noexcept;
 
 /// @brief [render] [interaction] Notes a read of a clip's fields or an audio clip's record (Clip::fields(),
 ///        AudioClip::doc()). On the render tier it is counted, and outside a RenderReadProbe it is a fault, running the
-///        clip-field hook: the render reads a clip's view (W2). The host only, where the harnesses gate it. The device
-///        counts nothing, and its SRAM spares a call at every clip access.
+///        clip-field hook: the render reads a clip's view (W2). The harnesses gate it on the host, and an
+///        ALPHA_OR_BETA_VERSION device image fails on it (E495). A release image makes no call.
 inline void note_clip_fields_record_read() noexcept {
-#ifdef DELUGE_HOST
+#if defined(DELUGE_HOST) || ALPHA_OR_BETA_VERSION
 	detail::clip_fields_record_read();
 #endif
 }
