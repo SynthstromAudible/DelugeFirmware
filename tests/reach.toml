@@ -3146,6 +3146,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/knob_writes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/l10n_bridge_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_edit_records_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/menu_write_steps_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_owner_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_pairs_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/lane_records_spec.cpp" = ["ui-scenes-spec"]

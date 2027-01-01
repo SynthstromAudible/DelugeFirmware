@@ -210,23 +210,20 @@ std::tuple<bool, uint32_t> launch_wants_recording(spec::SongFixture& f) {
 	return {wants, deluge::render_row_read_faults() - faults};
 }
 
-/// @brief Steps open for the scope, as on a view (the rig has none), and the UI's step decisions as they were after.
-class StepsAllowed {
+/// @brief A history empty for the scope, and the UI's step gates as they were after.
+class FreshHistory {
 public:
-	StepsAllowed() : saved_{actionLogger.steps_allowed()}, gates_{actionLogger.step_gates()} {
+	FreshHistory() : gates_{actionLogger.step_gates()} {
 		actionLogger.deleteAllLogs(); // from no history, which no earlier leg's failed record broke
-		actionLogger.set_steps_allowed(true);
 	}
-	StepsAllowed(const StepsAllowed&) = delete;
-	StepsAllowed& operator=(const StepsAllowed&) = delete;
-	~StepsAllowed() {
+	FreshHistory(const FreshHistory&) = delete;
+	FreshHistory& operator=(const FreshHistory&) = delete;
+	~FreshHistory() {
 		actionLogger.deleteAllLogs();
 		actionLogger.set_step_gates(gates_);
-		actionLogger.set_steps_allowed(saved_);
 	}
 
 private:
-	bool saved_;
 	std::optional<ActionLogger::StepGates> gates_;
 };
 
@@ -895,7 +892,7 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 			row->setMuted(true);
 		}
 		settled(f);
-		const StepsAllowed steps;
+		const FreshHistory fresh;
 		const Playing playing{f};
 		play_until(20);
 		deluge::edits::toggle_row_mute(*f.clip, *row, *f.song); // unmuted before its note, in a step

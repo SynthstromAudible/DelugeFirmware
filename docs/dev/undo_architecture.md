@@ -332,12 +332,19 @@ skips a store the change did not write.
       change's colours and an audio take's name are the step's clip pairs.
     - **Kit rows.** `AddNoteRow` writes the clip's colour offset through `setColourOffset`, so its step's clip pair
       holds it.
-- **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
-  except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
-  (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the
-  menu writes still applied with no step: a patch cable's target, a controller's mappings (`write_controls`, folded into the newest step), deleting
-  a param's automation, attaching a recorded sample, and velocity-to-level everywhere. It goes once every menu edit is
-  recorded.
+- **No screen gate (P5-5 L3-b).** A step opens whatever UI is up: a write made with a menu, a browser or a context
+  menu over the view records a step as any other write does, and a menu's own writes (a cable's strength and
+  polarity, deleting a param's automation, velocity-to-level everywhere) are steps of their own. A cable's are the
+  param change's (`model::cable_menu_step`), so the structure write that makes or takes out its route is the same
+  step, and, as a strength turn does, they join a knob's param-change step still open; the others are setting or
+  automation steps. A sound's knob page (`write_controls`) is selection, as a chain's page is: it folds into the
+  newest step. `ActionLogger::may_open_step(type)` keeps four rules:
+  - **No song:** no step opens.
+  - **A song load:** from the old song's release to the load's end (`ActionLogger::set_song_loading`), no step opens,
+    on either song, as main's empty UI stack refused one.
+  - **A preview:** while a browser's preview is open, only its type opens (what it lands) and a recording's; any other
+    write folds into the preview's step, so cancelling the preview puts it back too.
+  - **Arrangement recording:** no step opens; the write is made all the same.
 - **A take's step is its recording pass's, kept linear.**
   - `ActionLogger::step_for(type, StepOwner)` finds a step by its owner. A recording pass (`playback::RecordingPass`) is
     the only owner so far. The pass begins at record start, play start, record off and a launch's step end.
