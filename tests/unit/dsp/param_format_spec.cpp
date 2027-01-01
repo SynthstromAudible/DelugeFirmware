@@ -17,6 +17,7 @@
 
 // The params' formats and the plane's reads of their words.
 
+#include "modulation/params/param.h"
 #include "plugin/types/param.h"
 
 #include <cstddef>
@@ -32,6 +33,7 @@ import deluge.instruments.classic.params;
 
 namespace matrix = deluge::instruments::classic::audio::matrix;
 namespace ids = deluge::instruments::classic::params;
+namespace legacy = deluge::modulation::params;
 using deluge::dsp::Q;
 using deluge::dsp::UQ;
 using matrix::Scope;
@@ -59,10 +61,13 @@ matrix::ParamPlane<S> numbered_plane() {
 	}
 	return plane;
 }
-/// The word @p id holds in its scope's plane.
-template <Scope S>
-int32_t word_of(const matrix::ParamPlane<S>& plane, deluge::plugin::ParamId id) {
-	return plane.final_values[ids::runtime_slot(id)->index - matrix::ParamPlane<S>::kFirst];
+/// The word the legacy param @p p holds in the voice's plane, by the legacy numbering the runtime keeps.
+int32_t voice_word(const matrix::ParamPlane<Scope::Voice>& plane, int32_t p) {
+	return plane.final_values[p];
+}
+/// The word the legacy param @p p holds in the sound's plane, whose first word is the first global param's.
+int32_t sound_word(const matrix::ParamPlane<Scope::Sound>& plane, int32_t p) {
+	return plane.final_values[p - legacy::FIRST_GLOBAL];
 }
 } // namespace
 
@@ -70,23 +75,23 @@ int32_t word_of(const matrix::ParamPlane<S>& plane, deluge::plugin::ParamId id) 
 describe param_format_spec_body("each param's format", ${
 	it("reads each param's own word, in its format", _ {
 		const auto plane = numbered_plane<Scope::Voice>();
-		expect(plane.value<ids::kPan>().raw()).to_equal(word_of(plane, ids::kPan));
-		expect(plane.value<ids::kPitch>().raw()).to_equal(word_of(plane, ids::kPitch));
-		expect(plane.value<ids::kEnv1Attack>()).to_equal(word_of(plane, ids::kEnv1Attack));
-		expect(static_cast<int32_t>(plane.value<ids::kLfo2Rate>().raw())).to_equal(word_of(plane, ids::kLfo2Rate));
+		expect(plane.value<ids::kPan>().raw()).to_equal(voice_word(plane, legacy::LOCAL_PAN));
+		expect(plane.value<ids::kPitch>().raw()).to_equal(voice_word(plane, legacy::LOCAL_PITCH_ADJUST));
+		expect(plane.value<ids::kEnv1Attack>()).to_equal(voice_word(plane, legacy::LOCAL_ENV_0_ATTACK));
+		expect(static_cast<int32_t>(plane.value<ids::kLfo2Rate>().raw())).to_equal(voice_word(plane, legacy::LOCAL_LFO_LOCAL_FREQ_1));
 	});
 	it("reads a run of params by its offset", _ {
 		const auto plane = numbered_plane<Scope::Voice>();
-		expect(plane.value_at<ids::kOscAVolume, 2>(1).raw()).to_equal(word_of(plane, ids::kOscBVolume));
-		expect(plane.value_at<ids::kEnv1Release, 4>(3)).to_equal(word_of(plane, ids::kEnv4Release));
+		expect(plane.value_at<ids::kOscAVolume, 2>(1).raw()).to_equal(voice_word(plane, legacy::LOCAL_OSC_B_VOLUME));
+		expect(plane.value_at<ids::kEnv1Release, 4>(3)).to_equal(voice_word(plane, legacy::LOCAL_ENV_3_RELEASE));
 	});
 	it("reads a sound param from the sound's plane", _ {
 		const auto plane = numbered_plane<Scope::Sound>();
-		expect(plane.value<ids::kDelayRate>().raw()).to_equal(word_of(plane, ids::kDelayRate));
+		expect(plane.value<ids::kDelayRate>().raw()).to_equal(sound_word(plane, legacy::GLOBAL_DELAY_RATE));
 	});
 	it("gives each neutral in its param's format", _ {
-		expect(matrix::neutral<ids::kPitch>().raw()).to_equal(matrix::rules_of(ids::kPitch).neutral.raw());
-		expect(matrix::neutral<ids::kEnv1Attack>()).to_equal(matrix::rules_of(ids::kEnv1Attack).neutral.raw());
+		expect(matrix::neutral<ids::kPitch>().raw()).to_equal(1 << 24); // unison
+		expect(matrix::neutral<ids::kEnv1Attack>()).to_equal(4096);
 	});
 });
 // clang-format on

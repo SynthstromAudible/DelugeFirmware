@@ -226,13 +226,17 @@ void uncabled_params(const Pass& pass, uint64_t cabled) {
 	}
 }
 
-/// The param destinations' final words, those reading a source in @p sources_changed.
-void patch_destinations(const ScopeView& scope, const Pass& pass, uint32_t sources_changed) {
+/// Which param destinations a pass recomputes: all of them, or those reading a changed source.
+enum class Recompute : uint8_t { All, Changed };
+
+/// The param destinations' final words: every one's, or with @ref Recompute::Changed those reading a source in @p
+/// sources_changed.
+void patch_destinations(const ScopeView& scope, const Pass& pass, Recompute recompute, uint32_t sources_changed) {
 	const Working w = working_values(scope, pass);
 	const uint8_t first = first_index_of(pass.scope);
 	for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; ++k) {
 		const Destination& d = scope.destinations[k];
-		if ((d.sources & sources_changed) != 0u) {
+		if (recompute == Recompute::All || (d.sources & sources_changed) != 0u) {
 			pass.finals[d.param_index - first] = patched_value(scope, *pass.block, w, d);
 		}
 	}
@@ -251,7 +255,7 @@ void ParamPlane<S>::patch(const Block& block, uint32_t sources_changed) {
 		return;
 	}
 	patch_destinations(scope, {.scope = S, .sources = source_values, .finals = final_values, .block = &block},
-	                   sources_changed);
+	                   Recompute::Changed, sources_changed);
 }
 
 template <Scope S>
@@ -262,12 +266,12 @@ void ParamPlane<S>::patch_all(const Block& block) {
 	if (scope == nullptr || scope->num_destinations == 0) {
 		return;
 	}
-	patch_destinations(*scope, pass, ~uint32_t{0});
+	patch_destinations(*scope, pass, Recompute::All, 0);
 }
 
 template <Scope S>
 void ParamPlane<S>::patch_uncabled(const Block& block, plugin::ParamId id) {
-	const uint8_t p = params::runtime_slot(id)->index;
+	const uint8_t p = detail::patched_index(id);
 	final_values[p - kFirst] = uncabled_value(block, p);
 }
 

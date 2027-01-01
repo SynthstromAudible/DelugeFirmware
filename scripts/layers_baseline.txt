@@ -65,8 +65,6 @@ src/host/midi	library-readme	0
 src/host/params	library-readme	0
 src/instruments/classic	library-readme	0
 src/instruments/classic/audio	library-readme	0
-src/instruments/classic/audio/voice/voice.cpp	no-legacy-param-numbering	1
-src/instruments/classic/audio/voice/voice.h	no-legacy-param-numbering	1
 src/instruments/classic/drawing/classic.cpp	no-legacy-param-numbering	1
 src/instruments/classic/drawing/classic.cppm	no-legacy-param-numbering	1
 src/instruments/modern	library-readme	0

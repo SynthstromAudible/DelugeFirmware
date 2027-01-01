@@ -28,7 +28,6 @@ import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.audio.matrix;
 #include "instruments/classic/audio/voice/voice_inputs.h"
-#include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
 import std.compat;
@@ -78,8 +77,9 @@ public:
 		params_.patch_uncabled(control_block, param);
 	}
 
+	/// The phase increment of the local LFO whose rate param is @p Rate: its synced one, or its rate's final value.
+	template <plugin::ParamId Rate>
 	dsp::UQ<32> get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
-	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
 	bool render(const instruments::classic::audio::matrix::Block& control_block,

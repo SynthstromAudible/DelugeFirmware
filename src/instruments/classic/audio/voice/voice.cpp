@@ -27,7 +27,6 @@ import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.voicing;
 import deluge.instruments.classic.audio.matrix;
 #include "instruments/classic/audio/voice/voice_inputs.h"
-#include "modulation/params/param.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "util/lookuptables/lookuptables.h"
@@ -50,7 +49,6 @@ import deluge.instruments.classic.params;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;
-namespace params = deluge::modulation::params;
 
 namespace deluge::synth {
 
@@ -94,7 +92,7 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] = Q<31>::min();
 	}
 	else {
-		// A semitone is 2^25 around the middle note
+		// A semitone is 2^25 around the middle note. Raw: the note's integer offset scaled to a word
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Note)] =
 		    Q<31>::from_raw((event.note_after_arp - 64) * 33554432);
 	}
@@ -114,12 +112,12 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup,
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
 	    lfo4_.render(0, config.lfos[instruments::classic::types::kLfo4], dsp::UQ<32>{}, *noise_);
 
-	// Setup some sources which won't change for the duration of this note
+	// Setup some sources which won't change for the duration of this note. Raw: a velocity step is 2^25 around 64
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Velocity)] =
 	    (event.velocity == 128) ? Q<31>::max()
 		                        : Q<31>::from_raw((static_cast<int32_t>(event.velocity) - 64) * 33554432);
 
-	// "Random" source
+	// "Random" source. Raw: a random word is a random value
 	params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::Random)] =
 	    Q<31>::from_raw(next_noise());
 
@@ -348,12 +346,11 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 		         static_cast<int32_t>(priority_rating(release.voice_priority, release.num_active_voices)));
 }
 
+template <plugin::ParamId Rate>
 dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
-                                                 deluge::modulation::params::Local param,
                                                  dsp::UQ<32> synced_phase_increment) {
 	if (config.sync_level == deluge::plugin::SyncLevel::None) {
-		// The LFO rate params' words are phase increments (their format in the matrix's rules)
-		return dsp::UQ<32>::from_raw(static_cast<uint32_t>(params_.final_values[param]));
+		return params_.value<Rate>();
 	}
 	return synced_phase_increment;
 }
@@ -593,8 +590,8 @@ bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& 
 		// for every sample.
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)] =
 		    lfo2_.render(num_samples, config.lfos[instruments::classic::types::kLfo2],
-			             get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo2],
-			                                           params::LOCAL_LFO_LOCAL_FREQ_1, cfg.lfo2_synced_phase_increment),
+			             get_local_lfo_phase_increment<instruments::classic::params::kLfo2Rate>(
+		                     config.lfos[instruments::classic::types::kLfo2], cfg.lfo2_synced_phase_increment),
 			             *noise_);
 		const auto any_change = static_cast<uint32_t>(
 		    old != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal1)]);
@@ -609,8 +606,8 @@ bool Voice::render_modulation(const instruments::classic::audio::matrix::Block& 
 		// for every sample.
 		params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)] =
 		    lfo4_.render(num_samples, config.lfos[instruments::classic::types::kLfo4],
-			             get_local_lfo_phase_increment(config.lfos[instruments::classic::types::kLfo4],
-			                                           params::LOCAL_LFO_LOCAL_FREQ_2, cfg.lfo4_synced_phase_increment),
+			             get_local_lfo_phase_increment<instruments::classic::params::kLfo4Rate>(
+		                     config.lfos[instruments::classic::types::kLfo4], cfg.lfo4_synced_phase_increment),
 			             *noise_);
 		const auto any_change = static_cast<uint32_t>(
 		    old != params_.source_values[std::to_underlying(instruments::classic::patch::PatchSource::LfoLocal2)]);
@@ -966,7 +963,7 @@ instruments::classic::audio::controls::Dx7Controls Voice::dx7_controls(const Voi
 	    .volume = params_.value<instruments::classic::params::kDx7Level>(),
 	    .pitch_adjust = params_.value<instruments::classic::params::kDx7Pitch>(),
 	    .amp_mod =
-	        params_.final_values[instruments::classic::params::runtime_index(instruments::classic::params::kDx7AmpMod)],
+	        params_.value<instruments::classic::params::kDx7AmpMod>().raw(), // Raw: the DX7 engine takes its word
 	    .env0_attack = params_.value<instruments::classic::params::kEnv1Attack>(),
 	    .filter_gain = filter_gain,
 	    .overall_pitch_adjust = overall_pitch_adjust,

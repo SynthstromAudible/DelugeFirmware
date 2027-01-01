@@ -34,7 +34,7 @@ void ReferencePatcher::recalculate_final_value_for_param_with_no_cables(int32_t 
 	                                                             : combine_cables_exp(nullptr, p, control_block);
 
 	int32_t final_value = 0;
-	int32_t param_neutral_value = rules_at(static_cast<uint8_t>(p)).neutral.raw();
+	int32_t param_neutral_value = raw_matrix::kParamWords[p].neutral;
 
 	if (p < config_.first_hybrid_param) {
 		if (p < config_.first_non_volume_param) {
@@ -113,28 +113,28 @@ void ReferencePatcher::perform_patching(uint32_t sources_changed, const Referenc
 	for (; iterator < cable_combos.end() && iterator->first < config_.first_non_volume_param; iterator++) {
 		auto [param, combo] = *iterator;
 		param_final_values_[param - config_.first_param] =
-		    deluge::dsp::test::raw_curves::curve_square(rules_at(static_cast<uint8_t>(param)).neutral.raw(), combo);
+		    deluge::dsp::test::raw_curves::curve_square(raw_matrix::kParamWords[param].neutral, combo);
 	}
 
 	// Linear params
 	for (; iterator < cable_combos.end() && iterator->first < config_.first_hybrid_param; iterator++) {
 		auto [param, cable_combo] = *iterator;
-		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_linear(
-		    rules_at(static_cast<uint8_t>(param)).neutral.raw(), cable_combo);
+		param_final_values_[param - config_.first_param] =
+		    deluge::dsp::test::raw_curves::curve_linear(raw_matrix::kParamWords[param].neutral, cable_combo);
 	}
 
 	// Hybrid params
 	for (; iterator < cable_combos.end() && iterator->first < config_.first_exp_param; iterator++) {
 		auto [param, cable_combo] = *iterator;
-		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_bipolar(
-		    rules_at(static_cast<uint8_t>(param)).neutral.raw(), cable_combo);
+		param_final_values_[param - config_.first_param] =
+		    deluge::dsp::test::raw_curves::curve_bipolar(raw_matrix::kParamWords[param].neutral, cable_combo);
 	}
 
 	// Exp params
 	for (; iterator < cable_combos.end() && iterator->first < config_.end_params; iterator++) {
 		auto [param, cable_combo] = *iterator;
 		param_final_values_[param - config_.first_param] = deluge::synth::test::raw_matrix::final_value_exp(
-		    rules_at(static_cast<uint8_t>(param)).neutral.raw(), cable_combo, param);
+		    raw_matrix::kParamWords[param].neutral, cable_combo, param);
 	}
 }
 
@@ -215,7 +215,7 @@ ReferencePatcher::combine_cables_linear_for_range_param(const RoutedDestination*
 
 	// Do the "preset value" (which we treat like a "cable" here)
 	running_total = cable_to_linear_param_without_range_adjustment(running_total, control_block.preset_value(p),
-	                                                               rules_at(static_cast<uint8_t>(p)).reach.raw());
+	                                                               raw_matrix::kParamWords[p].reach);
 
 	if (destination != nullptr) {
 		// For each patch cable affecting this parameter
@@ -265,7 +265,7 @@ ReferencePatcher::combine_cables_linear_for_range_param(const RoutedDestination*
 
 	// Do the "preset value" (which we treat like a "cable" here)
 	running_total = cable_to_exp_param_without_range_adjustment(running_total, control_block.preset_value(param),
-	                                                            rules_at(static_cast<uint8_t>(param)).reach.raw());
+	                                                            raw_matrix::kParamWords[param].reach);
 
 	return running_total;
 }
@@ -316,26 +316,25 @@ void ReferencePatcher::perform_initial_patching(const ReferenceBlock& control_bl
 	// Volume params
 	for (int32_t param = config_.first_param; param < config_.first_non_volume_param; param++) {
 		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_square(
-		    rules_at(static_cast<uint8_t>(param)).neutral.raw(), param_final_values_[param - config_.first_param]);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param]);
 	}
 
 	// Linear params
 	for (int32_t param = config_.first_non_volume_param; param < config_.first_hybrid_param; param++) {
 		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_linear(
-		    rules_at(static_cast<uint8_t>(param)).neutral.raw(), param_final_values_[param - config_.first_param]);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param]);
 	}
 
 	// Hybrid params
 	for (int32_t param = config_.first_hybrid_param; param < config_.first_exp_param; param++) {
 		param_final_values_[param - config_.first_param] = deluge::dsp::test::raw_curves::curve_bipolar(
-		    rules_at(static_cast<uint8_t>(param)).neutral.raw(), param_final_values_[param - config_.first_param]);
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param]);
 	}
 
 	// Exp params
 	for (int32_t param = config_.first_exp_param; param < config_.end_params; param++) {
-		param_final_values_[param - config_.first_param] =
-		    deluge::synth::test::raw_matrix::final_value_exp(rules_at(static_cast<uint8_t>(param)).neutral.raw(),
-			                                                 param_final_values_[param - config_.first_param], param);
+		param_final_values_[param - config_.first_param] = deluge::synth::test::raw_matrix::final_value_exp(
+		    raw_matrix::kParamWords[param].neutral, param_final_values_[param - config_.first_param], param);
 	}
 }
 

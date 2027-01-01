@@ -92,7 +92,7 @@ template <int F>
 // equals its scalar curve lane for lane for any neutral but INT32_MIN (a param's neutral never is).
 
 /// @brief Four lanes of @ref curve_square.
-[[nodiscard, gnu::always_inline]] inline QVec<31> curve_square(QVec<31> neutral, QVec<29> combination) {
+[[nodiscard, gnu::always_inline]] constexpr QVec<31> curve_square(QVec<31> neutral, QVec<29> combination) {
 	const QVec<29> positive = add_wrap(combination, QVec<29>::splat(q<29>(1.0)));
 	// Raw: the square is an integer product of the two truncated factors, Q27, as the scalar curve's
 	const auto square = QVec<27>::from_raw(positive.raw().ShiftRight<16>() * positive.raw().ShiftRight<15>());
@@ -100,13 +100,13 @@ template <int F>
 }
 
 /// @brief Four lanes of @ref curve_linear.
-[[nodiscard, gnu::always_inline]] inline QVec<31> curve_linear(QVec<31> neutral, QVec<29> combination) {
+[[nodiscard, gnu::always_inline]] constexpr QVec<31> curve_linear(QVec<31> neutral, QVec<29> combination) {
 	const QVec<29> positive = add_wrap(combination, QVec<29>::splat(q<29>(1.0)));
 	return as_wrap<QVec<31>>(clamp_bits<29>(detail::mul_by_doubling(neutral, positive)));
 }
 
 /// @brief Four lanes of @ref curve_bipolar.
-[[nodiscard, gnu::always_inline]] inline QVec<31> curve_bipolar(QVec<31> neutral, QVec<29> combination) {
+[[nodiscard, gnu::always_inline]] constexpr QVec<31> curve_bipolar(QVec<31> neutral, QVec<29> combination) {
 	// A quarter of the neutral plus half the combination, at Q29: two shifted values, so no wrap
 	const QVec<29> pre_limits = add_wrap(as_floor<QVec<29>>(neutral), scale_shr_floor<1>(combination));
 	return as_wrap<QVec<31>>(clamp_bits<29>(pre_limits));

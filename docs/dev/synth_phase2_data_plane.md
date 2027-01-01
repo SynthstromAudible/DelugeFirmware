@@ -179,7 +179,7 @@ phase boundaries.
    heavy for a leaf spec; the goldens fully cover the patcher meanwhile.
 5. **`VoiceParams` POD — DONE.** Introduced `template <size_t NumSources, size_t
    NumParams> struct ParamPlane { std::array sourceValues; std::array
-   paramFinalValues; }` (then `modulation/param_plane.h`; now the classic matrix's `ParamPlane<Scope>`) — one shape, two aliases:
+   paramFinalValues; }` (`modulation/param_plane.h`) — one shape, two aliases:
    `VoiceParams = ParamPlane<kNumPatchSources, LOCAL_LAST>` and
    `GlobalParams = ParamPlane<kFirstLocalSource, kNumParams - FIRST_GLOBAL>`. `Voice`
    and `Sound` each replace their two loose arrays with a `params` member; the Patcher

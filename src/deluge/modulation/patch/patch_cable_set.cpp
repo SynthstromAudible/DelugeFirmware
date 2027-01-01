@@ -796,9 +796,8 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	AudioExcludedSection section;
 	deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
 
-	// The compile is the main thread's alone, and never nests.
-	static deluge::instruments::classic::audio::matrix::RoutingBuild build;
-	build = deluge::instruments::classic::audio::matrix::compile_routing(records_.records(), usable);
+	const deluge::instruments::classic::audio::matrix::RoutingBuild build =
+	    deluge::instruments::classic::audio::matrix::compile_routing(records_.records(), usable);
 	if (compiled_ == nullptr || !compiled_->routes_as(build, numPatchCables)) {
 		// A new routing, which the set's snapshot takes at the next publish; one that routes the same is kept, so a
 		// recompile that changes nothing republishes nothing

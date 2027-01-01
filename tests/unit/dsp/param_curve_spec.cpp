@@ -61,12 +61,25 @@ std::vector<int32_t> neutrals() {
 	}
 	return out;
 }
-/// How many lanes of @p lanes differ from @p scalar, four combinations at a time over each neutral; a product curve
-/// only up to its largest combination.
+/// The neutrals and a spread of other words, never INT32_MIN: a lane curve's doubling multiply is exact for every first
+/// operand but that one, which no neutral is.
+std::vector<int32_t> lane_neutrals() {
+	std::vector<int32_t> out = neutrals();
+	uint32_t x = 0x2545F491u;
+	for (int i = 0; i < 64; ++i) {
+		x = x * 1664525u + 1013904223u;
+		out.push_back(static_cast<int32_t>(x) == INT32_MIN ? INT32_MAX : static_cast<int32_t>(x));
+	}
+	out.push_back(INT32_MIN + 1);
+	return out;
+}
+
+/// How many lanes of @p lanes differ from the reference @p scalar, four combinations at a time over each neutral; a
+/// product curve only up to its largest combination.
 template <class Lanes, class Scalar>
 int32_t lanes_differing(Lanes lanes, Scalar scalar, bool product) {
 	int32_t bad = 0;
-	for (int32_t n : neutrals()) {
+	for (int32_t n : lane_neutrals()) {
 		const auto neutral = Q<31>::from_raw(n);
 		alignas(16) std::array<Q<29>, 4> group{};
 		std::size_t filled = 0;
@@ -82,7 +95,7 @@ int32_t lanes_differing(Lanes lanes, Scalar scalar, bool product) {
 			alignas(16) std::array<Q<31>, 4> out{};
 			lanes(QVec<31>::splat(neutral), QVec<29>::load(group.data())).store(out.data());
 			for (std::size_t l = 0; l < group.size(); ++l) {
-				bad += out[l].raw() != scalar(neutral, group[l]).raw() ? 1 : 0;
+				bad += out[l].raw() != scalar(n, group[l].raw()) ? 1 : 0;
 			}
 		});
 	}
@@ -135,13 +148,13 @@ describe param_curve_spec_body("the param curves", ${
 		}
 		expect(bad).to_equal(0);
 	});
-	it("give the scalar curves' final values four lanes at a time", _ {
+	it("give the reference curves' final values four lanes at a time", _ {
 		const auto square = [](auto n, auto c) { return curves::curve_square(n, c); };
 		const auto linear = [](auto n, auto c) { return curves::curve_linear(n, c); };
 		const auto bipolar = [](auto n, auto c) { return curves::curve_bipolar(n, c); };
-		expect(lanes_differing(square, square, true)).to_equal(0);
-		expect(lanes_differing(linear, linear, true)).to_equal(0);
-		expect(lanes_differing(bipolar, bipolar, false)).to_equal(0);
+		expect(lanes_differing(square, ref::getFinalParameterValueVolume, true)).to_equal(0);
+		expect(lanes_differing(linear, ref::getFinalParameterValueLinear, true)).to_equal(0);
+		expect(lanes_differing(bipolar, ref::getFinalParameterValueHybrid, false)).to_equal(0);
 	});
 	it("saturates the bipolar curve at ±2^30 in steps of 4", _ {
 		expect(curves::curve_bipolar(Q<31>::max(), Q<29>::max()).raw()).to_equal((1 << 30) - 4);
