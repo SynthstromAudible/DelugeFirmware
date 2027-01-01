@@ -48,6 +48,7 @@
 #include "project/topology/topology.h"
 
 import std.compat;
+import deluge.project.takes;
 
 namespace deluge::edits {
 
@@ -222,8 +223,13 @@ std::expected<Inverse, Error> ClipLaunchHandOver::apply(Context& ctx) {
 		                                  deluge::edits::sink<deluge::project::MappingRecords>(ctx.model));
 		markMappingIndexStale();
 	}
+	// Each hand-over its own mark: the pair's serials tell an undo from a redo (project::takes_back)
+	static std::uint32_t serial = 0;
+	const project::TakeKey key{.kind = project::TakeKind::LaunchHandOver, .clip = to_};
+	*ctx.model.takes.write(key, sink<project::TakeRecords>(ctx.model)) =
+	    project::TakeMark{.serial = ++serial, .from = from_, .launch = launch_, .back = back_};
 	(void)model::clip_writes::give_launch(ctx.song, to_, launch_);
-	return make_inverse<ClipLaunchHandOver>(to_, from_, back_, false, launch_);
+	return Inverse{};
 }
 
 namespace {

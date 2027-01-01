@@ -24,8 +24,10 @@
 #include "model/consequence/consequence.h"
 #include "model/edits/take_facts.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
+#include "project/shared.h"
 #include "util/container/enum_to_string_map.hpp"
 import std.compat;
+import deluge.project.takes;
 
 class ParamCollection;
 class Sound;
@@ -83,6 +85,10 @@ public:
 	void take_facts_of(Action& newer);
 	/// @return The clip whose take began, when that is all the step holds: a take aborted before anything was recorded.
 	[[nodiscard]] std::optional<deluge::project::ClipId> sole_take_began() const noexcept;
+	/// @return What the step's take record of @p clip's take replaced (a null version: no mark), when that record is
+	///         all the step holds: a take aborted before its pass recorded anything else. Empty otherwise.
+	[[nodiscard]] std::optional<deluge::project::Shared<deluge::project::TakeMark>>
+	sole_take_of(deluge::project::ClipId clip) const;
 	/// @return Whether the step holds nothing: no records and no facts.
 	[[nodiscard]] bool empty() const noexcept { return firstConsequence == nullptr && facts_.empty(); }
 

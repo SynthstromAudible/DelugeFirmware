@@ -17,12 +17,17 @@
 
 #include "model/action/action.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "project/capture_stores.h"
+#include "project/captured_versions.h"
+#include "project/shared.h"
 
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
@@ -147,6 +152,34 @@ std::optional<deluge::project::ClipId> Action::sole_take_began() const noexcept 
 	}
 	const auto* take = std::get_if<deluge::edits::TakeBegan>(&facts_.front());
 	return take != nullptr ? std::optional{take->clip} : std::nullopt;
+}
+
+std::optional<deluge::project::Shared<deluge::project::TakeMark>>
+Action::sole_take_of(deluge::project::ClipId clip) const {
+	namespace project = deluge::project;
+	if (!facts_.empty() || firstConsequence == nullptr || firstConsequence->next != nullptr
+	    || firstConsequence->type != Consequence::CONSEQUENCE_EDIT) {
+		return std::nullopt;
+	}
+	const deluge::edits::ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(firstConsequence)->inverse();
+	if (inverse == nullptr || inverse->merge_key() != deluge::edits::MergeKey::RECORD_PAIRS) {
+		return std::nullopt;
+	}
+	const project::CapturedVersions& pairs = static_cast<const deluge::edits::RecordPairs*>(inverse)->pairs();
+	const project::PairsOf<project::TakeRecords>& takes = pairs.of<project::TakeRecords>();
+	if (takes.size() != 1 || takes.front().key != project::TakeKey{.kind = project::TakeKind::Take, .clip = clip}) {
+		return std::nullopt;
+	}
+	bool alone = true;
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		if constexpr (!std::is_same_v<S, project::TakeRecords>) {
+			alone = alone && pairs.of<S>().empty();
+		}
+	});
+	if (!alone) {
+		return std::nullopt;
+	}
+	return takes.front().before;
 }
 
 void Action::take_facts_of(Action& newer) {

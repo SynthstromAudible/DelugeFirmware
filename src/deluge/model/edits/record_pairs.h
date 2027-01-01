@@ -154,11 +154,6 @@ void for_each_row_pair(
 [[nodiscard]] const project::PairsOf<project::TakeRecords>::value_type* take_pair_of(const Action& step,
                                                                                      const project::TakeKey& key);
 
-/// @return @p step's pair of @p clip's take record when it is all the step holds (a take aborted before the pass
-///         recorded anything else), or null.
-[[nodiscard]] const project::PairsOf<project::TakeRecords>::value_type* sole_take_of(const Action& step,
-                                                                                     project::ClipId clip);
-
 /// @brief Drops the note-row and clip-field pairs of @p clips from each of @p step's record pairs
 ///        (RecordPairs::drop_pairs_of_clips).
 void drop_pairs_of_clips(Action& step, std::span<const project::ClipId> clips);

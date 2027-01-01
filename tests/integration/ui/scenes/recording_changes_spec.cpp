@@ -1168,7 +1168,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const Action* older = newest != nullptr ? newest->nextAction : nullptr;
 		expect(older).not_().to_be_null();
 		if (older != nullptr) {
-			expect(deluge::edits::sole_take_of(*older, id_of(*f.clip))).not_().to_be_null();
+			expect(older->sole_take_of(id_of(*f.clip)).has_value()).to_be_true();
 		}
 		fresh(*f.song);
 	});
@@ -1210,7 +1210,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(step).not_().to_be_null();
 		if (step != nullptr) {
 			expect(step->holds_facts()).to_be_false();
-			expect(deluge::edits::sole_take_of(*step, id_of(*f.clip))).not_().to_be_null();
+			expect(step->sole_take_of(id_of(*f.clip)).has_value()).to_be_true();
 		}
 		fresh(*f.song);
 	});
