@@ -205,6 +205,16 @@ pub unsafe extern "C" fn deluge_resource_loader_release_owned(mgr: *mut c_void, 
     resource_loader_release_owned(mgr.cast(), slot)
 }
 
+/// [`resource_loader_requeue_owned`] in the header's types.
+#[no_mangle]
+pub unsafe extern "C" fn deluge_resource_loader_requeue_owned(
+    mgr: *mut c_void,
+    slot: u32,
+    priority: u32,
+) {
+    resource_loader_requeue_owned(mgr.cast(), slot, priority)
+}
+
 /// [`resource_loader_next`] in the header's types.
 #[no_mangle]
 pub unsafe extern "C" fn deluge_resource_loader_next(mgr: *mut c_void) -> *mut c_void {

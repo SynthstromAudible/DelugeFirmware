@@ -68,6 +68,8 @@ void destroy_drum(Drum* drum) {
 
 /// Silences @p drum and takes it off @p kit's render list, as a row's removal does before it lets the drum go.
 void stop_drum(::Kit& kit, Drum* drum) {
+	// The render plays the drum and walks the kit's rendering list: held, though the reconcile's operation may not be
+	const AudioExcludedSection section;
 	drum->drumWontBeRenderedForAWhile();
 	if (drum->type == DrumType::SOUND) {
 		kit.renderingDrums.remove(static_cast<SoundDrum*>(drum));
@@ -361,6 +363,9 @@ void reconcile_kit(::Song& song, ::Kit& kit) {
 		}
 		else if (Drum* kept = song.live.drum_hibernation.take(row.id); kept != nullptr) {
 			drum = kept;
+			if (&song == currentSong) {
+				drum->seedPlayed(); // it played its plays from before it slept: the render reaches it again from here
+			}
 		}
 		else if (const std::expected<Drum*, Error> built = build_drum(song, kit, row.id); built) {
 			drum = *built;

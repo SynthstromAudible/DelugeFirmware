@@ -10,14 +10,13 @@
 #pragma once
 
 #include "fake_voice_ports.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.voicing;
 #include "instruments/classic/audio/voice/voice.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "instruments/classic/audio/voice/voice_inputs.h"
-#include "modulation/params/param.h"
+#include "plugin/types/param.h"
 
 #include <algorithm>
 #include <array>
@@ -28,10 +27,11 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 namespace deluge::synth::test {
 
-namespace params = deluge::modulation::params;
 using namespace deluge::instruments::classic::types;
 using namespace deluge::instruments::classic::audio::voicing;
 
@@ -69,20 +69,23 @@ struct Rig {
 
 /// A sound's presets: one oscillator at full level through no filter, the amplitude envelope instant with full sustain
 /// and @p release.
-inline matrix::MatrixBlock presets(int32_t release) {
-	matrix::MatrixBlock block{};
-	block.preset_values.fill(deluge::dsp::Q<31>{});
-	block.preset_values[params::LOCAL_OSC_A_VOLUME] = deluge::dsp::Q<31>::from_raw(kMax);
-	block.preset_values[params::LOCAL_OSC_B_VOLUME] = deluge::dsp::Q<31>::from_raw(kMin);
-	block.preset_values[params::LOCAL_NOISE_VOLUME] = deluge::dsp::Q<31>::from_raw(kMin);
-	block.preset_values[params::LOCAL_VOLUME] = deluge::dsp::Q<31>::from_raw(0x4CCCCCA8);
-	block.preset_values[params::LOCAL_ENV_0_ATTACK] = deluge::dsp::Q<31>::from_raw(kMin);
-	block.preset_values[params::LOCAL_ENV_0_SUSTAIN] = deluge::dsp::Q<31>::from_raw(kMax);
-	block.preset_values[params::LOCAL_ENV_0_RELEASE] = deluge::dsp::Q<31>::from_raw(release);
-	block.preset_values[params::LOCAL_LPF_FREQ] = deluge::dsp::Q<31>::from_raw(kMax);
-	block.preset_values[params::LOCAL_HPF_FREQ] = deluge::dsp::Q<31>::from_raw(kMin);
-	block.preset_values[params::LOCAL_MODULATOR_0_VOLUME] = deluge::dsp::Q<31>::from_raw(0x40000000);
-	block.preset_values[params::LOCAL_MODULATOR_1_VOLUME] = deluge::dsp::Q<31>::from_raw(kMin);
+inline deluge::instruments::classic::audio::matrix::Block presets(int32_t release) {
+	namespace ids = deluge::instruments::classic::params;
+	deluge::instruments::classic::audio::matrix::Block block{};
+	const auto set = [&](deluge::plugin::ParamId id, int32_t word) {
+		block.preset_values[ids::runtime_slot(id)->index] = deluge::dsp::Q<31>::from_raw(word);
+	};
+	set(ids::kOscAVolume, kMax);
+	set(ids::kOscBVolume, kMin);
+	set(ids::kNoiseVolume, kMin);
+	set(ids::kVolume, 0x4CCCCCA8);
+	set(ids::kEnv1Attack, kMin);
+	set(ids::kEnv1Sustain, kMax);
+	set(ids::kEnv1Release, release);
+	set(ids::kLpfFrequency, kMax);
+	set(ids::kHpfFrequency, kMin);
+	set(ids::kModulator1Volume, 0x40000000);
+	set(ids::kModulator2Volume, kMin);
 	return block;
 }
 
@@ -90,7 +93,6 @@ inline NoteSetup note_setup(OscType osc, int32_t release = kShortRelease) {
 	NoteSetup setup{};
 	setup.sources[0] = {.osc_type = osc, .ever_active = true};
 	setup.sources[1] = {.osc_type = OscType::Square, .ever_active = false};
-	setup.attack_is_zero[0] = true;
 	setup.modulator_audible = {true, false};
 	setup.initial_patching = presets(release);
 	return setup;
@@ -109,6 +111,7 @@ inline SoundConfig snapshot(SynthMode mode) {
 struct RenderConfig {
 	SoundConfig sound;
 	instruments::classic::audio::backend::BlockValues values;
+	bool stereo{}; ///< The sound renders in stereo (a DX7 then renders stereo when its unison spreads)
 };
 
 inline RenderConfig config(SynthMode mode, OscType osc) {
@@ -152,11 +155,13 @@ inline bool render_block(Rig& rig, const NoteSetup& setup, const RenderConfig& c
 	rig.out.fill(deluge::dsp::Q<31>{});
 	VoiceBlock block{.num_active_voices = 1, .clock = rig.clock()};
 	block.sample_can_auto_release[0] = sample_can_auto_release;
+	block.dx7_in_stereo = cfg.stereo && cfg.sound.voicing.unison_spread != 0 && cfg.sound.voicing.unison.count > 1;
 	const bool alive = rig.voice.render(
 	    setup.initial_patching, cfg.sound, cfg.values, block,
 	    {
 	        .buffer = rig.out.data(),
 	        .num_samples = kBlock,
+	        .sound_in_stereo = cfg.stereo,
 	        .pitch_adjust = deluge::dsp::Q<24>::one(),
 	        .spare_buffers = {rig.spare[0].data(), rig.spare[1].data(), rig.spare[2].data(), rig.spare[3].data()},
 	        .filter_scratch = {.fade = rig.fade, .parallel = rig.parallel},

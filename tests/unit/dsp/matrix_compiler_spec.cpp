@@ -12,8 +12,7 @@
 #include "modulation/params/param.h"
 #include "param_regions.h"
 #include "patch_cases.h"
-
-#include "instruments/classic/audio/matrix/compiler.h"
+#include "plugin/types/param.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,19 +20,20 @@
 #include <utility>
 #include <vector>
 
-#include "instruments/classic/audio/matrix/descriptors.h"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.curves;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::patch;
-using namespace deluge::synth::matrix;
+using namespace deluge::instruments::classic::audio::matrix;
+using deluge::dsp::fixed::ParamCurve;
+namespace ids = deluge::instruments::classic::params;
 using namespace deluge::synth::test;
 
 namespace {
@@ -41,16 +41,16 @@ namespace {
 struct Compiled {
 	CompiledCase routed;
 	std::vector<std::byte> storage;
-	const MatrixProgram* program{};
+	const Program* program{};
 };
 
 std::unique_ptr<Compiled> compile(uint32_t seed) {
 	auto out = std::make_unique<Compiled>();
 	const PatchCase c = random_case(seed);
 	compile_case(c, out->routed);
-	out->storage.resize(program_size(out->routed.build) + alignof(MatrixProgram));
+	out->storage.resize(program_size(out->routed.build) + alignof(Program));
 	auto* at = out->storage.data();
-	while (reinterpret_cast<std::uintptr_t>(at) % alignof(MatrixProgram) != 0) {
+	while (reinterpret_cast<std::uintptr_t>(at) % alignof(Program) != 0) {
 		++at;
 	}
 	out->program = compile_program(out->routed.build, {at, program_size(out->routed.build)});
@@ -75,9 +75,13 @@ int32_t mismatches(const Compiled& c) {
 			// Depth destinations first, numbered in routing order
 			bad += (depth && params_started) ? 1 : 0;
 			params_started = params_started || !depth;
-			bad +=
-			    (depth ? dest.chain != ChainKind::Depth : dest.chain != chain_of(routed.target.param_index())) ? 1 : 0;
-			bad += (depth ? dest.param != num_depth++ : dest.param != routed.target.param_index()) ? 1 : 0;
+			const ParamRules& rules = rules_at(depth ? uint8_t{0} : routed.target.param_index());
+			bad += (depth ? dest.chain != ChainKind::Depth : dest.chain != rules.chain) ? 1 : 0;
+			bad += (depth ? dest.sum != CableSum::AsIs : dest.sum != rules.sum) ? 1 : 0;
+			bad += (depth ? dest.depth_index != num_depth++ || dest.param_index != 0xFF
+			              : dest.param_index != routed.target.param_index() || dest.depth_index != 0xFF)
+			           ? 1
+					   : 0;
 			bad += dest.num_cables != routed.end_cable - routed.first_cable ? 1 : 0;
 			bad += dest.sources != routed.sources ? 1 : 0;
 			if (!depth) {
@@ -89,13 +93,16 @@ int32_t mismatches(const Compiled& c) {
 				const RoutedCable& cable = routing.cables[c_index];
 				const uint8_t read = scope.cable_read[at];
 				bad += scope.read_source[read] != std::to_underlying(cable.source) ? 1 : 0;
-				bad += scope.read_conversion[read] != conversion_of(cable.source, cable.polarity, depth) ? 1 : 0;
+				bad +=
+				    scope.read_conversion[read]
+				            != conversion_of(cable.source, cable.polarity, depth ? CableRole::Depth : CableRole::Param)
+				        ? 1
+						: 0;
 				bad += scope.cable_depth[at] != c_index ? 1 : 0;
-				const uint8_t range =
-				    (depth || cable.range_index < 0) ? kNoRange : static_cast<uint8_t>(cable.range_index);
+				const RangeIndex range = depth ? RangeIndex{} : cable.range;
 				bad += scope.cable_range[at] != range ? 1 : 0;
 				const DepthMode mode = dest.chain == ChainKind::Add
-				                           ? depth_mode_of(cable.source, routed.target.param_index())
+				                           ? depth_mode_at(cable.source, routed.target.param_index())
 				                           : DepthMode::Plain;
 				bad += scope.cable_mode[at] != mode ? 1 : 0;
 			}
@@ -116,32 +123,33 @@ int32_t mismatches(const Compiled& c) {
 
 /// The chains the params had by their position in the enum, kept to show the table sets every param as they did.
 ChainKind region_chain(int32_t p) {
-	const int32_t first_hybrid = scope_of(p) == 0 ? int32_t{regions::kLocalBipolar} : int32_t{regions::kGlobalBipolar};
+	const int32_t first_hybrid = scope_at(static_cast<uint8_t>(p)) == Scope::Voice ? int32_t{regions::kLocalBipolar}
+	                                                                               : int32_t{regions::kGlobalBipolar};
 	return p < first_hybrid ? ChainKind::Multiply : ChainKind::Add;
 }
 
 /// The curves the params had by their position in the enum.
-CurveKind region_curve(int32_t p) {
-	const bool voice = scope_of(p) == 0;
+ParamCurve region_curve(int32_t p) {
+	const bool voice = scope_at(static_cast<uint8_t>(p)) == Scope::Voice;
 	const int32_t first_non_volume = voice ? int32_t{regions::kLocalLinear} : int32_t{regions::kGlobalLinear};
 	const int32_t first_hybrid = voice ? int32_t{regions::kLocalBipolar} : int32_t{regions::kGlobalBipolar};
 	const int32_t first_exp = voice ? int32_t{regions::kLocalExponential} : int32_t{regions::kGlobalExponential};
 	if (p < first_non_volume) {
-		return CurveKind::SQUARE;
+		return ParamCurve::SQUARE;
 	}
 	if (p < first_hybrid) {
-		return CurveKind::LINEAR;
+		return ParamCurve::LINEAR;
 	}
 	if (p < first_exp) {
-		return CurveKind::BIPOLAR;
+		return ParamCurve::BIPOLAR;
 	}
 	if (params::LOCAL_ENV_0_DECAY <= p && p <= params::LOCAL_ENV_3_RELEASE) {
-		return CurveKind::RELEASE_TABLE;
+		return ParamCurve::RELEASE_TABLE;
 	}
 	if (params::LOCAL_ENV_0_ATTACK <= p && p <= params::LOCAL_ENV_3_ATTACK) {
-		return CurveKind::EXPONENTIAL_INVERTED;
+		return ParamCurve::EXPONENTIAL_INVERTED;
 	}
-	return CurveKind::EXPONENTIAL;
+	return ParamCurve::EXPONENTIAL;
 }
 
 /// The preset ranges as getParamRange gave them, kept to show the table sets every param as it did.
@@ -263,11 +271,6 @@ int32_t old_neutral(int32_t p) {
 	}
 }
 
-bool region_bipolar(int32_t p) {
-	return (regions::kLocalBipolar <= p && p < regions::kLocalExponential)
-	       || (regions::kGlobalBipolar <= p && p < regions::kGlobalExponential);
-}
-
 } // namespace
 
 // clang-format off
@@ -280,52 +283,53 @@ describe matrix_compiler_spec_body("the matrix compiler", ${
 		expect(bad).to_equal(0);
 	});
 
-	it("sets every param's chain, curve and hybrid flag as the params' enum regions did", _{
+	it("sets every param's chain and curve as the params' enum regions did", _{
 		int32_t differing = 0;
-		for (int32_t p = 0; p < params::kNumParams; ++p) {
+		for (uint8_t p = 0; p < kNumPatched; ++p) {
 			const int32_t r = regions::region_param(p);
-			differing += (chain_of(p) != region_chain(r) || curve_of(p) != region_curve(r) || is_patching_bipolar(p) != region_bipolar(r)) ? 1 : 0;
+			differing += (rules_at(p).chain != region_chain(r) || rules_at(p).curve != region_curve(r)) ? 1 : 0;
 		}
 		expect(differing).to_equal(0);
 	});
 
 	it("gives every param the neutral value and preset range it had", _{
 		int32_t differing = 0;
-		for (int32_t p = 0; p < params::kNumParams; ++p) {
+		for (uint8_t p = 0; p < kNumPatched; ++p) {
 			const int32_t r = regions::region_param(p);
-			differing += (kParamNeutral[p] != old_neutral(r) || kParamRange[p] != old_range(r)) ? 1 : 0;
+			differing += (rules_at(p).neutral.raw() != old_neutral(r) || rules_at(p).reach.raw() != old_range(r)) ? 1 : 0;
 		}
 		expect(differing).to_equal(0);
 	});
 
 	it("patches each of the DX7's params by every rule of its oscillator A counterpart", _{
-		const std::pair<int32_t, int32_t> kCounterparts[] = {{params::LOCAL_DX7_LEVEL, params::LOCAL_OSC_A_VOLUME},
-		                                                     {params::LOCAL_DX7_AMP_MOD, params::LOCAL_OSC_A_PHASE_WIDTH},
-		                                                     {params::LOCAL_DX7_PITCH_ADJUST, params::LOCAL_OSC_A_PITCH_ADJUST}};
+		const std::pair<deluge::plugin::ParamId, deluge::plugin::ParamId> kCounterparts[] = {
+		    {ids::kDx7Level, ids::kOscAVolume}, {ids::kDx7AmpMod, ids::kOscAPhaseWidth}, {ids::kDx7Pitch, ids::kOscAPitch}};
 		for (const auto& [dx7, osc] : kCounterparts) {
+			const ParamRules& a = rules_of(dx7);
+			const ParamRules& b = rules_of(osc);
 			expect(scope_of(dx7)).to_equal(scope_of(osc));
-			expect(chain_of(dx7)).to_equal(chain_of(osc));
-			expect(curve_of(dx7)).to_equal(curve_of(osc));
-			expect(is_patching_bipolar(dx7)).to_equal(is_patching_bipolar(osc));
-			expect(kParamNeutral[dx7]).to_equal(kParamNeutral[osc]);
-			expect(kParamRange[dx7]).to_equal(kParamRange[osc]);
+			expect(a.chain).to_equal(b.chain);
+			expect(a.curve).to_equal(b.curve);
+			expect(a.sum).to_equal(b.sum);
+			expect(a.neutral).to_equal(b.neutral);
+			expect(a.reach).to_equal(b.reach);
+			expect(a.format).to_equal(b.format);
 			for (uint8_t s = 0; s < kNumPatchSources; ++s) {
-				expect(static_cast<int>(depth_mode_of(static_cast<PatchSource>(s), dx7)))
-				    .to_equal(static_cast<int>(depth_mode_of(static_cast<PatchSource>(s), osc)));
+				expect(depth_mode_of(static_cast<PatchSource>(s), dx7)).to_equal(depth_mode_of(static_cast<PatchSource>(s), osc));
 			}
 		}
 	});
 
 	it("gives each param a curve and a chain by its scope's regions", _{
-		expect(curve_of(params::LOCAL_VOLUME)).to_equal(CurveKind::SQUARE);
-		expect(curve_of(params::LOCAL_PAN)).to_equal(CurveKind::BIPOLAR);
-		expect(curve_of(params::LOCAL_LPF_FREQ)).to_equal(CurveKind::EXPONENTIAL);
-		expect(curve_of(params::LOCAL_ENV_0_ATTACK)).to_equal(CurveKind::EXPONENTIAL_INVERTED);
-		expect(curve_of(params::LOCAL_ENV_0_RELEASE)).to_equal(CurveKind::RELEASE_TABLE);
-		expect(curve_of(params::GLOBAL_VOLUME_POST_FX)).to_equal(CurveKind::SQUARE);
-		expect(curve_of(params::GLOBAL_DELAY_RATE)).to_equal(CurveKind::EXPONENTIAL);
-		expect(chain_of(params::LOCAL_VOLUME)).to_equal(ChainKind::Multiply);
-		expect(chain_of(params::LOCAL_PAN)).to_equal(ChainKind::Add);
+		expect(rules_of(ids::kVolume).curve).to_equal(ParamCurve::SQUARE);
+		expect(rules_of(ids::kPan).curve).to_equal(ParamCurve::BIPOLAR);
+		expect(rules_of(ids::kLpfFrequency).curve).to_equal(ParamCurve::EXPONENTIAL);
+		expect(rules_of(ids::kEnv1Attack).curve).to_equal(ParamCurve::EXPONENTIAL_INVERTED);
+		expect(rules_of(ids::kEnv1Release).curve).to_equal(ParamCurve::RELEASE_TABLE);
+		expect(rules_of(ids::kVolumePostFX).curve).to_equal(ParamCurve::SQUARE);
+		expect(rules_of(ids::kDelayRate).curve).to_equal(ParamCurve::EXPONENTIAL);
+		expect(rules_of(ids::kVolume).chain).to_equal(ChainKind::Multiply);
+		expect(rules_of(ids::kPan).chain).to_equal(ChainKind::Add);
 	});
 });
 // clang-format on

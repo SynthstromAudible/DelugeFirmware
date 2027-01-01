@@ -33,6 +33,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
+#include "project/containers.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
@@ -469,7 +470,11 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		expect(step_bytes).to_be_greater_than(sizeof(deluge::instruments::classic::SoundState));
 		expect(step_bytes).to_be_less_than(sizeof(Action) + view_bytes + kSlotPartBytes
 		                                   + sizeof(deluge::instruments::classic::SoundState) + 512
-		                                   + sizeof(deluge::project::PairsOf<deluge::project::ClipFieldRecords>));
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::ClipFieldRecords>)
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::ClipPlaceRecords>)
+		                                   + sizeof(deluge::project::model_vector<deluge::project::ClipId>)
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::SessionMacrosRecord>)
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::RowOrderRecords>));
 	});
 });
 // clang-format on

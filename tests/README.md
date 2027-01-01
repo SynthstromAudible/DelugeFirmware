@@ -276,7 +276,7 @@ builds only `golden-vt-render`.
 | runtime-check-compare | unit | script | unit | gate | the runtime self-check comparison passes two runs whose rtcheck_ values agree, and fails naming each group that differs or that only one run has | tooling | pr | tooling | ~1s |
 | sample-lanes-breakover | unit | script | unit | gate | the sample-lanes breakover table, layout choice and batch commands from bench runs | tooling | pr | tooling | ~1s |
 | compare-codegen-selftest | unit | script | unit | gate | the machine-code comparison of two images names what an address points at instead of its value | tooling | pr | tooling | ~1s |
-| placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, vtables hot code loads, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
+| placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot cuts, vtables by symbol, dispatch roots, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
 | upstream-image-selftest | unit | script | unit | gate | an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out | tooling | pr | tooling | ~1s |
 | relocate-selftest | unit | script | unit | gate | a library move respells the includes resolving into it, rewrites its paths, namespaces and targets, and refuses an ambiguous move | tooling | pr | tooling | ~1s |
 | compare-strings-selftest | unit | script | unit | gate | the string comparison of two images equates strings that differ only by the renamed paths and crates, and reports any other change | tooling | pr | tooling | ~1s |

@@ -355,7 +355,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 	// is every field on both cables, so "wrote the right field on the right cable" and "left
 	// everything else alone" are the same assertion.
 
-	it("writes every synth's and sound row's velocity cable in every clip, in the record, with no undo step", _ {
+	it("writes every synth's and sound row's velocity cable in every clip, in the record, as an undo step of its own", _ {
 		// `DefaultVelocityToLevel::writeCurrentValue`'s tail,
 		// `Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything`: every synth and sound row whose input
 		// is the cable takes its default in every clip.
@@ -395,7 +395,8 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		};
 		expect(recorded(deluge::project::OwnerId::instrument(*synth->id()), *synth_clip)).to_equal(std::optional{want});
 		expect(recorded(deluge::project::OwnerId::drum(*drum->id()), *f.clip)).to_equal(std::optional{want});
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		// The menu's "for everything" is a step of its own
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		deluge::test::make_current(before);
 	});
 

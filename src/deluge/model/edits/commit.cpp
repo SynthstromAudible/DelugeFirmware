@@ -74,7 +74,7 @@ Error apply(Context& ctx, Edit& edit, model::StepLabel label, commands::Run* run
 	}
 	modulation::LaneOperation operation; // its lanes published for the render once it is whole
 	settle_before(ctx.song);
-	const bool may_open = actionLogger.may_open_step(label.type, label.from_menu);
+	const bool may_open = actionLogger.may_open_step(label.type);
 	if (!may_open && no_step == commands::NoStep::Refuse) {
 		return Error::UNSPECIFIED; // refused before anything changed, keeping what there is to redo
 	}
@@ -144,7 +144,7 @@ Error apply(Context& ctx, ReversibleEdit& edit, model::StepLabel label, commands
 	}
 	modulation::LaneOperation operation;
 	settle_before(ctx.song);
-	if (!actionLogger.may_open_step(label.type, label.from_menu)) {
+	if (!actionLogger.may_open_step(label.type)) {
 		if (no_step == commands::NoStep::Refuse) {
 			return Error::UNSPECIFIED;
 		}

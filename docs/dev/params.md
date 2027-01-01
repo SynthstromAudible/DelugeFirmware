@@ -71,7 +71,7 @@ as.
 
 ## Edits and undo by address
 
-A param Edit (`SetParamValue`, `DeleteParamAutomation`, `PasteParamAutomation`, `RecordExpressionValue`;
+A param Edit (`SetParamValue`, `DeleteLaneAutomation`, `PasteParamAutomation`, `RecordExpressionValue`;
 `model/edits/`) is built from a `project::ParamAddress` alone, and finds its param below the Edit, through the bridge in
 `model/project_bridge/param_stack.h`, as its `SetParamValue::Resolve` says:
 
@@ -399,7 +399,10 @@ anyway is a fault (`renderModelReads`): it finds nothing and changes nothing, ge
 (`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`)
 and the records (`Records`: the owners' record stores, the baselines tables, the topology's track list) still hold it
 off: the render walks them in the model. The song's settings record (`Settings`, probe container `SETTINGS_RECORD`)
-does not: the render reads it only as the pass's batch published it.
+does not: the render reads it only as the pass's batch published it. A clip's fields and an audio clip's record
+(`ClipRecord`, probe container `CLIP_RECORD`) still do: the render reads them only as the clip's view
+(`model/clip/clip_view.h`), which the batch carries, but writes them on its tick (a take's length and section, a launch
+style, an overdub's basics, an audio clip it makes) until P5-5 W4 moves those writes off it.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of
@@ -580,7 +583,7 @@ region, deleting, copying, pasting, trimming, swapping state, stealing nodes, re
 distance to the next node, with a lane's loop length from its row or timeline (`loop_length_of`). The `AutoParam`
 members are one-line forwarders to them until a2c3c. A lane's undo is its pair in the lane store (see "Undo records
 the address" above); a cable edit's pairs name its sound (`edits::cableEditInStep`). The Edits (`SetParamValue`,
-`SetPatchCable`, `PasteParamAutomation`, `DeleteParamAutomation`, `SetCablePolarity`) work on the lane the resolver
+`SetPatchCable`, `PasteParamAutomation`, `DeleteLaneAutomation`, `SetCablePolarity`) work on the lane the resolver
 gives.
 
 A param's per-kind behaviour comes from the param tables keyed by `(params::Kind, id)`
@@ -862,8 +865,8 @@ arrangement records whether or not the CC follows anything; its position arithme
 
 ## Instrument-private rules
 
-The instrument's patching (`synth::matrix::kParamRules`, `src/instruments/classic/audio/matrix/descriptors.h`) keeps each patched param's
-chain, curve, `patching_bipolar` rule, neutral and range. They are not published: a host never sees how cables
+The instrument's patching (the rules of `deluge.instruments.classic.audio.matrix`, `src/instruments/classic/audio/matrix/rules.cppm`)
+keeps each patched param's chain, curve, cable sum, neutral, reach and final-word format, set by typed id. They are not published: a host never sees how cables
 combine.
 
 A CV track's outputs follow its channel by one rule (`project::cv_play_modes`, `src/project/cv_mode.h`): on one,

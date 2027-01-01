@@ -1155,7 +1155,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 		if (clip == nullptr || song.audio_clip_structure.find(clip->clip_id) == nullptr) {
 			return false;
 		}
-		write_audio_clip(*song.audio_clip_structure.write(clip->clip_id, by.sink<AudioClipRecords>(song)), path, v);
+		write_audio_clip(*song.write_audio_clip(*clip, by), path, v);
 		return true;
 	}
 	case SettingGroupId::CLIP:

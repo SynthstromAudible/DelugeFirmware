@@ -406,8 +406,7 @@ void check_topology(const char* when) {
 		failures++;
 	}
 	const deluge::model::TopologySnapshot* published = deluge::model::published_topology();
-	const std::optional<deluge::model::TopologySnapshot> records =
-	    deluge::model::build_topology_snapshot(currentSong->project.topology, *currentSong);
+	const std::optional<deluge::model::TopologySnapshot> records = deluge::model::build_topology_snapshot(*currentSong);
 	if (published == nullptr || !records || !(*published == *records)) {
 		std::fprintf(io.err, "SNAPSHOT FAIL after %s: the published snapshot is not the records'\n", when);
 		failures++;
@@ -415,7 +414,8 @@ void check_topology(const char* when) {
 	// Equivalence: the incremental publication equals a rebuild from the runtime
 	deluge::project::Topology scratch_ids = currentSong->project.topology;
 	const std::optional<deluge::model::TopologySnapshot> rebuilt =
-	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids), *currentSong);
+	    deluge::model::build_topology_snapshot(deluge::bridge::read_topology(*currentSong, scratch_ids),
+		                                       deluge::bridge::read_clip_places(*currentSong), *currentSong);
 	if (published == nullptr || !rebuilt || !(*published == *rebuilt)) {
 		std::fprintf(io.err, "EQUIVALENCE FAIL after %s: the published snapshot is not one rebuilt from scratch\n",
 		             when);
@@ -1132,8 +1132,8 @@ void clearRevealsClipValueTarget(Song* song) {
 	check(*played != base, "clear-reveals-clip-value: the player plays the automation, not the clip value");
 	actionLogger.deleteAllLogs();
 
-	deluge::edits::DeleteParamAutomation clear{*address};
-	check(apply_checked(ctx, clear) == Error::NONE, "clear-reveals-clip-value: the automation is cleared");
+	check(deluge::edits::delete_param_automation(ctx, *address) == Error::NONE,
+	      "clear-reveals-clip-value: the automation is cleared");
 	play();
 	const deluge::project::DocAutoParam& lane = *volume->doc();
 	check(lane.nodes().empty() && base_of(*volume) == base,
@@ -3222,7 +3222,7 @@ InstrumentClip* start_take(Song* song, int16_t early_note = -1, bool begin = tru
 	}
 	deluge::edits::Context ctx{*song, song->project};
 	deluge::edits::AddClip add{deluge::project::TrackId{source->output->id().value_or(0)},
-	                           deluge::model::ClipList::SESSION, at + 1, deluge::project::ClipId{source->id()}};
+	                           deluge::model::ClipList::Session, at + 1, deluge::project::ClipId{source->id()}};
 	if (deluge::edits::apply(ctx, add, nullptr) != Error::NONE || !add.id()) {
 		return nullptr;
 	}
@@ -6534,7 +6534,7 @@ void recordingStartTarget(Song* song) {
 			std::fprintf(io.err, "\n");
 		}
 		revert_checked(BEFORE, false, false);
-		check(song->clipForId(id) == nullptr && !song->project.topology.clips.contains(deluge::project::ClipId{id}),
+		check(song->clipForId(id) == nullptr && !song->project.clip_places.holds(deluge::project::ClipId{id}),
 		      "recording-start: undone, the overdub is gone");
 		// What the undo does to the session's play state is session-overdub's to judge, against the fork's
 		revert_checked(AFTER, false, false);
@@ -6547,7 +6547,7 @@ void recordingStartTarget(Song* song) {
 	// An empty clip on the source's track, playing
 	deluge::edits::Context ctx{*song, song->project};
 	deluge::edits::AddClip add{deluge::project::TrackId{source->output->id().value_or(0)},
-	                           deluge::model::ClipList::SESSION, at + 1, deluge::project::ClipId{source->id()}};
+	                           deluge::model::ClipList::Session, at + 1, deluge::project::ClipId{source->id()}};
 	if (deluge::edits::apply(ctx, add, nullptr) == Error::NONE && add.id()) {
 		Clip* empty = song->clipForId(std::to_underlying(*add.id()));
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -6737,7 +6737,7 @@ void arrangementEditsTarget(Song* song) {
 	};
 	const auto arrangement_only = [&](Clip* clip) {
 		return clip != nullptr && song->live.clips.arrangement_only_clips.getIndexForClip(clip) >= 0
-		       && std::ranges::contains(song->project.topology.arrangement_only_clips,
+		       && std::ranges::contains(song->project.clip_places.arrangement_only(),
 		                                deluge::project::ClipId{clip->id()});
 	};
 	const auto one_step_of_edits = [](const char* what) {
@@ -9696,8 +9696,8 @@ void songTickPlaysFromPlayerTarget(Song* song) {
 	check(tempoInFirstBar == kFirst / 100, "song-tick: the first bar plays the lane's first tempo");
 	check(tempoInSecondBar == kSecond / 100, "song-tick: the second bar plays the lane's second tempo");
 
-	deluge::edits::DeleteParamAutomation clear{*address};
-	check(deluge::edits::apply(ctx, clear) == Error::NONE, "song-tick: the tempo automation is deleted after");
+	check(deluge::edits::delete_param_automation(ctx, *address) == Error::NONE,
+	      "song-tick: the tempo automation is deleted after");
 	song->setParamsInAutomationMode(false);
 	publish();
 	arrangement.lastProcessedPos = posBefore;
@@ -10209,9 +10209,12 @@ void inactiveRowBindsNothingTarget(Song* song) {
 			players::PendingNoteOnList pending{};
 			const uint32_t before = players::playerDemandBinds;
 			{
-				// The row steps as the render steps it: on the render, with the render's own run held off
+				// The row steps as the render steps it: on the render, with the render's own run held off. The render
+				// plays a kit's rows from their published players, and a clip not the kit's active one publishes none:
+				// the step of its model row is a probe, so its reach into the row list is no fault
 				AudioExcludedSection section;
 				const deluge::memory::RenderBlock render;
+				const deluge::RenderReadProbe probe;
 				(void)clip->player().play_row(*ms, row, 0, pending);
 			}
 			check(players::playerDemandBinds == before,

@@ -42,6 +42,13 @@ constexpr uint32_t kCounterBits = ((uint32_t{1} << kEventCount) - 1) | kCycleCou
 	asm volatile("mcr p15, 0, %0, c9, c12, 3" : : "r"(bits) : "memory");
 }
 
+/// @brief Reads PMOVSR, the overflow flags: bit i for event counter i, bit 31 for the cycle counter.
+[[gnu::always_inline]] inline uint32_t read_pmovsr() {
+	uint32_t value = 0;
+	asm volatile("mrc p15, 0, %0, c9, c12, 3" : "=r"(value) : : "memory");
+	return value;
+}
+
 /// @brief Selects event counter @p index for the next PMXEVTYPER or PMXEVCNTR access.
 [[gnu::always_inline]] inline void write_pmselr(uint32_t index) {
 	asm volatile("mcr p15, 0, %0, c9, c12, 5" : : "r"(index) : "memory");
@@ -104,6 +111,10 @@ Sample PmuA9::read() {
 	// A braced list evaluates in order, so the counters are read 0 to 4.
 	return Sample{.cycles = cycles,
 	              .events = {read_event(0), read_event(1), read_event(2), read_event(3), read_event(4)}};
+}
+
+bool PmuA9::wrapped() const {
+	return (read_pmovsr() & kCounterBits) != 0;
 }
 
 } // namespace deluge::bench

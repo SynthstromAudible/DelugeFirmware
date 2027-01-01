@@ -105,12 +105,6 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		    && reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::params::kPortamento))
 		           != -2147483648
 		    && sound.lastNoteCode != deluge::synth::kNoLastNote;
-		for (int32_t e = 0; e < kNumEnvelopes; e++) {
-			setup.attack_is_zero[e] =
-			    static_cast<uint32_t>(
-			        reads->patched(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kEnv1Attack) + e))
-			    == -2147483648u;
-		}
 		std::copy_n(sound.params.source_values.begin(), setup.global_source_values.size(),
 		            setup.global_source_values.begin());
 		setup.initial_patching = sound.matrixBlock(*reads, Sound::PresetGather::ALL);

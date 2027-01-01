@@ -326,18 +326,18 @@ describe session_macros("scenes/session the song menu's macros", $ {
 		p.scene().enter_macros_config();
 		p.pad(16, 2);
 		p.pad(p.grid_x(1), p.grid_y(1));
-		const auto& slot = currentSong->project.arrangement.session_macros[2];
-		expect(static_cast<int>(slot.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::CLIP_LAUNCH));
-		expect(slot.clip_id.value_or(0)).to_equal(p.clip(1)->id());
-		expect(static_cast<int>(slot.section)).to_equal(p.section(1));
+		const auto slot_now = [] { return currentSong->project.session_macros.get()->slots[2]; };
+		expect(static_cast<int>(slot_now().kind)).to_equal(static_cast<int>(proj::SessionMacroKind::CLIP_LAUNCH));
+		expect(slot_now().clip_id.value_or(0)).to_equal(p.clip(1)->id());
+		expect(static_cast<int>(slot_now().section)).to_equal(p.section(1));
 		p.pad(p.grid_x(1), p.grid_y(1));
-		expect(static_cast<int>(slot.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::OUTPUT_CYCLE));
+		expect(static_cast<int>(slot_now().kind)).to_equal(static_cast<int>(proj::SessionMacroKind::OUTPUT_CYCLE));
 		p.pad(p.grid_x(1), p.grid_y(1));
-		expect(static_cast<int>(slot.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::SECTION));
+		expect(static_cast<int>(slot_now().kind)).to_equal(static_cast<int>(proj::SessionMacroKind::SECTION));
 		p.pad(p.grid_x(1), p.grid_y(1));
-		expect(static_cast<int>(slot.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::NO_MACRO));
+		expect(static_cast<int>(slot_now().kind)).to_equal(static_cast<int>(proj::SessionMacroKind::NO_MACRO));
 		p.pad(p.grid_x(1), p.grid_y(1));
-		expect(static_cast<int>(slot.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::CLIP_LAUNCH));
+		expect(static_cast<int>(slot_now().kind)).to_equal(static_cast<int>(proj::SessionMacroKind::CLIP_LAUNCH));
 		p.scene().exit_macros_config();
 	});
 
@@ -347,7 +347,7 @@ describe session_macros("scenes/session the song menu's macros", $ {
 		p.pad(16, 0);
 		p.pad(p.grid_x(1), p.grid_y(1));
 		p.pad(p.grid_x(3), p.grid_y(3));
-		const auto& slot = currentSong->project.arrangement.session_macros[0];
+		const auto& slot = currentSong->project.session_macros.get()->slots[0];
 		expect(slot.clip_id.value_or(0)).to_equal(p.clip(3)->id());
 		expect(static_cast<int>(slot.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::CLIP_LAUNCH));
 		p.scene().exit_macros_config();
@@ -357,12 +357,12 @@ describe session_macros("scenes/session the song menu's macros", $ {
 		Play p;
 		p.scene().enter_macros_config();
 		p.pad(p.grid_x(1), p.grid_y(1));
-		for (const auto& m : currentSong->project.arrangement.session_macros) {
+		for (const auto& m : currentSong->project.session_macros.get()->slots) {
 			expect(static_cast<int>(m.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::NO_MACRO));
 		}
 		p.pad(16, 1);
 		p.pad(15, 0);
-		for (const auto& m : currentSong->project.arrangement.session_macros) {
+		for (const auto& m : currentSong->project.session_macros.get()->slots) {
 			expect(static_cast<int>(m.kind)).to_equal(static_cast<int>(proj::SessionMacroKind::NO_MACRO));
 		}
 		p.scene().exit_macros_config();

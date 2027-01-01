@@ -51,6 +51,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 import std.compat;
+import deluge.project.clip_places;
 
 namespace deluge::project {
 
@@ -114,8 +115,18 @@ public:
 	/// @brief Takes the row @p address names away: a restore to a version with no row. Unnoted, as make_note_row().
 	/// @return Whether the row was held.
 	bool drop_note_row(const NoteRowAddress& address);
-	/// @return Whether @p clip makes and drops its own rows (RowAccess::holds_presence).
-	[[nodiscard]] bool holds_row_presence(ClipId clip) const;
+	/// @return @p clip's row order as a version (RowAccess::order); none for a clip ordered by pitch, or gone.
+	[[nodiscard]] Shared<RowOrder> row_order_version(ClipId clip) const;
+	/// @brief Runs the row-order hook with @p clip's order as it stands, before a write makes, drops or moves one of
+	///        its rows. With no hook, a write under LaneWrite::Unrecorded clears the history and any other recorded
+	///        write is an unheld edit; a clip ordered by pitch notes nothing.
+	/// It is noted by @p by.
+	void note_row_order(ClipId clip, Recorder by) const;
+	/// @brief @p clip's rows take @p order (RowAccess::reorder): an undo putting a kit clip's order back. Unnoted, as
+	///        make_note_row().
+	void reorder_rows(ClipId clip, const RowOrder& order);
+	/// @return Whether @p clip's rows are ordered by pitch (RowAccess::orders_by_pitch).
+	[[nodiscard]] bool orders_rows_by_pitch(ClipId clip) const;
 	/// @brief @p access reaches the rows from now on; a default-made one makes and drops none.
 	void set_row_access(RowAccess access) noexcept { row_access_.hook = access; }
 	/// @brief Runs the row hook with @p row as it stands, before it is written. With no hook, notes nothing. A record
@@ -129,6 +140,13 @@ public:
 	/// @brief @p changed runs whenever a row's record may have changed (RowsChanged). A copy of the song carries none.
 	/// @return The hook it replaces.
 	RowsChanged on_rows_changed(RowsChanged changed) noexcept { return std::exchange(rows_changed_.hook, changed); }
+	/// @brief @p changed runs whenever a clip's fields or audio record may have changed (ClipChanged). A copy of the
+	///        song carries none.
+	/// @return The hook it replaces.
+	ClipChanged on_clip_changed(ClipChanged changed) noexcept { return std::exchange(clip_changed_.hook, changed); }
+	/// @brief Runs the clip hook for @p clip: its fields or its audio record are written, before or after the write
+	///        within the same operation (the app reads them at the operation's end).
+	void clip_changed(ClipId clip) const;
 
 	/// @brief A copy of @p clip's fields, none where the clip is gone: what an undo step holds, never the live record,
 	///        which the render writes in place (a take lengthening its clip).
@@ -238,6 +256,10 @@ public:
 	/// The clock plays them composed with what plays on its own. Public, as every other part of the song.
 	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
 	NotedRecord<SongSettings, ModelEdit::Settings> settings{Shared<SongSettings>::make()};
+	/// The session macro table: what each assignable slot does. Every write is noted (a step holds it). Public, as
+	/// every other part of the song.
+	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
+	NotedRecord<SessionMacros> session_macros{Shared<SessionMacros>::make()};
 	/// What matching an external clock adds to the clock scale while the song plays: the clock's, published for what
 	/// shows; never saved, never undone.
 	int32_t clock_match = 0; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
@@ -248,13 +270,15 @@ public:
 	}
 	/// Each instrument clip's mode (scale mode), keyed by Clip::id. Public, as every other part of the song.
 	ClipModes clip_modes; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
-	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
+	/// The song's tracks, their devices and arrangement instances, in order.
 	Topology topology;
+	/// Each clip's list, place and track: the model holds a clip exactly while it has a place.
+	ClipPlaces clip_places; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
-	/// @brief The track a clip belongs to (Topology::track_of).
+	/// @brief The track a clip belongs to (ClipPlaces::track_of).
 	/// @param clip A clip's id.
-	/// @return The track's id, or nullopt for a clip the topology does not hold.
-	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return topology.track_of(clip); }
+	/// @return The track's id, or nullopt for a clip the model does not hold.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return clip_places.track_of(clip); }
 
 private:
 	/// @brief The next identity: counts up for the whole run.
@@ -266,12 +290,14 @@ private:
 	void note_row_by(const DocNoteRow& row, const RowNoted& noted) const;
 	void note_row_as_is_by(const NoteRowAddress& address, const RowNoted& noted) const;
 	void note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const;
+	void note_row_order_by(ClipId clip, const RowOrderNoted& noted) const;
 	DocClipFields* write_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted);
 
 	uint64_t identity_{nextIdentity()};
 	OwnHook<LaneAccess> lane_access_;
 	OwnHook<RowAccess> row_access_;
 	OwnHook<RowsChanged> rows_changed_;
+	OwnHook<ClipChanged> clip_changed_;
 };
 
 } // namespace deluge::project

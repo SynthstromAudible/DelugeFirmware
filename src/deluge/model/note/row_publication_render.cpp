@@ -21,8 +21,10 @@
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/note/row_publication.h"
 #include "model/song/settings_publication.h"
 #include "model/song/song.h"
@@ -45,6 +47,62 @@ namespace deluge::model {
 void destroy_row_set(ParamCollection& set) noexcept {
 	set.~ParamCollection();
 	delugeDealloc(&set);
+}
+
+void destroy_row_params(RowParams& box) noexcept {
+	box.~RowParams(); // the manager's destructor destroys its collections
+	memory::dealloc(&box);
+}
+
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_retired_row_params{0};
+std::atomic<uint32_t> g_row_params_swap_fallbacks{0};
+} // namespace
+
+uint32_t retired_row_params() noexcept {
+	return g_retired_row_params.load(std::memory_order_relaxed);
+}
+
+uint32_t row_params_swap_fallbacks() noexcept {
+	return g_row_params_swap_fallbacks.load(std::memory_order_relaxed);
+}
+
+void note_row_params_swap_fallback() noexcept {
+	g_row_params_swap_fallbacks.fetch_add(1, std::memory_order_relaxed);
+}
+#endif
+
+void RowPublishing::retire_params(RowParams& box) noexcept {
+#ifdef DELUGE_HOST
+	g_retired_row_params.fetch_add(1, std::memory_order_relaxed);
+#endif
+	box.older_retired = retiring_params_;
+	box.retire_after = published_ + 1;
+	retiring_params_ = &box;
+}
+
+void retire_row_params(RowParams& box) noexcept {
+	if (box.tabled_by == nullptr) {
+		destroy_row_params(box); // no table ever named it
+		return;
+	}
+	RowPublishing* owner = nullptr;
+	{
+		const AudioExcludedSection section;
+		owner = RowPublishing::is_live(box.tabled_by) ? box.tabled_by : nullptr;
+	}
+	if (owner == nullptr) {
+		destroy_row_params(box); // its publishing has gone, and every table that named the box with it
+		return;
+	}
+	// The row's expression set goes now, as the row does: marked gone, its players stop binding it (retire_row_set)
+	box.manager.dropExpressionParamSet();
+	// A table its publishing handed over may name it still: only the interaction tier retires it
+	contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E493"_f);
+	if (deluge_tier_current() == DELUGE_TIER_INTERACTION) {
+		owner->retire_params(box);
+	}
 }
 
 void RowPublishing::retire_set(ParamCollection& set) noexcept {
@@ -127,6 +185,10 @@ void RowPublishing::take(::Song& song) noexcept {
 	if (batch->settings) {
 		take_staged_settings(song);
 	}
+	// The views first: a row the take seeks or stops reads its clip's length as the same operation left it
+	for (const RowBatch::View& view : batch->views) {
+		view.clip->take_view(view.view, view.render_writes);
+	}
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));
@@ -143,6 +205,7 @@ void RowPublishing::take(::Song& song) noexcept {
 			playbackHandler.expectEventRendered();
 		}
 	}
+	taken_serial_.store(batch->serial, std::memory_order_release); // what it displaced may go now (reclaim_sets())
 }
 
 } // namespace deluge::model

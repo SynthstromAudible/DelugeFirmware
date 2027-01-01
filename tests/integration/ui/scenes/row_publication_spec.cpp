@@ -403,7 +403,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 			expect(f.clip->clone(stack, false)).to_equal(Error::NONE);
 		}
 		auto* clone = static_cast<InstrumentClip*>(stack->getTimelineCounter());
-		expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ArrangementOnly, 0,
 		                                       deluge::channel::MadeKind::TAKE))
 		    .to_equal(true);
 		deluge::channel::hand_in_made_clips(*f.song);
@@ -469,7 +469,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 		InstrumentClip* clone = clone_of(f);
 		expect(clone).not_().to_be_null();
 		if (clone != nullptr) {
-			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ArrangementOnly, 0,
 			                                       deluge::channel::MadeKind::TAKE))
 			    .to_equal(true);
 			settled(f);
@@ -491,7 +491,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 		expect(clone).not_().to_be_null();
 		const uint32_t before = f.song->live.rows.retired_while_played();
 		if (clone != nullptr) {
-			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ArrangementOnly, 0,
 			                                       deluge::channel::MadeKind::TAKE))
 			    .to_equal(true);
 			f.song->live.rows.gone(*clone); // its mark withdrawn: nothing publishes it
@@ -723,6 +723,42 @@ describe row_publication("an instrument clip's rows, published to the render one
 		}
 		expect(deluge::heldStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR) - held).to_equal(0u);
 		expect(positions).to_equal(std::vector<int32_t>{0, 24});
+	});
+
+	it("keeps a row's params at their address across an insert above it", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		(void)spec::add_drum<SoundDrum>(f);
+		const ParamManagerForTimeline* before = &f.clip->noteRows[1].params();
+		static_cast<void>(f.clip->noteRows.insertNoteRowAtIndex(0));
+		expect(std::ssize(f.clip->noteRows)).to_equal(std::ptrdiff_t{3});
+		expect(&f.clip->noteRows[2].params()).to_equal(before);
+	});
+
+	it("keeps a deleted row's params while the batch that drops it is untaken", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		(void)spec::add_drum<SoundDrum>(f);
+		current_and_settled(f);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), 1);
+		const std::size_t retiring = f.song->live.rows.params_retiring();
+		static_cast<void>(end_pass(f));
+		expect(retiring).to_equal(std::size_t{1});
+		expect(f.song->live.rows.params_retiring()).to_equal(std::size_t{1});
+	});
+
+	it("frees a deleted row's params once the batch that drops it is taken", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		(void)spec::add_drum<SoundDrum>(f);
+		current_and_settled(f);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), 1);
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		static_cast<void>(end_pass(f));
+		expect(f.song->live.rows.params_retiring()).to_equal(std::size_t{0});
 	});
 });
 // clang-format on

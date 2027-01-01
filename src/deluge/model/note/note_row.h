@@ -26,6 +26,7 @@ import std.compat;
 #include "model/note/ahead_repeat.h"
 #include "model/note/note.h"
 #include "model/note/note_vector.h"
+#include "model/note/row_params.h"
 #include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
@@ -341,11 +342,26 @@ public:
 	bool hasIndependentPlayPos();
 
 	/// @return The row's params: its sound's for a kit row, its expression's for a melodic row.
-	[[nodiscard]] ParamManagerForTimeline& params() noexcept { return params_; }
-	[[nodiscard]] const ParamManagerForTimeline& params() const noexcept { return params_; }
+	/// @pre The row is not one moved from: its box went with the move, and it has none.
+	[[nodiscard]] ParamManagerForTimeline& params() noexcept { return params_->manager; }
+	[[nodiscard]] const ParamManagerForTimeline& params() const noexcept { return params_->manager; }
+	/// @return The box the row's params live in: no row-list edit moves it (model::RowParams). The box is no part of
+	///         the row's value (a table names it, and it outlives the row), so a const row gives it whole.
+	/// @pre As params().
+	[[nodiscard]] deluge::model::RowParams& params_box() const noexcept { return *params_.get(); }
 
 private:
-	ParamManagerForTimeline params_;
+	/// @brief setDrum()'s start for a box a published table names: gives the row a new box and retires the old one
+	///        whole. The old box's lanes are parked in the model, its collections kept for the render. Holding the
+	///        render briefly, it marks the old main sets gone (their player lets go, and no bind takes them again) and
+	///        moves the row's expression set to the new box. The row's clip is marked for the next batch, which names
+	///        the new box. A removal (a null drum) swaps too: one box's allocation, the old one retired with the row.
+	/// @return False, having changed nothing, for a box no table names, an owner whose parking hands its collections
+	///         over, or no room for a box: setDrum() rebuilds the box in place, held.
+	bool replace_params_box(::Song& song, InstrumentClip& clip, bool backupOldParamManager);
+
+	/// The row's params, in a box of their own: a move of the row hands the box over, and the box stays put.
+	deluge::model::RowParamsHandle params_;
 
 public:
 	/// A take's row with its own length repeats at its own end (deluge::modulation::catchUpArrangementTakes()).

@@ -21,6 +21,7 @@
 #include "project/topology/topology.h"
 
 import std.compat;
+import deluge.project.clip_places;
 
 class Clip;
 class Drum;
@@ -59,10 +60,16 @@ struct TopologySnapshot {
 	bool operator==(const TopologySnapshot&) const = default;
 };
 
-/// @brief The snapshot @p topology makes of @p song: every id resolved to the runtime object that holds it.
-/// @param topology The records to resolve.
+/// @brief The snapshot @p topology and @p places make of @p song: every id resolved to the runtime object that holds
+///        it.
+/// @param topology The track records to resolve.
+/// @param places   The clip places to resolve: the lists, in order.
 /// @param song     The song whose runtime objects hold the ids.
 /// @return The snapshot, or nullopt when a recorded id names no runtime object (the records are stale).
-[[nodiscard]] std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology, ::Song& song);
+[[nodiscard]] std::optional<TopologySnapshot> build_topology_snapshot(const project::Topology& topology,
+                                                                      const project::ClipPlaces& places, ::Song& song);
+
+/// @brief The snapshot @p song's records make of it (its topology and clip places).
+[[nodiscard]] std::optional<TopologySnapshot> build_topology_snapshot(::Song& song);
 
 } // namespace deluge::model

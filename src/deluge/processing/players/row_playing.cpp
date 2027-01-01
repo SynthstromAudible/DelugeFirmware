@@ -39,6 +39,7 @@
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/note/row_params.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/params/staged_repeat.h"
@@ -61,6 +62,7 @@
 
 #include "util/notify.h"
 
+import deluge.base.contract;
 import std.compat;
 
 using namespace deluge::site::literals;
@@ -69,14 +71,70 @@ using deluge::model::model_log;
 namespace deluge::players {
 
 namespace {
+/// @return @p clip_stack naming @p row as the render plays it: by its model row where the walk has one, else by its
+///         stack id alone (its published place, or a kit row's slot).
+ModelStackWithNoteRow* row_stack_of(ModelStackWithTimelineCounter& clip_stack, const PlayedRow& row) {
+	return row.kit_slot ? clip_stack.addKitSlot(row.stack_id) : clip_stack.addNoteRow(row.stack_id, row.model);
+}
+} // namespace
 
-/// Whether the render plays @p player's clip from its rows' published records: on the render, for a clip whose render
-/// no longer walks its rows and that has handed the render a table.
-bool plays_published(const ClipPlayer& player) {
-	return memory::onRenderTier() && !render_walks_rows(player.clip()) && player.reachable();
+bool ClipPlayer::plays_published() const {
+	return memory::onRenderTier() && !render_walks_rows(clip_) && reachable();
 }
 
-} // namespace
+const RowPlayer* ClipPlayer::slot_player(int32_t slot) const noexcept {
+	if (slot < 0 || slot >= std::ssize(rows_)) {
+		return nullptr;
+	}
+	const RowPlayer& player = rows_[static_cast<std::size_t>(slot)];
+	return player.pending || player.record == nullptr ? nullptr : &player;
+}
+
+std::optional<SlotPlay> ClipPlayer::slot_play(int32_t slot) const {
+	const RowPlayer* player = slot_player(slot);
+	if (player == nullptr) {
+		return std::nullopt;
+	}
+	const PlayedRow row{.player = const_cast<RowPlayer*>(player), .record = player->record};
+	const bool playing_reversed = reversed(row);
+	return SlotPlay{.pos = last_pos(row),
+	                .live_pos = static_cast<int32_t>(live_pos(row, playing_reversed)),
+	                .length = length(row),
+	                .repeat_count = repeat_count_of(row),
+	                .reversed = playing_reversed,
+	                .independent = row.independent(),
+	                .direction = direction_of(row)};
+}
+
+bool ClipPlayer::seek_kit_params(ModelStackWithTimelineCounter& stack, uint32_t pos) {
+	if (clip_.output == nullptr || clip_.output->type != OutputType::KIT || !plays_published()) {
+		return false;
+	}
+	for (RowPlayer& row : rows_) {
+		if (row.pending || row.record == nullptr || row.params == nullptr) {
+			continue;
+		}
+		ParamManagerForTimeline& manager = row.params->manager;
+		if (!manager.mightContainAutomation()) {
+			continue;
+		}
+		const model::LaneOwner owner =
+		    row.drum != nullptr ? model::owner_of(*row.drum) : model::owner_of(*clip_.output);
+		const PlayedRow played{.player = &row, .record = row.record, .stack_id = slot_of(row), .kit_slot = true};
+		ModelStackWithThreeMainThings* rowStack = row_stack_of(stack, played)->addOtherTwoThings(owner, &manager);
+		manager.setPlayPos(pos, rowStack, rowStack->isCurrentlyPlayingReversed());
+	}
+	return true;
+}
+
+bool ClipPlayer::slot_allows_note_tails(ModelStackWithNoteRow& stack) const {
+	const RowPlayer* row = slot_player(stack.noteRowId);
+	if (row == nullptr || row->drum == nullptr || row->params == nullptr) {
+		return true;
+	}
+	return row->drum->allowNoteTails(
+	    stack.addOtherTwoThings(model::owner_of(*row->drum), &row->params->manager)->addSoundFlags());
+}
 
 PlayedRow ClipPlayer::played_row(NoteRow& row, int32_t stack_id, RowPlayer& scratch) noexcept {
 	RowPlayer* player = row_player_to_write(clip_, row);
@@ -88,14 +146,19 @@ PlayedRow ClipPlayer::played_row(NoteRow& row, int32_t stack_id, RowPlayer& scra
 
 template <class Fn>
 void ClipPlayer::for_each_row(Fn fn) {
-	if (plays_published(*this)) {
+	if (plays_published()) {
 		const RowListOffLimits off_limits; // the rows play from their records: a model row read is a fault
+		// A kit row's stack id is its place in the rows (the published table's order), a melodic row's its y
+		const bool kit = kit_;
 		for (RowPlayer& player : rows_) {
 			if (player.pending || player.record == nullptr) {
 				player.missed_steps = true; // made since the table the render took: it plays from the next, sought
 				continue;
 			}
-			PlayedRow row{.player = &player, .record = player.record, .stack_id = player.record->y};
+			PlayedRow row{.player = &player,
+			              .record = player.record,
+			              .stack_id = kit ? slot_of(player) : player.record->y,
+			              .kit_slot = kit};
 			fn(row);
 		}
 		return;
@@ -199,7 +262,13 @@ OwnerPlayers ClipPlayer::players_of(const PlayedRow& row) {
 		return instrument.playersFor(clip_, *row.model);
 	}
 	ActiveClipSets& sets = instrument.active_sets();
-	return {.clip = sets.clip() == &clip_ ? &sets : nullptr, .row_id = row.player->id};
+	OwnerPlayers players{.clip = sets.clip() == &clip_ ? &sets : nullptr, .row_id = row.player->id};
+	// A kit's sound drum row played as published: its drum's player, where it plays the row's params
+	if (row.kit_slot) {
+		deluge::contract::audit(clip_.output->type == OutputType::KIT); // a clip changes kind only as a copy
+		players.instance = static_cast<Kit&>(instrument).drum_player_of(*row.player);
+	}
+	return players;
 }
 
 bool ClipPlayer::auditioning(const PlayedRow& row) const {
@@ -228,7 +297,7 @@ void ClipPlayer::mpe_values(const PlayedRow& row, int16_t* values) {
 int32_t ClipPlayer::play_row(ModelStackWithTimelineCounter& clip_stack, PlayedRow& row, int32_t ticksSinceLast,
                              PendingNoteOnList* pendingNoteOnList) {
 	InstrumentClip* clip = &clip_;
-	ModelStackWithNoteRow* modelStack = clip_stack.addNoteRow(row.stack_id, row.model);
+	ModelStackWithNoteRow* modelStack = row_stack_of(clip_stack, row);
 	RowPlayer& player = *row.player;
 
 	int32_t effectiveLength = length(row);
@@ -367,6 +436,11 @@ int32_t ClipPlayer::play_row(ModelStackWithTimelineCounter& clip_stack, PlayedRo
 	const NoteVector& notes = row.notes();
 
 	if (row.muted()) {
+		// A note the row sounds ends here: the render may have started it from the record from before the mute, in
+		// the pass the mute's own stop came before
+		if (player.sounding()) {
+			stop_row(*modelStack, row, true);
+		}
 noFurtherNotes:
 		// If this NoteRow has independent length set, make sure we come back at its end. Otherwise, the Clip
 		// handles this.
@@ -478,11 +552,11 @@ stopNote:
 						}
 						else if (clip->output->type == OutputType::KIT && drum && drum->type == DrumType::SOUND
 						         && clip->arpSettings.mode == ArpMode::OFF) { // For Kits
-							if (((SoundDrum*)drum)->hasCutModeSamples(&row.model->params())) {
+							if (((SoundDrum*)drum)->hasCutModeSamples(row.params())) {
 								goto stopNote;
 							}
 
-							if (((SoundDrum*)drum)->hasAnyTimeStretchSyncing(&row.model->params())) {
+							if (((SoundDrum*)drum)->hasAnyTimeStretchSyncing(row.params())) {
 								goto stopNote;
 							}
 						}
@@ -628,7 +702,7 @@ void ClipPlayer::play_rows(ModelStackWithTimelineCounter& clip_stack) {
 		ticks_til_next_row_event_ = clip.lastProcessedPos;
 	}
 	else {
-		ticks_til_next_row_event_ = clip.loopLength() - clip.lastProcessedPos;
+		ticks_til_next_row_event_ = clip.played_loop_length() - clip.lastProcessedPos;
 	}
 
 	// see if it's starting or ending - might be needed for iterance
@@ -815,15 +889,18 @@ doNewProbability:
 }
 
 void ClipPlayer::send_pending(ModelStackWithTimelineCounter& clip_stack, PendingNoteOn& pending) {
-	ModelStackWithNoteRow* modelStackWithNoteRow = clip_stack.addNoteRow(pending.row.stack_id, pending.row.model);
+	ModelStackWithNoteRow* modelStackWithNoteRow = row_stack_of(clip_stack, pending.row);
 
 	int16_t mpeValues[kNumExpressionDimensions];
 	mpe_values(pending.row, mpeValues);
 
 	if (clip_.output->type == OutputType::KIT) {
 		Drum* drum = pending.row.drum();
+		if (drum == nullptr || pending.row.params() == nullptr) {
+			return; // a row played as published whose drum or params its table does not name
+		}
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStackWithNoteRow->addOtherTwoThings(model::owner_of(*drum), &pending.row.model->params());
+		    modelStackWithNoteRow->addOtherTwoThings(model::owner_of(*drum), pending.row.params());
 
 		drum->kit->noteOnPreKitArp(modelStackWithThreeMainThings, drum, pending.velocity, mpeValues, MIDI_CHANNEL_NONE,
 		                           pending.sampleSyncLength, pending.ticksLate);
@@ -920,8 +997,8 @@ storePendingNoteOn:
 			    ->sendNote(modelStackWithThreeMainThings, false, row.y(), nullptr, MIDI_CHANNEL_NONE, lift);
 		}
 	}
-	else if (drum && row.model != nullptr) {
-		ParamManagerForTimeline* paramManager = &row.model->params();
+	else if (drum && row.params() != nullptr) {
+		ParamManagerForTimeline* paramManager = row.params();
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack.addOtherTwoThings(model::owner_of(*drum), paramManager);
 
@@ -1050,9 +1127,9 @@ void ClipPlayer::late_start(ModelStackWithNoteRow& modelStack, PlayedRow& row, c
 	Sound* sound = nullptr;
 	ParamManagerForTimeline* thisParamManager;
 	Drum* drum = row.drum();
-	if (drum && drum->type == DrumType::SOUND && row.model != nullptr) {
+	if (drum && drum->type == DrumType::SOUND && row.params() != nullptr) {
 		sound = (SoundDrum*)drum;
-		thisParamManager = &row.model->params();
+		thisParamManager = row.params();
 	}
 	else if (clip_.output->type == OutputType::SYNTH) {
 		sound = (SoundInstrument*)clip_.output;
@@ -1184,7 +1261,7 @@ void ClipPlayer::resume_rows(ModelStackWithTimelineCounter& clip_stack, bool may
 	const RowPlayHold held;
 	for_each_row([&](PlayedRow& row) {
 		if (!row.muted()) {
-			resume_row(*clip_stack.addNoteRow(row.stack_id, row.model), row, may_make_sound);
+			resume_row(*row_stack_of(clip_stack, row), row, may_make_sound);
 		}
 	});
 	observe();
@@ -1192,7 +1269,7 @@ void ClipPlayer::resume_rows(ModelStackWithTimelineCounter& clip_stack, bool may
 
 void ClipPlayer::stop_rows(ModelStackWithTimelineCounter& clip_stack, bool sound_change) {
 	const RowPlayHold held;
-	for_each_row([&](PlayedRow& row) { stop_row(*clip_stack.addNoteRow(row.stack_id, row.model), row, sound_change); });
+	for_each_row([&](PlayedRow& row) { stop_row(*row_stack_of(clip_stack, row), row, sound_change); });
 	observe();
 }
 
@@ -1254,19 +1331,27 @@ void ClipPlayer::seek_row(PlayedRow& row, int32_t new_pos) {
 void ClipPlayer::reseek_row(RowPlayer& player) {
 	PlayedRow row{.player = &player, .record = player.record, .stack_id = player.record->y};
 	// Where the clip stands, as from its start: what a seek to the clip's position gives the row
-	seek_row(row, std::max<int32_t>(clip_.repeatCount, 0) * clip_.loopLength()
+	seek_row(row, std::max<int32_t>(clip_.repeatCount, 0) * clip_.played_loop_length()
 	                  + clip_.getCurrentPosAsIfPlayingInForwardDirection());
 }
 
 void ClipPlayer::stop_dropped(::Song& song, RowPlayer& row) {
-	// A kit's row is the model's while it plays: its delete stops its note
-	if (!row.sounding() || row.record == nullptr || clip_.output == nullptr || clip_.output->type == OutputType::KIT) {
+	if (!row.sounding() || row.record == nullptr || clip_.output == nullptr) {
+		return;
+	}
+	const bool kit = kit_; // set by the take that drops the row, before it stops it
+	// A kit row's note ends on its drum, with its params box: the box is freed only through the retire queue once
+	// this take has ended (RowPublishing::reclaim_sets()), and the drum through AudioEngine::retire. A row the take
+	// names no drum or box for (its drum gone from the track table, or its sets dropped at its deletion) has no note
+	// left to end
+	if (kit && (row.drum == nullptr || row.params == nullptr)) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, &song, &clip_);
-	PlayedRow played{.player = &row, .record = row.record, .stack_id = row.record->y};
-	stop_row(*clip_stack->addNoteRow(played.stack_id, nullptr), played, true);
+	PlayedRow played{
+	    .player = &row, .record = row.record, .stack_id = kit ? slot_of(row) : row.record->y, .kit_slot = kit};
+	stop_row(*row_stack_of(*clip_stack, played), played, true);
 }
 
 // TODO: make this compatible with reverse playback
@@ -1334,7 +1419,7 @@ void ClipPlayer::resume_row_from_clone_at_y(ModelStackWithTimelineCounter& origi
 	auto& original_clip = *static_cast<InstrumentClip*>(original_stack.getTimelineCounter());
 	ClipPlayer& original = original_clip.player();
 	const int32_t y = clone_row.y();
-	const bool published = plays_published(original);
+	const bool published = original.plays_published();
 	// The original's model row, where the render walks it: null where it has none, which is ok
 	NoteRow* original_row = published ? nullptr : original_clip.getNoteRowForYNote(y);
 	ModelStackWithNoteRow& original_row_stack = *original_stack.addNoteRow(y, original_row);

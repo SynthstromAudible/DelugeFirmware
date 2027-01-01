@@ -267,11 +267,13 @@ unsafe extern "C" {
     fn deluge_render_model_reads() -> u32;
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
+    fn deluge_render_clip_field_read_faults() -> u32;
     fn deluge_render_row_list_read_faults() -> u32;
     fn deluge_render_clip_field_reads() -> u32;
     fn deluge_render_clip_list_reads() -> u32;
     fn deluge_render_output_list_reads() -> u32;
     fn deluge_render_settings_read_faults() -> u32;
+    fn deluge_render_plays_unseeded() -> u32;
     fn deluge_row_play_writes_unheld() -> u32;
     fn deluge_row_play_reads_unheld() -> u32;
     fn deluge_plays_record_audit(scene: *const std::ffi::c_char) -> u32;
@@ -932,12 +934,32 @@ fn hard_exit(mut code: i32) -> ! {
     println!("RENDER-CLIP-FIELD-READ n={clip_fields}");
     println!("RENDER-CLIP-LIST-READ n={clip_lists}");
     println!("RENDER-OUTPUT-LIST-READ n={outputs}");
+    // Reads the render made of a clip's fields or audio record outside a probe: it reads a clip's view
+    // (`model/clip/clip_view.h`), so any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_clip_field_faults = unsafe { deluge_render_clip_field_read_faults() };
+    if render_clip_field_faults != 0 {
+        println!("RENDER-CLIP-FIELD-FAULT n={render_clip_field_faults}");
+        if code == 0 {
+            code = 3;
+        }
+    }
     // Reads the render made of the song's settings record, which it reads only as the song published them
     // (`model/song/settings_publication.h`): any fails an otherwise passing run (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
     let render_settings_reads = unsafe { deluge_render_settings_read_faults() };
     if render_settings_reads != 0 {
         println!("RENDER-SETTINGS-READ n={render_settings_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Reads the render made of a track's or kit row's plays before anything set them (`model/topology/track_plays.h`):
+    // any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let plays_unseeded = unsafe { deluge_render_plays_unseeded() };
+    if plays_unseeded != 0 {
+        println!("RENDER-PLAYS-UNSEEDED n={plays_unseeded}");
         if code == 0 {
             code = 3;
         }

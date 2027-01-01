@@ -557,8 +557,7 @@ void deleteWhileRecordingCase(InstrumentClip* clip, ModelStackWithAutoParam* lan
 	const int32_t len = clip->loopLength();
 	recordAt(lane, 300000000, len / 8);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::DeleteParamAutomation erase{*address};
-	const bool applied = deluge::edits::apply(ctx, erase) == Error::NONE;
+	const bool applied = deluge::edits::delete_param_automation(ctx, *address) == Error::NONE;
 	renderBlockStart();
 	recordAt(lane, 600000000, len * 7 / 8);
 	const auto& nodes = lane->doc()->nodes();

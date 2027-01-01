@@ -28,8 +28,6 @@ namespace deluge::model {
 struct StepLabel {
 	/// What the step is, for the gates that key on it (the RECORD bypass, joins by unconverted code, navigation).
 	ActionType type;
-	/// Whether a menu opened it: a step may open from a menu only when the gate allows it there.
-	bool from_menu = false;
 };
 
 } // namespace deluge::model

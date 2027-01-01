@@ -25,7 +25,7 @@ retrofitted onto the lift over the legacy layout.
   (`voicing::SoundConfig`, its `sources[s]` the oscillators' playback settings); `Source` (`processing/source.h`) keeps
   the oscillator type, the ranges' files and the DX7 patch until they become the sound's resources.
 - **Modulated per-block values**: the **Patcher** reads a `ControlBlock` (patched preset values + cables) and writes
-  a **flat** `paramFinalValues[]` (`ParamPlane`/`VoiceParams`, `instruments/classic/audio/modulation/param_plane.h`), indexed by the global
+  a **flat** `paramFinalValues[]` (now the classic matrix's `ParamPlane<Scope::Voice>`), indexed by the global
   `LOCAL_*` enum. Components read their slice by **A/B offset**: `paramFinalValues[LOCAL_OSC_A_PHASE_WIDTH + s]`,
   `LOCAL_CARRIER_0_FEEDBACK + s`, etc.
 - The flat plane is consumed by **distinct concerns** that a typed model would separate:
@@ -85,7 +85,7 @@ Separate the **dispatch boundary** from **param ownership** (the two top concern
   Ports + the polymorphic boundary are the *same* arc, not a fork. (`synth_l1_engine_architecture.md`.)
 - **Param ownership — done since** (2026-12-11): each source and engine takes typed params, and none in
   `src/instruments/classic/audio/sources/` or `src/instruments/classic/audio/engines/` reads a `LOCAL_*` index; the flat plane stays the matrix's own
-  (`instruments/classic/audio/modulation/param_plane.h`). What follows is the plan as written. **Param ownership — still deferred.** The
+  (`ParamPlane`, in `deluge.instruments.classic.audio.matrix`). What follows is the plan as written. **Param ownership — still deferred.** The
   folded `backend::Source` initially still reads its modulated values from
   the flat `paramFinalValues[LOCAL_* + s]` plane (bit-exact, unchanged). Giving each source **typed, owned params**
   is the later OO phase below — premature to retrofit during the lift (it reshapes when ownership lands).

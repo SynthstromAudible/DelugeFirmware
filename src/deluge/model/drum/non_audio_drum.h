@@ -51,8 +51,8 @@ public:
 
 	int8_t channelEncoderCurrentOffset = 0;
 
-	/// @brief The non-audio drum channel (MIDI channel for MIDIDrum, gate channel for GateDrum): the engine's copy of
-	///        `DocDrum::channel`, which projectRecord() takes after each write of the record.
+	/// @brief [audio] [interaction] The non-audio drum channel (MIDI channel for MIDIDrum, gate channel for GateDrum):
+	///        on the render as the take published it, else its record's `DocDrum::channel`.
 	/// @pre The drum is bound to its DocDrum.
 	/// @return The channel.
 	[[nodiscard]] uint8_t channel() const;
@@ -60,13 +60,17 @@ public:
 	/// @pre The drum is bound to its DocDrum.
 	/// @param newChannel The channel.
 	void setChannel(uint8_t newChannel);
-	void projectRecord() override;
 
 	ArpeggiatorBase* getArp() { return &arpeggiator; }
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = NULL) { return &arpSettings; }
 
+	/// @brief Sounds @p noteCodePostArp, storing the channel it goes out on in @p arpNote's
+	///        `outputMemberChannel[noteIndex]`, where its note-off finds it.
 	virtual void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) { state_ = true; };
-	virtual void noteOffPostArp(int32_t noteCodePostArp) { state_ = false; };
+	/// @brief Ends @p noteCodePostArp on the channel its note-on stored, @p sentOn (the arpeggiator's
+	///        `outputMIDIChannelOff`), so a channel change while it sounds doesn't leave it on; on the drum's own
+	///        channel where none is stored.
+	virtual void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn) { state_ = false; };
 
 	void writeArpeggiatorToFile(Serializer& writer);
 
@@ -77,6 +81,4 @@ protected:
 	/// @return Whether @p field stepped.
 	bool modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
 	               uint8_t deluge::project::DrumIdentity::* field, int32_t numValues);
-
-	uint8_t channel_{0}; ///< the record's channel, as projectRecord() last took it
 };

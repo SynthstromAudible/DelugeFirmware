@@ -3,6 +3,7 @@
 
 #include "app/hosts.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -29,6 +30,7 @@
 #include "model/note/ahead_repeat.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/setting_projection.h"
@@ -166,8 +168,10 @@ void render_extend(Clip& clip, int32_t length) {
 	deluge::memory::noteRenderBlock(false);
 }
 
-/// @return @p clip's loop length as the render reads it.
+/// @return @p clip's loop length as the render reads it, at the top of a block: the song's changes taken first, as
+///         the render takes them (its view of the clip with them).
 int32_t render_length(const Clip& clip) {
+	currentSong->live.rows.settle(*currentSong);
 	deluge::memory::noteRenderBlock(true);
 	const int32_t length = clip.loopLength();
 	deluge::memory::noteRenderBlock(false);
@@ -288,7 +292,7 @@ InstrumentClip* take_of(spec::SongFixture& f) {
 	}
 	auto* take = static_cast<InstrumentClip*>(stack->getTimelineCounter());
 	take->setSection(255);
-	if (!deluge::channel::note_made_clip(*take, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+	if (!deluge::channel::note_made_clip(*take, deluge::model::ClipList::ArrangementOnly, 0,
 	                                     deluge::channel::MadeKind::TAKE)) {
 		return nullptr;
 	}
@@ -330,6 +334,8 @@ void render_loop_end(spec::SongFixture& f, InstrumentClip& take) {
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &take);
 	take.lastProcessedPos = take.loopLength();
+	f.song->live.rows.settle(
+	    *f.song); // the block's top: the render takes the song's changes, the take's view with them
 	deluge::memory::noteRenderBlock(true);
 	take.Clip::processCurrentPos(stack, 0); // the clip's own part: the loop end, no row played
 	deluge::memory::noteRenderBlock(false);
@@ -493,6 +499,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(deluge::edits::set_recorded_length(ctx, id_of(*f.clip), trimmed)).to_equal(Error::NONE);
 		expect(f.clip->loopLength()).to_equal(static_cast<int32_t>(trimmed));
 		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+		f.song->live.rows.settle(*f.song); // the block's top: the render takes the trim's view
 		const uint32_t allocations = deluge::render_model_allocations();
 		deluge::memory::noteRenderBlock(true);
 		f.clip->finishLinearRecording(stack, nullptr, 0);
@@ -630,6 +637,52 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("lands a take's early note on a kit row the render plays as published in its drum's row", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		fresh(*f.song);
+		f.song->live.rows.settle(*f.song); // the drum's row reaches the render, its player holding its record
+		drum->earlyNoteVelocity = 90;
+		drum->earlyNoteStillActive = true;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const std::size_t before = f.clip->noteRows[0].notes().size();
+		const uint32_t writes = deluge::render_record_writes();
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		deluge::channel::record_recording_changes(*f.song);
+		const NoteRow& row = *f.clip->getNoteRowForDrum(drum);
+		expect(row.notes().size()).to_equal(before + 1);
+		expect(row.notes()[0].velocity).to_equal(90);
+		fresh(*f.song);
+	});
+
+	it("drops an early kit note whose drum's row went before the drain, breaking no history", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		fresh(*f.song);
+		NoteRow& row = f.clip->noteRows[0];
+		row.bindDocNoteRow(nullptr); // as between a row's insert and its bind: the note waits on its drum's row
+		row.drum->earlyNoteVelocity = 90;
+		row.drum->earlyNoteStillActive = true;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		f.song->live.rows.settle(*f.song);
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			const AudioExcludedSection held;
+			f.clip->deleteNoteRow(stack, 0);
+		}
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.history_broken()).to_be_false();
+		fresh(*f.song);
+	});
+
 	it("counts a report the full table cannot hold, and the render writes nothing instead", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
@@ -709,6 +762,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		expect(f.clip->loopLength()).to_equal(length * 2);
 		expect(notes_at(f, 60)).to_equal(2UZ);
+		expect(render_length(*f.clip)).to_equal(length * 2); // the take of the landed length's view
 		expect(f.clip->playback_length()).to_equal(0);
 		fresh(*f.song);
 	});
@@ -1174,7 +1228,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
 		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
-		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		render_extend(*f.clip, f.clip->loopLength() * 2);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

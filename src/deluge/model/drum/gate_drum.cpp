@@ -22,6 +22,7 @@
 #include "model/model_stack.h"
 #include "modulation/arpeggiator.h"
 #include "processing/engines/cv_engine.h"
+#include "project/drum_type.h"
 #include "project/lane_write_scope.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
@@ -32,7 +33,7 @@ import deluge.base.text.number_format;
 GateDrum::GateDrum() : NonAudioDrum(DrumType::GATE) {
 	// The gate channel default (2) is applied by adoptDrum when it binds the DocDrum — the ctor runs before the drum is
 	// bound, so it can't write the model here.
-	arpSettings.numOctaves = kGateRowArpOctaves;
+	arpSettings.numOctaves = deluge::project::kGateRowArpOctaves;
 }
 
 void GateDrum::noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t velocity, int16_t const* mpeValues,
@@ -61,13 +62,13 @@ void GateDrum::noteOff(ModelStackWithThreeMainThings* modelStack, int32_t veloci
 		if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 			break;
 		}
-		noteOffPostArp(instruction.glideNoteCodeOffPostArp[n]);
+		noteOffPostArp(instruction.glideNoteCodeOffPostArp[n], instruction.glideOutputMIDIChannelOff[n]);
 	}
 	for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 		if (instruction.noteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 			break;
 		}
-		noteOffPostArp(instruction.noteCodeOffPostArp[n]);
+		noteOffPostArp(instruction.noteCodeOffPostArp[n], instruction.outputMIDIChannelOff[n]);
 	}
 }
 
@@ -125,10 +126,13 @@ int32_t GateDrum::getNumChannels() {
 
 void GateDrum::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) {
 	NonAudioDrum::noteOnPostArp(noteCodePostArp, arpNote, noteIndex);
-	cvEngine.sendNote(true, channel(), ALL_NOTES_OFF); // Gate only - a gate drum doesn't drive a CV output
+	const uint8_t gate = channel();
+	arpNote->outputMemberChannel[noteIndex] = {.channel = gate}; // where the gate-off goes
+	// Gate only - a gate drum doesn't drive a CV output
+	cvEngine.sendNote(true, gate, ALL_NOTES_OFF);
 }
 
-void GateDrum::noteOffPostArp(int32_t noteCodePostArp) {
-	NonAudioDrum::noteOffPostArp(noteCodePostArp);
-	cvEngine.sendNote(false, channel(), ALL_NOTES_OFF);
+void GateDrum::noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn) {
+	NonAudioDrum::noteOffPostArp(noteCodePostArp, sentOn);
+	cvEngine.sendNote(false, sentOn.sent() ? sentOn.channel : channel(), ALL_NOTES_OFF);
 }

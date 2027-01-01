@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/row_publication.h"
+#include "model/note/row_params.h"
 #include "model/song/settings_publication.h"
 #include "processing/players/clip_player.h"
 
@@ -24,8 +25,11 @@
 #include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
@@ -62,6 +66,7 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 			continue; // a row bound to no record is published by none
 		}
 		const project::NoteRowId id = *record->row_id;
+		row->params_box().tabled_by = &owner; // a table may hold the box: it outlives the row
 		project::Shared<project::DocNoteRow> version;
 		if (!all && previous != nullptr && !std::ranges::contains(changed, id)) {
 			for (const ClipRows::Entry& entry : previous->rows) {
@@ -77,12 +82,26 @@ std::unique_ptr<ClipRows> build(RowPublishing& owner, const InstrumentClip& clip
 		// A row of a list the render plays only as published: its set rides the table, and outlives it (retire_set)
 		ParamCollection* expression = nullptr;
 		if (!clip.render_needs_row_list()) {
-			expression = const_cast<NoteRow*>(row)->params().getExpressionParamSet();
+			expression = row->params_box().manager.getExpressionParamSet();
 			if (expression != nullptr) {
 				expression->mark_row_tabled(owner);
 			}
 		}
-		rows->rows.push_back({.id = id, .source = record, .record = std::move(version), .expression = expression});
+		// A MIDI or gate drum row's arp set rides the table whatever the walk flag; a sound drum's arp is its sound's
+		ParamCollection* arp = nullptr;
+		if (row->drum != nullptr && row->drum->type != DrumType::SOUND) {
+			const ParamCollectionSummary* summary = row->params_box().manager.getArpParamSetSummary();
+			arp = summary != nullptr ? summary->paramCollection : nullptr;
+			if (arp != nullptr) {
+				arp->mark_row_tabled(owner);
+			}
+		}
+		rows->rows.push_back({.id = id,
+		                      .source = record,
+		                      .record = std::move(version),
+		                      .expression = expression,
+		                      .params = &row->params_box(),
+		                      .arp = arp});
 	}
 	return rows;
 }
@@ -97,6 +116,46 @@ void for_each_instrument_clip(::Song& song, Visit visit) {
 			}
 		}
 	}
+}
+
+/// @brief Calls @p visit with each clip of @p song, of any type: listed, or made since the last commit.
+template <class Visit>
+void for_each_clip(::Song& song, Visit visit) {
+	for (ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (int32_t i = 0; i < static_cast<int32_t>(clips->size()); ++i) {
+			visit(*(*clips)[static_cast<std::size_t>(i)]);
+		}
+	}
+	for (Clip* clip : channel::pending_made_clips(song)) {
+		visit(*clip);
+	}
+}
+
+/// @brief Calls @p mark with each kit clip of @p song whose kit's rows' drums the newest track table names otherwise
+///        than the published one: a clip player finds its rows' drums in the track table as it takes their table
+///        (ClipPlayer::take_rows()), so a table naming other drums must reach each such clip's player with a table.
+template <class Mark>
+void for_each_redrummed_kit_clip(::Song& song, Mark mark) {
+	const TrackTable* newest = newest_tracks(song);
+	const TrackTable* published = published_tracks();
+	if (published != nullptr && published->song != &song) {
+		published = nullptr;
+	}
+	const auto same = [](const TrackEntry* a, const TrackEntry* b) {
+		if (a == nullptr || b == nullptr) {
+			return a == b;
+		}
+		return a->rows == b->rows && a->row_ids == b->row_ids;
+	};
+	for_each_instrument_clip(song, [&](InstrumentClip& clip) {
+		if (clip.output == nullptr || clip.output->type != OutputType::KIT) {
+			return;
+		}
+		if (!same(newest != nullptr ? newest->find(*clip.output) : nullptr,
+		          published != nullptr ? published->find(*clip.output) : nullptr)) {
+			mark(clip);
+		}
+	});
 }
 
 /// @return @p song's instrument clip @p id: listed, or made since the last commit and not yet handed in.
@@ -178,6 +237,17 @@ RowPublishing::~RowPublishing() {
 		ParamCollection* const set = std::exchange(retiring_, retiring_->retire_link().next);
 		destroy_row_set(*set); // the render plays this song no more
 	}
+	while (retiring_params_ != nullptr) {
+		destroy_row_params(*std::exchange(retiring_params_, retiring_params_->older_retired));
+	}
+}
+
+std::size_t RowPublishing::params_retiring() const noexcept {
+	std::size_t count = 0;
+	for (const RowParams* box = retiring_params_; box != nullptr; box = box->older_retired) {
+		++count;
+	}
+	return count;
 }
 
 std::size_t RowPublishing::sets_retiring() const noexcept {
@@ -189,14 +259,24 @@ std::size_t RowPublishing::sets_retiring() const noexcept {
 }
 
 void RowPublishing::reclaim_sets() noexcept {
-	const RowBatch* current = batch_.current();
-	if (current == nullptr) {
+	if (batch_.current() == nullptr) {
 		return;
 	}
-	// A batch is taken at a block's top: once the interaction tier sees it taken, no block reads a table it displaced
+	// A batch is taken at a block's top: once its take has ended, no block reads a table it displaced.
+	const uint32_t taken = taken_serial_.load(std::memory_order_acquire);
+	// The boxes go first: a box's expression set retires as its collections are destroyed, and waits for a later batch
+	for (RowParams** link = &retiring_params_; *link != nullptr;) {
+		RowParams* const box = *link;
+		if (taken < box->retire_after) {
+			link = &box->older_retired;
+			continue;
+		}
+		*link = box->older_retired;
+		destroy_row_params(*box);
+	}
 	for (ParamCollection** link = &retiring_; *link != nullptr;) {
 		ParamCollection* const set = *link;
-		if (current->serial < set->retire_link().after) {
+		if (taken < set->retire_link().after) {
 			link = &set->retire_link().next;
 			continue;
 		}
@@ -275,7 +355,13 @@ void RowPublishing::mark_set_changes(::Song& song) {
 				continue; // a row the table has yet to hold: marked when made
 			}
 			at = static_cast<std::size_t>(it - entries.begin()) + 1;
-			if (it->expression != row.params().getExpressionParamSet()) {
+			// A MIDI or gate drum row's arp set rides the table too (ClipRows::build)
+			ParamCollection* arp = nullptr;
+			if (row.drum != nullptr && row.drum->type != DrumType::SOUND) {
+				const ParamCollectionSummary* summary = row.params().getArpParamSetSummary();
+				arp = summary != nullptr ? summary->paramCollection : nullptr;
+			}
+			if (it->expression != row.params().getExpressionParamSet() || it->arp != arp) {
 				mark(clip_id_of(clip), *id);
 			}
 		}
@@ -287,7 +373,7 @@ void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId>
 		return; // the render writes no row: its write is counted where it is made
 	}
 	if (all_marked_ || std::ranges::any_of(changed_, [&](const Changed& c) {
-		    return c.clip == clip && (c.row == row || !c.row);
+		    return c.clip == clip && !c.drums && (c.row == row || !c.row);
 	    })) {
 		return; // marked already, or its clip whole
 	}
@@ -295,6 +381,22 @@ void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId>
 		changed_.push_back({.clip = clip, .row = row});
 	} catch (...) {
 		all_marked_ = true;
+	}
+}
+
+void RowPublishing::mark_view(project::ClipId clip) noexcept {
+	if (memory::onRenderTier()) {
+		// The render's own writes of a clip's view (W4 moves them off it) reach the next batch through
+		// model::render_view_writes_total(), not a mark
+		return;
+	}
+	if (all_views_ || std::ranges::contains(views_, clip)) {
+		return;
+	}
+	try {
+		views_.push_back(clip);
+	} catch (...) {
+		all_views_ = true;
 	}
 }
 
@@ -337,13 +439,41 @@ bool RowPublishing::publish(::Song& song) {
 		}
 		all_marked_ = false;
 	}
+	if (const uint32_t writes = render_view_writes_total(); writes != render_view_writes_seen_) {
+		// The render wrote views since: each clip it wrote rides again, built from the records its writes reached
+		for_each_clip(song, [&](Clip& clip) {
+			if (clip.render_view_writes() != clip.staged_render_view_writes()) {
+				mark_view(project::ClipId{clip.id()});
+			}
+		});
+		render_view_writes_seen_ = writes;
+	}
+	if (all_views_) {
+		views_.clear();
+		try {
+			for_each_clip(song, [&](Clip& clip) { views_.push_back(project::ClipId{clip.id()}); });
+		} catch (...) {
+			return false; // still no room: every view waits for the next pass
+		}
+		all_views_ = false;
+	}
 	// While another song's incoming snapshot or table waits for its swap in the slots, the rows go alone and the parts
 	// stay held for a pass after it
 	const bool topology = held_topology_for(song) && topology_slot_free_for(song);
 	const bool tracks = held_tracks_for(song) && tracks_slot_free_for(song);
 	const bool settings = held_settings_for(song) && settings_slot_free_for(song);
 	const bool parts = topology || tracks || settings;
-	if (changed_.empty() && !parts) {
+	if (tracks) {
+		// A kit whose rows' drums the table changes: its clips' players take their drums with a table of their rows
+		try {
+			for_each_redrummed_kit_clip(
+			    song, [&](InstrumentClip& clip) { changed_.push_back({.clip = clip_id_of(clip), .drums = true}); });
+		} catch (...) {
+			all_marked_ = true; // no room to note them: the next pass publishes every clip, and the table with them
+			return false;
+		}
+	}
+	if (changed_.empty() && views_.empty() && !parts) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
 	}
@@ -362,7 +492,7 @@ bool RowPublishing::publish(::Song& song) {
 				if (it->row) {
 					rows.push_back(*it->row);
 				}
-				else {
+				else if (!it->drums) {
 					all = true;
 				}
 			}
@@ -379,8 +509,16 @@ bool RowPublishing::publish(::Song& song) {
 			    {.clip = clip, .rows = table.get(), .expect = std::ranges::contains(expects_, id)});
 			clip->newest_rows = table.release(); // the staged batch's
 		}
+		batch->views.reserve(views_.size());
+		for (const project::ClipId id : views_) {
+			if (Clip* clip = song.clipForId(std::to_underlying(id))) {
+				// The render's writes first: one it makes after the view is built is newer, and its take keeps it
+				const uint32_t render_writes = clip->render_view_writes();
+				batch->views.push_back({.clip = clip, .view = view_of(*clip), .render_writes = render_writes});
+			} // else gone, or kept unlisted for an undo: its listing gives it its view (ClipArray::insertClipAt)
+		}
 		batch->seal();
-		if (!batch->entries.empty() || parts) {
+		if (!batch->entries.empty() || !batch->views.empty() || parts) {
 			// Room for all three stages at once: each reserve below asks only for its own room beyond what the list
 			// holds, so on their own they would not add up
 			AudioEngine::reserveRetirements(kBatchRetireRoom);
@@ -403,9 +541,14 @@ bool RowPublishing::publish(::Song& song) {
 		return false;
 	}
 	changed_.clear();
-	if (batch->entries.empty() && !parts) {
+	views_.clear();
+	if (batch->entries.empty() && batch->views.empty() && !parts) {
 		expects_.clear();
 		return false;
+	}
+	for (const RowBatch::View& view : batch->views) {
+		view.clip->set_newest_view(view.view);
+		view.clip->set_staged_render_view_writes(view.render_writes);
 	}
 	expects_.clear();
 	// The parts first: the render takes them only with the batch that names them
@@ -423,20 +566,28 @@ bool RowPublishing::publish(::Song& song) {
 	published_ = staged->serial;
 #ifdef DELUGE_HOST
 	stale_seen_ += static_cast<uint32_t>(stale_clips(song, staged)); // a write no mark reached
+	views_stale_seen_ += static_cast<uint32_t>(stale_views(song));   // a field write no mark reached
 #else
 	static_cast<void>(staged);
 #endif
 	return true;
 }
 
-void RowPublishing::gone(InstrumentClip& clip) {
-	const project::ClipId id = clip_id_of(clip);
+void RowPublishing::gone(Clip& clip) {
+	const project::ClipId id{clip.id()};
 	std::erase_if(changed_, [&](const Changed& c) { return c.clip == id; });
 	std::erase(expects_, id);
+	std::erase(views_, id);
 	const RowBatch* staged = batch_.staged();
 	if (staged == nullptr
-	    || std::ranges::none_of(staged->entries, [&](const RowBatch::Entry& e) { return e.clip == &clip; })) {
+	    || (std::ranges::none_of(staged->entries, [&](const RowBatch::Entry& e) { return e.clip == &clip; })
+	        && std::ranges::none_of(staged->views, [&](const RowBatch::View& v) { return v.clip == &clip; }))) {
 		return;
+	}
+	for (const RowBatch::View& view : staged->views) {
+		if (view.clip != &clip) {
+			mark_view(project::ClipId{view.clip->id()}); // withdrawn with the batch: carried again at the next pass
+		}
 	}
 	for (const RowBatch::Entry& entry : staged->entries) {
 		entry.clip->newest_rows = nullptr; // withdrawn with the batch: rebuilt whole at the next pass
@@ -523,6 +674,25 @@ int32_t RowPublishing::check(::Song& song) const {
 	return stale_clips(song, nullptr);
 }
 
+int32_t RowPublishing::check_views(::Song& song) const {
+	return stale_views(song);
+}
+
+int32_t RowPublishing::stale_views(::Song& song) const {
+	if (all_views_) {
+		return 0; // every view held back for the next pass
+	}
+	int32_t stale = 0;
+	for_each_clip(song, [&](Clip& clip) {
+		// A clip the render wrote since its view was staged rides again at the next pass: its own, not stale
+		if (!std::ranges::contains(views_, project::ClipId{clip.id()})
+		    && clip.render_view_writes() == clip.staged_render_view_writes() && clip.newest_view() != view_of(clip)) {
+			++stale;
+		}
+	});
+	return stale;
+}
+
 int32_t RowPublishing::stale_clips(::Song& song, const RowBatch* staged) const {
 	int32_t stale = 0;
 	for_each_instrument_clip(song, [&](InstrumentClip& clip) {
@@ -569,6 +739,10 @@ void install_row_publishing(::Song& song) {
 	song.project.on_rows_changed(
 	    {.changed = [](project::ClipId clip, std::optional<project::NoteRowId> row,
 		               void* context) { static_cast<::Song*>(context)->live.rows.mark(clip, row); },
+		 .context = &song});
+	song.project.on_clip_changed(
+	    {.changed = [](project::ClipId clip,
+		               void* context) { static_cast<::Song*>(context)->live.rows.mark_view(clip); },
 		 .context = &song});
 }
 

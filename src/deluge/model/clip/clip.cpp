@@ -30,6 +30,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -115,6 +116,11 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 		own.values = {};
 	});
 	fillEventAtTickCount = 0;
+	if (type != ClipType::AUDIO) {
+		// Bound and unlisted: the render cannot reach the clip yet. An audio clip's ctor gives it once its record is
+		// made
+		deluge::model::give_view(*this);
+	}
 
 	// initialize automation clip view variables
 	onAutomationClipView = false;
@@ -235,16 +241,108 @@ deluge::project::DocClipFields& Clip::write_fields() {
 	return docClip_->fields;
 }
 
+void Clip::make_render_take(int32_t length) {
+	// The writes setSection() and setLoopLength() would count, without write_fields()'s interaction-tier noting
+	deluge::project::DocClipFields& fields = docClip_->fields;
+	if (fields.section != 255) {
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
+		fields.section = 255;
+	}
+	played_view_.section = 255; // the render's own write: it plays what it wrote
+	note_render_view_write(RenderViewWrite::Section);
+	deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
+	if (length != fields.loop_length) {
+		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
+		fields.loop_length = length;
+	}
+	played_view_.loop_length = length;
+	note_render_view_write(RenderViewWrite::LoopLength);
+	play_record_length();
+}
+
 void Clip::land_extend(int32_t length) {
 	if (length != fields().loop_length) {
 		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 		write_fields().loop_length = length;
 	}
-	// The render may have reached a further loop end since: it plays on to that, which a later drain writes
+	// The render may have reached a further loop end since: it plays on to that, which a later drain writes. Else
+	// it plays on to the extend until it takes the view holding it
 	const AudioExcludedSection section;
 	if (playback_length() == length) {
 		play_record_length();
 	}
+}
+
+void Clip::play_record_length() {
+	if (deluge::memory::onRenderTier()) {
+		std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed);
+		std::atomic_ref{edited_length_}.store(kNoEditedLength, std::memory_order_relaxed);
+		return;
+	}
+	if (playback_length() == 0) {
+		return;
+	}
+	std::atomic_ref{edited_length_}.store(fields().loop_length, std::memory_order_relaxed);
+	if (model_ != nullptr) {
+		model_->clip_changed(deluge::project::ClipId{id_}); // a view holding the length reaches the render
+	}
+}
+
+void Clip::take_view(const deluge::model::ClipView& view, uint32_t render_writes) noexcept {
+	const deluge::model::ClipView played = played_view_;
+	played_view_ = view;
+	if (const uint32_t now = render_view_writes(); now != render_writes) {
+		// A value the render wrote since the view was built is newer than the view's: it keeps its own
+		const auto wrote = [&](RenderViewWrite value) {
+			const uint32_t shift = 8U * std::to_underlying(value);
+			return ((now >> shift) & 0xFFU) != ((render_writes >> shift) & 0xFFU);
+		};
+		if (wrote(RenderViewWrite::Given)) {
+			played_view_ = played; // given off the render after the view was built: the given view is newer
+		}
+		if (wrote(RenderViewWrite::LoopLength)) {
+			played_view_.loop_length = played.loop_length;
+		}
+		if (wrote(RenderViewWrite::Section)) {
+			played_view_.section = played.section;
+		}
+		if (wrote(RenderViewWrite::LaunchStyle)) {
+			played_view_.launch_style = played.launch_style;
+		}
+	}
+	const int32_t playing = playback_length();
+	if (playing == 0) {
+		return;
+	}
+	const int32_t edited = std::atomic_ref{edited_length_}.load(std::memory_order_relaxed);
+	if ((edited != kNoEditedLength && played_view_.loop_length == edited) || played_view_.loop_length >= playing) {
+		std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed); // the record's length, taken
+		std::atomic_ref{edited_length_}.store(kNoEditedLength, std::memory_order_relaxed);
+	}
+}
+
+namespace {
+/// [render] -> [interaction] The render's writes of any clip's view since boot (model::render_view_writes_total()).
+std::atomic<uint32_t> g_render_view_writes{0};
+} // namespace
+
+void Clip::count_view_write(RenderViewWrite value) noexcept {
+	const uint32_t shift = 8U * std::to_underlying(value);
+	const std::atomic_ref writes{render_view_writes_};
+	uint32_t seen = writes.load(std::memory_order_relaxed);
+	while (!writes.compare_exchange_weak(seen, (seen & ~(0xFFU << shift)) | ((((seen >> shift) + 1U) & 0xFFU) << shift),
+	                                     std::memory_order_release, std::memory_order_relaxed)) {}
+}
+
+void Clip::note_render_view_write(RenderViewWrite value) noexcept {
+	count_view_write(value);
+	g_render_view_writes.fetch_add(1, std::memory_order_release);
+}
+
+void Clip::set_given_view(const deluge::model::ClipView& view) noexcept {
+	played_view_ = view;
+	count_view_write(RenderViewWrite::Given);
 }
 
 void Clip::forgetTimedMainKeys() {
@@ -270,12 +368,22 @@ void Clip::copyMainKeysFrom(const Clip& other) {
 
 void Clip::copyBasicsFrom(Clip const* otherClip) {
 	deluge::note_model_write(deluge::ModelWriteSite::CLIP_BASICS);
+	// On the tick (Session::doLaunch's pending overdub) the setters write the render's view too: it plays the copy at
+	// once
 	setLoopLength(otherClip->loopLength());
 	setColourOffset(otherClip->colourOffset());
 	// modKnobMode = otherClip->modKnobMode;
 	setSection(otherClip->section());
 	setLaunchStyle(otherClip->launchStyle());
 	onAutomationClipView = otherClip->onAutomationClipView;
+}
+
+const deluge::project::DocClipFields& Clip::fields_to_write() const {
+	if (deluge::memory::onRenderTier()) {
+		const deluge::RenderReadProbe probe;
+		return fields();
+	}
+	return fields();
 }
 
 void Clip::setupForRecordingAsAutoOverdub(Clip* existingClip, Song* song, OverDubType newOverdubNature) {
@@ -381,6 +489,40 @@ Clip* Clip::getClipBeingRecordedFrom() {
 	}
 }
 
+namespace deluge::model {
+
+ClipView view_of(const Clip& clip) {
+	const project::DocClipFields& fields = clip.fields();
+	ClipView view{.loop_length = fields.loop_length, .section = fields.section, .launch_style = fields.launch_style};
+	if (clip.type == ClipType::AUDIO) {
+		// None while the audio clip's own ctor has yet to make it: that ctor gives the view again once it has
+		if (const project::DocAudioClip* record = static_cast<const AudioClip&>(clip).doc()) {
+			view.attack = record->attack;
+			view.voice_priority = record->voice_priority;
+		}
+	}
+	return view;
+}
+
+void give_view(Clip& clip) {
+	if (memory::onRenderTier()) {
+		// A clip the render made or took as it begins playing it: its records are its own
+		const RenderReadProbe probe;
+		clip.set_played_view(view_of(clip));
+		return; // the interaction tier's newest view comes with the clip's listing
+	}
+	const ClipView view = view_of(clip);
+	clip.set_given_view(view);
+	clip.set_newest_view(view);
+	clip.set_staged_render_view_writes(clip.render_view_writes());
+}
+
+uint32_t render_view_writes_total() noexcept {
+	return g_render_view_writes.load(std::memory_order_acquire);
+}
+
+} // namespace deluge::model
+
 bool Clip::isArrangementOnlyClip() const {
 	return (section() == 255);
 }
@@ -413,7 +555,7 @@ void Clip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t
 			// effectively no proper pingpong! if (sequenceDirectionMode == SequenceDirection::PINGPONG) goto
 			// doPingpongReversed;
 
-			lastProcessedPos += loopLength();
+			lastProcessedPos += played_loop_length();
 			// repeatCount++;
 		}
 	}
@@ -421,7 +563,7 @@ void Clip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t
 	// If we've reached the end, need to call posReachedEnd() - but that just deals with stuff like extending and
 	// appending Clips. It doesn't deal with the wrapping and pingponging stuff that this function is mostly concerned
 	// with.
-	int32_t endPos = currentlyPlayingReversed ? 0 : loopLength();
+	int32_t endPos = currentlyPlayingReversed ? 0 : played_loop_length();
 	if (lastProcessedPos == endPos && repeatCount >= 0) {
 		posReachedEnd(modelStack); // This may alter length, changing what happens in the below if statements, which is
 		                           // why we can't combine this.
@@ -450,19 +592,19 @@ void Clip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t
 
 		ticksTilEnd = lastProcessedPos;
 		if (!ticksTilEnd) {
-			ticksTilEnd = loopLength();
+			ticksTilEnd = played_loop_length();
 		}
 	}
 
 	else {
 playingForwardNow:
-		ticksTilEnd = loopLength() - lastProcessedPos;
+		ticksTilEnd = played_loop_length() - lastProcessedPos;
 		if (ticksTilEnd
 		    <= 0) { // Yes, note it might not always arrive directly at the end. When (Audio) Clip length is shortened,
 			// the lastProcessedPos is altered, but it could be that many swung ticks have actually passed since we last
 			// processed, so there might be a big jump forward and we end up past the loop point.
 
-			lastProcessedPos -= loopLength();
+			lastProcessedPos -= played_loop_length();
 			repeatCount++;
 
 			if (sequenceDirectionMode == SequenceDirection::PINGPONG) {
@@ -470,13 +612,13 @@ playingForwardNow:
 				// But just in case we went further, and need to wrap back to somewhere nearish the right-hand edge of
 				// the Clip...
 				if (lastProcessedPos > 0) {
-					lastProcessedPos = loopLength() - lastProcessedPos;
+					lastProcessedPos = played_loop_length() - lastProcessedPos;
 				}
 				currentlyPlayingReversed = !currentlyPlayingReversed;
 				pingpongOccurred(modelStack);
 				didPingpong = true;
 			}
-			ticksTilEnd += loopLength(); // Yes, we might not be right at the loop point - see comment above.
+			ticksTilEnd += played_loop_length(); // Yes, we might not be right at the loop point - see comment above.
 		}
 	}
 
@@ -604,11 +746,8 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 			deluge::channel::note_recording_start(*this, wasPendingOverdub ? deluge::channel::RecordingStart::OVERDUB
 			                                                               : deluge::channel::RecordingStart::CLIP);
 		}
-		if (!deluge::memory::onRenderTier()) {
-			// After what the render changed before it; no clip is handed in, as a caller may be walking the lists
-			deluge::channel::record_take(*modelStack->song);
-		}
-
+		// Its take recorded by the caller on the interaction tier (Session::giveClipOpportunityToBeginLinearRecording),
+		// by the next commit on the render
 		return true;
 	}
 	return false;
@@ -1191,7 +1330,7 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 
 			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the
 			// render may have taken the last of it since
-			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			if (!deluge::channel::note_made_clip(*newClip, deluge::model::ClipList::ArrangementOnly, 0,
 			                                     deluge::channel::MadeKind::TAKE)) {
 				modelStack->song->deleteClipObject(newClip, false, InstrumentRemoval::NONE);
 				modelStack->setTimelineCounter(this);

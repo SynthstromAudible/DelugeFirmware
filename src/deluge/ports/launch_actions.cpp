@@ -193,8 +193,7 @@ public:
 			(void)edits::apply(ctx, edit,
 			                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
 			                                      .addition = ActionAddition::ALLOWED,
-			                                      .join_same_scope_only = true,
-			                                      .from_menu = true});
+			                                      .join_same_scope_only = true});
 		}
 	}
 

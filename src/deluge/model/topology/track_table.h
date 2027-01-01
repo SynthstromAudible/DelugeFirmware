@@ -18,7 +18,9 @@
 
 #include "definitions.h"
 #include "libdeluge/system.h"
+#include "model/topology/drum_plays.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/output_plays.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 
@@ -38,6 +40,13 @@ struct TrackEntry {
 	std::vector<InstanceView> views;        ///< Its instances, by position.
 	std::vector<Drum*> rows;                ///< A kit's rows' drums, in the records' order; empty for any other device.
 	std::vector<project::KitRowId> row_ids; ///< Each of rows' kit row, at the same index.
+	OutputPlays plays; ///< What the render plays from the output once it takes the table (apply_plays()).
+	std::vector<DrumPlays> row_plays; ///< What the render plays from each of rows, at the same index.
+	/// plays' stamp: the newest table's when the plays equal its entry's for the output, else a new one, never 0 in a
+	/// built table. An output that last took this stamp already plays them, so apply_plays() skips it; 0 is never
+	/// skipped.
+	uint32_t plays_stamp{0};
+	std::vector<uint32_t> row_stamps; ///< Each of row_plays' stamp, at the same index, as plays_stamp.
 
 	/// @brief The drum of @p row.
 	/// @param row A kit row's id.
@@ -80,6 +89,13 @@ void publish_tracks(::Song& song) noexcept;
 ///        publish_tracks() does, which withdraws the table.
 /// @param song The current song.
 void stage_tracks(::Song& song) noexcept;
+
+/// @brief [interaction] After an output's or a kit row's record was written (records_changed()): stages @p song's table
+///        as stage_tracks() does when the plays the records give differ from its newest table's, and otherwise only
+///        clears the mark, so a write that changes nothing the render plays (a row's selection, a default velocity)
+///        builds, stages and takes nothing.
+/// @param song The current song, which has a table.
+void stage_changed_tracks(::Song& song) noexcept;
 
 /// @return [interaction] Whether a table of @p song waits for its pass's batch.
 [[nodiscard]] bool held_tracks_for(const ::Song& song) noexcept;
@@ -160,7 +176,17 @@ void retire_swapped_out_tracks();
 [[nodiscard]] uint32_t render_operation_ends() noexcept;
 /// @brief Tables swapped straight into the published slot on the interaction tier (not taken with a batch).
 [[nodiscard]] uint32_t tracks_direct_swaps() noexcept;
+/// @brief Record operations off the render that took the render's hold (RenderHold::Whole, with nothing holding it
+///        before them): an unheld operation's own end adds none, a held one inside it adds one.
+[[nodiscard]] uint32_t held_record_operations() noexcept;
 #endif
+
+/// Whether a record operation holds the render off while it lives.
+enum class RenderHold : uint8_t {
+	Whole, ///< held from its start to its end's publish: a write the render could meet half made
+	None,  ///< held by nothing of its own: a write the render meets only as published (a kit clip's row list, its
+	       ///< rows' records), whose engine writes hold narrowly; inside a held operation or section it is held
+};
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier
 ///        published_rows(); on the interaction tier the published table's when it is @p song's and its rows are the
@@ -182,7 +208,8 @@ void discard_incoming_tracks();
 /// @param song The song now current.
 void promote_incoming_tracks(const ::Song& song) noexcept;
 
-/// @brief [interaction] A write to the records: holds the render off while it lives and, when the
+/// @brief [interaction] A write to the records: holds the render off while it lives (RenderHold::Whole; a write the
+///        render meets only as published opens RenderHold::None and holds nothing of its own) and, when the
 ///        outermost one ends, publishes the table before the render resumes, so the render never reads instances the
 ///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not
 ///        current (a load) publishes nothing; at the outermost end each kit's drums are reconciled to its rows first
@@ -200,19 +227,45 @@ public:
 	/// @param file The file that opens it, its span's site.
 	/// @param line The line that opens it.
 	explicit RecordOperation(::Song& song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
-	    : RecordOperation{&song, file, line} {}
+	    : RecordOperation{&song, RenderHold::Whole, file, line} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says.
+	/// @param song The song whose instances change.
+	/// @param hold Whether it holds the render off.
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	RecordOperation(::Song& song, RenderHold hold, const char* file = __builtin_FILE(),
+	                uint32_t line = __builtin_LINE())
+	    : RecordOperation{&song, hold, file, line} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
 	/// @param file The file that opens it, its span's site.
 	/// @param line The line that opens it.
-	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE());
+	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
+	    : RecordOperation{song, RenderHold::Whole, file, line} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says; with no song it only holds
+	///        the render off, if @p hold says so.
+	/// @param song The song whose instances change, or nullptr.
+	/// @param hold Whether it holds the render off.
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	RecordOperation(::Song* song, RenderHold hold, const char* file = __builtin_FILE(),
+	                uint32_t line = __builtin_LINE());
 #else
 	/// @brief Begins a write to @p song's instances.
 	/// @param song The song whose instances change.
-	explicit RecordOperation(::Song& song) : RecordOperation{&song} {}
+	explicit RecordOperation(::Song& song) : RecordOperation{&song, RenderHold::Whole} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says.
+	/// @param song The song whose instances change.
+	/// @param hold Whether it holds the render off.
+	RecordOperation(::Song& song, RenderHold hold) : RecordOperation{&song, hold} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
-	explicit RecordOperation(::Song* song);
+	explicit RecordOperation(::Song* song) : RecordOperation{song, RenderHold::Whole} {}
+	/// @brief Begins a write to @p song's instances, holding the render as @p hold says; with no song it only holds
+	///        the render off, if @p hold says so.
+	/// @param song The song whose instances change, or nullptr.
+	/// @param hold Whether it holds the render off.
+	RecordOperation(::Song* song, RenderHold hold);
 #endif
 	~RecordOperation();
 	RecordOperation(const RecordOperation&) = delete;
@@ -221,10 +274,11 @@ public:
 	RecordOperation& operator=(RecordOperation&&) = delete;
 
 private:
-	/// Enters the operation; times it when it is the outermost one off the render.
-	void begin();
+	/// Enters the operation; times it when it is the outermost held one off the render.
+	void begin(RenderHold hold);
 
-	AudioExcludedSection section_; ///< Released after the destructor's body has published.
+	/// The render held off for a RenderHold::Whole operation, released after the destructor's body has published.
+	std::optional<AudioExcludedSection> section_;
 	::Song* song_;
 #ifdef DELUGE_HOST
 	const char* file_; ///< The site the operation is timed under
@@ -232,7 +286,7 @@ private:
 #endif
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 	uint64_t startUs_{0};
-	bool timed_{false}; ///< Whether this is the outermost operation off the render, timed from startUs_
+	bool timed_{false}; ///< Whether this is the outermost held operation off the render, timed from startUs_
 #endif
 };
 

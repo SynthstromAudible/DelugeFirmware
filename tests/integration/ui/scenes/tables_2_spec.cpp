@@ -15,6 +15,7 @@
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
 #include "ports/menu_view_of.h"
+#include "project/arp_record.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "support/param_values.h"
@@ -683,8 +684,14 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		KitRig& k = kit_fixture();
 		k.drum_a->arpSettings.mode = ArpMode::ARP; // `Sound::allowNoteTails` (`sound.cpp`) -- arp on, tails allowed
 		k.drum_b->arpSettings.mode = ArpMode::OFF;
-		k.drum_a->arpSettings.includeInKitArp = false;
-		k.drum_b->arpSettings.includeInKitArp = false;
+		for (SoundDrum* drum : {k.drum_a, k.drum_b}) { // each row's record out of the kit's arp
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			std::optional<deluge::project::ArpRecord>& arp = drum->writeDoc()->arp.write();
+			if (!arp) {
+				arp.emplace();
+			}
+			arp->kit_arp = false;
+		}
 
 		const MenuContext ctx_a = select_drum(k, k.drum_a);
 		// ... and make drum B refuse: `Sound::envelopeHasSustainEver` is
@@ -711,8 +718,8 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		// `IncludeInKitArp::writeCurrentValue`
 		// (`origin/main:src/deluge/gui/menu_item/arpeggiator/include_in_kit_arp.h`) does, and what the context-wide
 		// test this replaces did not.
-		expect(k.drum_a->arpSettings.includeInKitArp).to_be_true();
-		expect(k.drum_b->arpSettings.includeInKitArp).to_be_false();
+		expect(k.drum_a->recordedArp().includeInKitArp).to_be_true(); // what the render plays from the take
+		expect(k.drum_b->recordedArp().includeInKitArp).to_be_false();
 
 		k.drum_a->arpSettings.mode = ArpMode::OFF;
 		install(fixture().ctx, fixture().song.song);
@@ -858,11 +865,12 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		}
 		menu::bindings::write(nodes::arp_preset, held, static_cast<int32_t>(ArpPreset::UP));
 		for (SoundDrum* drum : {k.drum_a, k.drum_b}) {
-			expect(drum->arpSettings.preset).to_equal(ArpPreset::UP);
-			expect(drum->arpSettings.mode).to_equal(ArpMode::ARP);
-			expect(drum->arpSettings.octaveMode).to_equal(ArpOctaveMode::UP);
-			expect(drum->arpSettings.noteMode).to_equal(ArpNoteMode::UP);
-			expect(drum->arpSettings.flagForceArpRestart).to_be_true();
+			// What the render plays from the take, which restarts the arp (track_plays_spec)
+			const ArpeggiatorSettings arp = drum->recordedArp();
+			expect(arp.preset).to_equal(ArpPreset::UP);
+			expect(arp.mode).to_equal(ArpMode::ARP);
+			expect(arp.octaveMode).to_equal(ArpOctaveMode::UP);
+			expect(arp.noteMode).to_equal(ArpNoteMode::UP);
 			drum->arpSettings.mode = ArpMode::OFF;
 			drum->arpSettings.preset = ArpPreset::OFF;
 			drum->arpSettings.flagForceArpRestart = false;

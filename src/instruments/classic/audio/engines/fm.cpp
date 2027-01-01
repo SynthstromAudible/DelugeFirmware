@@ -17,10 +17,7 @@
 
 module;
 
-#include "instruments/classic/audio/engines/slot_engine.h"
-#include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
-#include "instruments/classic/audio/voice/voice_inputs.h"
-#include "util/lookuptables/lookuptables.h" // noteFrequencyTable
+#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — completes the engine blocks' Setup and VoiceInputs
 
 module deluge.instruments.classic.audio.engines;
 
@@ -41,8 +38,6 @@ import deluge.synth.engine;
 
 using namespace deluge;
 
-// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
-extern "C++" {
 namespace deluge::instruments::classic::audio::engines {
 
 namespace {
@@ -381,18 +376,18 @@ void sine_wave(Q<31>* buffer_start, int32_t num_samples, UQ<32> phase_now, Q<31>
 } // namespace
 
 bool FMEngine::note_on(const backend::EngineNote& note) {
-	if (!synth::SlotEngine::note_on(note)) {
+	if (!SlotEngine::note_on(note)) {
 		return false;
 	}
 	const int32_t num_unison = note.config->voicing.unison.count;
 	const bool reset = note.reset;
-	const uint32_t initial_phase = synth::va_shape::initial_phase_for_zero(instruments::classic::types::OscType::Sine);
+	const UQ<32> initial_phase = sources::va::zero_crossing_phase(instruments::classic::types::OscType::Sine);
 	for (int32_t u = 0; u < num_unison; u++) {
 		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 			const uint32_t retrigger_phase = note.config->engine.modulators[m].retrigger_phase;
 			if (retrigger_phase != instruments::classic::state::kFreeRunningPhase) {
 				// The retrigger phase's word is the phase it adds
-				modulator_phase_[u][m] = UQ<32>::from_raw(initial_phase + retrigger_phase);
+				modulator_phase_[u][m] = add_wrap(initial_phase, UQ<32>::from_raw(retrigger_phase));
 			}
 			if (reset) {
 				modulator_feedback_[u][m] = Q<31>{};
@@ -409,7 +404,7 @@ void FMEngine::randomize_part(int32_t u, dsp::fixed::Cong& noise) {
 }
 
 void FMEngine::calculate_phase_increments(const backend::EngineNote& note) {
-	synth::SlotEngine::calculate_phase_increments(note);
+	SlotEngine::calculate_phase_increments(note);
 
 	const voicing::SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
@@ -420,34 +415,25 @@ void FMEngine::calculate_phase_increments(const backend::EngineNote& note) {
 			continue;
 		}
 
-		const int32_t transposed_note_code = note_code_with_master_transpose + config.engine.modulators[m].transpose;
-		// Unsigned, like the carriers: with large negative transposes the sum is negative, and a signed % would give a
-		// negative table index
-		const int32_t note_within_octave = static_cast<uint16_t>(transposed_note_code + 240 - 4) % 12;
-		const int32_t octave = static_cast<uint16_t>(transposed_note_code + 240 - 4) / 12 - 10;
-		const int32_t shift_right_amount = 20 - octave;
-
-		if (shift_right_amount < 0) {
+		const std::optional<UQ<32>> base =
+		    controls::wave_phase_increment(note_code_with_master_transpose + config.engine.modulators[m].transpose);
+		if (!base.has_value()) {
 			// Too high to render (above 22.05 kHz)
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
 				modulator_phase_increment_[u][m] = kInactive;
 			}
 			continue;
 		}
-		int32_t phase_increment = noteFrequencyTable[note_within_octave] >> shift_right_amount;
 
 		// Cents, then the master transpose's
-		phase_increment = config.engine.modulators[m].tune.apply(phase_increment);
-		phase_increment = config.voicing.tune.apply(phase_increment);
+		const UQ<32> phase_increment = config.voicing.tune.apply(config.engine.modulators[m].tune.apply(*base));
 
-		// The tuners work on signed increments; the bits are the same
 		if (config.voicing.unison.count == 1) {
-			modulator_phase_increment_[0][m] = UQ<32>::from_raw(phase_increment);
+			modulator_phase_increment_[0][m] = phase_increment;
 		}
 		else {
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
-				modulator_phase_increment_[u][m] =
-				    UQ<32>::from_raw(config.voicing.unison.detunes[u].apply(phase_increment));
+				modulator_phase_increment_[u][m] = config.voicing.unison.detunes[u].apply(phase_increment);
 			}
 		}
 	}
@@ -523,17 +509,16 @@ std::array<UQ<32>, instruments::classic::types::kNumSources>
 FMEngine::carrier_increments(const backend::EngineBlock& block, int32_t u, Pass& pass) {
 	const controls::FmControls& c = block.fm();
 	std::array<UQ<32>, instruments::classic::types::kNumSources> phase_increments{};
+	// Each carrier's: the overall pitch adjust, then its own, each skipped (the carrier silenced) when too high
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		phase_increments[s] = block.parts[u].slots[s].phase_increment_stored_value;
-		const bool too_high = (c.overall_pitch_adjust != Q<24>::one()
-		                       && !controls::adjust_pitch(phase_increments[s], c.overall_pitch_adjust));
-		if (too_high) {
-			pass.source_amplitudes[s] = Q<31>{};
-		}
-	}
-	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-		if (!controls::adjust_pitch(phase_increments[s], c.carrier_pitch_adjust[s])) {
-			pass.source_amplitudes[s] = Q<31>{};
+		for (const Q<24> adjustment : {c.overall_pitch_adjust, c.carrier_pitch_adjust[s]}) {
+			if (const std::optional<UQ<32>> adjusted = controls::adjusted_pitch(phase_increments[s], adjustment)) {
+				phase_increments[s] = *adjusted;
+			}
+			else {
+				pass.source_amplitudes[s] = Q<31>{};
+			}
 		}
 	}
 	return phase_increments;
@@ -549,16 +534,18 @@ FMEngine::modulator_increments(const backend::EngineBlock& block, int32_t u, Pas
 			pass.modulators_active[m] = false;
 		}
 	}
-	if (c.overall_pitch_adjust != Q<24>::one()) {
-		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
-			if (pass.modulators_active[m] && !controls::adjust_pitch(increments[m], c.overall_pitch_adjust)) {
+	// Each active modulator's: the overall pitch adjust, then its own; one too high goes inactive
+	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
+		for (const Q<24> adjustment : {c.overall_pitch_adjust, c.modulator_pitch_adjust[m]}) {
+			if (!pass.modulators_active[m]) {
+				break;
+			}
+			if (const std::optional<UQ<32>> adjusted = controls::adjusted_pitch(increments[m], adjustment)) {
+				increments[m] = *adjusted;
+			}
+			else {
 				pass.modulators_active[m] = false;
 			}
-		}
-	}
-	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
-		if (pass.modulators_active[m] && !controls::adjust_pitch(increments[m], c.modulator_pitch_adjust[m])) {
-			pass.modulators_active[m] = false;
 		}
 	}
 	return increments;
@@ -847,4 +834,3 @@ void FMEngine::render_fm_add(Q<31>* buffer_start, int32_t num_samples, const Q<3
 }
 
 } // namespace deluge::instruments::classic::audio::engines
-}

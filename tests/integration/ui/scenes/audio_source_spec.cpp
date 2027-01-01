@@ -213,7 +213,7 @@ struct SourceGuard {
 	AudioInputChannel saved_default = defaultAudioOutputInputChannel;
 
 	explicit SourceGuard(AudioOutput* o)
-	    : out{o}, saved_channel{o->inputChannel}, saved_from{o->getOutputRecordingFrom()} {}
+	    : out{o}, saved_channel{o->playedInputChannel()}, saved_from{o->getOutputRecordingFrom()} {}
 	SourceGuard(const SourceGuard&) = delete;
 	SourceGuard& operator=(const SourceGuard&) = delete;
 	~SourceGuard() {
@@ -403,7 +403,7 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 			r.turn(c.offset, 10);
 			r.shell.tick(15);
 			const SourceWitness got{
-			    .channel = r.song.output->inputChannel,
+			    .channel = r.song.output->playedInputChannel(),
 			    .recording_from = r.song.output->getOutputRecordingFrom(),
 			    .song_default = defaultAudioOutputInputChannel,
 			    .option = cm::context_menu_scene().selection().option,
@@ -445,12 +445,12 @@ describe audio_source_move("scenes::context_menu the audio-source descriptor: co
 		r.shell.tick(5);
 		r.turn(1, 10);
 		r.shell.tick(15);
-		expect(r.song.output->inputChannel).to_equal(AudioInputChannel::LEFT);
+		expect(r.song.output->playedInputChannel()).to_equal(AudioInputChannel::LEFT);
 		r.press(20);
 		r.shell.tick(25);
 		// `AudioInputSelector` has no `acceptCurrentOption()` override, so the base's `return false`
 		// closes the menu; the channel is whatever the last turn set.
-		expect(r.song.output->inputChannel).to_equal(AudioInputChannel::LEFT);
+		expect(r.song.output->playedInputChannel()).to_equal(AudioInputChannel::LEFT);
 	});
 });
 
@@ -565,7 +565,7 @@ describe audio_source_pixels("scenes::context_menu the audio-source descriptor: 
 			r.shell.tick(5 + t * 15);
 			expect(r.fake.pbm(0)).to_equal(first);
 		}
-		expect(r.song.output->inputChannel).to_equal(AudioInputChannel::STEREO);
+		expect(r.song.output->playedInputChannel()).to_equal(AudioInputChannel::STEREO);
 		// `on_move` runs on a turn, not on a tick, so the song-wide default is still untouched.
 		expect(defaultAudioOutputInputChannel).to_equal(AudioInputChannel::UNSET);
 		// Every shipped label fits its box, so the side scroller never arms.

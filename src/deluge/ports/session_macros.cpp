@@ -1,7 +1,12 @@
 #include "ui/scenes/bind/ports/session_macros.h"
 #include "definitions_cxx.hpp"
+#include "model/action/step_label.h"
 #include "model/clip/clip.h"
+#include "model/edits/commit.h"
+#include "model/edits/edit.h"
+#include "model/edits/session_macro_edits.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/session.h"
 #include "ports/session_macros.h"
@@ -36,7 +41,7 @@ const deluge::project::SessionMacro* slot(uint8_t y) {
 	if (currentSong == nullptr || y >= deluge::ui::scenes::bind::SessionMacros::kSlots) {
 		return nullptr;
 	}
-	return &currentSong->project.arrangement.session_macros[y];
+	return &currentSong->project.session_macros.get()->slots[y];
 }
 
 /// The clip a macro names, or none the song holds.
@@ -127,11 +132,12 @@ public:
 		if (clip == nullptr || y >= kSlots) {
 			return;
 		}
-		deluge::project::SessionMacro& m = currentSong->project.arrangement.session_macros[y];
+		deluge::project::SessionMacro m = currentSong->project.session_macros.get()->slots[y];
 		m.kind = deluge::project::SessionMacroKind::CLIP_LAUNCH;
 		m.clip_id = clip->id();
 		m.output_id = currentSong->outputIdFor(*clip->output);
 		m.section = clip->section();
+		set_session_macro(y, m);
 	}
 
 	void cycle_kind(uint8_t y) override {
@@ -139,12 +145,13 @@ public:
 		if (currentSong == nullptr || y >= kSlots) {
 			return;
 		}
-		deluge::project::SessionMacro& m = currentSong->project.arrangement.session_macros[y];
+		deluge::project::SessionMacro m = currentSong->project.session_macros.get()->slots[y];
 		int32_t kind = std::to_underlying(m.kind) + 1;
 		if (kind == std::to_underlying(deluge::project::SessionMacroKind::NUM_KINDS)) {
 			kind = 0;
 		}
 		m.kind = static_cast<deluge::project::SessionMacroKind>(kind);
+		set_session_macro(y, m);
 	}
 };
 
@@ -162,6 +169,15 @@ public:
 	}
 	const auto first = std::find_if(clips.begin(), active, is_its);
 	return first != active ? *first : nullptr;
+}
+
+void set_session_macro(uint8_t y, const deluge::project::SessionMacro& macro) {
+	if (currentSong == nullptr) {
+		return;
+	}
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetSessionMacro edit{y, macro};
+	(void)deluge::edits::apply(ctx, edit, deluge::model::StepLabel{.type = ActionType::MISC});
 }
 
 deluge::ui::scenes::bind::SessionMacros& session_macros() {

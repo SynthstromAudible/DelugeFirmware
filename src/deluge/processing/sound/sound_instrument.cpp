@@ -54,6 +54,7 @@
 #include <cstddef>
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 import deluge.base.contract;
 
 using namespace deluge::site::literals;
@@ -186,7 +187,8 @@ deluge::storage::Walk SoundInstrument::walkSampleDemands(deluge::storage::Sample
 }
 
 void SoundInstrument::resyncLFOs(bool reset_state) {
-	resyncGlobalLFOs(reset_state);
+	request_lfo_resync(reset_state ? deluge::instruments::classic::types::LfoResync::ResetState
+	                               : deluge::instruments::classic::types::LfoResync::KeepState);
 }
 
 void SoundInstrument::setupPatching(ModelStackWithTimelineCounter* modelStack) {
@@ -469,7 +471,9 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 	// is reset under the same exclusion it was found in.
 	return voicePool().read([&](const SoundVoiceHost::List& voices) {
 		for (SoundVoice* voice : voices) {
-			if (voice->kernel.note_code() == noteCode && voice->kernel.envelope(0).stage() < Envelope::Stage::Release) {
+			if (voice->kernel.note_code() == noteCode
+			    && voice->kernel.envelope(0).stage()
+			           < deluge::instruments::classic::audio::modulation::EnvelopeStage::Release) {
 				if (resetTimeEntered) {
 					voice->kernel.reset_envelope0_time_entered(AudioEngine::voiceClock());
 				}

@@ -154,11 +154,9 @@ namespace {
 bool Follow<project::NoteRowRecords>::admits_among(const Context& ctx, const project::NoteRowAddress& key,
                                                    const project::Shared<project::DocNoteRow>& back,
                                                    const project::PairsOf<project::NoteRowRecords>& pairs) {
-	if (!back || ctx.model.read_note_row(key) != nullptr) {
-		return true; // a row dropped, or one there to take the version
-	}
-	if (!ctx.model.holds_row_presence(key.clip)) {
-		return false; // a kit row comes back with its drum, never by its own record
+	if (!back || ctx.model.read_note_row(key) != nullptr || !ctx.model.orders_rows_by_pitch(key.clip)) {
+		return true; // a row dropped, one there to take the version, or a kit row: made at its clip's end, its place
+		             // the clip's order's (RowOrderRecords, restored after the rows)
 	}
 	const project::DocClip* clip = ctx.model.resolveClip(project::ClipAddress{std::to_underlying(key.clip)});
 	if (clip == nullptr) {
@@ -195,12 +193,12 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 	restore_each(Way::Drop);
 	restore_each(Way::There);
 	// A melodic row put back at another pitch takes its place in its clip's order (its rows are kept sorted, and
-	// found, by the pitch the row itself holds: it takes its record's). A kit clip's rows keep the order the user gave
-	// them, whatever their y.
+	// found, by the pitch the row itself holds: it takes its record's). A kit clip's rows take the order its own record
+	// gives them (RowOrderRecords), whatever their y.
 	std::vector<project::ClipId> sorted;
 	for (std::size_t i = 0; i < pairs.size(); i++) {
 		const project::ClipId id = pairs[i].key.clip;
-		if (ways[i] != Way::There || std::ranges::contains(sorted, id) || !ctx.model.holds_row_presence(id)) {
+		if (ways[i] != Way::There || std::ranges::contains(sorted, id) || !ctx.model.orders_rows_by_pitch(id)) {
 			continue;
 		}
 		sorted.push_back(id);
@@ -216,6 +214,11 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 		}
 	}
 	restore_each(Way::Make);
+}
+
+bool Follow<project::ClipPlaceRecords>::admits(const Context& ctx, const project::ClipId& key,
+                                               const project::Shared<project::ClipPlace>& back) {
+	return !back || clip_there(ctx, std::to_underlying(key));
 }
 
 bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,

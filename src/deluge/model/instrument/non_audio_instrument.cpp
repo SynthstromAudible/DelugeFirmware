@@ -17,6 +17,7 @@
 
 #include "model/instrument/non_audio_instrument.h"
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -30,28 +31,19 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.note_devices.arp.params;
 
-// Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
-// song.cpp/view.cpp.
-void NonAudioInstrument::seedDocOutputIdentity() {
-	MelodicInstrument::seedDocOutputIdentity();
+void NonAudioInstrument::recordUnboundSettings() {
+	MelodicInstrument::recordUnboundSettings();
 	if (doc() != nullptr) {
-		writeDoc()->device.write().channel = getChannel();
+		writeDoc()->device.write().channel = channelUnbound_;
 	}
 }
 
-void NonAudioInstrument::projectRecord(Song& song) {
-	MelodicInstrument::projectRecord(song);
-	if (doc() != nullptr) {
-		channel = doc()->device->channel;
-	}
-}
-
-// Every write funnels through this setter (native cache + record; guarded, no FREEZE), like
-// Output::set*()/Instrument::set*().
 void NonAudioInstrument::setChannel(int newChannel) {
-	channel = newChannel;
 	if (doc() != nullptr) {
-		writeDoc()->device.write().channel = getChannel();
+		writeDoc()->device.write().channel = newChannel;
+	}
+	else {
+		channelUnbound_ = newChannel;
 	}
 }
 
@@ -208,8 +200,7 @@ lookAtArpNote:
 
 			// Send this even if arp is on and this note isn't currently sounding: its release might still be
 			for (int32_t i = 0; i < ARP_MAX_INSTRUCTION_NOTES; i++) {
-				if (arpNote->noteCodeOnPostArp[i] == ARP_NOTE_NONE
-				    || arpNote->outputMemberChannel[i] == MIDI_CHANNEL_NONE) {
+				if (arpNote->noteCodeOnPostArp[i] == ARP_NOTE_NONE || !arpNote->outputMemberChannel[i].sent()) {
 					break;
 				}
 				polyphonicExpressionEventPostArpeggiator(newValue, arpNote->noteCodeOnPostArp[i], expressionDimension,
@@ -289,5 +280,12 @@ bool NonAudioInstrument::readTagFromFile(Deserializer& reader, char const* tagNa
 }
 
 bool NonAudioInstrument::needsEarlyPlayback() const {
-	return (type == OutputType::MIDI_OUT && channel == MIDI_CHANNEL_TRANSPOSE);
+	return (type == OutputType::MIDI_OUT && getChannel() == MIDI_CHANNEL_TRANSPOSE);
+}
+
+int32_t NonAudioInstrument::getChannel() const {
+	if (deluge::memory::onRenderTier()) {
+		return played().channel;
+	}
+	return doc() != nullptr ? doc()->device->channel : channelUnbound_;
 }

@@ -201,13 +201,19 @@ The instances and each kit's rows are published apart from the snapshot, as `mod
 order, beside each row's `KitRowId` (`TrackEntry::row_ids`; `TrackEntry::drum_of` finds a row's drum by its id).
 Every write to the instances or to a kit's rows runs in a `model::RecordOperation`, which holds the render off and, at
 its outermost end, makes each kit's drums follow its rows (below) and builds the table, held for the pass's batch as
-the snapshot is: the render plays the table it took with the last batch, and readers off the render read the newest
-(`model::newest_tracks`). An operation spans the write only, never a clip's or output's deletion (whose retire may
-wait on the render). A retire of a clip or output republishes the table at once, as does a drum's when the table names
-the drum; a song's withdraws it; the pass end's refresh rebuilds it for the outputs the list gained or lost. Every
-drum a table may name, of any kind, leaves through `AudioEngine::retire`, so no table outlives a drum it names. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
-through `model::kit_rows_of`: on the render, the published table's (`model::published_rows`; a kit the table does not
-hold has no rows there, counted by `kit_rows_missing`), on the interaction tier the kit's rows and pool.
+the snapshot is. A kit clip's row edits (`AddNoteRow`, `RemoveNoteRow`, `MoveNoteRow`, `SetNoteRowKitRow`, LK-b) open
+the unheld form, `RecordOperation{song, RenderHold::None}`: the render meets their rows only as published, and their
+end's reconcile, topology stage and table stage run with it live, each engine write holding narrowly (a removed row's
+stop, a drum's voices, the arpeggiators, a new drum's sourcing and patching). Inside a held operation the unheld form
+is held with it, and the restore path (undo, redo) keeps its hold, as do the kit-level writes (a kit's rows on its
+track record, which the render walks). Either way, the render plays the table it took with the last batch, and readers
+off the render read the newest (`model::newest_tracks`). An operation spans the write only, never a clip's or output's
+deletion (whose retire may wait on the render). A retire of a clip or output republishes the table at once, as does a
+drum's when the table names the drum; a song's withdraws it; the pass end's refresh rebuilds it for the outputs the list
+gained or lost. Every drum a table may name, of any kind, leaves through `AudioEngine::retire`, so no table outlives a
+drum it names. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the
+rows through `model::kit_rows_of`: on the render, the published table's (`model::published_rows`; a kit the table does
+not hold has no rows there, counted by `kit_rows_missing`), on the interaction tier the kit's rows and pool.
 
 Both tiers read the instances through `model::instances_of` and `model::for_each_track`
 (`model/topology/render_instances.h`): a `model::InstanceList` over the table's track for the output. On the render
@@ -569,7 +575,7 @@ Since the render reads none of them in place, a row's record and notes are edite
 (`ModelEdit::RowRecord`, probe container `ROW_RECORD`). An edit of a clip's row list holds it off only while the
 render walks that list ("Row players", below).
 
-### Row players (P5-5 plan B-iii-b-ii-b-ii)
+### Row players (P5-5 plans B-iii-b-ii-b-ii and B-iii-b-ii-c)
 
 Each instrument clip owns a render-owned clip player (`players::ClipPlayer`, `InstrumentClip::player()`), which holds
 one row player per published row (`players::RowPlayer`): the row's id, its record and entry in the table the render
@@ -588,10 +594,36 @@ with the render held; it reads and writes the players themselves only with the r
 `ROW-PLAY-UNHELD`; the `NoteRow&` overloads of `stop_row`, `resume_row`, `late_start` and `silently_resume` hold it
 themselves).
 
-The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic
-clip's rows from their published records alone (`players::PlayedRow`): the render reads no melodic row list. A kit's
-rows (their drums), a take's rows and its source's, a linearly recording clip's and an arrangement-only clip's while
-the arrangement records are still walked in the model (`players::render_walks_rows`), until B-iii-b-ii-c and L5's W8.
+The sequencing (`ClipPlayer::play_rows`, `seek_rows`, `advance_rows`, `resume_rows`, `stop_rows`) plays a melodic or
+kit clip's rows from their published records alone (`players::PlayedRow`): the render reads no such row list. A take's
+rows and its source's, a linearly recording clip's and an arrangement-only clip's while the arrangement records are
+still walked in the model (`players::render_walks_rows`), until L5's W8.
+
+A kit row plays through its row player alone (B-iii-b-ii-c). The player names its row's drum (the published track
+table's, by the row's kit row: found again when a table is published or promoted outside a batch, `ClipPlayer::take_drums`,
+and with a table its batch carries for each kit clip whose kit's rows the table changes) and its params: a row's param manager lives in a box of its own in SDRAM
+(`model::RowParams`, `NoteRow::params()`), which the row holds through a handle no row-list edit moves, so the box keeps
+its address while rows are inserted, erased or reordered around it. The box rides the row's table entry
+(`ClipRows::Entry::params`, with a MIDI or gate drum row's arp set as `Entry::arp`), and a deleted row's box waits in its
+song's publishing until the render has taken a batch past it (`RowPublishing::retire_params`, reclaimed with the sets).
+A row given another drum while a table names its box (`NoteRow::setDrum`) takes a new box: the old one's lanes park in
+the model (`bridge::park_lanes`), its sets stay whole for the render but are gone (their player lets go of them, and no
+bind takes them again: `ParamCollection::gone()`), the row's expression set moves to the new box, and the old box is
+retired whole. The render reads the old box until it takes the next batch, which names the new one (the swap marks the
+row's clip for it, whoever relinks). The new drum's sourcing (another row's sets) and its patching hold the render. A
+box no table names yet is rebuilt in place, and with no room for a new box the rebuild runs held
+(`row_params_swap_fallbacks`). A kit row an Edit gives a drum's (drum, clip) slot takes it clean: the expression lanes
+the slot kept for a removed row go in that Edit's step, once the row is made (`bridge::clear_kept_expression`), unless
+another row of the clip plays the drum, so an undo that makes a row again hands it only lanes that were its own.
+On the render a kit row is named by its slot, its player's place in the clip's player (`ClipPlayer::slot_of`): its
+stacks carry the slot as their row id and no model row, and the model-stack getters read the slot's play state
+(`ClipPlayer::slot_play`). A sound drum renders, binds and seeks through its player (`Kit::played_params`,
+`ClipPlayer::row_player_of(const Drum&)`, `ClipPlayer::seek_kit_params`); the kit arp's codes are slots on the render
+and row-list places off it, each held note keeping its lane so either tier re-codes it at its next use
+(`Kit::arp_code_of`, `Kit::rederive_arp`). A kit row the take drops ends its sounding note on its drum, which outlives
+the take (it leaves the kit through the retire queue). A kit row's place is no record's, so a row move marks its clip
+for the next pass (`MoveNoteRow`). A render call of `InstrumentClip::getNoteRowForDrum` on a list it does not walk is a
+counted fault and finds nothing.
 Each row list carries a walk flag (`NoteRowVector::render_walks()`), which the publish pass keeps
 (`InstrumentClip::sync_row_list_walk`, `RowPublishing::point_heard`): walked for those lists and for a clip that has
 handed the render no table yet. While a list is not walked, its inserts, erases, reorders and its rows' record

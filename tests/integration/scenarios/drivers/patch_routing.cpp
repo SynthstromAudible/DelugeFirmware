@@ -4,7 +4,7 @@
 // orphaned depth cables, unknown-placeholder and empty targets) under seeded random usability tables shaped like
 // Sound::maySourcePatchToParam (a function of source and param), and folds every result into one digest: the cables'
 // order (the order a save walks), the usable count, each usable cable's range link, the Destinations of both
-// globalities and sourcesPatchedToAnything. The digest is pinned: any change to the routing or the save order fails.
+// scopes and sourcesPatchedToAnything. The digest is pinned: any change to the routing or the save order fails.
 // The topologies name params by id (the 55 patched params the digest was pinned with) and the runtime by its index;
 // the digest folds the ids back, so it is the routing's whatever the runtime's numbering.
 //
@@ -17,10 +17,9 @@
 //     a patch-cable set's routing and save order must not change: 20,000 seeded random topologies (cables to params and
 //     to other cables' depths, orphaned depth cables, unknown-placeholder and empty targets) under seeded random
 //     usability tables are routed and folded into one pinned digest of the cable order a save walks, the usable count,
-//     each usable cable's range link, both globalities' destinations and sourcesPatchedToAnything; from the library's
+//     each usable cable's range link, both scopes' destinations and sourcesPatchedToAnything; from the library's
 //     compile_routing on, every case is also compiled by it and must agree field by field (self-checking)
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
 #include "modulation/params/param.h"
@@ -41,6 +40,7 @@
 
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
 
 namespace {
 
@@ -175,7 +175,8 @@ uint32_t fold(uint32_t h, uint32_t v) {
 
 /// The range value that scales cable @p c's depth, or -1 for none.
 int32_t rangeLink(const PatchCableSet& set, int32_t c) {
-	return set.routing().cables[c].range_index;
+	const auto range = set.routing().cables[c].range;
+	return range.has_value() ? int32_t{range.index()} : -1;
 }
 
 uint32_t foldSet(uint32_t h, const PatchCableSet& set) {
@@ -190,9 +191,9 @@ uint32_t foldSet(uint32_t h, const PatchCableSet& set) {
 		h = fold(h, static_cast<uint32_t>(rangeLink(set, c)));
 	}
 	for (int32_t g = 0; g < 2; g++) {
-		h = fold(h, set.sourcesPatchedToAnything(g));
-		for (const deluge::synth::RoutedDestination* d = set.routing().destinations[g]; d != nullptr && d->sources != 0;
-		     d++) {
+		h = fold(h, set.sourcesPatchedToAnything(static_cast<deluge::instruments::classic::audio::matrix::Scope>(g)));
+		for (const deluge::instruments::classic::audio::matrix::RoutedDestination* d = set.routing().destinations[g];
+		     d != nullptr && d->sources != 0; d++) {
 			h = fold(h, idWord(d->target.word));
 			h = fold(h, d->sources);
 			h = fold(h, d->first_cable);
@@ -226,14 +227,14 @@ deluge::instruments::classic::CableRecords recordsOf(const Topology& t) {
 /// Whether the library's compile of @p t gives the runtime's routing of it, @p set.
 bool agrees(const Topology& t, const PatchCableSet& set, int32_t seed) {
 	deluge::instruments::classic::CableRecords records = recordsOf(t);
-	const auto usable = deluge::synth::usability_of(
+	const auto usable = deluge::instruments::classic::audio::matrix::usability_of(
 	    records.records(), [&](PatchSource s, deluge::instruments::classic::patch::CableTarget target) {
 		    return target != deluge::instruments::classic::patch::CableTarget::param(params::PLACEHOLDER_RANGE)
 		           && t.usable[std::to_underlying(s)]
 		                      [deluge::instruments::classic::params::flat_param_id(target.param_index()).value];
 	    });
-	static deluge::synth::RoutingBuild b;
-	deluge::synth::compile_routing(records.records(), usable, b);
+	static deluge::instruments::classic::audio::matrix::RoutingBuild b;
+	b = deluge::instruments::classic::audio::matrix::compile_routing(records.records(), usable);
 	records.permute(std::span{b.order}.first(b.num_cables));
 	auto fail = [&](const char* what) {
 		std::fprintf(io.err, "FAIL seed=%d: %s\n", seed, what);
@@ -258,17 +259,18 @@ bool agrees(const Topology& t, const PatchCableSet& set, int32_t seed) {
 		}
 	}
 	for (int32_t c = 0; c < set.numUsablePatchCables; c++) {
-		if (b.cables[c].range_index != rangeLink(set, c)) {
+		if (b.cables[c].range != set.routing().cables[c].range) {
 			return fail("range link");
 		}
 	}
 	for (int32_t g = 0; g < 2; g++) {
-		if (b.sources_patched[g] != set.sourcesPatchedToAnything(g)) {
+		if (b.sources_patched[g]
+		    != set.sourcesPatchedToAnything(static_cast<deluge::instruments::classic::audio::matrix::Scope>(g))) {
 			return fail("sources patched");
 		}
-		const deluge::synth::RoutedDestination* d = set.routing().destinations[g];
+		const deluge::instruments::classic::audio::matrix::RoutedDestination* d = set.routing().destinations[g];
 		for (int32_t k = 0; k < b.num_destinations[g]; k++, d++) {
-			const deluge::synth::RoutedDestination& r = b.destinations[g][k];
+			const deluge::instruments::classic::audio::matrix::RoutedDestination& r = b.destinations[g][k];
 			if (d == nullptr || r.target.word != d->target.word || r.sources != d->sources
 			    || r.first_cable != d->first_cable || r.end_cable != d->end_cable) {
 				return fail("destination");

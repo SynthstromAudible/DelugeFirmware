@@ -12,7 +12,7 @@ several Edits (e.g. `NOTE_EDIT` → add / remove / nudge / …); those land acro
 | ActionType | Edit(s) | Addressed target | Phase | Status |
 |---|---|---|---|---|
 | `PARAM_UNAUTOMATED_VALUE_CHANGE` | `SetParamValue` | param lane (`ParamAddress`) | M1b/M1c | **landed** |
-| `AUTOMATION_DELETE` | `DeleteParamAutomation` | param lane | coda | **landed** |
+| `AUTOMATION_DELETE` | `delete_param_automation` (`DeleteLaneAutomation`) | param lane | coda | **landed** |
 | `AUTOMATION_PASTE` | `PasteParamAutomation` | param lane | coda | **landed** |
 | `PARAM_UNAUTOMATED_VALUE_CHANGE` (clip value) | `SetClipValue` | param lane | P5-5 L3-a | **pairs** — the step's lane pairs and, for a route a turn makes or takes out, its manager's pair; a write no step holds is `apply_unheld` |
 | `PARAM_UNAUTOMATED_VALUE_CHANGE` (Track Link) | `SetBaseline` | owner baseline | P5-5 L3-a | **pairs** — the owner's baselines pair, and for a route's clear its manager and lane pairs; an undo that would overfill a set refuses with "too many patch cables" |
@@ -22,7 +22,8 @@ several Edits (e.g. `NOTE_EDIT` → add / remove / nudge / …); those land acro
 | `NOTE_EDIT` (values) | `SetNoteParams` / `SetNoteVelocities` / `SetRowParams` | notes (`NoteSpan`s) / note-row (`RowAddress`) | P5-3d2a | **reversible by id** — detent turns of velocity, probability, iterance, fill; versioned (the step's row pairs hold the notes and the row's note defaults); a pitch's row made by a row turn goes with its undo |
 | `NOTE_EDIT` (transpose) | `MoveNotes` | clip | P5-3d2a | **reversible by id** — the screen transpose; versioned (the step's row pairs hold the sources and destinations, a row it makes goes with its undo, and that row's MPE lanes stay with its pair) |
 | `NOTE_EDIT` (pad entry) | `PlaceNote` / `RemoveNotes` / `SetNoteLength` | note-row (`RowAddress`, `NoteSpan`) | P5-3d2b | **reversible by id** — the `NoteWrites` port and the clip view's presses; versioned (the step's row pairs); a pitch's row made by a place goes with its undo |
-| `MISC` (mute) | `SetRowMute` | note-row | P5-3d2a | **reversible by id** — the mute pad and a kit's learned mute; inverse the mute before |
+| `MISC` (mute) | `SetRowMute` | note-row | P5-3d2a, P5-5 LK-a | **versioned** — a plain Edit: the mute pad and a kit's learned mute write the row's record alone, committed as a MISC step of its own (folded into the newest step where none may open); the row's note follows its mute from the change feed (the `NoteRowRecords` follower), on the write and on its undo or redo |
+| `KIT_ROW_EDIT` (kit clip rows) | `AddNoteRow` / `RemoveNoteRow` / `MoveNoteRow` / `SetNoteRowKitRow` / `AdoptKitRowDrum` | kit clip row (`NoteRowAddress`) / kit | P5-5 LK-a | **versioned** — the step holds the rows' records (their links with them) and the clip's row order (`RowOrderRecords`) either side, no inverse; an undo makes a dropped row back at its clip's end, playing the drum its record names, and the order puts it in its place |
 | `NOTE_TAIL_EXTEND` | (none) | note-row | — | **dead ActionType** — never created via getNewAction (only in the enum + name table, like `NOTEROW_ROTATE`). Note-tail changes are recorded under note-length paths. No Edit. |
 | `NOTE_NUDGE` | `NudgeNote` | note-row | P5-3d1 | **reversible by id** — per held pad, joining one step (a `RowRun` run of pairs); the automation and MPE it drags record their param records into the step (`Context::step`) |
 | `NOTE_NUDGE` (quantize) | `QuantizeRow` | note-row | P5-3d2a | **reversible by id** — one per row a turn reaches; a run of turns starts from its oldest notes (the step's row pair's before, `restore_runs_except` for rows a turn no longer reaches); the humanize seeded |

@@ -14,6 +14,13 @@
 #include <string>
 #include <vector>
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "memory/heaps.h"
+#include "model/song/song.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "playback/render_requests.h"
 #include "support/session_song.h"
 
 #include "cppspec.hpp"
@@ -192,6 +199,118 @@ describe session_section_pads("scenes/session the section pads launch sections a
 		expect(p.ui_over_session()).to_be_false();
 	});
 });
+/// @brief Nothing to sync a launch to but the clips: no MIDI clock out and no metronome (the host's settings send the
+///        clock), as when the launch tick finds nothing to sync to. Put back at the scope's end.
+struct NoClockToSyncTo {
+	bool clock_out = playbackHandler.midiOutClockEnabled;
+	bool metronome = playbackHandler.metronomeOn;
+	NoClockToSyncTo() {
+		playbackHandler.midiOutClockEnabled = false;
+		playbackHandler.metronomeOn = false;
+	}
+	NoClockToSyncTo(const NoClockToSyncTo&) = delete;
+	NoClockToSyncTo& operator=(const NoClockToSyncTo&) = delete;
+	~NoClockToSyncTo() {
+		playbackHandler.midiOutClockEnabled = clock_out;
+		playbackHandler.metronomeOn = metronome;
+	}
+};
+
+describe session_section_restart("scenes/session the launch tick's section restart, asked of the interaction tier", $ {
+	it("restarts playback on the section when nothing plays to sync to by the time the request runs", _ {
+		Play p{ss::SongKind::EightClips, true};
+		const NoClockToSyncTo no_clock;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			p.clip(i)->activeIfNoSolo = false;
+		}
+		deluge::playback::sectionRestartWantedRendered(2, 1);
+		deluge::playback::applyRenderRequests();
+		std::vector<bool> plays;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			plays.push_back(p.active(i));
+		}
+		std::vector<bool> section2;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			section2.push_back(p.section(i) == 2);
+		}
+		expect(plays).to_equal(section2);
+		expect(playbackHandler.isInternalClockActive()).to_be_true();
+	});
+
+	it("arms the section instead when clips play by then, so they are not cut off", _ {
+		Play p{ss::SongKind::EightClips, true};
+		std::vector<bool> was;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			was.push_back(p.active(i));
+		}
+		deluge::playback::sectionRestartWantedRendered(2, 1);
+		deluge::playback::applyRenderRequests();
+		std::vector<bool> now;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			now.push_back(p.active(i));
+		}
+		expect(now).to_equal(was);
+		expect(p.queued()).to_be_true();
+	});
+
+	it("does nothing once the song stopped before the request ran", _ {
+		Play p{ss::SongKind::EightClips, true};
+		std::vector<bool> was;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			was.push_back(p.active(i));
+		}
+		playbackHandler.endPlayback();
+		deluge::playback::sectionRestartWantedRendered(2, 1);
+		deluge::playback::applyRenderRequests();
+		std::vector<bool> now;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			now.push_back(p.active(i));
+		}
+		expect(now).to_equal(was);
+		expect(playbackHandler.isEitherClockActive()).to_be_false();
+	});
+
+	it("does nothing for a request the render made for another song", _ {
+		Play p{ss::SongKind::EightClips, true};
+		const NoClockToSyncTo no_clock;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			p.clip(i)->activeIfNoSolo = false;
+		}
+		Song* const current = currentSong;
+		currentSong = nullptr; // the request names the song current when it was made
+		deluge::playback::sectionRestartWantedRendered(2, 1);
+		currentSong = current;
+		deluge::playback::applyRenderRequests();
+		std::vector<bool> now;
+		for (int32_t i = 0; i < p.clips(); ++i) {
+			now.push_back(p.active(i));
+		}
+		expect(now).to_equal(std::vector<bool>(now.size(), false));
+	});
+});
+
+describe session_launch_follow_feedback("scenes/session a launch asks for MIDI follow's feedback", $ {
+	it("raises the feedback fact when a launched clip becomes its output's active one", _ {
+		Play p{ss::SongKind::EightClips, true};
+		Clip* launched = nullptr;
+		for (int32_t i = 0; i < p.clips() && launched == nullptr; ++i) {
+			if (!p.active(i) && p.clip(i)->output->getActiveClip() != p.clip(i)) {
+				launched = p.clip(i);
+			}
+		}
+		expect(launched).not_().to_be_null();
+		::session.armClipLowLevel(launched, ArmState::ON_NORMAL);
+		(void)deluge::base::notify::dirty().drain();
+		{
+			const deluge::memory::RenderBlock block; // a launch runs on the render
+			::session.doLaunch(false);
+		}
+		const deluge::base::notify::DirtySet raised = deluge::base::notify::dirty().drain();
+		expect(raised.has(deluge::base::notify::Dirty::FollowFeedback)).to_be_true();
+		expect(launched->output->getActiveClip()).to_equal(launched);
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(session_behaviour_spec, session_status_pads, session_section_pads)
+DELUGE_SPEC(session_behaviour_spec, session_status_pads, session_section_pads, session_section_restart,
+            session_launch_follow_feedback)

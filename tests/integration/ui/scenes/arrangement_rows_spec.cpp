@@ -102,7 +102,7 @@ struct ArrangedSong {
 		empty_instance = empty.added().value_or(InstanceId{0});
 		// A clone of the clip, placed at four loops, then out of the session: arrangement-only.
 		const auto clips_before = static_cast<int32_t>(std::ssize(f.song->live.clips.session_clips));
-		deluge::edits::AddClip clone{track, deluge::model::ClipList::SESSION, clips_before, ClipId{f.clip->id()}};
+		deluge::edits::AddClip clone{track, deluge::model::ClipList::Session, clips_before, ClipId{f.clip->id()}};
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			(void)clone.apply(ctx);
@@ -513,6 +513,14 @@ describe arrangement_playback_facts("playback::Arrangement raises facts, whateve
 	it("leaves an automation view's held press screen as it is when a clip instance begins", _ {
 		ArrangedSong song;
 		const deluge::base::notify::DirtySet raised = tick_arrangement(-1);
+		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised)).to_equal(true);
+	});
+
+	it("asks for MIDI follow's feedback when an instance makes its clip the track's active one, not when it was already", _ {
+		ArrangedSong song;
+		expect(has(tick_arrangement(-1), deluge::base::notify::Dirty::FollowFeedback)).to_equal(0);
+		const deluge::base::notify::DirtySet raised = tick_arrangement(4 * song.loop - 1);
+		expect(has(raised, deluge::base::notify::Dirty::FollowFeedback)).to_equal(1);
 		expect(deluge::ui::scenes::automation::AutomationScene::keeps_held_screen(raised)).to_equal(true);
 	});
 

@@ -21,6 +21,8 @@
 /// rebuilt, which the render takes at the top of a block: a block sees an operation's rows, lists and tracks whole,
 /// or none of them.
 
+#include "model/clip/clip_view.h"
+#include "model/note/row_params.h"
 #include "processing/engines/render_domain.h"
 #include "project/doc_note_row.h"
 #include "project/shared.h"
@@ -29,6 +31,7 @@
 import std;
 import deluge.base.concurrency.publication;
 
+class Clip;
 class InstrumentClip;
 class ParamCollection;
 class Song;
@@ -46,6 +49,12 @@ struct ClipRows {
 		/// A melodic row's expression set, captured at publish, for the render to bind without the row list. Read on
 		/// the render only while not gone(): a row's set outlives every table naming it (RowPublishing::retire_set).
 		ParamCollection* expression{nullptr};
+		/// The row's params box (NoteRow::params_box()), for every row: no row-list edit moves it, and it outlives
+		/// every table naming it (RowPublishing::retire_params()).
+		RowParams* params{nullptr};
+		/// A MIDI or gate drum row's arp set (in its params), captured at publish whatever the walk flag: what the
+		/// render arpeggiates the row's notes by without the row list. Outlives every table naming it (retire_set).
+		ParamCollection* arp{nullptr};
 	};
 	std::vector<Entry> rows;
 
@@ -68,7 +77,17 @@ public:
 		/// again.
 		bool expect{false};
 	};
+	/// A clip's view, as its records stood at the batch's making: the take makes it the one the render reads
+	/// (Clip::take_view()).
+	struct View {
+		Clip* clip;
+		ClipView view;
+		/// The clip's Clip::render_view_writes() as the view was built.
+		uint32_t render_writes{0};
+	};
 	const ::Song* song{nullptr};
+	/// The views of the clips whose fields or audio record changed since the last batch, of any clip type.
+	std::vector<View> views;
 	/// Which batch of its publishing this is, counted from 1.
 	uint32_t serial{0};
 	std::vector<Entry> entries;
@@ -119,6 +138,9 @@ public:
 	/// whole
 	///        at the next publish().
 	void mark(project::ClipId clip, std::optional<project::NoteRowId> row) noexcept;
+	/// @brief [interaction] @p clip's fields or audio record changed: its view rides the next batch. Out of memory,
+	///        every clip's view rides it.
+	void mark_view(project::ClipId clip) noexcept;
 	/// @brief [interaction] Builds a table for every changed clip, listed or made since the last commit
 	///        (channel::pending_made_clips()), and hands them over as one batch. While the last batch is still untaken,
 	///        or out of memory, it hands over nothing: its clips stay marked for the next pass.
@@ -135,12 +157,16 @@ public:
 	void settle_staged(::Song& song, const void* leaving = nullptr) noexcept;
 	/// @brief [interaction] @p clip is leaving the render's reach: a waiting batch naming it is withdrawn, its other
 	///        clips marked again.
-	void gone(InstrumentClip& clip);
+	void gone(Clip& clip);
 	/// @brief [interaction] Hand over every change and take it at once, the render held off: a spec's or audit's
 	///        settled state.
 	void settle(::Song& song);
 	/// @return [interaction] The clips whose played table differs from their records (count them after settle()).
 	[[nodiscard]] int32_t check(::Song& song) const;
+	/// @return [interaction] The clips whose newest view differs from their records (count them after settle()).
+	[[nodiscard]] int32_t check_views(::Song& song) const;
+	/// @return Host builds: how many clips a handed-over batch left with a stale view (a write that marked nothing).
+	[[nodiscard]] uint32_t views_stale_seen() const noexcept { return views_stale_seen_; }
 	/// @brief [interaction] An edit asks for @p clip's next events (InstrumentClip::expectEvent()), before or after its
 	///        write: where the pass changed the clip's rows, which reach the render later, the take finds them again
 	///        from the new rows.
@@ -160,10 +186,16 @@ public:
 	void retire_set(ParamCollection& set) noexcept;
 	/// @return How many retired sets wait for their batch.
 	[[nodiscard]] std::size_t sets_retiring() const noexcept;
+	/// @brief [interaction] @p box's row has gone: it is destroyed, its collections with it, once the render has taken
+	///        a batch handed over after now, whose tables name it no longer. It waits linked through itself
+	///        (RowParams::older_retired), so this allocates nothing and cannot fail.
+	void retire_params(RowParams& box) noexcept;
+	/// @return How many retired row params boxes wait for their batch.
+	[[nodiscard]] std::size_t params_retiring() const noexcept;
 
 private:
-	/// @brief [interaction] Destroys each retired set the render can reach no more: a batch handed over after it
-	///        went has been taken.
+	/// @brief [interaction] Destroys each retired set and row params box the render can reach no more: a batch
+	///        handed over after it went has been taken.
 	void reclaim_sets() noexcept;
 	/// @brief [interaction] Marks each row of a list the render does not walk whose expression set was made or dropped
 	///        since its clip's newest table named it: a set rides its row's entry. Walks only when some set changed.
@@ -176,18 +208,29 @@ private:
 	uint32_t sets_seen_{~0u};
 	/// The newest retired set, each linking to the one retired before it (ParamCollection::retire_link()).
 	ParamCollection* retiring_{};
+	/// The newest retired row params box, each linking to the one retired before it (RowParams::older_retired).
+	RowParams* retiring_params_{};
 	/// The publishings live now, each linking to the one made before it (is_live()); changed with the render held.
 	static inline RowPublishing* newest_live_{nullptr};
 	RowPublishing* older_live_{nullptr};
 	/// The batches handed over so far (RowBatch::serial).
 	uint32_t published_{0};
+	/// [render writes] The serial of the batch whose take ended last: a retired set or box goes once its batch's take
+	/// has ended, not only begun (a take reads the tables and boxes the batch displaces, a dropped row's note ending on
+	/// its drum).
+	std::atomic<uint32_t> taken_serial_{0};
 	/// @return The clips whose newest table (@p staged's, else the played one) differs from their records; clips
 	///         still marked are skipped.
 	[[nodiscard]] int32_t stale_clips(::Song& song, const RowBatch* staged) const;
+	/// @return The clips whose newest view differs from their records; clips still marked are skipped.
+	[[nodiscard]] int32_t stale_views(::Song& song) const;
 
 	struct Changed {
 		project::ClipId clip;
-		std::optional<project::NoteRowId> row; ///< none: every row of the clip
+		std::optional<project::NoteRowId> row; ///< none: every row of the clip (but a drums-only mark)
+		/// Only the clip's rows' drums changed (its kit's track entry): its table shares every row, its player finds
+		/// its rows' drums again as it takes it.
+		bool drums{false};
 	};
 	std::vector<Changed> changed_;
 	/// The marked clips whose next events an edit asked for.
@@ -195,9 +238,16 @@ private:
 	base::concurrency::Publication<RowBatch, AudioEngine::RenderRetire<RowBatch>> batch_;
 	uint32_t held_back_{0};
 	uint32_t stale_seen_{0};
+	uint32_t views_stale_seen_{0};
+	/// model::render_view_writes_total() as the last publish found it.
+	uint32_t render_view_writes_seen_{0};
 	uint32_t retired_while_played_{0};
+	/// The clips whose view the next batch carries (mark_view()).
+	std::vector<project::ClipId> views_;
 	/// A mark found no room: the next publish() marks every clip whole.
 	bool all_marked_{false};
+	/// A view mark found no room: the next publish() carries every clip's view.
+	bool all_views_{false};
 };
 
 /// @return [either tier] The table the render plays for @p clip, or nullptr before its first batch.

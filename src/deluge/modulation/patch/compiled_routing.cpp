@@ -16,11 +16,9 @@
  */
 
 #include "modulation/patch/compiled_routing.h"
-#include "instruments/classic/audio/matrix/compiler.h"
-#include "instruments/classic/audio/matrix/program.h"
-#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "memory/heaps.h"
 import std.compat;
+import deluge.instruments.classic.audio.matrix;
 
 namespace deluge::modulation {
 
@@ -38,45 +36,50 @@ struct Layout {
 	std::size_t bytes{};
 };
 
-Layout layout_of(const synth::RoutingBuild& build, uint8_t num_cables, std::size_t program_bytes) {
+Layout layout_of(const instruments::classic::audio::matrix::RoutingBuild& build, uint8_t num_cables,
+                 std::size_t program_bytes) {
 	Layout at;
-	at.program = align_up(sizeof(CompiledRouting), alignof(synth::matrix::MatrixProgram));
+	at.program = align_up(sizeof(CompiledRouting), alignof(instruments::classic::audio::matrix::Program));
 	std::size_t end = at.program + program_bytes;
 	for (std::size_t g = 0; g < 2; g++) {
-		end = align_up(end, alignof(synth::RoutedDestination));
+		end = align_up(end, alignof(instruments::classic::audio::matrix::RoutedDestination));
 		at.destinations[g] = end;
 		const uint8_t count = build.num_destinations[g];
-		end += (count == 0) ? 0 : sizeof(synth::RoutedDestination) * (count + 1);
+		end += (count == 0) ? 0 : sizeof(instruments::classic::audio::matrix::RoutedDestination) * (count + 1);
 	}
-	end = align_up(end, alignof(synth::RoutedCable));
+	end = align_up(end, alignof(instruments::classic::audio::matrix::RoutedCable));
 	at.cables = end;
-	at.bytes = end + (sizeof(synth::RoutedCable) * num_cables);
+	at.bytes = end + (sizeof(instruments::classic::audio::matrix::RoutedCable) * num_cables);
 	return at;
 }
 
 } // namespace
 
-const CompiledRouting* CompiledRouting::make(const synth::RoutingBuild& build, uint8_t numCables) {
-	const std::size_t program_bytes = synth::matrix::program_size(build);
+const CompiledRouting* CompiledRouting::make(const instruments::classic::audio::matrix::RoutingBuild& build,
+                                             uint8_t numCables) {
+	const std::size_t program_bytes = instruments::classic::audio::matrix::program_size(build);
 	const Layout at = layout_of(build, numCables, program_bytes);
-	constexpr std::size_t alignment = std::max(alignof(CompiledRouting), alignof(synth::matrix::MatrixProgram));
+	constexpr std::size_t alignment =
+	    std::max(alignof(CompiledRouting), alignof(instruments::classic::audio::matrix::Program));
 	auto* block = static_cast<std::byte*>(deluge::memory::alloc_fast(at.bytes, alignment));
 	if (block == nullptr) {
 		return nullptr;
 	}
 	auto* routing = new (block) CompiledRouting{};
-	routing->program_ = synth::matrix::compile_program(build, {block + at.program, program_bytes});
+	routing->program_ =
+	    instruments::classic::audio::matrix::compile_program(build, {block + at.program, program_bytes});
 	for (std::size_t g = 0; g < 2; g++) {
 		const uint8_t count = build.num_destinations[g];
 		if (count != 0) {
-			auto* destinations = reinterpret_cast<synth::RoutedDestination*>(block + at.destinations[g]);
+			auto* destinations =
+			    reinterpret_cast<instruments::classic::audio::matrix::RoutedDestination*>(block + at.destinations[g]);
 			std::copy_n(build.destinations[g].begin(), count + 1, destinations);
 			routing->destinations_[g] = destinations;
 		}
 		routing->sources_patched_[g] = build.sources_patched[g];
 	}
 	if (numCables != 0) {
-		auto* cables = reinterpret_cast<synth::RoutedCable*>(block + at.cables);
+		auto* cables = reinterpret_cast<instruments::classic::audio::matrix::RoutedCable*>(block + at.cables);
 		std::copy_n(build.cables.begin(), numCables, cables);
 		routing->cables_ = cables;
 	}
@@ -85,7 +88,8 @@ const CompiledRouting* CompiledRouting::make(const synth::RoutingBuild& build, u
 	return routing;
 }
 
-bool CompiledRouting::routes_as(const synth::RoutingBuild& build, uint8_t numCables) const {
+bool CompiledRouting::routes_as(const instruments::classic::audio::matrix::RoutingBuild& build,
+                                uint8_t numCables) const {
 	if (numCables != num_cables_ || build.num_usable != num_usable_) {
 		return false;
 	}
@@ -94,13 +98,13 @@ bool CompiledRouting::routes_as(const synth::RoutingBuild& build, uint8_t numCab
 			return false;
 		}
 		const uint8_t count = build.num_destinations[g];
-		const synth::RoutedDestination* mine = destinations_[g];
+		const instruments::classic::audio::matrix::RoutedDestination* mine = destinations_[g];
 		if ((count == 0) != (mine == nullptr)) {
 			return false;
 		}
 		// count + 1: the terminator, which has no sources, too
 		for (uint8_t d = 0; mine != nullptr && d <= count; d++) {
-			const synth::RoutedDestination& theirs = build.destinations[g][d];
+			const instruments::classic::audio::matrix::RoutedDestination& theirs = build.destinations[g][d];
 			if (!(mine[d].target == theirs.target) || mine[d].sources != theirs.sources
 			    || mine[d].first_cable != theirs.first_cable || mine[d].end_cable != theirs.end_cable) {
 				return false;
@@ -108,9 +112,9 @@ bool CompiledRouting::routes_as(const synth::RoutingBuild& build, uint8_t numCab
 		}
 	}
 	for (uint8_t c = 0; c < numCables; c++) {
-		const synth::RoutedCable& theirs = build.cables[c];
+		const instruments::classic::audio::matrix::RoutedCable& theirs = build.cables[c];
 		if (cables_[c].source != theirs.source || cables_[c].polarity != theirs.polarity
-		    || cables_[c].range_index != theirs.range_index) {
+		    || cables_[c].range != theirs.range) {
 			return false;
 		}
 	}

@@ -63,6 +63,7 @@ sources = [
     "bench/note_cases.cpp",
     "bench/physical_cases.cpp",
     "bench/pitch_shift_cases.cpp",
+    "bench/plays_cases.cpp",
     "bench/pmu_a9.cpp",
     "bench/publish_cases.cpp",
     "bench/record_pair_cases.cpp",

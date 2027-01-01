@@ -24,7 +24,7 @@ using namespace deluge::ui::scenes;
 using deluge::channel::MadeKind;
 
 namespace {
-constexpr auto ARR = deluge::model::ClipList::ARRANGEMENT_ONLY;
+constexpr auto ARR = deluge::model::ClipList::ArrangementOnly;
 constexpr auto TAKE = MadeKind::TAKE;
 } // namespace
 
@@ -59,11 +59,11 @@ describe made_clips("clips made in no list, on the channel", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* second = take_of(f);
 		deluge::channel::hand_in_made_clips(*f.song); // nothing pending: nothing changes
-		expect(deluge::channel::note_made_clip(*second, deluge::model::ClipList::SESSION, 1, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*second, deluge::model::ClipList::Session, 1, MadeKind::OVERDUB))
 		    .to_equal(true);
 		deluge::channel::hand_in_made_clips(*f.song);
 		Clip* overdub = take_of(f);
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 1, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 1, MadeKind::OVERDUB))
 		    .to_equal(true);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{2});
 		expect(pending_of(*f.song)).to_equal(std::vector<Clip*>{overdub});
@@ -125,7 +125,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		Clip* overdub = take_of(f);
 		overdub->isPendingOverdub = true;
 		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 0, MadeKind::OVERDUB))
 		    .to_equal(true);
 		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(true);
 		expect(f.song->getPendingOverdubWithOutput(f.instrument)).to_equal(overdub);
@@ -137,7 +137,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* overdub = take_of(f);
 		overdub->isPendingOverdub = true;
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 0, MadeKind::OVERDUB))
 		    .to_equal(true);
 		expect(f.song->deletePendingOverdubs()).to_equal(true);
 		expect(pending_of(*f.song).size()).to_equal(std::size_t{0});
@@ -149,7 +149,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* overdub = take_of(f);
 		overdub->isPendingOverdub = true;
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 0, MadeKind::OVERDUB))
 		    .to_equal(true);
 		expect(deluge::channel::note_dropped_clip(*overdub)).to_equal(true);
 		expect(f.song->hasAnyPendingNextOverdubs()).to_equal(false);
@@ -162,7 +162,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* overdub = take_of(f);
 		overdub->isPendingOverdub = true;
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 0, MadeKind::OVERDUB))
 		    .to_equal(true);
 		expect(deluge::channel::note_dropped_clip(*overdub)).to_equal(true);
 		deluge::channel::commit_instance_copies(*f.song); // a gesture may hold a place in the list: nothing removed
@@ -176,7 +176,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Clip* overdub = take_of(f);
 		overdub->isPendingOverdub = true;
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 0, MadeKind::OVERDUB))
 		    .to_equal(true);
 		deluge::channel::hand_in_made_clips(*f.song);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{2});
@@ -186,7 +186,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		const deluge::project::ClipId id{overdub->id()};
 		deluge::channel::remove_dropped_clips(*f.song);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
-		expect(f.song->project.topology.clips.contains(id)).to_equal(false);
+		expect(f.song->project.clip_places.holds(id)).to_equal(false);
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
 	});
 
@@ -195,7 +195,7 @@ describe made_clips("clips made in no list, on the channel", ${
 		Clip* overdub = take_of(f);
 		overdub->isPendingOverdub = true;
 		overdub->overdubNature = OverDubType::ContinuousLayering;
-		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::SESSION, 0, MadeKind::OVERDUB))
+		expect(deluge::channel::note_made_clip(*overdub, deluge::model::ClipList::Session, 0, MadeKind::OVERDUB))
 		    .to_equal(true);
 		deluge::channel::hand_in_made_clips(*f.song);
 		deluge::modulation::restageArrangementTakes(*f.song);

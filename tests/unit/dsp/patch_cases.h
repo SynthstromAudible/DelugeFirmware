@@ -14,10 +14,10 @@
 #include "param_regions.h"
 #include "reference_patcher.h"
 
-#include "instruments/classic/audio/modulation/patch_routing.h"
-
+#include "plugin/types/param.h"
 #include <algorithm>
 #include <array>
+
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -27,12 +27,21 @@
 #include <vector>
 import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 namespace deluge::synth::test {
 
 using namespace deluge::instruments::classic::patch;
+using namespace deluge::instruments::classic::audio::matrix;
 
 namespace params = deluge::modulation::params;
+
+/// The patched param the runtime keeps at @p p.
+[[nodiscard]] constexpr plugin::ParamId patched_id(int32_t p) {
+	return instruments::classic::params::param_id(
+	    {.set = instruments::classic::params::RuntimeSet::Patched, .index = static_cast<uint8_t>(p)});
+}
 
 inline constexpr uint8_t kLocal = 0;  ///< the voice scope's routing index
 inline constexpr uint8_t kGlobal = 1; ///< the sound scope's
@@ -138,7 +147,7 @@ struct CompiledCase {
 };
 
 inline void compile_case(const PatchCase& c, CompiledCase& out) {
-	compile_routing(c.records, c.usable, out.build);
+	out.build = compile_routing(c.records, c.usable);
 	out.block.routing = {{out.build.num_destinations[0] != 0 ? out.build.destinations[0].data() : nullptr,
 	                      out.build.num_destinations[1] != 0 ? out.build.destinations[1].data() : nullptr},
 	                     {out.build.sources_patched[0], out.build.sources_patched[1]},

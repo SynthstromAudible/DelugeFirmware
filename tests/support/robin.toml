@@ -84,6 +84,7 @@ deps = [
     "views_grid",
     "views_oled",
     "views_waveform",
+    "project",
 ]
 private_deps = ["test_paths"]
 

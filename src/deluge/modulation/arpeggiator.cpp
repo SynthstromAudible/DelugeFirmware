@@ -17,12 +17,10 @@
 
 #include "modulation/arpeggiator.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/matrix/param_format.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "modulation/sync.h"
 #include "playback/playback_handler.h"
@@ -47,6 +45,8 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.curves;
 import deluge.serialization.version;
 import deluge.note_devices.arp.params;
+import deluge.instruments.classic.audio.matrix;
+import deluge.instruments.classic.params;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -70,7 +70,11 @@ int32_t random_amount(uint32_t value, int32_t range) {
 }
 } // namespace
 
-ArpeggiatorSettings::ArpeggiatorSettings() {
+ArpeggiatorSettings::ArpeggiatorSettings() : ArpeggiatorSettings(UndrawnPattern{}) {
+	generateNewNotePattern();
+}
+
+ArpeggiatorSettings::ArpeggiatorSettings(UndrawnPattern) {
 
 	// I'm so sorry, this is incredibly ugly, but in order to decide the default sync level, we have to look at the
 	// current song, or even better the one being preloaded. Default sync level is used obviously for the default synth
@@ -98,8 +102,6 @@ ArpeggiatorSettings::ArpeggiatorSettings() {
 	lockedSpreadVelocityValues.fill(0);
 	lockedSpreadGateValues.fill(0);
 	lockedSpreadOctaveValues.fill(0);
-
-	generateNewNotePattern();
 }
 
 ArpeggiatorForDrum::ArpeggiatorForDrum() {
@@ -196,7 +198,7 @@ void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, int32_t noteCode,
 	// MIDIInstrument might set this later, but it needs to be MIDI_CHANNEL_NONE until then so it doesn't get included
 	// in the survey that will happen of existing output member channels.
 	for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-		active_note.outputMemberChannel[n] = MIDI_CHANNEL_NONE;
+		active_note.outputMemberChannel[n] = {};
 	}
 	// Update expression values
 	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
@@ -239,7 +241,7 @@ void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, int32_t noteCode,
 			for (int32_t n = 1; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				// Clean rest of slots
 				active_note.noteCodeOnPostArp[n] = ARP_NOTE_NONE;
-				active_note.outputMemberChannel[n] = MIDI_CHANNEL_NONE;
+				active_note.outputMemberChannel[n] = {};
 				active_note.noteStatus[n] = ArpNoteStatus::OFF;
 			}
 			instruction->invertReversed =
@@ -258,12 +260,12 @@ void ArpeggiatorForDrum::noteOff(ArpeggiatorSettings* settings, int32_t noteCode
 		instruction->noteCodeOffPostArp[0] = noteCodePreArp;
 		instruction->outputMIDIChannelOff[0] = active_note.outputMemberChannel[0];
 		active_note.noteCodeOnPostArp[0] = ARP_NOTE_NONE;
-		active_note.outputMemberChannel[0] = MIDI_CHANNEL_NONE;
+		active_note.outputMemberChannel[0] = {};
 		active_note.noteStatus[0] = ArpNoteStatus::OFF;
 		for (int32_t n = 1; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 			// If no arp, rest of chord notes are for sure disabled
 			instruction->noteCodeOffPostArp[n] = ARP_NOTE_NONE;
-			instruction->outputMIDIChannelOff[n] = MIDI_CHANNEL_NONE;
+			instruction->outputMIDIChannelOff[n] = {};
 		}
 	}
 
@@ -275,11 +277,13 @@ void ArpeggiatorForDrum::noteOff(ArpeggiatorSettings* settings, int32_t noteCode
 			instruction->glideOutputMIDIChannelOff[n] = outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n];
 			// Clean the temp state
 			glideNoteCodeCurrentlyOnPostArp[n] = ARP_NOTE_NONE;
-			outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n] = MIDI_CHANNEL_NONE;
+			outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n] = {};
 
-			// Set all chord notes
-			instruction->noteCodeOffPostArp[n] = active_note.noteCodeOnPostArp[n];
-			instruction->outputMIDIChannelOff[n] = active_note.outputMemberChannel[n];
+			// Set all chord notes still sounding: a step's gate the arp already closed (switchAnyNoteOff, which leaves
+			// its codes) had its off then, and a second one would go where the drum, or another row, sounds now
+			const bool sounding = active_note.noteStatus[n] != ArpNoteStatus::OFF;
+			instruction->noteCodeOffPostArp[n] = sounding ? active_note.noteCodeOnPostArp[n] : ARP_NOTE_NONE;
+			instruction->outputMIDIChannelOff[n] = sounding ? active_note.outputMemberChannel[n] : ArpNoteOutput{};
 		}
 	}
 	active_note.resetPostArpArrays();
@@ -336,7 +340,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 		// doesn't get included in the survey that will happen of existing output member
 		// channels.
 		for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
-			arp_note->outputMemberChannel[n] = MIDI_CHANNEL_NONE;
+			arp_note->outputMemberChannel[n] = {};
 		}
 		// Update expression values
 		for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
@@ -405,7 +409,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 				instruction->noteCodeOffPostArp[0] = arp_note->noteCodeOnPostArp[0];
 				instruction->outputMIDIChannelOff[0] = arp_note->outputMemberChannel[0];
 				// So MPE output doesn't count the old note when choosing a member channel for the new one
-				arp_note->outputMemberChannel[0] = MIDI_CHANNEL_NONE;
+				arp_note->outputMemberChannel[0] = {};
 			}
 
 			// Set the note to be played
@@ -433,13 +437,13 @@ void Arpeggiator::noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp,
 			if (arpOff) {
 				instruction->noteCodeOffPostArp[0] = noteCodePreArp;
 				instruction->outputMIDIChannelOff[0] = arpNote->outputMemberChannel[0];
-				arpNote->outputMemberChannel[0] = MIDI_CHANNEL_NONE;
+				arpNote->outputMemberChannel[0] = {};
 				arpNote->noteStatus[0] = ArpNoteStatus::OFF;
 				for (int32_t n = 1; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 					// If no arp, rest of chord notes are for sure disabled
 					instruction->noteCodeOffPostArp[n] = ARP_NOTE_NONE;
-					instruction->outputMIDIChannelOff[n] = MIDI_CHANNEL_NONE;
-					arpNote->outputMemberChannel[n] = MIDI_CHANNEL_NONE;
+					instruction->outputMIDIChannelOff[n] = {};
+					arpNote->outputMemberChannel[n] = {};
 					arpNote->noteStatus[n] = ArpNoteStatus::OFF;
 				}
 			}
@@ -453,7 +457,7 @@ void Arpeggiator::noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp,
 						instruction->glideOutputMIDIChannelOff[n] = outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n];
 						// Clean the temp state
 						glideNoteCodeCurrentlyOnPostArp[n] = ARP_NOTE_NONE;
-						outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n] = MIDI_CHANNEL_NONE;
+						outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n] = {};
 
 						// Set all chord notes
 						instruction->noteCodeOffPostArp[n] = arpNote->noteCodeOnPostArp[n];
@@ -461,7 +465,7 @@ void Arpeggiator::noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp,
 						;
 						// Clean the temp state
 						arpNote->noteCodeOnPostArp[n] = ARP_NOTE_NONE;
-						arpNote->outputMemberChannel[n] = MIDI_CHANNEL_NONE;
+						arpNote->outputMemberChannel[n] = {};
 						arpNote->noteStatus[n] = ArpNoteStatus::OFF;
 					}
 				}
@@ -577,7 +581,7 @@ void ArpeggiatorBase::switchAnyNoteOff(ArpReturnInstruction* instruction) {
 			instruction->glideOutputMIDIChannelOff[n] = outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n];
 			// Clean the temp state
 			glideNoteCodeCurrentlyOnPostArp[n] = ARP_NOTE_NONE;
-			outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n] = MIDI_CHANNEL_NONE;
+			outputMIDIChannelForGlideNoteCurrentlyOnPostArp[n] = {};
 		}
 		if (glideOnNextNoteOff) {
 			// The notes currently on post arp need to be saved to the glidenote temp array for the next note off to
@@ -589,7 +593,7 @@ void ArpeggiatorBase::switchAnyNoteOff(ArpReturnInstruction* instruction) {
 				// Clean the temp state
 				active_note.noteStatus[n] = ArpNoteStatus::OFF;
 				active_note.noteCodeOnPostArp[n] = ARP_NOTE_NONE;
-				active_note.outputMemberChannel[n] = MIDI_CHANNEL_NONE;
+				active_note.outputMemberChannel[n] = {};
 			}
 			glideOnNextNoteOff = false;
 		}
@@ -1678,7 +1682,7 @@ int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpReturnI
 
 deluge::dsp::Q<24> ArpeggiatorSettings::rate_from_knob(deluge::dsp::Q<31> knob) {
 	return deluge::dsp::fixed::curve_exponential(
-	    deluge::synth::matrix::param_neutral<deluge::modulation::params::GLOBAL_ARP_RATE>(),
+	    deluge::instruments::classic::audio::matrix::neutral<deluge::instruments::classic::params::kArpRate>(),
 	    deluge::dsp::fixed::preset_combination(knob));
 }
 

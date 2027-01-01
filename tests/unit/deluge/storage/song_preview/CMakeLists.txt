@@ -32,6 +32,7 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     deluge_dsp_fp
     deluge_synth_voice # the audio engine's header
     deluge_note_devices_arp # the param sets' headers
+    deluge_instruments_classic_audio # the players' param reads import the matrix
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

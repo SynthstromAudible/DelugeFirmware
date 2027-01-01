@@ -89,6 +89,9 @@ namespace and, eventually, a `libdeluge-synth` static lib that — like the DSP 
 
 ## 3. Phased steps (each bisectable, bit-exact, golden-gated)
 
+The envelope and LFO named in these steps are now classic's `deluge.instruments.classic.audio.modulation` module
+(`src/instruments/classic/audio/README.md`); the names below are the ones each step had.
+
 Discipline matches the DSP library migration: structural-only, no mid-move
 arithmetic changes; every step keeps the golden masters bit-identical on **x86
 (SIMDe) and ARM/QEMU**, and lands with a dual-arch CppSpec for the decoupled
@@ -172,7 +175,7 @@ phase boundaries.
    `patcher.performPatching(sourcesChanged, sound.patchControlBlock(*paramManager))`.
    `getSmoothedPatchedParamValue` stays (it has non-patcher callers). (Current form, since mod-matrix M1: the block
    holds copies — the clip's `synth::PatchRouting`, the preset values a `PresetGather` asks for and each routed cable's
-   depth — and the Patcher's per-cable arithmetic is `instruments/classic/audio/modulation/cable_depth.h`.) Lazy
+   depth — and the per-cable arithmetic is the classic matrix module's `:arithmetic`.) Lazy
    `presetValue` keeps the per-voice hot path identical (the eager preset-value span is
    deferred to step 5). Bit-exact: x86 golden 333/333, ARM oracle 10/10 patching-stress
    cases. A `patcher_spec` is deferred — `PatchedParamSet`/`PatchCableSet` are still
@@ -274,7 +277,7 @@ into gui-free TUs (all bit-exact, x86 golden 333/333 + ARM oracle):
   is now gui-free).
 - `PatchCableSet::getModifiedPatchCableAmount` (the patcher's one PatchCableSet runtime dep — self-contained:
   cable value/source + math) → new `modulation/patch/patch_cable_set_amount.cpp`; since mod-matrix M1 it is
-  `synth::modified_depth` (`instruments/classic/audio/modulation/cable_depth.h`) and the TU is gone.
+  the classic matrix's depth shapes (`:rules`, `:arithmetic`) and the TU is gone.
 
 Proven + guarded by **`synth_link_test`** (a CTest target): it links `synth/*.cpp` + ONLY those gui-free dep
 TUs + a stub main, with nothing from the app — a successful link (no undefined symbols, no

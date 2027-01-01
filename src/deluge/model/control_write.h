@@ -25,6 +25,7 @@
 #include "base/error.h"
 #include "instruments/classic/cables.h"
 #include "model/control_layer.h"
+#include "model/edits/reversible_edit.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
 
@@ -74,5 +75,10 @@ Error control_write_kit(::Song& song, uint32_t kit_output, uint32_t clip_id, con
 /// made), which tells a learned knob to make it.
 [[nodiscard]] std::optional<int32_t> control_value(::Song& song, const project::ParamAddress& address,
                                                    const ControlContext& context);
+
+/// @return The step a cable menu's write opens: the param change's, as its strength's turn makes it (the newest open
+///         one joined; while the song records, the pass's own), so a cable's strength, polarity and the structure write
+///         that makes or takes out its route are one step.
+[[nodiscard]] edits::StepOpening cable_menu_step();
 
 } // namespace deluge::model

@@ -36,7 +36,7 @@ public:
 	            uint32_t samplesLate = 0) override;
 	void noteOff(ModelStackWithThreeMainThings* modelStack, int32_t velocity = kDefaultLiftValue) override;
 	void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) override;
-	void noteOffPostArp(int32_t noteCodePostArp) override;
+	void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn) override;
 	void writeToFile(Serializer& writer, bool savingSong, ParamManager* paramManager, Song* song) override;
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	std::string getDrumName() override;
@@ -55,8 +55,8 @@ public:
 
 	int8_t noteEncoderCurrentOffset{};
 
-	/// @brief The MIDI drum note: the engine's copy of `DocDrum::note`, which projectRecord() takes after each write
-	///        of the record.
+	/// @brief [audio] [interaction] The MIDI drum note: on the render as the take published it, else its record's
+	///        `DocDrum::note`.
 	/// @pre The drum is bound to its DocDrum.
 	/// @return The MIDI note number.
 	[[nodiscard]] uint8_t note() const;
@@ -64,8 +64,4 @@ public:
 	/// @pre The drum is bound to its DocDrum.
 	/// @param newNote The MIDI note number.
 	void setNote(uint8_t newNote);
-	void projectRecord() override;
-
-private:
-	uint8_t note_{0}; ///< the record's note, as projectRecord() last took it
 };

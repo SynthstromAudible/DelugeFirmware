@@ -79,6 +79,8 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 		return StructuralContainer::ROW_LIST;
 	case ModelEdit::Settings:
 		return StructuralContainer::SETTINGS_RECORD;
+	case ModelEdit::ClipRecord:
+		return StructuralContainer::CLIP_RECORD;
 	case ModelEdit::Nodes:
 	case ModelEdit::Records:
 	case ModelEdit::RowList:
@@ -96,6 +98,8 @@ constexpr bool holdsRender(project::ModelEdit kind) {
 
 static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records)
               && holdsRender(project::ModelEdit::RowList));
+// The render still writes a clip's records on its tick: W4 moves those writes off it and flips this
+static_assert(holdsRender(project::ModelEdit::ClipRecord));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
               && !holdsRender(project::ModelEdit::RowRecord) && !holdsRender(project::ModelEdit::Settings)
@@ -221,6 +225,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::RowList:
 	case ModelEdit::RowListUnwalked:
 	case ModelEdit::Settings:
+	case ModelEdit::ClipRecord:
 		break;
 	}
 	deluge::noteStructuralEdit(deluge::bridge::containerOf(edit));

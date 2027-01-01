@@ -21,9 +21,12 @@
 export module deluge.instruments.classic.audio.sources;
 
 export import :dx7;
+export import :input;
 export import :oscillator;
+export import :sample;
 export import :slot;
 export import :supersaw;
 export import :table;
+export import :va_shapes;
 export import :virtual_analog;
 export import :wavetable;

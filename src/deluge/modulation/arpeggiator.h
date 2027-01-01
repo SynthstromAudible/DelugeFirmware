@@ -131,7 +131,14 @@ struct ArpGeneratedState {
 /// @brief An arp in place: its settings, what it generated, and the restart its next render takes.
 class ArpeggiatorSettings : public ArpSettings, public ArpGeneratedState {
 public:
+	/// @brief An arp's defaults, with a note pattern drawn from the random generator.
 	ArpeggiatorSettings();
+
+	/// The tag of the constructor that draws no note pattern.
+	struct UndrawnPattern {};
+	/// @brief An arp's defaults with an empty note pattern: the random generator is not drawn from, so building one to
+	///        compare or copy settings from leaves what every later arp draws unchanged.
+	explicit ArpeggiatorSettings(UndrawnPattern);
 
 	/// @brief Take @p other's settings; what this arp generated stays.
 	void cloneFrom(ArpeggiatorSettings const* other);
@@ -163,9 +170,21 @@ enum class ArpNoteStatus : uint8_t {
 	PLAYING,
 };
 
+/// @brief Where a post-arp note went out, which its note-off goes to as well: its channel (a MIDI channel or MPE member
+///        channel, a CV or gate channel, or a MIDI track's internal destination), and for a MIDI track's MPE note the
+///        zone it went out in.
+struct ArpNoteOutput {
+	uint8_t channel{MIDI_CHANNEL_NONE};
+	/// MIDI_CHANNEL_MPE_LOWER_ZONE or MIDI_CHANNEL_MPE_UPPER_ZONE for an MPE note, else MIDI_CHANNEL_NONE.
+	uint8_t zone{MIDI_CHANNEL_NONE};
+	/// Whether the note went out at all (a note the arpeggiator never passed on has nowhere).
+	[[nodiscard]] constexpr bool sent() const { return channel != MIDI_CHANNEL_NONE; }
+	constexpr bool operator==(const ArpNoteOutput&) const = default;
+};
+
 struct ArpNote {
 	ArpNote() {
-		outputMemberChannel.fill(MIDI_CHANNEL_NONE);
+		outputMemberChannel.fill({});
 		noteCodeOnPostArp.fill(ARP_NOTE_NONE);
 		noteStatus.fill(ArpNoteStatus::OFF);
 	}
@@ -178,7 +197,7 @@ struct ArpNote {
 		return noteStatus[0] == ArpNoteStatus::PENDING && noteCodeOnPostArp[0] != ARP_NOTE_NONE;
 	}
 	void resetPostArpArrays() {
-		outputMemberChannel.fill(MIDI_CHANNEL_NONE);
+		outputMemberChannel.fill({});
 		noteCodeOnPostArp.fill(ARP_NOTE_NONE);
 		noteStatus.fill(ArpNoteStatus::OFF);
 	}
@@ -192,7 +211,7 @@ struct ArpNote {
 
 	// For note-ons
 	std::array<ArpNoteStatus, ARP_MAX_INSTRUCTION_NOTES> noteStatus{};
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> outputMemberChannel{};
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> outputMemberChannel{};
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> noteCodeOnPostArp{};
 	/// For a kit's arpeggiator: the lane the note was played on. Its code is that lane's row's place in the kit's
 	/// active clip, derived (ArpeggiatorForKit::rederive); none for a synth's note.
@@ -218,9 +237,9 @@ public:
 		sampleSyncLengthOn = 0;
 		invertReversed = false;
 		arpNoteOn = nullptr;
-		outputMIDIChannelOff.fill(MIDI_CHANNEL_NONE);
+		outputMIDIChannelOff.fill({});
 		noteCodeOffPostArp.fill(ARP_NOTE_NONE);
-		glideOutputMIDIChannelOff.fill(MIDI_CHANNEL_NONE);
+		glideOutputMIDIChannelOff.fill({});
 		glideNoteCodeOffPostArp.fill(ARP_NOTE_NONE);
 	}
 
@@ -236,9 +255,9 @@ public:
 	ArpNote* arpNoteOn;
 
 	// And these are only valid if doing a note-off
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelOff{}; // For MPE
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelOff{}; // where each note went out
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> noteCodeOffPostArp{};
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> glideOutputMIDIChannelOff{}; // For MPE
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> glideOutputMIDIChannelOff{}; // where each glided note went out
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> glideNoteCodeOffPostArp{};
 };
 
@@ -247,7 +266,7 @@ public:
 	virtual ~ArpeggiatorBase() = default;
 	ArpeggiatorBase() {
 		glideNoteCodeCurrentlyOnPostArp.fill(ARP_NOTE_NONE);
-		outputMIDIChannelForGlideNoteCurrentlyOnPostArp.fill(0);
+		outputMIDIChannelForGlideNoteCurrentlyOnPostArp.fill({});
 	}
 
 	virtual void noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t velocity,
@@ -280,7 +299,7 @@ public:
 	ArpNote active_note; // For the currently active note.
 
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> glideNoteCodeCurrentlyOnPostArp{};
-	std::array<uint8_t, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelForGlideNoteCurrentlyOnPostArp{};
+	std::array<ArpNoteOutput, ARP_MAX_INSTRUCTION_NOTES> outputMIDIChannelForGlideNoteCurrentlyOnPostArp{};
 	uint32_t gatePos = 0;
 	uint8_t lastVelocity = 0;
 
@@ -448,10 +467,18 @@ public:
 	/// @param settings The kit's arpeggiator settings, whose pattern order is rebuilt from the new codes.
 	/// @param lane_at The lane the row at a place plays (a callable `std::optional<KitRowId>(int32_t)`); none past the
 	///                last row, or for a row with no drum.
-	/// @param place_of The place of a lane's row (a callable `int32_t(KitRowId)`); -1 when the clip has none.
+	/// @param place_of The place of a lane's row (a callable `int32_t(KitRowId)`); -1 when the clip has none, or
+	///                 kUnplaced when the caller does not know it yet (the render, for a row its taken table lacks):
+	///                 such a note keeps sounding under a code past every row's (kUnplacedCodes on), and is placed
+	///                 again at the next derive that knows its row.
 	/// @return Whether anything was derived again.
 	template <class LaneAt, class PlaceOf>
 	bool rederive(ArpeggiatorSettings* settings, LaneAt lane_at, PlaceOf place_of);
+
+	/// A place_of() answer: the lane's row is not known to the caller yet.
+	static constexpr int32_t kUnplaced = -2;
+	/// The first code of a held note whose row is unplaced: past every row's place.
+	static constexpr int16_t kUnplacedCodes = 16384;
 
 private:
 	static int16_t& code_of(ArpNote& note) {
@@ -480,13 +507,15 @@ bool ArpeggiatorForKit::rederive(ArpeggiatorSettings* settings, LaneAt lane_at, 
 	        ? notes[whichNoteCurrentlyOnPostArp].lane
 	        : std::nullopt;
 	// Each held note's code goes to its new place, encoded below -1 so no code is moved twice; -1 for a lane with no
-	// row, whose note ends.
+	// row, whose note ends; a code past every row's for one whose row is not known yet, which keeps sounding.
+	int16_t unplaced = kUnplacedCodes;
 	for (ArpNote& note : notes) {
 		if (!note.lane) {
 			continue;
 		}
 		const int32_t place = place_of(*note.lane);
-		recode(code_of(note), static_cast<int16_t>(place >= 0 ? -(place + 2) : -1));
+		const int32_t to = place >= 0 ? place : place == kUnplaced ? unplaced++ : -1;
+		recode(code_of(note), static_cast<int16_t>(to >= 0 ? -(to + 2) : -1));
 	}
 	std::erase_if(notes, [](const ArpNote& note) { return code_of(note) == -1; });
 	std::erase_if(notesAsPlayed, [](const ArpJustNoteCode& played) { return played.noteCode == -1; });

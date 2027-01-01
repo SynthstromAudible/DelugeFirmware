@@ -278,9 +278,6 @@ constexpr int32_t kMaxNumNoteOnsPending = 64;
 constexpr int32_t kNumUnsignedIntegersToRepPatchCables = 1;
 constexpr int32_t kMaxNumPatchCables = (kNumUnsignedIntegersToRepPatchCables * 32);
 
-// The envelope stage enum now lives inside the Envelope class (Envelope::Stage), as it is owned by
-// that component; see modulation/envelope.h.
-
 using deluge::plugin::VoicePriority;
 
 using deluge::plugin::kNumVoicePriorities;

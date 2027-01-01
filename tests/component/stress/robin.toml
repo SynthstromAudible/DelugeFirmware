@@ -105,6 +105,18 @@ args = ["rows"]
 env = { TSAN_OPTIONS = "halt_on_error=1" }
 timeout = 1500
 
+[test.kit_row_list_stress]
+run = "row_record_stress"
+args = ["kit"]
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.clip_record_stress]
+run = "row_record_stress"
+args = ["clips"]
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
 [test.row_record_stress_tsan_linked]
 only = ["stress"]
 run = "python"

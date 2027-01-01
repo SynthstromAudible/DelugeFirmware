@@ -21,10 +21,8 @@
 #include "processing/players/param_reads.h"
 #include "util/synth_noise.h"
 
-#include "instruments/classic/audio/matrix/param_format.h"
 #include "model/fx/effect_reads.h"
 #include "model/fx/song_stutter.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
@@ -32,25 +30,21 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.audio.matrix;
 
 namespace params = deluge::modulation::params;
 
 deluge::effects::FxSectionInputs fxSectionInputs(Sound& sound, const deluge::players::ParamReads& reads,
                                                  ParamManager& paramManager, const deluge::effects::Delay::State& delay,
                                                  bool anyVoices, deluge::dsp::Q<31> reverbSendAmount) {
-	using deluge::synth::matrix::global_param_value;
-	const auto& finals = sound.params.param_final_values;
 	const deluge::model::StutterInput stutter = deluge::model::stutterInput(sound.core(), reads, &paramManager);
 	return {
 	    .fx =
 	        {
 	            .settings = &sound.renderEffects(),
 	            .mod_fx_type = sound.renderEffects().mod_fx.type,
-	            // The final values are words: the rate's the UQ0.32 phase increment, the depth's Q31.
-	            .mod_fx_rate = deluge::dsp::UQ<32>::from_raw(
-	                static_cast<uint32_t>(finals[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL])),
-	            .mod_fx_depth =
-	                deluge::dsp::Q<31>::from_raw(finals[params::GLOBAL_MOD_FX_DEPTH - params::FIRST_GLOBAL]),
+	            .mod_fx_rate = sound.params.value<deluge::instruments::classic::params::kModFXRate>(),
+	            .mod_fx_depth = sound.params.value<deluge::instruments::classic::params::kModFXDepth>(),
 	            .mod_fx_offset =
 	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::params::kModFXOffset)),
 	            .mod_fx_feedback =
@@ -62,8 +56,8 @@ deluge::effects::FxSectionInputs fxSectionInputs(Sound& sound, const deluge::pla
 	            .noise = &deluge::synth_noise,
 	        },
 	    .bitcrush = deluge::model::bitcrushKnobs(reads, deluge::instruments::classic::params::kBitcrushIds),
-	    .post_fx_volume = global_param_value<params::GLOBAL_VOLUME_POST_FX>(finals),
-	    .post_reverb_volume = global_param_value<params::GLOBAL_VOLUME_POST_REVERB_SEND>(finals),
+	    .post_fx_volume = sound.params.value<deluge::instruments::classic::params::kVolumePostFX>(),
+	    .post_reverb_volume = sound.params.value<deluge::instruments::classic::params::kVolumePostReverbSend>(),
 	    .reverb_send = reverbSendAmount,
 	    .sound = anyVoices,
 	    .compressor_threshold =

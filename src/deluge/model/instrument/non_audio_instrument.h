@@ -55,21 +55,22 @@ public:
 	char const* getSlotXMLTag() override { return "channel"; }
 	char const* getSubSlotXMLTag() override { return NULL; }
 
+	/// @brief Sounds @p noteCodePostArp, storing where it goes out in @p arpNote's `outputMemberChannel[noteIndex]`.
 	virtual void noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, int32_t noteIndex) = 0;
-	virtual void noteOffPostArp(int32_t noteCodePostArp, int32_t oldMIDIChannel, int32_t velocity,
-	                            int32_t noteIndex) = 0;
+	/// @brief Ends @p noteCodePostArp the way its note-on went, @p sentOn (the arpeggiator's `outputMIDIChannelOff`),
+	///        so a channel change while it sounds doesn't leave it on.
+	virtual void noteOffPostArp(int32_t noteCodePostArp, ArpNoteOutput sentOn, int32_t velocity, int32_t noteIndex) = 0;
 
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
 
+	/// @brief [interaction] Set the track's channel: in its record when it has one, else in what it holds unbound.
 	virtual void setChannel(int newChannel);
-	inline int32_t getChannel() const { return channel; }
+	/// @return [audio] [interaction] The track's channel: on the render as the take published it, else its record's
+	///         (what it holds while it has none).
+	[[nodiscard]] int32_t getChannel() const;
 
-	/// @brief Reseeds the record's channel from the current native value.
-	///
-	/// The channel is record-authoritative at save: every write funnels through setChannel() (or, for the
-	/// polymorphic/clone sites, this).
-	void seedDocOutputIdentity() override;
-	void projectRecord(Song& song) override;
+	/// @copydoc Output::recordUnboundSettings
+	void recordUnboundSettings() override;
 	// Cache these here just in case there's no ParamManager - because CVInstruments don't do backedUpParamManagers.
 	uint8_t cachedBendRanges[2]{};
 	bool needsEarlyPlayback() const override;
@@ -85,5 +86,5 @@ protected:
 	int16_t lastOutputMonoExpression[3]{0};
 
 private:
-	int32_t channel = 0;
+	int32_t channelUnbound_ = 0; ///< the channel while the track has no record
 };

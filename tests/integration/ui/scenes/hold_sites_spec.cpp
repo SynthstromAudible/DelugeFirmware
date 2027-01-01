@@ -81,6 +81,22 @@ std::pair<uint32_t, uint32_t> open_nested_operations() {
 	return {outer_line, inner_line};
 }
 
+/// Opens a record operation that holds nothing of its own: at @return's line.
+uint32_t open_unheld_operation() {
+	const uint32_t line = __LINE__ + 1;
+	const deluge::model::RecordOperation operation{static_cast<::Song*>(nullptr), deluge::model::RenderHold::None};
+	return line;
+}
+
+/// Opens a held record operation inside one that holds nothing: the outer one's line, then the inner one's.
+std::pair<uint32_t, uint32_t> open_held_in_unheld() {
+	const uint32_t outer_line = __LINE__ + 1;
+	const deluge::model::RecordOperation outer{static_cast<::Song*>(nullptr), deluge::model::RenderHold::None};
+	const uint32_t inner_line = __LINE__ + 1;
+	const deluge::model::RecordOperation inner{static_cast<::Song*>(nullptr)};
+	return {outer_line, inner_line};
+}
+
 /// Opens a record hold: at @return's line.
 uint32_t open_record_hold() {
 	const uint32_t line = __LINE__ + 1;
@@ -106,6 +122,20 @@ describe hold_sites("each hold of the render, timed under its site", ${
 		(void)open_nested_operations();
 		expect(site_count("record-op", outer)).to_equal(outer_before + 1);
 		expect(site_count("record-op", inner)).to_equal(inner_before);
+	});
+
+	it("times no operation that holds nothing", _ {
+		const uint32_t line = open_unheld_operation();
+		const uint32_t before = site_count("record-op", line);
+		(void)open_unheld_operation();
+		expect(site_count("record-op", line)).to_equal(before);
+	});
+
+	it("times a held operation inside one that holds nothing", _ {
+		const auto [outer, inner] = open_held_in_unheld();
+		const uint32_t before = site_count("record-op", inner);
+		(void)open_held_in_unheld();
+		expect(site_count("record-op", inner)).to_equal(before + 1);
 	});
 
 	it("times nothing on the render", _ {

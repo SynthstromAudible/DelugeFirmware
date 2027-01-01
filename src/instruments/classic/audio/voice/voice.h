@@ -18,30 +18,25 @@
 #pragma once
 
 #include "effects/saturation.h"
-#include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the voice's engine set holds the DX7 engine by value
 import deluge.instruments.classic.audio.controls;
 import deluge.instruments.classic.audio.engines;
-#include "instruments/classic/audio/matrix/evaluator.h"
-#include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/matrix/matrix_fixed.h"
-#include "instruments/classic/audio/matrix/param_format.h"
-#include "instruments/classic/audio/modulation/envelope.h"
-#include "instruments/classic/audio/modulation/lfo.h"
-#include "instruments/classic/audio/modulation/param_plane.h"
-#include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
+import deluge.instruments.classic.audio.modulation;
 import deluge.instruments.classic.audio.ports;
 import deluge.instruments.classic.audio.backend;
 import deluge.instruments.classic.audio.voicing;
+import deluge.instruments.classic.audio.matrix;
 #include "instruments/classic/audio/voice/voice_inputs.h"
-#include "modulation/params/param.h"
+#include "plugin/types/param.h"
 #include "plugin/types/voice_priority.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.envelope;
 import deluge.dsp.fixed.filter;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
 
 namespace deluge::synth {
 
@@ -64,8 +59,9 @@ public:
 	// NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
 	/// Envelope @p e: 0 the amplitude envelope, 1 the second.
-	[[nodiscard]] Envelope& envelope(int32_t e) { return envelopes_[e]; }
-	[[nodiscard]] const Envelope& envelope(int32_t e) const { return envelopes_[e]; }
+	[[nodiscard]] const instruments::classic::audio::modulation::Envelope& envelope(int32_t e) const {
+		return envelopes_[e];
+	}
 	/// The playing note, after the arpeggiator.
 	[[nodiscard]] int32_t note_code() const { return note_code_after_arpeggiation_; }
 	/// The note before the arpeggiator, or the MIDI channel it came on.
@@ -74,16 +70,19 @@ public:
 	}
 	/// A note-off came while note tails were not allowed, and was only remembered.
 	[[nodiscard]] bool previously_ignored_note_off() const { return previously_ignored_note_off_; }
-	/// Recomputes param @p param's final value from its preset alone (it has no cables), from @p control_block.
-	void recalculate_param_with_no_cables(int32_t param, const matrix::MatrixBlock& control_block) {
-		Evaluator::run_uncabled_param(matrix_pass(), control_block, param);
+	/// Recomputes the patched param @p param's final value from its preset alone (it has no cables), from
+	/// @p control_block.
+	void recalculate_param_with_no_cables(plugin::ParamId param,
+	                                      const instruments::classic::audio::matrix::Block& control_block) {
+		params_.patch_uncabled(control_block, param);
 	}
 
+	/// The phase increment of the local LFO whose rate param is @p Rate: its synced one, or its rate's final value.
+	template <plugin::ParamId Rate>
 	dsp::UQ<32> get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
-	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
-	bool render(const matrix::MatrixBlock& control_block,
+	bool render(const instruments::classic::audio::matrix::Block& control_block,
 	            const instruments::classic::audio::voicing::SoundConfig& config,
 	            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	            const VoiceRenderArgs& args);
@@ -115,15 +114,19 @@ public:
 	void expression_event_immediate(int32_t monophonic_value, int32_t voice_level_value, int32_t s);
 	bool has_release_stage();
 	/// @brief Whether the amplitude envelope is releasing, or past its release.
-	[[nodiscard]] bool releasing() const { return envelopes_[0].stage() >= Envelope::Stage::Release; }
+	[[nodiscard]] bool releasing() const {
+		return envelopes_[0].stage() >= instruments::classic::audio::modulation::EnvelopeStage::Release;
+	}
 	/// @brief Whether the amplitude envelope is in its fast release.
-	[[nodiscard]] bool fast_releasing() const { return envelopes_[0].stage() == Envelope::Stage::FastRelease; }
+	[[nodiscard]] bool fast_releasing() const {
+		return envelopes_[0].stage() == instruments::classic::audio::modulation::EnvelopeStage::FastRelease;
+	}
 	/// @brief Each envelope's output level now, for a re-triggered note to resume from.
 	/// @return The levels, by envelope.
 	[[nodiscard]] std::array<dsp::Q<31>, instruments::classic::types::kNumEnvelopes> envelope_levels() const {
 		std::array<dsp::Q<31>, instruments::classic::types::kNumEnvelopes> levels{};
 		for (size_t e = 0; e < instruments::classic::types::kNumEnvelopes; e++) {
-			levels[e] = envelopes_[e].output_level();
+			levels[e] = envelopes_[e].run.level;
 		}
 		return levels;
 	}
@@ -167,47 +170,45 @@ public:
 	/// Already fading at (or faster than) the soft-cull rate. Cull victim selection and the voice limit
 	/// must treat such a voice as already gone, or it soaks up culls meant for live voices (issue #4721).
 	[[nodiscard]] bool is_cull_fading() const {
-		return envelopes_[0].stage() >= Envelope::Stage::FastRelease
-		       && envelopes_[0].fast_release_rate() >= kSoftCullIncrement;
+		return envelopes_[0].stage() >= instruments::classic::audio::modulation::EnvelopeStage::FastRelease
+		       && envelopes_[0].fast_rate >= instruments::classic::audio::modulation::kSoftCullRate;
 	}
 
-	bool speed_up_release(VoiceClock clock, uint32_t min_fast_release_increment = kSoftCullIncrement);
+	/// Raw: @p min_fast_release_increment is the envelope's rate as the pool's word.
+	bool speed_up_release(VoiceClock clock, uint32_t min_fast_release_increment =
+	                                            instruments::classic::audio::modulation::kSoftCullRate.raw());
 
 	/// The voice's local params' final values, indexed by param, as its last matrix pass left them. Always inlined, so
 	/// a call whose result goes unused leaves nothing behind in app code, which inlines only the cheapest calls.
 	[[nodiscard, gnu::always_inline]] std::span<const int32_t> param_final_values() const {
-		return params_.param_final_values;
+		return params_.final_values;
 	}
 	/// Whether a source that can change during the note modulates source @p s's pitch, so its sample is not cached.
-	[[nodiscard]] bool pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block,
+	[[nodiscard]] bool pitch_mod_disallows_cache(const instruments::classic::audio::matrix::Block& control_block,
 	                                             const instruments::classic::audio::backend::BlockValues& cfg,
 	                                             int32_t s) const;
 
 private:
-	using Evaluator = matrix::Evaluator<matrix::MatrixFixed>;
-	/// The voice's patching pass over its param plane: the local params from every source.
-	[[nodiscard]] matrix::ScopePass matrix_pass() {
-		return {.scope = GlobalityLocal, .sources = params_.source_values, .final_values = params_.param_final_values};
-	}
-
 	// The per-voice modulation data plane: the *local* param final values (specific to this Voice) plus the patch
 	// source values. At the start of source_values are local copies of the "global" sources — cheaper to copy them
 	// here than to make the matrix pick and choose where to look.
-	VoiceParams params_;
+	instruments::classic::audio::matrix::ParamPlane<instruments::classic::audio::matrix::Scope::Voice> params_;
 
 	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_currently_smoothing_;
 	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_final_value_changed_;
 	std::array<int32_t, instruments::classic::types::kNumExpressionDimensions>
 	    local_expression_source_values_before_smoothing_{};
 
-	std::array<Envelope, instruments::classic::types::kNumEnvelopes> envelopes_{};
+	std::array<instruments::classic::audio::modulation::Envelope, instruments::classic::types::kNumEnvelopes>
+	    envelopes_{};
 
 	// Voice-cull timestamp for the amplitude envelope (envelopes_[0]): the voice clock's tick when it entered its
-	// stage. A voice-scheduling concern, not envelope DSP — the Envelope reports stage changes (take_stage_changed())
-	// and the Voice stamps them. Read by priority_rating().
+	// stage. A voice-scheduling concern, not envelope DSP: the envelope's events and blocks report a stage change, the
+	// voice keeps it until its next stamp point. Read by priority_rating().
 	uint32_t envelope0_time_entered_{};
-	LFO lfo2_;
-	LFO lfo4_;
+	bool envelope0_unstamped_{}; ///< Envelope 0 entered a stage since the last stamp.
+	instruments::classic::audio::modulation::Lfo lfo2_;
+	instruments::classic::audio::modulation::Lfo lfo4_;
 
 	dsp::fixed::FilterSet filter_set_;
 
@@ -226,7 +227,8 @@ private:
 	uint32_t envelope_sources_unpatched_{};
 	bool previously_ignored_note_off_{};
 
-	int32_t override_amplitude_envelope_release_rate_{};
+	/// The release a play-once sample's end sets for the amplitude envelope, in place of its param.
+	std::optional<dsp::UQ<23>> override_amplitude_envelope_release_rate_;
 
 	/// One of each engine; the sound's synth mode picks the one that plays.
 	instruments::classic::audio::engines::EngineSet engines_;
@@ -247,10 +249,12 @@ private:
 	[[nodiscard]] int32_t next_noise() { return static_cast<int32_t>(noise_->next()); }
 
 	/// The controls a dual-source engine renders this block from, derived from the voice's params.
-	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls dual_source_controls(
-	    const matrix::MatrixBlock& control_block, const instruments::classic::audio::voicing::SoundConfig& config,
-	    const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block, dsp::Q<28> filter_gain,
-	    dsp::Q<24> overall_pitch_adjust, bool first_render, bool stereo_unison) const;
+	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls
+	dual_source_controls(const instruments::classic::audio::matrix::Block& control_block,
+	                     const instruments::classic::audio::voicing::SoundConfig& config,
+	                     const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+	                     dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
+	                     bool stereo_unison) const;
 	/// The controls the DX7 engine renders this block from, derived from the voice's params.
 	[[nodiscard]] instruments::classic::audio::controls::Dx7Controls
 	dx7_controls(const VoiceBlock& block, dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
@@ -280,7 +284,7 @@ private:
 
 	/// The envelopes, local LFOs, MPE smoothing and patching for this block. @return whether the amplitude envelope
 	/// has ended, so the voice is done after this block.
-	bool render_modulation(const matrix::MatrixBlock& control_block,
+	bool render_modulation(const instruments::classic::audio::matrix::Block& control_block,
 	                       const instruments::classic::audio::voicing::SoundConfig& config,
 	                       const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	                       int32_t num_samples, uint32_t sources_changed);
@@ -293,6 +297,10 @@ private:
 	                         const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block);
 	/// Every unison part's sources ended. @return true to unassign at once; with filters on, it fast-releases instead.
 	[[nodiscard]] bool end_with_parts();
+	/// Keeps envelope 0's @p change for the next stamp.
+	void mark_envelope0(dsp::fixed::StageChange change) {
+		envelope0_unstamped_ = envelope0_unstamped_ || change == dsp::fixed::StageChange::Yes;
+	}
 	/// The voice's pitch adjust this block: the patched one, the kit's, bend and MPE, and portamento (which advances).
 	dsp::Q<24> pitch_adjust(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples,
 	                        dsp::Q<24> external_pitch_adjust);
@@ -306,15 +314,15 @@ private:
 	void write_mono(const VoiceOutput& output);
 	/// Each FM modulator's volume param this block.
 	[[nodiscard]] std::array<dsp::Q<31>, instruments::classic::types::kNumModulators> modulator_volumes() const {
-		return {matrix::param_value<deluge::modulation::params::LOCAL_MODULATOR_0_VOLUME>(params_.param_final_values),
-		        matrix::param_value<deluge::modulation::params::LOCAL_MODULATOR_1_VOLUME>(params_.param_final_values)};
+		return {params_.value<instruments::classic::params::kModulator1Volume>(),
+		        params_.value<instruments::classic::params::kModulator2Volume>()};
 	}
 	void setup_porta(int32_t last_note_code);
 	/// Starts the release of a voice of play-once samples so that it ends with them.
 	void auto_release_if_due(const instruments::classic::audio::voicing::SoundConfig& config,
 	                         const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
 	                         dsp::Q<24> overall_pitch_adjust);
-	[[nodiscard]] int32_t combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const;
+	[[nodiscard]] dsp::Q<31> combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const;
 };
 
 } // namespace deluge::synth

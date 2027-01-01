@@ -827,8 +827,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(deluge::edits::apply(ctx, setup)).to_equal(Error::NONE);
 		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 
-		deluge::edits::DeleteParamAutomation erase{pan};
-		expect(deluge::edits::apply(ctx, erase)).to_equal(Error::NONE);
+		expect(deluge::edits::delete_param_automation(ctx, pan)).to_equal(Error::NONE);
 		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 
 		actionLogger.deleteAllLogs();

@@ -10,6 +10,7 @@
 #include "ports/legacy_ui_modes.h"
 #include "ports/shell_drum_creator.h"
 #include "ports/view.h"
+#include "processing/engines/sample_clock.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include <cstddef>
@@ -30,7 +31,7 @@ import deluge.ui.shell.scene;
 using deluge::ui::gfx::Color;
 
 namespace AudioEngine {
-uint32_t audioSampleTimer = 0;
+SampleClock audioSampleTimer;
 } // namespace AudioEngine
 
 namespace fake_guest_ports {

@@ -22,11 +22,16 @@ std::atomic<int32_t> off_limits_{0};
 std::atomic<int32_t> published_probes_{0};
 std::atomic<void (*)()> row_read_hook_{nullptr};
 std::atomic<uint32_t> clip_field_reads_{0};
+std::atomic<uint32_t> clip_field_read_faults_{0};
+std::atomic<void (*)()> clip_field_read_hook_{nullptr};
 std::atomic<uint32_t> clip_list_reads_{0};
 std::atomic<uint32_t> output_list_reads_{0};
 std::atomic<uint32_t> settings_reads_{0};
 std::atomic<uint32_t> settings_read_faults_{0};
 std::atomic<void (*)()> settings_read_hook_{nullptr};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> plays_unseeded_{0};
+#endif
 
 /// @brief A render read counted in @p reads, and in @p faults outside a probe, running @p hook there (@p fail on a
 ///        device image).
@@ -59,10 +64,9 @@ bool note_record_read([[maybe_unused]] std::atomic<uint32_t>& reads, [[maybe_unu
 } // namespace
 
 namespace detail {
-void count_clip_field_read() noexcept {
-	if (memory::onRenderTier()) {
-		clip_field_reads_.fetch_add(1, std::memory_order_relaxed);
-	}
+void clip_fields_record_read() noexcept {
+	static_cast<void>(note_record_read(clip_field_reads_, clip_field_read_faults_, clip_field_read_hook_,
+	                                   [] { contract::fail("E495"_f); }));
 }
 
 void count_clip_list_read() noexcept {
@@ -93,6 +97,18 @@ bool note_settings_record_read() {
 	                        [] { contract::fail("E492"_f); });
 }
 
+uint32_t render_clip_field_read_faults() noexcept {
+	return clip_field_read_faults_.load(std::memory_order_relaxed);
+}
+
+void (*set_clip_field_read_hook(void (*hook)()) noexcept)() {
+	return clip_field_read_hook_.exchange(hook, std::memory_order_relaxed);
+}
+
+void excuse_clip_field_read_faults(uint32_t faults) noexcept {
+	clip_field_read_faults_.fetch_sub(faults, std::memory_order_relaxed);
+}
+
 uint32_t render_settings_read_faults() {
 	return settings_read_faults_.load(std::memory_order_relaxed);
 }
@@ -104,6 +120,18 @@ uint32_t render_settings_reads() {
 void set_settings_read_hook(void (*hook)()) noexcept {
 	settings_read_hook_.store(hook, std::memory_order_relaxed);
 }
+
+#ifdef DELUGE_HOST
+void note_plays_unseeded() noexcept {
+	if (memory::onRenderTier()) {
+		plays_unseeded_.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+uint32_t render_plays_unseeded() noexcept {
+	return plays_unseeded_.load(std::memory_order_relaxed);
+}
+#endif
 
 uint32_t render_row_read_faults() {
 	return row_read_faults_.load(std::memory_order_relaxed);
@@ -208,6 +236,10 @@ extern "C" uint32_t deluge_render_clip_field_reads(void) {
 	return deluge::render_reads().clip_fields;
 }
 
+extern "C" uint32_t deluge_render_clip_field_read_faults(void) {
+	return deluge::render_clip_field_read_faults();
+}
+
 extern "C" uint32_t deluge_render_clip_list_reads(void) {
 	return deluge::render_reads().clip_lists;
 }
@@ -227,6 +259,12 @@ extern "C" uint32_t deluge_render_row_list_read_faults(void) {
 extern "C" uint32_t deluge_render_settings_read_faults(void) {
 	return deluge::render_settings_read_faults();
 }
+
+#ifdef DELUGE_HOST
+extern "C" uint32_t deluge_render_plays_unseeded(void) {
+	return deluge::render_plays_unseeded();
+}
+#endif
 
 extern "C" uint32_t deluge_render_note_row_faults(void) {
 	return deluge::render_note_row_faults();

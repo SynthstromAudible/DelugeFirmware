@@ -113,6 +113,15 @@ void note_row_read() {
 	note_site(row_read_sites());
 }
 
+UnscopedWrites& clip_field_read_sites() {
+	static UnscopedWrites reads;
+	return reads;
+}
+
+void note_clip_field_read() {
+	note_site(clip_field_read_sites());
+}
+
 UnscopedWrites& settings_read_sites() {
 	static UnscopedWrites reads;
 	return reads;
@@ -189,8 +198,14 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
 	// Nor the song's settings: only as the song published them (model/song/settings_publication.h)
+	// Nor a clip's fields or audio record: it reads the clip's view (model/clip/clip_view.h)
+	const uint32_t render_clip_field_reads = deluge::render_clip_field_read_faults();
+	clip_field_read_sites().sites.clear();
+	deluge::set_clip_field_read_hook(note_clip_field_read);
 	const uint32_t render_settings_reads = deluge::render_settings_read_faults();
 	settings_read_sites().sites.clear();
+	// Nor a track's or kit row's plays before anything set them (model/topology/track_plays.h)
+	const uint32_t plays_unseeded = deluge::render_plays_unseeded();
 	deluge::set_settings_read_hook(note_settings_read);
 	std::printf("SCENES-SPEC %s start\n", id);
 	std::fflush(stdout);
@@ -263,6 +278,8 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		g_exit = 1;
 	}
 	print_sites(unheld_record_edit_sites(), "RECORD-EDIT-SITE");
+	// The clip lists respaced: each a place write behind the records, which older steps holding a moved place refuse
+	std::printf("CLIP-RANKS-AUDIT %s respaced=%u\n", id, static_cast<unsigned>(deluge::project::clip_ranks_respaced()));
 	// The render writes no note row: a take's notes are the drain's (model/channel/recording_changes.h)
 	const uint32_t note_rows = deluge_render_note_row_faults() - render_note_row_faults;
 	std::printf("RENDER-WRITE-AUDIT %s note_rows=%u\n", id, static_cast<unsigned>(note_rows));
@@ -283,6 +300,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	            static_cast<unsigned>(reads_after.clip_fields - render_reads.clip_fields),
 	            static_cast<unsigned>(reads_after.clip_lists - render_reads.clip_lists),
 	            static_cast<unsigned>(reads_after.outputs - render_reads.outputs));
+	deluge::set_clip_field_read_hook(nullptr);
+	const uint32_t clip_field_reads = deluge::render_clip_field_read_faults() - render_clip_field_reads;
+	std::printf("RENDER-CLIP-FIELD-FAULT %s n=%u\n", id, static_cast<unsigned>(clip_field_reads));
+	print_sites(clip_field_read_sites(), "RENDER-CLIP-FIELD-FAULT-SITE");
+	if (clip_field_reads != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
 	deluge::set_settings_read_hook(nullptr);
 	const uint32_t settings_reads = deluge::render_settings_read_faults() - render_settings_reads;
 	std::printf("RENDER-SETTINGS-READ %s n=%u\n", id, static_cast<unsigned>(settings_reads));
@@ -318,6 +342,14 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		if ((stale != 0 || passes != 0 || retired != 0) && g_exit == 0) {
 			g_exit = 1;
 		}
+		// The render reads each clip's view as published: settled, every clip's view matches its records
+		const int32_t views = currentSong->live.rows.check_views(*currentSong);
+		const uint32_t view_passes = currentSong->live.rows.views_stale_seen();
+		std::printf("VIEW-PUBLISH-AUDIT %s stale=%d passes_stale=%u\n", id, static_cast<int>(views),
+		            static_cast<unsigned>(view_passes));
+		if ((views != 0 || view_passes != 0) && g_exit == 0) {
+			g_exit = 1;
+		}
 	}
 	// A batch's topology snapshot and track table are taken with it, never left behind (model/note/row_publication.h)
 	const uint32_t declined = deluge::model::batch_parts_declined();
@@ -329,6 +361,11 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	// What the render plays from each track and kit row, built from the records, against the engine
 	// (model/topology/track_plays.h): a value the records would play otherwise fails the scene
 	if (deluge_plays_record_audit(id) != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	const uint32_t unseeded = deluge::render_plays_unseeded() - plays_unseeded;
+	std::printf("RENDER-PLAYS-UNSEEDED %s unseeded=%u\n", id, static_cast<unsigned>(unseeded));
+	if (unseeded != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
 	// Each hold of the render the file made, under its site: the inventory later plans burn down (informational)

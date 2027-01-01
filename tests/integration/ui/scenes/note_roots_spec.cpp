@@ -418,8 +418,8 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 	it("NoteMode::NoteEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 
-		// Seed a real logged action over the view with nothing open over it, where `ActionLogger::getNewAction`
-		// opens a step (`ActionLogger::set_steps_allowed`), as `menu_entry_spec.cpp`'s own undo-log examples do.
+		// Seed a real logged action over the view with nothing open over it, as `menu_entry_spec.cpp`'s own undo-log
+		// examples do.
 		deluge::app::seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);

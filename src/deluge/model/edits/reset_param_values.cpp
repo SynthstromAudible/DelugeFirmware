@@ -187,11 +187,9 @@ Error reset_param_values(Context& ctx, const project::OwnerKey& set) {
 	}
 	const std::optional<int64_t> tempo_before = tempo_of(ctx.model, set);
 	ResetParamValues edit{set};
-	const Error error = apply(ctx, edit,
-	                          StepOpening{.type = ActionType::MISC,
-	                                      .addition = ActionAddition::NOT_ALLOWED,
-	                                      .require_step = true,
-	                                      .from_menu = true});
+	const Error error =
+	    apply(ctx, edit,
+		      StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED, .require_step = true});
 	// A tempo the reset moved is the song's set tempo too, folded into the reset's step: undo puts it back with the
 	// lanes
 	const std::optional<int64_t> tempo_after = tempo_of(ctx.model, set);

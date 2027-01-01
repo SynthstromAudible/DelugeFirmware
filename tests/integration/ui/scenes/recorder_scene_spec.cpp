@@ -68,6 +68,7 @@
 #include "base/notify/dirty_set.h"
 #include "integration/scenarios/slot_coherence.h"
 #include "memory/heaps.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -590,6 +591,26 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 				expect(ranges[0].file_path).to_equal("SAMPLES/RECORD/REC003.WAV");
 			}
 		}
+	});
+
+	it("keeps an attached recording's step", _ {
+		Guards g;
+		Rig r;
+		r.open();
+		r.tick(0);
+		actionLogger.deleteAllLogs();
+		SampleRecorder* rec = deluge::ports::input_take();
+		const Take take{*rec, "SAMPLES/RECORD/REC004.WAV"};
+		rec->status = RecorderStatus::COMPLETE;
+		r.tick(10);
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Sample));
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			expect(step->type).to_equal(ActionType::SETTING_EDIT);
+		}
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 	});
 
 	it("refuses an attach whose path names no take in memory, and nothing changes", _ {

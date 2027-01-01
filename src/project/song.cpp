@@ -214,6 +214,7 @@ void Song::note_clip_fields(ClipId clip, Recorder by) const {
 }
 
 void Song::note_clip_fields_by(ClipId clip, const ClipFieldsNoted& noted) const {
+	clip_changed(clip); // every write of a clip's fields is noted first, whatever records it
 	if (noted.note != nullptr) {
 		const uint32_t key = std::to_underlying(clip);
 		if (noted.wants != nullptr && !noted.wants(key, noted.context)) {
@@ -269,15 +270,67 @@ bool Song::drop_note_row(const NoteRowAddress& address) {
 	return dropped;
 }
 
-bool Song::holds_row_presence(ClipId clip) const {
+Shared<RowOrder> Song::row_order_version(ClipId clip) const {
 	const RowAccess& access = row_access_.hook;
-	return access.holds_presence == nullptr || access.holds_presence(*this, clip, access.context);
+	if (access.order == nullptr) {
+		return {};
+	}
+	std::optional<RowOrder> order = access.order(*this, clip, access.context);
+	return order ? Shared<RowOrder>::make(std::move(*order)) : Shared<RowOrder>{};
+}
+
+void Song::note_row_order(ClipId clip, Recorder by) const {
+	note_row_order_by(clip, by.sink<RowOrderRecords>(*this));
+}
+
+void Song::note_row_order_by(ClipId clip, const RowOrderNoted& noted) const {
+	if (noted.note != nullptr) {
+		const uint32_t key = std::to_underlying(clip);
+		if (noted.wants != nullptr && !noted.wants(key, noted.context)) {
+			return; // the transaction keeps nothing of it: no copy is made
+		}
+		const Shared<RowOrder> order = row_order_version(clip);
+		if (order) {
+			noted.note(key, order, noted.context);
+		}
+	}
+	else if (orders_rows_by_pitch(clip)) {
+		return; // a clip ordered by pitch: its rows' records hold their order
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // an order an edit changes with no step's transaction open strands the steps that
+		                           // hold it
+	}
+}
+
+void Song::reorder_rows(ClipId clip, const RowOrder& order) {
+	const RowAccess& access = row_access_.hook;
+	if (access.reorder == nullptr) {
+		return;
+	}
+	access.reorder(*this, clip, order, access.context);
+	rows_changed(clip, std::nullopt);
+}
+
+bool Song::orders_rows_by_pitch(ClipId clip) const {
+	const RowAccess& access = row_access_.hook;
+	return access.orders_by_pitch == nullptr || access.orders_by_pitch(*this, clip, access.context);
 }
 
 void Song::rows_changed(ClipId clip, std::optional<NoteRowId> row) const {
 	const RowsChanged& changed = rows_changed_.hook;
 	if (changed.changed != nullptr) {
 		changed.changed(clip, row, changed.context);
+	}
+}
+
+void Song::clip_changed(ClipId clip) const {
+	const ClipChanged& changed = clip_changed_.hook;
+	if (changed.changed != nullptr) {
+		changed.changed(clip, changed.context);
 	}
 }
 
@@ -463,6 +516,7 @@ void Song::removeDocClip(const ClipAddress& address) {
 // (DocClip is shared with InstrumentClip; DocAudioClip is AudioClip-only).
 
 RecordWriter<DocAudioClip> Song::write_audio_clip(const ClipAddress& address, Recorder by) {
+	clip_changed(ClipId{address.clip_id});
 	return audio_clip_structure.write(address.clip_id, by.sink<AudioClipRecords>(*this));
 }
 

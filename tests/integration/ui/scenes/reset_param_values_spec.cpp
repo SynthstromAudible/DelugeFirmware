@@ -329,8 +329,7 @@ describe reset_param_values("Reset Param Values", ${
 		expect(deluge::edits::apply(ctx, swing,
 		                            deluge::edits::StepOpening{.type = ActionType::MISC,
 		                                                       .addition = ActionAddition::NOT_ALLOWED,
-		                                                       .require_step = true,
-		                                                       .from_menu = true}))
+		                                                       .require_step = true}))
 		    .to_equal(Error::NONE);
 		actionLogger.revert(BEFORE);
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});

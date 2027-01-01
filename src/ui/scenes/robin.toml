@@ -29,5 +29,6 @@ deps = [
     "widgets_core",
     "widgets_grid",
     "widgets_oled",
+    "project",
 ]
 private_deps = ["neon"]

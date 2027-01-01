@@ -13,6 +13,7 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -643,6 +644,7 @@ public:
 		const int32_t index = target->index;
 		const int32_t y = index - clip.yScroll;
 		if (clip.isActiveOnOutput() && target->row->drum != nullptr) {
+			const AudioExcludedSection section; // the render plays the drum: its voices end with it held
 			target->row->drum->drumWontBeRenderedForAWhile();
 		}
 		// One undo step; the drum stays in the kit (a save prunes it)
@@ -712,6 +714,7 @@ public:
 		clip.noteRows[to].setY(-32768);
 		// A stopped kit's arpeggiators are reset so the notes are reassigned; playing, the render does it
 		if (!playbackHandler.isEitherClockActive()) {
+			const AudioExcludedSection section; // the render steps the arpeggiators, stopped or not
 			for (const int32_t i : {from, to}) {
 				if (Drum* drum = clip.noteRows[i].drum; drum != nullptr) {
 					drum->arpeggiator.reset();
@@ -747,6 +750,7 @@ public:
 		Drum* old_drum = played.drum;
 		Drum* new_drum = next_unused_drum(static_cast<Kit&>(*target->clip->output), *target->clip, old_drum, offset);
 		if (old_drum != nullptr) {
+			const AudioExcludedSection section; // the render plays the drum: its voices end with it held
 			old_drum->drumWontBeRenderedForAWhile();
 		}
 		if (new_drum != old_drum) {

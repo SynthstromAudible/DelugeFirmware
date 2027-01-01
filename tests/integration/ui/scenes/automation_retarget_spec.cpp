@@ -283,9 +283,6 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 			return lane != nullptr ? std::optional{lane->clip_offset} : std::nullopt;
 		};
 		actionLogger.deleteAllLogs();
-		// What the app's stack observer sends while the menu is up over the root (steps_allowed_by_ui): no step a
-		// legacy menu write would open
-		actionLogger.set_steps_allowed(false);
 		const std::optional<int64_t> before = offset();
 		r.turn(2);
 		expect(offset()).not_().to_equal(before);
@@ -294,7 +291,6 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(offset()).to_equal(before);
 		actionLogger.deleteAllLogs();
-		actionLogger.set_steps_allowed(true);
 	});
 
 	it("returns the view to its overview on BACK from a param to a list", _ {

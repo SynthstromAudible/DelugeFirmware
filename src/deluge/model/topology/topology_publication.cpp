@@ -142,7 +142,7 @@ bool stage_topology(::Song& song, uint32_t generation) {
 #ifdef DELUGE_HOST
 	revert_probe::note_publish();
 #endif
-	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
+	std::optional<TopologySnapshot> built = build_topology_snapshot(song);
 	if (!built) {
 		return false;
 	}
@@ -255,7 +255,7 @@ void drop_held_topology_not_of(const ::Song& song) noexcept {
 
 bool publish_incoming_topology(::Song& song, uint32_t generation) {
 	retire_swapped_out();
-	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
+	std::optional<TopologySnapshot> built = build_topology_snapshot(song);
 	if (!built || !built->complete) {
 		return false;
 	}
