@@ -27,6 +27,7 @@ deluge_specs_driver(deluge_model_slice_core_specs TREES host NEON
   LIBRARIES
     etl::etl
     deluge_ui_gfx_oled
+    deluge_ui_widgets_core # definitions_cxx.hpp imports deluge.ui.widgets.core.metrics
     deluge_instruments_classic_public
     deluge_ui_gfx_grid
     deluge_serialization
