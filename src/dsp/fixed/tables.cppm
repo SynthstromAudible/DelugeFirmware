@@ -16,12 +16,13 @@
  */
 
 /// @file
-/// @brief deluge.dsp.fixed.tables: the small lookup tables the fixed kernels share: sine, decay, release rates and cent
-/// adjustment.
+/// @brief deluge.dsp.fixed.tables: the small lookup tables the fixed kernels share: sine, decay, release rates, cent
+/// adjustment and note pitch.
 export module deluge.dsp.fixed.tables;
 
 export import :cent_adjust;
 export import :decay_small;
 export import :expo_decay_curve;
+export import :note_pitch;
 export import :release_rate;
 export import :sine_small;

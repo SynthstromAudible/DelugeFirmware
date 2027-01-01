@@ -108,6 +108,7 @@ inline SoundConfig snapshot(SynthMode mode) {
 struct RenderConfig {
 	SoundConfig sound;
 	instruments::classic::audio::backend::BlockValues values;
+	bool stereo{}; ///< The sound renders in stereo (a DX7 then renders stereo when its unison spreads)
 };
 
 inline RenderConfig config(SynthMode mode, OscType osc) {
@@ -151,11 +152,13 @@ inline bool render_block(Rig& rig, const NoteSetup& setup, const RenderConfig& c
 	rig.out.fill(deluge::dsp::Q<31>{});
 	VoiceBlock block{.num_active_voices = 1, .clock = rig.clock()};
 	block.sample_can_auto_release[0] = sample_can_auto_release;
+	block.dx7_in_stereo = cfg.stereo && cfg.sound.voicing.unison_spread != 0 && cfg.sound.voicing.unison.count > 1;
 	const bool alive = rig.voice.render(
 	    setup.initial_patching, cfg.sound, cfg.values, block,
 	    {
 	        .buffer = rig.out.data(),
 	        .num_samples = kBlock,
+	        .sound_in_stereo = cfg.stereo,
 	        .pitch_adjust = deluge::dsp::Q<24>::one(),
 	        .spare_buffers = {rig.spare[0].data(), rig.spare[1].data(), rig.spare[2].data(), rig.spare[3].data()},
 	        .filter_scratch = {.fade = rig.fade, .parallel = rig.parallel},

@@ -17,7 +17,7 @@
 
 module;
 
-#include "instruments/classic/audio/voice/voice_inputs.h"
+#include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — completes the engine blocks' Setup and VoiceInputs
 
 module deluge.instruments.classic.audio.engines;
 
@@ -33,12 +33,10 @@ import deluge.synth.engine;
 
 using namespace deluge;
 
-// global-module attachment: engine_table forward-declares this type; the cycle is removed in classic's rewrites
-extern "C++" {
 namespace deluge::instruments::classic::audio::engines {
 
 bool RingModEngine::note_on(const backend::EngineNote& note) {
-	if (!mark_active(note, /*refuse_silent=*/true)) {
+	if (!mark_active(note, Silence::Refused)) {
 		return false;
 	}
 	calculate_phase_increments(note);
@@ -83,25 +81,17 @@ void RingModEngine::render_parts(
 
 		// The two sources' phase increments. One too high abandons every remaining unison part: the parts ascend in
 		// frequency, so the rest are too high as well.
+		// Each source's: the overall pitch adjust, then its own.
 		std::array<dsp::UQ<32>, instruments::classic::types::kNumSources> phase_increments{};
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			phase_increments[s] = block.parts[u].slots[s].phase_increment_stored_value;
-		}
-
-		// If overall pitch adjusted...
-		if (c.overall_pitch_adjust != dsp::Q<24>::one()) {
-			for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-				if (!controls::adjust_pitch(phase_increments[s], c.overall_pitch_adjust)) {
-					return;
-				}
-			}
-		}
-
-		// If individual source pitch adjusted...
-		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			if (!controls::adjust_pitch(phase_increments[s], c.pitch_adjust[s])) {
+			const std::optional<dsp::UQ<32>> adjusted =
+			    controls::adjusted_pitch(block.parts[u].slots[s].phase_increment_stored_value, c.overall_pitch_adjust)
+			        .and_then(
+			            [&](dsp::UQ<32> increment) { return controls::adjusted_pitch(increment, c.pitch_adjust[s]); });
+			if (!adjusted.has_value()) {
 				return;
 			}
+			phase_increments[s] = *adjusted;
 		}
 
 		std::array<RingSource, instruments::classic::types::kNumSources> ring_mod_sources{};
@@ -234,4 +224,3 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 }
 
 } // namespace deluge::instruments::classic::audio::engines
-}
